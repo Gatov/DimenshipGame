@@ -129,7 +129,10 @@ public enum AlertCode
     PlanWaiting,
 }
 
-/// <summary>The GDD's MVP set. Mission mechanics are deferred; this is shape only.</summary>
+/// <summary>
+/// What a mission is for: the GDD's MVP set. A site declares its kind (<c>strata.json</c>); the
+/// publisher demo ships a mining site and an investigation site.
+/// </summary>
 public enum MissionKind
 {
     Mining,
@@ -137,13 +140,34 @@ public enum MissionKind
     Investigation,
 }
 
-/// <inheritdoc cref="MissionKind"/>
+/// <summary>
+/// Where a mission stands. The intended lifecycle is the publisher demo spec's Decision 13: a craft
+/// launched from a pad prepares, flies out, works at the site, flies home, and is delivered.
+/// <para>
+/// <b>Plan 1 uses two of these in an interim sense</b>, because it built only a launch and a
+/// return: <see cref="Outbound"/> stands for the whole round trip and <see cref="Inbound"/> for a
+/// return that is due but has no room to land. Plan 2 builds the lifecycle and appends
+/// <c>Unloading</c> for that second meaning. Saved by name, so appending is safe and inserting is
+/// still forbidden by the house rule.
+/// </para>
+/// </summary>
 public enum MissionPhase
 {
+    /// <summary>Charging and loading, a few seconds; the only phase a launch can be cancelled in. Not yet reached.</summary>
     Preparing,
+
+    /// <summary>The craft in transit to the site. Interim (Plan 1): the whole round trip.</summary>
     Outbound,
+
+    /// <summary>The bots at the site doing the job; the longest phase. Not yet reached.</summary>
     Working,
+
+    /// <summary>The craft in transit home. Interim (Plan 1): due back, and waiting for room in the pad's hold.</summary>
     Inbound,
+
+    /// <summary>The cargo has landed in the pad's hold and the bots are home.</summary>
     Delivered,
+
+    /// <summary>Declared and unreachable: P6 forbids a per-attempt loss roll.</summary>
     Lost,
 }

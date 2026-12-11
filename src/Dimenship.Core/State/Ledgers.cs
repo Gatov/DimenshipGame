@@ -294,7 +294,10 @@ public sealed class PlanRegistry
 }
 
 /// <summary>
-/// An expedition. Mechanics are deferred; three things about the shape are load-bearing now.
+/// An expedition: a craft sent from a Launch Pad to a site and back (<c>SimulationEngine.Launch</c>,
+/// <c>ReturnExpeditions</c>). Every mission is kept for the life of the campaign; views filter to
+/// the current ones (spec Decision 13). Three things about the shape were load-bearing before any
+/// mission existed, and still are.
 /// <para>
 /// <see cref="ForPlan"/> turns "41 raw material missing" into a tracked resolution rather than a
 /// warning the player has to remember. <see cref="Dock"/> is an ordinary executor with a queue, so

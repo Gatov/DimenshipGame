@@ -884,3 +884,11 @@ central decisions are ones an implementer would otherwise make differently and w
     stored goods, `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
     (the demo's animations, the evidence fragment) is authored outside the kernel.
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
+  - **The intended lifecycle is the spec's Decision 13, and Plan 1 does not build it yet.** What
+    flies is a craft launched from the pad; the Dimenship never moves. The phases are
+    `Preparing` (seconds, the only cancellable one), `Outbound`, `Working` (the longest),
+    `Inbound`, `Unloading` (appended) and `Delivered`, with per-site transit and work times.
+    **Until Plan 2 builds that, `Outbound` stands for the whole round trip and `Inbound` for "due
+    but no room"**: read a phase with that in mind, and do not build on the interim meaning.
+  - **Every mission is kept**; views show the ones under way plus the last finished per pad. The
+    filter is the shell's, so the ledger is never trimmed.

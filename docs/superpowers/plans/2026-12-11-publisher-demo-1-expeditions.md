@@ -29,7 +29,7 @@ the code as it then stands. Weeks are from the spec's budget.
 | Plan | Contents | Spec | Weeks |
 |---|---|---|---|
 | **1. Expeditions and bot content** (this) | Kernel expedition, sites, bot items and recipes | D5–7 | 1.5 + 0.25 |
-| 2. Demo director, flat briefings, launch control | Demo entry on the start screen, beat list, a flat glass panel with objectives ticked from the snapshot, a launch control on the pad, the unload transfer, story plates with placeholder art | D1, D3 (flat), D10 | 1.5 |
+| 2. Demo director, flat briefings, launch control | The mission lifecycle in the kernel (D13: preparing with cancel, outbound, working, inbound, unloading; per-site transit and work times), demo entry on the start screen, beat list, a flat glass panel with objectives ticked from the snapshot, a launch control on the pad with its cancel, the mission view's "under way plus last finished per pad" filter, the unload transfer, story plates with placeholder art | D1, D3 (flat), D10, D13 | 1.5 + 0.5 |
 | 3. Bots and programs in the mocks | Loadout presets whose cost equals the recipe, ASSEMBLE places the real order; the mission domain in the Programs mock, the evidence bot's preset, the outcome resolver, the debrief trace panel | D8, D11 | 2.0 |
 | 4. Presenter kit and export | Checkpoint saves shipped in the build and a load path, beat jump / reset / fast-forward through `ShellActions`, a Windows export run on the owner's laptop. **Week 4 gate: a rough end-to-end run on that laptop.** | D4, D9, D12 | 1.0 |
 | 5. Mission animation player and art | The timeline player, two scenes, three timelines, all line art (intro, lawyer, evidence plate, bot frames), site durations tuned to the animations | D3, D12 | 2.5 |

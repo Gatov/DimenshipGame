@@ -145,8 +145,13 @@ The only kernel change is a minimal expedition, following the review's P2:
   names a pad and a site, withdraws the site's required goods from the pad's hold, and records an
   expedition in `WorldState`: pad, site, launch tick, return tick.
 - A tick phase returns due expeditions: it deposits the site's return cargo into the pad's hold
-  (or the main hold, builder's call), and gives the bot back. If the return cargo does not fit, it
+  (Plan 1 chose the pad's hold), and gives the bot back. If the return cargo does not fit, it
   waits, as a frozen belt does, and is never dropped (GDD §5.10, "a part in transit is never lost").
+  Plan 1 also makes that wait unreachable in practice: a launch is refused unless the return would
+  fit, and the pad's hold keeps room for an expedition away.
+- Plan 1 built the trip as one span (`travelTicks`, the whole round trip). Decision 13 replaces
+  it with the owner's lifecycle of preparation, transit, work, transit back and unloading; Plan 2
+  builds the split.
 - The expedition is saved. **No save version bump** (corrected by Plan 1): the `Mission` ledger was
   already declared and written in save version 4, with every field read through `SaveFields`, so an
   expedition is new content in an existing field rather than a new field. What Plan 1 added is drift
@@ -288,12 +293,49 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
     than discovered at the rehearsal.
   - The recorded fallback video is captured from that build on that laptop.
 
+### 13. The mission lifecycle (the owner's answers, 2026-12-11)
+
+**What flies is a craft launched from the pad, and the Dimenship is the base it returns to.** The
+Dimenship does not move: while a craft is away its pad stands empty, the other pad can launch in
+parallel, and the factory keeps running. A mission has five phases, which are exactly the
+`MissionPhase` members the kernel declared before any mission existed, plus one appended:
+
+| Phase | What happens | Length | Cancel |
+|---|---|---|---|
+| `Preparing` | Charging and loading. The bots have left the pad's hold and are aboard the craft. | A few seconds | Yes |
+| `Outbound` | The craft in transit to the site. | Medium | No |
+| `Working` | The bots out at the site doing the job: mining, gathering evidence, hacking or retrieving schematics, salvage, or whatever a mission kind is decided to be. | **The longest** | No |
+| `Inbound` | The bots back aboard, the craft in transit home. | Medium | No |
+| `Unloading` *(appended)* | Docked at the pad; the cargo is unloaded into the pad's hold, whole, and waits whole if there is no room. | Until it fits | No |
+| `Delivered` | Done. Damaged bots go for repair. | — | — |
+
+- **Cancel exists only while preparing.** It puts the bots back in the pad's hold, nothing is
+  lost, and the pad is free again. Once the craft has left, the trip runs to its end.
+- **Timing is per site, and symmetric.** A site authors its transit time and its work time; the
+  trip home takes as long as the trip out. Preparation is a short constant for a pad, not per
+  site. This replaces Plan 1's single `travelTicks`. The demo's animations (Decision 11) span the
+  trip, and the work time is what Plan 5 tunes so the return lands as an animation ends.
+- **`Unloading` takes over "back but no room".** Plan 1 used `Inbound` for that and `Outbound` for
+  the whole round trip, because it had only a launch and a return. Each name now means what it
+  says. `Unloading` is appended to the enum, not inserted, by the house rule for saved enums.
+- **Damage and repair are designed, not built.** Bots coming home damaged and going for repair is
+  part of the lifecycle, but no repair system exists, and the review's P6 forbids a per-attempt
+  roll: damage, when it is built, is a pure function of the site and what was sent. It is out of
+  the demo unless the owner asks for it on stage. `Lost` stays declared and unreachable for the
+  same reason.
+- **Every mission is kept; views show what is current.** The ledger keeps every mission ever
+  launched. The views show the missions still under way plus the last finished one per pad; a
+  "completed" filter or view may come later. The filter belongs to the shell, so nothing is ever
+  thrown away and the history is there when that view is built.
+
 ## Left to the builder
 
 - Which existing surface beat 1's build uses (inspector BUILD or the Operations composer) and how
   the director points at it.
 - The exact mission vocabulary, the scene layouts, and the timeline format.
 - Whether returns land in the pad's hold or the main hold, and the expedition's tick placement.
+  (Settled by Plan 1: the pad's hold, and returns before transport.)
+- The preparation constant, and whether a phase change emits an event of its own.
 - The presenter kit's key bindings, routed through `ShellActions` like every other binding.
 - How the director observes objectives (snapshot reads are expected; it must not add a second
   path that changes the world outside `Execute`).
