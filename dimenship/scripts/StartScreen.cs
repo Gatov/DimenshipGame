@@ -31,6 +31,24 @@ public partial class StartScreen : Control
         _versionLabel.Text = GameInfo.DisplayVersion;
 
         _playButton.Pressed += OnPlayPressed;
+
+        // Built here and not in the scene: it is the demo's one door, and keeping it beside the
+        // code that reads it means the entry cannot be left in the scene with nothing behind it.
+        // It copies Play's size flags and minimum size so the column reads as one stack of equals,
+        // and sits after Play so keyboard focus still starts there.
+        var demoButton = new Button
+        {
+            Name = "DemoButton",
+            Text = "Demo",
+            CustomMinimumSize = _playButton.CustomMinimumSize,
+            SizeFlagsHorizontal = _playButton.SizeFlagsHorizontal,
+            SizeFlagsVertical = _playButton.SizeFlagsVertical,
+            ThemeTypeVariation = _playButton.ThemeTypeVariation,
+        };
+        _playButton.GetParent().AddChild(demoButton);
+        _playButton.GetParent().MoveChild(demoButton, _playButton.GetIndex() + 1);
+        demoButton.Pressed += OnDemoPressed;
+
         _settingsButton.Pressed += OnSettingsPressed;
         _quitButton.Pressed += OnQuitPressed;
 
@@ -42,10 +60,26 @@ public partial class StartScreen : Control
 
     private void OnPlayPressed()
     {
+        OpenShell();
+    }
+
+    /// <summary>The same scene as Play. The only difference is the note the shell reads on opening.</summary>
+    private void OnDemoPressed()
+    {
+        DemoSession.Request();
+        OpenShell();
+    }
+
+    private void OpenShell()
+    {
         var error = GetTree().ChangeSceneToFile(GameScenePath);
         if (error != Error.Ok)
         {
             GD.PushError($"Failed to load {GameScenePath}: {error}");
+
+            // A refused change leaves this screen up with a request nobody will read, and the next
+            // PLAY would take it and open a demo.
+            DemoSession.TakeRequest();
         }
     }
 

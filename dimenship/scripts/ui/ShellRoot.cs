@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Demo;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -44,6 +45,7 @@ public sealed partial class ShellRoot : Control
     private Control? _backdropImage;
     private Control? _backdropScrim;
     private SettingsOverlay? _settings;
+    private DemoOverlay? _demo;
 
     public override void _Ready()
     {
@@ -72,6 +74,18 @@ public sealed partial class ShellRoot : Control
 
         BuildTree();
         ApplyLayout();
+
+        // The demo is its own entry (D10): TakeRequest is true only for a shell the start screen's
+        // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
+        if (DemoSession.TakeRequest())
+        {
+            _demo = new DemoOverlay(_actions, PublisherDemo.Beats);
+
+            // The overlay frees itself after the last beat. Dropping the reference as it leaves the
+            // tree is what keeps _Process from delivering a snapshot to a freed node.
+            _demo.TreeExiting += () => _demo = null;
+            AddChild(_demo);
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
@@ -92,6 +106,7 @@ public sealed partial class ShellRoot : Control
         _centre.Deliver(snapshot);
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
+        _demo?.Deliver(snapshot);
     }
 
     private void RegisterPanels()
@@ -235,7 +250,11 @@ public sealed partial class ShellRoot : Control
             _settings.Closed += () =>
             {
                 _settings = null;
-                _actions.Suspended = false;
+
+                // Not simply false: the demo overlay is the other writer of this flag. If a beat
+                // completed under the menu, its briefing is up now and must keep the keys off.
+                // IsInstanceValid covers an overlay queued for free but not yet gone.
+                _actions.Suspended = _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput;
             };
         },
 

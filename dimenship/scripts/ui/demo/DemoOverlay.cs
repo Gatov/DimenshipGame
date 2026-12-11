@@ -106,6 +106,16 @@ public sealed partial class DemoOverlay : Control
     }
 
     /// <summary>
+    /// Whether a panel or a plate is up, which is to say whether this overlay is what holds the
+    /// accelerators off. <see cref="ShellActions.Suspended"/> is one flag with two writers, this
+    /// overlay and the settings menu, so the settings menu cannot lift it on close without asking:
+    /// a beat that completes under the menu raises a briefing whose <see cref="Suspend"/> changes
+    /// nothing (the menu already set the flag), and the menu closing would then hand the keyboard
+    /// to a vessel the presenter is not looking at.
+    /// </summary>
+    public bool HoldsInput => _suspending;
+
+    /// <summary>
     /// Gives the keyboard back if the overlay leaves the tree with a panel still up, such as when
     /// the shell is closed mid-briefing. Only if this overlay is the one holding it: an overlay
     /// leaving while tracking never suspended anything, and must not lift a suspension the
