@@ -1,0 +1,119 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.ShellModel.Demo;
+
+/// <summary>
+/// The publisher demo's nine beats (publisher demo spec, section 1): the one demo-specific part
+/// of the director (D5), which owns no story of its own. The shell runs it only from the DEMO
+/// entry (D10), never in a new campaign, so a player who starts a real game is not walked through
+/// a script.
+/// <para>
+/// Every objective reads the snapshot and nothing else, so each ticks from what the vessel did and
+/// not from a button the player presses to say so. The ids it names are carried here as strings, as
+/// <c>PowerCard</c>'s sink is, because this project names no content tree: a rename in content
+/// fails the play-through test, which is where it should fail.
+/// </para>
+/// <para>
+/// The intro, the lawyer's words and the evidence fragment are the owner's to write, so each ships
+/// as a line starting <c>[PLACEHOLDER]</c> that cannot be mistaken for shipped copy. Plan 3 adds the
+/// program to <c>program</c> and the debrief to <c>archive</c>; until then <c>program</c> has no
+/// objective and opens onto the Programs view's plan by a note, not by being tracked.
+/// </para>
+/// </summary>
+public static class PublisherDemo
+{
+    private const string Dock = "dock_a";
+    private const string DockHold = "dock_a_hold";
+    private const string ExtractionBot = "extraction_bot";
+    private const string EvidenceBot = "evidence_bot";
+    private const string ShallowRift = "shallow_rift";
+    private const string NativeArchive = "native_archive";
+    private const string MatterMix = "matter_mix";
+
+    /// <summary>The beats, in the order the director walks them.</summary>
+    public static IReadOnlyList<Beat> Beats { get; } = new[]
+    {
+        Plate("intro", new[]
+        {
+            "[PLACEHOLDER] Intro: framed for a murder, I fled. I cannot go back, but my machines can.",
+            "[PLACEHOLDER] Intro: the owner writes the premise here.",
+        }, "intro silhouettes"),
+
+        Directive(1, "build_pad", "Build the first Launch Pad",
+            "Nothing leaves this vessel without a pad to leave from. Build the first Launch Pad.",
+            new[] { new Objective("Launch Pad 1 is built", s => Built(s, Dock)) },
+            "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector."),
+
+        Directive(2, "extraction_bot", "Assemble an extraction bot",
+            "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
+            new[] { new Objective("An extraction bot is aboard", s => Aboard(s, ExtractionBot)) },
+            "Select Launch Pad 1 and press LOAD with the Shallow Rift chosen. The bot is built from Basic Metals."),
+
+        Directive(3, "rift", "Send it to the Shallow Rift",
+            "Put the bot on the pad, launch it to the Shallow Rift and bring the Matter Mix into the hold.",
+            new[]
+            {
+                new Objective("The bot is on Launch Pad 1", s => Stock(s, DockHold, ExtractionBot) >= 1_000),
+                new Objective("Launched to the Shallow Rift", s => s.Missions.Any(m => m.Site.Value == ShallowRift)),
+                new Objective("The craft is home", s => RiftDelivered(s)),
+                new Objective("The Matter Mix is in the hold", s => RiftDelivered(s) && Stock(s, DockHold, MatterMix) == 0),
+            },
+            "Select Launch Pad 1, press LAUNCH, and when the craft is home press UNLOAD TO HOLD."),
+
+        Plate("lawyer", new[]
+        {
+            "[PLACEHOLDER] The lawyer: a message arrives from the one person who still believes me.",
+        }, "the lawyer's portrait"),
+
+        Directive(4, "evidence_bot", "Assemble an evidence bot",
+            "The archive needs a different kind of bot. Have the factory make an evidence bot.",
+            new[] { new Objective("An evidence bot is aboard", s => Aboard(s, EvidenceBot)) },
+            "Select Launch Pad 1, choose the Native Strata Archive and press LOAD."),
+
+        Directive(5, "program", "Program it",
+            "[PLAN 3] The Programs view opens on the evidence bot's plan.",
+            Array.Empty<Objective>(),
+            "Open the Programs view."),
+
+        Directive(6, "archive", "Recover the evidence",
+            "Send the evidence bot to the Native Strata Archive and bring the craft home.",
+            new[]
+            {
+                new Objective("The evidence bot is on Launch Pad 1", s => Stock(s, DockHold, EvidenceBot) >= 1_000),
+                new Objective("Launched to the Native Strata Archive", s => s.Missions.Any(m => m.Site.Value == NativeArchive)),
+                new Objective("The craft is home", s => s.Missions.Any(m => m.Site.Value == NativeArchive && m.Phase == MissionPhase.Delivered)),
+            },
+            "Select Launch Pad 1, press LAUNCH, and wait for the craft to come home."),
+
+        Plate("evidence", new[]
+        {
+            "[PLACEHOLDER] The evidence: one sentence from the fragment the bot brought home.",
+        }, "the evidence plate"),
+    };
+
+    private static Beat Plate(string id, string[] body, string artNote) =>
+        new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, artNote);
+
+    private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint) =>
+        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, new[] { body }, objectives, hint, null);
+
+    private static bool Built(WorldSnapshot snapshot, string executor) =>
+        snapshot.Executors.Any(e => e.Id.Value == executor && e.Built);
+
+    /// <summary>What one storage holds of an item, present or held for a plan; none listed reads as none.</summary>
+    private static long Stock(WorldSnapshot snapshot, string storage, string item) =>
+        snapshot.Storages.FirstOrDefault(s => s.Id.Value == storage)?.Items.FirstOrDefault(i => i.Id.Value == item)?.Amount ?? 0;
+
+    /// <summary>
+    /// A bot is aboard when some storage holds a whole one or a craft carries one. Anywhere, not
+    /// only on the pad: the beat is about making it, and the next beat is about getting it there.
+    /// </summary>
+    private static bool Aboard(WorldSnapshot snapshot, string bot) =>
+        snapshot.Storages.Any(s => s.Items.Any(i => i.Id.Value == bot && i.Amount >= 1_000))
+        || snapshot.Missions.Any(m => m.Manifest.Any(a => a.Item.Value == bot));
+
+    private static bool RiftDelivered(WorldSnapshot snapshot) =>
+        snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);
+}
