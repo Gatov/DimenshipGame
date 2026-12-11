@@ -61,6 +61,28 @@ internal static class DefaultVessel
     /// as <see cref="MissionDockConstructionUnit"/>.</summary>
     public static readonly ItemId FactoryConstructionUnit = new("factory_construction_unit");
 
+    /// <summary>
+    /// The publisher demo's two bots. Ordinary stored items, not robots: no robot exists in the
+    /// kernel yet, so a bot is something a factory makes and a Launch Pad sends, and nothing more.
+    /// </summary>
+    public static readonly ItemId ExtractionBot = new("extraction_bot");
+
+    /// <inheritdoc cref="ExtractionBot"/>
+    public static readonly ItemId EvidenceBot = new("evidence_bot");
+
+    /// <summary>What each bot is assembled by: one factory run from the opening Basic Metals.</summary>
+    public static readonly SchematicId AssembleExtractionBot = new("assemble_extraction_bot");
+
+    /// <inheritdoc cref="AssembleExtractionBot"/>
+    public static readonly SchematicId AssembleEvidenceBot = new("assemble_evidence_bot");
+
+    /// <summary>The demo's mining site: send an Extraction Bot, get it back with Matter Mix.</summary>
+    public static readonly StratumId ShallowRift = new("shallow_rift");
+
+    /// <summary>The demo's investigation site: send the Evidence Bot, get it back. Its finding is
+    /// authored outside the kernel, so it yields no item.</summary>
+    public static readonly StratumId NativeArchive = new("native_archive");
+
     /// <summary>The one global buffer. GDD §5.8: every route that is not a factory interconnect
     /// ends here.</summary>
     public static readonly StorageId ResourceStorage = new("resource_storage");

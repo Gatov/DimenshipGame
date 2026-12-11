@@ -121,6 +121,24 @@
       "energyPerRun": 4800,
       "requiredFacilityType": "factory",
       "notes": "Same brief recipe as assemble_dock_unit: one factory run from the opening Basic Metals stock commissions an unbuilt factory slot."
+    },
+    {
+      "id": "assemble_extraction_bot",
+      "output": { "item": "extraction_bot", "quantity": 1000 },
+      "inputs": [ { "item": "basic_metals", "quantity": 2000 } ],
+      "effortPerRun": 1600,
+      "energyPerRun": 4800,
+      "requiredFacilityType": "factory",
+      "notes": "Basic Metals only, as assemble_dock_unit's are, so a bot is one factory run from the opening stock and never a recursive expansion of the chain. The publisher demo's extraction beat orders exactly one."
+    },
+    {
+      "id": "assemble_evidence_bot",
+      "output": { "item": "evidence_bot", "quantity": 1000 },
+      "inputs": [ { "item": "basic_metals", "quantity": 3000 } ],
+      "effortPerRun": 2400,
+      "energyPerRun": 7200,
+      "requiredFacilityType": "factory",
+      "notes": "Same brief recipe shape as assemble_extraction_bot, half again as costly, because the evidence bot is the demo's second and more capable build."
     }
   ]
 }
