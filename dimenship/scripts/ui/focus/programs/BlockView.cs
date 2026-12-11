@@ -30,6 +30,7 @@ public sealed partial class BlockView : PanelContainer
     private readonly IReadOnlyList<SlotSpec> _slots;
     private readonly IReadOnlyList<SlotValue> _values;
     private readonly string? _note;
+    private readonly string? _words;
 
     private StyleBoxFlat? _resting;
     private StyleBoxFlat? _highlighted;
@@ -42,13 +43,15 @@ public sealed partial class BlockView : PanelContainer
         string keyword,
         IReadOnlyList<SlotSpec> slots,
         IReadOnlyList<SlotValue> values,
-        string? note = null)
+        string? note = null,
+        string? words = null)
     {
         _kind = kind;
         _keyword = keyword;
         _slots = slots;
         _values = values;
         _note = note;
+        _words = words;
 
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.All;
@@ -110,6 +113,13 @@ public sealed partial class BlockView : PanelContainer
         for (var i = 0; i < _slots.Count && i < _values.Count; i++)
         {
             row.AddChild(SlotControl.Build(_slots[i], _values[i], () => OnEdited?.Invoke()));
+        }
+
+        // A block with no slots has nothing else to say which block it is, so its sentence is its
+        // text. Primary-coloured, not the note's faint: it is the block's meaning, not an aside.
+        if (_words is not null)
+        {
+            row.AddChild(Words(_words));
         }
 
         if (_note is not null)
@@ -268,6 +278,18 @@ public sealed partial class BlockView : PanelContainer
         BlockKind.Action => ShellPalette.BlockAction,
         _ => ShellPalette.BlockCondition,
     };
+
+    private static Label Words(string text)
+    {
+        var label = new Label
+        {
+            Text = text,
+            MouseFilter = MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+            ThemeTypeVariation = ShellTheme.Micro,
+        };
+        return label;
+    }
 
     private static Label Note(string text)
     {

@@ -161,7 +161,8 @@ public sealed partial class RuleCanvas : ScrollContainer
                 BlockKind.Condition,
                 ProgramVocabulary.Spec(when.Kind).Keyword,
                 ProgramVocabulary.Spec(when.Kind).Slots,
-                when.Slots);
+                when.Slots,
+                words: ProgramVocabulary.Spec(when.Kind).Words);
 
         block.OnEdited = () => Edited?.Invoke();
         block.OnCondition = condition =>
@@ -206,7 +207,8 @@ public sealed partial class RuleCanvas : ScrollContainer
     {
         var spec = ProgramVocabulary.Spec(command.Kind);
 
-        var block = new BlockView(BlockKind.Action, spec.Keyword, spec.Slots, command.Slots)
+        var block = new BlockView(
+            BlockKind.Action, spec.Keyword, spec.Slots, command.Slots, words: spec.Words)
         {
             Statement = command,
             Body = owner,
@@ -234,7 +236,8 @@ public sealed partial class RuleCanvas : ScrollContainer
             var spec = ProgramVocabulary.Spec(arm.When.Kind);
             var kind = lead ? BlockKind.Control : BlockKind.Branch;
 
-            var header = new BlockView(kind, lead ? "IF" : "ELSE IF", spec.Slots, arm.When.Slots)
+            var header = new BlockView(
+                kind, lead ? "IF" : "ELSE IF", spec.Slots, arm.When.Slots, words: spec.Words)
             {
                 OnEdited = () => Edited?.Invoke(),
                 OnCondition = condition =>
