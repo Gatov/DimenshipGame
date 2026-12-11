@@ -711,14 +711,14 @@ public class ContentLoaderTests
     }
     private const string OreRequired = """[ { "item": "ore", "quantity": 1000 } ]""";
 
-    /// <summary>One stratum <c>shelf</c>, with the kind and requirement fields given as written, so a test can omit or break either.</summary>
+    /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
     private static string Site(string? kind, string? requires) => $$"""
         {
           "strata": [
             {
               "id": "shelf",
               "label": "Shelf",
-              {{(kind is null ? "" : kind + ",")}}
+              {{(kind is null ? "" : $"\"kind\": \"{kind}\",")}}
               {{(requires is null ? "" : "\"requires\": " + requires + ",")}}
               "yields": [ { "item": "alloy", "quantity": 500 } ],
               "travelTicks": 10,
@@ -732,7 +732,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_LoadsItsKind_AndWhatItRequires()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"mining\"", OreRequired)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired)).Load();
 
         Assert.That(Messages(result), Is.Empty);
         var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
@@ -753,7 +753,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratumKindThatIsNotAMissionKind_IsRejected_NamingTheKnownOnes()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"raid\"", OreRequired)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("raid", OreRequired)).Load();
 
         Assert.That(
             result.Errors.Any(e => e.Path == "strata[0].kind" && e.Message.Contains("mining, scavenging, investigation")),
@@ -763,7 +763,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratumWithoutRequires_IsRejected()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"mining\"", null)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", null)).Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].requires"), Is.True,
             string.Join("\n", Messages(result)));
@@ -772,7 +772,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratumThatRequiresNothing_Loads_BecauseASiteMayAskForNothing()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"scavenging\"", "[]")).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("scavenging", "[]")).Load();
 
         Assert.That(Messages(result), Is.Empty);
         Assert.That(result.Catalog!.Stratum(new StratumId("shelf"))!.Requires, Is.Empty);

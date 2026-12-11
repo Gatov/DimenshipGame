@@ -1326,26 +1326,21 @@ public sealed class JsonContentSource : IContentSource
     }
 
     private static MissionKind? MissionKindOf(
-        string? value, string path, string at, List<ContentError> errors)
-    {
-        var name = Required(value, path, at, errors);
-        if (name is null)
-        {
-            return null;
-        }
-
-        if (!MissionKinds.TryGetValue(name, out var kind))
-        {
-            errors.Add(new ContentError(
-                path, at, $"'{name}' is not a mission kind. Known: {string.Join(", ", MissionKinds.Keys)}."));
-            return null;
-        }
-
-        return kind;
-    }
+        string? value, string path, string at, List<ContentError> errors) =>
+        Named(MissionKinds, "mission kind", value, path, at, errors);
 
     private static FacilityType? FacilityTypeOf(
-        string? value, string path, string at, List<ContentError> errors)
+        string? value, string path, string at, List<ContentError> errors) =>
+        Named(FacilityTypes, "facility type", value, path, at, errors);
+
+    /// <summary>
+    /// A required JSON name looked up in one of the loader's enum tables, refused with every name
+    /// the table knows. A table rather than <c>Enum.TryParse</c>, which accepts <c>"42"</c>.
+    /// </summary>
+    private static T? Named<T>(
+        IReadOnlyDictionary<string, T> table, string noun, string? value, string path, string at,
+        List<ContentError> errors)
+        where T : struct, Enum
     {
         var name = Required(value, path, at, errors);
         if (name is null)
@@ -1353,14 +1348,14 @@ public sealed class JsonContentSource : IContentSource
             return null;
         }
 
-        if (!FacilityTypes.TryGetValue(name, out var type))
+        if (!table.TryGetValue(name, out var found))
         {
             errors.Add(new ContentError(
-                path, at, $"'{name}' is not a facility type. Known: {string.Join(", ", FacilityTypes.Keys)}."));
+                path, at, $"'{name}' is not a {noun}. Known: {string.Join(", ", table.Keys)}."));
             return null;
         }
 
-        return type;
+        return found;
     }
 
     private static string? Id(

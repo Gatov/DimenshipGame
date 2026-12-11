@@ -93,25 +93,14 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No site '{site}' in the catalog.");
         }
 
-        if (State.Missions.Missions.Any(m =>
-                m.Dock == dock && m.Phase is MissionPhase.Outbound or MissionPhase.Inbound))
+        if (State.Missions.Missions.Any(m => m.Dock == dock && m.IsAway))
         {
             throw new ArgumentException($"'{name}' already has an expedition away.");
         }
 
-        var needs = new List<ItemAmount>();
-        foreach (var required in stratum.Requires)
-        {
-            var at = needs.FindIndex(n => n.Item == required.Item);
-            if (at < 0)
-            {
-                needs.Add(required);
-            }
-            else
-            {
-                needs[at] = needs[at] with { Quantity = needs[at].Quantity + required.Quantity };
-            }
-        }
+        // GroupBy keeps first-seen order, so the shortage named is still the first one listed.
+        var needs = stratum.Requires.GroupBy(
+            r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity)));
 
         foreach (var need in needs)
         {
@@ -125,10 +114,10 @@ public sealed partial class SimulationEngine
         }
 
         // The return brings back what goes out plus the yields, so against the hold as it stands
-        // now, with what goes out still in it, the yields alone are the difference. A trip whose
-        // return could never land is refused here, where the player can be told, rather than
-        // left waiting for room at the far end of the trip.
-        if (!_storage.Fits(pad.LocalStorage, stratum.Yields))
+        // now, with what goes out still in it, the yields alone are the difference. Room the hold
+        // already holds back counts as taken. A trip whose return could never land is refused
+        // here, where the player can be told, rather than left waiting at the far end of the trip.
+        if (!_storage.Fits(pad.LocalStorage, stratum.Yields, besideReservations: true))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
@@ -159,13 +148,12 @@ public sealed partial class SimulationEngine
         var now = State.Clock.Tick;
         foreach (var mission in State.Missions.Missions)
         {
-            if (mission.Phase is not (MissionPhase.Outbound or MissionPhase.Inbound) || mission.ArrivesAtTick > now)
+            if (!mission.IsAway || mission.ArrivesAtTick > now)
             {
                 continue;
             }
 
-            var cargo = new List<ItemAmount>(mission.Manifest);
-            cargo.AddRange(Catalog.Stratum(mission.Target)!.Yields);
+            var cargo = _storage.ReturnCargo(mission);
 
             if (!_storage.Fits(mission.Destination, cargo))
             {

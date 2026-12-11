@@ -113,7 +113,7 @@ public class StorageMathTests
     }
 
     [Test]
-    public void Fits_SumsAmountsOfOneItem_BeforeTakingTheirVolume()
+    public void Fits_AddsUpEveryAmount_EvenOfOneItem()
     {
         var world = Collaborators.Over(Vessel());
 
