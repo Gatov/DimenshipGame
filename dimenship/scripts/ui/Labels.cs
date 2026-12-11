@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Ui;
 
@@ -75,6 +77,33 @@ public static class Labels
             (_, false) => $"REFUSED: {reason}",
         };
     }
+
+    /// <summary>
+    /// A mission's phase in one word. One copy, shared by the pad's card and the pad's controls,
+    /// so the card that reads <c>WORKING</c> never sits beside an inspector that says something
+    /// else for the same craft. The fallback names the phase, so one appended to the kernel
+    /// without a word here is visibly unworded rather than silently blank.
+    /// </summary>
+    public static string Phase(MissionPhase phase) => phase switch
+    {
+        MissionPhase.Preparing => "PREPARING",
+        MissionPhase.Outbound => "OUTBOUND",
+        MissionPhase.Working => "WORKING",
+        MissionPhase.Inbound => "INBOUND",
+        MissionPhase.Unloading => "UNLOADING",
+        MissionPhase.Delivered => "DELIVERED",
+        MissionPhase.Cancelled => "CANCELLED",
+        MissionPhase.Lost => "LOST",
+        _ => $"UNWORDED PHASE ({phase.ToString().ToUpperInvariant()})",
+    };
+
+    /// <summary>
+    /// A site's label, upper-cased, falling back to its id: the policy <see cref="Item"/> applies
+    /// to items, for the same two readers as <see cref="Phase"/>. A mission naming a site the
+    /// catalog lost is save drift the loader reports, so the fallback is a last resort, not a path.
+    /// </summary>
+    public static string Site(StratumId id) =>
+        (ShellContent.Catalog.Stratum(id)?.Label ?? id.Value).ToUpperInvariant();
 
     /// <summary>Why a committed plan could not supply something, in the same words a draft uses.</summary>
     public static string Unplannable(UnplannableReason reason) => reason switch

@@ -56,17 +56,39 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private Label _actionFeedback = null!;
 
+    private VBoxContainer _column = null!;
+
+    /// <summary>
+    /// A built Launch Pad's controls, placed below the rows. Built once, in <see cref="OnMount"/>
+    /// rather than <see cref="_Ready"/>, because they send commands and the context they send
+    /// through arrives after <c>_Ready</c> (<c>Zone.Show</c> adds the panel, then mounts it). Like
+    /// <see cref="_actionButton"/>, hidden by default and shown by <see cref="Executor"/> for a
+    /// built dock alone, and never rebuilt: a site picker rebuilt per snapshot would forget the
+    /// player's choice every tick.
+    /// </summary>
+    private PadControls? _padControls;
+
     public override PanelId Id => ShellRoot.FacilityInspectorId;
 
     public override string Title => "Facility Inspector";
 
-    public override void OnMount(ShellContext context) => _context = context;
+    public override void OnMount(ShellContext context)
+    {
+        _context = context;
+        if (_padControls is null)
+        {
+            _padControls = new PadControls(context) { Visible = false };
+            _column.AddChild(_padControls);
+            _column.MoveChild(_padControls, _rows.GetIndex() + 1);
+        }
+    }
 
     public override void _Ready()
     {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
+        _column = column;
 
         // The header is built like a node card's: the same icon at the same size beside the same
         // title, so the selected thing looks like the thing that was clicked on the graph.
@@ -126,6 +148,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _actionButton.Visible = false;
         _pendingActionCommand = null;
         _actionButton.Disabled = false;
+        if (_padControls is not null)
+        {
+            _padControls.Visible = false;
+        }
 
         var selectedId = _context?.CurrentSelection?.Id;
         if (selectedId != _buildFor)
@@ -344,6 +370,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             $"LOCAL STORAGE · {executor.LocalStorage.Value.ToUpperInvariant()}",
             new IconRef("facility", "storage"));
         Contents(snapshot, executor.LocalStorage);
+
+        // A pad's own hold is its local storage: the bots a launch takes and the cargo a return
+        // lands are both there, so the rows just above show what the controls below act on.
+        if (executor.Type == FacilityType.MissionDock && _padControls is not null)
+        {
+            _padControls.Visible = true;
+            _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
+        }
     }
 
     private void Transport(WorldSnapshot snapshot, string id)
