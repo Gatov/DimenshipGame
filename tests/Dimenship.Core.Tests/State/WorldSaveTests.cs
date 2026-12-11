@@ -1162,9 +1162,9 @@ public class WorldSaveTests
         Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
         Assert.That(refusedOptional, Is.Empty, "an optional field was required");
 
-        // The shipped vessel has no reactors and sends no missions, so some optional paths are never
-        // written here. Each must still name a real save field, or a typo in the list would quietly
-        // excuse nothing.
+        // The shipped vessel has no reactors, and the fixture's mission was mounted for no plan, so
+        // some optional paths are never written here. Each must still name a real save field, or a
+        // typo in the list would quietly excuse nothing.
         var properties = typeof(SaveEnvelope).Assembly.GetTypes()
             .Where(t => t.Namespace == typeof(SaveEnvelope).Namespace && t.Name.EndsWith("Dto", StringComparison.Ordinal))
             .SelectMany(t => t.GetProperties())

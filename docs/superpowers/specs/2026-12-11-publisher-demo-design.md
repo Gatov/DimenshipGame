@@ -147,8 +147,11 @@ The only kernel change is a minimal expedition, following the review's P2:
 - A tick phase returns due expeditions: it deposits the site's return cargo into the pad's hold
   (or the main hold, builder's call), and gives the bot back. If the return cargo does not fit, it
   waits, as a frozen belt does, and is never dropped (GDD §5.10, "a part in transit is never lost").
-- The expedition is saved; the save version goes up by one with an upgrader that starts with no
-  expeditions. Determinism and save round-trip guards must hold as for every other state.
+- The expedition is saved. **No save version bump** (corrected by Plan 1): the `Mission` ledger was
+  already declared and written in save version 4, with every field read through `SaveFields`, so an
+  expedition is new content in an existing field rather than a new field. What Plan 1 added is drift
+  checking for a mission's site, pad, destination and manifest items. Determinism and save
+  round-trip guards hold as for every other state.
 - Sites go into `strata.json`, parsed and linked like any other catalog file (unknown fields
   refused, ids resolved, errors collected).
 - The outcome is a pure function of the site and what was sent. For the evidence site the kernel
@@ -252,7 +255,7 @@ roughly 8.5 available, plus perhaps half a week for the line art now that Claude
 |---|---|
 | Glass briefing panel: rise, perspective, laser draw, objectives, skip | 1.0 |
 | Demo director, demo entry, presenter kit, checkpoints | 1.5 |
-| Expedition phase in the kernel, `strata.json` sites, save version, tests | 1.5 |
+| Expedition phase in the kernel, `strata.json` sites, save drift, tests | 1.5 |
 | Bot items and recipes; Loadouts mock issues a real order | 0.75 |
 | Programs mock: mission domain, preset, resolver, debrief trace panel | 1.5 |
 | Mission animation player, two scenes, three timelines | 2.0 |

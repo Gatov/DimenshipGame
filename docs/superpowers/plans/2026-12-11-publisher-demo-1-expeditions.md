@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** A Launch Pad can send an expedition to a site and get it back: the launch takes the site's
 requirements out of the pad's hold, and the return, a set number of ticks later, puts back what
