@@ -35,6 +35,7 @@ internal sealed class WorldBuilder
     private readonly List<FacilityArchetype> _facilityArchetypes = new();
     private readonly List<TransportArchetype> _transportArchetypes = new();
     private readonly List<PowerSinkDefinition> _sinks = new();
+    private readonly List<StratumDefinition> _strata = new();
 
     private readonly List<ScenarioStorage> _storages = new();
     private readonly List<ScenarioFacility> _facilities = new();
@@ -152,6 +153,18 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    /// <summary>
+    /// A site an expedition can go to. Energy and hazard are zero: the kernel reads neither
+    /// (<see cref="StratumDefinition"/> says why), so a test that set them would be asserting nothing.
+    /// </summary>
+    public WorldBuilder Stratum(
+        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        IReadOnlyList<ItemAmount> yields, long travelTicks)
+    {
+        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, travelTicks, 0, 0));
+        return this;
+    }
+
     /// <summary>Unlocks a schematic the builder did not declare, to exercise the world's check.</summary>
     public WorldBuilder Unlock(SchematicId schematic)
     {
@@ -175,7 +188,7 @@ internal sealed class WorldBuilder
             _transportArchetypes,
             _sinks,
             Array.Empty<ReactorArchetype>(),
-            Array.Empty<StratumDefinition>());
+            _strata);
 
     public Scenario Scenario() =>
         new(

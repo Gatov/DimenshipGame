@@ -93,6 +93,19 @@ public sealed record ContentCatalog(
         return null;
     }
 
+    public StratumDefinition? Stratum(StratumId id)
+    {
+        foreach (var stratum in Strata)
+        {
+            if (stratum.Id == id)
+            {
+                return stratum;
+            }
+        }
+
+        return null;
+    }
+
     public ItemDefinition? Item(ItemId id)
     {
         foreach (var item in Items)

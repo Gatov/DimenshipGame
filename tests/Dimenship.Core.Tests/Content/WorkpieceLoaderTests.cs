@@ -128,6 +128,8 @@ public class WorkpieceLoaderTests
                     {
                       "id": "shelf",
                       "label": "Shelf",
+                      "kind": "mining",
+                      "requires": [],
                       "yields": [ { "item": "blank", "quantity": 100 } ],
                       "travelTicks": 10,
                       "energyCost": 0,
@@ -140,6 +142,33 @@ public class WorkpieceLoaderTests
 
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Strata && e.Message.Contains("is a workpiece")),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void AStratumRequiringAWorkpiece_IsRejected()
+    {
+        var result = Tree()
+            .Write(ContentTree.Strata, """
+                {
+                  "strata": [
+                    {
+                      "id": "shelf",
+                      "label": "Shelf",
+                      "kind": "mining",
+                      "requires": [ { "item": "blank", "quantity": 100 } ],
+                      "yields": [],
+                      "travelTicks": 10,
+                      "energyCost": 0,
+                      "hazardPermille": 0
+                    }
+                  ]
+                }
+                """)
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].requires" && e.Message.Contains("is a workpiece")),
             Is.True, Report(result));
     }
 

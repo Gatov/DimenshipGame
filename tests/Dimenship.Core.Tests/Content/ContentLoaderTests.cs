@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -707,5 +708,73 @@ public class ContentLoaderTests
         Assert.That(result.Succeeded, Is.False);
         Assert.That(result.Catalog, Is.Null);
         Assert.That(result.Scenarios, Is.Empty);
+    }
+    private const string OreRequired = """[ { "item": "ore", "quantity": 1000 } ]""";
+
+    /// <summary>One stratum <c>shelf</c>, with the kind and requirement fields given as written, so a test can omit or break either.</summary>
+    private static string Site(string? kind, string? requires) => $$"""
+        {
+          "strata": [
+            {
+              "id": "shelf",
+              "label": "Shelf",
+              {{(kind is null ? "" : kind + ",")}}
+              {{(requires is null ? "" : "\"requires\": " + requires + ",")}}
+              "yields": [ { "item": "alloy", "quantity": 500 } ],
+              "travelTicks": 10,
+              "energyCost": 0,
+              "hazardPermille": 0
+            }
+          ]
+        }
+        """;
+
+    [Test]
+    public void AStratum_LoadsItsKind_AndWhatItRequires()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"mining\"", OreRequired)).Load();
+
+        Assert.That(Messages(result), Is.Empty);
+        var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
+        Assert.That(site.Kind, Is.EqualTo(MissionKind.Mining));
+        Assert.That(site.Requires, Is.EqualTo(new[] { new ItemAmount(new ItemId("ore"), 1000) }));
+        Assert.That(result.Catalog.Stratum(new StratumId("elsewhere")), Is.Null);
+    }
+
+    [Test]
+    public void AStratumWithoutAKind_IsRejected()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site(null, OreRequired)).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].kind"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void AStratumKindThatIsNotAMissionKind_IsRejected_NamingTheKnownOnes()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"raid\"", OreRequired)).Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.Path == "strata[0].kind" && e.Message.Contains("mining, scavenging, investigation")),
+            Is.True, string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void AStratumWithoutRequires_IsRejected()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"mining\"", null)).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].requires"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void AStratumThatRequiresNothing_Loads_BecauseASiteMayAskForNothing()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("\"kind\": \"scavenging\"", "[]")).Load();
+
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(result.Catalog!.Stratum(new StratumId("shelf"))!.Requires, Is.Empty);
     }
 }

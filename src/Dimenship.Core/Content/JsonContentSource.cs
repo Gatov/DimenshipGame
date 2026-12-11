@@ -4,6 +4,7 @@ using Dimenship.Core.Content.Json;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Core.Content;
 
@@ -52,6 +53,19 @@ public sealed class JsonContentSource : IContentSource
             ["matter_reactor"] = FacilityType.MatterReactor,
             ["factory"] = FacilityType.Factory,
             ["mission_dock"] = FacilityType.MissionDock,
+        };
+
+    /// <summary>
+    /// A stratum's kind by its JSON name, in <see cref="MissionKind"/>'s declaration order so the
+    /// refusal lists them in the order the enum does. A table rather than <c>Enum.TryParse</c>,
+    /// for the reason <see cref="FacilityTypes"/> is one: <c>TryParse</c> accepts <c>"42"</c>.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, MissionKind> MissionKinds =
+        new Dictionary<string, MissionKind>
+        {
+            ["mining"] = MissionKind.Mining,
+            ["scavenging"] = MissionKind.Scavenging,
+            ["investigation"] = MissionKind.Investigation,
         };
 
     private readonly IContentFileSystem _files;
@@ -333,6 +347,13 @@ public sealed class JsonContentSource : IContentSource
                         paths["strata.json"], $"strata[{s}].yields",
                         $"'{item.Id}' is a workpiece, and a mission returns through a dock, which accepts none."));
                 }
+
+                if (strata[s].Requires.Any(r => r.Item == item.Id))
+                {
+                    errors.Add(new ContentError(
+                        paths["strata.json"], $"strata[{s}].requires",
+                        $"'{item.Id}' is a workpiece, and a mission leaves from a dock, which accepts none."));
+                }
             }
         }
     }
@@ -569,6 +590,24 @@ public sealed class JsonContentSource : IContentSource
             var travel = Positive(dto.TravelTicks, path, $"{at}.travelTicks", errors);
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
+            var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
+
+            // Required, though it may be empty: a site that asks for nothing should say so, and an
+            // omitted field defaulting to nothing would launch an expedition with no one aboard.
+            if (dto.Requires is null)
+            {
+                errors.Add(new ContentError(path, $"{at}.requires", "is required."));
+            }
+
+            var requires = new List<ItemAmount>();
+            for (var j = 0; j < (dto.Requires?.Count ?? 0); j++)
+            {
+                var required = Amount(dto.Requires![j], path, $"{at}.requires[{j}]", items, errors);
+                if (required is { } value)
+                {
+                    requires.Add(value);
+                }
+            }
 
             var yields = new List<ItemAmount>();
             for (var j = 0; j < (dto.Yields?.Count ?? 0); j++)
@@ -580,13 +619,15 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
-            if (id is null || label is null || travel is null || energy is null || hazard is null)
+            if (id is null || label is null || kind is null || dto.Requires is null || travel is null
+                || energy is null || hazard is null)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
-                new StratumId(id), label, yields, travel.Value, energy.Value, hazard.Value));
+                new StratumId(id), label, kind.Value, requires, yields, travel.Value, energy.Value,
+                hazard.Value));
         }
 
         return result;
@@ -1282,6 +1323,25 @@ public sealed class JsonContentSource : IContentSource
         }
 
         return id;
+    }
+
+    private static MissionKind? MissionKindOf(
+        string? value, string path, string at, List<ContentError> errors)
+    {
+        var name = Required(value, path, at, errors);
+        if (name is null)
+        {
+            return null;
+        }
+
+        if (!MissionKinds.TryGetValue(name, out var kind))
+        {
+            errors.Add(new ContentError(
+                path, at, $"'{name}' is not a mission kind. Known: {string.Join(", ", MissionKinds.Keys)}."));
+            return null;
+        }
+
+        return kind;
     }
 
     private static FacilityType? FacilityTypeOf(
