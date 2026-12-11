@@ -23,7 +23,8 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Sends an expedition from <paramref name="dock"/> to <paramref name="site"/>: the site's
     /// requirements are withdrawn from the pad's hold and a mission is recorded, outbound, due back
-    /// after the site's <see cref="StratumDefinition.TravelTicks"/>. Public, like the other command
+    /// after the site's two legs and its work (<see cref="StratumDefinition.TransitTicks"/>,
+    /// <see cref="StratumDefinition.WorkTicks"/>). Public, like the other command
     /// methods, for the kernel suite; everything else goes through <see cref="Execute"/>.
     /// <para>
     /// It takes <b>free stock only</b>, as commissioning does. A bot held for the plan that made it
@@ -49,7 +50,7 @@ public sealed partial class SimulationEngine
             Phase = MissionPhase.Outbound,
             Dock = pad.Id,
             DepartedAtTick = now,
-            ArrivesAtTick = now + stratum.TravelTicks,
+            ArrivesAtTick = now + 2 * stratum.TransitTicks + stratum.WorkTicks,
             Destination = pad.LocalStorage,
         };
         mission.Manifest.AddRange(stratum.Requires);

@@ -35,7 +35,7 @@ public class ExpeditionTests
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, builtAtStart: built)
             .Producer(Smelter, FacilityType.MatterReactor, null)
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
-                new[] { new ItemAmount(Ore, 500) }, travelTicks: 10);
+                new[] { new ItemAmount(Ore, 500) }, transitTicks: 3, workTicks: 4);
 
     [Test]
     public void ALaunch_TakesTheSitesRequirementsFromThePadsHold_AndRecordsAnOutboundMission()

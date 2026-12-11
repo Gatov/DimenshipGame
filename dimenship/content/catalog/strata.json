@@ -1,5 +1,5 @@
 {
-  "notes": "Where a Launch Pad sends an expedition (SimulationEngine.Launch). A launch takes 'requires' out of the pad's own hold; the return, 'travelTicks' later (the whole round trip), puts back what went out plus 'yields', whole or not at all. 'kind' is one of mining, scavenging, investigation. 'energyCost' and 'hazardPermille' are deliberately unread: a hazard would be a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and the energy model has no stored energy to spend. Volume check for a pad return: in a 25-permille dock buffer one bot is 20% of the volume and 80000 Matter Mix is 64%, so a whole return fits an otherwise empty pad hold. A yield or requirement may never be a workpiece, because a pad accepts none.",
+  "notes": "Where a Launch Pad sends an expedition (SimulationEngine.Launch). A launch takes 'requires' out of the pad's own hold; the craft flies 'transitTicks' out, works 'workTicks' at the site and flies 'transitTicks' home (transit is one leg, flown both ways; until the lifecycle phases land the whole trip is 2 * transitTicks + workTicks), and the return puts back what went out plus 'yields', whole or not at all. Both are required and positive. Work is the longest phase of a trip by design, not by rule; preparation is not authored here, it is the pad's. 'kind' is one of mining, scavenging, investigation. 'energyCost' and 'hazardPermille' are deliberately unread: a hazard would be a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and the energy model has no stored energy to spend. Volume check for a pad return: in a 25-permille dock buffer one bot is 20% of the volume and 80000 Matter Mix is 64%, so a whole return fits an otherwise empty pad hold. A yield or requirement may never be a workpiece, because a pad accepts none.",
   "strata": [
     {
       "id": "shallow_rift",
@@ -7,10 +7,11 @@
       "kind": "mining",
       "requires": [ { "item": "extraction_bot", "quantity": 1000 } ],
       "yields": [ { "item": "matter_mix", "quantity": 80000 } ],
-      "travelTicks": 600,
+      "transitTicks": 60,
+      "workTicks": 360,
       "energyCost": 0,
       "hazardPermille": 0,
-      "notes": "The publisher demo's extraction site. The travel ticks are a placeholder the demo's animation plan retunes, so the return lands as the animation ends."
+      "notes": "The publisher demo's extraction site. The transit and work ticks are placeholders the demo's animation plan retunes, so the return lands as the animation ends."
     },
     {
       "id": "native_archive",
@@ -18,10 +19,11 @@
       "kind": "investigation",
       "requires": [ { "item": "evidence_bot", "quantity": 1000 } ],
       "yields": [],
-      "travelTicks": 900,
+      "transitTicks": 90,
+      "workTicks": 480,
       "energyCost": 0,
       "hazardPermille": 0,
-      "notes": "The publisher demo's evidence site, asked for by the lawyer contact on the native strata. It yields no item: the evidence fragment is authored outside the kernel (spec D6). The travel ticks are a placeholder, as the Shallow Rift's are."
+      "notes": "The publisher demo's evidence site, asked for by the lawyer contact on the native strata. It yields no item: the evidence fragment is authored outside the kernel (spec D6). Its transit and work ticks are placeholders, as the Shallow Rift's are."
     }
   ]
 }

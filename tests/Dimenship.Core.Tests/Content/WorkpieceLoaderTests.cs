@@ -131,7 +131,8 @@ public class WorkpieceLoaderTests
                       "kind": "mining",
                       "requires": [],
                       "yields": [ { "item": "blank", "quantity": 100 } ],
-                      "travelTicks": 10,
+                      "transitTicks": 5,
+                      "workTicks": 10,
                       "energyCost": 0,
                       "hazardPermille": 0
                     }
@@ -158,7 +159,8 @@ public class WorkpieceLoaderTests
                       "kind": "mining",
                       "requires": [ { "item": "blank", "quantity": 100 } ],
                       "yields": [],
-                      "travelTicks": 10,
+                      "transitTicks": 5,
+                      "workTicks": 10,
                       "energyCost": 0,
                       "hazardPermille": 0
                     }

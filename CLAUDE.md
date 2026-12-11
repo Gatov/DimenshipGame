@@ -867,7 +867,7 @@ central decisions are ones an implementer would otherwise make differently and w
   `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7). `LaunchExpedition` is a C0
   command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which save
   version 4 already carried, so no version was bumped. `ReturnExpeditions` lands it after the
-  site's `TravelTicks`, which is the **whole round trip**.
+  site's `2 * TransitTicks + WorkTicks`: transit is one leg, flown both ways, and work is the time at the site. Until Plan 2 splits the phases, that sum is the one span a mission is away.
   - A launch takes **free stock only**, as commissioning does. A bot held for the plan that made
     it is refused, naming the shortage, never launched out from under the claim.
   - A return lands **whole or not at all** (`StorageMath.Fits`), and the wait is made unreachable

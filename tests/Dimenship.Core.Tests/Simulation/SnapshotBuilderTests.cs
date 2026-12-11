@@ -58,7 +58,7 @@ public class SnapshotBuilderTests
             .Storage(padHold, StorageArchetype.FullHold, new ItemAmount(bot, 1_000))
             .Producer(pad, FacilityType.MissionDock, null, storage: padHold)
             .Stratum(rift, MissionKind.Mining, new[] { new ItemAmount(bot, 1_000) },
-                new[] { new ItemAmount(Ore, 5) }, travelTicks: 4)
+                new[] { new ItemAmount(Ore, 5) }, transitTicks: 1, workTicks: 2)
             .Engine();
         Assert.That(engine.Snapshot.Missions, Is.Empty);
 
