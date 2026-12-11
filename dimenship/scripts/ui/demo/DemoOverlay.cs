@@ -118,7 +118,7 @@ public sealed partial class DemoOverlay : Control
         }
 
         _snapshot = snapshot;
-        _director.Observe(snapshot);
+        _director.Observe(snapshot, ArchiveRetrieval.Preset, false);
         Present();
     }
 
@@ -221,7 +221,7 @@ public sealed partial class DemoOverlay : Control
 
         if (_snapshot is not null)
         {
-            _director.Observe(_snapshot);
+            _director.Observe(_snapshot, ArchiveRetrieval.Preset, false);
         }
 
         Present();

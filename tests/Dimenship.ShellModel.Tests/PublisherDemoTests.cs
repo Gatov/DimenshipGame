@@ -18,6 +18,10 @@ public class PublisherDemoTests
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId Archive = new("native_archive");
 
+    /// <summary>The demo's objectives read the snapshot only; the program is the preset and its view is closed.</summary>
+    private static DemoState StateOf(WorldSnapshot snapshot) =>
+        new(snapshot, ArchiveRetrieval.Preset, false, new HashSet<MissionId>(), null);
+
     [Test]
     public void TheDemo_HasTheSpecsNineBeats_InOrder()
     {
@@ -69,11 +73,11 @@ public class PublisherDemoTests
                 var before = (director.Index, director.Stage);
                 for (var i = 0; i < beat.Objectives.Count; i++)
                 {
-                    if (!firstDone.ContainsKey((beat.Id, i)) && beat.Objectives[i].Done(engine.Snapshot))
+                    if (!firstDone.ContainsKey((beat.Id, i)) && beat.Objectives[i].Done(StateOf(engine.Snapshot)))
                         firstDone[(beat.Id, i)] = engine.Snapshot.Tick;
                 }
 
-                director.Observe(engine.Snapshot);
+                director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
                 if (director.Stage == DirectorStage.Briefing)
                     director.Acknowledge();
 

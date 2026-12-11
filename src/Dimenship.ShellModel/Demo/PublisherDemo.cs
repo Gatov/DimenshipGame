@@ -43,22 +43,22 @@ public static class PublisherDemo
 
         Directive(1, "build_pad", "Build the first Launch Pad",
             "Nothing leaves this vessel without a pad to leave from. Build the first Launch Pad.",
-            new[] { new Objective("Launch Pad 1 is built", s => Built(s, Dock)) },
+            new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock)) },
             "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector."),
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
-            new[] { new Objective("An extraction bot is aboard", s => Aboard(s, ExtractionBot)) },
+            new[] { new Objective("An extraction bot is aboard", d => Aboard(d.Snapshot, ExtractionBot)) },
             "Select Launch Pad 1 and press LOAD with the Shallow Rift chosen. The bot is built from Basic Metals."),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
             "Put the bot on the pad, launch it to the Shallow Rift and bring the Matter Mix into the hold.",
             new[]
             {
-                new Objective("The bot is on Launch Pad 1", s => Stock(s, DockHold, ExtractionBot) >= 1_000),
-                new Objective("Launched to the Shallow Rift", s => s.Missions.Any(m => m.Site.Value == ShallowRift)),
-                new Objective("The craft is home", s => RiftDelivered(s)),
-                new Objective("The Matter Mix is in the hold", s => RiftDelivered(s) && Stock(s, DockHold, MatterMix) == 0),
+                new Objective("The bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, ExtractionBot) >= 1_000),
+                new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift)),
+                new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
+                new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
             },
             "Select Launch Pad 1, press LAUNCH, and when the craft is home press UNLOAD TO HOLD."),
 
@@ -69,7 +69,7 @@ public static class PublisherDemo
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
-            new[] { new Objective("An evidence bot is aboard", s => Aboard(s, EvidenceBot)) },
+            new[] { new Objective("An evidence bot is aboard", d => Aboard(d.Snapshot, EvidenceBot)) },
             "Select Launch Pad 1, choose the Native Strata Archive and press LOAD."),
 
         Directive(5, "program", "Program it",
@@ -81,9 +81,9 @@ public static class PublisherDemo
             "Send the evidence bot to the Native Strata Archive and bring the craft home.",
             new[]
             {
-                new Objective("The evidence bot is on Launch Pad 1", s => Stock(s, DockHold, EvidenceBot) >= 1_000),
-                new Objective("Launched to the Native Strata Archive", s => s.Missions.Any(m => m.Site.Value == NativeArchive)),
-                new Objective("The craft is home", s => s.Missions.Any(m => m.Site.Value == NativeArchive && m.Phase == MissionPhase.Delivered)),
+                new Objective("The evidence bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, EvidenceBot) >= 1_000),
+                new Objective("Launched to the Native Strata Archive", d => d.Snapshot.Missions.Any(m => m.Site.Value == NativeArchive)),
+                new Objective("The craft is home", d => d.Snapshot.Missions.Any(m => m.Site.Value == NativeArchive && m.Phase == MissionPhase.Delivered)),
             },
             "Select Launch Pad 1, press LAUNCH, and wait for the craft to come home."),
 
