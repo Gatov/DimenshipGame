@@ -160,12 +160,30 @@ public sealed class LoadoutDraft
     /// </summary>
     public required List<string?> Fitted { get; init; }
 
+    /// <summary>
+    /// The shipped item this template is the factory's recipe for, or null for a template the
+    /// player composes. A <b>recipe-bound</b> template is how the demo's two bots appear in the
+    /// composer: their cost is read from the schematic that makes them and their ASSEMBLE places
+    /// that schematic's order, so the cost on screen is what the factory consumes. An item id as a
+    /// bare string, for the reason <see cref="ItemCost"/> gives.
+    /// <para>
+    /// Binding is what locks a template. A frame or fitting edited under a cost the factory sets
+    /// would show a bill the recipe does not charge, which is the drift this field exists to rule
+    /// out.
+    /// </para>
+    /// </summary>
+    public string? Recipe { get; init; }
+
+    /// <summary>True when <see cref="Recipe"/> names an item: the template is fixed and orderable.</summary>
+    public bool RecipeBound => Recipe is not null;
+
     public LoadoutDraft Clone() => new()
     {
         Name = Name,
         Description = Description,
         FrameId = FrameId,
         Fitted = new List<string?>(Fitted),
+        Recipe = Recipe,
     };
 
     /// <summary>

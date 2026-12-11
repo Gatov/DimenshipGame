@@ -7,7 +7,18 @@ namespace Dimenship.Ui;
 /// screen before the player has touched anything: a complete template, one that draws more than it
 /// supplies, and one with an empty socket.
 /// <para>
-/// None of them are built, queued, or persisted. They exist so the composer has something to be
+/// The first two are the demo's bots, and unlike the rest they are <b>recipe-bound</b>: locked, with
+/// a cost read from the factory recipe that makes them and an ASSEMBLE that orders it
+/// (<see cref="LoadoutDraft.Recipe"/>). Their fittings are chosen so each reads <c>COMPLETE</c>,
+/// because a bot that stood <c>INCOMPLETE</c> or over budget beside a button that builds it would
+/// contradict itself. The Extraction Bot is a Hauler frame with the Mining Head Mk1, Standard
+/// Cargo Pod, Power Core Mk1, Ablative Plating and Basic Sensor Array: −220 and −90 against +600,
+/// every socket filled. The Evidence Bot is a Surveyor frame with the Precision Manipulator, Basic
+/// Sensor Array, Power Core Mk1 and Evidence Collector: −120, −90 and −120 against +600. The
+/// fittings shape the stats only; the stock they would cost in a composed template is not charged.
+/// </para>
+/// <para>
+/// None of the rest are built, queued, or persisted. They exist so the composer has something to be
 /// judged against that is not an empty canvas — a composer is easy to like when there is nothing
 /// in it.
 /// </para>
@@ -16,6 +27,8 @@ public static class LoadoutLibrary
 {
     public static List<LoadoutDraft> Create() => new()
     {
+        ExtractionBot(),
+        EvidenceBot(),
         SurveyPattern(),
         DeepProspector(),
         SalvageHauler(),
@@ -38,6 +51,45 @@ public static class LoadoutLibrary
             Fitted = Unfilled(frame),
         };
     }
+
+    /// <summary>
+    /// The mining bot: the shipped <c>extraction_bot</c> on the Hauler frame. Every socket filled
+    /// and +290 in the budget, so its verdict is <c>COMPLETE</c>.
+    /// </summary>
+    private static LoadoutDraft ExtractionBot() => new()
+    {
+        Name = "Extraction Bot",
+        Description = "Mines the Shallow Rift. Built by the factory from its recipe.",
+        FrameId = LoadoutCatalog.Hauler,
+        Recipe = "extraction_bot",
+        Fitted = new List<string?>
+        {
+            "mining_head_mk1",
+            "standard_cargo_pod",
+            "power_core_mk1",
+            "ablative_plating",
+            "basic_sensor_array",
+        },
+    };
+
+    /// <summary>
+    /// The investigation bot: the shipped <c>evidence_bot</c> on the Surveyor frame. Every socket
+    /// filled and +270 in the budget, so its verdict is <c>COMPLETE</c>.
+    /// </summary>
+    private static LoadoutDraft EvidenceBot() => new()
+    {
+        Name = "Evidence Bot",
+        Description = "Recovers samples from the Native Strata Archive. Built by the factory from its recipe.",
+        FrameId = LoadoutCatalog.Surveyor,
+        Recipe = "evidence_bot",
+        Fitted = new List<string?>
+        {
+            "precision_manipulator",
+            "basic_sensor_array",
+            "power_core_mk1",
+            "evidence_collector",
+        },
+    };
 
     /// <summary>Every socket filled, and the core supplies more than the fittings spend.</summary>
     private static LoadoutDraft SurveyPattern() => new()

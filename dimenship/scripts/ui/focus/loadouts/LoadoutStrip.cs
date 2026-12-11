@@ -6,6 +6,19 @@ using Godot;
 
 namespace Dimenship.Ui;
 
+/// <summary>What the strip's ASSEMBLE slot shows. Hidden for a template the factory has no recipe for.</summary>
+public enum AssembleState
+{
+    Hidden,
+    Ready,
+
+    /// <summary>The first press has been made: the button reads CONFIRM ASSEMBLE.</summary>
+    Armed,
+
+    /// <summary>An order for the item is under way: a reading, not a button.</summary>
+    Assembling,
+}
+
 /// <summary>
 /// The strip under the stage: POWER BUDGET, STATS, BUILD COST, and a DETAILS toggle. It shows the
 /// template as it stands and, while a picker row is previewed, what that candidate would change —
@@ -14,6 +27,11 @@ namespace Dimenship.Ui;
 /// Every state is said in words as well as colour: an over-budget template reads
 /// <c>OVER BUDGET BY 120</c>, a template with no core reads <c>NO POWER SOURCE</c>, and a cost
 /// the vessel cannot cover reads <c>SHORT</c>.
+/// </para>
+/// <para>
+/// For a recipe-bound template the strip also carries ASSEMBLE, which is built once and only shown
+/// or relabelled, like the stat cells. It holds no gate and sends no command: the view owns both,
+/// and the strip reports a press.
 /// </para>
 /// <para>
 /// The per-fitting attribution the old stat table showed is not lost: DETAILS opens it, unchanged,
@@ -40,6 +58,12 @@ public sealed partial class LoadoutStrip : PanelContainer
     private readonly List<(Label Total, Label Change)> _stats = new();
     private HBoxContainer _cost = null!;
     private Button _details = null!;
+    private VBoxContainer _assemble = null!;
+    private Button _assembleButton = null!;
+    private Label _assembling = null!;
+    private Label _assembleRefusal = null!;
+    private AssembleState _assembleState = AssembleState.Hidden;
+    private string? _assembleRefusalText;
 
     public LoadoutStrip(VesselStock stock)
     {
@@ -47,6 +71,9 @@ public sealed partial class LoadoutStrip : PanelContainer
     }
 
     public Action<bool>? DetailsToggled { get; set; }
+
+    /// <summary>Raised on each press of ASSEMBLE; the view's gate decides which press confirms.</summary>
+    public Action? AssemblePressed { get; set; }
 
     public override void _Ready()
     {
@@ -101,10 +128,64 @@ public sealed partial class LoadoutStrip : PanelContainer
         _cost.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
         clip.AddChild(_cost);
 
+        _assemble = new VBoxContainer { Visible = false };
+        _assemble.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        _assemble.CustomMinimumSize = new Vector2(AssembleWidth, 0);
+        row.AddChild(_assemble);
+
+        _assembleButton = new Button { Text = "ASSEMBLE", FocusMode = FocusModeEnum.None };
+        ShellTheme.ApplyGlass(_assembleButton);
+        _assembleButton.Pressed += () => AssemblePressed?.Invoke();
+        _assemble.AddChild(_assembleButton);
+
+        // A reading, in the fixed-width face, with its size and colour as overrides: a label
+        // carries one variation, and the palette names the colour.
+        _assembling = ShellTheme.Text("ASSEMBLING", ShellTheme.Value);
+        _assembling.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        _assembling.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
+        _assembling.Visible = false;
+        _assemble.AddChild(_assembling);
+
+        _assembleRefusal = Trimmed(ShellPalette.FontMicro);
+        _assembleRefusal.AddThemeColorOverride("font_color", ShellPalette.StateFault);
+        _assembleRefusal.Visible = false;
+        _assemble.AddChild(_assembleRefusal);
+
         _details = new Button { Text = "DETAILS", ToggleMode = true, FocusMode = FocusModeEnum.None };
         ShellTheme.ApplyGlass(_details);
         _details.Toggled += open => DetailsToggled?.Invoke(open);
         row.AddChild(_details);
+    }
+
+    /// <summary>
+    /// Shows ASSEMBLE in one of its states, with the planner's refusal beneath it when there is
+    /// one. Visibility and text are assigned only when they change, because this runs on every
+    /// snapshot and a control rewritten per tick is one a press can land on mid-rewrite.
+    /// </summary>
+    public void SetAssemble(AssembleState state, string? refusal)
+    {
+        if (!IsNodeReady())
+        {
+            return;
+        }
+
+        if (state != _assembleState)
+        {
+            _assembleState = state;
+            _assemble.Visible = state != AssembleState.Hidden;
+            _assembleButton.Visible = state is AssembleState.Ready or AssembleState.Armed;
+            _assembling.Visible = state == AssembleState.Assembling;
+            _assembleButton.Text = state == AssembleState.Armed ? "CONFIRM ASSEMBLE" : "ASSEMBLE";
+        }
+
+        var shown = state is AssembleState.Ready or AssembleState.Armed ? refusal : null;
+
+        if (shown != _assembleRefusalText)
+        {
+            _assembleRefusalText = shown;
+            SetTrimmed(_assembleRefusal, shown ?? string.Empty);
+            _assembleRefusal.Visible = shown is not null;
+        }
     }
 
     /// <summary>Sets the toggle without raising <see cref="DetailsToggled"/>, for a view restoring its session state.</summary>
@@ -149,6 +230,9 @@ public sealed partial class LoadoutStrip : PanelContainer
 
     /// <summary>The power section's width, which its readings trim to rather than widen.</summary>
     private const int PowerWidth = 240;
+
+    /// <summary>ASSEMBLE's column, wide enough for CONFIRM ASSEMBLE; its refusal trims rather than widens it.</summary>
+    private const int AssembleWidth = 180;
 
     /// <summary>The widest total and change a stat cell keeps room for; the mock's totals run to four digits.</summary>
     private const string TotalReserve = "00000";
