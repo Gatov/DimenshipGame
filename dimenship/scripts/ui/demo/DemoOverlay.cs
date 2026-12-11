@@ -63,7 +63,10 @@ public sealed partial class DemoOverlay : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        // Anchors and offsets both: the overlay is already in the tree here, and SetAnchorsPreset
+        // alone keeps the current rect, which for a new Control is empty, so every briefing
+        // anchored to the bottom edge drew above the window and the tracker off its left side.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
         // Stop: while a briefing is up the shell behind it is dimmed and not for clicking, and a
