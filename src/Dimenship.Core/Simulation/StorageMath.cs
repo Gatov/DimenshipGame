@@ -178,12 +178,11 @@ internal sealed class StorageMath
     /// </summary>
     private long ReservedVolume(StorageInstance storage)
     {
+        var reserved = ReturningVolume(storage);
         if (!_facilitiesByStorage.TryGetValue(storage.Id, out var facilities))
         {
-            return 0;
+            return reserved;
         }
-
-        var reserved = 0L;
 
         foreach (var facility in facilities)
         {
@@ -198,6 +197,41 @@ internal sealed class StorageMath
             }
 
             reserved += VolumeOf(storage, known, output.Quantity);
+        }
+
+        return reserved;
+    }
+
+    /// <summary>
+    /// The volume a storage is holding back for expeditions away that will land in it: what went
+    /// out plus what the site yields. A launch is refused unless that cargo fits the hold as it
+    /// stood (<c>SimulationEngine.Launch</c>); this is what keeps it fitting while the expedition
+    /// is away. Without it a feed into the pad fills the hold during the trip and the return waits
+    /// for room nobody will make, with nothing on any card to say so. With it, the feed's cargo
+    /// waits at its belt head instead, frozen and visible, and the return lands on its tick.
+    /// <para>
+    /// A return that is already waiting (<see cref="MissionPhase.Inbound"/>) keeps its room held,
+    /// so whatever frees space goes to it before a delivery can take it again.
+    /// </para>
+    /// </summary>
+    private long ReturningVolume(StorageInstance storage)
+    {
+        var reserved = 0L;
+        foreach (var mission in _state.Missions.Missions)
+        {
+            if (mission.Destination != storage.Id
+                || mission.Phase is not (MissionPhase.Outbound or MissionPhase.Inbound))
+            {
+                continue;
+            }
+
+            foreach (var amount in mission.Manifest.Concat(_catalog.Stratum(mission.Target)?.Yields ?? Array.Empty<ItemAmount>()))
+            {
+                if (_items.TryGetValue(amount.Item, out var known))
+                {
+                    reserved += VolumeOf(storage, known, amount.Quantity);
+                }
+            }
         }
 
         return reserved;

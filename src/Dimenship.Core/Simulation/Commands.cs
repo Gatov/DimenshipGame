@@ -84,8 +84,8 @@ public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To)
 /// <summary>
 /// Sends an expedition from a launch pad to a site: the site's requirements leave the pad's hold
 /// now, and come back with the site's yields after its travel ticks. Refused, changing nothing,
-/// for a facility that is not a built pad, a site the catalog lacks, a pad already away, or a hold
-/// short of free stock.
+/// for a facility that is not a built pad, a site the catalog lacks, a pad already away, a hold
+/// short of free stock, or a hold without room for what the site sends back.
 /// </summary>
 public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site) : Command;
 

@@ -124,6 +124,15 @@ public sealed partial class SimulationEngine
             }
         }
 
+        // The return brings back what goes out plus the yields, so against the hold as it stands
+        // now, with what goes out still in it, the yields alone are the difference. A trip whose
+        // return could never land is refused here, where the player can be told, rather than
+        // left waiting for room at the far end of the trip.
+        if (!_storage.Fits(pad.LocalStorage, stratum.Yields))
+        {
+            throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
+        }
+
         return (pad, stratum);
     }
     /// <summary>

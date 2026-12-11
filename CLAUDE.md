@@ -870,9 +870,13 @@ central decisions are ones an implementer would otherwise make differently and w
   site's `TravelTicks`, which is the **whole round trip**.
   - A launch takes **free stock only**, as commissioning does. A bot held for the plan that made
     it is refused, naming the shortage, never launched out from under the claim.
-  - A return lands **whole or not at all** (`StorageMath.Fits`). One that does not fit reads
-    `Inbound`, deposits nothing, and retries each tick. It calls `AllocateFree` per item, because a
-    return is an arrival.
+  - A return lands **whole or not at all** (`StorageMath.Fits`), and the wait is made unreachable
+    on purpose: a launch is refused unless the site's yields fit the pad's hold as it stands, and
+    `RoomForDelivery` holds back an away expedition's whole cargo at its destination
+    (`StorageMath.ReturningVolume`), so a feed into the pad freezes visibly at its belt head rather
+    than taking the return's room. One that still does not fit reads `Inbound`, deposits nothing,
+    keeps its room held and retries each tick. It calls `AllocateFree` per item, because a return
+    is an arrival.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.

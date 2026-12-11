@@ -237,6 +237,42 @@ public class ExpeditionTests
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500), "the first trip's ore stays");
     }
 
+    [Test]
+    public void ALaunch_IsRefused_WhenThePadsHoldCouldNotTakeWhatTheSiteSendsBack()
+    {
+        // 999 slag and the bot fill the pad's hold. The bot coming back fits where it left from;
+        // the ore beside it never would, so the launch is refused rather than sent on a trip whose
+        // return could only wait.
+        var slag = new ItemId("slag");
+        var engine = Vessel().Item(slag, holdCapacity: 1_000).Engine();
+        engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock.Add(new StoredItem(slag, 999));
+        engine.Advance(1);
+
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift), "'pad' has no room in its hold for what rift sends back.");
+    }
+
+    [Test]
+    public void AFeedIntoThePad_LeavesRoomForAnExpeditionAway_SoTheReturnLandsOnItsTick()
+    {
+        // Without the room held back, the feed fills the pad's hold with slag while the bot is
+        // away, and the return waits for room nobody will make. With it, the slag the return
+        // needs room for waits on the belt, frozen where the player can see it.
+        var slag = new ItemId("slag");
+        var feed = new ExecutorId("pad_in");
+        var engine = Vessel()
+            .Item(slag, holdCapacity: 1_000)
+            .Storage(new StorageId("slag_heap"), StorageArchetype.FullHold, new ItemAmount(slag, 999))
+            .Transport(feed, new StorageId("slag_heap"), PadHold, throughputPerTick: 1_000)
+            .Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(slag, 999, new StorageId("slag_heap"), PadHold)), feed);
+
+        engine.Advance(10);
+
+        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+    }
+
     private static void AssertRefused(SimulationEngine engine, Command command, string sentence)
     {
         var stock = engine.Available(PadHold, Bot);
