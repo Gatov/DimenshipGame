@@ -1473,6 +1473,39 @@ public static class WorldSave
             }
         }
 
+        // An expedition away is material the vessel owns, and its return reads the site's yields
+        // off the catalog. A site, pad, hold or item that is gone is reported here, never left for
+        // the return to trip over or the mission to be dropped in silence: either would be a
+        // vessel losing a bot across a load with nothing said.
+        for (var i = 0; i < state.Missions.Missions.Count; i++)
+        {
+            var mission = state.Missions.Missions[i];
+            var at = $"missions.missions[{i}]";
+            if (catalog.Stratum(mission.Target) is null)
+            {
+                errors.Add(new SaveError($"{at}.target", $"no site '{mission.Target}' in the catalog loaded."));
+            }
+
+            if (state.Vessel.Facilities.All(f => f.Id != mission.Dock))
+            {
+                errors.Add(new SaveError($"{at}.dock", $"names no facility '{mission.Dock}'."));
+            }
+
+            if (state.Vessel.Storages.All(s => s.Id != mission.Destination))
+            {
+                errors.Add(new SaveError($"{at}.destination", $"names no storage '{mission.Destination}'."));
+            }
+
+            for (var j = 0; j < mission.Manifest.Count; j++)
+            {
+                if (catalog.Item(mission.Manifest[j].Item) is null)
+                {
+                    errors.Add(new SaveError(
+                        $"{at}.manifest[{j}].item", $"no item '{mission.Manifest[j].Item}' in the catalog loaded."));
+                }
+            }
+        }
+
         foreach (var unlocked in state.Progress.UnlockedSchematics.OrderBy(s => s.Value, StringComparer.Ordinal))
         {
             if (!catalog.Schematics.TryGet(unlocked, out _))
