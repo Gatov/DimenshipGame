@@ -20,6 +20,15 @@ namespace Dimenship.Core.Presentation;
 /// relaunches the craft straight after it lands, and an unload that cleared the hold of the bot
 /// as well would make every relaunch wait on a reload the player never asked for.
 /// </para>
+/// <para>
+/// <see cref="Load"/> and <see cref="Unload"/> net what is already under way, so they are
+/// idempotent between presses. A pad's controls keep LOAD and UNLOAD offered while these are
+/// non-empty, and the bot an accepted load ordered takes minutes to be made and carried; without
+/// the netting, a presenter's second press in that window ordered a second bot, and a second
+/// unload queued a second transfer of cargo the first was already moving. <see cref="Shortfall"/>
+/// does not net: it answers whether the pad is ready to launch, and a bot still on its belt is
+/// not aboard.
+/// </para>
 /// </summary>
 public static class PadCargo
 {
@@ -29,6 +38,10 @@ public static class PadCargo
     /// for another plan cannot be launched (the kernel takes free stock only), so counting it
     /// would tell the player a pad was loaded that the launch would refuse. A site that names an
     /// item twice is read as the sum, as the launch reads it.
+    /// <para>
+    /// Not netted against what is on its way: this is the launch's question (is the pad ready?),
+    /// and a launch takes only what is free in the hold now. <see cref="Load"/> nets it.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<ItemAmount> Shortfall(WorldSnapshot snapshot, StratumDefinition site, StorageId padHold)
     {
@@ -50,9 +63,19 @@ public static class PadCargo
     /// One order per shortfall item, delivering into the pad's hold. A plan makes what the hold
     /// lacks and carries the rest, through the planner's own rules; no second route to a hold is
     /// invented here.
+    /// <para>
+    /// Each shortfall less what unfinished transfers have still to deliver into the pad's hold
+    /// (requested less moved); an open-ended transfer there covers it all. An order already
+    /// placed is not a shortfall to order again, or the press that placed it stays offered and a
+    /// second press orders a second bot. Items left at zero or below are omitted.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<OrderGoal> Load(WorldSnapshot snapshot, StratumDefinition site, StorageId padHold) =>
-        Shortfall(snapshot, site, padHold).Select(s => new OrderGoal(s, padHold)).ToList();
+        Shortfall(snapshot, site, padHold)
+            .Select(s => s with { Quantity = s.Quantity - Incoming(snapshot, padHold, s.Item) })
+            .Where(s => s.Quantity > 0)
+            .Select(s => new OrderGoal(s, padHold))
+            .ToList();
 
     /// <summary>
     /// One hand-queued transfer per item the hold has free stock of, all of it, to the scenario's
@@ -62,6 +85,12 @@ public static class PadCargo
     /// mid-campaign and an order on one that is not yet built would be refused. With no such
     /// route, or nothing free to move, the list is empty. Free stock only: what a plan holds is
     /// that plan's, and moving it would starve the plan.
+    /// <para>
+    /// Less what unfinished transfers out of the pad's hold have still to load (requested less
+    /// loaded); an open-ended one takes the item off the list. Free stock is still in the hold
+    /// until the belt picks it up, so without this a second press queued a second transfer of the
+    /// same cargo, which would then sit waiting on stock the first had taken.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<QueueTask> Unload(
         WorldSnapshot snapshot, Scenario scenario, StorageId padHold, StratumDefinition? keepFor)
@@ -81,7 +110,7 @@ public static class PadCargo
 
         foreach (var stock in hold?.Items ?? Array.Empty<ItemStock>())
         {
-            var free = stock.Amount - stock.Held;
+            var free = stock.Amount - stock.Held - Outgoing(snapshot, padHold, stock.Id);
             if (free > 0 && !kept.Contains(stock.Id))
             {
                 var move = new Transfer(stock.Id, free, padHold, scenario.Hold);
@@ -90,6 +119,43 @@ public static class PadCargo
         }
 
         return tasks;
+    }
+
+    /// <summary>
+    /// What unfinished transfers of <paramref name="item"/> into <paramref name="storage"/> have
+    /// still to deliver. An open-ended transfer is read as covering everything.
+    /// </summary>
+    private static long Incoming(WorldSnapshot snapshot, StorageId storage, ItemId item) =>
+        Remaining(snapshot, item, t => t.To == storage, task => task.MovedQuantity);
+
+    /// <summary>
+    /// What unfinished transfers of <paramref name="item"/> out of <paramref name="storage"/>
+    /// have still to load. An open-ended transfer is read as taking everything.
+    /// </summary>
+    private static long Outgoing(WorldSnapshot snapshot, StorageId storage, ItemId item) =>
+        Remaining(snapshot, item, t => t.From == storage, task => task.LoadedQuantity);
+
+    private static long Remaining(
+        WorldSnapshot snapshot, ItemId item, Func<Transfer, bool> matches, Func<TaskInstanceState, long> done)
+    {
+        long remaining = 0;
+        foreach (var task in snapshot.Tasks)
+        {
+            if (task.State == TaskState.Complete || task.Action is not Transfer transfer
+                || transfer.Item != item || !matches(transfer))
+            {
+                continue;
+            }
+
+            if (transfer.Quantity is not { } quantity)
+            {
+                return long.MaxValue;
+            }
+
+            remaining += Math.Max(0, quantity - done(task));
+        }
+
+        return remaining;
     }
 
     private static long Free(WorldSnapshot snapshot, StorageId storage, ItemId item) =>

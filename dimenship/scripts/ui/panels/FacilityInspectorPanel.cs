@@ -68,6 +68,17 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private PadControls? _padControls;
 
+    /// <summary>
+    /// Whether this delivery shows <see cref="_padControls"/>: cleared at the top of
+    /// <see cref="OnSnapshot"/>, set by <see cref="Executor"/> for a built dock, and applied once
+    /// at the end. Not reset through <c>Visible</c> as <see cref="_actionButton"/> is: every
+    /// change of <c>Visible</c> notifies the children, and an <see cref="OptionButton"/> closes
+    /// its popup and a <see cref="BaseButton"/> drops a press in progress when hidden, so a pad
+    /// hidden and re-shown on every snapshot closed its site list every tick and lost a click
+    /// whose release fell on the next one.
+    /// </summary>
+    private bool _showPad;
+
     public override PanelId Id => ShellRoot.FacilityInspectorId;
 
     public override string Title => "Facility Inspector";
@@ -148,10 +159,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _actionButton.Visible = false;
         _pendingActionCommand = null;
         _actionButton.Disabled = false;
-        if (_padControls is not null)
-        {
-            _padControls.Visible = false;
-        }
+        _showPad = false;
 
         var selectedId = _context?.CurrentSelection?.Id;
         if (selectedId != _buildFor)
@@ -169,6 +177,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             Head("NO SELECTION", string.Empty, null);
             Sync();
+            ApplyPadVisibility();
             return;
         }
 
@@ -189,6 +198,19 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
 
         Sync();
+        ApplyPadVisibility();
+    }
+
+    /// <summary>
+    /// Sets the pad controls' visibility once per delivery, and only when it changes, so a pad that
+    /// stays selected never toggles (see <see cref="_showPad"/>).
+    /// </summary>
+    private void ApplyPadVisibility()
+    {
+        if (_padControls is not null && _padControls.Visible != _showPad)
+        {
+            _padControls.Visible = _showPad;
+        }
     }
 
     private void Executor(WorldSnapshot snapshot, string id)
@@ -375,7 +397,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // lands are both there, so the rows just above show what the controls below act on.
         if (executor.Type == FacilityType.MissionDock && _padControls is not null)
         {
-            _padControls.Visible = true;
+            _showPad = true;
             _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
         }
     }

@@ -81,7 +81,7 @@ public sealed partial class PadControls : VBoxContainer
         _site = new OptionButton { FocusMode = FocusModeEnum.None };
         foreach (var site in _sites)
         {
-            _site.AddItem(site.Label.ToUpperInvariant());
+            _site.AddItem(Labels.Site(site.Id));
         }
 
         if (_sites.Count > 0)

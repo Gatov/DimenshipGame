@@ -51,6 +51,22 @@ public class PadCargoTests
     }
 
     [Test]
+    public void Load_AfterAnAcceptedLoad_OrdersNothingMore()
+    {
+        var engine = Shipped.Engine();
+        ShippedPads.Build(engine, DefaultVessel.DockA);
+        foreach (var order in PadCargo.Load(engine.Snapshot, Rift, DefaultVessel.DockAHold))
+        {
+            Assert.That(engine.Execute(order), Is.InstanceOf<CommandAccepted>());
+        }
+
+        engine.Advance(1);
+
+        Assert.That(engine.Free(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot), Is.Zero, "the bot is still on its way");
+        Assert.That(PadCargo.Load(engine.Snapshot, Rift, DefaultVessel.DockAHold), Is.Empty, "a second press must not order a second bot");
+    }
+
+    [Test]
     public void Shortfall_CountsOnlyFreeStock_SoABotHeldForAPlanIsStillShort()
     {
         var snapshot = Shipped.Engine().Snapshot;
@@ -115,6 +131,24 @@ public class PadCargoTests
         Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix), Is.EqualTo(before + 80_000));
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.Zero);
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot), Is.EqualTo(1_000), "kept for the next trip");
+    }
+
+    [Test]
+    public void Unload_AfterAnAcceptedUnload_QueuesNothingMore()
+    {
+        var engine = PadAfterARiftTrip();
+        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold, Rift))
+        {
+            Assert.That(engine.Execute(task), Is.InstanceOf<CommandAccepted>());
+        }
+
+        engine.Advance(1);
+
+        Assert.That(engine.Free(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.GreaterThan(0), "the belt has not loaded it all");
+        Assert.That(
+            PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold, Rift),
+            Is.Empty,
+            "a second press must not queue a second transfer of the same cargo");
     }
 
     [Test]
