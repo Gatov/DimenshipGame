@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** A mission prepares, flies out, works, flies home and unloads, and can be called back
 while it prepares. A player can load, launch, cancel and unload a Launch Pad from the inspector. A
