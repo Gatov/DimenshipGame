@@ -193,3 +193,16 @@ public enum MissionPhase
     /// </summary>
     Cancelled,
 }
+
+/// <summary>
+/// Which phases are a mission under way. Beside the enum, and shared by the ledger's
+/// <see cref="Mission.IsUnderWay"/> and the shell's pad projection, because two lists of the same
+/// five phases would drift the day a phase is appended, and a pad would show a craft as finished
+/// that the kernel still holds a room for.
+/// </summary>
+public static class MissionPhases
+{
+    /// <summary>Launched and not yet landed: <see cref="MissionPhase.Preparing"/> through <see cref="MissionPhase.Unloading"/>.</summary>
+    public static bool IsUnderWay(MissionPhase phase) => phase is MissionPhase.Preparing or MissionPhase.Outbound
+        or MissionPhase.Working or MissionPhase.Inbound or MissionPhase.Unloading;
+}

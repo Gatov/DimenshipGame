@@ -14,22 +14,14 @@ namespace Dimenship.Core.Tests.Simulation;
 /// </summary>
 public class ShippedExpeditionTests
 {
-    private const long Bound = Units.TicksPerHour;
+    private const long Bound = ShippedPads.Bound;
 
     [Test]
     public void FromANewCampaign_TheFirstPadABotAndTheShallowRift_BringMatterMixHome()
     {
         var engine = Shipped.Engine();
-        var pad = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA);
-        var order = ConstructionOrder.For(engine.Catalog.Facility(pad.Archetype)!, pad.Id, pad.LocalStorage)!;
-
-        Assert.That(engine.Execute(new OrderGoal(order.Goal, order.Destination)), Is.InstanceOf<CommandAccepted>());
-        var built = AdvanceUntil(engine, () => pad.Built);
-
-        Assert.That(
-            engine.Execute(new OrderGoal(new ItemAmount(DefaultVessel.ExtractionBot, 1_000), DefaultVessel.DockAHold)),
-            Is.InstanceOf<CommandAccepted>());
-        var botReady = AdvanceUntil(engine, () => engine.Free(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot) == 1_000);
+        var built = ShippedPads.Build(engine, DefaultVessel.DockA);
+        var botReady = ShippedPads.BringBot(engine, DefaultVessel.DockAHold, DefaultVessel.ExtractionBot);
 
         TestContext.Out.WriteLine($"pad built at tick {built}; extraction bot free on the pad at tick {botReady}");
 
@@ -101,16 +93,5 @@ public class ShippedExpeditionTests
             Assert.That(unlocked, Does.Contain(schematic), $"{schematic}");
             Assert.That(catalog.Item(bot)!.Workpiece, Is.False, $"{bot}: a bot leaves through a pad, which accepts no workpiece");
         }
-    }
-
-    private static long AdvanceUntil(SimulationEngine engine, Func<bool> done)
-    {
-        while (!done())
-        {
-            Assert.That(engine.State.Clock.Tick, Is.LessThan(Bound), "the demo's extraction loop overran an operational hour");
-            engine.Advance(1);
-        }
-
-        return engine.State.Clock.Tick;
     }
 }

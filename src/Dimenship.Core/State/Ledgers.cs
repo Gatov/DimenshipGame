@@ -358,8 +358,7 @@ public sealed class Mission
     /// the bots it puts back are part of the cargo the hold already keeps room for.
     /// </para>
     /// </summary>
-    public bool IsUnderWay => Phase is MissionPhase.Preparing or MissionPhase.Outbound
-        or MissionPhase.Working or MissionPhase.Inbound or MissionPhase.Unloading;
+    public bool IsUnderWay => MissionPhases.IsUnderWay(Phase);
 }
 
 /// <summary>Missions, and the counter that mints their ids.</summary>
