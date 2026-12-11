@@ -140,20 +140,65 @@ public sealed partial class BriefingPanel : PanelContainer
         _title.Text = beat.Title;
         _hint.Text = beat.Hint ?? "";
 
+        ClearBody();
+
+        foreach (var line in beat.Body)
+        {
+            AddBodyLine(line, ShellTheme.Prose);
+        }
+
+        _checklist.Bind(beat);
+    }
+
+    /// <summary>
+    /// Lays the panel out as the debrief of the latest archive trip: the kicker counts the attempt,
+    /// the title is the outcome's headline, and the body is the rule trace, one line per rule that
+    /// fired. A trace line is a reading and draws in the fixed-width face, so rule numbers line up;
+    /// the last line is the conclusion and is a sentence, so it draws as one. With no
+    /// <paramref name="record"/> (a beat entered before any trip was judged) there is nothing to
+    /// report, and the panel says only that it is a debrief rather than inventing an outcome. The
+    /// beat's own hint is what HINT reveals, and the overlay decides when it is on offer.
+    /// </summary>
+    public void BindDebrief(Beat beat, DebriefRecord? record)
+    {
+        _hint.Text = beat.Hint ?? "";
+
+        ClearBody();
+
+        if (record is null)
+        {
+            _kicker.Text = "DEBRIEF";
+            _title.Text = "Debrief";
+        }
+        else
+        {
+            _kicker.Text = $"DEBRIEF \u00b7 ATTEMPT {record.Attempt}";
+            _title.Text = record.Outcome.Headline;
+
+            var trace = record.Outcome.Trace;
+            for (var i = 0; i < trace.Count; i++)
+            {
+                AddBodyLine(trace[i], i == trace.Count - 1 ? ShellTheme.Prose : ShellTheme.Value);
+            }
+        }
+
+        _checklist.Bind(beat);
+    }
+
+    private void ClearBody()
+    {
         foreach (var child in _body.GetChildren())
         {
             _body.RemoveChild(child);
             child.QueueFree();
         }
+    }
 
-        foreach (var line in beat.Body)
-        {
-            var label = ShellTheme.Text(line, ShellTheme.Prose);
-            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _body.AddChild(label);
-        }
-
-        _checklist.Bind(beat);
+    private void AddBodyLine(string text, string variation)
+    {
+        var label = ShellTheme.Text(text, variation);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _body.AddChild(label);
     }
 
     /// <summary>
