@@ -141,6 +141,68 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// Calls a launch back: the bots go back into the pad's hold, the mission becomes
+    /// <see cref="MissionPhase.Cancelled"/> and stays in the ledger. Only while the craft is still
+    /// <see cref="MissionPhase.Preparing"/>, because that is the one phase in which nothing has left
+    /// the pad (spec D13); once it has flown, the bots are away and a call-back would have to
+    /// invent a flight home. Public, like the other command methods, for the kernel suite.
+    /// <para>
+    /// The hold always has room: <see cref="Mission.IsUnderWay"/> kept the room for the whole
+    /// return, the manifest included, from the launch on. The room check is still made, as the net
+    /// under that reservation, because a bot deposited past capacity would be material from
+    /// nowhere. A cancel is an arrival, so each item put back is offered to outstanding claims
+    /// (<see cref="AllocateFree"/>); free stock left beside a plan that needs it would break the
+    /// claims invariant.
+    /// </para>
+    /// </summary>
+    public void CancelExpedition(MissionId mission)
+    {
+        var cancelled = RequireCancellable(mission);
+
+        foreach (var amount in cancelled.Manifest)
+        {
+            _storage.Deposit(cancelled.Destination, amount.Item, amount.Quantity);
+        }
+
+        cancelled.Phase = MissionPhase.Cancelled;
+        Emit(EventCategory.Logistics, EventCode.ExpeditionCancelled, cancelled.Dock.Value,
+            new Dictionary<string, long> { ["mission"] = cancelled.Id.Value });
+
+        foreach (var amount in cancelled.Manifest)
+        {
+            AllocateFree(cancelled.Destination, amount.Item);
+        }
+
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Every check a cancel makes, none of which changes anything, so a refusal is honestly
+    /// "nothing happened". A mission past preparing is refused whether it is away or finished: the
+    /// player's question in both cases is "can I still call it back", and the answer is the same.
+    /// </summary>
+    private Mission RequireCancellable(MissionId id)
+    {
+        var mission = State.Missions.Missions.FirstOrDefault(m => m.Id == id)
+            ?? throw new ArgumentException($"No mission {id}.");
+
+        if (mission.Phase != MissionPhase.Preparing)
+        {
+            var site = Catalog.Stratum(mission.Target)?.Label ?? mission.Target.Value;
+            throw new ArgumentException(
+                $"The craft to {site} has left; only a craft still preparing can be called back.");
+        }
+
+        if (!_storage.Fits(mission.Destination, mission.Manifest))
+        {
+            var pad = _facilitiesById[mission.Dock];
+            throw new ArgumentException($"'{WorldState.NameOf(Catalog, pad)}' has no room to take the bots back.");
+        }
+
+        return mission;
+    }
+
+    /// <summary>
     /// The tick's first phase after standing draw: every mission whose timed phase ends this tick
     /// steps to the next, in ledger order, and every craft docked lands its cargo if it can.
     /// <see cref="MissionPhase.Preparing"/> becomes <see cref="MissionPhase.Outbound"/> for the

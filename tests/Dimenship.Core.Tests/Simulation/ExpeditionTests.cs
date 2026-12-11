@@ -340,6 +340,141 @@ public class ExpeditionTests
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
     }
 
+    [Test]
+    public void ACancel_WhilePreparing_PutsTheBotsBackInThePadsHold_AndFreesThePad()
+    {
+        var engine = Vessel().Engine();
+        engine.Advance(3);
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        engine.Advance(4);
+
+        var result = engine.Execute(new CancelExpedition(mission.Id));
+
+        Assert.That(result, Is.InstanceOf<CommandAccepted>());
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Cancelled));
+        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000), "the whole manifest is back");
+        Assert.That(engine.Free(PadHold, Bot), Is.EqualTo(1_000), "and free to be sent or planned again");
+        Assert.That(engine.Available(PadHold, Ore), Is.Zero, "the site was never reached, so it yielded nothing");
+        Assert.That(engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Cancelled));
+        Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null);
+        Assert.That(
+            engine.Snapshot.RecentEvents.Count(e =>
+                e.Code == EventCode.ExpeditionCancelled && e.Category == EventCategory.Logistics
+                && e.Subject == Pad.Value && e.Data["mission"] == mission.Id.Value),
+            Is.EqualTo(1));
+        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>(),
+            "a cancelled mission is not under way, so the pad can launch again");
+        Assert.That(engine.State.Missions.Missions.Select(m => m.Phase),
+            Is.EqualTo(new[] { MissionPhase.Cancelled, MissionPhase.Preparing }));
+    }
+
+    [Test]
+    public void ACancel_OnTheLastTickOfPreparation_IsAccepted()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        engine.Advance(SimulationEngine.LaunchPreparationTicks - 1);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Preparing));
+
+        Assert.That(engine.Execute(new CancelExpedition(mission.Id)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Cancelled));
+    }
+
+    [Test]
+    public void ACancel_OnceTheCraftHasLeft_IsRefused_AndNothingChanges()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        engine.Advance(SimulationEngine.LaunchPreparationTicks);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Outbound));
+
+        AssertRefused(
+            engine, new CancelExpedition(mission.Id),
+            "The craft to rift has left; only a craft still preparing can be called back.");
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Outbound));
+    }
+
+    [Test]
+    public void ACancel_OfNoSuchMission_IsRefused()
+    {
+        var engine = Vessel().Engine();
+
+        AssertRefused(engine, new CancelExpedition(new MissionId(99)), "No mission 99.");
+    }
+
+    [Test]
+    public void ACancel_OfAFinishedMission_IsRefused()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        engine.Advance(Trip);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+
+        AssertRefused(
+            engine, new CancelExpedition(mission.Id),
+            "The craft to rift has left; only a craft still preparing can be called back.");
+    }
+
+    [Test]
+    public void ACancelledMission_IsKept_AndHoldsNoRoom()
+    {
+        // 999 slag and the bot fill the pad's hold. While the mission is under way its return's room
+        // is held back, so a feed of slag cannot take it; once cancelled, the bot is back and the
+        // ore it would have brought is not coming, so that room is free to a delivery again.
+        var feed = new ExecutorId("pad_in");
+        var heap = new StorageId("slag_heap");
+        var engine = Vessel()
+            .Storage(heap, StorageArchetype.FullHold, new ItemAmount(Slag, 999))
+            .Transport(feed, heap, PadHold, throughputPerTick: 1_000)
+            .Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 999, heap, PadHold)), feed);
+
+        engine.Advance(3);
+        Assert.That(engine.Available(PadHold, Slag), Is.LessThan(999), "the reserved room keeps some of the slag out while the mission is under way");
+
+        engine.Execute(new CancelExpedition(mission.Id));
+        engine.Advance(5);
+
+        Assert.That(engine.State.Missions.Missions, Has.Count.EqualTo(1), "a cancelled mission stays in the ledger");
+        Assert.That(engine.Available(PadHold, Slag), Is.EqualTo(999), "and holds no room: the slag lands now");
+        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+    }
+
+    [Test]
+    public void ACancel_OffersTheBotsToOutstandingClaims()
+    {
+        // A plan that will haul bots out of the pad's hold: its need there has nothing inbound while
+        // the bots are aboard, so the bots a cancel puts back must be held for it that tick.
+        var padOut = new ExecutorId("pad_out");
+        var engine = Vessel()
+            .Transport(padOut, PadHold, Hold, throughputPerTick: 100, lengthTicks: 3)
+            .Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        var plan = engine.Commit(new ProductionPlan(
+            new ItemAmount(Bot, 1_000),
+            Hold,
+            new[] { new PlannedTask(new TaskScript(Array.Empty<Condition>(), new Transfer(Bot, 1_000, PadHold, Hold)), padOut, 0) },
+            Array.Empty<Unplannable>(),
+            0));
+        Assert.That(engine.State.Claims.Held(plan.Plan, PadHold, Bot), Is.Zero, "the bots are away, so nothing is held yet");
+
+        engine.Execute(new CancelExpedition(mission.Id));
+
+        Assert.That(engine.State.Claims.Held(plan.Plan, PadHold, Bot), Is.EqualTo(1_000), "the plan receives the returned bots");
+        Assert.That(engine.Free(PadHold, Bot), Is.Zero);
+        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+    }
+
     private static void AssertRefused(SimulationEngine engine, Command command, string sentence)
     {
         var stock = engine.Available(PadHold, Bot);

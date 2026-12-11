@@ -134,6 +134,10 @@ public sealed partial class SimulationEngine
                 Launch(launch.Dock, launch.Site);
                 return Done();
 
+            case CancelExpedition cancel:
+                CancelExpedition(cancel.Mission);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

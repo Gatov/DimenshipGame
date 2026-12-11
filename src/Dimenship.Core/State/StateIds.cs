@@ -184,4 +184,12 @@ public enum MissionPhase
     /// until the hold has space for all of it. Untimed, because it ends on room, not on a tick.
     /// </summary>
     Unloading,
+
+    /// <summary>
+    /// Called back while preparing: the bots went back into the pad's hold and the craft never
+    /// left. A finished state, kept in the ledger like <see cref="Delivered"/>, and not under way,
+    /// so the pad is free to launch again and no room is held back for a return that will not
+    /// come. Appended after <see cref="Unloading"/>, as the house rule for enums requires.
+    /// </summary>
+    Cancelled,
 }

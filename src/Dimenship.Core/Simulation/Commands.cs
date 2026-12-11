@@ -90,6 +90,15 @@ public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To)
 /// </summary>
 public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site) : Command;
 
+/// <summary>
+/// Calls a launch back while its craft is still preparing on the pad: the bots go back into the
+/// pad's hold and the mission is kept as cancelled. Refused, changing nothing, for a mission the
+/// ledger does not hold, for one past <see cref="MissionPhase.Preparing"/> (a craft that has left
+/// cannot be recalled, and a finished one has nothing to recall), or for a hold with no room to
+/// take the bots back.
+/// </summary>
+public sealed record CancelExpedition(MissionId Mission) : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {

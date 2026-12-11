@@ -206,6 +206,7 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.FacilityBuilt => ("BUILT", ShellPalette.StateOk),
             EventCode.ExpeditionReturned => ("BACK ", ShellPalette.StateOk),
             EventCode.ExpeditionLaunched => ("LAUNC", ShellPalette.TextPrimary),
+            EventCode.ExpeditionCancelled => ("CANCL", ShellPalette.TextPrimary),
             EventCode.TaskQueued => ("QUEUE", ShellPalette.TextPrimary),
             EventCode.PlanCommitted => ("PLAN ", ShellPalette.TextPrimary),
             EventCode.PlanAmended => ("AMEND", ShellPalette.TextPrimary),
