@@ -126,4 +126,57 @@ public sealed partial class SimulationEngine
 
         return (pad, stratum);
     }
+    /// <summary>
+    /// The tick's first phase after standing draw: every expedition due back lands, in ledger
+    /// order, with what went out (<see cref="Mission.Manifest"/>) followed by what the site
+    /// yields. A return is an unload, and it comes before transport for the reason a belt unloads
+    /// before it advances: cargo landing this tick can be picked up by a line leaving the pad this
+    /// same tick, rather than sitting a tick for nothing.
+    /// <para>
+    /// A return lands <b>whole or not at all</b> (<see cref="StorageMath.Fits"/>). One that does
+    /// not fit reads <see cref="MissionPhase.Inbound"/>, deposits nothing and emits nothing, and
+    /// tries again every tick until the hold has room. Depositing what fits would drop the rest:
+    /// material destroyed, which GDD §5.10 forbids, and there is no other place in the kernel to
+    /// keep it. Waiting is honest because the cargo still exists, on its way home.
+    /// </para>
+    /// <para>
+    /// Each item landed is offered to outstanding claims (<see cref="AllocateFree"/>): a return is
+    /// an arrival, and free stock left beside a plan that needs it breaks the claims invariant.
+    /// A site the catalog has lost cannot reach here, because a load reports it as drift.
+    /// </para>
+    /// </summary>
+    private void ReturnExpeditions()
+    {
+        var now = State.Clock.Tick;
+        foreach (var mission in State.Missions.Missions)
+        {
+            if (mission.Phase is not (MissionPhase.Outbound or MissionPhase.Inbound) || mission.ArrivesAtTick > now)
+            {
+                continue;
+            }
+
+            var cargo = new List<ItemAmount>(mission.Manifest);
+            cargo.AddRange(Catalog.Stratum(mission.Target)!.Yields);
+
+            if (!_storage.Fits(mission.Destination, cargo))
+            {
+                mission.Phase = MissionPhase.Inbound;
+                continue;
+            }
+
+            foreach (var landed in cargo)
+            {
+                _storage.Deposit(mission.Destination, landed.Item, landed.Quantity);
+            }
+
+            mission.Phase = MissionPhase.Delivered;
+            Emit(EventCategory.Logistics, EventCode.ExpeditionReturned, mission.Dock.Value,
+                new Dictionary<string, long> { ["mission"] = mission.Id.Value });
+
+            foreach (var landed in cargo)
+            {
+                AllocateFree(mission.Destination, landed.Item);
+            }
+        }
+    }
 }

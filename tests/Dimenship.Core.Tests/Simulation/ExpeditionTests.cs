@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Planning;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -119,6 +120,121 @@ public class ExpeditionTests
         AssertRefused(
             engine, new LaunchExpedition(Pad, Rift),
             $"'pad' has {Units.Format(0)} bot free to send; the site needs {Units.Format(1_000)}.");
+    }
+
+    [Test]
+    public void AnExpedition_Returns_OnItsArrivalTick_WithWhatItTookAndWhatTheSiteYields()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+
+        engine.Advance(9);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Outbound));
+        Assert.That(engine.Available(PadHold, Ore), Is.Zero);
+        Assert.That(engine.Available(PadHold, Bot), Is.Zero);
+
+        engine.Advance(1);
+
+        Assert.That(engine.State.Clock.Tick, Is.EqualTo(mission.ArrivesAtTick));
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+        Assert.That(
+            engine.Snapshot.RecentEvents.Count(e =>
+                e.Code == EventCode.ExpeditionReturned && e.Category == EventCategory.Logistics
+                && e.Subject == Pad.Value && e.Data["mission"] == mission.Id.Value),
+            Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AReturnThatDoesNotFit_WaitsInbound_AndLandsWhole_WhenRoomAppears()
+    {
+        // 999 slag fills all but a thousandth of the pad's hold. A thousand bot or five hundred ore
+        // would fit there alone; the two together do not, so the return must wait whole.
+        var slag = new ItemId("slag");
+        var engine = Vessel().Item(slag, holdCapacity: 1_000).Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        var padHold = engine.State.Vessel.Storages.Single(s => s.Id == PadHold);
+        padHold.Stock.Add(new StoredItem(slag, 999));
+
+        engine.Advance(10);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
+        Assert.That(engine.Available(PadHold, Bot), Is.Zero, "nothing of the cargo was deposited");
+        Assert.That(engine.Available(PadHold, Ore), Is.Zero, "nothing of the cargo was deposited");
+        Assert.That(engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.ExpeditionReturned), Is.False);
+
+        engine.Advance(3);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound), "it keeps waiting while the hold stays full");
+
+        padHold.Stock[padHold.Stock.FindIndex(x => x.Item == slag)] = new StoredItem(slag, 0);
+        engine.Advance(1);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+        Assert.That(engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.ExpeditionReturned), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ReturnedCargo_IsPickedUpByAnOutboundLine_TheTickItLands()
+    {
+        var padOut = new ExecutorId("pad_out");
+        var engine = Vessel()
+            .Transport(padOut, PadHold, Hold, throughputPerTick: 100, lengthTicks: 3)
+            .Transfer(Ore, 500, PadHold, Hold, padOut)
+            .Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+
+        engine.Advance(9);
+        Assert.That(engine.Snapshot.Transports.Single(t => t.Id == padOut).Parcels, Is.Empty);
+
+        engine.Advance(1);
+
+        Assert.That(engine.Snapshot.Transports.Single(t => t.Id == padOut).Parcels, Is.Not.Empty,
+            "a return is an unload, and runs before transport loads");
+    }
+
+    [Test]
+    public void AReturn_LeavesNoClaimShortWhileFreeStockSitsBesideIt()
+    {
+        // A plan that will haul the site's ore away from the pad: its need at the pad's hold has
+        // nothing inbound, so ore landing there must be held for it the tick it lands.
+        var padOut = new ExecutorId("pad_out");
+        var engine = Vessel()
+            .Transport(padOut, PadHold, Hold, throughputPerTick: 100, lengthTicks: 3)
+            .Engine();
+        engine.Commit(new ProductionPlan(
+            new ItemAmount(Ore, 500),
+            Hold,
+            new[] { new PlannedTask(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 500, PadHold, Hold)), padOut, 0) },
+            Array.Empty<Unplannable>(),
+            0));
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+
+        engine.Advance(10);
+
+        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+    }
+
+    [Test]
+    public void APad_CanLaunchAgain_OnceItsExpeditionIsDelivered()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+
+        engine.Advance(10);
+        var again = engine.Execute(new LaunchExpedition(Pad, Rift));
+
+        Assert.That(again, Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.State.Missions.Missions.Select(m => m.Phase),
+            Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Outbound }));
+        Assert.That(engine.Available(PadHold, Bot), Is.Zero);
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500), "the first trip's ore stays");
     }
 
     private static void AssertRefused(SimulationEngine engine, Command command, string sentence)
