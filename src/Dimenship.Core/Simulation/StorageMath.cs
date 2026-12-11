@@ -280,6 +280,59 @@ internal sealed class StorageMath
         return free <= 0 ? 0 : free * capacity / StorageArchetype.FullVolume;
     }
 
+    /// <summary>
+    /// Whether several amounts fit in a storage <b>together</b>, as one arrival. An expedition's
+    /// return is the caller: it deposits its whole cargo or none of it, because depositing the
+    /// part that fits and losing the rest destroys material (GDD §5.10), and holding the rest
+    /// somewhere else would invent a place the kernel does not have.
+    /// <para>
+    /// <see cref="Room"/> asked once per item cannot answer this: each item is told about the same
+    /// free volume, so two amounts can each have room alone and come out over full together.
+    /// Here the storage is measured as it would stand afterwards, each item's existing holding and
+    /// every amount of it summed before its volume is taken, so the rounding is that of one
+    /// deposit of the total and never of several smaller ones.
+    /// </para>
+    /// <para>
+    /// False for a storage the vessel does not have, an item the catalog does not know, and a
+    /// workpiece the storage does not accept (K3), as <see cref="Room"/> answers 0 for each.
+    /// </para>
+    /// </summary>
+    public bool Fits(StorageId storage, IReadOnlyList<ItemAmount> amounts)
+    {
+        if (!_storages.TryGetValue(storage, out var instance))
+        {
+            return false;
+        }
+
+        var after = new Dictionary<ItemId, long>();
+        foreach (var stored in instance.Stock)
+        {
+            after[stored.Item] = stored.Amount;
+        }
+
+        foreach (var amount in amounts)
+        {
+            if (!_items.ContainsKey(amount.Item) || !_acceptance.Accepts(storage, amount.Item))
+            {
+                return false;
+            }
+
+            after[amount.Item] = after.GetValueOrDefault(amount.Item) + amount.Quantity;
+        }
+
+        // Summing in any order is exact for integers, so iterating the dictionary decides nothing.
+        var occupied = 0L;
+        foreach (var (item, quantity) in after)
+        {
+            if (quantity > 0 && _items.TryGetValue(item, out var known))
+            {
+                occupied += VolumeOf(instance, known, quantity);
+            }
+        }
+
+        return occupied <= StorageArchetype.FullVolume;
+    }
+
     public void Deposit(StorageId storage, ItemId item, long quantity) =>
         Set(storage, item, Available(storage, item) + quantity);
 
