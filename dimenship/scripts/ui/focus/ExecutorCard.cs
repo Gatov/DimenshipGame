@@ -92,9 +92,18 @@ public sealed partial class ExecutorCard : NodeCard
         // Before any plan, the phase word was UNBUILT directly under a headline already reading Not
         // built. That one case spends the line on what to do about it instead; every phase after it
         // still names itself here, in the vocabulary the inspector shares.
+        //
+        // A built pad with a craft out spends the line on the mission instead, in the words its
+        // inspector controls use: MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
+        // the site, and says nothing about the one thing the pad is doing.
         var progress = executor.Built ? null : ConstructionProgress.For(snapshot, _id);
+        var mission = executor.Built && executor.Type == FacilityType.MissionDock
+            ? PadMissions.For(snapshot, _id).UnderWay
+            : null;
         _detail.Text = progress is null
-            ? $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}"
+            ? mission is not null
+                ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission.Phase)}"
+                : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}"
             : progress.Phase == ConstructionPhase.Unplanned && _buildable
                 ? "DOUBLE-CLICK TO BUILD"
                 : Phase(progress);

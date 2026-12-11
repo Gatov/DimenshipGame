@@ -712,7 +712,7 @@ public class ContentLoaderTests
     private const string OreRequired = """[ { "item": "ore", "quantity": 1000 } ]""";
 
     /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
-    private static string Site(string? kind, string? requires) => $$"""
+    private static string Site(string? kind, string? requires, long? transit = 5, long? work = 10, string extra = "") => $$"""
         {
           "strata": [
             {
@@ -721,7 +721,9 @@ public class ContentLoaderTests
               {{(kind is null ? "" : $"\"kind\": \"{kind}\",")}}
               {{(requires is null ? "" : "\"requires\": " + requires + ",")}}
               "yields": [ { "item": "alloy", "quantity": 500 } ],
-              "travelTicks": 10,
+              {{(transit is null ? "" : $"\"transitTicks\": {transit},")}}
+              {{(work is null ? "" : $"\"workTicks\": {work},")}}
+              {{extra}}
               "energyCost": 0,
               "hazardPermille": 0
             }
@@ -776,5 +778,54 @@ public class ContentLoaderTests
 
         Assert.That(Messages(result), Is.Empty);
         Assert.That(result.Catalog!.Stratum(new StratumId("shelf"))!.Requires, Is.Empty);
+    }
+
+    [Test]
+    public void AStratum_LoadsItsTransitTime_AndItsWorkTime()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, 5, 10)).Load();
+
+        Assert.That(Messages(result), Is.Empty);
+        var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
+        Assert.That(site.TransitTicks, Is.EqualTo(5));
+        Assert.That(site.WorkTicks, Is.EqualTo(10));
+    }
+
+    [Test]
+    public void AStratum_WithoutTransitTicks_IsRejected()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, transit: null)).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].transitTicks"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void AStratum_WithoutWorkTicks_IsRejected()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, work: null)).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].workTicks"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void AStratum_WithZeroWorkTicks_IsRejected()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, work: 0)).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].workTicks"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void AStratum_StillNamingTravelTicks_IsRejectedAsAnUnknownField()
+    {
+        var result = ContentTree.Valid()
+            .Write(ContentTree.Strata, Site("mining", OreRequired, extra: "\"travelTicks\": 10,")).Load();
+
+        Assert.That(result.Succeeded, Is.False, "a file still naming the round trip must not load");
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Message.Contains("travelTicks")), Is.True,
+            string.Join("\n", Messages(result)));
     }
 }

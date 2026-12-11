@@ -159,9 +159,9 @@ internal sealed class WorldBuilder
     /// </summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        IReadOnlyList<ItemAmount> yields, long travelTicks)
+        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks)
     {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, travelTicks, 0, 0));
+        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0));
         return this;
     }
 

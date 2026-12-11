@@ -400,6 +400,39 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// The demo director's glass: the briefing panel, and with <paramref name="compact"/> the
+    /// objective tracker in the corner. A <see cref="Pane"/> in every respect but its border, which
+    /// is <see cref="ShellPalette.ProjectionGuide"/> instead of the hairline
+    /// <see cref="ShellPalette.Border"/>. The publisher demo spec (section 3) draws the briefing in
+    /// the projection colours the loadout console already uses; with the pane's own hairline it
+    /// would read as one more docked panel that happened to open, and a directive the player is
+    /// meant to stop and read has to look like it came from somewhere else.
+    /// <para>
+    /// Compact takes <see cref="Box"/>'s inset rather than the pane's, because the tracker sits over
+    /// the working shell for the whole of a beat and every pixel of padding is shell it hides.
+    /// </para>
+    /// </summary>
+    public static StyleBoxFlat Briefing(bool compact = false)
+    {
+        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.ProjectionGuide);
+        box.SetContentMarginAll(compact ? ShellPalette.SpaceLg : ShellPalette.Space2Xl);
+        return box;
+    }
+
+    /// <summary>
+    /// The frame a story plate's art will hang in, drawn empty around a note naming the art that
+    /// belongs there. Unfilled, in <see cref="ShellPalette.Projection"/>, so the placeholder reads
+    /// as a reserved space in the plate's own line-art colour rather than as a box of content: a
+    /// filled panel there would look like finished art that failed to load.
+    /// </summary>
+    public static StyleBoxFlat ArtPlaceholder()
+    {
+        var box = Surface(Colors.Transparent, ShellPalette.RadiusLg, ShellPalette.Projection);
+        box.SetContentMarginAll(ShellPalette.SpaceLg);
+        return box;
+    }
+
+    /// <summary>
     /// A bar's trough. Squared below 6px for the same reason its fill is: a curve larger than the
     /// shape carrying it reads as a rendering fault rather than as a style.
     /// </summary>

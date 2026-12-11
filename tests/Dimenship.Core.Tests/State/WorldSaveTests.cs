@@ -101,7 +101,7 @@ public class WorldSaveTests
         lines.AddRange(snapshot.InProcess.Select(i => $"in-process {i.Id} {i.InRuns} {i.OnBelts}"));
         lines.AddRange(snapshot.Claims.Select(c => $"claim {c.Plan} {c.Storage} {c.Item} {c.Held}"));
         lines.AddRange(snapshot.Missions.Select(m =>
-            $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.ArrivesAtTick} "
+            $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} "
             + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}]"));
 
         lines.AddRange(snapshot.RecentEvents.Select(e =>
@@ -435,14 +435,17 @@ public class WorldSaveTests
     {
         var catalog = Shipped.Catalog;
 
+        // The Shallow Rift: sixty ticks each way and six minutes at work.
+        const long trip = SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360;
+
         var interrupted = Launched();
         interrupted.Advance(300);
-        Assert.That(interrupted.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: still away");
+        Assert.That(interrupted.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Working), "fixture: saved at the site");
         var resumed = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, interrupted.State), catalog));
-        resumed.Advance(300);
+        resumed.Advance(trip - 300);
 
         var straight = Launched();
-        straight.Advance(600);
+        straight.Advance(trip);
 
         var mission = resumed.State.Missions.Missions.Single();
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));

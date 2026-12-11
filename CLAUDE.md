@@ -39,7 +39,7 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). |
-| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
+| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (what a site needs loaded, as `Shortfall`, which is un-netted and so means *ready to launch*; `Load`, which nets transfers already inbound to the pad's hold; and `Unload`, which nets transfers already queued off it and keeps what the selected site requires, so a second press queues nothing twice) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
 
 ### `src/Dimenship.Shell` — engine-free shell types
 
@@ -61,8 +61,14 @@ re-expanded (`Adjusted`) and when the revision stack was thrown away (`Revisions
 choices only set state; the view follows each with `Refresh(snapshot, freshCompose: true)`, which
 says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
 lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
-plan CANCEL. A read projection thrown away after use still belongs in `Core/Presentation`; this
-project is for state that persists across frames. Its tests drive a real engine on the shipped
+plan CANCEL. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
+`DemoDirector` walks a beat list and ticks objectives off the snapshot (Briefing, then Tracking,
+then Finished), and `PublisherDemo.Beats` is the demo's nine beats. An objective latches, so a
+checklist never un-ticks work the player did, and the director observes only; it changes the world
+through nothing but `Execute`. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` text for
+the owner to replace; the directive bodies and hints are authored copy, and the Programs directive
+is a `[PLAN 3]` stub. A read projection thrown away after use still belongs in `Core/Presentation`;
+this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
 
 ### `dimenship/` — the Godot project
@@ -76,6 +82,8 @@ scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, She
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
+scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate,
+                             ObjectiveTracker, ObjectiveChecklist, DemoSession
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
@@ -153,10 +161,10 @@ site can forget the archetype fallback.
 - **Declaration order is the determinism contract.** Content order, executor order, item order — a
   helper that reorders anything is hiding a bug. `WorldBuilder` in the tests preserves it for this
   reason.
-- **A tick runs expedition returns, then transport, then commissioning, then production, in that
-  order.** A return is an unload, and it comes first for the reason a belt unloads before it
-  advances: cargo an expedition lands this tick can be picked up by a line leaving the pad this
-  same tick (`ReturnedCargo_IsPickedUpByAnOutboundLine_TheTickItLands`). Commissioning is
+- **A tick advances expeditions, then runs transport, then commissioning, then production, in that
+  order.** A mission steps one timed phase and, once docked, lands its cargo: a landing is an
+  unload, and it comes first for the reason a belt unloads before it advances: cargo an
+  expedition lands this tick can be picked up by a line leaving the pad this same tick (`ReturnedCargo_IsPickedUpByAnOutboundLine_TheTickItLands`). Commissioning is
   the phase between them: for each unbuilt facility whose archetype names a `ConstructionUnit` and
   whose local storage already holds a whole unit (1000 milli-units of it), the phase withdraws
   exactly that much, sets `Built = true`, and emits `FacilityBuilt`. The placement is the
@@ -219,8 +227,9 @@ site can forget the archetype fallback.
   is meeting a programmer.
 - A content load failure in the game is **fatal and says so** (`ShellContent`), never limped along.
 - `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
-  Rift (mining) and the Native Strata Archive (investigation). A site's `kind` and `requires` are
-  required; `requires` may be an empty array but never omitted.
+  Rift (mining) and the Native Strata Archive (investigation). A site's `kind`, `requires`,
+  `transitTicks` and `workTicks` are required (`travelTicks` is gone, and the loader refuses it);
+  `requires` may be an empty array but never omitted.
 - `catalog/programs.json` is required to be **empty** until the program language exists. Do not
   invent a schema for it.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
@@ -412,6 +421,19 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the problem. Frame SVGs import as Keep File because the stage reads their source; fitting images
   are found by convention at `assets/loadouts/fittings/{id}.svg`. There is no drag and drop. See
   both specs, including their *Not built* lists, before building anything on it.
+- **The DEMO entry is the only way the director runs** (publisher demo spec D5 and D10). The start
+  screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile`
+  frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads
+  and clears it, so a spent request can never make a later NEW CAMPAIGN play the beats over a
+  player's own vessel. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
+  `Window`, for the frost shader's sake) over the shipped vessel: flat glass briefings, a story
+  plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
+  while a panel or plate is up and releases it while tracking, and closing settings asks
+  `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates (intro, lawyer,
+  evidence) are `[PLACEHOLDER]` text for the owner; the directives and hints are authored copy, and
+  the Programs directive is a `[PLAN 3]` stub. The Launch Pad's controls are not part of the demo:
+  `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
+  campaign, through `ShellActions.Execute`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
   unlike `ProgramsFocus` and `LoadoutsFocus` beside it: it is the first surface in `dimenship/` that
   calls into the kernel rather than only reading a snapshot. Its composer state and rules are
@@ -863,18 +885,37 @@ central decisions are ones an implementer would otherwise make differently and w
   the tick that first reports it throws.
 - The `TaskRegistry` retires finished tasks into a bounded window (512), as does the journal. Do not
   make either unbounded.
-- **An expedition is a launch and a return, and nothing between** (publisher demo, Plan 1;
-  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7). `LaunchExpedition` is a C0
-  command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which save
-  version 4 already carried, so no version was bumped. `ReturnExpeditions` lands it after the
-  site's `TravelTicks`, which is the **whole round trip**.
+- **An expedition is a launch, four timed phases and an unloading** (publisher demo, Plans 1 and 2;
+  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13). `LaunchExpedition` is
+  a C0 command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which
+  save version 4 already carried, so no version was bumped. What flies is a craft launched from the
+  pad; the Dimenship never moves, so the pad stands empty while it is away and the other pad can
+  launch.
+  - **The lifecycle is `Preparing`, `Outbound`, `Working`, `Inbound`, `Unloading`, `Delivered`**,
+    with `Unloading` and then `Cancelled` appended after `Lost` (enums are appended, never
+    inserted). A launch prepares for `SimulationEngine.LaunchPreparationTicks` (10, a constant of
+    the pad and not per site); a site then authors `transitTicks` (one leg, and the trip home takes
+    as long) and `workTicks`. `AdvanceExpeditions` (renamed from `ReturnExpeditions`, in the same
+    place in the tick, so a landing is still picked up by a line leaving the pad that tick) steps
+    each mission one timed phase per tick. A landing moves `Inbound` to `Unloading` and deposits in
+    the same tick.
+  - **`Mission.ArrivesAtTick` is the tick the current timed phase ends**, and the snapshot reads it
+    as `MissionState.PhaseEndsAtTick` (null outside the four timed phases). The saved name predates
+    the lifecycle and was kept: no released build wrote a mission, so reinterpreting it needs no
+    upgrader. No event is emitted per phase change, because the snapshot already carries the phase
+    on every tick.
+  - **`CancelExpedition` works only while `Preparing`**, the one phase in which nothing has left the
+    pad. It puts the bots back in the pad's hold and makes the mission `Cancelled`, and emits
+    `ExpeditionCancelled`. It always fits, because the reservation covers every under-way mission
+    (`MissionPhases.IsUnderWay` / `Mission.IsUnderWay`, Preparing through Unloading) from the launch
+    on. A cancel is an arrival, so it calls `AllocateFree` per item.
   - A launch takes **free stock only**, as commissioning does. A bot held for the plan that made
     it is refused, naming the shortage, never launched out from under the claim.
   - A return lands **whole or not at all** (`StorageMath.Fits`), and the wait is made unreachable
     on purpose: a launch is refused unless the site's yields fit the pad's hold as it stands, and
     `RoomForDelivery` holds back an away expedition's whole cargo at its destination
     (`StorageMath.ReturningVolume`), so a feed into the pad freezes visibly at its belt head rather
-    than taking the return's room. One that still does not fit reads `Inbound`, deposits nothing,
+    than taking the return's room. One that still does not fit reads `Unloading`, deposits nothing,
     keeps its room held and retries each tick. It calls `AllocateFree` per item, because a return
     is an arrival.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
@@ -884,11 +925,5 @@ central decisions are ones an implementer would otherwise make differently and w
     stored goods, `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
     (the demo's animations, the evidence fragment) is authored outside the kernel.
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
-  - **The intended lifecycle is the spec's Decision 13, and Plan 1 does not build it yet.** What
-    flies is a craft launched from the pad; the Dimenship never moves. The phases are
-    `Preparing` (seconds, the only cancellable one), `Outbound`, `Working` (the longest),
-    `Inbound`, `Unloading` (appended) and `Delivered`, with per-site transit and work times.
-    **Until Plan 2 builds that, `Outbound` stands for the whole round trip and `Inbound` for "due
-    but no room"**: read a phase with that in mind, and do not build on the interim meaning.
   - **Every mission is kept**; views show the ones under way plus the last finished per pad. The
     filter is the shell's, so the ledger is never trimmed.

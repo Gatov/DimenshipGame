@@ -222,8 +222,9 @@ internal sealed class StorageMath
     /// for room nobody will make, with nothing on any card to say so. With it, the feed's cargo
     /// waits at its belt head instead, frozen and visible, and the return lands on its tick.
     /// <para>
-    /// A return that is already waiting (<see cref="MissionPhase.Inbound"/>) keeps its room held,
-    /// so whatever frees space goes to it before a delivery can take it again.
+    /// The room is held for the whole of <see cref="Mission.IsUnderWay"/>, from the launch to the
+    /// landing. A return that is already waiting (<see cref="MissionPhase.Unloading"/>) keeps its
+    /// room held, so whatever frees space goes to it before a delivery can take it again.
     /// </para>
     /// </summary>
     private long ReturningVolume(StorageInstance storage)
@@ -236,7 +237,7 @@ internal sealed class StorageMath
         var reserved = 0L;
         foreach (var mission in _state.Missions.Missions)
         {
-            if (mission.IsAway && mission.Destination == storage.Id)
+            if (mission.IsUnderWay && mission.Destination == storage.Id)
             {
                 reserved += VolumeOf(storage, ReturnCargo(mission));
             }

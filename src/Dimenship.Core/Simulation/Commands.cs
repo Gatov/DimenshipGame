@@ -83,11 +83,21 @@ public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To)
 
 /// <summary>
 /// Sends an expedition from a launch pad to a site: the site's requirements leave the pad's hold
-/// now, and come back with the site's yields after its travel ticks. Refused, changing nothing,
-/// for a facility that is not a built pad, a site the catalog lacks, a pad already away, a hold
+/// now, and come back with the site's yields once the craft has prepared, flown out, worked and
+/// flown home. Refused, changing nothing, for a facility that is not a built pad, a site the
+/// catalog lacks, a pad with a mission still under way, a hold
 /// short of free stock, or a hold without room for what the site sends back.
 /// </summary>
 public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site) : Command;
+
+/// <summary>
+/// Calls a launch back while its craft is still preparing on the pad: the bots go back into the
+/// pad's hold and the mission is kept as cancelled. Refused, changing nothing, for a mission the
+/// ledger does not hold, for one past <see cref="MissionPhase.Preparing"/> (a craft that has left
+/// cannot be recalled, and a finished one has nothing to recall), or for a hold with no room to
+/// take the bots back.
+/// </summary>
+public sealed record CancelExpedition(MissionId Mission) : Command;
 
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)

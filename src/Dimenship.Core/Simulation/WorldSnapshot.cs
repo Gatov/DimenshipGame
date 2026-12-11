@@ -247,6 +247,13 @@ public sealed record WorldSnapshot(
 /// <see cref="MissionPhase.Delivered"/> entry, and a list of only those away could not tell a
 /// mission that returned from one never sent. <paramref name="Manifest"/> is what went out; the
 /// site's yields are the catalog's, read through <paramref name="Site"/>, not copied here.
+/// <para>
+/// <paramref name="PhaseEndsAtTick"/> is the tick the current timed phase ends, from
+/// <see cref="MissionPhase.Preparing"/> through <see cref="MissionPhase.Inbound"/>, and null in
+/// every other phase. Null rather than the stored tick, because an unloading craft ends on room and
+/// a finished one has nothing left to end; a countdown read off a stale tick would show a craft
+/// waiting for room as overdue, or a delivered one as about to arrive.
+/// </para>
 /// </summary>
 public sealed record MissionState(
     MissionId Id,
@@ -255,7 +262,7 @@ public sealed record MissionState(
     MissionKind Kind,
     MissionPhase Phase,
     long DepartedAtTick,
-    long ArrivesAtTick,
+    long? PhaseEndsAtTick,
     IReadOnlyList<ItemAmount> Manifest,
     StorageId Destination);
 

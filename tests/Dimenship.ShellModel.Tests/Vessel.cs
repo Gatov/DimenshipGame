@@ -25,6 +25,12 @@ internal sealed class Vessel
 
     public SimulationEngine Engine { get; }
 
+    /// <summary>The shipped catalog, for the orders a pad's panel drafts from it (a site, a facility).</summary>
+    public static ContentCatalog Catalog => Content.Catalog!;
+
+    /// <summary>The shipped vessel's scenario, for the unload's route and the pad's slot.</summary>
+    public static Scenario Scenario => Content.Scenarios.Single(s => s.Id == "default_vessel");
+
     public ComposerModel Model { get; }
 
     /// <summary>A fresh composer over the same engine, as a remount builds one.</summary>

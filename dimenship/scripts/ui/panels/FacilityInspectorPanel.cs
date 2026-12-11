@@ -56,17 +56,50 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private Label _actionFeedback = null!;
 
+    private VBoxContainer _column = null!;
+
+    /// <summary>
+    /// A built Launch Pad's controls, placed below the rows. Built once, in <see cref="OnMount"/>
+    /// rather than <see cref="_Ready"/>, because they send commands and the context they send
+    /// through arrives after <c>_Ready</c> (<c>Zone.Show</c> adds the panel, then mounts it). Like
+    /// <see cref="_actionButton"/>, hidden by default and shown by <see cref="Executor"/> for a
+    /// built dock alone, and never rebuilt: a site picker rebuilt per snapshot would forget the
+    /// player's choice every tick.
+    /// </summary>
+    private PadControls? _padControls;
+
+    /// <summary>
+    /// Whether this delivery shows <see cref="_padControls"/>: cleared at the top of
+    /// <see cref="OnSnapshot"/>, set by <see cref="Executor"/> for a built dock, and applied once
+    /// at the end. Not reset through <c>Visible</c> as <see cref="_actionButton"/> is: every
+    /// change of <c>Visible</c> notifies the children, and an <see cref="OptionButton"/> closes
+    /// its popup and a <see cref="BaseButton"/> drops a press in progress when hidden, so a pad
+    /// hidden and re-shown on every snapshot closed its site list every tick and lost a click
+    /// whose release fell on the next one.
+    /// </summary>
+    private bool _showPad;
+
     public override PanelId Id => ShellRoot.FacilityInspectorId;
 
     public override string Title => "Facility Inspector";
 
-    public override void OnMount(ShellContext context) => _context = context;
+    public override void OnMount(ShellContext context)
+    {
+        _context = context;
+        if (_padControls is null)
+        {
+            _padControls = new PadControls(context) { Visible = false };
+            _column.AddChild(_padControls);
+            _column.MoveChild(_padControls, _rows.GetIndex() + 1);
+        }
+    }
 
     public override void _Ready()
     {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
+        _column = column;
 
         // The header is built like a node card's: the same icon at the same size beside the same
         // title, so the selected thing looks like the thing that was clicked on the graph.
@@ -126,6 +159,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _actionButton.Visible = false;
         _pendingActionCommand = null;
         _actionButton.Disabled = false;
+        _showPad = false;
 
         var selectedId = _context?.CurrentSelection?.Id;
         if (selectedId != _buildFor)
@@ -143,6 +177,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             Head("NO SELECTION", string.Empty, null);
             Sync();
+            ApplyPadVisibility();
             return;
         }
 
@@ -163,6 +198,19 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
 
         Sync();
+        ApplyPadVisibility();
+    }
+
+    /// <summary>
+    /// Sets the pad controls' visibility once per delivery, and only when it changes, so a pad that
+    /// stays selected never toggles (see <see cref="_showPad"/>).
+    /// </summary>
+    private void ApplyPadVisibility()
+    {
+        if (_padControls is not null && _padControls.Visible != _showPad)
+        {
+            _padControls.Visible = _showPad;
+        }
     }
 
     private void Executor(WorldSnapshot snapshot, string id)
@@ -344,6 +392,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             $"LOCAL STORAGE · {executor.LocalStorage.Value.ToUpperInvariant()}",
             new IconRef("facility", "storage"));
         Contents(snapshot, executor.LocalStorage);
+
+        // A pad's own hold is its local storage: the bots a launch takes and the cargo a return
+        // lands are both there, so the rows just above show what the controls below act on.
+        if (executor.Type == FacilityType.MissionDock && _padControls is not null)
+        {
+            _showPad = true;
+            _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
+        }
     }
 
     private void Transport(WorldSnapshot snapshot, string id)

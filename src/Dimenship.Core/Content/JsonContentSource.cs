@@ -587,7 +587,8 @@ public sealed class JsonContentSource : IContentSource
             var at = $"strata[{i}]";
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
-            var travel = Positive(dto.TravelTicks, path, $"{at}.travelTicks", errors);
+            var transit = Positive(dto.TransitTicks, path, $"{at}.transitTicks", errors);
+            var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
@@ -619,15 +620,15 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
-            if (id is null || label is null || kind is null || dto.Requires is null || travel is null
-                || energy is null || hazard is null)
+            if (id is null || label is null || kind is null || dto.Requires is null || transit is null
+                || work is null || energy is null || hazard is null)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
-                new StratumId(id), label, kind.Value, requires, yields, travel.Value, energy.Value,
-                hazard.Value));
+                new StratumId(id), label, kind.Value, requires, yields, transit.Value,
+                work.Value, energy.Value, hazard.Value));
         }
 
         return result;

@@ -438,4 +438,11 @@ public enum EventCode
     /// lands: it is waiting, not failing.
     /// </summary>
     ExpeditionReturned,
+
+    /// <summary>
+    /// A launch was called back while its craft prepared, and the bots went back into the pad's
+    /// hold. Category <see cref="EventCategory.Logistics"/>; the subject is the pad, and it
+    /// carries <c>mission</c>.
+    /// </summary>
+    ExpeditionCancelled,
 }

@@ -151,7 +151,7 @@ The only kernel change is a minimal expedition, following the review's P2:
   fit, and the pad's hold keeps room for an expedition away.
 - Plan 1 built the trip as one span (`travelTicks`, the whole round trip). Decision 13 replaces
   it with the owner's lifecycle of preparation, transit, work, transit back and unloading; Plan 2
-  builds the split.
+  built the split.
 - The expedition is saved. **No save version bump** (corrected by Plan 1): the `Mission` ledger was
   already declared and written in save version 4, with every field read through `SaveFields`, so an
   expedition is new content in an existing field rather than a new field. What Plan 1 added is drift
@@ -295,10 +295,13 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
 
 ### 13. The mission lifecycle (the owner's answers, 2026-12-11)
 
+**Built in Plan 2** (`docs/superpowers/plans/2026-12-11-publisher-demo-2-director-and-launch.md`). The table
+below is what the kernel now does; the interim meanings Plan 1 gave `Outbound` and `Inbound` are gone.
+
 **What flies is a craft launched from the pad, and the Dimenship is the base it returns to.** The
 Dimenship does not move: while a craft is away its pad stands empty, the other pad can launch in
 parallel, and the factory keeps running. A mission has five phases, which are exactly the
-`MissionPhase` members the kernel declared before any mission existed, plus one appended:
+`MissionPhase` members the kernel declared before any mission existed, plus `Unloading`, appended (and `Cancelled` after it, for a launch called back; see "Left to the builder"):
 
 | Phase | What happens | Length | Cancel |
 |---|---|---|---|
@@ -335,7 +338,11 @@ parallel, and the factory keeps running. A mission has five phases, which are ex
 - The exact mission vocabulary, the scene layouts, and the timeline format.
 - Whether returns land in the pad's hold or the main hold, and the expedition's tick placement.
   (Settled by Plan 1: the pad's hold, and returns before transport.)
-- The preparation constant, and whether a phase change emits an event of its own.
+- The preparation constant, and whether a phase change emits an event of its own. (Settled by
+  Plan 2: the constant is `SimulationEngine.LaunchPreparationTicks`, 10 ticks. No event is emitted
+  per phase change, since the snapshot carries every mission's phase and `PhaseEndsAtTick` on every
+  tick; a cancel does emit `ExpeditionCancelled`. `Cancelled` is a phase, appended after `Lost` and
+  `Unloading` rather than a deleted mission, so the ledger still keeps every mission.)
 - The presenter kit's key bindings, routed through `ShellActions` like every other binding.
 - How the director observes objectives (snapshot reads are expected; it must not add a second
   path that changes the world outside `Execute`).

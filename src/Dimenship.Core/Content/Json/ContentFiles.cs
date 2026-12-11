@@ -253,7 +253,9 @@ public sealed record StratumDto
 
     public IReadOnlyList<ItemAmountDto>? Yields { get; init; }
 
-    public long? TravelTicks { get; init; }
+    public long? TransitTicks { get; init; }
+
+    public long? WorkTicks { get; init; }
 
     public long? EnergyCost { get; init; }
 

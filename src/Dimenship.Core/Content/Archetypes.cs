@@ -119,12 +119,20 @@ public sealed record ReactorArchetype(
 /// <summary>
 /// A mission target stratum: where an expedition goes, what it must be sent, and what it brings
 /// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes
-/// <see cref="Requires"/> out of the pad's hold, and the return, <see cref="TravelTicks"/> later,
-/// puts back what went out plus <see cref="Yields"/>. A site is a pure function of what was sent
-/// (the game design review's P6), so the same launch always brings the same cargo home.
+/// <see cref="Requires"/> out of the pad's hold, and the return puts back what went out plus
+/// <see cref="Yields"/>. A site is a pure function of what was sent (the game design review's P6),
+/// so the same launch always brings the same cargo home.
 /// <para>
-/// <see cref="TravelTicks"/> is the <b>whole round trip</b>, not one leg: an expedition is away
-/// for exactly that long, and splitting it would invent a time at the site the kernel never reads.
+/// A trip has two times the site authors. <see cref="TransitTicks"/> is <b>one leg</b>, flown out
+/// and flown home, so the craft is on the way for twice that; <see cref="WorkTicks"/> is the time at
+/// the site, in between. Splitting them is what lets a view show a craft arriving, working and
+/// leaving, where a single span could only be a bar filling. Work is the longest phase of a trip by
+/// design, not by rule: the loader requires both to be positive and compares nothing, so a site
+/// that is mostly flying is a content decision and not an error. Preparation is not authored here:
+/// it is the pad's, the same for every site, because a craft is readied at the dock before it knows
+/// where it is going.
+/// </para>
+/// <para>
 /// <see cref="EnergyCost"/> and <see cref="HazardPermille"/> are <b>deliberately unread</b>.
 /// Hazard would be a per-attempt roll, which P6 forbids, and the energy model has no stored energy
 /// for a launch to spend: capacity is drawn per tick, so a one-off cost has nothing to come out of.
@@ -142,6 +150,7 @@ public sealed record StratumDefinition(
     MissionKind Kind,
     IReadOnlyList<ItemAmount> Requires,
     IReadOnlyList<ItemAmount> Yields,
-    long TravelTicks,
+    long TransitTicks,
+    long WorkTicks,
     long EnergyCost,
     long HazardPermille);

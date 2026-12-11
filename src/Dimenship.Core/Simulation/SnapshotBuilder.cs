@@ -215,7 +215,11 @@ internal sealed class SnapshotBuilder
             alerts,
             _state.Missions.Missions
                 .Select(m => new MissionState(
-                    m.Id, m.Target, m.Dock, m.Kind, m.Phase, m.DepartedAtTick, m.ArrivesAtTick,
+                    m.Id, m.Target, m.Dock, m.Kind, m.Phase, m.DepartedAtTick,
+                    m.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working
+                        or MissionPhase.Inbound
+                        ? m.ArrivesAtTick
+                        : null,
                     m.Manifest.ToList(), m.Destination))
                 .ToList());
     }
