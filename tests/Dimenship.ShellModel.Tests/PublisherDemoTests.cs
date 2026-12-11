@@ -123,7 +123,7 @@ public class PublisherDemoTests
                     break;
 
                 case "rift" when !unloaded && snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered):
-                    foreach (var unload in PadCargo.Unload(snapshot, Vessel.Scenario, PadHold, archive))
+                    foreach (var unload in PadCargo.Unload(snapshot, Vessel.Scenario, PadHold, rift))
                         Press(unload);
                     unloaded = true;
                     break;

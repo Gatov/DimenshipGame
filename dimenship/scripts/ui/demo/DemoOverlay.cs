@@ -116,6 +116,29 @@ public sealed partial class DemoOverlay : Control
     public bool HoldsInput => _suspending;
 
     /// <summary>
+    /// While a briefing or plate is up, a plain Space still pauses the vessel and does nothing else.
+    /// Both views grab keyboard focus on their button, and Godot's <c>ui_accept</c> includes Space,
+    /// so the focused button would consume it before <see cref="ShellActions.Handle"/> ever saw it:
+    /// a presenter reaching for Space to stop the clock under a briefing would acknowledge it
+    /// unread, in front of a publisher, and time would keep running. The accelerators are suspended
+    /// here, so nothing else could pause. This runs ahead of the GUI, takes the press, and routes it
+    /// to the shell's own pause command; Enter still acknowledges through the focused button. While
+    /// tracking, nothing is held and Space reaches the shell's binding as it always did.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (!HoldsInput
+            || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } key
+            || key.CtrlPressed || key.AltPressed || key.ShiftPressed || key.MetaPressed)
+        {
+            return;
+        }
+
+        GetViewport().SetInputAsHandled();
+        _actions.PauseToggled();
+    }
+
+    /// <summary>
     /// Gives the keyboard back if the overlay leaves the tree with a panel still up, such as when
     /// the shell is closed mid-briefing. Only if this overlay is the one holding it: an overlay
     /// leaving while tracking never suspended anything, and must not lift a suspension the
