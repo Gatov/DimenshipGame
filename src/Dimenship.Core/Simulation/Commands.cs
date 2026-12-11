@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
@@ -79,6 +80,14 @@ public sealed record ReassignStock(PlanId From, PlanId To, StorageId Storage, It
 /// runs whose material has not left its source move; the old tasks are cut and new ones appended.
 /// </summary>
 public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To) : Command;
+
+/// <summary>
+/// Sends an expedition from a launch pad to a site: the site's requirements leave the pad's hold
+/// now, and come back with the site's yields after its travel ticks. Refused, changing nothing,
+/// for a facility that is not a built pad, a site the catalog lacks, a pad already away, a hold
+/// short of free stock, or a hold without room for what the site sends back.
+/// </summary>
+public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site) : Command;
 
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)

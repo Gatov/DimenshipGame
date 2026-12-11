@@ -212,7 +212,12 @@ internal sealed class SnapshotBuilder
             _state.Journal.TotalEmitted,
             InProcess(),
             _state.Claims.Entries.Select(c => new ClaimState(c.Plan, c.Storage, c.Item, c.Held)).ToList(),
-            alerts);
+            alerts,
+            _state.Missions.Missions
+                .Select(m => new MissionState(
+                    m.Id, m.Target, m.Dock, m.Kind, m.Phase, m.DepartedAtTick, m.ArrivesAtTick,
+                    m.Manifest.ToList(), m.Destination))
+                .ToList());
     }
 
     private static UtilizationReading Reading(UtilizationWindow window) =>

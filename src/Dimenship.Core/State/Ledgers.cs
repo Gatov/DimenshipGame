@@ -330,6 +330,14 @@ public sealed class Mission
 
     /// <summary>This mission's generator as it now stands, not the seed it started from.</summary>
     public ulong RngStream { get; set; }
+
+    /// <summary>
+    /// Sent and not yet landed: <see cref="MissionPhase.Outbound"/> for the whole round trip, or
+    /// <see cref="MissionPhase.Inbound"/> once due and waiting for room. One definition, because
+    /// the launch guard, the return phase and the room held back for a return must agree on which
+    /// missions are away, or a hold reserves for a trip the pad thinks is over.
+    /// </summary>
+    public bool IsAway => Phase is MissionPhase.Outbound or MissionPhase.Inbound;
 }
 
 /// <summary>Missions, and the counter that mints their ids.</summary>

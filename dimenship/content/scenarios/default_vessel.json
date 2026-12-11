@@ -379,6 +379,8 @@
     "assemble_dock_unit",
     "assemble_reactor_unit",
     "assemble_factory_unit",
+    "assemble_extraction_bot",
+    "assemble_evidence_bot",
     "form_blanks",
     "harden_blanks",
     "assemble_bulkheads"

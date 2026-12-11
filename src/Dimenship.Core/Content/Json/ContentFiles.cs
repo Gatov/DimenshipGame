@@ -247,6 +247,10 @@ public sealed record StratumDto
 
     public string? Label { get; init; }
 
+    public string? Kind { get; init; }
+
+    public IReadOnlyList<ItemAmountDto>? Requires { get; init; }
+
     public IReadOnlyList<ItemAmountDto>? Yields { get; init; }
 
     public long? TravelTicks { get; init; }

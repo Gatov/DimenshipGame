@@ -100,6 +100,9 @@ public class WorldSaveTests
 
         lines.AddRange(snapshot.InProcess.Select(i => $"in-process {i.Id} {i.InRuns} {i.OnBelts}"));
         lines.AddRange(snapshot.Claims.Select(c => $"claim {c.Plan} {c.Storage} {c.Item} {c.Held}"));
+        lines.AddRange(snapshot.Missions.Select(m =>
+            $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.ArrivesAtTick} "
+            + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}]"));
 
         lines.AddRange(snapshot.RecentEvents.Select(e =>
             $"event {e.Tick}|{e.Category}|{e.Code}|{e.Subject}|"
@@ -407,6 +410,82 @@ public class WorldSaveTests
             result.Errors.Any(e =>
                 e.Path.Contains(".conditions[", StringComparison.Ordinal)
                 && e.Message.Contains("hydrogene", StringComparison.Ordinal)),
+            Is.True,
+            string.Join("\n", result.Errors.Select(e => e.ToString())));
+    }
+
+    /// <summary>
+    /// The shipped vessel with Launch Pad 1 built, an Extraction Bot on it, and that bot sent to
+    /// the Shallow Rift. Seeded in state rather than built and ordered, which takes 421 ticks and
+    /// proves nothing a save test needs.
+    /// </summary>
+    private static SimulationEngine Launched()
+    {
+        var state = Shipped.State();
+        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
+        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.DockAHold).Stock
+            .Add(new StoredItem(DefaultVessel.ExtractionBot, 1_000));
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+        engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift);
+        return engine;
+    }
+
+    [Test]
+    public void AnExpeditionAway_SurvivesASave_AndReturnsOnTheSameTick()
+    {
+        var catalog = Shipped.Catalog;
+
+        var interrupted = Launched();
+        interrupted.Advance(300);
+        Assert.That(interrupted.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: still away");
+        var resumed = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, interrupted.State), catalog));
+        resumed.Advance(300);
+
+        var straight = Launched();
+        straight.Advance(600);
+
+        var mission = resumed.State.Missions.Missions.Single();
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(resumed.Snapshot.RecentEvents.Single(e => e.Code == EventCode.ExpeditionReturned).Tick,
+            Is.EqualTo(mission.ArrivesAtTick), "it returned on its tick, not one either side");
+        Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));
+        Assert.That(
+            WorldSave.Write(catalog, resumed.State),
+            Is.EqualTo(WorldSave.Write(catalog, straight.State)),
+            "the two worlds differ somewhere the snapshot does not show");
+    }
+
+    [Test]
+    public void AMissionNamingASiteTheCatalogLost_IsReportedAsDrift()
+    {
+        AssertMissionDrift(m => m["target"] = "gone_site", "missions.missions[0].target", "gone_site");
+    }
+
+    [Test]
+    public void AMissionNamingAPadOrStorageTheVesselLacks_IsReportedAsDrift()
+    {
+        AssertMissionDrift(m => m["dock"] = "gone_pad", "missions.missions[0].dock", "gone_pad");
+        AssertMissionDrift(m => m["destination"] = "gone_hold", "missions.missions[0].destination", "gone_hold");
+    }
+
+    [Test]
+    public void AMissionCarryingAnItemTheCatalogLost_IsReportedAsDrift()
+    {
+        AssertMissionDrift(m => m["manifest"]![0]!["item"] = "gone_bot", "missions.missions[0].manifest[0].item", "gone_bot");
+    }
+
+    private static void AssertMissionDrift(
+        Action<System.Text.Json.Nodes.JsonNode> rewrite, string path, string lost)
+    {
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Launched().State))!;
+        rewrite(tree["state"]!["missions"]!["missions"]![0]!);
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False, "a mission was loaded naming something that is gone");
+        Assert.That(
+            result.Errors.Any(e => e.Path == path && e.Message.Contains(lost, StringComparison.Ordinal)),
             Is.True,
             string.Join("\n", result.Errors.Select(e => e.ToString())));
     }
@@ -978,7 +1057,8 @@ public class WorldSaveTests
 
     /// <summary>
     /// A world with something in most branches: the busy vessel, a conditioned haul (conditions
-    /// and operands), a robot with sockets, and an alert carrying its optional fields.
+    /// and operands), a robot with sockets, an expedition away with its manifest, and an alert
+    /// carrying its optional fields.
     /// </summary>
     private static string Populated()
     {
@@ -994,6 +1074,20 @@ public class WorldSaveTests
         var robot = new Robot { Id = state.Robots.Mint(), Frame = new RobotFrameId("utility_frame") };
         robot.Sockets.Add(new RobotSocket(new SocketId("mobility"), new StorageId("scout_1_mobility")));
         state.Robots.Robots.Add(robot);
+
+        var mission = new Mission
+        {
+            Id = state.Missions.Mint(),
+            Target = DefaultVessel.ShallowRift,
+            Kind = MissionKind.Mining,
+            Phase = MissionPhase.Outbound,
+            Dock = DefaultVessel.DockA,
+            DepartedAtTick = state.Clock.Tick,
+            ArrivesAtTick = state.Clock.Tick + 600,
+            Destination = DefaultVessel.DockAHold,
+        };
+        mission.Manifest.Add(new ItemAmount(DefaultVessel.ExtractionBot, 1_000));
+        state.Missions.Missions.Add(mission);
 
         state.Alerts.Alerts.Add(new Alert
         {
@@ -1030,6 +1124,7 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.tasks.tasks[].conditions[].operands[].kind"), "the fixture has no conditions");
         Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
+        Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
 
         var silent = new List<string>();
         var refusedOptional = new List<string>();
@@ -1067,9 +1162,9 @@ public class WorldSaveTests
         Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
         Assert.That(refusedOptional, Is.Empty, "an optional field was required");
 
-        // The shipped vessel has no reactors and sends no missions, so some optional paths are never
-        // written here. Each must still name a real save field, or a typo in the list would quietly
-        // excuse nothing.
+        // The shipped vessel has no reactors, and the fixture's mission was mounted for no plan, so
+        // some optional paths are never written here. Each must still name a real save field, or a
+        // typo in the list would quietly excuse nothing.
         var properties = typeof(SaveEnvelope).Assembly.GetTypes()
             .Where(t => t.Namespace == typeof(SaveEnvelope).Namespace && t.Name.EndsWith("Dto", StringComparison.Ordinal))
             .SelectMany(t => t.GetProperties())

@@ -35,6 +35,13 @@ internal sealed class StorageMath
     /// </summary>
     private readonly Dictionary<StorageId, List<FacilityInstance>> _facilitiesByStorage = new();
 
+    /// <summary>
+    /// Launch Pads' own holds: the only storages an expedition lands in, since a launch records
+    /// its pad's local storage as the destination. Lets <see cref="ReturningVolume"/> answer every
+    /// other storage without reading the mission ledger, on the per-line, per-tick delivery path.
+    /// </summary>
+    private readonly HashSet<StorageId> _padHolds = new();
+
     public StorageMath(ContentCatalog catalog, WorldState state, Resolver resolve, WorkpieceAcceptance acceptance)
     {
         _catalog = catalog;
@@ -61,6 +68,11 @@ internal sealed class StorageMath
             }
 
             working.Add(facility);
+
+            if (_resolve.Archetype(facility).Type == FacilityType.MissionDock)
+            {
+                _padHolds.Add(facility.LocalStorage);
+            }
         }
     }
 
@@ -178,12 +190,11 @@ internal sealed class StorageMath
     /// </summary>
     private long ReservedVolume(StorageInstance storage)
     {
+        var reserved = ReturningVolume(storage);
         if (!_facilitiesByStorage.TryGetValue(storage.Id, out var facilities))
         {
-            return 0;
+            return reserved;
         }
-
-        var reserved = 0L;
 
         foreach (var facility in facilities)
         {
@@ -201,6 +212,54 @@ internal sealed class StorageMath
         }
 
         return reserved;
+    }
+
+    /// <summary>
+    /// The volume a storage is holding back for expeditions away that will land in it: what went
+    /// out plus what the site yields. A launch is refused unless that cargo fits the hold as it
+    /// stood (<c>SimulationEngine.Launch</c>); this is what keeps it fitting while the expedition
+    /// is away. Without it a feed into the pad fills the hold during the trip and the return waits
+    /// for room nobody will make, with nothing on any card to say so. With it, the feed's cargo
+    /// waits at its belt head instead, frozen and visible, and the return lands on its tick.
+    /// <para>
+    /// A return that is already waiting (<see cref="MissionPhase.Inbound"/>) keeps its room held,
+    /// so whatever frees space goes to it before a delivery can take it again.
+    /// </para>
+    /// </summary>
+    private long ReturningVolume(StorageInstance storage)
+    {
+        if (!_padHolds.Contains(storage.Id))
+        {
+            return 0;
+        }
+
+        var reserved = 0L;
+        foreach (var mission in _state.Missions.Missions)
+        {
+            if (mission.IsAway && mission.Destination == storage.Id)
+            {
+                reserved += VolumeOf(storage, ReturnCargo(mission));
+            }
+        }
+
+        return reserved;
+    }
+
+    /// <summary>
+    /// What an expedition brings home: what went out (<see cref="Mission.Manifest"/>) followed by
+    /// what its site yields. The one definition, read both by the room held back for the return
+    /// and by the return that lands, so the two can never disagree about the cargo. A site the
+    /// catalog has lost yields nothing here; a load reports it as drift before it gets this far.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> ReturnCargo(Mission mission)
+    {
+        var cargo = new List<ItemAmount>(mission.Manifest);
+        if (_catalog.Stratum(mission.Target) is { } site)
+        {
+            cargo.AddRange(site.Yields);
+        }
+
+        return cargo;
     }
 
     /// <summary>What one run of a facility's loaded schematic would produce, if it has one.</summary>
@@ -278,6 +337,61 @@ internal sealed class StorageMath
 
         var free = StorageArchetype.FullVolume - occupied;
         return free <= 0 ? 0 : free * capacity / StorageArchetype.FullVolume;
+    }
+
+    /// <summary>
+    /// Whether several amounts fit in a storage <b>together</b>, as one arrival. An expedition's
+    /// return is the caller: it deposits its whole cargo or none of it, because depositing the
+    /// part that fits and losing the rest destroys material (GDD §5.10), and holding the rest
+    /// somewhere else would invent a place the kernel does not have.
+    /// <para>
+    /// <see cref="Room"/> asked once per item cannot answer this: each item is told about the same
+    /// free volume, so two amounts can each have room alone and come out over full together.
+    /// The amounts are measured exactly as <see cref="ReturningVolume"/> holds room for them,
+    /// through one <see cref="VolumeOf(StorageInstance, IEnumerable{ItemAmount})"/>, so a return
+    /// that deliveries left its reserved room for always fits it, to the last rounding unit.
+    /// </para>
+    /// <para>
+    /// <paramref name="besideReservations"/> also counts the room the storage already holds back
+    /// (<see cref="ReservedVolume"/>), which a launch asks for, so it cannot promise a pad's room
+    /// to a return that is already promised elsewhere. A landing return does not: the room held
+    /// back is its own.
+    /// </para>
+    /// <para>
+    /// False for a storage the vessel does not have, an item the catalog does not know, and a
+    /// workpiece the storage does not accept (K3), as <see cref="Room"/> answers 0 for each.
+    /// </para>
+    /// </summary>
+    public bool Fits(StorageId storage, IReadOnlyList<ItemAmount> amounts, bool besideReservations = false)
+    {
+        if (!_storages.TryGetValue(storage, out var instance)
+            || amounts.Any(a => !_items.ContainsKey(a.Item) || !_acceptance.Accepts(storage, a.Item)))
+        {
+            return false;
+        }
+
+        var occupied = OccupiedVolume(instance) + VolumeOf(instance, amounts)
+            + (besideReservations ? ReservedVolume(instance) : 0);
+        return occupied <= StorageArchetype.FullVolume;
+    }
+
+    /// <summary>
+    /// The volume several amounts take in one storage, each floored on its own as
+    /// <see cref="OccupiedVolume"/> floors each holding. An item the catalog does not know takes
+    /// none.
+    /// </summary>
+    private long VolumeOf(StorageInstance storage, IEnumerable<ItemAmount> amounts)
+    {
+        var volume = 0L;
+        foreach (var amount in amounts)
+        {
+            if (_items.TryGetValue(amount.Item, out var known))
+            {
+                volume += VolumeOf(storage, known, amount.Quantity);
+            }
+        }
+
+        return volume;
     }
 
     public void Deposit(StorageId storage, ItemId item, long quantity) =>

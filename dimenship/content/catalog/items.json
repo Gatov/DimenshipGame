@@ -87,6 +87,20 @@
       "holdCapacity": 80000,
       "workpiece": false,
       "notes": "Same whole-unit and buffer-room rules as mission_dock_construction_unit. Commissions an unbuilt Factory slot."
+    },
+    {
+      "id": "extraction_bot",
+      "label": "Extraction Bot",
+      "holdCapacity": 200000,
+      "workpiece": false,
+      "notes": "The publisher demo's mining bot. An ordinary stored item, not a robot: no robot exists in the kernel yet, so a bot is what a factory makes and a Launch Pad sends to a site. Not a workpiece, because it leaves and returns through a pad, which accepts none. One whole bot (1000) is 20% of a 25-permille dock buffer, leaving room for what it brings back."
+    },
+    {
+      "id": "evidence_bot",
+      "label": "Evidence Bot",
+      "holdCapacity": 200000,
+      "workpiece": false,
+      "notes": "The publisher demo's investigation bot. Same rules as extraction_bot. What it finds is authored outside the kernel (spec D6), so its site yields no item."
     }
   ]
 }

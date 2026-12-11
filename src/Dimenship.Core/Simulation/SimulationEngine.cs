@@ -170,6 +170,11 @@ public sealed partial class SimulationEngine : IWorldView
             hauler.DeliveredLastTick = 0;
         }
 
+        // Expeditions land before transport: a return is an unload, and unloading comes first for
+        // the reason a belt unloads before it advances. Cargo landing this tick can be picked up
+        // by a line leaving the pad this same tick.
+        ReturnExpeditions();
+
         // Transport runs before production, so material delivered this tick is available to the
         // facility that needs it this tick rather than next.
         foreach (var hauler in State.Vessel.Transports)

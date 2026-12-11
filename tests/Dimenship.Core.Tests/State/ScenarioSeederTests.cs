@@ -154,11 +154,13 @@ public class ScenarioSeederTests
     }
 
     [Test]
-    public void TheShippedContent_HasAVersion_AndNoReactorsOrStrata()
+    public void TheShippedContent_HasAVersion_NoReactors_AndOnlyTheDemosTwoSites()
     {
         Assert.That(Shipped.Catalog.ContentVersion, Is.Not.Empty);
         Assert.That(Shipped.Catalog.Reactors, Is.Empty, "energy is still a constant");
-        Assert.That(Shipped.Catalog.Strata, Is.Empty, "acquisition is still not a system");
+        Assert.That(
+            Shipped.Catalog.Strata.Select(s => s.Id.Value), Is.EqualTo(new[] { "shallow_rift", "native_archive" }),
+            "the publisher demo's two sites, and no more: acquisition beyond them is not a system");
     }
 
     [Test]

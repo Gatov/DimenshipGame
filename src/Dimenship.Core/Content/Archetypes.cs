@@ -1,4 +1,5 @@
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Core.Content;
 
@@ -116,13 +117,30 @@ public sealed record ReactorArchetype(
     long CapacityCeiling);
 
 /// <summary>
-/// A mission target stratum: where an expedition goes and what it brings back. Declared with its
-/// schema and shipped empty for the same reason a reactor is — acquisition is not a system yet,
-/// and a dock that reports idle is telling the truth.
+/// A mission target stratum: where an expedition goes, what it must be sent, and what it brings
+/// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes
+/// <see cref="Requires"/> out of the pad's hold, and the return, <see cref="TravelTicks"/> later,
+/// puts back what went out plus <see cref="Yields"/>. A site is a pure function of what was sent
+/// (the game design review's P6), so the same launch always brings the same cargo home.
+/// <para>
+/// <see cref="TravelTicks"/> is the <b>whole round trip</b>, not one leg: an expedition is away
+/// for exactly that long, and splitting it would invent a time at the site the kernel never reads.
+/// <see cref="EnergyCost"/> and <see cref="HazardPermille"/> are <b>deliberately unread</b>.
+/// Hazard would be a per-attempt roll, which P6 forbids, and the energy model has no stored energy
+/// for a launch to spend: capacity is drawn per tick, so a one-off cost has nothing to come out of.
+/// Both stay in the schema so a site authored now does not need a migration when either is read.
+/// </para>
+/// <para>
+/// <see cref="Kind"/> is required rather than defaulted: a site with no kind would read as mining
+/// in every view that branches on it, and an investigation silently shown as a dig is the kind of
+/// wrong a demo cannot recover from on stage.
+/// </para>
 /// </summary>
 public sealed record StratumDefinition(
     StratumId Id,
     string Label,
+    MissionKind Kind,
+    IReadOnlyList<ItemAmount> Requires,
     IReadOnlyList<ItemAmount> Yields,
     long TravelTicks,
     long EnergyCost,

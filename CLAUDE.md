@@ -35,7 +35,7 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 | Namespace | What lives there |
 | :--- | :--- |
 | `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`). |
-| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across nine files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Validation`, `.Production`, `.Transport`, `.Power`, `.Claims`, `.PlanCommands`, `.Explanations`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, effective priority), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineWorldView` (the planner's `IWorldView`, which the engine still implements by forwarding, with `AmendView` a decorator over it). Each has direct tests (`Collaborators.Over` builds them with no engine). |
+| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across ten files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Validation`, `.Production`, `.Transport`, `.Power`, `.Claims`, `.PlanCommands`, `.Explanations`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, effective priority), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineWorldView` (the planner's `IWorldView`, which the engine still implements by forwarding, with `AmendView` a decorator over it). Each has direct tests (`Collaborators.Over` builds them with no engine). |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). |
@@ -153,7 +153,10 @@ site can forget the archetype fallback.
 - **Declaration order is the determinism contract.** Content order, executor order, item order — a
   helper that reorders anything is hiding a bug. `WorldBuilder` in the tests preserves it for this
   reason.
-- **A tick runs transport, then commissioning, then production, in that order.** Commissioning is
+- **A tick runs expedition returns, then transport, then commissioning, then production, in that
+  order.** A return is an unload, and it comes first for the reason a belt unloads before it
+  advances: cargo an expedition lands this tick can be picked up by a line leaving the pad this
+  same tick (`ReturnedCargo_IsPickedUpByAnOutboundLine_TheTickItLands`). Commissioning is
   the phase between them: for each unbuilt facility whose archetype names a `ConstructionUnit` and
   whose local storage already holds a whole unit (1000 milli-units of it), the phase withdraws
   exactly that much, sets `Built = true`, and emits `FacilityBuilt`. The placement is the
@@ -215,6 +218,9 @@ site can forget the archetype fallback.
   see eleven messages, not eleven runs. The engine constructor still throws, because a constructor
   is meeting a programmer.
 - A content load failure in the game is **fatal and says so** (`ShellContent`), never limped along.
+- `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
+  Rift (mining) and the Native Strata Archive (investigation). A site's `kind` and `requires` are
+  required; `requires` may be an empty array but never omitted.
 - `catalog/programs.json` is required to be **empty** until the program language exists. Do not
   invent a schema for it.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
@@ -857,3 +863,24 @@ central decisions are ones an implementer would otherwise make differently and w
   the tick that first reports it throws.
 - The `TaskRegistry` retires finished tasks into a bounded window (512), as does the journal. Do not
   make either unbounded.
+- **An expedition is a launch and a return, and nothing between** (publisher demo, Plan 1;
+  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7). `LaunchExpedition` is a C0
+  command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which save
+  version 4 already carried, so no version was bumped. `ReturnExpeditions` lands it after the
+  site's `TravelTicks`, which is the **whole round trip**.
+  - A launch takes **free stock only**, as commissioning does. A bot held for the plan that made
+    it is refused, naming the shortage, never launched out from under the claim.
+  - A return lands **whole or not at all** (`StorageMath.Fits`), and the wait is made unreachable
+    on purpose: a launch is refused unless the site's yields fit the pad's hold as it stands, and
+    `RoomForDelivery` holds back an away expedition's whole cargo at its destination
+    (`StorageMath.ReturningVolume`), so a feed into the pad freezes visibly at its belt head rather
+    than taking the return's room. One that still does not fit reads `Inbound`, deposits nothing,
+    keeps its room held and retries each tick. It calls `AllocateFree` per item, because a return
+    is an arrival.
+  - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
+    a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
+    the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.
+  - **Bots are items until robots are designed.** `extraction_bot` and `evidence_bot` are ordinary
+    stored goods, `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
+    (the demo's animations, the evidence fragment) is authored outside the kernel.
+  - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.

@@ -83,4 +83,58 @@ public class StorageMathTests
         Assert.Throws<InvalidOperationException>(() => world.Storage.Withdraw(nowhere, Ore, 5));
         Assert.That(world.Storage.Available(nowhere, Ore), Is.Zero, "A read still answers nothing.");
     }
+    [Test]
+    public void Fits_IsTrue_WhenTheAmountsTogetherFillTheStorageExactly()
+    {
+        var world = Collaborators.Over(Vessel());
+
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(Ore, 500), new ItemAmount(Alloy, 250) }), Is.True);
+    }
+
+    [Test]
+    public void Fits_IsFalse_WhenEachFitsAloneButNotTogether()
+    {
+        // Three fifths of a buffer each: either alone has room, the pair would come out over full.
+        var world = Collaborators.Over(Vessel());
+        var amounts = new[] { new ItemAmount(Ore, 600), new ItemAmount(Alloy, 300) };
+
+        Assert.That(world.Storage.Room(Buffer, Ore), Is.GreaterThanOrEqualTo(600));
+        Assert.That(world.Storage.Room(Buffer, Alloy), Is.GreaterThanOrEqualTo(300));
+        Assert.That(world.Storage.Fits(Buffer, amounts), Is.False);
+    }
+
+    [Test]
+    public void Fits_CountsWhatTheStorageAlreadyHolds()
+    {
+        var world = Collaborators.Over(Vessel(new ItemAmount(Ore, 400)));
+
+        Assert.That(world.Storage.Fits(Hold, new[] { new ItemAmount(Alloy, 300) }), Is.True);
+        Assert.That(world.Storage.Fits(Hold, new[] { new ItemAmount(Alloy, 301) }), Is.False);
+    }
+
+    [Test]
+    public void Fits_AddsUpEveryAmount_EvenOfOneItem()
+    {
+        var world = Collaborators.Over(Vessel());
+
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(Ore, 500), new ItemAmount(Ore, 500) }), Is.True);
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(Ore, 500), new ItemAmount(Ore, 501) }), Is.False);
+    }
+
+    [Test]
+    public void Fits_IsFalse_ForAWorkpieceTheStorageDoesNotAccept()
+    {
+        var blank = new ItemId("blank");
+        var world = Collaborators.Over(Vessel().Item(blank, holdCapacity: 1_000, workpiece: true));
+
+        Assert.That(world.Storage.Fits(Hold, new[] { new ItemAmount(blank, 1) }), Is.False);
+    }
+
+    [Test]
+    public void Fits_IsFalse_ForAStorageTheVesselDoesNotHave()
+    {
+        var world = Collaborators.Over(Vessel());
+
+        Assert.That(world.Storage.Fits(new StorageId("nowhere"), new[] { new ItemAmount(Ore, 1) }), Is.False);
+    }
 }

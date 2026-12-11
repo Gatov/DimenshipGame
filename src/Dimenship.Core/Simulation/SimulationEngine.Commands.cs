@@ -130,6 +130,10 @@ public sealed partial class SimulationEngine
             case MoveWork move:
                 return Done(move.Plan, Move(move.Plan, move.Schematic, move.To));
 
+            case LaunchExpedition launch:
+                Launch(launch.Dock, launch.Site);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

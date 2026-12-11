@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -237,7 +238,26 @@ public sealed record WorldSnapshot(
     long TotalEventsEmitted,
     IReadOnlyList<ItemInProcess> InProcess,
     IReadOnlyList<ClaimState> Claims,
-    IReadOnlyList<AlertState> Alerts);
+    IReadOnlyList<AlertState> Alerts,
+    IReadOnlyList<MissionState> Missions);
+
+/// <summary>
+/// An expedition as the shell sees it, in ledger order. Delivered missions stay listed rather
+/// than dropping off when they land: the demo's director ticks "the bot came home" by reading a
+/// <see cref="MissionPhase.Delivered"/> entry, and a list of only those away could not tell a
+/// mission that returned from one never sent. <paramref name="Manifest"/> is what went out; the
+/// site's yields are the catalog's, read through <paramref name="Site"/>, not copied here.
+/// </summary>
+public sealed record MissionState(
+    MissionId Id,
+    StratumId Site,
+    ExecutorId Dock,
+    MissionKind Kind,
+    MissionPhase Phase,
+    long DepartedAtTick,
+    long ArrivesAtTick,
+    IReadOnlyList<ItemAmount> Manifest,
+    StorageId Destination);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is
