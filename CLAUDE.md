@@ -61,8 +61,14 @@ re-expanded (`Adjusted`) and when the revision stack was thrown away (`Revisions
 choices only set state; the view follows each with `Refresh(snapshot, freshCompose: true)`, which
 says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
 lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
-plan CANCEL. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data, `DemoDirector` walks a beat list and ticks objectives off the snapshot (Briefing, then Tracking, then Finished), and `PublisherDemo.Beats` is the demo's nine beats. An objective latches, so a checklist never un-ticks work the player did, and the director observes only; it changes the world through nothing but `Execute`. Every story string is a `[PLACEHOLDER]` the owner replaces. A read projection thrown away after use still belongs in `Core/Presentation`; this
-project is for state that persists across frames. Its tests drive a real engine on the shipped
+plan CANCEL. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
+`DemoDirector` walks a beat list and ticks objectives off the snapshot (Briefing, then Tracking,
+then Finished), and `PublisherDemo.Beats` is the demo's nine beats. An objective latches, so a
+checklist never un-ticks work the player did, and the director observes only; it changes the world
+through nothing but `Execute`. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` text for
+the owner to replace; the directive bodies and hints are authored copy, and the Programs directive
+is a `[PLAN 3]` stub. A read projection thrown away after use still belongs in `Core/Presentation`;
+this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
 
 ### `dimenship/` — the Godot project
@@ -76,7 +82,8 @@ scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, She
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
-scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, ObjectiveTracker, DemoSession
+scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate,
+                             ObjectiveTracker, ObjectiveChecklist, DemoSession
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
@@ -154,10 +161,10 @@ site can forget the archetype fallback.
 - **Declaration order is the determinism contract.** Content order, executor order, item order — a
   helper that reorders anything is hiding a bug. `WorldBuilder` in the tests preserves it for this
   reason.
-- **A tick runs expedition returns, then transport, then commissioning, then production, in that
-  order.** A return is an unload, and it comes first for the reason a belt unloads before it
-  advances: cargo an expedition lands this tick can be picked up by a line leaving the pad this
-  same tick (`ReturnedCargo_IsPickedUpByAnOutboundLine_TheTickItLands`). Commissioning is
+- **A tick advances expeditions, then runs transport, then commissioning, then production, in that
+  order.** A mission steps one timed phase and, once docked, lands its cargo: a landing is an
+  unload, and it comes first for the reason a belt unloads before it advances: cargo an
+  expedition lands this tick can be picked up by a line leaving the pad this same tick (`ReturnedCargo_IsPickedUpByAnOutboundLine_TheTickItLands`). Commissioning is
   the phase between them: for each unbuilt facility whose archetype names a `ConstructionUnit` and
   whose local storage already holds a whole unit (1000 milli-units of it), the phase withdraws
   exactly that much, sets `Built = true`, and emits `FacilityBuilt`. The placement is the
@@ -415,16 +422,18 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   are found by convention at `assets/loadouts/fittings/{id}.svg`. There is no drag and drop. See
   both specs, including their *Not built* lists, before building anything on it.
 - **The DEMO entry is the only way the director runs** (publisher demo spec D5 and D10). The start
-  screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile` frees
-  the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads and
-  clears it, so a spent request can never make a later NEW CAMPAIGN play the beats over a player's
-  own vessel. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a `Window`, for the
-  frost shader's sake) over the shipped vessel: flat glass briefings, a story plate and a corner
-  objective tracker, all built once. The overlay holds `ShellActions.Suspended` while a panel or
-  plate is up and releases it while tracking, and closing settings asks `DemoOverlay.HoldsInput`
-  before it releases the flag. Beat text is placeholder until the owner writes it. The
-  Launch Pad's controls are not part of the demo: `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO
-  HOLD) are in the inspector of any built pad, in any campaign, through `ShellActions.Execute`.
+  screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile`
+  frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads
+  and clears it, so a spent request can never make a later NEW CAMPAIGN play the beats over a
+  player's own vessel. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
+  `Window`, for the frost shader's sake) over the shipped vessel: flat glass briefings, a story
+  plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
+  while a panel or plate is up and releases it while tracking, and closing settings asks
+  `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates (intro, lawyer,
+  evidence) are `[PLACEHOLDER]` text for the owner; the directives and hints are authored copy, and
+  the Programs directive is a `[PLAN 3]` stub. The Launch Pad's controls are not part of the demo:
+  `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
+  campaign, through `ShellActions.Execute`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
   unlike `ProgramsFocus` and `LoadoutsFocus` beside it: it is the first surface in `dimenship/` that
   calls into the kernel rather than only reading a snapshot. Its composer state and rules are
@@ -877,21 +886,24 @@ central decisions are ones an implementer would otherwise make differently and w
 - The `TaskRegistry` retires finished tasks into a bounded window (512), as does the journal. Do not
   make either unbounded.
 - **An expedition is a launch, four timed phases and an unloading** (publisher demo, Plans 1 and 2;
-  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13). `LaunchExpedition` is a C0
-  command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which save
-  version 4 already carried, so no version was bumped. What flies is a craft launched from the pad; the
-  Dimenship never moves, so the pad stands empty while it is away and the other pad can launch.
-  - **The lifecycle is `Preparing`, `Outbound`, `Working`, `Inbound`, `Unloading`, `Delivered`**, with
-    `Unloading` and then `Cancelled` appended after `Lost` (enums are appended, never inserted). A launch
-    prepares for `SimulationEngine.LaunchPreparationTicks` (10, a constant of the pad and not per site);
-    a site then authors `transitTicks` (one leg, and the trip home takes as long) and `workTicks`.
-    `AdvanceExpeditions` (renamed from `ReturnExpeditions`, in the same place in the tick, so a landing
-    is still picked up by a line leaving the pad that tick) steps each mission one timed phase per tick.
-    A landing moves `Inbound` to `Unloading` and deposits in the same tick.
-  - **`Mission.ArrivesAtTick` is the tick the current timed phase ends**, and the snapshot reads it as
-    `MissionState.PhaseEndsAtTick` (null outside the four timed phases). The saved name predates the
-    lifecycle and was kept: no released build wrote a mission, so reinterpreting it needs no upgrader.
-    No event is emitted per phase change, because the snapshot already carries the phase on every tick.
+  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13). `LaunchExpedition` is
+  a C0 command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which
+  save version 4 already carried, so no version was bumped. What flies is a craft launched from the
+  pad; the Dimenship never moves, so the pad stands empty while it is away and the other pad can
+  launch.
+  - **The lifecycle is `Preparing`, `Outbound`, `Working`, `Inbound`, `Unloading`, `Delivered`**,
+    with `Unloading` and then `Cancelled` appended after `Lost` (enums are appended, never
+    inserted). A launch prepares for `SimulationEngine.LaunchPreparationTicks` (10, a constant of
+    the pad and not per site); a site then authors `transitTicks` (one leg, and the trip home takes
+    as long) and `workTicks`. `AdvanceExpeditions` (renamed from `ReturnExpeditions`, in the same
+    place in the tick, so a landing is still picked up by a line leaving the pad that tick) steps
+    each mission one timed phase per tick. A landing moves `Inbound` to `Unloading` and deposits in
+    the same tick.
+  - **`Mission.ArrivesAtTick` is the tick the current timed phase ends**, and the snapshot reads it
+    as `MissionState.PhaseEndsAtTick` (null outside the four timed phases). The saved name predates
+    the lifecycle and was kept: no released build wrote a mission, so reinterpreting it needs no
+    upgrader. No event is emitted per phase change, because the snapshot already carries the phase
+    on every tick.
   - **`CancelExpedition` works only while `Preparing`**, the one phase in which nothing has left the
     pad. It puts the bots back in the pad's hold and makes the mission `Cancelled`, and emits
     `ExpeditionCancelled`. It always fits, because the reservation covers every under-way mission
