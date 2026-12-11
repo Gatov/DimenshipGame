@@ -37,7 +37,7 @@ public class ShippedExpeditionTests
         var launch = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
 
-        engine.Advance(2 * 60 + 360);
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360);
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));

@@ -141,28 +141,35 @@ public enum MissionKind
 }
 
 /// <summary>
-/// Where a mission stands. The intended lifecycle is the publisher demo spec's Decision 13: a craft
-/// launched from a pad prepares, flies out, works at the site, flies home, and is delivered.
+/// Where a mission stands: the publisher demo spec's Decision 13. A craft launched from a pad
+/// prepares, flies out, works at the site, flies home, unloads into the pad's hold, and is
+/// delivered (<c>SimulationEngine.AdvanceExpeditions</c>). The first four phases are timed and end
+/// on <see cref="Mission.ArrivesAtTick"/>; <see cref="Unloading"/> lasts until the cargo fits.
 /// <para>
-/// <b>Plan 1 uses two of these in an interim sense</b>, because it built only a launch and a
-/// return: <see cref="Outbound"/> stands for the whole round trip and <see cref="Inbound"/> for a
-/// return that is due but has no room to land. Plan 2 builds the lifecycle and appends
-/// <c>Unloading</c> for that second meaning. Saved by name, so appending is safe and inserting is
-/// still forbidden by the house rule.
+/// Each name means what it says. Plan 1, which built only a launch and a return, borrowed
+/// <see cref="Outbound"/> for the whole round trip and <see cref="Inbound"/> for "due but no room";
+/// a reader still holding those meanings would show a craft at the site as on its way there, and a
+/// craft docked and waiting as still in flight. Saved by name, so appending is safe and inserting
+/// is forbidden by the house rule: <see cref="Unloading"/> comes after <see cref="Lost"/> for that
+/// reason, not because it comes last in a trip.
 /// </para>
 /// </summary>
 public enum MissionPhase
 {
-    /// <summary>Charging and loading, a few seconds; the only phase a launch can be cancelled in. Not yet reached.</summary>
+    /// <summary>
+    /// Charging and loading, for <c>SimulationEngine.LaunchPreparationTicks</c>. The bots have
+    /// left the pad's hold and are aboard the craft. The one phase the spec lets a launch be
+    /// called back in, because nothing has left the pad yet.
+    /// </summary>
     Preparing,
 
-    /// <summary>The craft in transit to the site. Interim (Plan 1): the whole round trip.</summary>
+    /// <summary>The craft in transit to the site, for the site's transit ticks.</summary>
     Outbound,
 
-    /// <summary>The bots at the site doing the job; the longest phase. Not yet reached.</summary>
+    /// <summary>The bots at the site doing the job, for the site's work ticks; the longest phase.</summary>
     Working,
 
-    /// <summary>The craft in transit home. Interim (Plan 1): due back, and waiting for room in the pad's hold.</summary>
+    /// <summary>The craft in transit home, for the site's transit ticks again: the trip is symmetric.</summary>
     Inbound,
 
     /// <summary>The cargo has landed in the pad's hold and the bots are home.</summary>
@@ -170,4 +177,11 @@ public enum MissionPhase
 
     /// <summary>Declared and unreachable: P6 forbids a per-attempt loss roll.</summary>
     Lost,
+
+    /// <summary>
+    /// Docked, with the cargo waiting to land whole in the pad's hold. A craft home with room
+    /// passes through it within the tick it docks; one without room waits here, holding its room,
+    /// until the hold has space for all of it. Untimed, because it ends on room, not on a tick.
+    /// </summary>
+    Unloading,
 }

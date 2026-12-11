@@ -295,7 +295,7 @@ public sealed class PlanRegistry
 
 /// <summary>
 /// An expedition: a craft sent from a Launch Pad to a site and back (<c>SimulationEngine.Launch</c>,
-/// <c>ReturnExpeditions</c>). Every mission is kept for the life of the campaign; views filter to
+/// <c>AdvanceExpeditions</c>). Every mission is kept for the life of the campaign; views filter to
 /// the current ones (spec Decision 13). Three things about the shape were load-bearing before any
 /// mission existed, and still are.
 /// <para>
@@ -322,6 +322,18 @@ public sealed class Mission
 
     public required long DepartedAtTick { get; init; }
 
+    /// <summary>
+    /// The tick the current timed phase ends (<see cref="MissionPhase.Preparing"/> through
+    /// <see cref="MissionPhase.Inbound"/>); the saved name predates the lifecycle. Each transition
+    /// adds the next phase's length, read from the site at that moment, so this stored tick is the
+    /// one truth about when the phase ends: a content edit reaches a mission in flight at its next
+    /// phase and never moves the end of the one it is in. In <see cref="MissionPhase.Unloading"/>
+    /// and after, it keeps the tick the craft docked.
+    /// <para>
+    /// Plan 1 stored the whole round trip's end here. No released build has written a mission, so
+    /// the new reading needs no save upgrader, and the save stays version 4.
+    /// </para>
+    /// </summary>
     public long ArrivesAtTick { get; set; }
 
     public List<ItemAmount> Manifest { get; } = new();
@@ -335,12 +347,19 @@ public sealed class Mission
     public ulong RngStream { get; set; }
 
     /// <summary>
-    /// Sent and not yet landed: <see cref="MissionPhase.Outbound"/> for the whole round trip, or
-    /// <see cref="MissionPhase.Inbound"/> once due and waiting for room. One definition, because
-    /// the launch guard, the return phase and the room held back for a return must agree on which
-    /// missions are away, or a hold reserves for a trip the pad thinks is over.
+    /// Launched and not yet landed: from <see cref="MissionPhase.Preparing"/> through
+    /// <see cref="MissionPhase.Unloading"/>. One definition, because the launch guard, the phase
+    /// that advances missions and the room held back for a return must agree on which missions
+    /// are under way, or a hold reserves for a trip the pad thinks is over.
+    /// <para>
+    /// Preparing and unloading count although the craft is on the pad for both. A pad that could
+    /// launch again while its craft prepares would stack a second trip on one craft; and room
+    /// held from the launch onwards is what makes a call-back while preparing always fit, since
+    /// the bots it puts back are part of the cargo the hold already keeps room for.
+    /// </para>
     /// </summary>
-    public bool IsAway => Phase is MissionPhase.Outbound or MissionPhase.Inbound;
+    public bool IsUnderWay => Phase is MissionPhase.Preparing or MissionPhase.Outbound
+        or MissionPhase.Working or MissionPhase.Inbound or MissionPhase.Unloading;
 }
 
 /// <summary>Missions, and the counter that mints their ids.</summary>

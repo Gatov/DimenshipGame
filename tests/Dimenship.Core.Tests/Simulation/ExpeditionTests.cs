@@ -9,8 +9,10 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// The publisher demo's expeditions (spec D7): a launch takes what a site requires out of a pad's
-/// hold, and the return, the site's travel ticks later, puts back what went out plus what the site
-/// yields. A refusal changes nothing, down to the snapshot's reference.
+/// hold, and the return puts back what went out plus what the site yields. Between them the craft
+/// prepares, flies out, works and flies home (spec D13), each phase ending on its own tick, and
+/// waits in <see cref="MissionPhase.Unloading"/> while the hold has no room for it. A refusal
+/// changes nothing, down to the snapshot's reference.
 /// </summary>
 public class ExpeditionTests
 {
@@ -21,6 +23,12 @@ public class ExpeditionTests
     private static readonly ExecutorId Pad = new("pad");
     private static readonly ExecutorId Smelter = new("smelter");
     private static readonly StratumId Rift = new("rift");
+
+    private const long Transit = 10;
+    private const long Work = 30;
+
+    /// <summary>Launch to landing: preparing, out, working, home.</summary>
+    private const long Trip = SimulationEngine.LaunchPreparationTicks + 2 * Transit + Work;
 
     /// <summary>Bulky filler: 999 of it leaves a thousandth of a full-hold storage free.</summary>
     private static readonly ItemId Slag = new("Slag");
@@ -35,10 +43,10 @@ public class ExpeditionTests
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, builtAtStart: built)
             .Producer(Smelter, FacilityType.MatterReactor, null)
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
-                new[] { new ItemAmount(Ore, 500) }, transitTicks: 3, workTicks: 4);
+                new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work);
 
     [Test]
-    public void ALaunch_TakesTheSitesRequirementsFromThePadsHold_AndRecordsAnOutboundMission()
+    public void ALaunch_TakesTheSitesRequirementsFromThePadsHold_AndRecordsAMission()
     {
         var engine = Vessel().Engine();
         engine.Advance(3);
@@ -49,12 +57,10 @@ public class ExpeditionTests
         Assert.That(result, Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.Available(PadHold, Bot), Is.Zero);
         var mission = engine.State.Missions.Missions.Single();
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Outbound));
         Assert.That(mission.Target, Is.EqualTo(Rift));
         Assert.That(mission.Kind, Is.EqualTo(MissionKind.Mining));
         Assert.That(mission.Dock, Is.EqualTo(Pad));
         Assert.That(mission.DepartedAtTick, Is.EqualTo(tick));
-        Assert.That(mission.ArrivesAtTick, Is.EqualTo(tick + 10));
         Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
         Assert.That(mission.Destination, Is.EqualTo(PadHold));
         Assert.That(mission.Group, Is.Empty);
@@ -65,6 +71,72 @@ public class ExpeditionTests
                 e.Code == EventCode.ExpeditionLaunched && e.Category == EventCategory.Logistics
                 && e.Subject == Pad.Value && e.Data["mission"] == mission.Id.Value),
             Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ALaunch_StartsPreparing_AndEndsPreparationAfterTheConstant()
+    {
+        var engine = Vessel().Engine();
+        engine.Advance(3);
+        var tick = engine.State.Clock.Tick;
+
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+
+        var mission = engine.State.Missions.Missions.Single();
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Preparing));
+        Assert.That(mission.ArrivesAtTick, Is.EqualTo(tick + SimulationEngine.LaunchPreparationTicks));
+        Assert.That(engine.Available(PadHold, Bot), Is.Zero, "the bots are aboard the craft while it prepares");
+    }
+
+    [Test]
+    public void AMission_PassesThroughEveryTimedPhase_OnItsTick()
+    {
+        var engine = Vessel().Engine();
+        engine.Advance(3);
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+
+        foreach (var (from, length, to, next) in new[]
+                 {
+                     (MissionPhase.Preparing, SimulationEngine.LaunchPreparationTicks, MissionPhase.Outbound, Transit),
+                     (MissionPhase.Outbound, Transit, MissionPhase.Working, Work),
+                     (MissionPhase.Working, Work, MissionPhase.Inbound, Transit),
+                 })
+        {
+            engine.Advance(length - 1);
+            Assert.That(mission.Phase, Is.EqualTo(from), $"{from} lasts its whole {length} ticks");
+
+            engine.Advance(1);
+            Assert.That(mission.Phase, Is.EqualTo(to), $"{from} ends on its tick");
+            Assert.That(mission.ArrivesAtTick, Is.EqualTo(engine.State.Clock.Tick + next), $"{to} lasts {next} ticks");
+            Assert.That(engine.Available(PadHold, Ore), Is.Zero, "nothing lands before the craft is home");
+        }
+
+        engine.Advance(Transit - 1);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
+
+        engine.Advance(1);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered), "a craft home with room lands the tick it docks");
+        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+        Assert.That(engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.ExpeditionLaunched), Is.EqualTo(1));
+        Assert.That(engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.ExpeditionReturned), Is.EqualTo(1),
+            "no phase change emits an event: the journal reads two lines per trip");
+    }
+
+    [Test]
+    public void APad_WithAMissionPreparingOrWorking_RefusesASecondLaunch()
+    {
+        var engine = Vessel(bots: 2_000).Engine();
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Preparing));
+
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift), "'pad' already has an expedition away.");
+
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + Transit);
+        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Working));
+
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift), "'pad' already has an expedition away.");
     }
 
     [Test]
@@ -126,9 +198,9 @@ public class ExpeditionTests
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
 
-        engine.Advance(9);
+        engine.Advance(Trip - 1);
 
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Outbound));
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
         Assert.That(engine.Available(PadHold, Ore), Is.Zero);
         Assert.That(engine.Available(PadHold, Bot), Is.Zero);
 
@@ -146,7 +218,7 @@ public class ExpeditionTests
     }
 
     [Test]
-    public void AReturnThatDoesNotFit_WaitsInbound_AndLandsWhole_WhenRoomAppears()
+    public void AReturnWithNoRoom_WaitsInUnloading_NotInbound()
     {
         // 999 slag fills all but a thousandth of the pad's hold. A thousand bot or five hundred ore
         // would fit there alone; the two together do not, so the return must wait whole.
@@ -156,15 +228,17 @@ public class ExpeditionTests
         var padHold = engine.State.Vessel.Storages.Single(s => s.Id == PadHold);
         padHold.Stock.Add(new StoredItem(Slag, 999));
 
-        engine.Advance(10);
+        engine.Advance(Trip);
 
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Unloading), "the craft is home; only the hold is not ready");
+        Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null, "unloading lasts until it fits, not to a tick");
         Assert.That(engine.Available(PadHold, Bot), Is.Zero, "nothing of the cargo was deposited");
         Assert.That(engine.Available(PadHold, Ore), Is.Zero, "nothing of the cargo was deposited");
         Assert.That(engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.ExpeditionReturned), Is.False);
 
         engine.Advance(3);
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound), "it keeps waiting while the hold stays full");
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Unloading), "it keeps waiting while the hold stays full");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift), "'pad' already has an expedition away.");
 
         padHold.Stock[padHold.Stock.FindIndex(x => x.Item == Slag)] = new StoredItem(Slag, 0);
         engine.Advance(1);
@@ -185,7 +259,7 @@ public class ExpeditionTests
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
 
-        engine.Advance(9);
+        engine.Advance(Trip - 1);
         Assert.That(engine.Snapshot.Transports.Single(t => t.Id == padOut).Parcels, Is.Empty);
 
         engine.Advance(1);
@@ -211,7 +285,7 @@ public class ExpeditionTests
             0));
         engine.Execute(new LaunchExpedition(Pad, Rift));
 
-        engine.Advance(10);
+        engine.Advance(Trip);
 
         Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
@@ -223,12 +297,12 @@ public class ExpeditionTests
         var engine = Vessel().Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
 
-        engine.Advance(10);
+        engine.Advance(Trip);
         var again = engine.Execute(new LaunchExpedition(Pad, Rift));
 
         Assert.That(again, Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Select(m => m.Phase),
-            Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Outbound }));
+            Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Preparing }));
         Assert.That(engine.Available(PadHold, Bot), Is.Zero);
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500), "the first trip's ore stays");
     }
@@ -260,7 +334,7 @@ public class ExpeditionTests
         engine.Execute(new LaunchExpedition(Pad, Rift));
         engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 999, new StorageId("slag_heap"), PadHold)), feed);
 
-        engine.Advance(10);
+        engine.Advance(Trip);
 
         Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));

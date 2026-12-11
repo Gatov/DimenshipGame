@@ -16,6 +16,10 @@ public class SnapshotBuilderTests
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly StorageId Annex = new("annex");
+    private static readonly ItemId Bot = new("bot");
+    private static readonly StorageId PadHold = new("pad_hold");
+    private static readonly ExecutorId Pad = new("pad");
+    private static readonly StratumId Rift = new("rift");
 
     private static WorldBuilder Vessel() =>
         new WorldBuilder()
@@ -49,32 +53,58 @@ public class SnapshotBuilderTests
     [Test]
     public void TheSnapshot_ListsEveryMission_InLedgerOrder_WithItsPhase()
     {
-        var bot = new ItemId("bot");
-        var padHold = new StorageId("pad_hold");
-        var pad = new ExecutorId("pad");
-        var rift = new StratumId("rift");
-        var engine = Vessel()
-            .Item(bot, holdCapacity: 1_000_000)
-            .Storage(padHold, StorageArchetype.FullHold, new ItemAmount(bot, 1_000))
-            .Producer(pad, FacilityType.MissionDock, null, storage: padHold)
-            .Stratum(rift, MissionKind.Mining, new[] { new ItemAmount(bot, 1_000) },
-                new[] { new ItemAmount(Ore, 5) }, transitTicks: 1, workTicks: 2)
-            .Engine();
+        var engine = PadVessel().Engine();
         Assert.That(engine.Snapshot.Missions, Is.Empty);
 
-        engine.Execute(new LaunchExpedition(pad, rift));
+        engine.Execute(new LaunchExpedition(Pad, Rift));
         var recorded = engine.State.Missions.Missions.Single();
-        var outbound = engine.Snapshot.Missions.Single();
+        var preparing = engine.Snapshot.Missions.Single();
 
-        Assert.That(outbound, Is.EqualTo(new MissionState(
-            recorded.Id, rift, pad, MissionKind.Mining, MissionPhase.Outbound, recorded.DepartedAtTick,
-            recorded.ArrivesAtTick, outbound.Manifest, padHold)));
-        Assert.That(outbound.Manifest, Is.EqualTo(new[] { new ItemAmount(bot, 1_000) }));
+        Assert.That(preparing, Is.EqualTo(new MissionState(
+            recorded.Id, Rift, Pad, MissionKind.Mining, MissionPhase.Preparing, recorded.DepartedAtTick,
+            recorded.ArrivesAtTick, preparing.Manifest, PadHold)));
+        Assert.That(preparing.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
 
-        engine.Advance(4);
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 4);
 
         Assert.That(engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered),
             "a delivered mission stays on the snapshot, which is how the shell reads it came home");
-        Assert.That(outbound.Phase, Is.EqualTo(MissionPhase.Outbound), "a snapshot is never mutated");
+        Assert.That(preparing.Phase, Is.EqualTo(MissionPhase.Preparing), "a snapshot is never mutated");
     }
+
+    [Test]
+    public void AMissionsPhaseEnd_IsItsArrivalTick_WhileTimed_AndNullOnceDelivered()
+    {
+        var engine = PadVessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var recorded = engine.State.Missions.Missions.Single();
+        var seen = new List<MissionPhase>();
+
+        while (recorded.Phase != MissionPhase.Delivered)
+        {
+            var shown = engine.Snapshot.Missions.Single();
+            Assert.That(shown.PhaseEndsAtTick, Is.EqualTo(recorded.ArrivesAtTick), $"{shown.Phase}");
+            if (!seen.Contains(shown.Phase))
+            {
+                seen.Add(shown.Phase);
+            }
+
+            engine.Advance(1);
+        }
+
+        Assert.That(seen, Is.EqualTo(new[]
+        {
+            MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound,
+        }));
+        Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null, "a finished mission has no phase to end");
+    }
+
+    /// <summary>The ordinary vessel with a built pad, one bot on it, and a site one tick out and two at work.</summary>
+    private static WorldBuilder PadVessel() =>
+        Vessel()
+            .Item(Bot, holdCapacity: 1_000_000)
+            .Storage(PadHold, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
+            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold)
+            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+                new[] { new ItemAmount(Ore, 5) }, transitTicks: 1, workTicks: 2);
 }
