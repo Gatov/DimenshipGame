@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -44,5 +45,36 @@ public class SnapshotBuilderTests
         var snapshot = Collaborators.Over(Vessel()).Snapshots().Build(new Dictionary<ItemId, long> { [Ore] = 0 });
 
         Assert.That(snapshot.Resources.Single().Capacity, Is.EqualTo(1_500));
+    }
+    [Test]
+    public void TheSnapshot_ListsEveryMission_InLedgerOrder_WithItsPhase()
+    {
+        var bot = new ItemId("bot");
+        var padHold = new StorageId("pad_hold");
+        var pad = new ExecutorId("pad");
+        var rift = new StratumId("rift");
+        var engine = Vessel()
+            .Item(bot, holdCapacity: 1_000_000)
+            .Storage(padHold, StorageArchetype.FullHold, new ItemAmount(bot, 1_000))
+            .Producer(pad, FacilityType.MissionDock, null, storage: padHold)
+            .Stratum(rift, MissionKind.Mining, new[] { new ItemAmount(bot, 1_000) },
+                new[] { new ItemAmount(Ore, 5) }, travelTicks: 4)
+            .Engine();
+        Assert.That(engine.Snapshot.Missions, Is.Empty);
+
+        engine.Execute(new LaunchExpedition(pad, rift));
+        var recorded = engine.State.Missions.Missions.Single();
+        var outbound = engine.Snapshot.Missions.Single();
+
+        Assert.That(outbound, Is.EqualTo(new MissionState(
+            recorded.Id, rift, pad, MissionKind.Mining, MissionPhase.Outbound, recorded.DepartedAtTick,
+            recorded.ArrivesAtTick, outbound.Manifest, padHold)));
+        Assert.That(outbound.Manifest, Is.EqualTo(new[] { new ItemAmount(bot, 1_000) }));
+
+        engine.Advance(4);
+
+        Assert.That(engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered),
+            "a delivered mission stays on the snapshot, which is how the shell reads it came home");
+        Assert.That(outbound.Phase, Is.EqualTo(MissionPhase.Outbound), "a snapshot is never mutated");
     }
 }
