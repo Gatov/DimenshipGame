@@ -99,6 +99,10 @@ public sealed partial class BaseGraphFocus : PanelBase
         // restoring the fields without calling it again would leave the graph parked at its resting
         // zoom until the player next touched the wheel, with the right numbers sitting unused.
         ApplyTransform();
+
+        // On a remount the layout and the viewport may both be ready already, and no resize or
+        // first snapshot will come along to frame a session that has not been framed.
+        FrameOnce();
     }
 
     public override void _Ready()
@@ -118,6 +122,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         _viewport.GuiInput += OnViewportInput;
+        _viewport.Resized += FrameOnce;
         column.AddChild(_viewport);
 
         _canvas = new GraphCanvas();
@@ -143,6 +148,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         {
             Build(snapshot);
             _built = true;
+            FrameOnce();
         }
 
         _snapshot = snapshot;
@@ -494,6 +500,24 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         Look(GraphCamera.Fit(_content.X, _content.Y, _viewport.Size.X, _viewport.Size.Y));
+    }
+
+    /// <summary>
+    /// The session's first view of the vessel: the whole of it, as <see cref="Fit"/> gives it. Needs
+    /// a measured viewport and a built layout, which arrive in either order (the viewport's first
+    /// resize, the first snapshot), so both call this and only the second does anything. Once done
+    /// it is recorded on the context, and a later mount restores the player's own camera instead.
+    /// </summary>
+    private void FrameOnce()
+    {
+        if (_context is not { GraphFramed: false } context
+            || _content.X <= 0 || _content.Y <= 0 || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+        {
+            return;
+        }
+
+        context.GraphFramed = true;
+        Fit();
     }
 
     /// <summary>Takes a camera <see cref="GraphCamera"/> worked out, and shows it.</summary>

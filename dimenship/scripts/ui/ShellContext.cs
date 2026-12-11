@@ -90,6 +90,16 @@ public sealed class ShellContext
     public Vector2 GraphPan { get; set; }
 
     /// <summary>
+    /// Whether the base graph has framed the whole vessel yet this session. The first time it has
+    /// both a size and a layout it fits, as F does, and never again on its own: after that the
+    /// camera is the player's, kept across views by <see cref="GraphZoom"/> and
+    /// <see cref="GraphPan"/>. Opening at the resting zoom instead left the bottom row, both
+    /// Launch Pads, under the event log on a 1080p window, so the demo's first directive asked
+    /// the presenter to build a slot nobody could see.
+    /// </summary>
+    public bool GraphFramed { get; set; }
+
+    /// <summary>
     /// The Operations composer kept across a view change (UX-01). Session-lifetime, like the camera
     /// above, and for the same reason never written anywhere: a draft is a proposal, never saved
     /// (see the editable-plans spec), and a context belongs to one shell, so a new campaign starts

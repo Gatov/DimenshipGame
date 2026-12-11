@@ -21,7 +21,10 @@ public static class GraphCamera
     /// <summary>The zoom steps, in percent.</summary>
     public static readonly IReadOnlyList<int> Steps = new[] { 50, 75, 100, 150, 200 };
 
-    /// <summary>100%, the step a session opens at.</summary>
+    /// <summary>
+    /// 100%: the camera before a session first frames the vessel, and the step above which cards
+    /// draw in detail. A session opens on the whole vessel (BaseGraphFocus.FrameOnce), not here.
+    /// </summary>
     public const int RestingStep = 2;
 
     /// <summary>A camera: the zoom step, and where the content's origin sits in the view.</summary>

@@ -34,6 +34,7 @@ public sealed partial class DemoOverlay : Control
 {
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
+    private readonly Control _frame;
 
     private ColorRect _scrim = null!;
     private BriefingPanel _panel = null!;
@@ -46,10 +47,16 @@ public sealed partial class DemoOverlay : Control
     private bool _suspending;
     private bool _finished;
 
-    public DemoOverlay(ShellActions actions, IReadOnlyList<Beat> beats)
+    /// <param name="frame">
+    /// The control whose top-right corner the tracker sits in: the shell's centre view. The overlay
+    /// covers the whole window and knows nothing else of the shell's layout, and the window's own
+    /// corner belongs to the inspector, whose header the tracker used to cover.
+    /// </param>
+    public DemoOverlay(ShellActions actions, IReadOnlyList<Beat> beats, Control frame)
     {
         _actions = actions;
         _director = new DemoDirector(beats);
+        _frame = frame;
         Name = "DemoOverlay";
     }
 
@@ -86,6 +93,13 @@ public sealed partial class DemoOverlay : Control
 
         _tracker = new ObjectiveTracker { Visible = false };
         AddChild(_tracker);
+
+        // The frame moves whenever a split is dragged or the window resized, and the tracker's
+        // minimum changes with the rows a beat gives it, so it is placed again on either rather
+        // than once.
+        _frame.ItemRectChanged += PlaceTracker;
+        _tracker.MinimumSizeChanged += PlaceTracker;
+        PlaceTracker();
 
         // Beat zero is on screen before the first snapshot arrives: the intro plate is the first
         // thing the demo shows, and it should not wait on the simulation to be shown it.
@@ -147,7 +161,32 @@ public sealed partial class DemoOverlay : Control
     /// leaving while tracking never suspended anything, and must not lift a suspension the
     /// settings menu holds.
     /// </summary>
-    public override void _ExitTree() => Suspend(false);
+    public override void _ExitTree()
+    {
+        Suspend(false);
+
+        // The centre view outlives the overlay, which frees itself after the last beat; a handler
+        // left on it would be called on a freed node the next time a split moved.
+        _frame.ItemRectChanged -= PlaceTracker;
+    }
+
+    /// <summary>
+    /// Puts the tracker in the centre view's top-right corner, inset as the briefing is from the
+    /// bottom edge, and grown leftward from there.
+    /// </summary>
+    private void PlaceTracker()
+    {
+        // Back to its minimum first. A control placed by position is only ever grown by layout,
+        // never shrunk, and a wrapped label asks for a tall box before it knows its width: left
+        // alone, the tracker stayed the height of the whole centre view, a slab of glass over it.
+        _tracker.ResetSize();
+
+        var frame = _frame.GetGlobalRect();
+        var corner = new Vector2(
+            frame.End.X - _tracker.Size.X - ShellPalette.Space2Xl,
+            frame.Position.Y + ShellPalette.Space2Xl);
+        _tracker.Position = corner - GlobalPosition;
+    }
 
     /// <summary>
     /// Shows <paramref name="node"/> or hides it, and leaves it alone when it already is. Setting

@@ -5,8 +5,8 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What an acknowledged directive still asks, kept in the top-right corner while the player does
-/// it: a compact glass box with the beat's title and its checklist.
+/// What an acknowledged directive still asks, kept in the top-right corner of the centre view while
+/// the player does it: a compact glass box with the beat's title and its checklist.
 /// <para>
 /// It takes no input, and neither does anything in it. Tracking is the stage in which the player
 /// works the vessel, and a box that caught clicks would be a patch of shell that stopped
@@ -18,13 +18,6 @@ public sealed partial class ObjectiveTracker : PanelContainer
 {
     /// <summary>Wide enough for the longest shipped objective on two lines at most.</summary>
     private const int Width = 280;
-
-    /// <summary>
-    /// Clears the menu bar and the rail, which share the top of the shell with the corner this box
-    /// sits in. The tracker is placed by the overlay, which does not know the shell's layout, so the
-    /// clearance is a measure of that layout and has to move if the rail grows.
-    /// </summary>
-    private const int TopClearance = 72;
 
     private readonly Label _title;
     private readonly ObjectiveChecklist _checklist;
@@ -41,18 +34,9 @@ public sealed partial class ObjectiveTracker : PanelContainer
         AddThemeStyleboxOverride("panel", ShellTheme.Briefing(compact: true));
         CustomMinimumSize = new Vector2(Width, 0);
 
-        // Anchored to the top-right corner and grown leftward and down, so the box keeps its
-        // corner however many rows a beat gives it.
-        AnchorLeft = 1f;
-        AnchorRight = 1f;
-        AnchorTop = 0f;
-        AnchorBottom = 0f;
-        OffsetLeft = -ShellPalette.Space2Xl;
-        OffsetRight = -ShellPalette.Space2Xl;
-        OffsetTop = TopClearance;
-        OffsetBottom = TopClearance;
-        GrowHorizontal = GrowDirection.Begin;
-        GrowVertical = GrowDirection.End;
+        // Placed by the overlay, against the top-right corner of the centre view (see
+        // DemoOverlay.PlaceTracker), never against the window's: the window's corner is the
+        // inspector's header, which is exactly what a player reads while tracking a beat.
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);

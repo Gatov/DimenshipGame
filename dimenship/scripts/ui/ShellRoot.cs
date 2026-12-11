@@ -79,7 +79,7 @@ public sealed partial class ShellRoot : Control
         // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
         if (DemoSession.TakeRequest())
         {
-            _demo = new DemoOverlay(_actions, PublisherDemo.Beats);
+            _demo = new DemoOverlay(_actions, PublisherDemo.Beats, _centre);
 
             // The overlay frees itself after the last beat. Dropping the reference as it leaves the
             // tree is what keeps _Process from delivering a snapshot to a freed node.

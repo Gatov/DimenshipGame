@@ -106,7 +106,14 @@ public sealed partial class BriefingPanel : PanelContainer
 
         _hintButton = new Button { Text = "HINT" };
         ShellTheme.ApplyGlass(_hintButton);
-        _hintButton.Pressed += () => HintRequested?.Invoke();
+        // The keyboard goes back to ACKNOWLEDGE after the hint is out. The press gave HINT the focus,
+        // and the refresh that follows hides it, which leaves no control focused: Enter then
+        // acknowledged nothing, and a presenter who read the hint had to reach for the mouse.
+        _hintButton.Pressed += () =>
+        {
+            HintRequested?.Invoke();
+            FocusDefault();
+        };
         buttons.AddChild(_hintButton);
 
         buttons.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
