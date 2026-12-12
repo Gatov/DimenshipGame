@@ -18,6 +18,14 @@ public static class ShellPalette
     public static readonly Color BgScrim = Color.FromHtml("0A0D0FA6");
 
     /// <summary>
+    /// Laid over the whole shell while a projection panel is up, leaving it at about a quarter of
+    /// its contrast. Deeper than <see cref="BgScrim"/> on purpose: the settings menu is an aside,
+    /// and a projection panel is the thing to read now
+    /// (<c>2026-12-12-projection-panel-and-campaign-intro-design.md</c>, Decision 6).
+    /// </summary>
+    public static readonly Color BgScrimDeep = Color.FromHtml("0A0D0FBF");
+
+    /// <summary>
     /// Mixed over the blurred backdrop inside a panel. The alpha is a mix weight rather than an
     /// opacity — the frosted pane draws opaque — and it is the dial between a readable panel and
     /// a visible nebula: lower lets more of the image through.
@@ -127,6 +135,22 @@ public static class ShellPalette
     /// with the drawing they point into. A selected leader uses <see cref="Accent"/>.
     /// </summary>
     public static readonly Color ProjectionGuide = Color.FromHtml("2E5A66");
+
+    /// <summary>
+    /// A projection panel's plate border: the projection colour at partial strength, so the plate
+    /// reads as a lit pane of glass and its top edge, drawn in full <see cref="Projection"/>, as
+    /// the edge the light catches. Declared below its source, or it would read transparent black.
+    /// </summary>
+    public static readonly Color ProjectionEdge = Projection with { A = 0.45f };
+
+    /// <summary>The emitter's light on the lower glass, fading to nothing as it climbs.</summary>
+    public static readonly Color ProjectionCone = Projection with { A = 0.16f };
+
+    /// <summary>
+    /// The dark of a projected silhouette: a figure's mass against its own backlight. The slot's
+    /// recess tone, so a silhouette is as dark as the darkest thing the shell draws, and no darker.
+    /// </summary>
+    public static readonly Color SilhouetteShade = BgSlot;
 
     /// <summary>
     /// How hard a transport line is working, reading grey → green → blue → orange → red: idle,
@@ -241,6 +265,9 @@ public static class ShellPalette
     /// <see cref="FontMicro"/> gives.</summary>
     public const int FontBody = 12;
     public const int FontHeading = 13;
+
+    /// <summary>A projection panel's paragraphs: text read once, on its own, rather than scanned.</summary>
+    public const int FontNarrative = 15;
     public const int FontNumeric = 22;
 
     /// <summary>The operational-time readout in the top bar. One instance, deliberately.</summary>

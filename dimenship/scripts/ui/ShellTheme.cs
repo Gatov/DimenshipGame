@@ -82,6 +82,19 @@ public static class ShellTheme
     public const string Heading = "Heading";
 
     /// <summary>
+    /// The title of a projection panel, at display size. Kept for the moments that interrupt the
+    /// console on purpose; a view's own title stays <see cref="Heading"/>.
+    /// </summary>
+    public const string Display = "Display";
+
+    /// <summary>
+    /// A projection panel's paragraph: the prose face, one step up from body size. The console's
+    /// prose is a line beside a reading; this is text read on its own, once, so it is set to be
+    /// read rather than scanned.
+    /// </summary>
+    public const string Narrative = "Narrative";
+
+    /// <summary>
     /// A label in one of the styles above, or in <see cref="Value"/> or <see cref="Prose"/>. The
     /// one label factory: a view that needs alignment or overrun as well sets them on what this
     /// returns, or writes its own initializer with the same <c>ThemeTypeVariation</c>.
@@ -116,9 +129,12 @@ public static class ShellTheme
             theme.SetFont("mono_font", "RichTextLabel", value);
         }
 
+        theme.SetTypeVariation(Narrative, "Label");
+
         if (Typeface(ShellPalette.TypefaceProse) is { } prose)
         {
             theme.SetFont("font", Prose, prose);
+            theme.SetFont("font", Narrative, prose);
         }
 
         theme.SetColor("font_color", "Label", ShellPalette.TextPrimary);
@@ -129,6 +145,9 @@ public static class ShellTheme
         LabelStyle(theme, Tag, ShellPalette.TextTitle, ShellPalette.FontMicro);
         LabelStyle(theme, Strong, ShellPalette.TextTitle, ShellPalette.FontBody);
         LabelStyle(theme, Heading, ShellPalette.TextTitle, ShellPalette.FontHeading);
+        LabelStyle(theme, Display, ShellPalette.TextTitle, ShellPalette.FontDisplay);
+        theme.SetColor("font_color", Narrative, ShellPalette.TextTitle);
+        theme.SetFontSize("font_size", Narrative, ShellPalette.FontNarrative);
 
         // Theme uses SetStylebox. AddThemeStyleboxOverride is the Control-level method and does
         // not exist here; SetStyleboxOverride exists on neither.

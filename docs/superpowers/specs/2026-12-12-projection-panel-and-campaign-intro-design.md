@@ -1,12 +1,15 @@
 # Projection Panel and Campaign Intro — Design
 
 Date: 2026-12-12
-Status: Steps 1, 2 and 4 of the build order built (2026-12-12): `ProjectionGeometry`,
-`ProjectionTimeline`, the reduce-motion setting, and the Introduction scenario with `intro` and
-`basedOn` in the loader. All four suites pass and the Godot assembly compiles, but the Graphics
-tab's new row has not been seen running. Steps 3, 5, 6 and 7 are not built. The project owner's
-decisions were taken on 2026-12-12 and are recorded under *Owner decisions*; the Introduction
-scenario (Decisions 16 and 17) follows from the second of them.
+Status: Steps 1 to 6 of the build order built (2026-12-12). Steps 1, 2 and 4 are covered by
+the suites. Steps 3, 5 and 6 were seen running in Godot 4.7.1 under a virtual display (OpenGL on
+a software rasteriser, so the motion was choppier than it will be on hardware): the start screen's
+scenario buttons, the Full rise over the base graph, the settled intro, and the fold. Step 7 waits
+for the briefing. The project owner's decisions were taken on 2026-12-12 and are recorded under
+*Owner decisions*; the Introduction scenario (Decisions 16 and 17) follows from the second of
+them. Building step 6 changed three things, each recorded where it applies: the copy was
+shortened and each paragraph given a picture (Decisions 11 to 13), and the start screen's
+captions stay in its own title case (Decision 17).
 
 ## Goal
 
@@ -304,14 +307,22 @@ copy goes in the scenario JSON, parsed and linked like everything else, not into
   "kicker": "REFUGE STRATUM",
   "title": "You cannot go back. The vessel can.",
   "body": [
-    "…",
-    "…"
+    { "text": "…", "art": "accused" },
+    { "text": "…", "art": "vessel" }
   ]
 }
 ```
 
 - `Scenario` gains an optional `Intro` (a `ScenarioIntro` record: `Kicker`, `Title`, `Body`).
   A scenario without one opens with no intro.
+- **Each paragraph is an `IntroParagraph`: its `text`, and optionally the `art` drawn above it.**
+  `art` is a name in the catalog id pattern, never a path, and the shell finds the drawing at
+  `res://assets/intro/{art}.svg`. A name keeps the content tree free of Godot paths, which the
+  kernel cannot resolve and the loader could not check; the pattern refuses `intro/accused.svg`
+  with a sentence saying it names a drawing, not a folder. The kernel cannot see the shell's
+  assets, so the fidelity suite checks the other half: `EveryPictureTheIntroNames_IsDrawn` reads
+  the drawings the test project copies beside its binary. A missing drawing in the game is a
+  warning and an empty space, never a failure, because the copy still reads without it.
 - **Lengths are content rules, checked by the loader with collected errors**: kicker at most 48
   characters, title at most 72, body one to three paragraphs of at most 280 characters each, none
   empty, no markup. The panel is a fixed size, and copy that does not fit must fail at load with
@@ -325,20 +336,24 @@ copy goes in the scenario JSON, parsed and linked like everything else, not into
 
 ### Decision 12. What the intro says
 
-From the GDD's premise and the vessel as it actually ships. Approved by the owner on 2026-12-12.
+From the GDD's premise and the vessel as it actually ships. A longer draft was approved by the
+owner on 2026-12-12; the owner then asked for a short text with pictures, and this is it. Each
+paragraph sits under its own drawing, so each says one thing.
 
 > **REFUGE STRATUM**
 >
 > **You cannot go back. The vessel can.**
 >
-> You stand accused of a murder you did not commit: the physical evidence fabricated, the records
-> altered, and the judgement processed by machine. You cannot act in person. Everything you do
-> from here, the vessel does for you.
+> *(accused)* Framed for a murder you did not commit, you cannot act in person.
 >
-> It wakes thin: one extractor, one reactor, one factory, and a hold of Matter Mix. Before it can
-> send anything into the strata, it has to make what it needs.
+> *(vessel)* The vessel acts for you. It wakes thin: one extractor, one reactor, one factory.
 >
-> Time is stopped. Look around, and start it when you are ready.
+> *(drone)* Before it sends anything into the strata, it must make what it needs. Time waits until
+> you start it.
+
+The drawings are silhouettes: a hooded figure backlit under a scanning ring; the hull with three
+lit bays over a ridge; a drone heading for a rift above layered strata. They are grayscale SVGs,
+360 by 240, and carry no colour of their own (below).
 
 - The second paragraph is true of `default_vessel.json`, which the Introduction is based on
   (Extractor, Reactor Alpha, Factory Alpha, and the stock that stands in for missions). The copy
@@ -354,25 +369,33 @@ From the GDD's premise and the vessel as it actually ships. Approved by the owne
 
 ### Decision 13. Layout
 
-The intro is mostly text, so it is narrower than the sketch's 65% of the screen. That size suits
-a panel with an illustration, not three paragraphs, whose lines would become too long to read.
+*As built.* The first version of this decision had no illustration and one column of prose. With
+a picture per paragraph the intro reads as a storyboard rather than a page, which is wide, so it
+is back near the sketch's size.
 
-- The width is a `ShellPalette` constant sized for a comfortable line of prose at the body size,
-  clamped to 80% of the window (which is the sketch's 65% of the area). The height is the
-  content's.
+- The panel is 1060 by 440 at the design resolution (`CampaignIntro.PanelSize`), clamped by the
+  panel to 80% of the window.
 - From top to bottom:
   - the kicker (`Tag`);
-  - the title (`Heading`);
+  - the title, in a new `Display` style (title colour, the display size);
   - a divider;
-  - the body, in `ShellTheme.Prose`;
+  - one column per paragraph, side by side: the drawing, 200 high, over its text in a new
+    `Narrative` style (the prose face at `FontNarrative`, 15, in the title colour), because the
+    body size is sized for readings and was too small to carry a story;
   - while the briefing exists (Decision 15), a `FIRST STEPS` caption and the briefing's steps,
     numbered, each a title (`Strong`) with its sentence of why (`Note`) — the sketch's numbered
     list;
-  - a footer with a single primary button, right-aligned.
-- **No illustration in this version.** The intro has no art to show, and inventing a piece would
-  break the one-image-per-thing budget for decoration. The schematic behind it, through the clear
-  mark, is its picture. The component still supports an illustration region for the mission
-  directive, which has one.
+  - a footer: on the left a `Note` saying the Vessel menu shows this again, on the right the one
+    button.
+- **The drawings are tinted, never coloured.** `silhouette.gdshader` maps black to
+  `ShellPalette.SilhouetteShade` and white to `ShellPalette.Projection`, keeps the drawing's
+  alpha, and adds a soft halo from its bright pixels, so the art is light projected onto the same
+  glass as the text and no literal colour enters the shell. `IntroArt` rasterises each SVG from
+  its source at twice the drawn height (the files import as Keep File, as the loadout frames do)
+  and caches it for the process.
+- **Rejected: a single illustration across the top.** It would be one more thing to read before
+  the copy, and a paragraph without a picture beside the ones with pictures reads as missing one.
+  Three small ones keep the copy and its picture together.
 
 ### Decision 14. When it opens, and how to see it again
 
@@ -385,7 +408,9 @@ a panel with an illustration, not three paragraphs, whose lines would become too
   shows the overview first through `FocusRequested`, so the clear mark has a card to point at.
 - It plays the **Full** variant.
 - It can be reopened from the Vessel menu (*Introduction*), with the **Short** variant. The entry
-  is there only while the running scenario, read through `WorldState.ScenarioId`, has an intro.
+  is there only while the running scenario has an intro. *As built* it reads the scenario
+  `ShellLaunch` started, since the shell has no load yet; once it has, it must read
+  `WorldState.ScenarioId` instead, or a loaded Introduction would lose the entry.
   Nothing records that it was seen: whether to show it is decided by *new game or not*, which is
   not state.
 - **Origin:** the overview's attention line (UX adoption E) once that exists, since that is where
@@ -439,8 +464,10 @@ the briefing lives.
 ### Decision 17. The start screen offers the scenarios
 
 - **PLAY is replaced by one button per scenario**, in manifest order, captioned by the scenario's
-  label in capitals: **INTRODUCTION**, then **FREE PLAY**. The first takes focus, so a new player
-  pressing Enter lands in the Introduction.
+  label: **Introduction**, then **Free play**. The first takes focus, so a new player pressing
+  Enter lands in the Introduction. *As built*, the captions keep the label's own case rather than
+  capitals, because the start screen's other buttons are Settings and Quit and a capitalised pair
+  above them read as a different menu.
 - **`default_vessel`'s label changes from "Dimenship" to "Free play".** The label is read nowhere
   in code today, and a save stores the scenario's id, not its label, so this renames nothing a
   save depends on.
@@ -476,7 +503,7 @@ Not part of this design's build. Recorded so the component's shape is checked ag
 | Three keyframes | One projection rule fitted to them | Every frame between them is consistent (Decision 2) |
 | A generic emitter at the bottom centre | Rises from its origin and folds back there | Shows where it came from and where to find it again (Decision 3) |
 | Frosted glass | Transparent glass | The frost samples the backdrop, not the shell behind (Decision 7) |
-| About 65% of the screen | Narrower for the intro; up to 65% for a panel with art | Prose needs a readable line length (Decision 13) |
+| About 65% of the screen | About that, with three columns of picture and text | A storyboard, not a page of prose (Decision 13) |
 | *Autonomous doctrine*, an id as the title | *Program*, the display name | The shell's vocabulary and content renames (mission directive) |
 
 ## Not built, and not designed here
@@ -505,7 +532,7 @@ Taken on 2026-12-12.
 
 1. `ProjectionGeometry` and `ProjectionTimeline` with their Shell tests.
 2. `ReduceMotion` in settings, with serializer tests, and its row on the Graphics tab.
-3. `ProjectionPanel`, `ProjectionPlate`, the scrim shader and the palette entries, checked by eye
+3. `ProjectionPanel`, `ProjectionPlate`, the scrim (a plain `BgScrimDeep` rect; no shader was needed) and the palette entries, checked by eye
    with a placeholder content.
 4. `ScenarioIntro` and `basedOn` in the loader, with loader tests; `introduction.json` with the
    shipped copy, its manifest entry, the Free play label, and the copy guard test.
@@ -513,6 +540,7 @@ Taken on 2026-12-12.
 6. The campaign intro: opening on a new game of the Introduction, the Vessel menu entry, BEGIN.
 7. When the briefing ships: the steps, BEGIN's action and the clear mark.
 
-A visual check needs Godot and cannot be made in the cloud container. Steps 1, 2 and 4 are fully
-covered by the test suites. Steps 3, 5 and 6 are verified by running the game, and should not be
-reported as checked without that.
+Steps 1, 2 and 4 are fully covered by the test suites. Steps 3, 5 and 6 are verified by running
+the game, and should not be reported as checked without that. The cloud container can do it: the
+Godot 4.7.1 mono build from its GitHub release runs under Xvfb with `--rendering-driver opengl3`,
+after `dotnet build dimenship/Dimenship.csproj` and one `--headless --import`.

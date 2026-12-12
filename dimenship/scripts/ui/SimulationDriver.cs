@@ -15,7 +15,7 @@ public sealed partial class SimulationDriver : Node
     /// <summary>Index 0 is paused. The remaining entries are the selectable multipliers.</summary>
     public static readonly int[] Speeds = { 0, 1, 5, 30 };
 
-    private readonly SimulationEngine _engine = ShellContent.NewGame();
+    private readonly SimulationEngine _engine = ShellContent.NewGame(ShellLaunch.Scenario);
 
     private double _accumulator;
 
@@ -73,6 +73,14 @@ public sealed partial class SimulationDriver : Node
         _accumulator -= ticks;
         SafeAdvance(ticks);
     }
+
+    /// <summary>
+    /// Pauses, and stays paused if already. Asks for paused specifically rather than toggling, for
+    /// the reason <see cref="PauseForCompletion"/> gives. A projection panel calls it on opening
+    /// and nothing resumes on closing: a panel worth stopping the screen for is worth stopping time
+    /// for, and resuming on close would start the clock the moment the player stopped reading.
+    /// </summary>
+    public void Pause() => PauseForCompletion();
 
     public void TogglePause()
     {

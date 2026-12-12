@@ -46,11 +46,6 @@ theme_override_font_sizes/font_size = 18
 text = "v0.0.0"
 horizontal_alignment = 1
 
-[node name="PlayButton" type="Button" parent="CenterContainer/VBoxContainer"]
-custom_minimum_size = Vector2(280, 64)
-layout_mode = 2
-text = "Play"
-
 [node name="SettingsButton" type="Button" parent="CenterContainer/VBoxContainer"]
 custom_minimum_size = Vector2(280, 64)
 layout_mode = 2

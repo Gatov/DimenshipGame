@@ -46,8 +46,8 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 `PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
 `GraphSelection`, `FlowBands`, `FrameArtSerializer`, `StageGeometry`, `ProjectionGeometry` and
 `ProjectionTimeline` (a projection panel's plate in perspective and its motion as a function of
-milliseconds, `docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md`;
-the panel itself is not built yet), and `ShellMath` (a meter's
+milliseconds, `docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md`),
+and `ShellMath` (a meter's
 share of its track, worked out once). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
 `Dimenship.Core`.
@@ -79,9 +79,11 @@ scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, She
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
+scripts/ui/projection/       The projection panel and the campaign intro drawn on it
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
+assets/intro/                Grayscale silhouette SVGs the campaign intro names by paragraph
 ```
 
 ## The rules that are enforced, not just agreed
@@ -221,6 +223,9 @@ site can forget the archetype fallback.
   `basedOn: default_vessel` plus an `intro`: optional, plain, length-checked text the kernel never
   reads, carried for the shell's campaign intro. `TheIntroductionsCopy_DescribesTheVesselItIsBasedOn`
   holds the intro's description of the opening build, so changing that build means rewriting it.
+  Each intro paragraph is `{ text, art? }`; `art` is a name in the id pattern, never a path, and
+  the shell draws `res://assets/intro/{art}.svg`. `EveryPictureTheIntroNames_IsDrawn` checks the
+  drawing exists, from a copy the Core test project makes beside its binary.
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
@@ -299,6 +304,18 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `Settings` is the only way to change one, and `SettingsApplier` the only place one reaches
   `DisplayServer`, `AudioServer` or the root viewport. See
   `docs/superpowers/specs/2026-08-20-settings-design.md`.
+- **The projection panel** (`scripts/ui/projection/`) is a modal on `SettingsOverlay`'s terms: a
+  `Control` over the shell, `ShellActions.Suspended` while it is up, the simulation paused on open
+  and never resumed by closing. A blank plate rises in perspective from an origin strip
+  (`ProjectionGeometry` / `ProjectionTimeline`, tested in `Dimenship.Shell`), ends exactly on its
+  rect, and only then is ordinary flat content swept on, so no text is ever drawn in perspective.
+  Any press while it opens skips to settled; Esc dismisses once settled; the fold releases the
+  shell at its start. Its content must be resized to the panel's rect every frame, because an
+  autowrap label measures at zero width and a `Control` never shrinks back. The campaign intro
+  (`CampaignIntro`) opens once per new game of a scenario with an `intro`, decided by
+  `ShellLaunch.TakeIntro()` (the start screen's press, carried across the scene change), and
+  again from the Vessel menu. Its drawings are tinted by `silhouette.gdshader` from the palette,
+  never coloured in the file.
 - `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
   samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, because
   the start screen has none. Its Gameplay tab is a deliberate, labelled stub.

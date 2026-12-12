@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
@@ -44,6 +45,14 @@ public sealed partial class ShellRoot : Control
     private Control? _backdropImage;
     private Control? _backdropScrim;
     private SettingsOverlay? _settings;
+    private ProjectionPanel? _projection;
+
+    /// <summary>
+    /// Set when this shell was opened on a new game of a scenario with an intro, and cleared when
+    /// the intro opens. The intro waits for the first frame on which the centre zone has a size,
+    /// because it rises out of that zone and <c>_Ready</c> runs before any layout.
+    /// </summary>
+    private bool _introPending;
 
     public override void _Ready()
     {
@@ -72,6 +81,8 @@ public sealed partial class ShellRoot : Control
 
         BuildTree();
         ApplyLayout();
+
+        _introPending = ShellLaunch.TakeIntro();
     }
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
@@ -80,6 +91,12 @@ public sealed partial class ShellRoot : Control
 
     public override void _Process(double delta)
     {
+        if (_introPending && _centre.Size.X > 0)
+        {
+            _introPending = false;
+            OpenIntro(ProjectionVariant.Full);
+        }
+
         // Snapshots are replaced wholesale rather than mutated, so reference inequality is an
         // exact change test — no dirty flags, no per-field comparison.
         var snapshot = _driver.Snapshot;
@@ -220,6 +237,8 @@ public sealed partial class ShellRoot : Control
                 _inspector.Deliver(_lastSnapshot);
             }
         },
+
+        IntroRequested = () => OpenIntro(ProjectionVariant.Short),
 
         // The menu is modal, so the accelerators are suspended for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
@@ -398,6 +417,44 @@ public sealed partial class ShellRoot : Control
         }
     }
 
+    /// <summary>The intro of the scenario this shell is running, or null when it has none.</summary>
+    private static ScenarioIntro? RunningIntro => (ShellLaunch.Scenario ?? ShellContent.DefaultVessel).Intro;
+
+    /// <summary>
+    /// Opens the running scenario's intro over the base graph, rising from the bottom of the centre
+    /// zone (<c>2026-12-12-projection-panel-and-campaign-intro-design.md</c>, Decision 14). The
+    /// overview is shown first, because the intro talks about the vessel behind it. Time is paused
+    /// and the accelerators held until the fold begins. Under reduce motion every opening fades.
+    /// </summary>
+    private void OpenIntro(ProjectionVariant variant)
+    {
+        if (_projection is not null || _settings is not null || RunningIntro is not { } intro)
+        {
+            return;
+        }
+
+        if (_layout.ActiveFocus != OverviewId)
+        {
+            _actions.FocusRequested(OverviewId);
+        }
+
+        _driver.Pause();
+        _actions.Suspended = true;
+
+        var centre = _centre.GetGlobalRect();
+        var origin = new Rect2(centre.GetCenter().X - IntroOriginWidth / 2, centre.End.Y - ShellPalette.Space2Xl, IntroOriginWidth, ShellPalette.SpaceSm);
+        _projection = CampaignIntro.Open(
+            this,
+            intro,
+            origin,
+            Settings.Current.Graphics.ReduceMotion ? ProjectionVariant.Reduced : variant);
+        _projection.Released += () => _actions.Suspended = false;
+        _projection.Closed += () => _projection = null;
+    }
+
+    /// <summary>The strip at the foot of the centre zone the intro rises out of.</summary>
+    private const float IntroOriginWidth = 160f;
+
     private Control BuildMenuBar()
     {
         var bar = new HBoxContainer();
@@ -416,6 +473,11 @@ public sealed partial class ShellRoot : Control
             Text = "Vessel",
             Icon = IconSlot.Load("control", "chevron_down"),
         };
+        if (RunningIntro is not null)
+        {
+            vessel.GetPopup().AddItem("Introduction", 3);
+        }
+
         vessel.GetPopup().AddItem("Settings…", 0);
         vessel.GetPopup().AddSeparator();
         vessel.GetPopup().AddItem("Return to start screen", 1);
@@ -429,6 +491,9 @@ public sealed partial class ShellRoot : Control
                     break;
                 case 1:
                     GetTree().ChangeSceneToFile("res://scenes/StartScreen.tscn");
+                    break;
+                case 3:
+                    _actions.IntroRequested();
                     break;
                 default:
                     GetTree().Quit();
