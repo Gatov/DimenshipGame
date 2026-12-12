@@ -23,20 +23,15 @@ public sealed record FrameArtEntry(FrameArt? Art, string? Svg, IReadOnlyList<str
 /// per frame per process, because the result is cached and a broken file does not mend itself.
 /// </para>
 /// <para>
-/// The SVG is rasterised at runtime rather than imported at a fixed scale, rounded up to a quarter
-/// step and cached per step. A fixed import either blurs thin lines when the zone is enlarged or
-/// spends memory at every size, and thin lines are the whole of this art.
+/// The SVG is rasterised at runtime by <see cref="SvgRaster"/>, which the mission scenes share,
+/// rather than imported at a fixed scale.
 /// </para>
 /// </summary>
 public static class FrameArtLibrary
 {
     private const string Root = "res://assets/loadouts/frames";
 
-    /// <summary>Rasterise in quarter-scale steps, so a window drag does not re-render every pixel it passes.</summary>
-    private const int StepPermille = 250;
-
     private static readonly Dictionary<string, FrameArtEntry> Entries = new();
-    private static readonly Dictionary<(string Frame, int Step), ImageTexture?> Textures = new();
 
     public static FrameArtEntry For(FrameDef frame)
     {
@@ -54,38 +49,8 @@ public static class FrameArtLibrary
     /// canvas. Null when the frame has no good art, when the scale is zero, or when the SVG will not
     /// rasterise — which is warned once and then remembered.
     /// </summary>
-    public static ImageTexture? Rasterise(FrameDef frame, int scalePermille)
-    {
-        var entry = For(frame);
-
-        if (entry.Svg is null || scalePermille <= 0)
-        {
-            return null;
-        }
-
-        var step = (scalePermille + StepPermille - 1) / StepPermille;
-
-        if (Textures.TryGetValue((frame.Id, step), out var cached))
-        {
-            return cached;
-        }
-
-        var image = new Image();
-        var error = image.LoadSvgFromString(entry.Svg, step * StepPermille / 1000f);
-        ImageTexture? texture = null;
-
-        if (error == Error.Ok)
-        {
-            texture = ImageTexture.CreateFromImage(image);
-        }
-        else
-        {
-            GD.PushWarning($"Frame art '{frame.Id}' could not be rasterised: {error}.");
-        }
-
-        Textures[(frame.Id, step)] = texture;
-        return texture;
-    }
+    public static ImageTexture? Rasterise(FrameDef frame, int scalePermille) =>
+        For(frame).Svg is { } svg ? SvgRaster.Rasterise($"frame:{frame.Id}", svg, scalePermille) : null;
 
     private static FrameArtEntry Load(FrameDef frame)
     {

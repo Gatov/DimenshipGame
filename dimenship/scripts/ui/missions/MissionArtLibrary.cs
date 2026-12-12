@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Linq;
+using Dimenship.Core.Content;
+using Dimenship.Shell;
+using Godot;
+
+namespace Dimenship.Ui;
+
+/// <summary>
+/// One mission scene as loaded: its placement and SVG source when both are good, or the warnings
+/// saying why not. <see cref="Art"/> and <see cref="Svg"/> are null exactly when there are warnings.
+/// </summary>
+public sealed record SceneArtEntry(SceneArt? Art, string? Svg, IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Loads each site's scene (placement sidecar and SVG) from <c>res://assets/missions/scenes/</c>,
+/// named by site id, and the actors' glyphs from <c>res://assets/missions/glyphs/</c>, named by
+/// what they draw.
+/// <para>
+/// The Godot half of the scene's validation, as <see cref="FrameArtLibrary"/> is for a frame:
+/// <see cref="SceneArtSerializer"/> checks what the file can get wrong on its own, and this adds
+/// what needs the file system and the site, whether the artwork exists and whether the sidecar is
+/// the site's. Any warning means no scene; the mission panel falls back to a line and a meter and
+/// the trip goes on (publisher demo spec D11). Files are read through <see cref="FileAccess"/>,
+/// never <c>System.IO</c>, because an export packs <c>res://</c> and a path on disk would find
+/// nothing on the presenter's laptop. The SVGs import as Keep File so that their source is there
+/// to read.
+/// </para>
+/// <para>
+/// Results are cached and each problem is warned once per process: a broken file does not mend
+/// itself, and a panel that asked per trip would log the same warning every launch.
+/// </para>
+/// </summary>
+public static class MissionArtLibrary
+{
+    private const string ScenesRoot = "res://assets/missions/scenes";
+    private const string GlyphsRoot = "res://assets/missions/glyphs";
+
+    private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
+    private static readonly Dictionary<string, string?> Glyphs = new();
+
+    /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
+    public static SceneArtEntry Scene(StratumId site)
+    {
+        if (!Scenes.TryGetValue(site, out var entry))
+        {
+            entry = Load(site);
+            Scenes[site] = entry;
+        }
+
+        return entry;
+    }
+
+    /// <summary>
+    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>, <c>bot</c>,
+    /// <c>patrol</c>), or null when there is no such file, which is warned once. A missing glyph
+    /// costs that actor and not the scene: the craft still lands on a drawing with no bot on it.
+    /// </summary>
+    public static string? Glyph(string name)
+    {
+        if (Glyphs.TryGetValue(name, out var svg))
+        {
+            return svg;
+        }
+
+        var path = $"{GlyphsRoot}/{name}.svg";
+
+        if (FileAccess.FileExists(path))
+        {
+            svg = FileAccess.GetFileAsString(path);
+        }
+        else
+        {
+            GD.PushWarning($"Mission art: glyph '{name}.svg' is missing.");
+        }
+
+        Glyphs[name] = svg;
+        return svg;
+    }
+
+    private static SceneArtEntry Load(StratumId site)
+    {
+        var file = $"{site}.json";
+        var path = $"{ScenesRoot}/{file}";
+        var warnings = new List<string>();
+        SceneArt? art = null;
+        string? svg = null;
+
+        if (!FileAccess.FileExists(path))
+        {
+            warnings.Add("no placement file");
+        }
+        else
+        {
+            var result = SceneArtSerializer.Load(FileAccess.GetFileAsString(path));
+            warnings.AddRange(result.Warnings);
+
+            if (result.Art is { } parsed)
+            {
+                // A sidecar copied from another site and not renamed inside would place this
+                // site's actors on that site's landmarks, and nothing on screen would say so.
+                if (parsed.Scene != site.ToString())
+                {
+                    warnings.Add($"placement is for scene '{parsed.Scene}', not '{site}'");
+                }
+
+                var artwork = $"{ScenesRoot}/{parsed.Artwork}";
+
+                if (FileAccess.FileExists(artwork))
+                {
+                    svg = FileAccess.GetFileAsString(artwork);
+                }
+                else
+                {
+                    warnings.Add($"artwork '{parsed.Artwork}' is missing");
+                }
+
+                art = parsed;
+            }
+        }
+
+        if (warnings.Count == 0)
+        {
+            return new SceneArtEntry(art, svg, warnings);
+        }
+
+        var named = warnings.Select(warning => $"{file}: {warning}").ToList();
+
+        foreach (var warning in named)
+        {
+            GD.PushWarning($"Mission art: {warning}");
+        }
+
+        return new SceneArtEntry(null, null, named);
+    }
+}
