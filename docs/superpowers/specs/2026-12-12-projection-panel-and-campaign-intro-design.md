@@ -1,0 +1,448 @@
+# Projection Panel and Campaign Intro — Design
+
+Date: 2026-12-12
+Status: Draft. Nothing here is built. The decisions the project owner has to make are marked
+**Owner**.
+
+## Goal
+
+Give the shell one way to show a **rare, important message**: a glass panel that rises out of the
+console as a blank plate and then has its content projected onto it. The panel is a reusable
+component. This design specifies it in general, and then its first use, the **campaign intro**:
+the panel a new campaign opens with, which says who the player is, what the vessel is, and what
+to do first.
+
+The component is presentation only. It reads content and the snapshot and changes the world
+through nothing but `ShellActions`, the way every other surface does. The intro adds one optional
+field to the scenario. Nothing is saved.
+
+Why build it now, before missions exist: a briefing panel for missions would present a system that
+has no design yet (`docs/reviews/2026-11-09-game-design-review.md`, *Missions and strata: No*).
+The campaign intro needs no mission system, answers the review's *No objective of any kind in the
+running game* together with the UX briefing, and proves the look on something real. The mission
+use comes later and is sketched at the end, so the component is not designed into a corner.
+
+## Source material
+
+- **`docs/Dimenship Projection Panel Sketch.jpg`** — the project owner's sketch, *Dimenship —
+  In-game UI design sketches: Intro / Mission glass panel*. A three-frame storyboard shows a glass
+  panel on an emitter base at 0° (flat on the surface, a deep trapezoid), 45° (rising) and 90°
+  (upright, front-facing). Below it, the deployed panel at 90° over the dimmed SCADA, at about 65%
+  of the screen area, titled *MISSION DIRECTIVE // OP_RECOVER_WITNESS_TRACE*, with a contour map of
+  terrain, a drone in line art, three numbered objectives, an *AUTONOMOUS DOCTRINE:
+  RECONNAISSANCE V2 // READY* box and an *INITIATE MISSION* button in corner brackets. Its notes:
+  the panel pivots 90° from flat to the vertical viewing plane; it is a strictly 2D in-game
+  element inside the screen with no external housing; a 2D emitter at the bottom edge simulates
+  projection light on the glass; the far edge widens from a trapezoid at 0° to 1:1 at 90°; and the
+  background SCADA is dimmed to about 25% contrast during interaction and is fully accessible
+  after dismissal.
+- **The conversation of 2026-12-12** in which the sketch was reviewed. Its conclusions are the
+  decisions below: raise a blank plate and project onto it, so no content is ever drawn in
+  perspective and no 3D is needed; rise from the place the panel belongs to; spend effort on the
+  panel's link to the schematic, not on the hinge; and use it first for the campaign intro.
+- **`docs/superpowers/specs/2026-10-19-ux-review-adoption-design.md`**, Part 2 B (the *briefing*:
+  a scenario-authored list of steps), E (the overview's attention line) and F (the notice line).
+  The intro is designed to sit in front of those, not to replace them. Part 2 B also owns the word
+  *briefing* (see Vocabulary).
+- **`docs/superpowers/specs/2026-09-14-glass-console-loadout-editor-design.md`** — the projected
+  line-art look (`projection.gdshader`, `ShellPalette.Projection`) this panel shares, and its
+  asset-budget discipline.
+- **`docs/Dimenship Mission Visualization Proposal.md`** §1: *stable systems should look stable;
+  movement or warnings should attract attention only when something meaningful changes.* This is
+  the rule that licenses the motion here and limits where it may be used.
+- **`docs/Game Design v0.9.md`** §1 (the premise the intro's copy comes from) and the quest
+  operation readiness example (*Recover Witness Trace*), which the mission use would present.
+- CLAUDE.md, *The Godot shell* — binding without restatement: no hard-coded colour, `ShellPalette`
+  and `ShellTheme` as the sources of colour, spacing, type and boxes, the three type roles, every
+  command through `ShellActions`, and `SettingsOverlay` as the precedent for a modal surface.
+
+## Vocabulary
+
+- **Projection panel** — the component: a plate that rises, is projected onto, and folds away.
+  Not *glass panel*, because the shell already has glass panes (`BgGlass`, `FrostPane`) and every
+  pane would then be one; not *modal*, because that names a behaviour, not the thing.
+- **Plate** — the panel's surface while it is blank: what rises and what folds.
+- **Emitter** — the bar the plate is hinged on, which the light comes from.
+- **Origin** — the place on screen the panel rises from and folds back into.
+- **Clear mark** — a rectangle of the real shell the dimming leaves undimmed, so the panel can
+  point at something on the screen behind it.
+- **Campaign intro** — the projection panel a new campaign opens with.
+- **Briefing is not used here.** The UX adoption design already took it for the scenario-authored
+  step list. The intro *shows* the briefing's steps when the briefing exists, and is not itself
+  one. The future mission use is called a **mission directive**, the word on the owner's sketch,
+  for the same reason.
+
+---
+
+## Part 1 — The component
+
+### Decision 1. A blank plate rises; content is projected onto it once it is upright
+
+The sketch shows the panel rising with its content already on it. Drawing a `Control` tree in
+perspective needs either a 3D quad behind a `SubViewport` or a projective texture shader, and in
+both the text shimmers while foreshortened, input has to be forwarded through a transform, and
+the shell's theme has to be handed to a second viewport.
+
+None of that is needed if the plate is **blank** while it moves. A blank plate is a four-point
+polygon with a flat fill, a border and an emitter. Moving its corners from a trapezoid to a
+rectangle is a plain `Polygon2D` in the main viewport, and nothing on it can shimmer. Once it is
+upright, the real content appears on it in place, in 2D, already at its final position and
+pixel-exact.
+
+- **Rejected: a 3D quad for the transition, swapped for the `Control` at 90°.** It works and is the
+  standard recipe, but it adds the project's first 3D scene and a second viewport to draw a shape
+  that has no texture on it.
+- **Rejected: the panel's content drawn through a projective shader during the rise.** It is the
+  sketch as drawn, and it is the costliest option for the part of the motion the eye spends least
+  time on.
+- **What this costs:** the content is not seen rising. This is deliberate. The moment that is
+  worth the player's attention is the content arriving, not the hinge.
+
+### Decision 2. The perspective is a real projection, and it never inverts
+
+The sketch's 45° frame is wider at the top than at the bottom, which reads as the panel leaning
+toward the viewer, so as drawn the motion would seem to flip halfway. The plate's corners come
+from one rule, so every frame between flat and upright is consistent.
+
+**The rule.** The plate is the final rectangle `(X, Y, W, H)`, hinged on its bottom edge and
+tilted back by an angle `θ`, from `0°` (lying flat, top edge away from the viewer) to `90°`
+(upright, in the screen plane). It is seen by a pinhole camera in front of the screen, at a
+distance `D` and an elevation `E` above the hinge. A point on the top edge sits `H·sin θ` above
+the hinge and `H·cos θ` behind the screen plane, so its scale is `s = D / (D + H·cos θ)` and its
+height on screen above the hinge is `E + (H·sin θ − E)·s`. The top edge is centred and `W·s`
+wide. The bottom edge never moves.
+
+With **`D = 2·H` and `E = 0.6·H`**, the plate at `0°` is a trapezoid 20% of its final height with
+a top edge two-thirds of its final width, which matches the sketch's first frame. From there, both
+the height and the top width grow **monotonically** to the final rectangle:
+
+| θ | 0° | 15° | 30° | 45° | 60° | 75° | 90° |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| height / H | 0.20 | 0.37 | 0.53 | 0.68 | 0.81 | 0.92 | 1.00 |
+| top width / W | 0.67 | 0.67 | 0.70 | 0.74 | 0.80 | 0.89 | 1.00 |
+
+- The rule lives in `Dimenship.Shell` as `ProjectionGeometry.Corners(rect, tiltPermille)`,
+  engine-free and tested, like `StageGeometry` and `GraphCamera`. The tests are the invariants
+  that the eye catches when broken: at full tilt the corners equal the rectangle exactly; the
+  bottom edge is fixed at every tilt; height and top width never decrease as tilt increases; and
+  the top edge is never wider than the bottom one.
+- The angle is eased (ease-out cubic), with **no overshoot**. A plate that bounces past upright is
+  a toy, and the shell is a console.
+
+### Decision 3. The panel rises from where it belongs, and folds back there
+
+A plate rising from a generic emitter at the bottom of the screen says nothing about where the
+message came from, and once dismissed it is gone with no hint of how to find it again.
+
+- Every projection panel is opened with an **origin**: a rectangle on screen, given by the caller.
+  A mission directive's would be its Mission Dock's card; the campaign intro's is in Part 2.
+- **Lift**: the flat plate (`θ = 0`) grows from the origin's rectangle to its final footprint. Its
+  four corners are interpolated from the origin's corners to `Corners(final, 0)`.
+- **Rise**: the plate tilts from `0°` to `90°` in place.
+- **Fold** on dismissal is the reverse, faster, back into the origin. The player sees where the
+  panel went, which is where they will find it again.
+- An origin that is off screen or empty (the view it belongs to is not mounted) falls back to the
+  bottom centre of the centre zone. The panel never waits for a view to mount before opening.
+
+### Decision 4. The reveal: emitter, sweep, then text
+
+Once the plate is upright:
+
+1. **Emitter flash.** The emitter's line brightens and settles. It is the one moment of emphasis.
+2. **Sweep.** The content is revealed from the bottom edge upward, as if the light reaches up the
+   glass. This is a clip: the content sits in a container at its final position from the first
+   frame, and the container's visible height grows from the bottom. Line art inside it draws
+   through `projection.gdshader`, as the loadout frames do.
+3. **Text.** Text fades in last, over the end of the sweep. The buttons accept input only once
+   the text is fully in, so nothing can be pressed half-seen.
+
+**Rejected: a flicker, glitch or scanline-noise effect on arrival.** It reads as a fault, and in a
+SCADA shell a fault look must mean a fault.
+
+### Decision 5. The timing is short, skippable, and shorter after the first time
+
+The timeline is a pure function in `Dimenship.Shell`, `ProjectionTimeline`, from milliseconds
+since opening to the state of each part (lift and rise progress, emitter, sweep height, text
+alpha, input enabled). It is tested like the geometry: every part is monotone, skipping reaches
+exactly the final state, and the final state is the same whichever variant was played.
+
+| Variant | When | Lift | Rise | Emitter | Sweep | Text | Ready |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
+| **Full** | the first opening of a given panel | 0–180 | 180–540 | 540–600 | 600–860 | 780–940 | 940 ms |
+| **Short** | re-opening a panel already seen this session | — | — | 0–60 | 0–200 | 140–260 | 260 ms |
+| **Reduced** | the *reduce motion* setting (Decision 9) | — | — | — | — | 0–120 | 120 ms |
+| **Fold** | dismissal | rise reversed 0–200, lift reversed 200–320 | | | | content off at 0 | 320 ms |
+
+- Under one second for the full variant. It plays once per campaign for the intro, so the length
+  is paid once. Anything shown more often uses the short variant.
+- **Any press skips to Ready**: a click, Enter, Space or Esc during the animation completes it.
+  It does *not* dismiss. A player clicking to hurry the panel along must not close it unread.
+- The scrim fades in over the lift and out over the fold.
+
+### Decision 6. It dims the shell and blocks it, like the settings menu
+
+The projection panel is a modal `Control` laid over the shell, on `SettingsOverlay`'s pattern and
+for the same reasons:
+
+- It is a `Control` in the main viewport, never a `Window`.
+- `MouseFilter.Stop`, so a click that misses the panel never selects a card the player cannot see
+  properly.
+- `ShellActions.Suspended` is set while it is up and cleared when it closes. Esc is handled in
+  `_Input` and marked handled, so it never also releases focus.
+- It carries the shell's theme.
+
+Two things differ:
+
+- **The scrim is deeper**: a new `ShellPalette.BgScrimDeep`, `BgBase` at about 75% alpha, which
+  leaves the shell at about the sketch's 25% contrast. `BgScrim` (65%) stays the settings menu's.
+  The settings menu is an aside; a projection panel is the thing to read now. As an alias, it is
+  declared below `BgBase`.
+- **Opening one pauses the simulation**, through a new explicit `SimulationDriver.Pause()` (the
+  same "ask for paused, not toggle" rule as `PauseForCompletion`). Closing does **not** resume.
+  A panel worth stopping the screen for is worth stopping time for, and resuming on close would
+  start the clock the moment the player stops reading. A new campaign opens paused already, so for
+  the intro this changes nothing.
+- **Fold releases input at its start**, not its end. The scrim stops catching the mouse as soon as
+  the fold begins, so a player who dismissed the panel is not held for a third of a second.
+
+### Decision 7. The plate is transparent glass, not frosted glass
+
+The shell's panes frost through `frosted_glass.gdshader`, which samples the **backdrop texture**,
+not the screen, on the stated basis that the backdrop is the only thing behind a pane. That is not
+true here: behind the plate is the dimmed shell. Frosting it would show the nebula through a panel
+that sits over the schematic.
+
+The plate is therefore a plain translucent fill, `BgGlassDeep`, through which the dimmed
+schematic shows faintly. That is what the sketch draws, and it is what a projection on glass would
+look like.
+
+- **Rejected: a screen-texture blur.** It needs a `BackBufferCopy` and screen-texture mipmaps,
+  which the frost shader's own notes say the Mobile renderer does not guarantee.
+- The plate's border is `Projection` at reduced alpha, and its top edge carries a thin highlight
+  in `Projection`, so the plate reads as a lit edge rather than a box.
+- **The emitter** is a short bar in `BgPanel` under the hinge, with a line in `Projection`. Its
+  light cone is a vertex-coloured polygon from a new `ShellPalette.ProjectionCone` (`Projection`
+  at low alpha, declared below it) to transparent. No image asset is needed.
+- The sketch's corner-bracketed button is ordinary decoration and may be added to `ShellTheme` as
+  a named button style if wanted. It is not required.
+
+### Decision 8. Clear marks point at the real shell
+
+The value of the panel is that it can talk about the schematic behind it. A projection panel may
+be given **clear marks**: up to eight screen rectangles that the scrim leaves undimmed, each with
+a thin outline.
+
+- The scrim is a `ColorRect` with a small shader (`assets/projection_scrim.gdshader`) that takes
+  the rectangles as a uniform array and leaves them clear, with a soft edge. Colour arrives from
+  the palette as a uniform, like the other shaders.
+- The outline is `ShellPalette.Highlight`, `Accent` at reduced alpha. This is the same colour the
+  UX adoption design's plan highlight (Part 2 C) needs, distinct from selection. Whichever of the
+  two is built first declares it; the other uses it.
+- The caller provides the rectangles as a function, read when the panel opens and again on a
+  window resize. Nothing else can move them, because the panel blocks the input that would pan or
+  zoom the graph.
+- A mark is never a hole for input. It is for looking, and the panel stays modal.
+
+### Decision 9. A reduce-motion setting, the Gameplay tab's first real entry
+
+Motion that cannot be turned off is an accessibility failure, and this is the first decorative
+motion in the shell (the belt pips' glide is information, not decoration, and is out of scope).
+
+- `SettingsState` gains `ReduceMotion` (a `bool`) in `GraphicsSettings`. Its DTO field is nullable
+  and reported when missing, as every settings field is. The default is `false`.
+- It appears on the **Graphics** tab, not Gameplay, because it is about how things are drawn. The
+  Gameplay tab stays a stub.
+- When it is on, every projection panel plays the *Reduced* variant.
+
+### Decision 10. Where the code goes
+
+| Piece | Where | Tested |
+| :--- | :--- | :--- |
+| `ProjectionGeometry` (corners at a tilt, lift interpolation) | `src/Dimenship.Shell/` | yes, Shell suite |
+| `ProjectionTimeline` (variants, skip, part states at a time) | `src/Dimenship.Shell/` | yes, Shell suite |
+| `ReduceMotion` in `SettingsState` and `SettingsSerializer` | `src/Dimenship.Shell/` | yes, Shell suite |
+| `ProjectionPanel` (the overlay: scrim, plate, emitter, content host, input) | `dimenship/scripts/ui/projection/` | by eye |
+| `ProjectionPlate` (a `Node2D` drawing the plate and emitter from the geometry) | `dimenship/scripts/ui/projection/` | by eye |
+| `projection_scrim.gdshader` | `dimenship/assets/` | by eye |
+| `BgScrimDeep`, `ProjectionCone`, `Highlight` | `ShellPalette` | — |
+
+`ProjectionPanel.Open(host, content, origin, marks, variant)` mirrors `SettingsOverlay.Open`. The
+caller builds the content as an ordinary `Control` with `ShellTheme`'s styles, and receives
+`Closed` when the fold finishes. The panel knows nothing about campaigns or missions.
+
+---
+
+## Part 2 — The campaign intro
+
+### Decision 11. The intro copy is content, on the scenario
+
+Who the player is and what the vessel is belong to a campaign, and the vessel is content. So the
+copy goes in the scenario JSON, parsed and linked like everything else, not into C#.
+
+```json
+"intro": {
+  "kicker": "REFUGE STRATUM",
+  "title": "You cannot go back. The vessel can.",
+  "body": [
+    "…",
+    "…"
+  ]
+}
+```
+
+- `Scenario` gains an optional `Intro` (a `ScenarioIntro` record: `Kicker`, `Title`, `Body`).
+  A scenario without one opens with no intro.
+- **Lengths are content rules, checked by the loader with collected errors**: kicker at most 48
+  characters, title at most 72, body one to three paragraphs of at most 280 characters each, none
+  empty, no markup. The panel is a fixed size, and copy that does not fit must fail at load with
+  the field named, not clip on screen.
+- The kernel never reads it. The scenario is retained in content and never reaches a save, so an
+  edited intro reaches every campaign, including ones in progress. This is the scenario tier's
+  rule working as intended, not an exception to it.
+- Loader tests break one thing each, on the `ContentTree` pattern. The fidelity test reads the
+  shipped intro.
+
+### Decision 12. What the intro says
+
+Draft copy, from the GDD's premise and the vessel as it actually ships. **Owner:** approve or
+rewrite it.
+
+> **REFUGE STRATUM**
+>
+> **You cannot go back. The vessel can.**
+>
+> You stand accused of a murder you did not commit: the physical evidence fabricated, the records
+> altered, and the judgement processed by machine. You cannot act in person. Everything you do
+> from here, the vessel does for you.
+>
+> It wakes thin: one extractor, one reactor, one factory, and a hold of Matter Mix. Before it can
+> send anything into the strata, it has to make what it needs.
+>
+> Time is stopped. Look around, and start it when you are ready.
+
+- The second paragraph is true of `default_vessel.json` (Extractor, Reactor Alpha, Factory Alpha,
+  and the stock that stands in for missions). If the opening build changes, the copy changes in
+  the same edit, because both are in the scenario file.
+- It promises nothing that does not exist. It does not say the vessel *will* send missions, only
+  what it must do first.
+- The last line teaches the one control a new player needs first, since a new campaign opens
+  paused (UX-03).
+
+### Decision 13. Layout
+
+The intro is mostly text, so it is narrower than the sketch's 65% of the screen. That size suits
+a panel with an illustration, not three paragraphs, whose lines would become too long to read.
+
+- The width is a `ShellPalette` constant sized for a comfortable line of prose at the body size,
+  clamped to 80% of the window (which is the sketch's 65% of the area). The height is the
+  content's.
+- From top to bottom:
+  - the kicker (`Tag`);
+  - the title (`Heading`);
+  - a divider;
+  - the body, in `ShellTheme.Prose`;
+  - while the briefing exists (Decision 15), a `FIRST STEPS` caption and the briefing's steps,
+    numbered, each a title (`Strong`) with its sentence of why (`Note`) — the sketch's numbered
+    list;
+  - a footer with a single primary button, right-aligned.
+- **No illustration in this version.** The intro has no art to show, and inventing a piece would
+  break the one-image-per-thing budget for decoration. The schematic behind it, through the clear
+  mark, is its picture. The component still supports an illustration region for the mission
+  directive, which has one.
+
+### Decision 14. When it opens, and how to see it again
+
+- **It opens when the shell starts a new campaign.** Today that is every entry into the shell,
+  because the shell has no load path and `SimulationDriver` always starts from
+  `ShellContent.NewGame()`. When save and load reach the shell, the start screen records which one
+  the player chose in a process-lifetime `ShellLaunch` value before it changes scene, and a loaded
+  campaign never opens the intro.
+- It opens over the base graph. If the restored layout's centre view is another view, the shell
+  shows the overview first through `FocusRequested`, so the clear mark has a card to point at.
+- It plays the **Full** variant.
+- It can be reopened from the Vessel menu (*Campaign intro*), with the **Short** variant. Nothing
+  records that it was seen: whether to show it is decided by *new campaign or not*, which is not
+  state.
+- **Origin:** the overview's attention line (UX adoption E) once that exists, since that is where
+  the briefing then lives and where the player will look for it again. Until then, the bottom
+  centre of the centre zone, which is the sketch's emitter position.
+
+### Decision 15. With and without the briefing
+
+The intro is buildable before the UX adoption design's briefing, and better after it.
+
+- **Before the briefing:** the intro shows the premise only. Its button is **BEGIN**, which folds
+  the panel. There are no clear marks.
+- **After the briefing:** the intro also lists the steps. Its button is **BEGIN: {first step's
+  action}**, for example *BEGIN: SELECT FACTORY BETA*, which folds the panel and then performs the
+  first step's action through `ShellActions`, as the attention line's button would. The first
+  step's target facility gets a clear mark, so the player sees the card they are being sent to
+  before the panel goes. Esc closes without acting.
+- The intro never shows which steps are done. That is the attention line's job, and a panel that
+  opens once per campaign would only ever show none done.
+
+---
+
+## The mission directive, later
+
+Not part of this design's build. Recorded so the component's shape is checked against it.
+
+- **Origin:** the Mission Dock card the operation launches from.
+- **Clear marks:** the facilities and lines named by the operation's readiness blockers (the GDD's
+  *Stabilization Array insufficient; Evidence Transport Line at 95% load*). This is the GDD's open
+  question about whether quest readiness projects onto the schematic, answered by the component.
+- **Illustration:** one image per operation or per stratum, through `projection.gdshader`. A
+  robot is drawn with its loadout template's existing frame art, so robots cost no new art.
+- **Launch** is armed and confirmed with two presses (`ConfirmGate`), as BUILD is, and while the
+  operation is blocked it is disabled, with the refusal worded by `Labels.Refusal`.
+- **On-screen vocabulary,** fixing the sketch: *PROGRAM*, not *AUTONOMOUS DOCTRINE*, because the
+  shell's word is Program; and the operation's display name, not its id
+  (`OP_RECOVER_WITNESS_TRACE`), so a rename in content reaches the screen.
+- It is the *prepare → launch* step only. The *observe* step is the docked, watch-only Mission
+  Monitor of the visualization proposal, which is not modal.
+
+## Departures from the sketch
+
+| The sketch | This design | Why |
+| :--- | :--- | :--- |
+| The panel rises with its content on it | A blank plate rises; content is projected once upright | No 3D, no text in perspective (Decision 1) |
+| The 45° frame is wider at the top | One projection rule, monotone throughout | The sketch's frame reads as leaning forward (Decision 2) |
+| A generic emitter at the bottom centre | Rises from its origin and folds back there | Shows where it came from and where to find it again (Decision 3) |
+| Frosted glass | Transparent glass | The frost samples the backdrop, not the shell behind (Decision 7) |
+| About 65% of the screen | Narrower for the intro; up to 65% for a panel with art | Prose needs a readable line length (Decision 13) |
+| *Autonomous doctrine*, an id as the title | *Program*, the display name | The shell's vocabulary and content renames (mission directive) |
+
+## Not built, and not designed here
+
+- The mission directive and everything it presents: missions, readiness, strata art.
+- Sound. An emitter hum would be the first thing played into the `SFX` bus, which has no source
+  yet. It is worth doing with the first SFX, not as part of this.
+- A *don't show again* preference for the intro. It shows once per campaign, and one press skips
+  it.
+- Animated motion anywhere else in the shell. Decision 9's setting is written to cover future
+  decorative motion; nothing else is changed to use it now.
+
+## Owner decisions
+
+1. **The copy** (Decision 12): approve or rewrite.
+2. **Where the intro lives**: in `default_vessel.json`, or in a separate introductory scenario.
+   This is the same open question the UX adoption design asks of the briefing, and both should be
+   answered together.
+3. **Reduce motion on the Graphics tab** (Decision 9), rather than on Gameplay or not at all.
+4. **Build order**: the intro before the briefing (premise only, then steps added), or both
+   together. The recommendation is the intro first: it is small, it proves the component, and it
+   gives a new player a sentence of purpose while the briefing is designed.
+
+## Build order
+
+1. `ProjectionGeometry` and `ProjectionTimeline` with their Shell tests.
+2. `ReduceMotion` in settings, with serializer tests, and its row on the Graphics tab.
+3. `ProjectionPanel`, `ProjectionPlate`, the scrim shader and the palette entries, checked by eye
+   with a placeholder content.
+4. `ScenarioIntro` in the loader, its loader tests, and the shipped copy.
+5. The campaign intro: opening on a new campaign, the Vessel menu entry, BEGIN.
+6. When the briefing ships: the steps, BEGIN's action and the clear mark.
+
+A visual check needs Godot and cannot be made in the cloud container. Steps 1, 2 and 4 are fully
+covered by the test suites. Step 3 and step 5 are verified by running the game, and should not be
+reported as checked without that.
