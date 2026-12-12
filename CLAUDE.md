@@ -50,7 +50,7 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, and `ShellMath` (a
 meter's share of its track, worked out once). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
-`Dimenship.Core`. Plan 6's glass and story art are four rule types here. `SvgStrokes.Parse` reads one
+`Dimenship.Core`. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
 of the game's hand-written line-art SVGs into polylines in document order and, like
 `SceneArtSerializer`, **collects every problem as a warning and answers a drawing only when there
 are none**: an element or attribute outside the traceable subset is refused by name, never skipped
@@ -65,7 +65,14 @@ flicker) and how far through it in permille, plus `Slab`'s four corners for the 
 them, each tracing a drawing and flickering its sentence. All four are functions of elapsed time,
 so finishing a reveal at once is passing a large one, and a pause or a skipped frame cannot leave
 it in a state the numbers do not describe; the paces live beside their tests so that tuning on
-the meeting laptop is a one-line edit.
+the meeting laptop is a one-line edit. The fifth is `SvgSource.IsWellFormed`, and it carries a rule
+that fails by crashing the process: **Godot 4.7.1's `Image.LoadSvgFromString` crashes the whole
+process on malformed XML (an unterminated comment, a truncated file) instead of returning an
+error, so nothing calls `LoadSvgFromString` except `SvgRaster.Rasterise`**, which asks
+`SvgSource.IsWellFormed` first and caches a refusal as a failed rasterise. The drawing's own
+fallback then runs and the build does not go down; a second call site would be one more way to
+lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
+outside the traceable subset is well-formed and still shows.
 
 ### `src/Dimenship.ShellModel` — the shell's interaction models
 
@@ -603,10 +610,18 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   traceable subset is what every shipped line art must stay inside**: elements `svg`, `g`, `path`,
   `line`, `polyline`, `polygon`, `rect` (with `rx`/`ry`), `circle` and `ellipse`; path commands
   `M L H V C S Q T A Z`, absolute and relative; attributes `viewBox` (on the root, `0 0 W H` with
-  positive integers), `transform` (`translate`, `rotate`, `scale`, `matrix`), `stroke` (`none` skips
-  a shape), `stroke-width` and `stroke-dasharray`, the last three inherited. Anything else,
-  including `style`, `stroke-dashoffset` and `pathLength`, which would put dashes where the
-  finished picture does not, is refused by name. It is enforced in two places and not by
+  positive integers), `transform` (`translate`, `rotate`, `scale`, `matrix`), `stroke`,
+  `stroke-width` and `stroke-dasharray`, the last three inherited, and `display="none"`. SVG's
+  default stroke is none, so a shape with no `stroke` on it or any ancestor is not traced (every
+  shipped file sets `fill="none" stroke="#ffffff"` on its root), and `stroke="none"` skips one.
+  **Refused by name**: a `fill` other than `none`; `style`, `stroke-dashoffset` and `pathLength`,
+  which put dashes where the finished picture does not; and `opacity`, `stroke-opacity`,
+  `visibility`, `clip-path`, `mask`, `marker-start`, `marker-mid`, `marker-end` and `filter`, each
+  of which changes the finished raster and not the trace, so the trace would draw one picture and
+  the crossfade pop in another. **Ignored**, because they change nothing a stroke shows: `fill="none"`,
+  `stroke-linecap`, `stroke-linejoin`, `width`, `height`, `id`, and any attribute not named here. A
+  scene's sidecar `canvas` must equal its SVG's `viewBox` (the stage fits the viewBox, the actors
+  fit the sidecar), which `EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` holds. It is enforced in two places and not by
   discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
   except the icons (31 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
   beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
