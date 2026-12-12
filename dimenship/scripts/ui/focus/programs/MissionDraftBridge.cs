@@ -49,7 +49,7 @@ public static class MissionDraftBridge
 
         foreach (var rule in program.Rules)
         {
-            var made = new RuleDraft(rule.When is null ? null : DraftOf(rule.When));
+            var made = new RuleDraft(rule.When is null ? null : DraftOf(rule.When)) { Priority = rule.Priority };
             made.Then.AddRange(rule.Then.Select(DraftOf));
             draft.Rules.Add(made);
         }
@@ -73,7 +73,8 @@ public static class MissionDraftBridge
         draft.Rules
             .Select(rule => new MissionRule(
                 rule.When is null ? null : MissionOf(rule.When),
-                MissionOf(rule.Then)))
+                MissionOf(rule.Then),
+                rule.Priority))
             .ToArray());
 
     private static IReadOnlyList<MissionStatement> MissionOf(IEnumerable<StatementDraft> body) =>

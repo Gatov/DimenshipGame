@@ -10,8 +10,10 @@ namespace Dimenship.ShellModel.Demo;
 /// entry (D10), never in a new campaign, so a player who starts a real game is not walked through
 /// a script.
 /// <para>
-/// Every objective reads the snapshot and nothing else, so each ticks from what the vessel did and
-/// not from a button the player presses to say so. The ids it names are carried here as strings, as
+/// Almost every objective reads the snapshot, so it ticks from what the vessel did and not from a
+/// button the player presses to say so. Two read the director's own observations instead, because
+/// the snapshot cannot say them: <c>ProgramOpen</c> (the Programs view was on screen) and
+/// <c>Debriefed</c> (a delivered trip was judged by the program it launched with). The ids it names are carried here as strings, as
 /// <c>PowerCard</c>'s sink is, because this project names no content tree: a rename in content
 /// fails the play-through test, which is where it should fail.
 /// </para>

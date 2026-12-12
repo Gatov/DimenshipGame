@@ -46,6 +46,14 @@ public sealed record MissionOutcome(OutcomeKind Kind, string Headline, IReadOnly
 /// runs out of firings rather than looping. A program that wanders onto a waypoint the vocabulary
 /// lacks still ends, because the pairs are finite.
 /// </para>
+/// <para>
+/// The next rule to fire is the one with the highest <see cref="MissionRule.Priority"/> among
+/// those that hold and have not yet fired here, and the earlier in the list wins a tie; after each
+/// firing the scan starts again. The canvas puts a priority on every rule and cannot reorder
+/// rules, so priority is the only way a player can make a rule added at the bottom run first, and
+/// a number the canvas offers must not be a lever that does nothing. A rule is still named in the
+/// trace by its on-screen number, which is its list position plus one, whatever its priority.
+/// </para>
 /// </remarks>
 public static class ArchiveRetrieval
 {
@@ -85,6 +93,26 @@ public static class ArchiveRetrieval
     /// of the program: a block with no meaning in the field does nothing.
     /// </summary>
     public static MissionOutcome Resolve(MissionProgram program) => new Walk(program).Run();
+
+    /// <summary>
+    /// Whether any rule's condition, any branch arm's condition at any depth, or any action anywhere
+    /// is a patrol condition or a wait for the patrol: the program mentions the patrol, whether or
+    /// not it ran in time.
+    /// </summary>
+    private static bool ChecksForThePatrol(MissionProgram program) =>
+        program.Rules.Any(rule => rule.When?.Kind == MissionConditionKind.PatrolInRange
+            || MentionsThePatrol(rule.Then));
+
+    private static bool MentionsThePatrol(IReadOnlyList<MissionStatement> statements) =>
+        statements.Any(statement => statement switch
+        {
+            MissionAction action => action.Kind == MissionActionKind.WaitForPatrol,
+            MissionBranch branch =>
+                branch.Arms.Any(arm => arm.When.Kind == MissionConditionKind.PatrolInRange
+                    || MentionsThePatrol(arm.Then))
+                || (branch.Otherwise is not null && MentionsThePatrol(branch.Otherwise)),
+            _ => false,
+        });
 
     private static string LabelOf(string? waypoint)
     {
@@ -169,10 +197,14 @@ public static class ArchiveRetrieval
 
         private int NextRule()
         {
+            // Strictly greater only, so of equal priorities the first in list order is kept.
+            var best = -1;
             for (var i = 0; i < _program.Rules.Count; i++)
-                if (!_fired.Contains((i, _at)) && Holds(_program.Rules[i].When))
-                    return i;
-            return -1;
+            {
+                if (_fired.Contains((i, _at)) || !Holds(_program.Rules[i].When)) continue;
+                if (best < 0 || _program.Rules[i].Priority > _program.Rules[best].Priority) best = i;
+            }
+            return best;
         }
 
         private bool Holds(MissionCondition? condition)
@@ -238,7 +270,12 @@ public static class ArchiveRetrieval
             switch (kind)
             {
                 case OutcomeKind.Scorched:
-                    _trace.Add($"Rule {_endingRule} fired with the patrol in range. Nothing in the program checks for the patrol.");
+                    // Which sentence is true depends on whether the program looks at the patrol at all:
+                    // saying "nothing checks" of a program that does would send a player who tried
+                    // the obvious fix away believing the game ignored it.
+                    _trace.Add(ChecksForThePatrol(_program)
+                        ? $"Rule {_endingRule} fired with the patrol in range, before any rule waited for it."
+                        : $"Rule {_endingRule} fired with the patrol in range. Nothing in the program checks for the patrol.");
                     return new MissionOutcome(kind, "Alarm: the sample was scorched", _trace);
                 case OutcomeKind.Recovered:
                     _trace.Add("Sample taken clean and carried home.");

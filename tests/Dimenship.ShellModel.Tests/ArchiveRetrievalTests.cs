@@ -61,6 +61,51 @@ public class ArchiveRetrievalTests
 
         Assert.That(before.Kind, Is.EqualTo(OutcomeKind.Recovered));
         Assert.That(after.Kind, Is.EqualTo(OutcomeKind.Scorched));
+        Assert.That(after.Trace[^1], Is.EqualTo(
+            "Rule 3 fired with the patrol in range, before any rule waited for it."));
+    }
+
+    [Test]
+    public void APatrolRule_AppendedLast_WithAHigherPriority_RunsFirst_AndRecovers()
+    {
+        var patrolRule = new MissionRule(Patrol, new MissionStatement[] { Wait }, Priority: 100);
+
+        var outcome = ArchiveRetrieval.Resolve(With(r => { r.Add(patrolRule); return r; }));
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Recovered));
+        var trace = outcome.Trace.ToList();
+        var waited = trace.IndexOf("Rule 5 · patrol in range → wait until the patrol is out of range");
+        var took = trace.IndexOf("Rule 3 · at Record Shelf → take a sample");
+        Assert.That(waited, Is.GreaterThanOrEqualTo(0));
+        Assert.That(waited, Is.LessThan(took));
+    }
+
+    [Test]
+    public void ARuleWithTheSamePriority_KeepsItsListPosition()
+    {
+        var first = new MissionRule(null, new MissionStatement[] { Move(ArchiveRetrieval.Archive) }, Priority: 7);
+        var second = new MissionRule(null, new MissionStatement[] { Move(ArchiveRetrieval.Shelf) }, Priority: 7);
+
+        var outcome = ArchiveRetrieval.Resolve(new MissionProgram(new[] { first, second }));
+
+        Assert.That(outcome.Trace[0], Is.EqualTo("Rule 1 · always → move to Archive Hall"));
+    }
+
+    [Test]
+    public void ABranchThatChecksThePatrol_ButTakesTheSampleAnyway_IsNotToldNothingChecks()
+    {
+        var branch = new MissionBranch(new[] { new MissionArm(Patrol, new MissionStatement[] { Take }) }, null);
+        var program = With(r =>
+        {
+            r[2] = new MissionRule(At(ArchiveRetrieval.Shelf), new MissionStatement[] { branch });
+            return r;
+        });
+
+        var outcome = ArchiveRetrieval.Resolve(program);
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Scorched));
+        Assert.That(outcome.Trace[^1], Is.EqualTo(
+            "Rule 3 fired with the patrol in range, before any rule waited for it."));
     }
 
     [Test]

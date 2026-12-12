@@ -204,8 +204,9 @@ stays as it is. The demo's director, beat list and texts do not run in an ordina
   rolled-up cost equals its recipe's inputs exactly; the player sees the frame, the sockets and the
   fittings in the projected art and presses ASSEMBLE, which places the real factory order. Fittings
   are not editable in the demo and do not affect any outcome: the fix is the program, and a second
-  lever would blur beat 7. This keeps "the cost you see is what the factory consumes" true. Two new
-  frame drawings are needed if the existing hauler and surveyor frames do not fit the two bots.
+  lever would blur beat 7. This keeps "the cost you see is what the factory consumes" true. Plan 3 reused the
+  existing Hauler and Surveyor frames; whether the bots later earn frames of their own is Plan 5's
+  call, made with the art.
 - **The expedition, the sites and the bot recipes are live in an ordinary campaign.** They are
   durable (Decision 5) and the campaign's first source and sink; hiding them would be gating work
   that protects nothing. Only the director, the beat list, the presenter kit and the story texts
@@ -344,15 +345,20 @@ parallel, and the factory keeps running. A mission has five phases, which are ex
   Waypoint* (a waypoint slot), *Patrol In Range* and *Holding Sample*, and four actions, *Move To*
   (a waypoint slot), *Wait Until Clear*, *Take Sample* and *Return To Craft*, over three
   waypoints: Landing Zone, Archive Hall and Record Shelf. `ArchiveRetrieval.Resolve` walks a
-  neutral `MissionProgram` from the landing zone. Each step picks the first rule, in order, whose
-  condition holds and which has not already fired at this waypoint, records it in the trace, and
+  neutral `MissionProgram` from the landing zone. Each step picks the rule with the highest
+  priority (list position breaking a tie) whose condition holds and which has not already fired at
+  this waypoint, records it in the trace by its on-screen number, and
   runs its actions; a rule fires at most once per (rule, waypoint), so the walk ends whatever the
   program is. *Patrol In Range* holds at the shelf until the bot has waited, and *Take Sample*
   at the shelf before waiting ends the walk **Scorched**, while after waiting it holds the sample.
   *Return To Craft* with the sample ends it **Recovered**, without one **Stalled**, and no rule
   left to fire is **Stalled** as well; the trace names the rule or the stage that ended it. The
-  preset is four rules and never checks for the patrol, so the first trip scorches the sample and
-  the fix is a rule that waits for the patrol, placed ahead of the take. The outcome is a pure
+  preset is four rules and never checks for the patrol, so the first trip scorches the sample. The
+  authored fix is a *Wait Until Clear* block ahead of *Take Sample* in rule 3. A patrol rule
+  (*Patrol In Range* then *Wait Until Clear*) that runs first also works, and since the canvas
+  cannot reorder rules and adds a new one at the bottom, it runs first only by a higher priority.
+  The Scorched trace ends "before any rule waited for it" when the program mentions the patrol
+  anywhere and "Nothing in the program checks for the patrol" when it does not. The outcome is a pure
   function of the program the craft launched with. The scene layouts and timeline format are
   still open.)
 - Whether returns land in the pad's hold or the main hold, and the expedition's tick placement.

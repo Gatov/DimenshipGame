@@ -102,7 +102,7 @@ scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate,
-                             ObjectiveTracker, ObjectiveChecklist, DemoSession
+                             ObjectiveTracker, ObjectiveChecklist, DemoSession, DemoPorts
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
@@ -431,7 +431,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `ShellContext.Programs` (`Zone.Show` frees the panel on every switch); `PendingProgramKey` is
   how the demo opens a program and `SelectedProgramKey` how the director learns which is showing.
   That is session-lifetime and nothing about it is saved. Still nothing executes a draft: the
-  stand-in resolver in `ShellModel` reads the converted record.
+  stand-in resolver in `ShellModel` reads the converted record. The preset never checks for the
+  patrol, so its first trip scorches the sample. The authored fix is a *Wait Until Clear* block
+  ahead of *Take Sample* in rule 3; a patrol rule that runs first also works, because the
+  resolver fires the rule with the highest priority that holds (list position breaks a tie) and
+  the canvas cannot reorder rules, so a rule added at the bottom needs a higher priority to go
+  first. The Scorched trace says "before any rule waited for it" when the program mentions the
+  patrol anywhere and "Nothing in the program checks for the patrol" when it does not.
 - `LoadoutsFocus` and everything under `scripts/ui/focus/loadouts/` is the second labelled
   **concept mock**, on the same terms: it composes loadout templates, nothing persists, and no
   robot, socket storage or refit task exists anywhere in the kernel. Nothing builds a template
