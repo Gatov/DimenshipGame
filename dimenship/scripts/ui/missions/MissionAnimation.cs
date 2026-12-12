@@ -27,9 +27,9 @@ namespace Dimenship.Ui;
 /// so the header stays sharp.
 /// </para>
 /// <para>
-/// A scene that will not load (no sidecar, a bad one, missing artwork, or a place the timeline
-/// visits that the sidecar does not place) replaces the stage with one line naming the first
-/// problem and a meter of the trip. The panel still shows: a broken file costs the art and not
+/// A scene that will not load (no sidecar, a bad one, missing artwork, artwork that will not
+/// rasterise, or a place the timeline visits that the sidecar does not place) replaces the stage
+/// with one line naming the first problem and a meter of the trip. The panel still shows: a broken file costs the art and not
 /// the trip (D11).
 /// </para>
 /// </summary>
@@ -49,6 +49,9 @@ public sealed partial class MissionAnimation : PanelContainer
 
     /// <summary>Missing places already warned about, by site and place, so each is warned once per process.</summary>
     private static readonly HashSet<(StratumId Site, string Place)> WarnedPlaces = new();
+
+    /// <summary>Sites whose scene artwork would not rasterise, so each is warned once per process.</summary>
+    private static readonly HashSet<StratumId> UnrasterisedScenes = new();
 
     private readonly Label _title;
     private readonly Label _phase;
@@ -188,15 +191,39 @@ public sealed partial class MissionAnimation : PanelContainer
             problem = missing;
         }
 
-        _art = problem is null ? entry.Art : null;
-        _svg = problem is null ? entry.Svg : null;
-
-        _stage.Visible = problem is null;
-        _fallback.Visible = problem is not null;
-        _problem.Text = problem is null ? "" : $"SCENE UNAVAILABLE — {problem}";
         _meter.Value = 0;
 
+        if (problem is not null)
+        {
+            FallBack(problem);
+            return;
+        }
+
+        _art = entry.Art;
+        _svg = entry.Svg;
+        _stage.Visible = true;
+        _fallback.Visible = false;
+        _problem.Text = "";
+
         Layout();
+    }
+
+    /// <summary>
+    /// Replaces the stage with one line naming <paramref name="problem"/> and the meter. Dropping
+    /// the art is what keeps it replaced: <see cref="Layout"/>, <see cref="Place"/> and
+    /// <see cref="FitWidth"/> all read a null scene as nothing to draw, so the next resize neither
+    /// retries the art nor asks for the scene's height again. Hiding the stage changes the panel's
+    /// minimum, which is what tells the overlay to place it again at the short height.
+    /// </summary>
+    private void FallBack(string problem)
+    {
+        _art = null;
+        _svg = null;
+        _craft.Rect.Visible = _bot.Rect.Visible = _patrol.Rect.Visible = _ring.Visible = false;
+
+        _stage.Visible = false;
+        _fallback.Visible = true;
+        _problem.Text = $"SCENE UNAVAILABLE — {problem}";
     }
 
     /// <summary>
@@ -268,11 +295,29 @@ public sealed partial class MissionAnimation : PanelContainer
 
         _fit = StageGeometry.Fit(_art.Canvas, ((int)_stage.Size.X, (int)_stage.Size.Y));
 
+        var scene = SvgRaster.Rasterise($"scene:{_site.Id}", _svg, _fit.ScalePermille);
+
+        // A stage of no size rasterises nothing and is not a fault; a stage with a size and no
+        // texture is artwork that will not rasterise, which left alone drew the glyphs walking on
+        // empty glass with no meter, the one failure the fallback did not cover.
+        if (scene is null && _fit.ScalePermille > 0)
+        {
+            var problem = $"{_site.Id}.json: artwork '{_art.Artwork}' would not rasterise";
+
+            if (UnrasterisedScenes.Add(_site.Id))
+            {
+                GD.PushWarning($"Mission art: {problem}");
+            }
+
+            FallBack(problem);
+            return;
+        }
+
         _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
         _scene.Size = new Vector2(
             StageGeometry.Scale(_art.Canvas.Width, _fit.ScalePermille),
             StageGeometry.Scale(_art.Canvas.Height, _fit.ScalePermille));
-        _scene.Texture = SvgRaster.Rasterise($"scene:{_site.Id}", _svg, _fit.ScalePermille);
+        _scene.Texture = scene;
 
         _glyphSize = StageGeometry.Scale(GlyphCanvas, _fit.ScalePermille);
 
