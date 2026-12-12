@@ -67,7 +67,12 @@ public sealed partial class ShellRoot : Control
         Settings.ApplyTo(GetTree());
         Settings.Changed += OnSettingsChanged;
 
-        _driver = new SimulationDriver { Name = "SimulationDriver" };
+        // First in every frame, ahead of this shell's own _Process: the driver advances, then the
+        // shell delivers what it advanced to, then the views read TickPhase. Left in tree order the
+        // shell ran first, and on every frame a tick landed each view paired the snapshot of the
+        // tick before with the new tick's small fraction, so belt cargo and a demo trip were drawn
+        // most of a tick back, once per tick.
+        _driver = new SimulationDriver { Name = "SimulationDriver", ProcessPriority = -1 };
         AddChild(_driver);
 
         _actions = WireActions();
@@ -200,29 +205,12 @@ public sealed partial class ShellRoot : Control
         RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed));
 
     /// <summary>
-    /// The driver's fraction of a tick, in permille, measured against the snapshot this shell last
-    /// delivered: the one place a float of the clock becomes the integer the trip clock reads.
-    /// <para>
-    /// This shell's <c>_Process</c> runs before its children's, the driver's among them, so on a
-    /// frame where the driver advances, the overlay is drawing a snapshot one tick older than the
-    /// fraction it would be handed. Paired with it, the trip would jump back most of a tick once per
-    /// tick, a judder on every second of a trip. While the driver is ahead of the delivered snapshot,
-    /// the snapshot is drawn at the end of its tick instead (999), which is the latest it can be
-    /// and never behind the frame before; the next frame delivers the new tick.
-    /// </para>
+    /// The driver's fraction of a tick in permille, the one place a float of the clock becomes the
+    /// integer the trip clock reads. It belongs to the snapshot this shell delivered this frame,
+    /// because the driver runs first (<c>ProcessPriority</c>, in <c>_Ready</c>); capped at 999 so a
+    /// full accumulator never reads as the next tick.
     /// </summary>
-    private int TickPhasePermille()
-    {
-        var phase = _driver.TickPhase;
-        if (phase <= 0f)
-        {
-            return 0;
-        }
-
-        return ReferenceEquals(_driver.Snapshot, _lastSnapshot)
-            ? Mathf.Clamp((int)(phase * 1000), 0, 999)
-            : 999;
-    }
+    private int TickPhasePermille() => Mathf.Min((int)(_driver.TickPhase * 1000), 999);
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 

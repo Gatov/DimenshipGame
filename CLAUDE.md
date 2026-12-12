@@ -520,9 +520,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   hidden by anything else: a briefing, a plate, a landing, a cancel, a jump. **It follows ticks**:
   each frame it presents `TripClock.Of` over the delivered tick and the driver's fraction of the
   next, so a pause stands it still, a speed change or F8 keeps it in step, and the craft lands as it
-  ends. `TickPhasePermille` answers 999 while the driver is ahead of the snapshot the shell last
-  delivered, because the shell delivers before the driver advances in a frame, and without it the
-  bot stepped back most of a tick once per tick. **The overlay sets ×5 once per trip**
+  ends. **The driver runs first in every frame** (`ProcessPriority = -1`), so the shell delivers
+  the tick the driver has just advanced to before any view reads `TickPhase`; in tree order the
+  shell delivered first, and on every frame a tick landed the trip and the belt cargo were drawn
+  most of a tick back. **The overlay sets ×5 once per trip**
   (`RunTrip`, on the snapshot delivery that first picks a new mission id, which also unpauses), and never
   again, so a presenter's pause or speed is kept. It never holds the accelerators. The bot's archive
   moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`, under the
