@@ -435,14 +435,14 @@ public class WorldSaveTests
     {
         var catalog = Shipped.Catalog;
 
-        // The Shallow Rift: sixty ticks each way and six minutes at work.
-        const long trip = SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360;
+        // The Shallow Rift: twenty ticks each way and 160 at work.
+        const long trip = SimulationEngine.LaunchPreparationTicks + 2 * 20 + 160;
 
         var interrupted = Launched();
-        interrupted.Advance(300);
+        interrupted.Advance(100);
         Assert.That(interrupted.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Working), "fixture: saved at the site");
         var resumed = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, interrupted.State), catalog));
-        resumed.Advance(trip - 300);
+        resumed.Advance(trip - 100);
 
         var straight = Launched();
         straight.Advance(trip);

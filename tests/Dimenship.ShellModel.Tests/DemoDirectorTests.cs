@@ -248,10 +248,7 @@ public class DemoDirectorTests
         Assert.That(director.Current.Id, Is.EqualTo("after"));
     }
 
-    private static readonly ExecutorId Pad = new("dock_a");
-    private static readonly StorageId PadHold = new("dock_a_hold");
     private static readonly StratumId Archive = new("native_archive");
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
 
     private static MissionProgram Recovering() => new(ArchiveRetrieval.Preset.Rules
         .Select((rule, i) => i != 2
@@ -261,18 +258,6 @@ public class DemoDirectorTests
                 new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.TakeSample),
             }))
         .ToList());
-
-    /// <summary>Sends an evidence bot to the archive from a pad built and stocked directly, then reports the launch as the director would see it.</summary>
-    private static void Launch(Vessel vessel)
-    {
-        vessel.Commission(Pad);
-        var hold = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == PadHold);
-        if (hold.Stock.All(i => i.Item != EvidenceBot))
-            hold.Stock.Add(new StoredItem(EvidenceBot, 1_000));
-
-        var result = vessel.Engine.Execute(new LaunchExpedition(Pad, Archive));
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-    }
 
     private static bool AllHome(WorldSnapshot snapshot) =>
         snapshot.Missions.All(m => m.Phase == MissionPhase.Delivered);
@@ -303,7 +288,7 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("end") }, Source);
         director.Acknowledge();
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
 
         // The player fixes the program while the craft is away; the craft flew the preset.
@@ -332,10 +317,10 @@ public class DemoDirectorTests
         var director = new DemoDirector(new[] { twoHome, Debrief(), spy }, Source);
         director.Acknowledge();
 
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
         FlyHome(vessel, director, ArchiveRetrieval.Preset);
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         director.Observe(vessel.Engine.Snapshot, Recovering(), false);
         FlyHome(vessel, director, Recovering());
 
@@ -362,7 +347,7 @@ public class DemoDirectorTests
             new[] { new Objective("never", d => { seen = d; return false; }) }, null, null);
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), spy }, Source);
         director.Acknowledge();
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
         FlyHome(vessel, director, ArchiveRetrieval.Preset);
 
@@ -390,7 +375,7 @@ public class DemoDirectorTests
             director.Acknowledge();
             Assert.That(director.Current.Id, Is.EqualTo("trip"));
             director.Acknowledge();
-            Launch(vessel);
+            vessel.LaunchToTheArchive();
             director.Observe(vessel.Engine.Snapshot, program, false);
             FlyHome(vessel, director, program);
             Assert.That(director.Current.Id, Is.EqualTo("debrief"));
@@ -437,7 +422,7 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = beats is null ? LoopDirector() : new DemoDirector(beats, Source);
         director.Acknowledge();
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
         FlyHome(vessel, director, ArchiveRetrieval.Preset);
         Assert.That(director.Current.Id, Is.EqualTo("debrief"));
@@ -496,7 +481,7 @@ public class DemoDirectorTests
         restored.Acknowledge();
         Assert.That(restored.Current.Id, Is.EqualTo("trip"));
         restored.Acknowledge();
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         restored.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
         FlyHome(vessel, restored, ArchiveRetrieval.Preset);
 
@@ -580,7 +565,7 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = new DemoDirector(DebriefFixEvidence(), Source);
         director.Acknowledge();
-        Launch(vessel);
+        vessel.LaunchToTheArchive();
         director.Observe(vessel.Engine.Snapshot, program, false);
         FlyHome(vessel, director, program);
         Assert.That(director.Current.Id, Is.EqualTo("debrief"));

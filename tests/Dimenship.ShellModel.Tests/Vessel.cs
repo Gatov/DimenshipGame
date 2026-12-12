@@ -1,6 +1,8 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
@@ -61,6 +63,26 @@ internal sealed class Vessel
     /// <summary>A slot commissions: it is built from the next snapshot on.</summary>
     public void Commission(ExecutorId slot) =>
         Engine.State.Vessel.Facilities.Single(f => f.Id == slot).Built = true;
+
+    /// <summary>
+    /// Sends an evidence bot to the archive from a pad built and stocked directly, as a presenter's
+    /// first launch would be once the bot exists. The two files that fly trips share it, so a trip
+    /// is launched one way and a clock and a director read the same craft.
+    /// </summary>
+    public void LaunchToTheArchive()
+    {
+        var pad = new ExecutorId("dock_a");
+        var padHold = new StorageId("dock_a_hold");
+        var evidenceBot = new ItemId("evidence_bot");
+
+        Commission(pad);
+        var hold = Engine.State.Vessel.Storages.Single(s => s.Id == padHold);
+        if (hold.Stock.All(i => i.Item != evidenceBot))
+            hold.Stock.Add(new StoredItem(evidenceBot, 1_000));
+
+        var result = Engine.Execute(new LaunchExpedition(pad, new StratumId("native_archive")));
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+    }
 
     private ComposerModel Composer(ContentCatalog catalog, Scenario scenario) =>
         new(ComposerTargets.Build(catalog, scenario), ComposerTargets.Produce(catalog, scenario, item => item.Value))

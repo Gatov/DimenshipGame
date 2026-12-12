@@ -7,11 +7,11 @@
       "kind": "mining",
       "requires": [ { "item": "extraction_bot", "quantity": 1000 } ],
       "yields": [ { "item": "matter_mix", "quantity": 80000 } ],
-      "transitTicks": 60,
-      "workTicks": 360,
+      "transitTicks": 20,
+      "workTicks": 160,
       "energyCost": 0,
       "hazardPermille": 0,
-      "notes": "The publisher demo's extraction site. The transit and work ticks are placeholders the demo's animation plan retunes, so the return lands as the animation ends."
+      "notes": "The publisher demo's extraction site. Its transit and work ticks are tuned so the whole trip (10 + 2 x 20 + 160 = 210 ticks) plays in 42 seconds at the demo speed (MissionPace.DemoSpeed, x5), under a minute; the mission animation spans the whole trip, so the craft lands as the kernel's return does."
     },
     {
       "id": "native_archive",
@@ -19,11 +19,11 @@
       "kind": "investigation",
       "requires": [ { "item": "evidence_bot", "quantity": 1000 } ],
       "yields": [],
-      "transitTicks": 90,
-      "workTicks": 480,
+      "transitTicks": 20,
+      "workTicks": 200,
       "energyCost": 0,
       "hazardPermille": 0,
-      "notes": "The publisher demo's evidence site, asked for by the lawyer contact on the native strata. It yields no item: the evidence fragment is authored outside the kernel (spec D6). Its transit and work ticks are placeholders, as the Shallow Rift's are."
+      "notes": "The publisher demo's evidence site, asked for by the lawyer contact on the native strata. It yields no item: the evidence fragment is authored outside the kernel (spec D6). Its transit and work ticks are tuned as the Shallow Rift's are: the whole trip (10 + 2 x 20 + 200 = 250 ticks) plays in 50 seconds at the demo speed (MissionPace.DemoSpeed, x5), under a minute, and the animation spans the whole of it."
     }
   ]
 }

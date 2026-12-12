@@ -1,0 +1,109 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.ShellModel.Missions;
+
+/// <summary>
+/// Where a launched trip is, as shares of two spans: how far through its current timed phase it is
+/// and how far through the whole trip. Both are permille, as every ratio in the kernel is, so the
+/// animation that reads them holds no float of the kernel's making and a moment is a pure function
+/// of the mission, the site and the tick.
+/// </summary>
+public sealed record TripMoment(MissionPhase Phase, int PhasePermille, int TripPermille);
+
+/// <summary>
+/// Turns a mission and a tick into a <see cref="TripMoment"/>. It exists so the mission animation
+/// is drawn from the kernel's own clock and never keeps one of its own: an animation with a timer
+/// of its own drifts from the mission the first time the player pauses, changes speed or loads a
+/// checkpoint, and then a craft lands on screen while the kernel still has it at sea.
+/// <para>
+/// A phase's length is what the kernel steps it by (<see cref="SimulationEngine.LaunchPreparationTicks"/>,
+/// the site's <c>TransitTicks</c> either way, its <c>WorkTicks</c>), and its start is the stored
+/// end tick less that length. The stored end is the one truth about the phase (see
+/// <c>AdvanceExpeditions</c>), so a content edit reaches a trip in flight at its next phase here
+/// exactly as it does in the kernel. The whole trip is measured from
+/// <see cref="MissionState.DepartedAtTick"/>, which is the launch tick: preparation starts there.
+/// </para>
+/// <para>
+/// <paramref name="subTickPermille"/> is how far the view is between this tick and the next
+/// (<c>SimulationDriver.TickPhase</c>, in permille), so the animation glides rather than steps. It
+/// is zero while paused, which is what makes a paused picture the kernel's exact one.
+/// </para>
+/// </summary>
+public static class TripClock
+{
+    /// <summary>
+    /// The moment of <paramref name="mission"/> at <paramref name="tick"/>, or null for a trip with
+    /// nothing to show: <see cref="MissionPhase.Cancelled"/> never left the pad and
+    /// <see cref="MissionPhase.Lost"/> is declared and unreachable. A landing
+    /// (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>) is the end of
+    /// both spans.
+    /// </summary>
+    public static TripMoment? Of(MissionState mission, StratumDefinition site, long tick, int subTickPermille)
+    {
+        switch (mission.Phase)
+        {
+            case MissionPhase.Cancelled:
+            case MissionPhase.Lost:
+                return null;
+            case MissionPhase.Unloading:
+            case MissionPhase.Delivered:
+                return new TripMoment(mission.Phase, 1000, 1000);
+        }
+
+        var length = LengthOf(mission.Phase, site);
+        var end = mission.PhaseEndsAtTick ?? tick;
+        var phase = Permille(tick - (end - length), subTickPermille, length);
+        var trip = Permille(tick - mission.DepartedAtTick, subTickPermille, TripLength(site));
+        return new TripMoment(mission.Phase, phase, trip);
+    }
+
+    /// <summary>Ticks from the launch to the landing: preparation, out, work and home.</summary>
+    public static long TripLength(StratumDefinition site) =>
+        SimulationEngine.LaunchPreparationTicks + 2 * site.TransitTicks + site.WorkTicks;
+
+    private static long LengthOf(MissionPhase phase, StratumDefinition site) => phase switch
+    {
+        MissionPhase.Preparing => SimulationEngine.LaunchPreparationTicks,
+        MissionPhase.Outbound or MissionPhase.Inbound => site.TransitTicks,
+        MissionPhase.Working => site.WorkTicks,
+        _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, "Not a timed phase."),
+    };
+
+    /// <summary>
+    /// Whole ticks and the sub-tick share, scaled to a thousand and clamped. Clamping is what keeps
+    /// a tick past a stored end (a content edit, a restored checkpoint) from drawing past the end of
+    /// its span.
+    /// </summary>
+    private static int Permille(long elapsedTicks, int subTickPermille, long length) =>
+        (int)Math.Clamp((elapsedTicks * 1000 + subTickPermille) / length, 0, 1000);
+}
+
+/// <summary>
+/// Which trip the stage shows. A pad can be re-launched the moment a craft is home, and two pads
+/// can each have one away, so the snapshot can hold several under way; the stage draws one.
+/// </summary>
+public static class TripOnScreen
+{
+    /// <summary>
+    /// The under-way mission with the highest id whose site has a scene, or null. The newest is the
+    /// one the player just sent and is watching, and an older craft still unloading must not take
+    /// the stage from it. A site outside <paramref name="sites"/> has no animation to draw, so its
+    /// trip is not picked and the stage stays as it was rather than showing the wrong scene.
+    /// </summary>
+    public static MissionState? Pick(WorldSnapshot snapshot, IReadOnlyCollection<StratumId> sites)
+    {
+        MissionState? picked = null;
+        foreach (var mission in snapshot.Missions)
+        {
+            if (MissionPhases.IsUnderWay(mission.Phase) && sites.Contains(mission.Site)
+                && (picked is null || mission.Id.Value > picked.Id.Value))
+            {
+                picked = mission;
+            }
+        }
+
+        return picked;
+    }
+}

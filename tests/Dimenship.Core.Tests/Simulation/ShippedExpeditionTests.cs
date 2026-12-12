@@ -29,7 +29,7 @@ public class ShippedExpeditionTests
         var launch = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
 
-        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360);
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * 20 + 160);
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
@@ -48,8 +48,8 @@ public class ShippedExpeditionTests
         Assert.That(rift.Kind, Is.EqualTo(MissionKind.Mining));
         Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 1_000) }));
         Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 80_000) }));
-        Assert.That(rift.TransitTicks, Is.EqualTo(60));
-        Assert.That(rift.WorkTicks, Is.EqualTo(360));
+        Assert.That(rift.TransitTicks, Is.EqualTo(20));
+        Assert.That(rift.WorkTicks, Is.EqualTo(160));
     }
 
     [Test]
@@ -61,8 +61,8 @@ public class ShippedExpeditionTests
         Assert.That(archive.Kind, Is.EqualTo(MissionKind.Investigation));
         Assert.That(archive.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.EvidenceBot, 1_000) }));
         Assert.That(archive.Yields, Is.Empty);
-        Assert.That(archive.TransitTicks, Is.EqualTo(90));
-        Assert.That(archive.WorkTicks, Is.EqualTo(480));
+        Assert.That(archive.TransitTicks, Is.EqualTo(20));
+        Assert.That(archive.WorkTicks, Is.EqualTo(200));
     }
 
     [Test]
