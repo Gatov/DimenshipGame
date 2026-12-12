@@ -67,7 +67,8 @@ public sealed record RehearsalReport(
     /// Judges a log. A row sums every span whose beat id its target lists, and the total is the sum
     /// of the rows, so a beat no target names does not count toward a limit nothing displays.
     /// Findings are in a fixed order (total, runs, waiting, stills, briefings) so two reports of one
-    /// run read alike.
+    /// run read alike. A length a finding judges against a limit is printed rounded up and the limit
+    /// as the table prints it, so the sentence can never show a value over its limit as equal to it.
     /// </summary>
     public static RehearsalReport Of(RehearsalLog log, IReadOnlyList<RehearsalTarget> targets, RehearsalLimits limits)
     {
@@ -92,22 +93,22 @@ public sealed record RehearsalReport(
 
         if (total > limits.TotalMs)
         {
-            findings.Add($"Total {Clock(total)} is over {Clock(limits.TotalMs)}");
+            findings.Add($"Total {ClockOver(total)} is over {Clock(limits.TotalMs)}");
         }
 
         foreach (var row in rows.Where(r => r.RunMs > r.TargetMs))
         {
-            findings.Add($"Beat {Number(row.Number)} ({row.Name}) ran {Clock(row.RunMs)} against a target of {Clock(row.TargetMs)}");
+            findings.Add($"Beat {Number(row.Number)} ({row.Name}) ran {ClockOver(row.RunMs)} against a target of {Clock(row.TargetMs)}");
         }
 
         foreach (var row in rows.Where(r => r.WaitingMs > r.TargetMs))
         {
-            findings.Add($"Beat {Number(row.Number)} ({row.Name}) spent {Clock(row.WaitingMs)} waiting on the game, more than its target of {Clock(row.TargetMs)}");
+            findings.Add($"Beat {Number(row.Number)} ({row.Name}) spent {ClockOver(row.WaitingMs)} waiting on the game, more than its target of {Clock(row.TargetMs)}");
         }
 
         foreach (var still in log.Stills.Where(s => s.LengthMs >= limits.StillMs))
         {
-            findings.Add($"Nothing moved for {Seconds(still.LengthMs)} s at {Clock(still.StartMs)} in {still.BeatId}");
+            findings.Add($"Nothing moved for {SecondsOver(still.LengthMs)} s at {Clock(still.StartMs)} in {still.BeatId}");
         }
 
         var budget = GlassMotion.Total(GlassPace.Later, true) + limits.LateBriefingSlackMs;
@@ -116,7 +117,7 @@ public sealed record RehearsalReport(
             var ordinal = i + 1;
             if (ordinal >= limits.LateBriefingFrom && log.BriefingRevealMs[i] > budget)
             {
-                findings.Add($"Briefing {Number(ordinal)} took {Seconds(log.BriefingRevealMs[i])} s to reveal, over {Seconds(budget)} s");
+                findings.Add($"Briefing {Number(ordinal)} took {SecondsOver(log.BriefingRevealMs[i])} s to reveal, over {Seconds(budget)} s");
             }
         }
 
@@ -188,17 +189,32 @@ public sealed record RehearsalReport(
 
     private static string Number(long n) => n.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>m:ss, the seconds floored, from integers alone.</summary>
-    private static string Clock(long ms)
-    {
-        var whole = ms / 1000;
-        return string.Create(CultureInfo.InvariantCulture, $"{whole / 60}:{whole % 60:00}");
-    }
+    /// <summary>
+    /// m:ss, the seconds floored, from integers alone. The table, the limits and every time of day
+    /// print this way, so a row reads the same in every report of one run.
+    /// </summary>
+    private static string Clock(long ms) => ClockOfSeconds(ms / 1000);
+
+    /// <summary>
+    /// m:ss with the seconds rounded up, for a value a finding judges over a limit. Floored, a beat
+    /// one millisecond over its half minute printed "ran 0:30 against a target of 0:30", a finding
+    /// that contradicts itself; rounded up, a value over its limit never prints equal to or under it.
+    /// </summary>
+    private static string ClockOver(long ms) => ClockOfSeconds((ms + 999) / 1000);
+
+    private static string ClockOfSeconds(long whole) =>
+        string.Create(CultureInfo.InvariantCulture, $"{whole / 60}:{whole % 60:00}");
 
     /// <summary>Seconds to one decimal, the tenth floored, from integers alone.</summary>
-    private static string Seconds(long ms)
-    {
-        var tenths = ms / 100;
-        return string.Create(CultureInfo.InvariantCulture, $"{tenths / 10}.{tenths % 10}");
-    }
+    private static string Seconds(long ms) => SecondsOfTenths(ms / 100);
+
+    /// <summary>
+    /// Seconds to one decimal with the tenth rounded up, for a length a finding judges against a
+    /// limit, for the reason <see cref="ClockOver"/> gives: a reveal one millisecond over its budget
+    /// printed the same tenth on both sides of "over".
+    /// </summary>
+    private static string SecondsOver(long ms) => SecondsOfTenths((ms + 99) / 100);
+
+    private static string SecondsOfTenths(long tenths) =>
+        string.Create(CultureInfo.InvariantCulture, $"{tenths / 10}.{tenths % 10}");
 }

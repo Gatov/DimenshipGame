@@ -18,12 +18,22 @@ public sealed record StillRun(string BeatId, long StartMs, long LengthMs);
 /// beat that replaced it. Once the demo has finished or the autopilot has stopped, further calls are
 /// ignored, so a game that keeps running after its end cannot lengthen a finished record.
 /// </para>
+/// <para>
+/// <b>Every time it gives counts from the first frame it took in</b>, which is the intro's first, and
+/// not from the clock it is handed, which starts with the process. The table's rows are durations
+/// and start there in effect, so a finding's "at 1:35" that counted from the process start read a
+/// couple of seconds later than the table's own cumulative time, for the start screen and the
+/// shell's loading, which are not the demo.
+/// </para>
 /// </summary>
 public sealed class RehearsalLog
 {
     private readonly List<BeatSpan> _closed = new();
     private readonly List<long> _reveals = new();
     private readonly List<StillRun> _stills = new();
+
+    /// <summary>The clock's reading at the first frame taken in, which every time the log gives is counted from.</summary>
+    private long? _origin;
 
     private DemoGlance? _previous;
     private bool _previousWaiting;
@@ -83,11 +93,12 @@ public sealed class RehearsalLog
 
     /// <summary>
     /// Why the autopilot could not go on, if it could not: the step it was taking, the reason, the
-    /// beat last on screen and the frame time. Null for a run that finished or is still going.
+    /// beat last on screen and the frame time, counted from the first frame taken in. Null for a run
+    /// that finished or is still going.
     /// </summary>
     public (string Step, string Reason, string BeatId, long AtMs)? Stopped { get; private set; }
 
-    /// <summary>The frame time of the last call taken in.</summary>
+    /// <summary>The frame time of the last call taken in, counted from the first.</summary>
     public long EndMs => _lastMs;
 
     /// <summary>
@@ -101,6 +112,9 @@ public sealed class RehearsalLog
         {
             return;
         }
+
+        _origin ??= frameMs;
+        frameMs -= _origin.Value;
 
         if (_previous is not null)
         {

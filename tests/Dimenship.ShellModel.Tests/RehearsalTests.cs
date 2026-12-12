@@ -234,6 +234,70 @@ public class RehearsalTests
     }
 
     [Test]
+    public void ABeatOneMillisecondOverItsTarget_PrintsARunOverTheTarget_NeverEqualToIt()
+    {
+        var report = Judge(Finished(("lawyer", 30_001)));
+
+        Assert.That(report.Findings, Is.EqualTo(new[] { "Beat 4 (The lawyer) ran 0:31 against a target of 0:30" }));
+        Assert.That(report.ToMarkdown("1920x1080", PresenterPace.Calm), Does.Contain("| 4 | The lawyer | 0:30 | 0:30 | 0:00 |\n"));
+    }
+
+    [Test]
+    public void ATotalOrAWaitOneMillisecondOver_PrintsOverItsLimit_NeverEqualToIt()
+    {
+        var log = new RehearsalLog();
+        log.Observe(0, Beat("intro"), false);
+        log.Observe(299_999, Beat("lawyer", revealing: true), false);
+        log.Observe(330_000, Beat("rift"), false);
+        log.Observe(600_001, Beat("rift", finished: true), false);
+        var findings = Judge(log).Findings;
+
+        Assert.That(findings, Has.Member("Total 10:01 is over 10:00"));
+        Assert.That(findings, Has.Member("Beat 4 (The lawyer) spent 0:31 waiting on the game, more than its target of 0:30"));
+    }
+
+    [Test]
+    public void ARevealOneMillisecondOverBudget_PrintsATenthOverTheBudget_NeverTheSameTenth()
+    {
+        var budget = GlassMotion.Total(GlassPace.Later, true) + 200;
+        var log = new RehearsalLog();
+        for (var i = 0; i < 2; i++)
+        {
+            log.Observe(i * 10_000, Beat("a", briefing: true, revealing: true), false);
+            log.Observe(i * 10_000 + 1, Beat("a", briefing: true), false);
+        }
+
+        log.Observe(20_000, Beat("a", briefing: true, revealing: true), false);
+        log.Observe(20_000 + budget + 1, Beat("a", briefing: true), false);
+        log.Observe(30_000, Beat("a", finished: true), false);
+
+        // The reveal's tenths rounded up, the budget's rounded down: one millisecond over must show.
+        var over = (budget + 1 + 99) / 100;
+        var under = budget / 100;
+        Assert.That(Judge(log).Findings, Is.EqualTo(new[]
+        {
+            $"Briefing 3 took {over / 10}.{over % 10} s to reveal, over {under / 10}.{under % 10} s",
+        }));
+        Assert.That(over, Is.GreaterThan(under));
+    }
+
+    [Test]
+    public void FindingTimes_CountFromTheFirstFrameTheLogTookIn_AsTheTableDoes()
+    {
+        var log = new RehearsalLog();
+        log.Observe(2_000, Beat("intro"), false);
+        log.Observe(5_000, Beat("rift"), true);
+        log.Observe(9_000, Beat("rift"), false);
+        log.Observe(12_000, Beat("rift"), false);
+        log.Stop("press LAUNCH", "LAUNCH refused six times");
+        var report = Judge(log);
+
+        Assert.That(log.Stills, Is.EqualTo(new[] { new StillRun("rift", 3_000, 4_000) }));
+        Assert.That(report.Findings, Is.EqualTo(new[] { "Nothing moved for 4.0 s at 0:03 in rift" }));
+        Assert.That(report.Incomplete, Is.EqualTo("could not press LAUNCH (LAUNCH refused six times) in rift at 0:10"));
+    }
+
+    [Test]
     public void ARevealExactlyAtTheBudget_IsNotAFinding()
     {
         var budget = GlassMotion.Total(GlassPace.Later, true) + 200;
