@@ -32,10 +32,15 @@ public sealed record SvgDrawingResult(SvgDrawing? Drawing, IReadOnlyList<string>
 /// <c>polyline</c>, <c>polygon</c>, <c>rect</c> (with <c>rx</c>/<c>ry</c>), <c>circle</c> and
 /// <c>ellipse</c>; path commands <c>M L H V C S Q T A Z</c>, absolute and relative; and the
 /// attributes <c>viewBox</c>, <c>transform</c> (<c>translate</c>, <c>rotate</c>, <c>scale</c>,
-/// <c>matrix</c>), <c>stroke</c> (<c>none</c> skips a shape), <c>stroke-width</c> and
-/// <c>stroke-dasharray</c>, the last three inherited. Attributes that do not change what is drawn
-/// as a stroke (fill, caps, joins, width, height, id, opacity) are ignored. The ones that do,
-/// and are not read (<c>style</c>, <c>stroke-dashoffset</c>, <c>pathLength</c>), are refused.
+/// <c>matrix</c>), <c>stroke</c>, <c>stroke-width</c> and <c>stroke-dasharray</c>, the last three
+/// inherited, and <c>display="none"</c>. SVG's default stroke is none, so a shape with no
+/// <c>stroke</c> on it or any ancestor is not traced (the finished picture draws nothing for it
+/// either), and <c>stroke="none"</c> skips one. A <c>fill</c> other than <c>none</c> is refused.
+/// Also refused, because each changes the finished raster and not the trace, or moves its
+/// dashes, are <c>style</c>, <c>stroke-dashoffset</c>, <c>pathLength</c>, <c>opacity</c>,
+/// <c>stroke-opacity</c>, <c>visibility</c>, <c>clip-path</c>, <c>mask</c>, <c>marker-start</c>,
+/// <c>marker-mid</c>, <c>marker-end</c> and <c>filter</c>. Attributes that change nothing a stroke
+/// shows (caps, joins, width, height, id) are ignored.
 /// </para>
 /// <para>
 /// Anything else that would change the trace is <b>refused by name</b> rather than skipped: a
@@ -155,7 +160,8 @@ public static class SvgStrokes
     /// <summary>What a child inherits from its parent: where it is, and how its strokes are drawn.</summary>
     private sealed record State(Matrix Matrix, double Width, double[]? Dashes, bool NoStroke)
     {
-        public static readonly State Initial = new(Matrix.Identity, 1, null, false);
+        /// <summary>SVG's own default: a shape with no <c>stroke</c> on it or any ancestor draws none.</summary>
+        public static readonly State Initial = new(Matrix.Identity, 1, null, true);
     }
 
     private sealed class Walker(List<SvgStroke> strokes, List<string> warnings)
@@ -176,8 +182,8 @@ public static class SvgStrokes
                 return;
             }
 
-            // Each of these changes where a stroke or its dashes fall, and none is read, so tracing
-            // past one would draw different dashes from the finished picture.
+            // Each of these changes what the finished picture shows or where its dashes fall, and
+            // none is read, so tracing past one would draw a different picture from the finished one.
             foreach (var refused in ChangesTheStroke)
             {
                 if (element.Attribute(refused) is not null)
@@ -185,6 +191,14 @@ public static class SvgStrokes
                     warnings.Add($"'{name}' carries a {refused} attribute, which is outside the traceable subset");
                     return;
                 }
+            }
+
+            // A fill is no stroke, but the finished picture would show it and the trace would not,
+            // so a fill that is not none is a drawing the tracer cannot draw faithfully.
+            if (element.Attribute("fill") is { } fill && fill.Value.Trim() != "none")
+            {
+                warnings.Add($"'{name}' carries a fill of \"{fill.Value}\", and only fill=\"none\" is inside the traceable subset");
+                return;
             }
 
             if (element.Attribute("display")?.Value.Trim() == "none")
@@ -228,7 +242,17 @@ public static class SvgStrokes
             }
         }
 
-        private static readonly string[] ChangesTheStroke = ["style", "stroke-dashoffset", "pathLength"];
+        /// <summary>
+        /// The first three move or rescale the dashes; the rest change the finished raster (a fainter,
+        /// hidden, clipped, masked, filtered or marked picture) and not the trace, so tracing past
+        /// one would draw one picture and the crossfade would pop in another.
+        /// </summary>
+        private static readonly string[] ChangesTheStroke =
+        [
+            "style", "stroke-dashoffset", "pathLength",
+            "opacity", "stroke-opacity", "visibility", "clip-path", "mask",
+            "marker-start", "marker-mid", "marker-end", "filter",
+        ];
 
         private static readonly HashSet<string> Subset =
             ["svg", "g", "path", "line", "polyline", "polygon", "rect", "circle", "ellipse"];

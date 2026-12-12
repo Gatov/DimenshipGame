@@ -35,6 +35,20 @@ public class SceneArtTests
         Assert.That(Scene("native_archive").Canvas, Is.EqualTo((1200, 720)));
     }
 
+    [TestCase("shallow_rift")]
+    [TestCase("native_archive")]
+    public void EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox(string scene)
+    {
+        // LaserArt fits the SVG's viewBox into the stage, while the actors are placed through the
+        // sidecar's canvas; if the two differ, a place lands on a different point of the drawing
+        // than the one the sidecar names, and the bot walks through the wall.
+        var svg = SvgStrokes.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", scene + ".svg")));
+
+        Assert.That(svg.Warnings, Is.Empty);
+        Assert.That(svg.Drawing!.Canvas, Is.EqualTo(Scene(scene).Canvas));
+    }
+
     [Test]
     public void EveryPlaceATimelineNames_IsPlacedInItsScene()
     {

@@ -14,9 +14,9 @@ namespace Dimenship.Ui;
 public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Loads each site's scene (placement sidecar and SVG) from <c>res://assets/missions/scenes/</c>,
-/// named by site id, and the actors' glyphs from <c>res://assets/missions/glyphs/</c>, named by
-/// what they draw.
+/// Loads each site's scene (the placement sidecar, and a check that its artwork exists) from
+/// <c>res://assets/missions/scenes/</c>, named by site id, and the actors' glyphs from
+/// <c>res://assets/missions/glyphs/</c>, named by what they draw.
 /// <para>
 /// The Godot half of the scene's validation, as <see cref="FrameArtLibrary"/> is for a frame:
 /// <see cref="SceneArtSerializer"/> checks what the file can get wrong on its own, and this adds

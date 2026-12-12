@@ -22,10 +22,11 @@ namespace Dimenship.Ui;
 /// actor itself would be a second answer to where the bot was when the alarm went off.
 /// </para>
 /// <para>
-/// The scene and the glyphs are white strokes drawn through one <see cref="ProjectionGlow"/>
-/// material, so their colour and glow are the palette's and nothing here names a colour but the
-/// alarm ring's <see cref="ShellPalette.StateFault"/>. Text is never drawn through that material,
-/// so the header stays sharp.
+/// The scene is a <see cref="LaserArt"/> with its own projection material, and the glyphs share one
+/// <see cref="ProjectionGlow"/> material between them, so the colour and glow of both are the
+/// palette's and nothing here names a colour but the alarm ring's
+/// <see cref="ShellPalette.StateFault"/>. Text is never drawn through those materials, so the
+/// header stays sharp.
 /// </para>
 /// <para>
 /// <b>The scene traces itself on as the trip opens</b> (publisher demo plan 6), as a
@@ -149,8 +150,8 @@ public sealed partial class MissionAnimation : PanelContainer
         _stage.Resized += Layout;
         column.AddChild(_stage);
 
-        // One material for the scene and every glyph: the halo is measured in each texture's own
-        // pixels, so sharing it costs nothing, and the actors glow exactly as the drawing does.
+        // One material for every glyph (the scene's LaserArt makes its own): the halo is measured in
+        // each texture's own pixels, so sharing it costs nothing, and the actors glow as the drawing does.
         var glow = ProjectionGlow.Create();
 
         // Fills the stage and is sized by Layout to exactly the rect the actors' fit is worked out
@@ -391,10 +392,13 @@ public sealed partial class MissionAnimation : PanelContainer
 
         _fit = StageGeometry.Fit(_art.Canvas, ((int)_stage.Size.X, (int)_stage.Size.Y));
 
-        // The scene fits its own canvas into its own rect with the same StageGeometry.Fit, so
-        // giving it the whole stage is what makes the fit the actors are placed through the one
-        // the drawing is. Artwork that will not rasterise is found by the layout this resize
-        // causes, which falls back and drops _art, so there is nothing left here to place.
+        // The scene fits its SVG's viewBox into its own rect with the same StageGeometry.Fit, so
+        // giving it the whole stage makes the fit the actors are placed through (the sidecar's
+        // canvas) the one the drawing has, provided the two canvases are equal: a scene whose
+        // sidecar canvas differs from its viewBox draws one place and stands the bot on another,
+        // which EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox holds. Artwork that will not
+        // rasterise is found by the layout this resize causes, which falls back and drops _art, so
+        // there is nothing left here to place.
         _scene.Position = Vector2.Zero;
         _scene.Size = _stage.Size;
 

@@ -6,10 +6,10 @@ public class SvgStrokesTests
 {
     private const float Tolerance = 0.01f;
 
-    private static SvgDrawing Drawn(string body, string root = "") =>
+    private static SvgDrawing Drawn(string body, string root = "stroke=\"#ffffff\"") =>
         SvgStrokes.Parse($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" {root}>{body}</svg>").Drawing!;
 
-    private static SvgDrawingResult Parsed(string body, string root = "") =>
+    private static SvgDrawingResult Parsed(string body, string root = "stroke=\"#ffffff\"") =>
         SvgStrokes.Parse($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\" {root}>{body}</svg>");
 
     private static void AssertPoints(IReadOnlyList<(float X, float Y)> actual, params (float X, float Y)[] expected)
@@ -221,7 +221,7 @@ public class SvgStrokesTests
     {
         var d = Drawn(
             "<g stroke-width=\"4\"><line x2=\"1\"/><line x2=\"1\" stroke-width=\"1\"/></g><line x2=\"1\"/>",
-            "stroke-width=\"2\"");
+            "stroke=\"#ffffff\" stroke-width=\"2\"");
         Assert.That(d.Strokes.Select(s => s.Width), Is.EqualTo(new[] { 4f, 1f, 2f }));
     }
 
@@ -304,7 +304,7 @@ public class SvgStrokesTests
     public void AttributesThatDoNotAffectStrokes_AreIgnored()
     {
         var result = Parsed(
-            "<line id=\"a\" x2=\"1\" opacity=\"0.5\" fill=\"red\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><!-- a comment -->",
+            "<line id=\"a\" x2=\"1\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><!-- a comment -->",
             "width=\"200\" height=\"100\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\"");
         Assert.That(result.Warnings, Is.Empty);
         Assert.That(result.Drawing!.Strokes.Count, Is.EqualTo(1));
@@ -334,6 +334,48 @@ public class SvgStrokesTests
         var result = Parsed(body);
         Assert.That(result.Drawing, Is.Null);
         Assert.That(result.Warnings, Has.Some.Contains(attribute));
+    }
+
+    [TestCase("<line x2=\"10\" fill=\"red\"/>", "fill")]
+    [TestCase("<g fill=\"#ff0000\"><line x2=\"10\"/></g>", "fill")]
+    [TestCase("<rect width=\"5\" height=\"5\" fill=\"url(#a)\"/>", "fill")]
+    [TestCase("<line x2=\"10\" opacity=\"0.5\"/>", "opacity")]
+    [TestCase("<g stroke-opacity=\"0.5\"><line x2=\"10\"/></g>", "stroke-opacity")]
+    [TestCase("<line x2=\"10\" visibility=\"hidden\"/>", "visibility")]
+    [TestCase("<line x2=\"10\" clip-path=\"url(#c)\"/>", "clip-path")]
+    [TestCase("<g mask=\"url(#m)\"><line x2=\"10\"/></g>", "mask")]
+    [TestCase("<path d=\"M0 0 L10 0\" marker-start=\"url(#a)\"/>", "marker-start")]
+    [TestCase("<path d=\"M0 0 L10 0\" marker-mid=\"url(#a)\"/>", "marker-mid")]
+    [TestCase("<path d=\"M0 0 L10 0\" marker-end=\"url(#a)\"/>", "marker-end")]
+    [TestCase("<g filter=\"url(#f)\"><line x2=\"10\"/></g>", "filter")]
+    public void AnAttributeThatChangesTheRasterButNotTheTrace_IsRefusedByName(string body, string attribute)
+    {
+        var result = Parsed(body, "stroke=\"#ffffff\"");
+        Assert.That(result.Drawing, Is.Null);
+        Assert.That(result.Warnings, Has.Some.Contains(attribute));
+    }
+
+    [Test]
+    public void AFillOfNone_IsTheOneFillThatIsAccepted()
+    {
+        var result = Parsed("<line x2=\"10\" fill=\"none\"/>", "stroke=\"#ffffff\"");
+        Assert.That(result.Warnings, Is.Empty);
+        Assert.That(result.Drawing!.Strokes.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void WithNoStrokeOnTheShapeOrAnyAncestor_NothingIsTraced()
+    {
+        // SVG's default stroke is none, so the finished picture shows nothing for these.
+        var d = Drawn("<line x2=\"10\"/><g><circle cx=\"20\" cy=\"20\" r=\"3\"/></g>", root: "");
+        Assert.That(d.Strokes, Is.Empty);
+    }
+
+    [Test]
+    public void AStrokeOnAnAncestor_IsInherited_AndAChildCanSetItOnItsOwn()
+    {
+        var d = Drawn("<g stroke=\"#fff\"><line x2=\"10\"/></g><line y1=\"5\" x2=\"10\" y2=\"5\" stroke=\"#fff\"/><line y1=\"9\" x2=\"10\" y2=\"9\"/>", root: "");
+        Assert.That(d.Strokes.Count, Is.EqualTo(2));
     }
 
     [Test]

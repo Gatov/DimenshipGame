@@ -29,7 +29,7 @@ public class DemoDirectorTests
                 new Objective("first", _ => _first),
                 new Objective("second", _ => _second),
             },
-            "try the pad", null),
+            "try the pad", Array.Empty<string>()),
         new Beat("close", BeatKind.Plate, "K", "Close", new[] { "c" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
     });
 
