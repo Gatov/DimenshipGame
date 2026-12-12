@@ -361,12 +361,31 @@ public sealed record ScenarioTransferDto
     public string? Notes { get; init; }
 }
 
+/// <summary>A scenario's opening text. Parsed here and length-checked at link.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ScenarioIntroDto
+{
+    public string? Kicker { get; init; }
+
+    public string? Title { get; init; }
+
+    public IReadOnlyList<string>? Body { get; init; }
+}
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioFile
 {
     public string? Id { get; init; }
 
     public string? Label { get; init; }
+
+    /// <summary>
+    /// Another scenario whose vessel this one takes whole. Beside it a scenario may give only its
+    /// own id, label, notes and intro; every vessel field is refused at link.
+    /// </summary>
+    public string? BasedOn { get; init; }
+
+    public ScenarioIntroDto? Intro { get; init; }
 
     public long? EnergyCapacity { get; init; }
 

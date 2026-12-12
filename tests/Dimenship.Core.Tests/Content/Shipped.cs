@@ -31,6 +31,16 @@ internal static class Shipped
         }
     }
 
+    /// <summary>Every shipped scenario, in manifest order: the order the start screen offers them.</summary>
+    public static IReadOnlyList<Scenario> Scenarios
+    {
+        get
+        {
+            _ = Catalog;
+            return Result.Scenarios;
+        }
+    }
+
     /// <summary>A fresh campaign on the shipped vessel.</summary>
     public static SimulationEngine Engine() => SimulationEngine.NewGame(Catalog, DefaultVessel);
 

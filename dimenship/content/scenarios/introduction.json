@@ -1,0 +1,15 @@
+{
+  "id": "introduction",
+  "label": "Introduction",
+  "basedOn": "default_vessel",
+  "intro": {
+    "kicker": "REFUGE STRATUM",
+    "title": "You cannot go back. The vessel can.",
+    "body": [
+      "You stand accused of a murder you did not commit: the physical evidence fabricated, the records altered, and the judgement processed by machine. You cannot act in person. Everything you do from here, the vessel does for you.",
+      "It wakes thin: one extractor, one reactor, one factory, and a hold of Matter Mix. Before it can send anything into the strata, it has to make what it needs.",
+      "Time is stopped. Look around, and start it when you are ready."
+    ]
+  },
+  "notes": "The guided start: the shipped vessel, opened with the campaign intro, and later with the briefing's first steps. basedOn takes default_vessel's vessel whole, so a layout edit there reaches this scenario too; beside it only id, label, notes and intro may be given, and one level only (the base must have a vessel of its own). The intro is plain text: a kicker of at most 48 characters, a title of at most 72, and one to three paragraphs of at most 280 each, with no line breaks or markup, because the panel that shows it is a fixed size. The second paragraph describes the base's opening build, and TheIntroductionsCopy_DescribesTheVesselItIsBasedOn holds it to that: change the opening build and that test names this paragraph for rewriting. See docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md."
+}
