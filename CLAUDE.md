@@ -111,7 +111,10 @@ trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEven
 span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
 `DemoTimelines.For` is the demo's two: the Rift's authored mining trip, and the archive's bot laid
 out from `ArchiveRetrieval.Walk` beside one authored patrol that is the same for every program
-(D2). `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
+(D2). The bot's first wait ends as the patrol leaves and its alarm sounds while the patrol is at its
+watch, with the steps around them compressed to fit and never the anchor moved, because the patrol
+is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
+so a stall holding the sample never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 
 ### `dimenship/` — the Godot project
 
@@ -520,7 +523,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   ends. `TickPhasePermille` answers 999 while the driver is ahead of the snapshot the shell last
   delivered, because the shell delivers before the driver advances in a frame, and without it the
   bot stepped back most of a tick once per tick. **The overlay sets ×5 once per trip**
-  (`RunTrip`, on the frame a new mission id first comes on screen, which also unpauses), and never
+  (`RunTrip`, on the snapshot delivery that first picks a new mission id, which also unpauses), and never
   again, so a presenter's pause or speed is kept. It never holds the accelerators. The bot's archive
   moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`, under the
   program `DemoDirector.ProgramOf` captured at launch); only the patrol and the Rift's work are

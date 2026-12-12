@@ -138,7 +138,7 @@ the walk.
 `MissionOutcome`'s equality is untouched. `MissionWalk` holds a list, so its tests compare `Steps`
 with `Is.EqualTo` (NUnit compares sequences) and never compare two walks with `==`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Test]
@@ -174,15 +174,15 @@ public void AWalkThatNeverReachesTheShelf_HasNoSampleAndNoScorch()  // Outcome.K
 public void EveryStepNamesTheRuleThatFiredIt()  // Preset: rules 1, 2, 3; AuthoredFix: rules 1, 2, 3, 3, 4
 ```
 
-- [ ] **Step 2: Run them and watch them fail.**
+- [x] **Step 2: Run them and watch them fail.**
   Run: `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~ArchiveRetrievalTests"`.
   Expected: a compile failure naming `Walk` / `WalkStep`.
-- [ ] **Step 3: Implement.** The private `Walk` class gains a `List<WalkStep>` that `Perform`
+- [x] **Step 3: Implement.** The private `Walk` class gains a `List<WalkStep>` that `Perform`
   appends to, following the rule above. Rename the class to `Walker` so the public `Walk` method
   can take the name.
-- [ ] **Step 4: Run the whole ShellModel suite.** Expected: all green, and every existing resolver
+- [x] **Step 4: Run the whole ShellModel suite.** Expected: all green, and every existing resolver
   test unchanged.
-- [ ] **Step 5: Commit**, with the subject `feat: the archive walk records each step the bot took`.
+- [x] **Step 5: Commit**, with the subject `feat: the archive walk records each step the bot took`.
 
 ---
 
@@ -224,7 +224,7 @@ public void EveryStepNamesTheRuleThatFiredIt()  // Preset: rules 1, 2, 3; Author
 - Rewrite both sites' `notes` to say the values are tuned so the trip plays in under a minute at
   the demo speed (`MissionPace.DemoSpeed`), and that the animation spans the whole trip.
 
-- [ ] **Step 1: Write the failing tests** (`TripClockTests`, over a real engine on the shipped
+- [x] **Step 1: Write the failing tests** (`TripClockTests`, over a real engine on the shipped
   vessel, launching through the same helpers `DemoDirectorTests` uses; move them to `Vessel` if
   they are private)
 
@@ -263,18 +263,18 @@ public void EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed(
 // / MissionPace.DemoSpeed is in [35, 55].
 ```
 
-- [ ] **Step 2: Run them and watch them fail.** Expected: a compile failure. With the retune not
+- [x] **Step 2: Run them and watch them fail.** Expected: a compile failure. With the retune not
   yet made, the last test fails: the Rift reads 98 seconds.
-- [ ] **Step 3: Implement the three types. Retune `strata.json`.** In `ShippedExpeditionTests`,
+- [x] **Step 3: Implement the three types. Retune `strata.json`.** In `ShippedExpeditionTests`,
   update the pins from 60/360 and 90/480 to 20/160 and 20/200.
-- [ ] **Step 4: Re-record the checkpoints.** Run
+- [x] **Step 4: Re-record the checkpoints.** Run
   `dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints`.
   Expected: all 24 files rewritten, with only tick-bearing content changing.
-- [ ] **Step 5: Run every suite.** `dotnet test DimenshipGame.sln` should be all green,
+- [x] **Step 5: Run every suite.** `dotnet test DimenshipGame.sln` should be all green,
   `TheShippedCheckpoints_AreWhatRecordingGivesToday` included. Read the play-through's printed
   beat-change ticks in the `PublisherDemoTests` output and record them in the report: the old path
   finished at tick 2699, and the new one should be shorter.
-- [ ] **Step 6: Commit.** Subject: `feat: a trip has a clock the shell can draw by, and the demo's
+- [x] **Step 6: Commit.** Subject: `feat: a trip has a clock the shell can draw by, and the demo's
   trips play in under a minute`.
 
 ---
@@ -359,6 +359,22 @@ public void EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed(
   - If the total exceeds 1000, scale every bot event's `Start` and `End` by `1000 / total`
     (integer, floor) and set the last `End` to 1000.
 
+  **Amended by the final review's fixes** (the two rules above were built and then replaced, because
+  scaling dragged the wait, the sample and the alarm off the patrol, which is not scaled, and a
+  recall straight after a stalled walk drew a bot holding the sample walking it home under a debrief
+  of "No sample"):
+  - The first `Wait` or the `Alarm` is the anchor. A `Wait` ends at `PatrolLeaves`, and the steps
+    before it fit in `[0, PatrolLeaves - 50]`. An `Alarm` starts at the later of where the steps
+    before it end and `PatrolArrives`, with the bot standing (no event) at the shelf until then, and
+    the steps before it fit in `[0, PatrolLeaves - 150]`. The steps after the anchor, or all of them
+    when there is none, fit what is left of the span.
+  - Steps that do not fit are compressed, never cut: each keeps at least 20, and the rest of the
+    span is shared in proportion to what each had above that.
+  - A recall is `Return` to `landing` at `[800,1000]`, and the walk is laid out to end by 750, so a
+    stalled bot stands idle where it stopped. A walk whose own move reaches the landing is not
+    recalled and keeps that move.
+  - The preset's and the fix's lists below are unchanged by the amendment.
+
 The preset's bot list is therefore:
 - `Move landing→archive [0,200]`
 - `Move archive→record_shelf [200,400]`
@@ -376,7 +392,7 @@ The fix's bot list is:
 
 The sample starts as the patrol leaves.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Test] public void ThePresetsTrip_TripsTheAlarm_WhileThePatrolIsAtTheShelf()   // exact bot list above; Alarm.Start >= PatrolArrives && Alarm.End <= PatrolLeaves
@@ -388,6 +404,10 @@ The sample starts as the patrol leaves.
     // every End <= 1000, every Start < End, events non-overlapping and in order
 [Test] public void TheAnimation_NeverContradictsTheDebrief()
     // for the same programs: Alarm present iff Outcome.Kind == Scorched; Sample present iff Recovered
+    // (amended by the final review: Sample present iff the walk took one, and a stalled walk that
+    // needs a recall ends in a Return at [800,1000] after the bot stands idle; the review's five
+    // counter-examples joined the programs, and TheMomentsThatMeetThePatrol_StayOnIt_HoweverLongTheRoute
+    // holds every recovered Sample at or after PatrolLeaves and every Alarm in [PatrolArrives, PatrolLeaves))
 [Test] public void TheRiftTrip_GoesToTheSeam_Mines_AndComesBack()
 [Test] public void ThePose_HasTheBotAboard_UntilTheCraftHasLanded()            // StagePose.At for each phase per the table
 [Test] public void ThePose_RaisesTheAlarm_OnlyDuringTheAlarm()                  // preset at Working 475 → Alarm; at 300 and 600 → not
@@ -396,10 +416,10 @@ The sample starts as the patrol leaves.
 [Test] public void TheDirector_KnowsTheProgramATripLaunchedWith()               // in DemoDirectorTests: after a launch is observed, ProgramOf(id) equals what was on screen; an unknown id is null
 ```
 
-- [ ] **Step 2: Run them and watch them fail.** Expected: a compile failure.
-- [ ] **Step 3: Implement** to the values above.
-- [ ] **Step 4: Run the ShellModel suite.** Expected: all green.
-- [ ] **Step 5: Commit.** Subject: `feat: a trip's timeline comes from the walk the debrief judges,
+- [x] **Step 2: Run them and watch them fail.** Expected: a compile failure.
+- [x] **Step 3: Implement** to the values above.
+- [x] **Step 4: Run the ShellModel suite.** Expected: all green.
+- [x] **Step 5: Commit.** Subject: `feat: a trip's timeline comes from the walk the debrief judges,
   under one authored patrol`.
 
 ---
@@ -470,7 +490,7 @@ The sample starts as the patrol leaves.
   `hauler_frame.svg.import`. Then run Godot once headless (`--headless --path dimenship --import`)
   and confirm it leaves them unchanged.
 
-- [ ] **Step 1: Write the failing tests.** In Shell.Tests, against literal JSON:
+- [x] **Step 1: Write the failing tests.** In Shell.Tests, against literal JSON:
 
 ```csharp
 [Test] public void AGoodSidecar_LoadsEveryPlace()
@@ -491,15 +511,15 @@ The sample starts as the patrol leaves.
     // plus "approach" and "landing", is a key of that scene's Places
 ```
 
-- [ ] **Step 2: Run them and watch them fail.**
-- [ ] **Step 3: Implement the serializer.** Draw the five SVGs, then write the sidecars with
+- [x] **Step 2: Run them and watch them fail.**
+- [x] **Step 3: Implement the serializer.** Draw the five SVGs, then write the sidecars with
   coordinates matched to the drawings. Each sidecar's `notes` says that the coordinates are SVG
   user units and must match the drawing, as `hauler_frame.json`'s does.
-- [ ] **Step 4: Run the Shell and ShellModel suites.** Expected: all green. Then view each SVG
+- [x] **Step 4: Run the Shell and ShellModel suites.** Expected: all green. Then view each SVG
   rasterised. A quick way: open it in the Godot editor's FileSystem preview, or render it with
   `Image.LoadSvgFromString` in a scratch scene. Check that the strokes are white on transparent
   and that every place sits on the feature it names.
-- [ ] **Step 5: Commit.** Subject: `feat: the rift and the archive are drawn, with their places in
+- [x] **Step 5: Commit.** Subject: `feat: the rift and the archive are drawn, with their places in
   a sidecar`.
 
 ---
@@ -550,11 +570,11 @@ The sample starts as the patrol leaves.
   shows, so a broken file costs the art and not the trip.
 - **No colour literals.** The glyphs are tinted through the same glow material.
 
-- [ ] **Step 1: Build `SvgRaster`.** Move `FrameArtLibrary`'s rasterise-and-cache code into it and
+- [x] **Step 1: Build `SvgRaster`.** Move `FrameArtLibrary`'s rasterise-and-cache code into it and
   make `FrameArtLibrary` call it. Run `dotnet build dimenship/Dimenship.csproj`: 0 warnings. Then
   open Robotics in the game and confirm the Hauler frame still draws.
-- [ ] **Step 2: Implement `MissionArtLibrary` and `MissionAnimation`.**
-- [ ] **Step 3: Verify in the engine.** Run a throwaway scene or script, kept in the scratchpad and
+- [x] **Step 2: Implement `MissionArtLibrary` and `MissionAnimation`.**
+- [x] **Step 3: Verify in the engine.** Run a throwaway scene or script, kept in the scratchpad and
   never committed, that adds a `MissionAnimation` bound to `DemoTimelines.For(native_archive, Preset)`.
   Present it at Working 475 (the alarm), at Outbound 500, and at Working 700 with the fix's
   timeline, and screenshot each. Expected:
@@ -563,8 +583,8 @@ The sample starts as the patrol leaves.
   - At Working 700 with the fix: the bot is sampling and the patrol is walking away.
   - Then rename `native_archive.json` in a scratch copy and confirm the fallback line and meter
     show, with one warning logged.
-- [ ] **Step 4: Run every suite, and rebuild Godot.** Expected: green, and 0 warnings.
-- [ ] **Step 5: Commit.** Subject: `feat: a mission's pose is drawn as projected line art over
+- [x] **Step 4: Run every suite, and rebuild Godot.** Expected: green, and 0 warnings.
+- [x] **Step 5: Commit.** Subject: `feat: a mission's pose is drawn as projected line art over
   glass`.
 
 ---
@@ -614,9 +634,9 @@ The sample starts as the patrol leaves.
 - **Mouse filter `Stop`** on the panel, so a click on the glass never selects a node hidden under
   it.
 
-- [ ] **Step 1: Implement the overlay changes and the ports.**
-- [ ] **Step 2: Run every suite, and rebuild Godot.** Expected: green, and 0 warnings.
-- [ ] **Step 3: Driven check in the real game** (the controller's throwaway driver, or by hand),
+- [x] **Step 1: Implement the overlay changes and the ports.**
+- [x] **Step 2: Run every suite, and rebuild Godot.** Expected: green, and 0 warnings.
+- [x] **Step 3: Driven check in the real game** (the controller's throwaway driver, or by hand),
   with a screenshot at each `→`.
   1. DEMO, then F7 to the rift briefing. Acknowledge, LOAD, then LAUNCH while paused.
      - → The panel rises and the status bar reads RUNNING ×5.
@@ -640,10 +660,10 @@ The sample starts as the patrol leaves.
 
   Expected throughout: the console shows nothing beyond Godot's exit-leak lines and the known
   missing-icon warnings.
-- [ ] **Step 4: Export and verify.** Run `GODOT=<console exe> tools/export-demo.sh`, then from
+- [x] **Step 4: Export and verify.** Run `GODOT=<console exe> tools/export-demo.sh`, then from
   PowerShell `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`. Expected:
   twelve `ok` lines and exit 0.
-- [ ] **Step 5: Write the docs.** In `CLAUDE.md`, the demo bullet says:
+- [x] **Step 5: Write the docs.** In `CLAUDE.md`, the demo bullet says:
   - the animation follows ticks;
   - it is shown only while tracking, with a trip under way at a site with a scene;
   - the overlay sets ×5 once per trip;
@@ -652,6 +672,6 @@ The sample starts as the patrol leaves.
   - a campaign launch shows no animation, because the player lives in the demo overlay.
 
   Then mark this plan Built.
-- [ ] **Step 6: Commit.** Two commits:
+- [x] **Step 6: Commit.** Two commits:
   - `feat: a demo trip plays in line art over the shell until the craft lands`
   - `docs: the record says the mission animations are built`
