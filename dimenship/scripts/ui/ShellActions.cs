@@ -4,6 +4,7 @@ using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Demo;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -70,6 +71,12 @@ public sealed class ShellActions
     /// </summary>
     public required Action<PendingOperationsTarget> OperationsRequested { get; init; }
 
+    /// <summary>
+    /// A presenter key (F5 to F8) was pressed. Required like every handler, and bound to nothing in
+    /// a shell that is not the demo, where the keys do nothing.
+    /// </summary>
+    public required Action<PresenterCommand> PresenterRequested { get; init; }
+
     /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 
@@ -80,8 +87,28 @@ public sealed class ShellActions
     /// </summary>
     public bool Suspended { get; set; }
 
+    private static PresenterCommand? PresenterCommandFor(Key key) => key switch
+    {
+        Key.F5 => PresenterCommand.Reset,
+        Key.F6 => PresenterCommand.Previous,
+        Key.F7 => PresenterCommand.Next,
+        Key.F8 => PresenterCommand.FastForward,
+        _ => null,
+    };
+
     public void Handle(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true, Echo: false } presenter
+            && !presenter.CtrlPressed && !presenter.ShiftPressed && !presenter.AltPressed
+            && PresenterCommandFor(presenter.Keycode) is { } command)
+        {
+            // Before the Suspended check, and deliberately: a briefing holds Suspended, and a
+            // presenter resets most often while one is up. Behind the gate, the keys would work
+            // everywhere except where they are wanted.
+            PresenterRequested(command);
+            return;
+        }
+
         if (Suspended)
         {
             return;

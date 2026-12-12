@@ -2,6 +2,7 @@ using System;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -15,7 +16,12 @@ public sealed partial class SimulationDriver : Node
     /// <summary>Index 0 is paused. The remaining entries are the selectable multipliers.</summary>
     public static readonly int[] Speeds = { 0, 1, 5, 30 };
 
-    private readonly SimulationEngine _engine = ShellContent.NewGame();
+    /// <summary>
+    /// Not readonly, because a demo checkpoint replaces the world whole (<see cref="Load"/>): the
+    /// alternative, editing a live engine's state into another, is how a restored world would end
+    /// up holding an index built from the one before it.
+    /// </summary>
+    private SimulationEngine _engine = ShellContent.NewGame();
 
     private double _accumulator;
 
@@ -106,6 +112,24 @@ public sealed partial class SimulationDriver : Node
         }
 
         SafeAdvance(ticks);
+    }
+
+    /// <summary>
+    /// Replaces the world with <paramref name="state"/>, as a checkpoint does. A new engine is built
+    /// over it, because the engine's dictionaries are indexes rebuilt from state and a live one
+    /// would keep the old world's. The driver is left paused (every load resumes paused), with
+    /// <see cref="_resumeIndex"/> as it was so PLAY still returns to the speed the player chose.
+    /// The fault, the accumulated fraction of a tick and the event count the plan-completion scan
+    /// has seen are all reset: the count is set from the new snapshot, so the events the loaded
+    /// world already holds cannot be read as new and pause a run that has not started.
+    /// </summary>
+    public void Load(WorldState state)
+    {
+        _engine = new SimulationEngine(ShellContent.Catalog, state);
+        _speedIndex = 0;
+        _accumulator = 0;
+        FaultMessage = null;
+        _lastCheckedEventTotal = _engine.Snapshot.TotalEventsEmitted;
     }
 
     public void SpeedUp()

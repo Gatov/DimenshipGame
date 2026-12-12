@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
+using Dimenship.ShellModel.Demo;
+using Godot;
+
+namespace Dimenship.Ui;
+
+/// <summary>
+/// What the presenter's keys do in a demo shell: jump to a recorded checkpoint (reset the beat,
+/// step back or forward) and fast-forward through a wait. A plain class that <see cref="ShellRoot"/>
+/// builds only for a demo, so a shell that is not one has no kit and the keys do nothing there.
+/// <para>
+/// The kit reads the checkpoint directory once, at construction, through <see cref="DirAccess"/>
+/// and <see cref="FileAccess"/>: an export packs <c>res://</c> into an archive that
+/// <c>System.IO</c> cannot see, which is the reason the content loader goes the same way.
+/// Checkpoints are indexed by the visit number in their stem, never by beat id, because the debrief
+/// beat is visited twice (once before the fix, once after) and two files carry its id.
+/// </para>
+/// <para>
+/// A jump reads both files and checks them before it changes anything, and collects every error it
+/// finds into one <see cref="GD.PushError(string)"/>. A refused checkpoint therefore leaves the
+/// running game exactly as it was: a presenter who pressed F7 on a stale recording is told so in
+/// the log and stays where they were, never half-moved into a world the director disagrees with.
+/// Only a whole, checked pair is handed to the restart <see cref="ShellRoot"/> owns, because that is
+/// where the overlay, the parked views and the camera are, and the kit knows none of them.
+/// </para>
+/// </summary>
+public sealed class PresenterKit
+{
+    /// <summary>Where the recorded checkpoints live, inside the project so an export packs them.</summary>
+    public const string Directory = "res://demo/checkpoints/";
+
+    private const string DemoSuffix = ".demo.json";
+
+    private readonly SimulationDriver _driver;
+    private readonly Func<DemoDirector> _director;
+    private readonly DemoPorts _ports;
+    private readonly Func<bool> _holdsInput;
+    private readonly Action<WorldState, MissionProgram, DirectorMemory> _restart;
+    private readonly SortedDictionary<int, string> _stems = new();
+
+    /// <param name="driver">The driver whose world is replaced and whose time is advanced.</param>
+    /// <param name="director">
+    /// The director now in use, read per press: a jump replaces it, and the kit must never hold the
+    /// one a previous jump retired.
+    /// </param>
+    /// <param name="ports">The Programs mock as far as the director reads it, for fast-forward.</param>
+    /// <param name="holdsInput">Whether a briefing or plate is up, which makes fast-forward a no-op.</param>
+    /// <param name="restart">
+    /// Puts a checked world, program and director memory in play: the shell's whole restart.
+    /// </param>
+    public PresenterKit(
+        SimulationDriver driver,
+        Func<DemoDirector> director,
+        DemoPorts ports,
+        Func<bool> holdsInput,
+        Action<WorldState, MissionProgram, DirectorMemory> restart)
+    {
+        _driver = driver;
+        _director = director;
+        _ports = ports;
+        _holdsInput = holdsInput;
+        _restart = restart;
+        Index();
+    }
+
+    public void Handle(PresenterCommand command)
+    {
+        switch (command)
+        {
+            case PresenterCommand.Reset:
+                Jump(_director().Visit);
+                break;
+            case PresenterCommand.Previous:
+                Jump(_director().Visit - 1);
+                break;
+            case PresenterCommand.Next:
+                Jump(_director().Visit + 1);
+                break;
+            case PresenterCommand.FastForward:
+                FastForwardWait();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Ignored while a briefing or plate is up: the world is meant to be standing still under one,
+    /// and running an hour of it from behind a panel the presenter is reading aloud would move the
+    /// vessel past what the panel describes.
+    /// </summary>
+    private void FastForwardWait()
+    {
+        if (_holdsInput())
+        {
+            return;
+        }
+
+        var director = _director();
+        FastForward.Run(
+            () => _driver.Snapshot,
+            () => _driver.AdvanceTicks(1),
+            snapshot => director.WouldTick(snapshot, _ports.Program(), _ports.ProgramOpen()));
+    }
+
+    private void Index()
+    {
+        var files = DirAccess.GetFilesAt(Directory);
+        foreach (var file in files.Order(StringComparer.Ordinal))
+        {
+            if (!file.EndsWith(DemoSuffix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var stem = file[..^DemoSuffix.Length];
+            var dash = stem.IndexOf('-');
+            if (dash <= 0 || !int.TryParse(stem[..dash], out var visit))
+            {
+                GD.PushWarning($"Presenter kit: '{file}' does not start with a visit number, and is ignored.");
+                continue;
+            }
+
+            if (!_stems.TryAdd(visit, stem))
+            {
+                GD.PushWarning($"Presenter kit: visit {visit} has two checkpoints ('{_stems[visit]}' and '{stem}'); the first is kept.");
+            }
+        }
+
+        if (_stems.Count == 0)
+        {
+            GD.PushWarning($"Presenter kit: no checkpoints under {Directory}; the jump keys will do nothing.");
+        }
+    }
+
+    private void Jump(int visit)
+    {
+        if (!_stems.TryGetValue(visit, out var stem))
+        {
+            GD.PushWarning($"Presenter kit: there is no checkpoint for visit {visit}.");
+            return;
+        }
+
+        var errors = new List<string>();
+        var world = ReadFile(Directory + DemoCheckpoints.WorldFile(stem), errors);
+        var demo = ReadFile(Directory + DemoCheckpoints.DemoFile(stem), errors);
+        if (world is null || demo is null)
+        {
+            Refuse(stem, errors);
+            return;
+        }
+
+        var save = WorldSave.Read(world, ShellContent.Catalog, ShellContent.Scenarios);
+        errors.AddRange(save.Errors.Select(e => $"{stem}.world.json: {e}"));
+
+        var read = DemoCheckpointFile.Read(demo);
+        errors.AddRange(read.Errors.Select(e => $"{stem}.demo.json: {e}"));
+
+        if (read.Checkpoint is { } checkpoint)
+        {
+            errors.AddRange(checkpoint.Check(PublisherDemo.Beats));
+            if (checkpoint.Stem != stem)
+            {
+                errors.Add($"{stem}.demo.json: records '{checkpoint.Stem}', which is not the file's own stem; re-record the checkpoints");
+            }
+        }
+
+        if (errors.Count > 0 || !save.Succeeded || !read.Succeeded)
+        {
+            Refuse(stem, errors);
+            return;
+        }
+
+        _restart(save.State!, read.Checkpoint!.Program, read.Checkpoint.Director);
+    }
+
+    private static string? ReadFile(string path, List<string> errors)
+    {
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        if (file is null)
+        {
+            errors.Add($"{path}: cannot be read ({FileAccess.GetOpenError()})");
+            return null;
+        }
+
+        return file.GetAsText();
+    }
+
+    private static void Refuse(string stem, IReadOnlyList<string> errors) =>
+        GD.PushError($"Presenter kit: checkpoint {stem} refused, and nothing was changed:\n  " + string.Join("\n  ", errors));
+
+    /// <summary>
+    /// Lands a checkpoint's program in the Programs mock's Archive Retrieval entry. While the
+    /// library has never been built and the program is the preset, nothing is written: the view
+    /// builds the library from the preset on first use, and writing it here would only build what
+    /// nothing has asked for. Anything else builds the library through the view's own factory first
+    /// and then replaces the entry, which also drops an edit the presenter had made, so a jump back
+    /// to before the fix opens the preset and a jump to the fix beat opens the fix.
+    /// </summary>
+    public static void PlaceProgram(ShellContext context, MissionProgram program)
+    {
+        if (context.Programs is null && SameProgram(program, ArchiveRetrieval.Preset))
+        {
+            return;
+        }
+
+        var library = context.Programs ??= ProgramLibrary.Create();
+        var entry = ProgramLibrary.ArchiveRetrievalProgram(program);
+        var index = library.FindIndex(one => one.Key == ArchiveRetrieval.Key);
+        if (index >= 0)
+        {
+            library[index] = entry;
+        }
+        else
+        {
+            library.Insert(0, entry);
+        }
+    }
+
+    // Structural, because a MissionProgram's rules are reference-compared lists: two programs read
+    // from two files, or one converted from a draft, are never the same object.
+    private static bool SameProgram(MissionProgram a, MissionProgram b) =>
+        SameList(a.Rules, b.Rules, (x, y) =>
+            x.Priority == y.Priority && SameCondition(x.When, y.When) && SameStatements(x.Then, y.Then));
+
+    private static bool SameCondition(MissionCondition? a, MissionCondition? b) =>
+        a is null || b is null ? a is null && b is null : a == b;
+
+    private static bool SameStatements(IReadOnlyList<MissionStatement>? a, IReadOnlyList<MissionStatement>? b)
+    {
+        if (a is null || b is null)
+        {
+            return a is null && b is null;
+        }
+
+        return SameList(a, b, (x, y) => (x, y) switch
+        {
+            (MissionAction ax, MissionAction ay) => ax == ay,
+            (MissionBranch bx, MissionBranch by) =>
+                SameList(bx.Arms, by.Arms, (p, q) => p.When == q.When && SameStatements(p.Then, q.Then))
+                && SameStatements(bx.Otherwise, by.Otherwise),
+            _ => false,
+        });
+    }
+
+    private static bool SameList<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, T, bool> same)
+    {
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (!same(a[i], b[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
