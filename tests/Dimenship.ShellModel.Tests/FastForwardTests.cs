@@ -1,0 +1,181 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Demo;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+public class FastForwardTests
+{
+    private static readonly StratumId Rift = new("shallow_rift");
+    private static readonly ItemId ExtractionBot = new("extraction_bot");
+    private static readonly MissionProgram NoProgram = new(Array.Empty<MissionRule>());
+
+    private sealed class Reached : Exception;
+
+    /// <summary>
+    /// The shipped vessel at the first tick the presenter's path shows a rift mission still
+    /// Preparing: the pad built, the bot made and loaded, the craft launched. It is reached by
+    /// playing the demo and stopping the play-through the moment its observation sees the launch.
+    /// </summary>
+    private static SimulationEngine WithARiftLaunched()
+    {
+        var engine = new Vessel().Engine;
+        try
+        {
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
+                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                beforeObserve: (_, state) =>
+                {
+                    if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Preparing))
+                        throw new Reached();
+                });
+        }
+        catch (Reached)
+        {
+            // The pad's load is a plan, and it can read Active for the first part of the trip.
+            // Cancelling it leaves the trip the only wait, so one press is the whole story.
+            foreach (var plan in engine.Snapshot.Plans.Where(p => p.State == PlanState.Active).ToList())
+                engine.Execute(new CancelPlan(plan.Id));
+            while (engine.Snapshot.Plans.Any(p => p.State == PlanState.Active))
+                engine.Advance(1);
+            return engine;
+        }
+
+        throw new InvalidOperationException("The play-through never launched a rift mission.");
+    }
+
+    [Test]
+    public void FastForward_WithNothingUnderWay_AdvancesNothing()
+    {
+        var engine = new Vessel().Engine;
+        var advanced = 0;
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => { advanced++; engine.Advance(1); }, _ => false);
+
+        Assert.That(ticks, Is.EqualTo(0));
+        Assert.That(advanced, Is.EqualTo(0));
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.False);
+    }
+
+    [Test]
+    public void FastForward_StopsTheTickAnAssemblyPlanCompletes()
+    {
+        var engine = new Vessel().Engine;
+        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
+
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, ExtractionBot), Is.False);
+        Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
+        Assert.That(engine.Snapshot.Tick, Is.EqualTo(ticks));
+
+        // One tick earlier, the same world still had the plan active.
+        var replay = new Vessel().Engine;
+        replay.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+        replay.Advance(ticks - 1);
+        Assert.That(RecipeOrder.UnderWay(replay.Snapshot, ExtractionBot), Is.True);
+    }
+
+    [Test]
+    public void FastForward_TakesATripThroughEveryPhase_InOnePress_AndStopsWhenItIsDelivered()
+    {
+        var engine = WithARiftLaunched();
+        Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Preparing));
+        var start = engine.Snapshot.Tick;
+        var phases = new List<MissionPhase>();
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () =>
+        {
+            engine.Advance(1);
+            phases.Add(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase);
+        }, _ => false);
+
+        Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(phases.Distinct(), Is.SupersetOf(new[]
+        {
+            MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound,
+        }));
+        Assert.That(ticks, Is.EqualTo(engine.Snapshot.Tick - start));
+        Assert.That(phases.Count(p => p == MissionPhase.Delivered), Is.EqualTo(1), "it stopped on the tick of delivery");
+    }
+
+    [Test]
+    public void FastForward_StopsWhenTheDirectorWouldTickAnObjective()
+    {
+        var engine = new Vessel().Engine;
+        engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+        var start = engine.Snapshot.Tick;
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), s => s.Tick - start >= 5);
+
+        Assert.That(ticks, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void FastForward_StopsAtOnce_WhenTimeCannotMove()
+    {
+        var engine = new Vessel().Engine;
+        engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => { }, _ => false);
+
+        Assert.That(ticks, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FastForward_NeverRunsPastTheCap()
+    {
+        var engine = new Vessel().Engine;
+        engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false, cap: 3);
+
+        Assert.That(ticks, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void WouldTick_NeitherLatchesNorCaptures()
+    {
+        var engine = WithARiftLaunched();
+        var director = new DemoDirector(new[]
+        {
+            new Beat("watch", BeatKind.Directive, "K", "Watch", new[] { "a" },
+                new[] { new Objective("launched", s => s.Snapshot.Missions.Any(m => m.Site == Rift)) }, null, null),
+            new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, null),
+        }, new DebriefSource(Rift, _ => throw new InvalidOperationException("no beat judges")));
+        director.Acknowledge();
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Tracking));
+
+        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, programOpen: false), Is.True);
+
+        Assert.That(director.Ticks, Is.All.False);
+        Assert.That(director.Remember().Captured, Is.Empty);
+        Assert.That(director.Observe(engine.Snapshot, NoProgram, false), Is.True);
+        Assert.That(director.Remember().Captured, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void WouldTick_IsFalseOutsideTracking_AndOnceEveryObjectiveIsTicked()
+    {
+        var engine = new Vessel().Engine;
+        var open = true;
+        var director = new DemoDirector(new[]
+        {
+            new Beat("watch", BeatKind.Directive, "K", "Watch", new[] { "a" },
+                new[] { new Objective("open", _ => open) }, null, null),
+            new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, null),
+        });
+
+        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.False, "briefing");
+
+        director.Acknowledge();
+        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.True);
+
+        open = false;
+        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.False, "nothing holds");
+    }
+}

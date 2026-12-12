@@ -184,8 +184,33 @@ public sealed class DemoDirector
         return true;
     }
 
-    private DemoState State() =>
-        new(_snapshot!, _program, _programOpen, new HashSet<MissionId>(_debriefed), LastDebrief);
+    /// <summary>
+    /// Whether <see cref="Observe"/> on this world would tick an objective now: the director is
+    /// tracking and some objective of the current beat that is not yet ticked holds. It reads the
+    /// state exactly as <see cref="Observe"/> would build it and writes nothing: no trip is
+    /// captured, no objective latches and the last observation is left alone. Fast-forward asks it
+    /// once a tick, and a question that captured a launch would credit it to whatever program was on
+    /// screen then, which is the mid-flight fix <see cref="Observe"/> exists to refuse.
+    /// </summary>
+    public bool WouldTick(WorldSnapshot snapshot, MissionProgram program, bool programOpen)
+    {
+        if (Stage != DirectorStage.Tracking)
+            return false;
+
+        var state = State(snapshot, program, programOpen);
+        for (var i = 0; i < _ticks.Length; i++)
+        {
+            if (!_ticks[i] && Current.Objectives[i].Done(state))
+                return true;
+        }
+
+        return false;
+    }
+
+    private DemoState State() => State(_snapshot!, _program, _programOpen);
+
+    private DemoState State(WorldSnapshot snapshot, MissionProgram program, bool programOpen) =>
+        new(snapshot, program, programOpen, new HashSet<MissionId>(_debriefed), LastDebrief);
 
     private void CaptureLaunches()
     {
