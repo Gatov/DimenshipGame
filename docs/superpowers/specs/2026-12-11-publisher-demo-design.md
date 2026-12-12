@@ -82,6 +82,8 @@ itself from game state, and HINT / ACKNOWLEDGE.
 
 ### 4. The presenter drives
 
+**Built in Plan 4** (`docs/superpowers/plans/2026-12-12-publisher-demo-4-presenter-kit.md`): F5 reset, F6 previous, F7 next and F8 fast-forward, each landing on a recorded checkpoint.
+
 The owner plays it in the meeting. The demo therefore gets a hidden **presenter kit**:
 
 - jump to the start of any beat;
@@ -185,6 +187,8 @@ design does not start the program runtime. It adds:
   is explicitly a stand-in and says so in its doc comment.
 
 ### 9. Checkpoints are saves
+
+**Built in Plan 4** (`docs/superpowers/plans/2026-12-12-publisher-demo-4-presenter-kit.md`): `tools/Dimenship.DemoCheckpoints` records them by playing the demo through, and `TheShippedCheckpoints_AreWhatRecordingGivesToday` fails the build when they go stale.
 
 The presenter kit's known-good states are kernel saves (the save format is built and tested and
 has no UI yet) plus a small director record: the beat index and the demo's shell-side state (which
@@ -297,6 +301,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
     the glow and the perspective rise are tuned on that GPU at that screen's resolution rather
     than discovered at the rehearsal.
   - The recorded fallback video is captured from that build on that laptop.
+  - **The export preset exists** (Plan 4): `dimenship/export_presets.cfg` and `tools/export-demo.sh` make `build/windows/Dimenship.exe`, and `Dimenship.exe --headless -- --verify-checkpoints` says whether the checkpoints inside it load. The run on the laptop, and the tuning on that GPU, are the owner's.
 
 ### 13. The mission lifecycle (the owner's answers, 2026-12-11)
 
