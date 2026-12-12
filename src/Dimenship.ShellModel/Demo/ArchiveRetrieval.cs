@@ -29,6 +29,29 @@ public sealed record MissionOutcome(OutcomeKind Kind, string Headline, IReadOnly
     }
 }
 
+/// <summary>What one recorded step of a walk did. Members are appended, never inserted.</summary>
+public enum WalkStepKind { MoveTo, WaitForPatrol, TakeSample, Scorched, ReturnToCraft }
+
+/// <summary>
+/// One thing the bot did: the kind, where it stood afterwards, and the on-screen number of the rule
+/// (list position plus one) whose firing did it.
+/// </summary>
+/// <remarks>
+/// A step is recorded only when an action changes the bot or ends the walk, so a mission animation
+/// laid out from these steps shows what happened and nothing the program merely attempted.
+/// </remarks>
+public sealed record WalkStep(WalkStepKind Kind, string? Waypoint, int Rule);
+
+/// <summary>
+/// A walk's outcome and the steps behind it. The steps are what the animation plays and the outcome
+/// is what the debrief reads, both from one walk, so the two can never disagree.
+/// </summary>
+/// <remarks>
+/// It holds a list, so two walks compare by reference under <c>==</c>; compare
+/// <see cref="Steps"/> by sequence and <see cref="Outcome"/> by its own equality.
+/// </remarks>
+public sealed record MissionWalk(MissionOutcome Outcome, IReadOnlyList<WalkStep> Steps);
+
 /// <summary>
 /// The outcome resolver of the publisher demo's Archive Retrieval mission: it walks a bot's
 /// <see cref="MissionProgram"/> over an authored archive and says whether the sample was
@@ -92,7 +115,13 @@ public static class ArchiveRetrieval
     /// Walks <paramref name="program"/> and reports how it ended. Never throws, whatever the shape
     /// of the program: a block with no meaning in the field does nothing.
     /// </summary>
-    public static MissionOutcome Resolve(MissionProgram program) => new Walk(program).Run();
+    public static MissionOutcome Resolve(MissionProgram program) => Walk(program).Outcome;
+
+    /// <summary>
+    /// Walks <paramref name="program"/> and reports both how it ended and each step the bot took.
+    /// Same rules as <see cref="Resolve"/>, which is this walk's outcome and nothing else.
+    /// </summary>
+    public static MissionWalk Walk(MissionProgram program) => new Walker(program).Run();
 
     /// <summary>
     /// Whether any rule's condition, any branch arm's condition at any depth, or any action anywhere
@@ -158,11 +187,12 @@ public static class ArchiveRetrieval
         return $"({string.Join("; ", parts)})";
     }
 
-    /// <summary>One walk: the bot's state, the firings already spent, and the trace so far.</summary>
-    private sealed class Walk
+    /// <summary>One walk: the bot's state, the firings already spent, the trace and the steps so far.</summary>
+    private sealed class Walker
     {
         private readonly MissionProgram _program;
         private readonly List<string> _trace = new();
+        private readonly List<WalkStep> _steps = new();
         private readonly HashSet<(int Rule, string At)> _fired = new();
         private string _at = Landing;
         private bool _waited;
@@ -172,9 +202,9 @@ public static class ArchiveRetrieval
         private OutcomeKind? _ended;
         private int _endingRule;
 
-        public Walk(MissionProgram program) => _program = program;
+        public Walker(MissionProgram program) => _program = program;
 
-        public MissionOutcome Run()
+        public MissionWalk Run()
         {
             while (_ended is null)
             {
@@ -192,8 +222,10 @@ public static class ArchiveRetrieval
                 Execute(rule.Then);
             }
 
-            return Finish();
+            return new MissionWalk(Finish(), _steps);
         }
+
+        private void Record(WalkStepKind kind) => _steps.Add(new WalkStep(kind, _at, _endingRule));
 
         private int NextRule()
         {
@@ -247,18 +279,22 @@ public static class ArchiveRetrieval
                     {
                         _at = action.Waypoint;
                         if (_at == Shelf) _reachedShelf = true;
+                        Record(WalkStepKind.MoveTo);
                     }
                     break;
                 case MissionActionKind.WaitForPatrol:
                     _waited = true;
+                    Record(WalkStepKind.WaitForPatrol);
                     break;
                 case MissionActionKind.TakeSample:
                     if (_sample || _at != Shelf) break;
                     if (!_waited) _ended = OutcomeKind.Scorched;
                     else _sample = true;
+                    Record(_sample ? WalkStepKind.TakeSample : WalkStepKind.Scorched);
                     break;
                 case MissionActionKind.ReturnToCraft:
                     _returnedEmpty = !_sample;
+                    Record(WalkStepKind.ReturnToCraft);
                     _ended = _sample ? OutcomeKind.Recovered : OutcomeKind.Stalled;
                     break;
             }

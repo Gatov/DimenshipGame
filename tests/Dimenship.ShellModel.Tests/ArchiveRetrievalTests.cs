@@ -280,6 +280,82 @@ public class ArchiveRetrievalTests
     }
 
     [Test]
+    public void ThePresetsWalk_IsTwoMovesThenTheScorch()
+    {
+        var walk = ArchiveRetrieval.Walk(ArchiveRetrieval.Preset);
+
+        Assert.That(walk.Steps, Is.EqualTo(new[]
+        {
+            new WalkStep(WalkStepKind.MoveTo, ArchiveRetrieval.Archive, 1),
+            new WalkStep(WalkStepKind.MoveTo, ArchiveRetrieval.Shelf, 2),
+            new WalkStep(WalkStepKind.Scorched, ArchiveRetrieval.Shelf, 3),
+        }));
+        Assert.That(walk.Outcome, Is.EqualTo(ArchiveRetrieval.Resolve(ArchiveRetrieval.Preset)));
+    }
+
+    [Test]
+    public void TheFixesWalk_WaitsTakesTheSample_AndGoesHome()
+    {
+        Assert.That(ArchiveRetrieval.Walk(DemoPlaythrough.AuthoredFix).Steps.Select(s => s.Kind), Is.EqualTo(new[]
+        {
+            WalkStepKind.MoveTo, WalkStepKind.MoveTo, WalkStepKind.WaitForPatrol,
+            WalkStepKind.TakeSample, WalkStepKind.ReturnToCraft,
+        }));
+    }
+
+    [Test]
+    public void ASampleTakenAwayFromTheShelf_IsNotAStep()
+    {
+        // Rule 1 takes a sample at the landing, where there is none to take, then moves on as the preset does.
+        var program = With(r =>
+        {
+            r[0] = Rule(At(ArchiveRetrieval.Landing), Take, Move(ArchiveRetrieval.Archive));
+            return r;
+        });
+
+        var walk = ArchiveRetrieval.Walk(program);
+
+        Assert.That(walk.Steps, Is.EqualTo(new[]
+        {
+            new WalkStep(WalkStepKind.MoveTo, ArchiveRetrieval.Archive, 1),
+            new WalkStep(WalkStepKind.MoveTo, ArchiveRetrieval.Shelf, 2),
+            new WalkStep(WalkStepKind.Scorched, ArchiveRetrieval.Shelf, 3),
+        }));
+    }
+
+    [Test]
+    public void AMoveWithNoWaypoint_IsNotAStep()
+    {
+        var program = new MissionProgram(new[]
+        {
+            Rule(At(ArchiveRetrieval.Landing), new MissionAction(MissionActionKind.MoveTo, null), Move(ArchiveRetrieval.Archive)),
+        });
+
+        Assert.That(ArchiveRetrieval.Walk(program).Steps, Is.EqualTo(new[]
+        {
+            new WalkStep(WalkStepKind.MoveTo, ArchiveRetrieval.Archive, 1),
+        }));
+    }
+
+    [Test]
+    public void AWalkThatNeverReachesTheShelf_HasNoSampleAndNoScorch()
+    {
+        var walk = ArchiveRetrieval.Walk(With(r => { r.RemoveAt(1); return r; }));
+
+        Assert.That(walk.Outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(walk.Steps.Select(s => s.Kind), Is.EqualTo(new[] { WalkStepKind.MoveTo }));
+    }
+
+    [Test]
+    public void EveryStepNamesTheRuleThatFiredIt()
+    {
+        Assert.That(ArchiveRetrieval.Walk(ArchiveRetrieval.Preset).Steps.Select(s => s.Rule),
+            Is.EqualTo(new[] { 1, 2, 3 }));
+        Assert.That(ArchiveRetrieval.Walk(DemoPlaythrough.AuthoredFix).Steps.Select(s => s.Rule),
+            Is.EqualTo(new[] { 1, 2, 3, 3, 4 }));
+    }
+
+    [Test]
     public void TheWaypoints_AreLandingArchiveShelf_WithTheirLabels()
     {
         Assert.That(ArchiveRetrieval.Waypoints, Is.EqualTo(new[]
