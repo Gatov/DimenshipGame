@@ -167,8 +167,8 @@ public class FastForwardTests
         var director = new DemoDirector(new[]
         {
             new Beat("watch", BeatKind.Directive, "K", "Watch", new[] { "a" },
-                new[] { new Objective("launched", s => s.Snapshot.Missions.Any(m => m.Site == Rift)) }, null, null),
-            new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, null),
+                new[] { new Objective("launched", s => s.Snapshot.Missions.Any(m => m.Site == Rift)) }, null, Array.Empty<string>()),
+            new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
         }, new DebriefSource(Rift, _ => throw new InvalidOperationException("no beat judges")));
         director.Acknowledge();
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Tracking));
@@ -189,8 +189,8 @@ public class FastForwardTests
         var director = new DemoDirector(new[]
         {
             new Beat("watch", BeatKind.Directive, "K", "Watch", new[] { "a" },
-                new[] { new Objective("open", _ => open) }, null, null),
-            new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, null),
+                new[] { new Objective("open", _ => open) }, null, Array.Empty<string>()),
+            new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
         });
 
         Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.False, "briefing");

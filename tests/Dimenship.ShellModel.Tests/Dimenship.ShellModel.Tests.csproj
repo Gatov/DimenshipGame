@@ -20,6 +20,10 @@
     <None Include="..\..\dimenship\assets\missions\scenes\*.json" LinkBase="scenes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Every line-art SVG, beside the binary, so a test reads the files the game draws. The icons are filled glyphs, not line art, and are never traced. -->
+    <None Include="..\..\dimenship\assets\**\*.svg" Exclude="..\..\dimenship\assets\icons\**" LinkBase="assets" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
     <!--
       Held at 4.5.1 deliberately. NUnit 4.6.0 added an Assert.Throws<T>(Action) overload beside the

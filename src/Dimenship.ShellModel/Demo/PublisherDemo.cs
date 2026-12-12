@@ -44,19 +44,23 @@ public static class PublisherDemo
     {
         Plate("intro", new[]
         {
-            "[PLACEHOLDER] Intro: framed for a murder, I fled. I cannot go back, but my machines can.",
-            "[PLACEHOLDER] Intro: the owner writes the premise here.",
-        }, "intro silhouettes"),
+            "[PLACEHOLDER] Intro: a courtroom, and I am the one in the frame, accused of a murder I did not commit.",
+            "[PLACEHOLDER] Intro: I fled, through a seam torn open between one world and the next.",
+            "[PLACEHOLDER] Intro: now the vessel drifts with nothing around it; the owner writes the rest of the premise here.",
+            "[PLACEHOLDER] Intro: I cannot go back, but my machines can.",
+        }, "demo/intro_1.svg", "demo/intro_2.svg", "demo/intro_3.svg", "demo/intro_4.svg"),
 
         Directive(1, "build_pad", "Build the first Launch Pad",
             "Nothing leaves this vessel without a pad to leave from. Build the first Launch Pad.",
             new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock)) },
-            "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector."),
+            "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector.",
+            "demo/launch_pad.svg"),
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
             new[] { new Objective("An extraction bot is assembled", d => Aboard(d.Snapshot, ExtractionBot)) },
-            "Open Robotics, select Extraction Bot and press ASSEMBLE."),
+            "Open Robotics, select Extraction Bot and press ASSEMBLE.",
+            "loadouts/frames/hauler_frame.svg"),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
             "Put the bot on the pad, launch it to the Shallow Rift and bring the Matter Mix into the hold.",
@@ -67,17 +71,19 @@ public static class PublisherDemo
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
                 new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
             },
-            "Select Launch Pad 1, press LAUNCH, and when the craft is home press UNLOAD TO HOLD."),
+            "Select Launch Pad 1, press LAUNCH, and when the craft is home press UNLOAD TO HOLD.",
+            "missions/scenes/shallow_rift.svg"),
 
         Plate("lawyer", new[]
         {
             "[PLACEHOLDER] The lawyer: a message arrives from the one person who still believes me.",
-        }, "the lawyer's portrait"),
+        }, "demo/lawyer.svg"),
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
             new[] { new Objective("An evidence bot is assembled", d => Aboard(d.Snapshot, EvidenceBot)) },
-            "Open Robotics, select Evidence Bot and press ASSEMBLE."),
+            "Open Robotics, select Evidence Bot and press ASSEMBLE.",
+            "loadouts/frames/surveyor_frame.svg"),
 
         Directive(5, "program", "Program it",
             new[]
@@ -87,6 +93,7 @@ public static class PublisherDemo
             },
             new[] { new Objective("Archive Retrieval is open in Programs", d => d.ProgramOpen) },
             "Programs, then Archive Retrieval in the list.",
+            "demo/program_card.svg",
             opensProgram: ArchiveRetrieval.Key),
 
         Directive(6, "archive", "Recover the evidence",
@@ -97,10 +104,11 @@ public static class PublisherDemo
                 new Objective("Launched to the Native Strata Archive", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Select Launch Pad 1, press LAUNCH, and wait for the craft to come home."),
+            "Select Launch Pad 1, press LAUNCH, and wait for the craft to come home.",
+            "missions/scenes/native_archive.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
-            "In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before TAKE SAMPLE.", null,
+            "In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before TAKE SAMPLE.", Array.Empty<string>(),
             Next: d => d.LastDebrief?.Outcome.Kind == OutcomeKind.Recovered ? "evidence" : "fix"),
 
         Directive(7, "fix", "Fix the program",
@@ -111,24 +119,25 @@ public static class PublisherDemo
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1 with the Native Strata Archive selected.",
+            "demo/program_card.svg",
             next: _ => "debrief"),
 
         Plate("evidence", new[]
         {
             "[PLACEHOLDER] The evidence: one sentence from the fragment the bot brought home.",
-        }, "the evidence plate"),
+        }, "demo/evidence.svg"),
     };
 
-    private static Beat Plate(string id, string[] body, string artNote) =>
-        new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, artNote);
+    private static Beat Plate(string id, string[] body, params string[] art) =>
+        new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, art);
 
     private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint,
-        Func<DemoState, string?>? next = null) =>
-        Directive(number, id, title, new[] { body }, objectives, hint, next);
+        string art, Func<DemoState, string?>? next = null) =>
+        Directive(number, id, title, new[] { body }, objectives, hint, art, next);
 
     private static Beat Directive(int number, string id, string title, string[] body, IReadOnlyList<Objective> objectives, string hint,
-        Func<DemoState, string?>? next = null, string? opensProgram = null) =>
-        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, body, objectives, hint, null, next, opensProgram);
+        string art, Func<DemoState, string?>? next = null, string? opensProgram = null) =>
+        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, body, objectives, hint, new[] { art }, next, opensProgram);
 
     /// <summary>
     /// A director for the demo: these beats, judging trips to the Native Strata Archive by the

@@ -16,7 +16,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The art is a placeholder until Plan 6 draws it: the frame is the size the art will be, and the
-/// note in it is the beat's <see cref="Beat.ArtNote"/>, so the presenter and whoever draws it both
+/// note in it is the beat's <see cref="Beat.Art"/>, so the presenter and whoever draws it both
 /// see what belongs there. The note is a brief to an artist, which is why it reads <c>ART:</c>.
 /// </para>
 /// </summary>
@@ -83,7 +83,7 @@ public sealed partial class StoryPlate : ColorRect
     /// </summary>
     public void Bind(Beat beat)
     {
-        _art.Text = $"ART: {beat.ArtNote}";
+        _art.Text = $"ART: {string.Join(", ", beat.Art)}";
 
         foreach (var child in _lines.GetChildren())
         {
