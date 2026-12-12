@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The craft: a wedge, nose up, over its engine bar. Line art only: colour and glow are the
+       shader's. Drawn about the centre (32, 32), which is where a scene places it. -->
+  <path d="M32 6 L52 46 L32 38 L12 46 Z"/>
+  <path d="M32 16 V32" stroke-width="2"/>
+  <path d="M18 56 H46"/>
+  <path d="M24 42 V56 M40 42 V56" stroke-width="2"/>
+</svg>

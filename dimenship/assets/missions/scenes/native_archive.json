@@ -1,0 +1,14 @@
+{
+  "notes": "Placement for the Native Strata Archive's artwork (native_archive.svg). Coordinates are SVG user units in the artwork's own 1200x720 viewBox, and each must match the drawing: approach is on the corridor's centreline at the top edge, landing the pad's centre, archive the hall's doorway, record_shelf the floor just in front of the bracketed record slot, patrol_post the guard post's centre, and patrol_watch the small ring at the centre of the dashed sightline arc. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place approach and landing.",
+  "scene": "native_archive",
+  "artwork": "native_archive.svg",
+  "canvas": { "width": 1200, "height": 720 },
+  "places": {
+    "approach": { "x": 200, "y": 30 },
+    "landing": { "x": 200, "y": 520 },
+    "archive": { "x": 480, "y": 520 },
+    "record_shelf": { "x": 770, "y": 292 },
+    "patrol_post": { "x": 1020, "y": 540 },
+    "patrol_watch": { "x": 870, "y": 340 }
+  }
+}

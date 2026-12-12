@@ -16,6 +16,8 @@
     <None Include="..\..\dimenship\content\**\*.json" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />
     <!-- The shipped checkpoints, so a test can hold them to what recording gives today. -->
     <None Include="..\..\dimenship\demo\checkpoints\*.json" LinkBase="checkpoints" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The shipped mission scene sidecars, so every place a timeline walks is held to its scene. -->
+    <None Include="..\..\dimenship\assets\missions\scenes\*.json" LinkBase="scenes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />

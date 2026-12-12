@@ -1,0 +1,127 @@
+using NUnit.Framework;
+
+namespace Dimenship.Shell.Tests;
+
+public class SceneArtSerializerTests
+{
+    /// <summary>
+    /// A minimal valid sidecar. Every test but the first copies it and breaks exactly one thing,
+    /// so a failure is about the rule under test and not about the fixture.
+    /// </summary>
+    private const string Valid = """
+        {
+          "notes": "fixture",
+          "scene": "test_scene",
+          "artwork": "test_scene.svg",
+          "canvas": { "width": 1200, "height": 720 },
+          "places": {
+            "approach": { "x": 40, "y": 360 },
+            "landing": { "x": 240, "y": 380 },
+            "seam": { "x": 900, "y": 300 }
+          }
+        }
+        """;
+
+    [Test]
+    public void AGoodSidecar_LoadsEveryPlace()
+    {
+        var result = SceneArtSerializer.Load(Valid);
+
+        Assert.That(result.Warnings, Is.Empty);
+        Assert.That(result.Art, Is.Not.Null);
+        Assert.That(result.Art!.Scene, Is.EqualTo("test_scene"));
+        Assert.That(result.Art.Artwork, Is.EqualTo("test_scene.svg"));
+        Assert.That(result.Art.Canvas, Is.EqualTo((1200, 720)));
+        Assert.That(result.Art.Places, Is.EquivalentTo(new Dictionary<string, (int X, int Y)>
+        {
+            ["approach"] = (40, 360),
+            ["landing"] = (240, 380),
+            ["seam"] = (900, 300),
+        }));
+    }
+
+    [TestCase("\"scene\": \"test_scene\",", "scene")]
+    [TestCase("\"artwork\": \"test_scene.svg\",", "artwork")]
+    [TestCase("\"canvas\": { \"width\": 1200, \"height\": 720 },", "canvas")]
+    [TestCase("\"x\": 900, ", "x")]
+    public void AMissingField_IsWarned_AndThereIsNoArt(string removed, string named)
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace(removed, string.Empty));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Has.Some.Contains(named));
+    }
+
+    [Test]
+    public void AnUnknownField_IsRefused()
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace("\"x\": 40,", "\"x\": 40, \"z\": 0,"));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Has.Count.EqualTo(1));
+        Assert.That(result.Warnings[0], Does.StartWith("placement file is not valid"));
+    }
+
+    [Test]
+    public void AFractionalCoordinate_IsRefused()
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace("\"x\": 900", "\"x\": 900.5"));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Has.Count.EqualTo(1));
+        Assert.That(result.Warnings[0], Does.StartWith("placement file is not valid"));
+    }
+
+    [TestCase("\"x\": 900", "\"x\": 1201")]
+    [TestCase("\"y\": 300", "\"y\": -1")]
+    public void APlaceOutsideTheCanvas_IsWarned(string from, string to)
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace(from, to));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Has.Some.Contains("'seam'").And.Contains("outside the 1200x720 canvas"));
+    }
+
+    [Test]
+    public void APlaceIdThatCouldNotBeAContentId_IsWarned()
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace("\"seam\"", "\"Seam\""));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Is.EqualTo(new[] { "place id 'Seam' is not a valid id" }));
+    }
+
+    [TestCase("approach")]
+    [TestCase("landing")]
+    public void ASceneWithoutAnApproachOrALanding_IsWarned(string place)
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace($"\"{place}\"", "\"elsewhere\""));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Is.EqualTo(new[] { $"scene places no {place}" }));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void AnEmptyFile_IsWarned_AndThereIsNoArt(string? json)
+    {
+        var result = SceneArtSerializer.Load(json);
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Is.EqualTo(new[] { "placement file is empty" }));
+    }
+
+    [Test]
+    public void Lerp_IsTheEndsAtZeroAndAThousand_AndClampsBeyond()
+    {
+        var from = (100, 700);
+        var to = (300, 100);
+
+        Assert.That(ScenePoint.Lerp(from, to, 0), Is.EqualTo(from));
+        Assert.That(ScenePoint.Lerp(from, to, 1000), Is.EqualTo(to));
+        Assert.That(ScenePoint.Lerp(from, to, 500), Is.EqualTo((200, 400)));
+        Assert.That(ScenePoint.Lerp(from, to, -250), Is.EqualTo(from));
+        Assert.That(ScenePoint.Lerp(from, to, 1750), Is.EqualTo(to));
+    }
+}

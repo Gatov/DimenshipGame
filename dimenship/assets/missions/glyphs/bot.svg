@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The bot: a small chassis on four legs, its sensor eye forward. Line art only: colour and
+       glow are the shader's. Drawn about the centre (32, 32), which is where a scene places it. -->
+  <rect x="16" y="16" width="32" height="22" rx="4"/>
+  <circle cx="32" cy="27" r="4" stroke-width="2"/>
+  <path d="M32 16 V8" stroke-width="2"/>
+  <path d="M20 38 L12 54 M44 38 L52 54 M27 38 L24 54 M37 38 L40 54"/>
+  <path d="M8 54 H16 M48 54 H56" stroke-width="2"/>
+</svg>
