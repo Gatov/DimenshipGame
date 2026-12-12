@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The evidence: a shard broken from a record plate. Two of its edges are the plate's own,
+       bevelled; the third is the break, clean at the top and scorched below. A seal sits on the
+       break, so only part of it survives, and the engraved lines of the record stop where the
+       plate was burned. Line art only: colour and glow are the shader's. No text: what the
+       record says is the owner's sentence beside it. -->
+  <!-- The shard. -->
+  <path d="M400 160 H800 L814 206 L784 240 L806 272 L755 305 L766 336 L758 360 L770 392 L755 436 L724 454 L714 498 L668 514 L648 556 L598 566 L572 600 H400 Z"/>
+  <!-- The plate's bevel along its own two edges. -->
+  <path d="M416 584 V176 H784" stroke-width="2"/>
+  <path d="M416 584 H560" stroke-width="2"/>
+  <!-- The seal, cut by the break: its outer ring, inner ring, core and the ticks between. -->
+  <path d="M755 305 A70 70 0 1 0 755 435"/>
+  <path d="M755 322 A54 54 0 1 0 755 418" stroke-width="2"/>
+  <circle cx="730" cy="370" r="22" stroke-width="2"/>
+  <path d="M730 358 V382 M720 376 L740 364 M720 364 L740 376" stroke-width="2"/>
+  <path d="M730 316 V300 M690 330 L678 318 M676 370 H660 M690 410 L678 422 M730 424 V440" stroke-width="2"/>
+  <!-- The record: a header bar and engraved lines, broken into words, stopping at the seal and
+       at the burn. -->
+  <path d="M440 212 H620"/>
+  <path d="M440 244 H710" stroke-width="2" stroke-dasharray="44 10 26 10 62 10 18 10"/>
+  <path d="M440 272 H714" stroke-width="2" stroke-dasharray="30 10 52 10 20 10 40 10"/>
+  <path d="M440 300 H634" stroke-width="2" stroke-dasharray="60 10 22 10 34 10 48 10"/>
+  <path d="M440 328 H620" stroke-width="2" stroke-dasharray="44 10 26 10 62 10 18 10"/>
+  <path d="M440 356 H612" stroke-width="2" stroke-dasharray="30 10 52 10 20 10 40 10"/>
+  <path d="M440 384 H634" stroke-width="2" stroke-dasharray="60 10 22 10 34 10 48 10"/>
+  <path d="M440 412 H620" stroke-width="2" stroke-dasharray="44 10 26 10 62 10 18 10"/>
+  <path d="M440 440 H652" stroke-width="2" stroke-dasharray="30 10 52 10 20 10 40 10"/>
+  <path d="M440 468 H674" stroke-width="2" stroke-dasharray="44 10 26 10 62 10 18 10"/>
+  <path d="M440 496 H652" stroke-width="2" stroke-dasharray="30 10 52 10 20 10 40 10"/>
+  <path d="M440 524 H576" stroke-width="2" stroke-dasharray="60 10 22 10 34 10 48 10"/>
+  <path d="M440 552 H562" stroke-width="2" stroke-dasharray="30 10 52 10 20 10 40 10"/>
+  <!-- The scorch: the char line inside the lower break, hatched to the edge, embers and smoke
+       beyond it. -->
+  <path d="M708 446 C700 462 700 478 694 492 C682 502 664 498 652 510 C642 522 642 538 630 546 C616 554 600 550 590 556 C578 564 574 578 560 586" stroke-width="2"/>
+  <path d="M719 472 L701 470 M715 490 L697 486 M700 503 L680 498 M660 531 L642 528 M652 547 L634 544 M623 561 L616 551 M590 576 L578 568" stroke-width="2"/>
+  <circle cx="752" cy="468" r="3" stroke-width="2"/>
+  <circle cx="734" cy="510" r="4" stroke-width="2"/>
+  <circle cx="690" cy="546" r="3" stroke-width="2"/>
+  <circle cx="624" cy="590" r="3" stroke-width="2"/>
+  <path d="M762 448 C780 430 760 414 778 396 C792 382 784 366 798 352" stroke-width="2"/>
+  <path d="M730 520 C752 508 744 488 766 478 C782 470 784 456 800 448" stroke-width="2"/>
+  <!-- Two splinters fallen from the clean part of the break. -->
+  <path d="M846 236 L868 226 L862 252 Z M838 300 L858 296 L852 314 L840 312 Z" stroke-width="2"/>
+</svg>

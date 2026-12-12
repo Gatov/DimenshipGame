@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The Launch Pad from above, as a schematic: the deck, the landing ring with its lights and
+       target, four clamps on the ring, the fuel line in from its tank through a valve, and the
+       hold hatch the bots are loaded through. Line art only: colour and glow are the shader's. -->
+  <!-- The deck, and the hazard marks in its corners. -->
+  <rect x="300" y="110" width="680" height="500" rx="16"/>
+  <path d="M316 150 L340 126 M316 174 L364 126 M940 126 L964 150 M916 126 L964 174 M964 570 L940 594 M964 546 L916 594 M340 594 L316 570 M364 594 L316 546" stroke-width="2"/>
+  <!-- The landing ring: its rim, the inner rim, the lights between, the target at its centre. -->
+  <circle cx="640" cy="360" r="200"/>
+  <circle cx="640" cy="360" r="170" stroke-width="2"/>
+  <circle cx="640" cy="360" r="185" stroke-width="2" stroke-dasharray="2 22"/>
+  <circle cx="640" cy="360" r="50"/>
+  <path d="M600 360 H680 M640 320 V400" stroke-width="2"/>
+  <path d="M640 230 V250 M640 470 V490 M510 360 H530 M750 360 H770" stroke-width="2"/>
+  <!-- The four clamps, at the diagonals: a body outside the rim, its pivot, two jaws across it. -->
+  <g transform="translate(640 360) rotate(-45)">
+    <rect x="208" y="-16" width="40" height="32" rx="4"/>
+    <circle cx="228" cy="0" r="6" stroke-width="2"/>
+    <path d="M208 -10 H178 L170 -3 M208 10 H178 L170 3" stroke-width="2"/>
+  </g>
+  <g transform="translate(640 360) rotate(45)">
+    <rect x="208" y="-16" width="40" height="32" rx="4"/>
+    <circle cx="228" cy="0" r="6" stroke-width="2"/>
+    <path d="M208 -10 H178 L170 -3 M208 10 H178 L170 3" stroke-width="2"/>
+  </g>
+  <g transform="translate(640 360) rotate(135)">
+    <rect x="208" y="-16" width="40" height="32" rx="4"/>
+    <circle cx="228" cy="0" r="6" stroke-width="2"/>
+    <path d="M208 -10 H178 L170 -3 M208 10 H178 L170 3" stroke-width="2"/>
+  </g>
+  <g transform="translate(640 360) rotate(225)">
+    <rect x="208" y="-16" width="40" height="32" rx="4"/>
+    <circle cx="228" cy="0" r="6" stroke-width="2"/>
+    <path d="M208 -10 H178 L170 -3 M208 10 H178 L170 3" stroke-width="2"/>
+  </g>
+  <!-- The fuel tank off the deck, the line from it through the valve to the coupling on the rim. -->
+  <circle cx="1120" cy="300" r="60"/>
+  <circle cx="1120" cy="300" r="44" stroke-width="2"/>
+  <path d="M1096 300 H1144 M1120 276 V324" stroke-width="2"/>
+  <rect x="836" y="282" width="16" height="36" rx="3"/>
+  <path d="M852 292 H906 M852 308 H906 M934 292 H1060 M934 308 H1060"/>
+  <path d="M906 282 L934 318 V282 L906 318 Z" stroke-width="2"/>
+  <path d="M990 292 L1000 300 L990 308 M1020 292 L1030 300 L1020 308" stroke-width="2"/>
+  <!-- The hold hatch: its frame, its leaf, the handle, the hinges, and the loading track to the ring. -->
+  <rect x="330" y="410" width="100" height="130" rx="6"/>
+  <rect x="342" y="422" width="76" height="106" rx="4" stroke-width="2"/>
+  <path d="M362 475 H398"/>
+  <path d="M352 404 V416 M408 404 V416" stroke-width="2"/>
+  <path d="M430 466 H466 M430 484 H466" stroke-width="2" stroke-dasharray="6 8"/>
+</svg>

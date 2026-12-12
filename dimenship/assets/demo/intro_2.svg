@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Intro, second of four: the flight. A figure runs toward a torn seam in space. Line art
+       only: colour and glow are the shader's. Drawn only inside x 320-640, the second quarter, so
+       the four intro drawings overlay as one strip. The floor is at y 600, as in every panel. -->
+  <!-- The floor. -->
+  <path d="M344 600 H616" stroke-width="2"/>
+  <!-- The seam: two torn lips that meet at either end, widest in the middle. -->
+  <path d="M590 160 L580 212 L578 258 L564 306 L566 356 L552 400 L562 448 L558 496 L574 540 L586 580"/>
+  <path d="M590 160 L602 210 L600 256 L616 300 L612 350 L626 396 L616 446 L620 494 L604 540 L586 580"/>
+  <!-- Light spilling out of it, and what shows through: stars of somewhere else. -->
+  <path d="M548 300 L524 290 M540 400 L512 400 M546 492 L522 502 M556 230 L536 214 M562 552 L544 570" stroke-width="2"/>
+  <path d="M624 300 L634 292 M628 494 L636 502" stroke-width="2"/>
+  <path d="M584 290 H596 M590 284 V296 M582 430 H594 M588 424 V436" stroke-width="2"/>
+  <circle cx="592" cy="360" r="4" stroke-width="2"/>
+  <!-- Flakes torn off its edges. -->
+  <path d="M542 268 L532 258 L538 276 Z M534 456 L522 452 L530 466 Z" stroke-width="2"/>
+  <!-- The runner, leaning in: head, body, the forward and trailing legs, the swinging arms. -->
+  <circle cx="452" cy="410" r="17"/>
+  <path d="M444 432 L424 500" stroke-width="6"/>
+  <path d="M424 500 L462 534 L462 590 L476 592" stroke-width="6"/>
+  <path d="M424 500 L400 548 L358 560" stroke-width="6"/>
+  <path d="M440 444 L472 458 L486 428" stroke-width="6"/>
+  <path d="M440 444 L412 468 L388 448" stroke-width="6"/>
+  <!-- Speed behind. -->
+  <path d="M340 420 H372 M344 470 H388 M340 520 H370" stroke-width="2"/>
+</svg>

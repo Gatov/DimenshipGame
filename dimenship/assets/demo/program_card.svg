@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A rule card: a condition block joined by an arrow to an action block, with a second card
+       behind it. Abstract blocks and no text, because the card stands for any rule: the
+       condition is the pointed block and the action the notched one, so the two read apart by
+       shape alone. Line art only: colour and glow are the shader's. The card behind is drawn only
+       where it shows. -->
+  <!-- The front card and its header rule. -->
+  <rect x="360" y="200" width="560" height="300" rx="20"/>
+  <path d="M360 252 H920" stroke-width="2"/>
+  <!-- The card behind: its top and right edges, showing past the front card's corner. -->
+  <path d="M400 200 V180 Q400 160 420 160 H940 Q960 160 960 180 V440 Q960 460 940 460 H920"/>
+  <!-- The condition block, the arrow, the action block. -->
+  <path d="M400 376 L425 326 H575 L600 376 L575 426 H425 Z"/>
+  <path d="M612 376 H676 M660 360 L678 376 L660 392"/>
+  <path d="M706 326 H760 L770 338 H800 L810 326 H884 Q900 326 900 342 V410 Q900 426 884 426 H706 Q690 426 690 410 V342 Q690 326 706 326 Z"/>
+  <!-- What the blocks hold: a sensor and its reading; a run mark and its target. -->
+  <circle cx="452" cy="376" r="14" stroke-width="2"/>
+  <path d="M480 366 H556 M480 388 H536" stroke-width="2"/>
+  <path d="M720 360 L744 376 L720 392 Z" stroke-width="2"/>
+  <path d="M762 366 H870 M762 388 H836" stroke-width="2"/>
+  <!-- The header: the rule's number tab and its priority pips; the card behind shows its tab. -->
+  <rect x="384" y="216" width="60" height="20" rx="10" stroke-width="2"/>
+  <circle cx="860" cy="226" r="5" stroke-width="2"/>
+  <circle cx="878" cy="226" r="5" stroke-width="2"/>
+  <circle cx="896" cy="226" r="5" stroke-width="2"/>
+  <rect x="424" y="172" width="60" height="16" rx="8" stroke-width="2"/>
+  <!-- The footer: the rule's on switch. -->
+  <rect x="384" y="456" width="48" height="24" rx="12" stroke-width="2"/>
+  <circle cx="420" cy="468" r="7" stroke-width="2"/>
+  <path d="M456 468 H600" stroke-width="2" stroke-dasharray="2 12"/>
+</svg>

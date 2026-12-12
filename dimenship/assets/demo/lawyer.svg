@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The lawyer: a head-and-shoulders portrait in three-quarter view, turned to the viewer's
+       left, holding up a message tablet, inside the corner brackets of a transmission. Line art
+       only: colour and glow are the shader's. Restrained on purpose: a likeness is the owner's to
+       decide, so this is a figure, not a face. Lines stop where the tablet covers them, because
+       nothing in line art is filled to hide what is behind it. -->
+  <!-- The head: crown and back, then the face's contour from brow to jaw. -->
+  <path d="M548 168 C592 156 638 180 642 228 C646 264 634 296 612 318"/>
+  <path d="M548 168 C522 178 510 200 512 226 L500 262 L514 272 C512 282 514 292 516 300 C518 312 520 322 528 334 C544 352 574 352 596 334 L612 318"/>
+  <!-- The neck, and the shoulders down to where the portrait ends. -->
+  <path d="M548 346 L552 384 M608 320 L610 380"/>
+  <path d="M552 384 C500 392 452 410 432 450 C420 478 416 520 416 590"/>
+  <path d="M610 380 C640 384 676 392 700 400"/>
+  <!-- The tablet, raised beside the shoulder, the hand that holds it, the forearm across the
+       body, and the far side of the body below the tablet. -->
+  <rect x="700" y="356" width="200" height="144" rx="14"/>
+  <path d="M712 500 C706 484 714 468 728 470 C738 472 740 486 736 500"/>
+  <path d="M710 500 L644 590 M766 500 L706 590 M786 500 C794 530 798 560 798 590"/>
+  <!-- The hair: its line across the brow, the sideburn, and two strands of the sweep. -->
+  <path d="M540 172 C560 196 590 202 614 196 C608 220 604 240 600 258" stroke-width="2"/>
+  <path d="M566 176 C590 172 616 184 626 206 M584 166 C608 166 628 180 636 202" stroke-width="2"/>
+  <!-- The ear, the brow, the eye, the nostril, the mouth, the line of the cheek. -->
+  <path d="M598 262 C612 258 616 292 600 298 M602 272 C606 276 606 284 602 288" stroke-width="2"/>
+  <path d="M522 226 C532 218 546 220 554 226" stroke-width="2"/>
+  <path d="M528 242 C534 236 544 236 550 242 C544 246 534 246 528 242 Z" stroke-width="2"/>
+  <path d="M512 268 C516 266 520 266 522 268" stroke-width="2"/>
+  <path d="M518 304 L534 302" stroke-width="2"/>
+  <path d="M560 300 C566 312 566 324 558 334" stroke-width="2"/>
+  <!-- The shirt collar, the tie, the lapels, a button. -->
+  <path d="M556 386 L580 424 L606 382" stroke-width="2"/>
+  <path d="M572 424 H588 L584 438 H576 Z" stroke-width="2"/>
+  <path d="M576 438 L570 520 L580 532 L590 520 L584 438" stroke-width="2"/>
+  <path d="M552 386 L534 442 L578 548 M610 382 L626 440 L590 548" stroke-width="2"/>
+  <path d="M534 442 L548 450 M626 440 L614 450" stroke-width="2"/>
+  <circle cx="584" cy="566" r="5" stroke-width="2"/>
+  <!-- The tablet's screen: a bezel, a header, the lines of a message, a seal. -->
+  <rect x="716" y="372" width="168" height="112" rx="6" stroke-width="2"/>
+  <path d="M732 392 H776 M856 392 H868" stroke-width="2"/>
+  <path d="M732 416 H860 M732 436 H846 M732 456 H812" stroke-width="2"/>
+  <circle cx="852" cy="460" r="10" stroke-width="2"/>
+  <!-- The cuff of the sleeve. -->
+  <path d="M660 568 H722" stroke-width="2"/>
+  <!-- The transmission: corner brackets around the portrait and a scan rule beneath it. -->
+  <path d="M368 180 V140 H408 M872 140 H912 V180 M912 580 V620 H872 M408 620 H368 V580" stroke-width="2"/>
+  <path d="M408 640 H872" stroke-width="2" stroke-dasharray="2 14"/>
+</svg>

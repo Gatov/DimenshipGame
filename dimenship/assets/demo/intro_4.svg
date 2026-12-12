@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Intro, fourth of four: "but my machines can". The craft descends on its thrust, lowering a
+       small bot on a line beneath it. The craft and the bot are the mission glyphs (craft.svg and
+       bot.svg) drawn larger, so the player meets them here first. Line art only: colour and glow
+       are the shader's. Drawn only inside x 960-1280, the last quarter, so the four intro drawings
+       overlay as one strip. The ground is at y 600, as in every panel. -->
+  <!-- The craft: the wedge, its spine, the engine bar on its struts. -->
+  <path d="M1120 146 L1200 306 L1120 274 L1040 306 Z"/>
+  <path d="M1120 186 V250" stroke-width="2"/>
+  <path d="M1064 346 H1176"/>
+  <path d="M1088 290 V346 M1152 290 V346" stroke-width="2"/>
+  <!-- Its thrust, and the marks of its descent. -->
+  <path d="M1080 358 L1064 424 M1160 358 L1176 424" stroke-width="2" stroke-dasharray="12 8"/>
+  <path d="M1036 92 V128 M1204 84 V120 M1076 60 V88 M1166 56 V84" stroke-width="2"/>
+  <!-- The line, and the bot on it: chassis, eye, legs and feet. -->
+  <path d="M1120 346 V420" stroke-width="2"/>
+  <rect x="1080" y="440" width="80" height="55" rx="10"/>
+  <circle cx="1120" cy="467" r="10" stroke-width="2"/>
+  <path d="M1120 440 V420" stroke-width="2"/>
+  <path d="M1090 495 L1070 535 M1150 495 L1170 535 M1107 495 L1100 535 M1133 495 L1140 535"/>
+  <path d="M1060 535 H1080 M1160 535 H1180" stroke-width="2"/>
+  <!-- The ground it is lowered to, and the mark it is lowered on. -->
+  <path d="M984 600 H1256" stroke-width="2"/>
+  <path d="M1072 588 V600 H1084 M1156 600 H1168 V588" stroke-width="2"/>
+</svg>
