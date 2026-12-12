@@ -67,20 +67,21 @@ flicker) and how far through it in permille, plus `Slab`'s four corners for the 
 them, each tracing a drawing and flickering its sentence. All four are functions of elapsed time,
 so finishing a reveal at once is passing a large one, and a pause or a skipped frame cannot leave
 it in a state the numbers do not describe; the paces live beside their tests so that tuning on
-the meeting laptop is a one-line edit. **The elapsed time is a sum of `FrameClock.StepMs`, a frame's delta
-in whole milliseconds capped at 100, and the overlay's reveal, `MissionAnimation`'s scene trace and
-`LaserArt`'s crossfade all use it and nothing else; `Time.GetTicksMsec` appears nowhere in
-`scripts/ui`.** They once kept three clocks, one capped, one not and one reading the wall, so a hitch
-could spend the uncapped trace unseen, and a `--fixed-fps` or `--write-movie` run, which renders slower
-than real time on a fixed step, saw a fade finish in a frame or two of the video because the wall had
-moved on while the frames had not. A recording therefore draws what a live run draws. The fifth is `SvgSource.IsWellFormed`, and it carries a rule
+the meeting laptop is a one-line edit. The fifth is `SvgSource.IsWellFormed`, and it carries a rule
 that fails by crashing the process: **Godot 4.7.1's `Image.LoadSvgFromString` crashes the whole
 process on malformed XML (an unterminated comment, a truncated file) instead of returning an
 error, so nothing calls `LoadSvgFromString` except `SvgRaster.Rasterise`**, which asks
 `SvgSource.IsWellFormed` first and caches a refusal as a failed rasterise. The drawing's own
 fallback then runs and the build does not go down; a second call site would be one more way to
 lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
-outside the traceable subset is well-formed and still shows.
+outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
+handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
+overlay's reveal, `MissionAnimation`'s scene trace and `LaserArt`'s crossfade all use it and nothing
+else; `Time.GetTicksMsec` appears nowhere in `scripts/ui`.** They once kept three clocks, one
+capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
+`--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
+fade finish in a frame or two of the video because the wall had moved on while the frames had not.
+A recording therefore draws what a live run draws.
 
 ### `src/Dimenship.ShellModel` — the shell's interaction models
 
@@ -714,19 +715,23 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover;
-  **`DropBefore` is the one move made through handlers and not input**, calling the palette entry's
-  `_GetDragData` and the block's `_CanDropData` and `_DropData`, because a pushed mouse drag is not a
-  reliable Godot drag gesture and a move that sometimes failed would make a report that cannot be
-  believed either way. It costs one harmless engine `gui_is_dragging` error line per run. Two
+  **two moves are made through handlers and not input, each for its own reason**. `DropBefore` calls
+  the palette entry's `_GetDragData` and the block's `_CanDropData` and `_DropData`, because a pushed
+  mouse drag is not a reliable Godot drag gesture and a move that sometimes failed would make a
+  report that cannot be believed either way; it costs one harmless engine `gui_is_dragging` error
+  line per run. `PickSite` calls the site list's `Select` and emits its `ItemSelected`, because an
+  `OptionButton`'s popup is a window of its own, which a pushed click would first have to find open.
+  A move answers its own reason when it fails (`LAUNCH refused six times`), never a caller's guess. Two
   workarounds remain, and each prints a `rehearsal:` line when it acts, so a regression shows on the
   console and is not absorbed: it presses Space when the clock reads PAUSED, and retries LAUNCH after F8
-  when the inspector says REFUSED. It reads a demo overlay that has freed itself as the demo finishing,
-  and honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
+  when the inspector says REFUSED. It reads a demo overlay that has freed itself as the demo finishing
+  only when the last beat was on screen, and one gone earlier stops the run (`the demo overlay closed
+  in rift`), and it honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
   because the settings applier overwrites the window size at startup. `tools/rehearse.sh OUT_DIR
   [--movie]` runs the exported build at 1920x1080 and prints the report's path, and `--movie` records
   the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
   record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo rehearses
-  clean in 4:28, and it lists what is open for the owner, among it that a plan finishing during a demo
+  clean in 4:28 at 1920x1080 and at 1280x720, and it lists what is open for the owner, among it that a plan finishing during a demo
   trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
   page is `docs/publisher-demo-rehearsal-sheet.md`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,

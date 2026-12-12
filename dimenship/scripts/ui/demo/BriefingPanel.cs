@@ -15,8 +15,9 @@ namespace Dimenship.Ui;
 /// It is revealed in the design's order (D3, <see cref="GlassMotion"/>): the glass rises tilted
 /// back and swings upright, and only once it has settled does the line art draw itself like a
 /// laser trace, then the rows flicker on top to bottom. <see cref="Reveal"/> draws one moment of
-/// that and nothing else; when is the overlay's, which hands it frame time (<see cref="FrameClock"/>), so a click or key can
-/// finish it at once. While the glass rises the panel is transparent and the overlay's
+/// that and nothing else; when is the overlay's, which hands it frame time
+/// (<see cref="FrameClock"/>), so a click or key can finish it at once. While the glass rises the
+/// panel is transparent and the overlay's
 /// <see cref="GlassSlab"/> is what is seen: the content appears only once the glass settles, so
 /// only glass moves, and a drawn slab stands in for it because a panel rendered into a viewport
 /// to be tilted would starve the frost of the screen it samples.

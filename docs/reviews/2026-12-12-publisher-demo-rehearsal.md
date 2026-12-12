@@ -237,6 +237,38 @@ that is the craft's 42 s trip, which the presenter talks over. The total went fr
 Beat 5 ran 0:10, the same as the fixed-step run did before. The only console errors are the
 known ones: the engine's `gui_is_dragging` condition, and the leak lines at exit.
 
+The final review's fixes (findings rounded up when over a limit, times counted from the intro, an
+overlay gone mid-demo stopping the run, a move's own reason, a move's waits on the game counted)
+were re-run live at 1080p as `build/rehearsal/final-1080`. It exits 0 and its report is the one
+above, line for line: a clean run has no finding for the new rounding or origin to change.
+
+### At 1280x720
+
+`build/rehearsal/final-720/report.md`, live, at the same HEAD:
+
+```markdown
+Result: CLEAN
+
+Window: 1280x720 · Presenter pace: briefing 6.0 s, plate 5.0 s, debrief 10.0 s
+
+| # | Beat | Target | Run | Waiting |
+| --- | --- | --- | --- | --- |
+| 0 | Intro | 0:45 | 0:13 | 0:08 |
+| 1 | Build the first Launch Pad | 1:15 | 0:12 | 0:01 |
+| 2 | Assemble the extraction bot | 1:00 | 0:10 | 0:00 |
+| 3 | Extraction mission | 1:15 | 0:55 | 0:42 |
+| 4 | The lawyer | 0:30 | 0:05 | 0:00 |
+| 5 | Assemble the evidence bot | 1:00 | 0:10 | 0:00 |
+| 6 | Program it | 1:00 | 0:06 | 0:00 |
+| 7 | Fail, debrief, fix, succeed | 3:00 | 2:32 | 1:43 |
+| | Total | 9:45 | 4:28 | |
+```
+
+It exits 0, the window it reports is the one it was given, and every row matches 1080p. Only the
+briefing reveals differ, by a tenth at most (briefings 3 and 6 took 0.8 s). The console shows the
+same known errors and no `rehearsal:` line, so every control the autopilot pressed was on screen
+and reachable at the smaller size.
+
 ## Open for the owner
 
 - **A plan finishing during a demo trip still pauses the clock under the animation.** The pause on
@@ -254,6 +286,25 @@ known ones: the engine's `gui_is_dragging` condition, and the leak lines at exit
 - **Over-production by the planner is unchanged.** On a free campaign, LOAD pressed while a bot is
   still on its way to the hold orders a second bot, by the planner's hold-only supply rule. The
   demo no longer offers that moment. A player can still reach it.
+- **A held or cancelled ASSEMBLE plan stalls its bot beat.** The beat's objective is a bot aboard
+  with no order for it under way. A held plan is still Active, so `RecipeOrder.UnderWay` stays true
+  and the beat waits for as long as the hold lasts. A cancel truncates the plan, which can leave no
+  whole bot aboard, so the objective cannot hold either. RELEASE recovers the first, and ASSEMBLE
+  again the second. Neither is on the presenter's path, and F5 also recovers both.
+- **A bounded task queued by hand that can never finish makes every F8 run the full hour cap.**
+  F8 waits on unfinished work queued by hand that has an end, which is what makes it run UNLOAD TO
+  HOLD through. A task like that which can never finish, because it is held or because it is an
+  unload frozen at a full hold, is a wait that never ends. While nothing else is under way, each F8
+  press then advances the whole of `FastForward.Cap`, an hour of ticks, unless the director ticks
+  an objective first. The presenter's path queues
+  no such task. Cancelling it, or emptying the hold, ends it.
+- **The demo rehearses in 4:28 against about 9:45 at the Calm pace.** The rest is the presenter's
+  talking time, and the After table gives it beat by beat (target less run): Intro 0:32, Build the
+  first Launch Pad 1:03, Assemble the extraction bot 0:50, Extraction mission 0:20, The lawyer
+  0:25, Assemble the evidence bot 0:50, Program it 0:54, Fail, debrief, fix, succeed 0:28. That is
+  about 5:17 in all; the beats sum to a few seconds more, because each row is floored on its own.
+  The tightest are the extraction mission and the archive stretch, where most of the run is a trip
+  the presenter talks over already.
 
 ## For CLAUDE.md
 

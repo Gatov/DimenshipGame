@@ -59,8 +59,8 @@ public sealed partial class MissionAnimation : PanelContainer
     private const int MeterHeight = 6;
 
     /// <summary>
-    /// How long the scene takes to trace on, in frame milliseconds (<see cref="FrameClock"/>): quick enough that the trip
-    /// does not wait on its own opening, slow enough to be seen drawn.
+    /// How long the scene takes to trace on, in frame milliseconds (<see cref="FrameClock"/>): quick
+    /// enough that the trip does not wait on its own opening, slow enough to be seen drawn.
     /// </summary>
     public const int SceneTraceMs = 600;
 
