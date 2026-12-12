@@ -347,6 +347,15 @@ site can forget the archetype fallback.
   directory and content outside it is content the export never sees).
 - `manifest.json` lists every catalog file and every scenario. **A catalog file listed must exist**,
   and the required set is fixed in `JsonContentSource` rather than inferred from the manifest.
+  Scenarios are listed in the order the start screen offers them: `introduction`, then
+  `default_vessel` (labelled *Free play*). Scenario ids are unique across files, because a save
+  names its scenario by id.
+- **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
+  drift. Beside it only `id`, `label`, `notes` and `intro` are allowed, one level only. The linker
+  resolves it into an ordinary `Scenario`, so nothing downstream knows. The Introduction is
+  `basedOn: default_vessel` plus an `intro`: optional, plain, length-checked text the kernel never
+  reads, carried for the shell's campaign intro. `TheIntroductionsCopy_DescribesTheVesselItIsBasedOn`
+  holds the intro's description of the opening build, so changing that build means rewriting it.
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
@@ -428,6 +437,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
   exception, and a bad file quarantined to `.bad` rather than deleted. Every DTO field there is
   nullable, unlike the layout's — a missing volume must be reported, not deserialize to silence.
+  `GraphicsSettings.ReduceMotion` turns decorative motion off (the projection panel fades in);
+  the belt pips' glide is information and ignores it.
   `Settings` is the only way to change one, and `SettingsApplier` the only place one reaches
   `DisplayServer`, `AudioServer` or the root viewport. See
   `docs/superpowers/specs/2026-08-20-settings-design.md`.

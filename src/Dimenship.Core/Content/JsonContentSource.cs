@@ -127,15 +127,7 @@ public sealed class JsonContentSource : IContentSource
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
             programs!, strata!, catalogFiles, errors);
 
-        var scenarios = new List<Scenario>();
-        foreach (var (path, file) in scenarioSources)
-        {
-            var scenario = LinkScenario(catalog, file, path, errors);
-            if (scenario is not null)
-            {
-                scenarios.Add(scenario);
-            }
-        }
+        var scenarios = LinkScenarios(catalog, scenarioSources, errors);
 
         return errors.Count > 0
             ? ContentLoadResult.Failed(errors)
@@ -696,10 +688,231 @@ public sealed class JsonContentSource : IContentSource
         return (work, null, work is not null);
     }
 
+    /// <summary>
+    /// Links every scenario and returns them in manifest order, which is the order the start screen
+    /// offers them in. A scenario with a vessel of its own links first, so that one based on it can
+    /// take that vessel whole; the result keeps declaration order regardless.
+    /// <para>
+    /// Ids are checked across files here, because a save names its scenario by id alone: two
+    /// scenarios sharing one would load a game of one as the other, with nothing reported.
+    /// </para>
+    /// </summary>
+    private static List<Scenario> LinkScenarios(
+        ContentCatalog catalog, List<(string Path, ScenarioFile File)> sources, List<ContentError> errors)
+    {
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (path, file) in sources)
+        {
+            if (file.Id is { } id && !owners.TryAdd(id, path))
+            {
+                errors.Add(new ContentError(
+                    path,
+                    "id",
+                    $"'{id}' is also the id of {owners[id]}; a save names its scenario by id, so one would load as the other."));
+            }
+        }
+
+        var linked = new Scenario?[sources.Count];
+        var vessels = new Dictionary<string, Scenario>(StringComparer.Ordinal);
+        var ownVessel = new HashSet<string>(StringComparer.Ordinal);
+        var based = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var (path, file) = sources[i];
+            if (file.BasedOn is not null)
+            {
+                if (file.Id is { } basedId)
+                {
+                    based.Add(basedId);
+                }
+
+                continue;
+            }
+
+            if (file.Id is { } id)
+            {
+                ownVessel.Add(id);
+            }
+
+            linked[i] = LinkScenario(catalog, file, path, errors);
+            if (linked[i] is { } scenario)
+            {
+                vessels.TryAdd(scenario.Id, scenario);
+            }
+        }
+
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var (path, file) = sources[i];
+            if (file.BasedOn is not null)
+            {
+                linked[i] = LinkBasedScenario(file, path, vessels, ownVessel, based, errors);
+            }
+        }
+
+        return linked.OfType<Scenario>().ToList();
+    }
+
+    /// <summary>
+    /// A scenario that names another's vessel instead of authoring one: the Introduction is the
+    /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
+    /// label and intro, so nothing downstream (the seeder, the engine, a save, the replay harness)
+    /// knows it was based on anything.
+    /// <para>
+    /// Copying the vessel instead was rejected: two copies of one vessel drift, a layout edit
+    /// reaching one and not the other, and the symptom would be an introduction teaching a vessel
+    /// the player then does not get. One level only, so there are no chains to walk and no cycle
+    /// to detect; a scenario that needs a different vessel authors one.
+    /// </para>
+    /// </summary>
+    private static Scenario? LinkBasedScenario(
+        ScenarioFile file,
+        string path,
+        IReadOnlyDictionary<string, Scenario> vessels,
+        IReadOnlySet<string> ownVessel,
+        IReadOnlySet<string> based,
+        List<ContentError> errors)
+    {
+        var before = errors.Count;
+        var id = Id(file.Id, path, "id", new HashSet<string>(), errors);
+        var label = Required(file.Label, path, "label", errors);
+        var intro = LinkIntro(file.Intro, path, errors);
+        var baseId = file.BasedOn!;
+
+        foreach (var (field, given) in VesselFields(file))
+        {
+            if (given)
+            {
+                errors.Add(new ContentError(
+                    path, field, $"cannot be given beside basedOn: this scenario's vessel is '{baseId}''s."));
+            }
+        }
+
+        vessels.TryGetValue(baseId, out var vessel);
+        if (vessel is null && based.Contains(baseId))
+        {
+            errors.Add(new ContentError(
+                path,
+                "basedOn",
+                $"'{baseId}' is itself based on another scenario; a scenario may be based only on one with a vessel of its own."));
+        }
+        else if (vessel is null && !ownVessel.Contains(baseId))
+        {
+            errors.Add(new ContentError(path, "basedOn", $"no scenario '{baseId}' is listed in the manifest."));
+        }
+
+        // A base that is listed but failed to link adds nothing here: its own errors say why, and a
+        // second message per scenario based on it would bury them.
+        if (errors.Count > before || id is null || label is null || vessel is null)
+        {
+            return null;
+        }
+
+        return vessel with { Id = id, Label = label, Intro = intro };
+    }
+
+    /// <summary>Every scenario field that authors a vessel, and whether this file gives it.</summary>
+    private static IEnumerable<(string Field, bool Given)> VesselFields(ScenarioFile file) => new[]
+    {
+        ("energyCapacity", file.EnergyCapacity is not null),
+        ("hold", file.Hold is not null),
+        ("storages", file.Storages is not null),
+        ("facilities", file.Facilities is not null),
+        ("routes", file.Routes is not null),
+        ("power", file.Power is not null),
+        ("sinks", file.Sinks is not null),
+        ("unlockedSchematics", file.UnlockedSchematics is not null),
+        ("initialTasks", file.InitialTasks is not null),
+        ("initialTransfers", file.InitialTransfers is not null),
+    };
+
+    /// <summary>
+    /// A scenario's opening text, or null when it has none. The lengths are the panel's: copy that
+    /// does not fit fails here with the field named, rather than being clipped on screen.
+    /// </summary>
+    private static ScenarioIntro? LinkIntro(ScenarioIntroDto? dto, string path, List<ContentError> errors)
+    {
+        if (dto is null)
+        {
+            return null;
+        }
+
+        var before = errors.Count;
+        var kicker = IntroText(dto.Kicker, path, "intro.kicker", ScenarioIntro.MaxKickerLength, errors);
+        var title = IntroText(dto.Title, path, "intro.title", ScenarioIntro.MaxTitleLength, errors);
+        var body = new List<string>();
+        if (dto.Body is null || dto.Body.Count == 0)
+        {
+            errors.Add(new ContentError(
+                path, "intro.body", $"needs one to {ScenarioIntro.MaxParagraphs} paragraphs."));
+        }
+        else if (dto.Body.Count > ScenarioIntro.MaxParagraphs)
+        {
+            errors.Add(new ContentError(
+                path,
+                "intro.body",
+                $"has {dto.Body.Count} paragraphs; at most {ScenarioIntro.MaxParagraphs} fit the panel."));
+        }
+        else
+        {
+            for (var i = 0; i < dto.Body.Count; i++)
+            {
+                if (IntroText(dto.Body[i], path, $"intro.body[{i}]", ScenarioIntro.MaxParagraphLength, errors) is { } paragraph)
+                {
+                    body.Add(paragraph);
+                }
+            }
+        }
+
+        return errors.Count > before ? null : new ScenarioIntro(kicker!, title!, body);
+    }
+
+    /// <summary>
+    /// One line or paragraph of intro text: present, not blank, within its length, and plain. A
+    /// line break is refused because a paragraph is one entry, and brackets and angle brackets
+    /// because they read as markup to whoever edits the file next, and would be shown literally.
+    /// </summary>
+    private static string? IntroText(string? value, string path, string at, int max, List<ContentError> errors)
+    {
+        var text = Required(value, path, at, errors);
+        if (text is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            errors.Add(new ContentError(path, at, "is blank."));
+            return null;
+        }
+
+        var valid = true;
+        if (text.Length > max)
+        {
+            errors.Add(new ContentError(path, at, $"is {text.Length} characters; at most {max} fit the panel."));
+            valid = false;
+        }
+
+        foreach (var c in text)
+        {
+            if (char.IsControl(c) || c is '[' or ']' or '<' or '>')
+            {
+                var named = c == '\n' ? "a line break" : char.IsControl(c) ? $"U+{(int)c:X4}" : $"'{c}'";
+                errors.Add(new ContentError(
+                    path, at, $"contains {named}; intro text is plain, one paragraph per entry, with no markup."));
+                valid = false;
+                break;
+            }
+        }
+
+        return valid ? text : null;
+    }
+
     private static Scenario? LinkScenario(
         ContentCatalog catalog, ScenarioFile file, string path, List<ContentError> errors)
     {
         var before = errors.Count;
+        var intro = LinkIntro(file.Intro, path, errors);
 
         var id = Id(file.Id, path, "id", new HashSet<string>(), errors);
         var label = Required(file.Label, path, "label", errors);
@@ -1273,7 +1486,10 @@ public sealed class JsonContentSource : IContentSource
 
         return new Scenario(
             id, label, capacity.Value, new StorageId(hold), storages, facilities, routes, power,
-            sinks, unlocked, tasks, transfers);
+            sinks, unlocked, tasks, transfers)
+        {
+            Intro = intro,
+        };
     }
 
     private static void Occupy(

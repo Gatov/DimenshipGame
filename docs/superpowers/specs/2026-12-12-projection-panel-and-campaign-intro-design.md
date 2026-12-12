@@ -1,9 +1,12 @@
 # Projection Panel and Campaign Intro — Design
 
 Date: 2026-12-12
-Status: Draft. Nothing here is built. The project owner's decisions were taken on 2026-12-12 and
-are recorded under *Owner decisions*; the Introduction scenario (Decisions 16 and 17) follows from
-the second of them.
+Status: Steps 1, 2 and 4 of the build order built (2026-12-12): `ProjectionGeometry`,
+`ProjectionTimeline`, the reduce-motion setting, and the Introduction scenario with `intro` and
+`basedOn` in the loader. All four suites pass and the Godot assembly compiles, but the Graphics
+tab's new row has not been seen running. Steps 3, 5, 6 and 7 are not built. The project owner's
+decisions were taken on 2026-12-12 and are recorded under *Owner decisions*; the Introduction
+scenario (Decisions 16 and 17) follows from the second of them.
 
 ## Goal
 
@@ -178,8 +181,9 @@ SCADA shell a fault look must mean a fault.
 
 The timeline is a pure function in `Dimenship.Shell`, `ProjectionTimeline`, from milliseconds
 since opening to the state of each part (lift and rise progress, emitter, sweep height, text
-alpha, input enabled). It is tested like the geometry: every part is monotone, skipping reaches
-exactly the final state, and the final state is the same whichever variant was played.
+alpha, input enabled). It is tested like the geometry: every part but the emitter's flash is
+monotone, skipping reaches exactly the final state, and the final state is the same whichever
+variant was played.
 
 | Variant | When | Lift | Rise | Emitter | Sweep | Text | Ready |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
@@ -187,6 +191,7 @@ exactly the final state, and the final state is the same whichever variant was p
 | **Short** | re-opening a panel already seen this session | — | — | 0–60 | 0–200 | 140–260 | 260 ms |
 | **Reduced** | the *reduce motion* setting (Decision 9) | — | — | — | — | 0–120 | 120 ms |
 | **Fold** | dismissal | rise reversed 0–200, lift reversed 200–320 | | | | content off at 0 | 320 ms |
+| **Reduced fold** | dismissal under reduce motion | — | — | — | — | content off at 0, plate fades | 120 ms |
 
 - Under one second for the full variant. It plays once per campaign for the intro, so the length
   is paid once. Anything shown more often uses the short variant.
