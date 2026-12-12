@@ -3,8 +3,10 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.Ui;
 
@@ -96,6 +98,26 @@ public static class Labels
         MissionPhase.Lost => "LOST",
         _ => $"UNWORDED PHASE ({phase.ToString().ToUpperInvariant()})",
     };
+
+    /// <summary>
+    /// A mission's phase word, followed while its bot works a sortie site by the sortie it is on
+    /// (<c>WORKING · SORTIE 2/4</c>). The sortie is read off the same working permille the mission
+    /// panel's animation reads (<see cref="TripClock"/>, then <see cref="MissionSorties"/>), so a
+    /// pad's card and the panel never name two different sorties for one craft.
+    /// </summary>
+    public static string Phase(MissionState mission, long tick)
+    {
+        var word = Phase(mission.Phase);
+        if (mission.Phase != MissionPhase.Working
+            || ShellContent.Catalog.Stratum(mission.Site) is not { } site
+            || TripClock.Of(mission, site, tick, 0) is not { } moment
+            || MissionSorties.Of(mission.Work, mission.Phase, moment.PhasePermille) is not { } sorties)
+        {
+            return word;
+        }
+
+        return $"{word} · SORTIE {sorties.Current}/{sorties.Count}";
+    }
 
     /// <summary>
     /// A site's label, upper-cased, falling back to its id: the policy <see cref="Item"/> applies
