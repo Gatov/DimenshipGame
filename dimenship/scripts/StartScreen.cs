@@ -22,6 +22,8 @@ public partial class StartScreen : Control
     /// quits, so the owner can ask the build on the laptop whether they load before the meeting and
     /// not during it. It is a switch on this scene because this is the first one the process shows;
     /// nothing in the shell has to know it exists.
+    /// Run it through <c>Dimenship.console.exe</c>: the GUI exe returns at once in PowerShell or cmd
+    /// with no output and no exit code.
     /// </summary>
     private const string VerifyCheckpointsArgument = "--verify-checkpoints";
 

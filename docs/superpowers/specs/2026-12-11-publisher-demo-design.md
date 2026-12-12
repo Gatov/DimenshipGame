@@ -82,7 +82,7 @@ itself from game state, and HINT / ACKNOWLEDGE.
 
 ### 4. The presenter drives
 
-**Built in Plan 4** (`docs/superpowers/plans/2026-12-12-publisher-demo-4-presenter-kit.md`): F5 reset, F6 previous, F7 next and F8 fast-forward, each landing on a recorded checkpoint.
+**Built in Plan 4** (`docs/superpowers/plans/2026-12-12-publisher-demo-4-presenter-kit.md`): F5 reset, F6 previous and F7 next each land on a recorded checkpoint, chosen by the beat on screen (and whether the sample has been recovered) rather than by visit alone; F8 fast-forwards and lands on none.
 
 The owner plays it in the meeting. The demo therefore gets a hidden **presenter kit**:
 
@@ -301,7 +301,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
     the glow and the perspective rise are tuned on that GPU at that screen's resolution rather
     than discovered at the rehearsal.
   - The recorded fallback video is captured from that build on that laptop.
-  - **The export preset exists** (Plan 4): `dimenship/export_presets.cfg` and `tools/export-demo.sh` make `build/windows/Dimenship.exe`, and `Dimenship.exe --headless -- --verify-checkpoints` says whether the checkpoints inside it load. The run on the laptop, and the tuning on that GPU, are the owner's.
+  - **The export preset exists** (Plan 4): `dimenship/export_presets.cfg` and `tools/export-demo.sh` make `build/windows/Dimenship.exe`, and `Dimenship.console.exe --headless -- --verify-checkpoints` says whether the checkpoints inside it load (the console exe, which the preset ships beside the game: the GUI exe returns at once in PowerShell or cmd with no output and no exit code). The run on the laptop, and the tuning on that GPU, are the owner's.
 
 ### 13. The mission lifecycle (the owner's answers, 2026-12-11)
 

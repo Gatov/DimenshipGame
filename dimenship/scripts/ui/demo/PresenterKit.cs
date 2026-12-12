@@ -16,8 +16,11 @@ namespace Dimenship.Ui;
 /// The kit reads the checkpoint directory once, at construction, through <see cref="DirAccess"/>
 /// and <see cref="FileAccess"/>: an export packs <c>res://</c> into an archive that
 /// <c>System.IO</c> cannot see, which is the reason the content loader goes the same way.
-/// Checkpoints are indexed by the visit number in their stem, never by beat id, because the debrief
-/// beat is visited twice (once before the fix, once after) and two files carry its id.
+/// Checkpoints are indexed by the visit number in their stem, because the debrief beat is visited
+/// twice (once before the fix, once after) and two files carry its id. A jump is chosen by
+/// <see cref="CheckpointChoice"/> from the beat on screen and whether the sample has been
+/// recovered, and not from the director's visit count: that count equals a stem's number only on
+/// the scripted path, and a second failure or an early fix moves it off.
 /// </para>
 /// <para>
 /// A jump reads both files and checks them before it changes anything, and collects every error it
@@ -41,6 +44,7 @@ public sealed class PresenterKit
     private readonly Func<bool> _holdsInput;
     private readonly Action<WorldState, MissionProgram, DirectorMemory> _restart;
     private readonly SortedDictionary<int, string> _stems = new();
+    private readonly List<CheckpointEntry> _entries = new();
 
     /// <param name="driver">The driver whose world is replaced and whose time is advanced.</param>
     /// <param name="director">
@@ -72,13 +76,13 @@ public sealed class PresenterKit
         switch (command)
         {
             case PresenterCommand.Reset:
-                Jump(_director().Visit);
+                Jump(0);
                 break;
             case PresenterCommand.Previous:
-                Jump(_director().Visit - 1);
+                Jump(-1);
                 break;
             case PresenterCommand.Next:
-                Jump(_director().Visit + 1);
+                Jump(+1);
                 break;
             case PresenterCommand.FastForward:
                 FastForwardWait();
@@ -144,6 +148,17 @@ public sealed class PresenterKit
         foreach (var (visit, stem) in ReadStems(warnings))
         {
             _stems.Add(visit, stem);
+            var errors = new List<string>();
+            var demo = ReadFile(Directory + DemoCheckpoints.DemoFile(stem), errors);
+            var read = demo is null ? null : DemoCheckpointFile.Read(demo);
+            if (read?.Checkpoint is { } checkpoint)
+            {
+                _entries.Add(new CheckpointEntry(visit, checkpoint.BeatId, CheckpointChoice.Recovered(checkpoint.Director)));
+            }
+            else
+            {
+                warnings.Add($"{stem} cannot be read as a checkpoint ({string.Join("; ", errors.Concat(read?.Errors ?? Array.Empty<string>()))}) and is not offered to a jump.");
+            }
         }
 
         foreach (var warning in warnings)
@@ -151,7 +166,7 @@ public sealed class PresenterKit
             GD.PushWarning($"Presenter kit: {warning}");
         }
 
-        if (_stems.Count == 0)
+        if (_entries.Count == 0)
         {
             GD.PushWarning($"Presenter kit: no checkpoints under {Directory}; the jump keys will do nothing.");
         }
@@ -160,8 +175,11 @@ public sealed class PresenterKit
     /// <summary>
     /// Reads and checks every shipped checkpoint the way a jump does, without moving anywhere, and
     /// answers one line per checkpoint: <c>"00-intro ok"</c>, or the stem followed by that
-    /// checkpoint's errors. The jump path calls the same <see cref="Load"/>, so the verify switch and
-    /// F7 cannot disagree: a build that says every line is ok is one whose keys will not refuse.
+    /// checkpoint's errors. The jump path calls the same <see cref="Load"/>, so the two read and check
+    /// by one rule. They are not the same test: a jump also restores the director, which can refuse
+    /// a memory this does not look at, and builds an engine over the world, which this does not
+    /// either. An ok line says the files read and agree with the content and the beat list, not that
+    /// a jump to them has been tried.
     /// An empty directory answers one line saying so, never an empty list, because a build that
     /// lost its checkpoints would otherwise read as nothing wrong.
     /// </summary>
@@ -191,11 +209,22 @@ public sealed class PresenterKit
         return lines;
     }
 
-    private void Jump(int visit)
+    /// <summary>
+    /// Resolves the checkpoint for the beat on screen, steps from it by <paramref name="delta"/> (0
+    /// is a reset), and puts it in play. The recovered flag is the live director's, read as the
+    /// files' is: a trip judged Recovered.
+    /// </summary>
+    private void Jump(int delta)
     {
-        if (!_stems.TryGetValue(visit, out var stem))
+        var director = _director();
+        var recovered = director.LastDebrief?.Outcome.Kind == OutcomeKind.Recovered;
+        var here = CheckpointChoice.For(_entries, director.Current.Id, recovered, director.Visit);
+        var target = here is null || delta == 0 ? here : CheckpointChoice.Step(_entries, here, delta);
+        if (target is null || !_stems.TryGetValue(target.Visit, out var stem))
         {
-            GD.PushWarning($"Presenter kit: there is no checkpoint for visit {visit}.");
+            GD.PushWarning(
+                $"Presenter kit: there is no checkpoint {(delta == 0 ? "for" : delta < 0 ? "before" : "after")} " +
+                $"the beat '{director.Current.Id}' (visit {director.Visit}).");
             return;
         }
 
