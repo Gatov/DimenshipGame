@@ -53,7 +53,8 @@ public static class SettingsSerializer
         int? Height,
         int? UiScalePermille,
         bool? Backdrop,
-        bool? FrostedPanels);
+        bool? FrostedPanels,
+        bool? ReduceMotion);
 
     private sealed record SoundDto(
         int? MasterVolumePermille,
@@ -73,7 +74,8 @@ public static class SettingsSerializer
                     state.Graphics.Resolution.Height,
                     state.Graphics.UiScalePermille,
                     state.Graphics.Backdrop,
-                    state.Graphics.FrostedPanels),
+                    state.Graphics.FrostedPanels,
+                    state.Graphics.ReduceMotion),
                 new SoundDto(
                     state.Sound.MasterVolumePermille,
                     state.Sound.MusicVolumePermille,
@@ -140,7 +142,8 @@ public static class SettingsSerializer
                 defaults.UiScalePermille,
                 warnings),
             Flag(dto.Backdrop, "Backdrop", defaults.Backdrop, warnings),
-            Flag(dto.FrostedPanels, "FrostedPanels", defaults.FrostedPanels, warnings));
+            Flag(dto.FrostedPanels, "FrostedPanels", defaults.FrostedPanels, warnings),
+            Flag(dto.ReduceMotion, "ReduceMotion", defaults.ReduceMotion, warnings));
     }
 
     private static SoundSettings ReadSound(SoundDto? dto, SoundSettings defaults, List<string> warnings)

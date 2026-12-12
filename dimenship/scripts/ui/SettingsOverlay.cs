@@ -321,6 +321,12 @@ public sealed partial class SettingsOverlay : Control
             "FROSTED PANELS",
             frost,
             graphics.Backdrop ? null : "NOTHING TO BLUR WITHOUT THE BACKDROP"));
+
+        // Decorative motion only: a projection panel fades in instead of rising. The belts keep
+        // moving, because their motion is the reading of which lines carry.
+        _body.AddChild(Row(
+            "REDUCE MOTION",
+            Toggle(graphics.ReduceMotion, on => Commit(graphics with { ReduceMotion = on }))));
     }
 
     private void BuildSound()
