@@ -11,11 +11,14 @@
   <path d="M548 346 L552 384 M608 320 L610 380"/>
   <path d="M552 384 C500 392 452 410 432 450 C420 478 416 520 416 590"/>
   <path d="M610 380 C640 384 676 392 700 400"/>
-  <!-- The tablet, raised beside the shoulder, the hand that holds it, the forearm across the
-       body, and the far side of the body below the tablet. -->
-  <rect x="700" y="356" width="200" height="144" rx="14"/>
-  <path d="M712 500 C706 484 714 468 728 470 C738 472 740 486 736 500"/>
-  <path d="M710 500 L644 590 M766 500 L706 590 M786 500 C794 530 798 560 798 590"/>
+  <!-- The tablet, raised beside the shoulder. Its lower edge breaks where the fingers cross it. -->
+  <path d="M758 500 H886 A14 14 0 0 0 900 486 V370 A14 14 0 0 0 886 356 H714 A14 14 0 0 0 700 370 V486 A14 14 0 0 0 714 500 H716"/>
+  <!-- The arm that holds it: one sleeve coming in from the body and tapering to its cuff, the
+       hand rising from the cuff, three fingers curled over the tablet's lower edge. Then the far
+       side of the body, below the tablet. -->
+  <path d="M636 590 C652 566 676 546 700 532 Q728 538 756 522 C742 546 726 568 716 590"/>
+  <path d="M706 530 C706 516 710 506 716 500 V486 C716 477 730 477 730 486 C730 477 744 477 744 486 C744 477 758 477 758 486 V500 C758 510 754 518 748 526"/>
+  <path d="M786 500 C794 530 798 560 798 590"/>
   <!-- The hair: its line across the brow, the sideburn, and two strands of the sweep. -->
   <path d="M540 172 C560 196 590 202 614 196 C608 220 604 240 600 258" stroke-width="2"/>
   <path d="M566 176 C590 172 616 184 626 206 M584 166 C608 166 628 180 636 202" stroke-width="2"/>
@@ -34,12 +37,10 @@
   <path d="M534 442 L548 450 M626 440 L614 450" stroke-width="2"/>
   <circle cx="584" cy="566" r="5" stroke-width="2"/>
   <!-- The tablet's screen: a bezel, a header, the lines of a message, a seal. -->
-  <rect x="716" y="372" width="168" height="112" rx="6" stroke-width="2"/>
+  <rect x="716" y="372" width="168" height="98" rx="6" stroke-width="2"/>
   <path d="M732 392 H776 M856 392 H868" stroke-width="2"/>
-  <path d="M732 416 H860 M732 436 H846 M732 456 H812" stroke-width="2"/>
-  <circle cx="852" cy="460" r="10" stroke-width="2"/>
-  <!-- The cuff of the sleeve. -->
-  <path d="M660 568 H722" stroke-width="2"/>
+  <path d="M732 414 H860 M732 432 H846 M732 450 H812" stroke-width="2"/>
+  <circle cx="852" cy="448" r="10" stroke-width="2"/>
   <!-- The transmission: corner brackets around the portrait and a scan rule beneath it. -->
   <path d="M368 180 V140 H408 M872 140 H912 V180 M912 580 V620 H872 M408 620 H368 V580" stroke-width="2"/>
   <path d="M408 640 H872" stroke-width="2" stroke-dasharray="2 14"/>
