@@ -50,7 +50,8 @@
       "commandable": true,
       "constructionUnit": "mission_dock_construction_unit",
       "purpose": "Where missions launch from and their cargo returns to.",
-      "notes": "No schematic exists for a mission dock, and none is configured: a dock's work is launching expeditions (LaunchExpedition), which are not tasks, so its card reads idle while its craft is away. It draws the keep-the-lights-on 100. Until upgrade sockets exist, commissioning withdraws one construction unit from local storage."
+      "craftHold": 100000,
+      "notes": "'craftHold' is the most the pad's craft brings back from a sortie site, in milli-units; it is the pad's and not the site's because the craft is the pad's, as its preparation time is. 100 units sits above the Shallow Rift's 80, so the site's amount is what ends the Rift's sorties and the hold is the rule a greedier site meets. No schematic exists for a mission dock, and none is configured: a dock's work is launching expeditions (LaunchExpedition), which are not tasks, so its card reads idle while its craft is away. It draws the keep-the-lights-on 100. Until upgrade sockets exist, commissioning withdraws one construction unit from local storage."
     }
   ]
 }

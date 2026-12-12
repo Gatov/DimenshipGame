@@ -132,7 +132,7 @@ public sealed partial class SimulationEngine
         // now, with what goes out still in it, the yields alone are the difference. Room the hold
         // already holds back counts as taken. A trip whose return could never land is refused
         // here, where the player can be told, rather than left waiting at the far end of the trip.
-        if (!_storage.Fits(pad.LocalStorage, stratum.Yields, besideReservations: true))
+        if (!_storage.Fits(pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold), besideReservations: true))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
@@ -240,7 +240,7 @@ public sealed partial class SimulationEngine
                 (mission.Phase, mission.ArrivesAtTick) = mission.Phase switch
                 {
                     MissionPhase.Preparing => (MissionPhase.Outbound, mission.ArrivesAtTick + stratum.TransitTicks),
-                    MissionPhase.Outbound => (MissionPhase.Working, mission.ArrivesAtTick + stratum.WorkTicks),
+                    MissionPhase.Outbound => (MissionPhase.Working, mission.ArrivesAtTick + WorkOf(mission, stratum).WorkTicks),
                     MissionPhase.Working => (MissionPhase.Inbound, mission.ArrivesAtTick + stratum.TransitTicks),
                     MissionPhase.Inbound => (MissionPhase.Unloading, mission.ArrivesAtTick),
                     _ => throw new InvalidOperationException($"Mission {mission.Id} is under way in an untimed phase {mission.Phase}."),
@@ -253,6 +253,14 @@ public sealed partial class SimulationEngine
             }
         }
     }
+
+    /// <summary>
+    /// The work of <paramref name="mission"/> at <paramref name="stratum"/>, from the craft's hold on
+    /// the pad it launched from (<see cref="SiteWork"/>). Read at the transition into Working only,
+    /// like every other length the site authors.
+    /// </summary>
+    private SiteWork WorkOf(Mission mission, StratumDefinition stratum) =>
+        SiteWork.Of(stratum, Archetype(_facilitiesById[mission.Dock]).CraftHold);
 
     /// <summary>
     /// Lands a docked craft's cargo in the pad's hold: what went out

@@ -371,7 +371,7 @@ public sealed partial class MissionAnimation : PanelContainer
             _phase.Text = word;
         }
 
-        var length = TripClock.TripLength(_site);
+        var length = TripClock.TripLength(_site, mission.Work);
         var left = length - (moment.TripPermille * length / 1000);
         if (left != _shownLeft)
         {

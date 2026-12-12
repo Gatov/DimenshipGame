@@ -248,7 +248,8 @@ internal sealed class StorageMath
 
     /// <summary>
     /// What an expedition brings home: what went out (<see cref="Mission.Manifest"/>) followed by
-    /// what its site yields. The one definition, read both by the room held back for the return
+    /// what its site yields, as <see cref="SiteWork.YieldsOf"/> caps it by the craft's hold on the
+    /// pad it launched from. The one definition, read both by the room held back for the return
     /// and by the return that lands, so the two can never disagree about the cargo. A site the
     /// catalog has lost yields nothing here; a load reports it as drift before it gets this far.
     /// </summary>
@@ -257,11 +258,22 @@ internal sealed class StorageMath
         var cargo = new List<ItemAmount>(mission.Manifest);
         if (_catalog.Stratum(mission.Target) is { } site)
         {
-            cargo.AddRange(site.Yields);
+            cargo.AddRange(SiteWork.YieldsOf(site, CraftHoldOf(mission)));
         }
 
         return cargo;
     }
+
+    /// <summary>
+    /// The craft's hold on the pad <paramref name="mission"/> launched from. The pad is found among
+    /// the facilities working the mission's destination, which is that pad's own hold, so the
+    /// per-line delivery path never scans the vessel for it.
+    /// </summary>
+    private long? CraftHoldOf(Mission mission) =>
+        _facilitiesByStorage.TryGetValue(mission.Destination, out var facilities)
+            && facilities.FirstOrDefault(f => f.Id == mission.Dock) is { } pad
+            ? _resolve.Archetype(pad).CraftHold
+            : null;
 
     /// <summary>What one run of a facility's loaded schematic would produce, if it has one.</summary>
     private ItemAmount? OutputOf(FacilityInstance facility)

@@ -106,12 +106,13 @@ internal sealed class WorldBuilder
         bool commandable = true,
         bool builtAtStart = true,
         ItemId? constructionUnit = null,
-        string purpose = "Test facility.")
+        string purpose = "Test facility.",
+        long? craftHold = null)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
         _facilityArchetypes.Add(new FacilityArchetype(
             archetype, id.Value, type, workRate, standingDraw, switchOverTicks,
-            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose));
+            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold));
 
         _facilities.Add(new ScenarioFacility(
             id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell()));
@@ -162,6 +163,15 @@ internal sealed class WorldBuilder
         IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks)
     {
         _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0));
+        return this;
+    }
+
+    /// <summary>A sortie site: its work is as many sorties of <paramref name="sortie"/> as carry its one yield.</summary>
+    public WorldBuilder Stratum(
+        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        ItemAmount yield, long transitTicks, SortiePlan sortie)
+    {
+        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, sortie));
         return this;
     }
 

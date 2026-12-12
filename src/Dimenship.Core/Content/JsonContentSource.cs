@@ -453,15 +453,28 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
+            // A craft hold belongs to the pad that launches the craft, so a dock must say how much
+            // its craft carries and nothing else may claim one.
+            long? craftHold = null;
+            if (type == FacilityType.MissionDock)
+            {
+                craftHold = Positive(dto.CraftHold, path, $"{at}.craftHold", errors);
+            }
+            else if (dto.CraftHold is not null)
+            {
+                errors.Add(new ContentError(path, $"{at}.craftHold", "only a mission_dock has a craft hold."));
+            }
+
             if (id is null || label is null || type is null || rate is null || draw is null
-                || switchOver is null || buffer is null || commandable is null || purpose is null)
+                || switchOver is null || buffer is null || commandable is null || purpose is null
+                || (type == FacilityType.MissionDock && craftHold is null))
             {
                 continue;
             }
 
             result.Add(new FacilityArchetype(
                 new FacilityArchetypeId(id), label, type.Value, rate.Value, draw.Value,
-                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose));
+                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold));
         }
 
         return result;
@@ -588,7 +601,7 @@ public sealed class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var transit = Positive(dto.TransitTicks, path, $"{at}.transitTicks", errors);
-            var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
+            var (work, sortie, workValid) = Work(dto, path, at, errors);
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
@@ -620,18 +633,67 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
+            if (sortie is not null && dto.Yields?.Count != 1)
+            {
+                errors.Add(new ContentError(path, $"{at}.yields", "a sortie site yields exactly one item."));
+                workValid = false;
+            }
+            else if (sortie is not null && yields.Count == 1)
+            {
+                var sorties = (yields[0].Quantity + sortie.Load - 1) / sortie.Load;
+                if (sorties > SiteWork.MaxSorties)
+                {
+                    errors.Add(new ContentError(path, $"{at}.sortie.load",
+                        $"carries the yield in {sorties} sorties; a trip is at most {SiteWork.MaxSorties}."));
+                    workValid = false;
+                }
+            }
+
             if (id is null || label is null || kind is null || dto.Requires is null || transit is null
-                || work is null || energy is null || hazard is null)
+                || !workValid || energy is null || hazard is null)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, requires, yields, transit.Value,
-                work.Value, energy.Value, hazard.Value));
+                work, energy.Value, hazard.Value, sortie));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A site's work, authored exactly one way: <c>workTicks</c> for a timed site or
+    /// <c>sortie</c> for a sortie site. Both, or neither, is an error naming the site, never a
+    /// silent choice of one, because the two say different things about how long the craft is away.
+    /// </summary>
+    private static (long? Work, SortiePlan? Sortie, bool Valid) Work(
+        StratumDto dto, string path, string at, List<ContentError> errors)
+    {
+        if (dto.WorkTicks is not null && dto.Sortie is not null)
+        {
+            errors.Add(new ContentError(path, $"{at}.sortie", "a site authors workTicks or sortie, not both."));
+            return (null, null, false);
+        }
+
+        if (dto.Sortie is { } sortie)
+        {
+            var load = Positive(sortie.Load, path, $"{at}.sortie.load", errors);
+            var ticks = Positive(sortie.Ticks, path, $"{at}.sortie.ticks", errors);
+            return load is null || ticks is null
+                ? (null, null, false)
+                : (null, new SortiePlan(load.Value, ticks.Value), true);
+        }
+
+        if (dto.WorkTicks is null)
+        {
+            errors.Add(new ContentError(path, $"{at}.workTicks", "is required, unless the site authors a sortie."));
+            return (null, null, false);
+        }
+
+        var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
+        return (work, null, work is not null);
     }
 
     private static Scenario? LinkScenario(
