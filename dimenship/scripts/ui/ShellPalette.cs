@@ -123,6 +123,15 @@ public static class ShellPalette
     public static readonly Color Projection = Color.FromHtml("9CE6F2");
 
     /// <summary>
+    /// The glow pass under a laser trace (<see cref="LaserArt"/>): the projection colour, at a
+    /// quarter strength, stroked three times as wide beneath each line. A trace is drawn as
+    /// vectors, which the projection shader's halo cannot reach, and without this pass a line
+    /// being drawn would read as thinner and colder than the same line once finished. Declared
+    /// below <see cref="Projection"/>, or it would initialise from a colour not yet set.
+    /// </summary>
+    public static readonly Color ProjectionHalo = new(Projection, 0.25f);
+
+    /// <summary>
     /// An unselected leader line: the projection colour, quieted, so five guides do not compete
     /// with the drawing they point into. A selected leader uses <see cref="Accent"/>.
     /// </summary>
@@ -164,6 +173,15 @@ public static class ShellPalette
     /// </para>
     /// </summary>
     public static readonly Color UnbuiltModulate = new(1f, 1f, 1f, 0.5f);
+
+    /// <summary>
+    /// How strongly the demo's briefing frosts the shell behind it, as an alpha-only modulate on a
+    /// full-window frost under <see cref="BgScrim"/> (publisher demo D3: the shell behind it dims
+    /// and frosts). Partial on purpose: the frost is the blurred backdrop and not a blur of the
+    /// shell, so at full strength it would replace the base graph outright, and a directive is read
+    /// beside the slot it names.
+    /// </summary>
+    public static readonly Color ScrimFrostModulate = new(1f, 1f, 1f, 0.5f);
 
     /// <summary>
     /// A rule block's category in the programming view: control, branch, condition, action.

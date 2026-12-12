@@ -63,6 +63,8 @@ a second failed attempt the debrief offers the fix as a hint.
 
 ### 3. The look: rising glass, laser line art
 
+**Built in Plan 6** (`docs/superpowers/plans/2026-12-12-publisher-demo-6-glass-and-story-art.md`): a briefing rises as tilted glass and swings upright, then its art traces itself and its text flickers on; the first panel takes about a second and later ones half that, and any key or click finishes the reveal (F5 to F8 still reach the presenter kit). The shell behind dims and frosts. Three calls were made in building it. **The tilt was kept**: the pane is a drawn stand-in that rises tilted back and swings upright, not a flat fade, and it is not the panel rendered into a viewport, which would starve the frost of the screen it samples. **No callouts were drawn**: the panel carries its line art, sentences and checklist, and the mockup's callouts on the art were left undrawn. **Art was reused where it already fit**: the briefings for the two bots show the Hauler and Surveyor frames and the two mission briefings show the sites' own scenes, and only the intro, the lawyer, the evidence, the launch pad and the program card were drawn new. The intro is four drawings, one per sentence, and the story plates draw them in sequence.
+
 Look A from the mockup. A glass panel rises from the bottom of the shell, tilted back in
 perspective and swinging upright as it rises; the shell behind it dims and frosts. Only once it
 has settled does the line art draw itself like a laser trace, then the text, callouts and
@@ -297,6 +299,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
   two bot frames if the hauler and surveyor frames do not suit. Art is therefore work in the plan,
   not a parallel input: each drawing lands in the workstream that uses it, placeholder first, final
   before the polish phase. The owner reviews the drawings and may redraw any of them.
+  **Drawn in Plans 3, 5 and 6.** The two frames were not needed (the existing Hauler and Surveyor frames fit), the two mission scenes and their craft, bot and patrol glyphs came with Plan 5, and Plan 6 drew the rest under `dimenship/assets/demo/`: four intro silhouettes (the courtroom, the flight toward a torn seam, the vessel adrift, a craft lowering a bot), the lawyer, the evidence, the launch pad and the program card. The lawyer is a figure and not a likeness, because the face is the owner's to decide, and the intro's sentences and the lawyer's words remain `[PLACEHOLDER]`. The owner may still redraw any of them: a redrawn file only has to stay inside the traceable subset, which a test enforces.
 - **The meeting runs an exported Windows build on the owner's laptop.** Consequences:
   - Checkpoints ship inside the export as read-only files and are loaded through a load path the
     shell does not have yet (it is part of the presenter-kit workstream). Nothing in the demo

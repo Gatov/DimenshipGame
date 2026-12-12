@@ -22,15 +22,15 @@ public class DemoDirectorTests
     /// </summary>
     private DemoDirector Director() => new(new[]
     {
-        new Beat("open", BeatKind.Plate, "K", "Open", new[] { "a" }, Array.Empty<Objective>(), null, null),
+        new Beat("open", BeatKind.Plate, "K", "Open", new[] { "a" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
         new Beat("work", BeatKind.Directive, "K", "Work", new[] { "b" },
             new[]
             {
                 new Objective("first", _ => _first),
                 new Objective("second", _ => _second),
             },
-            "try the pad", null),
-        new Beat("close", BeatKind.Plate, "K", "Close", new[] { "c" }, Array.Empty<Objective>(), null, null),
+            "try the pad", Array.Empty<string>()),
+        new Beat("close", BeatKind.Plate, "K", "Close", new[] { "c" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
     });
 
     private static WorldSnapshot Snapshot() => new Vessel().Engine.Snapshot;
@@ -167,7 +167,7 @@ public class DemoDirectorTests
     // The jump, the program the objectives see, and the debrief.
 
     private static Beat Plate(string id, Func<DemoState, string?>? next = null) =>
-        new(id, BeatKind.Plate, "", id, new[] { id }, Array.Empty<Objective>(), null, null, next);
+        new(id, BeatKind.Plate, "", id, new[] { id }, Array.Empty<Objective>(), null, Array.Empty<string>(), next);
 
     [Test]
     public void Next_JumpsToTheNamedBeat()
@@ -235,7 +235,7 @@ public class DemoDirectorTests
         {
             new Beat("open", BeatKind.Directive, "K", "Open", new[] { "a" },
                 new[] { new Objective("the program is on screen", d => d.ProgramOpen && d.Program == ArchiveRetrieval.Preset) },
-                null, null),
+                null, Array.Empty<string>()),
             Plate("after"),
         });
         director.Acknowledge();
@@ -276,9 +276,9 @@ public class DemoDirectorTests
 
     private static Beat TheTrip() => new("trip", BeatKind.Directive, "K", "Trip", new[] { "go" },
         new[] { new Objective("a trip is home and unjudged", d => d.Snapshot.Missions.Any(m => m.Phase == MissionPhase.Delivered && !d.Debriefed.Contains(m.Id))) },
-        null, null);
+        null, Array.Empty<string>());
 
-    private static Beat Debrief(string id = "debrief") => new(id, BeatKind.Debrief, "", id, new[] { id }, Array.Empty<Objective>(), null, null);
+    private static Beat Debrief(string id = "debrief") => new(id, BeatKind.Debrief, "", id, new[] { id }, Array.Empty<Objective>(), null, Array.Empty<string>());
 
     private static DebriefSource Source => new(Archive, ArchiveRetrieval.Resolve);
 
@@ -327,10 +327,10 @@ public class DemoDirectorTests
         // The directive wants two trips home, so both are delivered before the debrief is entered.
         var twoHome = new Beat("trips", BeatKind.Directive, "K", "Trips", new[] { "go" },
             new[] { new Objective("two trips are home", d => d.Snapshot.Missions.Count(m => m.Phase == MissionPhase.Delivered) >= 2) },
-            null, null);
+            null, Array.Empty<string>());
         DemoState? seen = null;
         var spy = new Beat("spy", BeatKind.Directive, "K", "Spy", new[] { "s" },
-            new[] { new Objective("never", d => { seen = d; return false; }) }, null, null);
+            new[] { new Objective("never", d => { seen = d; return false; }) }, null, Array.Empty<string>());
         var director = new DemoDirector(new[] { twoHome, Debrief(), spy }, Source);
         director.Acknowledge();
 
@@ -361,7 +361,7 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         DemoState? seen = null;
         var spy = new Beat("spy", BeatKind.Directive, "K", "Spy", new[] { "s" },
-            new[] { new Objective("never", d => { seen = d; return false; }) }, null, null);
+            new[] { new Objective("never", d => { seen = d; return false; }) }, null, Array.Empty<string>());
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), spy }, Source);
         director.Acknowledge();
         vessel.LaunchToTheArchive();
@@ -571,7 +571,7 @@ public class DemoDirectorTests
     private static Beat[] DebriefFixEvidence() => new[]
     {
         TheTrip(),
-        new Beat("debrief", BeatKind.Debrief, "", "debrief", new[] { "debrief" }, Array.Empty<Objective>(), null, null,
+        new Beat("debrief", BeatKind.Debrief, "", "debrief", new[] { "debrief" }, Array.Empty<Objective>(), null, Array.Empty<string>(),
             d => d.LastDebrief!.Outcome.Kind == OutcomeKind.Recovered ? "evidence" : "fix"),
         Plate("fix", _ => "trip"),
         Plate("evidence"),

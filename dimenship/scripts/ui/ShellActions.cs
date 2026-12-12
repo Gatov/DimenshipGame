@@ -87,6 +87,13 @@ public sealed class ShellActions
     /// </summary>
     public bool Suspended { get; set; }
 
+    /// <summary>
+    /// Whether <paramref name="key"/> is one of the presenter kit's keys. The demo overlay asks this
+    /// to let a jump through a reveal untouched, so the keys are listed once, here, and a fifth
+    /// cannot be dispatched to the presenter and swallowed as a skip at the same time.
+    /// </summary>
+    public static bool IsPresenterKey(Key key) => PresenterCommandFor(key) is not null;
+
     private static PresenterCommand? PresenterCommandFor(Key key) => key switch
     {
         Key.F5 => PresenterCommand.Reset,

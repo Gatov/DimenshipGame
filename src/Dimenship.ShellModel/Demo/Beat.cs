@@ -55,9 +55,16 @@ public enum BeatKind { Plate, Directive, Debrief }
 /// <summary>
 /// One step of a guided sequence: what the screen says and what it asks. Everything the player
 /// reads is authored data, and the director never inspects the words, so a rewrite of the text
-/// cannot change how the sequence runs. <see cref="Hint"/> is held back until asked for, and
-/// <see cref="ArtNote"/> is a note to whoever draws the plate, not text the player sees. Both are
-/// optional and say so by being null rather than empty.
+/// cannot change how the sequence runs. <see cref="Hint"/> is held back until asked for, and is optional,
+/// saying so by being null rather than empty.
+/// <para>
+/// <see cref="Art"/> names the line art a plate or briefing draws, as paths relative to
+/// <c>res://assets/</c>, in the order they are drawn, and is empty for a beat that shows none (the
+/// debrief). A plate pairs art <c>i</c> with sentence <c>i</c> of <see cref="Body"/>, so the intro's
+/// four sentences have four drawings. The director never reads a path, so a redrawn plate cannot
+/// change how the sequence runs; a path that names no file is caught by a test, not by a plate that
+/// draws an empty frame in front of an audience.
+/// </para>
 /// <para>
 /// <see cref="Next"/> names the beat to go to after this one (null, or a null result, means the
 /// following beat), which is what lets the demo loop through a fix without a second director.
@@ -73,6 +80,6 @@ public sealed record Beat(
     IReadOnlyList<string> Body,
     IReadOnlyList<Objective> Objectives,
     string? Hint,
-    string? ArtNote,
+    IReadOnlyList<string> Art,
     Func<DemoState, string?>? Next = null,
     string? OpensProgram = null);

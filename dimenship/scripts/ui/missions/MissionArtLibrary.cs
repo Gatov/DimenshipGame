@@ -7,15 +7,16 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One mission scene as loaded: its placement and SVG source when both are good, or the warnings
-/// saying why not. <see cref="Art"/> and <see cref="Svg"/> are null exactly when there are warnings.
+/// One mission scene as loaded: its placement when it and its artwork file are good, or the warnings
+/// saying why not. <see cref="Art"/> is null exactly when there are warnings. The artwork itself is
+/// read by <see cref="DemoArtLibrary"/>, which <see cref="MissionAnimation"/> hands to a <see cref="LaserArt"/>.
 /// </summary>
-public sealed record SceneArtEntry(SceneArt? Art, string? Svg, IReadOnlyList<string> Warnings);
+public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Loads each site's scene (placement sidecar and SVG) from <c>res://assets/missions/scenes/</c>,
-/// named by site id, and the actors' glyphs from <c>res://assets/missions/glyphs/</c>, named by
-/// what they draw.
+/// Loads each site's scene (the placement sidecar, and a check that its artwork exists) from
+/// <c>res://assets/missions/scenes/</c>, named by site id, and the actors' glyphs from
+/// <c>res://assets/missions/glyphs/</c>, named by what they draw.
 /// <para>
 /// The Godot half of the scene's validation, as <see cref="FrameArtLibrary"/> is for a frame:
 /// <see cref="SceneArtSerializer"/> checks what the file can get wrong on its own, and this adds
@@ -33,7 +34,15 @@ public sealed record SceneArtEntry(SceneArt? Art, string? Svg, IReadOnlyList<str
 /// </summary>
 public static class MissionArtLibrary
 {
-    private const string ScenesRoot = "res://assets/missions/scenes";
+    private const string ScenesFolder = "missions/scenes";
+    private const string ScenesRoot = "res://assets/" + ScenesFolder;
+
+    /// <summary>
+    /// A scene's artwork as <see cref="DemoArtLibrary"/> names it, relative to <c>res://assets/</c>.
+    /// Built here beside <see cref="ScenesRoot"/>, so the folder the sidecar's artwork is checked in
+    /// and the one it is drawn from cannot part.
+    /// </summary>
+    public static string ScenePath(string artwork) => $"{ScenesFolder}/{artwork}";
     private const string GlyphsRoot = "res://assets/missions/glyphs";
 
     private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
@@ -84,7 +93,6 @@ public static class MissionArtLibrary
         var path = $"{ScenesRoot}/{file}";
         var warnings = new List<string>();
         SceneArt? art = null;
-        string? svg = null;
 
         if (!FileAccess.FileExists(path))
         {
@@ -106,11 +114,7 @@ public static class MissionArtLibrary
 
                 var artwork = $"{ScenesRoot}/{parsed.Artwork}";
 
-                if (FileAccess.FileExists(artwork))
-                {
-                    svg = FileAccess.GetFileAsString(artwork);
-                }
-                else
+                if (!FileAccess.FileExists(artwork))
                 {
                     warnings.Add($"artwork '{parsed.Artwork}' is missing");
                 }
@@ -121,7 +125,7 @@ public static class MissionArtLibrary
 
         if (warnings.Count == 0)
         {
-            return new SceneArtEntry(art, svg, warnings);
+            return new SceneArtEntry(art, warnings);
         }
 
         var named = warnings.Select(warning => $"{file}: {warning}").ToList();
@@ -131,6 +135,6 @@ public static class MissionArtLibrary
             GD.PushWarning($"Mission art: {warning}");
         }
 
-        return new SceneArtEntry(null, null, named);
+        return new SceneArtEntry(null, named);
     }
 }

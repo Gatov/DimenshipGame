@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Dimenship.Shell;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -18,6 +19,15 @@ namespace Dimenship.Ui;
 /// A failure is cached too, as null, and warned once: an SVG that would not rasterise will not
 /// rasterise on the next frame either, and retrying it per frame would flood the log with one
 /// problem.
+/// </para>
+/// <para>
+/// A source that is not well-formed XML is never handed to the engine at all
+/// (<see cref="SvgSource.IsWellFormed"/>). Godot 4.7.1's <c>Image.LoadSvgFromString</c> crashes the
+/// process on malformed SVG text instead of returning an error, so a truncated or hand-broken file
+/// would take the meeting's build down rather than cost one drawing. Every SVG that reaches the
+/// screen comes through here (demo art, mission glyphs, loadout frames), so this is the one place
+/// the guard sits; the callers' existing fallbacks for a drawing that would not rasterise then run
+/// unchanged.
 /// </para>
 /// </summary>
 public static class SvgRaster
@@ -46,6 +56,13 @@ public static class SvgRaster
         if (Textures.TryGetValue((key, step), out var cached))
         {
             return cached;
+        }
+
+        if (!SvgSource.IsWellFormed(svg))
+        {
+            GD.PushWarning($"Line art '{key}' is not well-formed XML, so it is never handed to the rasteriser.");
+            Textures[(key, step)] = null;
+            return null;
         }
 
         var image = new Image();

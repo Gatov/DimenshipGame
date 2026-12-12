@@ -32,5 +32,10 @@ void fragment() {
 	pane = mix(pane, scrim.rgb, scrim.a);
 	pane = mix(pane, tint.rgb, tint.a);
 
-	COLOR = vec4(pane, 1.0);
+	// The opacity is the canvas item's own: COLOR arrives carrying the fill's alpha times every
+	// modulate above it, and every pane draws a white fill under a modulate of 1, so a pane is
+	// opaque exactly as before. Writing 1.0 here instead dropped the modulate, which left a
+	// briefing's frost standing at full strength while the briefing itself was transparent, and
+	// made a frost that should fade in with the demo's scrim pop in whole.
+	COLOR = vec4(pane, COLOR.a);
 }

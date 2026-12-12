@@ -67,10 +67,19 @@ public sealed partial class FrostPane : Node2D
     /// shader would sample an image the player has turned off and the panes would be the only
     /// place the nebula still showed.
     /// </summary>
-    private void ApplyVisibility()
+    private void ApplyVisibility() => Visible = Frosted;
+
+    /// <summary>
+    /// Whether frost is drawn at all under the current settings. Every frosted surface asks this,
+    /// the panes and the demo's rising glass alike, so a setting added to the rule reaches them all.
+    /// </summary>
+    public static bool Frosted
     {
-        var graphics = Settings.Current.Graphics;
-        Visible = graphics.Backdrop && graphics.FrostedPanels;
+        get
+        {
+            var graphics = Settings.Current.Graphics;
+            return graphics.Backdrop && graphics.FrostedPanels;
+        }
     }
 
     public override void _Draw()
