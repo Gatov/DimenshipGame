@@ -1,0 +1,43 @@
+# Dimenship demo: the presenter's page
+
+Run the console build, `Dimenship.console.exe`, never `Dimenship.exe`, which prints nothing and gives no exit code.
+
+## Before the meeting, on the laptop
+
+In PowerShell, from the build folder:
+
+1. `.\Dimenship.console.exe --headless -- --verify-checkpoints` prints twelve `ok` lines.
+2. `.\Dimenship.console.exe -- --rehearse --rehearse-out C:\rehearsal` plays the demo by itself. Read `C:\rehearsal\report.md`: exit 0 is clean, 1 has findings, 2 did not finish.
+3. `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal` records the fallback video on this GPU.
+
+I left `--resolution` off: Settings opens at 1920x1080, the window you will present in. The report's Window line says what it ran at. To rehearse another size, add `--resolution WxH` before `--`.
+
+## The keys
+
+- **F5** resets this beat, **F6** goes back a beat, **F7** on a beat, **F8** fast-forwards a wait to its end.
+- **Space** pauses. **Enter** acknowledges a briefing or plate.
+- Any key or click finishes a reveal that is still rising, and Enter then does not also acknowledge.
+
+## Beat by beat
+
+| Beat | Target | What you do | Where F8 saves the wait |
+| --- | --- | --- | --- |
+| 0 Intro | 0:45 | Enter through the four plates | Nothing to wait for |
+| 1 Build the first Launch Pad | 1:15 | Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
+| 2 Assemble the extraction bot | 1:00 | Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
+| 3 Extraction mission | 1:15 | Launch Pad 1, pick the Rift, LOAD, LAUNCH. When home, UNLOAD TO HOLD | After LOAD, and after UNLOAD |
+| 4 The lawyer | 0:30 | Enter | Nothing to wait for |
+| 5 Assemble the evidence bot | 1:00 | Robotics, Evidence Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
+| 6 Program it | 1:00 | Enter. Programs opens on Archive Retrieval. Read it through | Nothing to wait for |
+| 7 Fail, debrief, fix, succeed | 3:00 | Launch Pad 1, pick the Archive, LOAD, LAUNCH. Enter on the debrief | After LOAD, and when the craft is home |
+| 7, the fix | | Programs, ACTIONS tab. Drag WAIT UNTIL CLEAR onto TAKE SAMPLE in rule 3 | |
+| 7, again | | LAUNCH again (the bot is on the pad). Enter on the debrief and the evidence plate | When the craft is home |
+
+The two trips take 42 s and 50 s at the demo's speed, and that is your time to talk. The autopilot plays the whole demo in 4:28 with only reading pauses, so the rest of your ten minutes is talking.
+
+## If something goes wrong
+
+- A stuck wait: **F8**. A clock reading PAUSED under a trip: **Space**.
+- A wrong turn: **F5**, then the beat again. A jump lands paused on the base graph and puts back the program that checkpoint held, so your edits to Archive Retrieval go.
+- Lost: **F7** to the next beat.
+- The build will not start: play `C:\rehearsal\dimenship-demo.avi`.

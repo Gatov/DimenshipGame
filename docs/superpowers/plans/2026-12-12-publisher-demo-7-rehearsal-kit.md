@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** The demo can be rehearsed by the build itself: an autopilot plays beats 0–8 as the presenter would, reports each beat's time against D1's targets along with every wait where nothing moved and every briefing that rose slowly, and records the run as the fallback video.
 
@@ -198,7 +198,7 @@ Modified:
   - `## Briefings`, with `{ordinal}. {s} s` per reveal.
 - **Arguments.** `Parse` is null without `--rehearse`. `OutDir` is the value after `--rehearse-out` when there is one and it does not start with `--`. Otherwise it is `DefaultOut`.
 
-- [ ] **Step 1: Write the failing tests** (names and assertions; build each log with literal `Observe` calls)
+- [x] **Step 1: Write the failing tests** (names and assertions; build each log with literal `Observe` calls)
 
 ```csharp
 [Test] public void TheD1Targets_AreTheSpecsTable_AndSumToNineFortyFive()
@@ -256,19 +256,19 @@ Modified:
 }
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 Run: `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~Rehearsal"`
 Expected: build fails because the types do not exist.
 
-- [ ] **Step 3: Implement the four files.** Each public type gets a doc comment that says why and names the failure it prevents. For example, `DemoGlance` is read and never acted on, and frame time is used so that a movie run agrees with a live one.
+- [x] **Step 3: Implement the four files.** Each public type gets a doc comment that says why and names the failure it prevents. For example, `DemoGlance` is read and never acted on, and frame time is used so that a movie run agrees with a live one.
 
-- [ ] **Step 4: Run them and the suite**
+- [x] **Step 4: Run them and the suite**
 
 Run: `dotnet test DimenshipGame.sln`
 Expected: all four suites pass, with ShellModel up by the new count.
 
-- [ ] **Step 5: Commit**: `feat: a rehearsal is judged against the demo's own beat targets`
+- [x] **Step 5: Commit**: `feat: a rehearsal is judged against the demo's own beat targets`
 
 ---
 
@@ -285,7 +285,7 @@ Expected: all four suites pass, with ShellModel up by the new count.
   - `DemoOverlay.Glance` (a `DemoGlance`, read-only).
   - `Autopilot(RehearsalArguments)`, a `Node` with one seam that Task 3 fills in the same file: `private IReadOnlyList<PresenterMove> MovesFor(string beatId)` returns an empty list in this task. `PresenterMove` is `(string Step, Func<Task<bool>> Act)`, and the step's text is what the report names.
 
-- [ ] **Step 1: `DemoOverlay.Glance`**:
+- [x] **Step 1: `DemoOverlay.Glance`**:
   - `BeatId` is the director's current beat id.
   - `Finished` is `Stage == DirectorStage.Finished`.
   - `Briefing` is the briefing view, which includes the debrief, because that is a view of the briefing panel.
@@ -294,10 +294,10 @@ Expected: all four suites pass, with ShellModel up by the new count.
   - `TripShown` is the mission animation's visibility.
 
   It is a property read by nothing but the autopilot, and allocates only when read.
-- [ ] **Step 2: Isolation.**
+- [x] **Step 2: Isolation.**
   - `StartScreen._Ready`: when `RehearsalArguments.Parse(OS.GetCmdlineUserArgs())` is not null, call `RehearsalSession.Begin`, then add an `Autopilot` to `GetTree().Root` deferred, so it outlives the scene change. Then carry on with the screen as usual. The autopilot presses Demo itself.
   - `ShellRoot`: while `RehearsalSession.Active`, the layout is `Defaults` and is never loaded, and `Persist` returns without saving. The comment says why: a rehearsal on the meeting laptop must not move the presenter's panels, and every rehearsal must start from the same layout.
-- [ ] **Step 3: `Autopilot`.**
+- [x] **Step 3: `Autopilot`.**
   - **Clock.** `_Process` adds the uncapped frame delta (`(long)Math.Round(delta * 1000)`) to a frame clock. Every frame it calls `log.Observe(clock, overlay.Glance, _presenterWaiting)`, once an overlay exists; it finds it by type under the root.
   - **Waiting.** Timers are `GetTree().CreateTimer(seconds)` awaited with `ToSignal`, so they run on game time. `_presenterWaiting` is true only while a move has been made and the autopilot is waiting for the game to answer. It is false during the autopilot's own reading pauses.
   - **The loop.** First press Demo through `PresenterHands`. In this task the press is the one direct `Button.EmitSignal(Pressed)` the run allows, and Task 3 replaces it with a real click. Then, until the glance is `Finished`:
@@ -307,8 +307,8 @@ Expected: all four suites pass, with ShellModel up by the new count.
     - A move returning false stops with its own step text and `"not on screen"`.
     - The whole run is capped at 20 minutes of frame time: `Stop("finish the demo", "over 20 minutes")`.
   - **Ending.** Build `RehearsalReport.Of(log, RehearsalTargets.D1, RehearsalLimits.Spec)`. Write `report.md` into `OutDir`, globalised when it is `user://` and created if missing. Print the Markdown with `GD.Print`, then `GetTree().Quit(report.ExitCode)`.
-- [ ] **Step 4: Build**: `dotnet build dimenship/Dimenship.csproj --no-incremental`. Expected: 0 warnings, 0 errors.
-- [ ] **Step 5: Run it and check the stop and the isolation.** From `dimenship/`, with `G` the Godot 4.7.1 .NET console exe:
+- [x] **Step 4: Build**: `dotnet build dimenship/Dimenship.csproj --no-incremental`. Expected: 0 warnings, 0 errors.
+- [x] **Step 5: Run it and check the stop and the isolation.** From `dimenship/`, with `G` the Godot 4.7.1 .NET console exe:
   ```bash
   L="$APPDATA/Godot/app_userdata/Dimenship/layout.json"; sha1sum "$L" 2>/dev/null || echo "no layout"
   "$G" --path . --resolution 1920x1080 -- --rehearse --rehearse-out "C:/DEV/DimenshipGame/build/rehearsal/t2"; echo "exit $?"
@@ -320,8 +320,8 @@ Expected: all four suites pass, with ShellModel up by the new count.
   - row 0 (Intro) has a non-zero Run;
   - `## Briefings` lists at least one reveal;
   - the layout hash, or its absence, is the same before and after.
-- [ ] **Step 6: A plain launch is untouched.** Run `"$G" --path . --quit-after 600`. Expected: exit 0 and no `Demo rehearsal` in the output. Then delete `layout.json` if this run created it.
-- [ ] **Step 7: Commit**: `feat: the build can be asked to rehearse the demo on its own`
+- [x] **Step 6: A plain launch is untouched.** Run `"$G" --path . --quit-after 600`. Expected: exit 0 and no `Demo rehearsal` in the output. Then delete `layout.json` if this run created it.
+- [x] **Step 7: Commit**: `feat: the build can be asked to rehearse the demo on its own`
 
 ---
 
@@ -357,9 +357,9 @@ After its last move a beat waits under Task 2's rule, with `_presenterWaiting` t
 
 A move between UI presses waits `PresenterPace.Calm.ActionMs`. It looks its control up again after each wait and never holds a node across a view change, because `Zone.Show` frees panels.
 
-- [ ] **Step 1: Implement `PresenterHands` and `MovesFor`.** Replace Task 2's direct press of Demo with `Click(Button("Demo"))`.
-- [ ] **Step 2: Build**: 0 warnings, 0 errors.
-- [ ] **Step 3: A full run at 1080p**:
+- [x] **Step 1: Implement `PresenterHands` and `MovesFor`.** Replace Task 2's direct press of Demo with `Click(Button("Demo"))`.
+- [x] **Step 2: Build**: 0 warnings, 0 errors.
+- [x] **Step 3: A full run at 1080p**:
   ```bash
   "$G" --path . --resolution 1920x1080 -- --rehearse --rehearse-out "C:/DEV/DimenshipGame/build/rehearsal/t3"; echo "exit $?"
   ```
@@ -370,9 +370,9 @@ A move between UI presses waits `PresenterPace.Calm.ActionMs`. It looks its cont
   - rows 3 and 7 show Waiting of at least the trip lengths (about 40 s and about 2 × 48 s).
 
   Keep this report: Task 4 compares against it.
-- [ ] **Step 4: The same at 1280x720**, `--resolution 1280x720`, out `t3-720`. Expected: exit 0 or 1, never 2, and the same eight rows.
-- [ ] **Step 5: The layout check from Task 2 Step 5 holds for both runs.**
-- [ ] **Step 6: Commit**: `feat: the rehearsal plays every beat the way the presenter does`
+- [x] **Step 4: The same at 1280x720**, `--resolution 1280x720`, out `t3-720`. Expected: exit 0 or 1, never 2, and the same eight rows.
+- [x] **Step 5: The layout check from Task 2 Step 5 holds for both runs.**
+- [x] **Step 6: Commit**: `feat: the rehearsal plays every beat the way the presenter does`
 
 ---
 
@@ -392,19 +392,19 @@ Why: there are three clocks today.
 
 One capped frame clock makes all three agree with what is drawn.
 
-- [ ] **Step 1: Failing tests**:
+- [x] **Step 1: Failing tests**:
   - `StepMs_IsTheDeltaInWholeMilliseconds`: 0.016 gives 16, 0.0334 gives 33.
   - `StepMs_CapsAHitchAtOneHundred`: 0.5 gives 100.
   - `StepMs_NeverRunsBackwards`: -0.01 gives 0.
-- [ ] **Step 2: Run them**: `dotnet test tests/Dimenship.Shell.Tests --filter FrameClock`. Expected: build fails because `FrameClock` does not exist.
-- [ ] **Step 3: Implement**, then use it in the three places:
+- [x] **Step 2: Run them**: `dotnet test tests/Dimenship.Shell.Tests --filter FrameClock`. Expected: build fails because `FrameClock` does not exist.
+- [x] **Step 3: Implement**, then use it in the three places:
   - the overlay's reveal step;
   - `MissionAnimation`'s `_traceMs`, which becomes a `long` summed from `StepMs`;
   - `LaserArt`'s fade, which becomes milliseconds summed in `_Process` from `StepMs` instead of a start tick.
 
   `Time.GetTicksMsec` must no longer appear under `dimenship/scripts/ui/`.
-- [ ] **Step 4: Run the suite**: `dotnet test DimenshipGame.sln`. Expected: all pass. Build the Godot project: 0 warnings.
-- [ ] **Step 5: A live run and a fixed-step run agree.**
+- [x] **Step 4: Run the suite**: `dotnet test DimenshipGame.sln`. Expected: all pass. Build the Godot project: 0 warnings.
+- [x] **Step 5: A live run and a fixed-step run agree.**
   ```bash
   "$G" --path . --resolution 1920x1080 -- --rehearse --rehearse-out "C:/DEV/DimenshipGame/build/rehearsal/t4-live"
   "$G" --path . --resolution 1920x1080 --fixed-fps 30 -- --rehearse --rehearse-out "C:/DEV/DimenshipGame/build/rehearsal/t4-fixed"
@@ -414,7 +414,7 @@ One capped frame clock makes all three agree with what is drawn.
   - each row's Run in the two reports is within 5% or 2 s of the other, whichever is larger;
   - each briefing reveal is within 100 ms of the other;
   - the fixed-step run takes visibly less wall time, which shows it did not run on the wall clock.
-- [ ] **Step 6: Commit**: `fix: every reveal runs on the frame's own time, so a recording draws what a live run draws`
+- [x] **Step 6: Commit**: `fix: every reveal runs on the frame's own time, so a recording draws what a live run draws`
 
 ---
 
@@ -435,12 +435,12 @@ This task is measurement and rulings, not a feature. Run the 1080p rehearsal and
 
 A finding no lever can fix within its rule is a `Ruling:` in the ledger and an "Open for the owner" line in the record.
 
-- [ ] **Step 1: Rehearse at 1080p** (Task 3 Step 3's command, out `t5-before`), and copy its report into the record under "Before".
-- [ ] **Step 2: Apply the levers.** One change per finding, each with its reason in the record.
-- [ ] **Step 3: Re-run the suite**: `dotnet test DimenshipGame.sln`. Expected: all pass, `TheShippedCheckpoints_AreWhatRecordingGivesToday` included. Then rehearse again, out `t5-after`.
+- [x] **Step 1: Rehearse at 1080p** (Task 3 Step 3's command, out `t5-before`), and copy its report into the record under "Before".
+- [x] **Step 2: Apply the levers.** One change per finding, each with its reason in the record.
+- [x] **Step 3: Re-run the suite**: `dotnet test DimenshipGame.sln`. Expected: all pass, `TheShippedCheckpoints_AreWhatRecordingGivesToday` included. Then rehearse again, out `t5-after`.
 
   Expected: exit 0, or exit 1 with every remaining finding listed under "Open for the owner" with its reason. Copy the report into the record under "After". If Step 1 was already clean, the record says "no change", holds the one report, and Step 2 is skipped.
-- [ ] **Step 4: Commit**: `docs: the demo's rehearsal says where its ten minutes go` (with `fix:` changes committed first under their own subjects).
+- [x] **Step 4: Commit**: `docs: the demo's rehearsal says where its ten minutes go` (with `fix:` changes committed first under their own subjects).
 
 ---
 
@@ -456,14 +456,14 @@ A finding no lever can fix within its rule is a `Ruling:` in the ledger and an "
   - If the export is missing, it fails at once with `run tools/export-demo.sh first`.
   - It is written in the style of `tools/export-demo.sh`, with `set -euo pipefail` and a header comment saying why.
 
-- [ ] **Step 1: Export and check**: `GODOT=<console exe> tools/export-demo.sh`, then `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`. Expected: twelve `ok` lines, exit 0.
-- [ ] **Step 2: Can the release template record?**
+- [x] **Step 1: Export and check**: `GODOT=<console exe> tools/export-demo.sh`, then `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`. Expected: twelve `ok` lines, exit 0.
+- [x] **Step 2: Can the release template record?**
   ```bash
   build/windows/Dimenship.console.exe --write-movie "$(cygpath -w "$PWD")\\build\\rehearsal\\probe.avi" --fixed-fps 30 --quit-after 90
   ```
   Expected: exit 0 and `build/rehearsal/probe.avi` larger than 100 KB. If the template refuses, record a `Ruling:` and record from the editor instead (`"$G" --path dimenship --write-movie <abs>.avi …`). The sheet then says so, because D12's "from that build" can no longer hold.
-- [ ] **Step 3: Write `tools/rehearse.sh`**, then `chmod +x`. Running `tools/rehearse.sh build/rehearsal/export` must exit 0 or 1 and leave its report.
-- [ ] **Step 4: Record the fallback video**: `tools/rehearse.sh build/rehearsal/video --movie`.
+- [x] **Step 3: Write `tools/rehearse.sh`**, then `chmod +x`. Running `tools/rehearse.sh build/rehearsal/export` must exit 0 or 1 and leave its report.
+- [x] **Step 4: Record the fallback video**: `tools/rehearse.sh build/rehearsal/video --movie`.
 
   Expected:
   - exit 0 or 1;
@@ -471,7 +471,7 @@ A finding no lever can fix within its rule is a `Ruling:` in the ledger and an "
   - its report's rows are within 5% / 2 s of Step 3's export report.
 
   Note the file's size and the run's wall time in the commit body. Nothing under `build/` is committed.
-- [ ] **Step 5: Commit**: `feat: one command rehearses the meeting build and records the fallback video`
+- [x] **Step 5: Commit**: `feat: one command rehearses the meeting build and records the fallback video`
 
 ---
 
@@ -481,7 +481,7 @@ A finding no lever can fix within its rule is a `Ruling:` in the ledger and an "
 - Create: `docs/publisher-demo-rehearsal-sheet.md`
 - Modify: `CLAUDE.md`, `docs/superpowers/specs/2026-12-11-publisher-demo-design.md`, this plan
 
-- [ ] **Step 1: The sheet.** One printed page: at most 60 lines, no paragraph over three lines. In order:
+- [x] **Step 1: The sheet.** One printed page: at most 60 lines, no paragraph over three lines. In order:
   1. **Before the meeting, on the laptop**, in PowerShell from the build folder:
      - `.\Dimenship.console.exe --headless -- --verify-checkpoints` (twelve `ok`);
      - `.\Dimenship.console.exe -- --rehearse --rehearse-out C:\rehearsal` (read `report.md`; exit 0 is clean);
@@ -497,7 +497,7 @@ A finding no lever can fix within its rule is a `Ruling:` in the ledger and an "
      - a wrong turn: F5, then the beat again;
      - lost: F7 to the next beat;
      - the build will not start: play the fallback video.
-- [ ] **Step 2: CLAUDE.md.**
+- [x] **Step 2: CLAUDE.md.**
   - Add `scripts/rehearsal/` and `tools/rehearse.sh` to the layout.
   - In Building and testing, add the rehearse command and `tools/rehearse.sh`.
   - Add a bullet beside the presenter kit:
@@ -509,8 +509,8 @@ A finding no lever can fix within its rule is a `Ruling:` in the ledger and an "
     - `DropBefore` is the one move made through handlers and not input, and why.
   - Name `FrameClock` in the Shell paragraph, saying that every reveal, the scene trace and the crossfade use it, and why.
   - Fix any line Plan 7 made false, such as "the overlay accumulates wall time" if it is worded that way.
-- [ ] **Step 3: The spec.**
+- [x] **Step 3: The spec.**
   - In the Workstreams table, under "Pace tuning, rehearsal, a recorded fallback video", add: "Built in Plan 7: `--rehearse`, `tools/rehearse.sh`, the record in `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`".
   - In D12, the fallback-video bullet gets the command and notes that it records the autopilot's run.
-- [ ] **Step 4: This plan**: `Status: Built`, every box ticked.
-- [ ] **Step 5: Run the suites** (`dotnet test DimenshipGame.sln`, all pass), then commit: `docs: the presenter has one page for the meeting and the record says how to rehearse`
+- [x] **Step 4: This plan**: `Status: Built`, every box ticked.
+- [x] **Step 5: Run the suites** (`dotnet test DimenshipGame.sln`, all pass), then commit: `docs: the presenter has one page for the meeting and the record says how to rehearse`
