@@ -9,7 +9,7 @@ namespace Dimenship.ShellModel.Demo;
 /// the two halves a restore needs and neither can stand in for the other.
 /// </summary>
 /// <param name="Stem">The file name without its kind, <see cref="DemoCheckpoint.Stem"/>.</param>
-/// <param name="World">The world file's text, <c>\n</c> newlines only.</param>
+/// <param name="World">The world file's text, <c>\n</c> newlines only, ending in one.</param>
 /// <param name="Demo">The demo file's text, <c>\n</c> newlines only.</param>
 public sealed record RecordedCheckpoint(string Stem, string World, string Demo);
 
@@ -45,7 +45,7 @@ public static class DemoCheckpoints
                 var checkpoint = new DemoCheckpoint(entered.BeatId, entered.Director.Remember(), entered.Program);
                 recorded.Add(new RecordedCheckpoint(
                     checkpoint.Stem,
-                    WorldSave.Write(catalog, entered.Engine.State).Replace("\r\n", "\n"),
+                    WorldSave.Write(catalog, entered.Engine.State).Replace("\r\n", "\n") + "\n",
                     DemoCheckpointFile.Write(checkpoint).Replace("\r\n", "\n")));
             });
         return recorded;
