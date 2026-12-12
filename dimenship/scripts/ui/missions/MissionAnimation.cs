@@ -200,6 +200,20 @@ public sealed partial class MissionAnimation : PanelContainer
     }
 
     /// <summary>
+    /// Asks for the stage height that keeps the bound scene's canvas aspect across a panel
+    /// <paramref name="width"/> wide, inside the glass's own margins, so the caller sizes the panel
+    /// to its minimum and the scene fills it without letterbox bars. In fallback the stage is
+    /// hidden and asks for nothing, so the panel shrinks to the header, the problem line and the
+    /// meter: kept at the scene's height, it was a slab of empty glass with one line at its top.
+    /// </summary>
+    public void FitWidth(float width)
+    {
+        var inner = width - GetThemeStylebox("panel").GetMinimumSize().X;
+        var height = _art is { } art && inner > 0f ? inner * art.Canvas.Height / art.Canvas.Width : 0f;
+        _stage.CustomMinimumSize = new Vector2(0, Mathf.Floor(height));
+    }
+
+    /// <summary>
     /// Draws <paramref name="moment"/>. Called per frame while the panel is shown, and cheap enough
     /// for it: the textures are rasterised on <see cref="Bind"/> and resize only, and a frame
     /// moves glyphs and rewrites a label only when its text changed.

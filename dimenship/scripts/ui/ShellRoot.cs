@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -180,7 +181,7 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// The demo's three reads of and writes to the Programs mock, built once and closed over this
+    /// The demo's reads of and writes to the shell, built once per overlay and closed over this
     /// shell. "Open" is the active focus view being Programs, which this shell already tracks as
     /// <c>_layout.ActiveFocus</c>, and the program being Archive Retrieval, which the view writes on
     /// every selection: a program selected and then left behind another view is not on screen.
@@ -194,7 +195,34 @@ public sealed partial class ShellRoot : Control
         {
             _context.PendingProgramKey = key;
             _actions.FocusRequested(DoctrineId);
-        });
+        },
+        TickPhasePermille: TickPhasePermille,
+        RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed));
+
+    /// <summary>
+    /// The driver's fraction of a tick, in permille, measured against the snapshot this shell last
+    /// delivered: the one place a float of the clock becomes the integer the trip clock reads.
+    /// <para>
+    /// This shell's <c>_Process</c> runs before its children's, the driver's among them, so on a
+    /// frame where the driver advances, the overlay is drawing a snapshot one tick older than the
+    /// fraction it would be handed. Paired with it, the trip would jump back most of a tick once per
+    /// tick, a judder on every second of a trip. While the driver is ahead of the delivered snapshot,
+    /// the snapshot is drawn at the end of its tick instead (999), which is the latest it can be
+    /// and never behind the frame before; the next frame delivers the new tick.
+    /// </para>
+    /// </summary>
+    private int TickPhasePermille()
+    {
+        var phase = _driver.TickPhase;
+        if (phase <= 0f)
+        {
+            return 0;
+        }
+
+        return ReferenceEquals(_driver.Snapshot, _lastSnapshot)
+            ? Mathf.Clamp((int)(phase * 1000), 0, 999)
+            : 999;
+    }
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 
