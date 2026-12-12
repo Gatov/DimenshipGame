@@ -11,7 +11,7 @@ namespace Dimenship.ShellModel.Tests;
 public class CheckpointChoiceTests
 {
     private static IReadOnlyList<CheckpointEntry> Entries() =>
-        DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario)
+        DemoCheckpointsTests.Recorded()
             .Select(recorded =>
             {
                 var checkpoint = DemoCheckpointFile.Read(recorded.Demo).Checkpoint!;

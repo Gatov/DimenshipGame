@@ -46,7 +46,7 @@ public static class DemoCheckpoints
                 recorded.Add(new RecordedCheckpoint(
                     checkpoint.Stem,
                     WorldSave.Write(catalog, entered.Engine.State).Replace("\r\n", "\n") + "\n",
-                    DemoCheckpointFile.Write(checkpoint).Replace("\r\n", "\n")));
+                    DemoCheckpointFile.Write(checkpoint)));
             });
         return recorded;
     }

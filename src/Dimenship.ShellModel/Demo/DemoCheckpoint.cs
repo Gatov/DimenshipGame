@@ -22,7 +22,10 @@ public sealed record DemoCheckpoint(string BeatId, DirectorMemory Director, Miss
     /// The file name without its kind: the visit, which is unique per entry where the beat repeats
     /// in a loop, then the beat. A checkpoint's world file and demo file share it.
     /// </summary>
-    public string Stem => $"{Director.Visit:00}-{BeatId}";
+    public string Stem => StemOf(Director.Visit, BeatId);
+
+    /// <summary>The stem a checkpoint taken on <paramref name="visit"/> at <paramref name="beatId"/> is filed under, written here and nowhere else.</summary>
+    public static string StemOf(int visit, string beatId) => $"{visit:00}-{beatId}";
 
     /// <summary>
     /// Whether this checkpoint still names the beat the list has at its index. Returns an error per

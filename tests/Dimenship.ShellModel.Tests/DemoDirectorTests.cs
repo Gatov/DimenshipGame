@@ -427,11 +427,15 @@ public class DemoDirectorTests
         Assert.That(director.DebriefHintAvailable, Is.False);
     }
 
+    /// <summary>A trip, its debrief and a plate that sends the demo back to the trip: the fix loop in small.</summary>
+    private static DemoDirector LoopDirector() =>
+        new(new[] { TheTrip(), Debrief(), Plate("again", _ => "trip") }, Source);
+
     /// <summary>One scorched trip flown, landed and judged, the director standing on the debrief beat.</summary>
     private static (Vessel Vessel, DemoDirector Director) AfterOneScorchedTrip(IReadOnlyList<Beat>? beats = null)
     {
         var vessel = new Vessel();
-        var director = new DemoDirector(beats ?? new[] { TheTrip(), Debrief(), Plate("again", _ => "trip") }, Source);
+        var director = beats is null ? LoopDirector() : new DemoDirector(beats, Source);
         director.Acknowledge();
         Launch(vessel);
         director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
@@ -464,7 +468,7 @@ public class DemoDirectorTests
     {
         var (_, director) = AfterOneScorchedTrip();
         var memory = director.Remember();
-        var fresh = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("again", _ => "trip") }, Source);
+        var fresh = LoopDirector();
 
         fresh.Restore(memory);
 
@@ -483,7 +487,7 @@ public class DemoDirectorTests
     public void ARestoredDirector_CountsTheNextTripAsTheFollowingAttempt()
     {
         var (vessel, director) = AfterOneScorchedTrip();
-        var restored = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("again", _ => "trip") }, Source);
+        var restored = LoopDirector();
         restored.Restore(director.Remember());
         restored.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
 

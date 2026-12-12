@@ -37,6 +37,12 @@ public static class DemoPlaythrough
     private static readonly ItemId EvidenceBot = new("evidence_bot");
 
     /// <summary>
+    /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
+    /// slower route still finishes and a stuck one stops rather than running for ever.
+    /// </summary>
+    public const long TickLimit = 2 * Units.TicksPerHour;
+
+    /// <summary>
     /// The preset with rule 3 told to wait for the patrol before it takes the sample: the fix the
     /// demo's debrief points at, and the only program that is recovered on the first trip.
     /// </summary>
@@ -51,7 +57,7 @@ public static class DemoPlaythrough
 
     /// <summary>
     /// Play the demo from whatever state the engine and director are in until the director
-    /// finishes or <paramref name="tickLimit"/> ticks have passed, and return one line per beat
+    /// finishes or <see cref="TickLimit"/> ticks have passed, and return one line per beat
     /// change, <c>tick {t}: {from} -> {to}</c>, with <c>finished</c> after the last beat.
     /// <para>
     /// It does not assume a fresh director: it plays the beats from where the director stands, so
@@ -60,11 +66,12 @@ public static class DemoPlaythrough
     /// observed nothing refuses to leave a beat that chooses its successor.
     /// </para>
     /// <para>
-    /// <paramref name="program"/> is the program on screen until the director first stands on the
-    /// <c>fix</c> beat, then <paramref name="fix"/>. <paramref name="entered"/> fires for a beat
-    /// before that switch, so the callback at the fix beat still sees the program the player has
-    /// yet to correct, and the debrief after it sees the fixed one. A run resumed past the fix
-    /// reads the same from the director: it has captured a second archive trip. The Programs view
+    /// <paramref name="program"/> is the program on screen as the run starts, and stays on screen
+    /// until the director first stands on the <c>fix</c> beat, then <paramref name="fix"/> does.
+    /// <paramref name="entered"/> fires for a beat before that switch, so the callback at the fix
+    /// beat still sees the program the player has yet to correct, and the debrief after it sees the
+    /// fixed one. A run resumed past the fix is handed the fixed program as
+    /// <paramref name="program"/>, which is what its checkpoint holds. The Programs view
     /// counts as open once the director is at or past the <c>program</c> beat, which is sticky in
     /// the way the shell's is, and is found by id in <see cref="PublisherDemo.Beats"/> so a
     /// reordered list moves it.
@@ -73,8 +80,8 @@ public static class DemoPlaythrough
     /// <paramref name="entered"/> is called once for the beat the run starts on and once for each
     /// beat entered after it. <paramref name="beforeObserve"/> is called before each observation
     /// with the state the director is about to read, which is how a test learns the tick an
-    /// objective first showed done. <paramref name="tickLimit"/> counts ticks from the state given,
-    /// not from tick zero, so a resumed run gets the same budget as a fresh one.
+    /// objective first showed done. <see cref="TickLimit"/> counts ticks from the state given, not
+    /// from tick zero, so a resumed run gets the same budget as a fresh one.
     /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
@@ -86,7 +93,6 @@ public static class DemoPlaythrough
         MissionProgram program,
         MissionProgram fix,
         Action<BeatEntered>? entered = null,
-        long tickLimit = 2 * Units.TicksPerHour,
         Action<DemoDirector, DemoState>? beforeObserve = null)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
@@ -96,22 +102,21 @@ public static class DemoPlaythrough
 
         var transitions = new List<string>();
         var shown = program;
-        // A second archive trip captured means the fix was already made and flown.
-        var fixMade = director.Remember().Captured.Count >= 2;
-        var endTick = engine.Snapshot.Tick + tickLimit;
+        var fixMade = false;
+        var endTick = engine.Snapshot.Tick + TickLimit;
 
         bool ProgramOpen() => director.Index >= programIndex;
 
         // Every trip at or before the latest judged one is retired, as the director retires them.
+        bool Retired(MissionState mission) =>
+            director.LastDebrief is { } last && mission.Id.Value <= last.Mission.Value;
+
         IReadOnlyList<MissionState> Undebriefed(StratumId site) => engine.Snapshot.Missions
-            .Where(m => m.Site == site && !(director.LastDebrief is { } last && m.Id.Value <= last.Mission.Value))
+            .Where(m => m.Site == site && !Retired(m))
             .ToList();
 
         DemoState StateNow() => new(engine.Snapshot, shown, ProgramOpen(),
-            engine.Snapshot.Missions
-                .Where(m => m.Site == Archive && director.LastDebrief is { } last && m.Id.Value <= last.Mission.Value)
-                .Select(m => m.Id)
-                .ToHashSet(),
+            engine.Snapshot.Missions.Where(m => m.Site == Archive && Retired(m)).Select(m => m.Id).ToHashSet(),
             director.LastDebrief);
 
         void Enter()
@@ -192,7 +197,6 @@ public static class DemoPlaythrough
         }
 
         // The first beat's entry is the run's own start: the director has not moved to reach it.
-        shown = fixMade ? fix : program;
         Enter();
         Settle();
 

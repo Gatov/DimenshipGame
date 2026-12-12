@@ -43,7 +43,6 @@ public sealed class PresenterKit
     private readonly DemoPorts _ports;
     private readonly Func<bool> _holdsInput;
     private readonly Action<WorldState, MissionProgram, DirectorMemory> _restart;
-    private readonly SortedDictionary<int, string> _stems = new();
     private readonly List<CheckpointEntry> _entries = new();
 
     /// <param name="driver">The driver whose world is replaced and whose time is advanced.</param>
@@ -102,11 +101,15 @@ public sealed class PresenterKit
             return;
         }
 
+        // Read once: nothing can edit the program or change the view inside this one loop, and the
+        // program port converts the whole draft on every call.
         var director = _director();
+        var program = _ports.Program();
+        var open = _ports.ProgramOpen();
         FastForward.Run(
             () => _driver.Snapshot,
             () => _driver.AdvanceTicks(1),
-            snapshot => director.WouldTick(snapshot, _ports.Program(), _ports.ProgramOpen()));
+            snapshot => director.WouldTick(snapshot, program, open));
     }
 
     /// <summary>
@@ -147,13 +150,22 @@ public sealed class PresenterKit
         var warnings = new List<string>();
         foreach (var (visit, stem) in ReadStems(warnings))
         {
-            _stems.Add(visit, stem);
             var errors = new List<string>();
             var demo = ReadFile(Directory + DemoCheckpoints.DemoFile(stem), errors);
             var read = demo is null ? null : DemoCheckpointFile.Read(demo);
             if (read?.Checkpoint is { } checkpoint)
             {
-                _entries.Add(new CheckpointEntry(visit, checkpoint.BeatId, CheckpointChoice.Recovered(checkpoint.Director)));
+                // An entry's stem is derived, so one whose file says otherwise would point a jump
+                // at files that are not there. Load refuses it too; this says so up front.
+                var entry = new CheckpointEntry(visit, checkpoint.BeatId, CheckpointChoice.Recovered(checkpoint.Director));
+                if (entry.Stem == stem)
+                {
+                    _entries.Add(entry);
+                }
+                else
+                {
+                    warnings.Add($"{stem}.demo.json records '{checkpoint.Stem}', which is not the file's own stem, and is not offered to a jump; re-record the checkpoints.");
+                }
             }
             else
             {
@@ -175,27 +187,24 @@ public sealed class PresenterKit
     /// <summary>
     /// Reads and checks every shipped checkpoint the way a jump does, without moving anywhere, and
     /// answers one line per checkpoint: <c>"00-intro ok"</c>, or the stem followed by that
-    /// checkpoint's errors. The jump path calls the same <see cref="Load"/>, so the two read and check
+    /// checkpoint's errors, each with whether it passed, so the caller never reads a verdict back
+    /// out of the wording. A warning about the directory counts as a failure. The jump path calls the same <see cref="Load"/>, so the two read and check
     /// by one rule. They are not the same test: a jump also restores the director, which can refuse
     /// a memory this does not look at, and builds an engine over the world, which this does not
     /// either. An ok line says the files read and agree with the content and the beat list, not that
     /// a jump to them has been tried.
-    /// An empty directory answers one line saying so, never an empty list, because a build that
-    /// lost its checkpoints would otherwise read as nothing wrong.
+    /// An empty directory answers one failed line saying so, never an empty list, because a build
+    /// that lost its checkpoints would otherwise read as nothing wrong.
     /// </summary>
-    public static IReadOnlyList<string> VerifyAll()
+    public static IReadOnlyList<(string Line, bool Ok)> VerifyAll()
     {
         var warnings = new List<string>();
         var stems = ReadStems(warnings);
-        var lines = new List<string>();
-        foreach (var warning in warnings)
-        {
-            lines.Add($"warning: {warning}");
-        }
+        var lines = warnings.Select(warning => ($"warning: {warning}", false)).ToList();
 
         if (stems.Count == 0)
         {
-            lines.Add($"no checkpoints under {Directory}");
+            lines.Add(($"no checkpoints under {Directory}", false));
             return lines;
         }
 
@@ -203,7 +212,9 @@ public sealed class PresenterKit
         {
             var errors = new List<string>();
             Load(stem, errors);
-            lines.Add(errors.Count == 0 ? $"{stem} ok" : $"{stem} FAILED:\n  " + string.Join("\n  ", errors));
+            lines.Add(errors.Count == 0
+                ? ($"{stem} ok", true)
+                : ($"{stem} FAILED:\n  " + string.Join("\n  ", errors), false));
         }
 
         return lines;
@@ -211,16 +222,16 @@ public sealed class PresenterKit
 
     /// <summary>
     /// Resolves the checkpoint for the beat on screen, steps from it by <paramref name="delta"/> (0
-    /// is a reset), and puts it in play. The recovered flag is the live director's, read as the
-    /// files' is: a trip judged Recovered.
+    /// is a reset), and puts it in play. The recovered flag is read from the live director's memory
+    /// by the rule that reads it from a file's, so the two cannot disagree.
     /// </summary>
     private void Jump(int delta)
     {
         var director = _director();
-        var recovered = director.LastDebrief?.Outcome.Kind == OutcomeKind.Recovered;
+        var recovered = CheckpointChoice.Recovered(director.Remember());
         var here = CheckpointChoice.For(_entries, director.Current.Id, recovered, director.Visit);
         var target = here is null || delta == 0 ? here : CheckpointChoice.Step(_entries, here, delta);
-        if (target is null || !_stems.TryGetValue(target.Visit, out var stem))
+        if (target is null)
         {
             GD.PushWarning(
                 $"Presenter kit: there is no checkpoint {(delta == 0 ? "for" : delta < 0 ? "before" : "after")} " +
@@ -228,6 +239,7 @@ public sealed class PresenterKit
             return;
         }
 
+        var stem = target.Stem;
         var errors = new List<string>();
         var loaded = Load(stem, errors);
         if (loaded is null)
@@ -291,20 +303,15 @@ public sealed class PresenterKit
         GD.PushError($"Presenter kit: checkpoint {stem} refused, and nothing was changed:\n  " + string.Join("\n  ", errors));
 
     /// <summary>
-    /// Lands a checkpoint's program in the Programs mock's Archive Retrieval entry. While the
-    /// library has never been built and the program is the preset, nothing is written: the view
-    /// builds the library from the preset on first use, and writing it here would only build what
-    /// nothing has asked for. Anything else builds the library through the view's own factory first
-    /// and then replaces the entry, which also drops an edit the presenter had made, so a jump back
-    /// to before the fix opens the preset and a jump to the fix beat opens the fix.
+    /// Lands a checkpoint's program in the Programs mock's Archive Retrieval entry. The library is
+    /// built through the view's own factory if it has not been yet, and the entry replaced, which
+    /// also drops an edit the presenter had made, so a jump back to before the fix opens the preset
+    /// and a jump to the fix beat opens the fix. Building it early for the preset changes nothing
+    /// the view or the director can see: the factory's own entry is the same builder over the same
+    /// preset.
     /// </summary>
     public static void PlaceProgram(ShellContext context, MissionProgram program)
     {
-        if (context.Programs is null && SameProgram(program, ArchiveRetrieval.Preset))
-        {
-            return;
-        }
-
         var library = context.Programs ??= ProgramLibrary.Create();
         var entry = ProgramLibrary.ArchiveRetrievalProgram(program);
         var index = library.FindIndex(one => one.Key == ArchiveRetrieval.Key);
@@ -316,49 +323,5 @@ public sealed class PresenterKit
         {
             library.Insert(0, entry);
         }
-    }
-
-    // Structural, because a MissionProgram's rules are reference-compared lists: two programs read
-    // from two files, or one converted from a draft, are never the same object.
-    private static bool SameProgram(MissionProgram a, MissionProgram b) =>
-        SameList(a.Rules, b.Rules, (x, y) =>
-            x.Priority == y.Priority && SameCondition(x.When, y.When) && SameStatements(x.Then, y.Then));
-
-    private static bool SameCondition(MissionCondition? a, MissionCondition? b) =>
-        a is null || b is null ? a is null && b is null : a == b;
-
-    private static bool SameStatements(IReadOnlyList<MissionStatement>? a, IReadOnlyList<MissionStatement>? b)
-    {
-        if (a is null || b is null)
-        {
-            return a is null && b is null;
-        }
-
-        return SameList(a, b, (x, y) => (x, y) switch
-        {
-            (MissionAction ax, MissionAction ay) => ax == ay,
-            (MissionBranch bx, MissionBranch by) =>
-                SameList(bx.Arms, by.Arms, (p, q) => p.When == q.When && SameStatements(p.Then, q.Then))
-                && SameStatements(bx.Otherwise, by.Otherwise),
-            _ => false,
-        });
-    }
-
-    private static bool SameList<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, T, bool> same)
-    {
-        if (a.Count != b.Count)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < a.Count; i++)
-        {
-            if (!same(a[i], b[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

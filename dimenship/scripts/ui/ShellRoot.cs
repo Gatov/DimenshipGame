@@ -121,13 +121,13 @@ public sealed partial class ShellRoot : Control
     /// <summary>
     /// Puts a checked checkpoint in play (the presenter kit's jump). The director is restored first,
     /// so a memory it refuses leaves the world untouched. Then, in this order: the world is replaced
-    /// and its snapshot delivered to the zones, the parked session state is cleared, the program
-    /// is landed, Base Graph is shown, the old overlay is freed and a new one is built over the
+    /// and its snapshot delivered to the zones, the program is landed, Base Graph is shown, the
+    /// parked session state is cleared, the old overlay is freed and a new one is built over the
     /// restored director.
     /// <para>
-    /// The composer is cleared again after the focus change, because <see cref="Zone.Show"/> unmounts
-    /// the view it replaces and Operations parks its composer as it goes: cleared only before, a
-    /// jump made from Operations would carry the old world's draft into the new one. The new overlay
+    /// The parked state is cleared after the focus change, because <see cref="Zone.Show"/> unmounts
+    /// the view it replaces and Operations parks its composer as it goes: cleared before, a jump
+    /// made from Operations would carry the old world's draft into the new one. The new overlay
     /// is handed the snapshot directly, because <c>_Process</c> delivers only on a change and the
     /// snapshot this restart made is already the one it last saw.
     /// </para>
@@ -152,10 +152,9 @@ public sealed partial class ShellRoot : Control
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
 
-        ClearParkedSession();
         PresenterKit.PlaceProgram(_context, program);
         _actions.FocusRequested(OverviewId);
-        _context.OperationsComposer = null;
+        ClearParkedSession();
 
         if (_demo is { } old && IsInstanceValid(old))
         {

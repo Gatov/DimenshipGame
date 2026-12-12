@@ -9,7 +9,11 @@ namespace Dimenship.ShellModel.Demo;
 /// <param name="Visit">The visit number in the stem, unique per checkpoint.</param>
 /// <param name="BeatId">The beat the checkpoint was taken at.</param>
 /// <param name="Recovered">Whether the director had judged a trip Recovered at that point.</param>
-public sealed record CheckpointEntry(int Visit, string BeatId, bool Recovered);
+public sealed record CheckpointEntry(int Visit, string BeatId, bool Recovered)
+{
+    /// <summary>The stem of this checkpoint's two files.</summary>
+    public string Stem => DemoCheckpoint.StemOf(Visit, BeatId);
+}
 
 /// <summary>
 /// Which checkpoint a presenter's jump lands on. The shipped files follow one path (scorched once,
@@ -39,27 +43,9 @@ public static class CheckpointChoice
     public static CheckpointEntry? For(
         IReadOnlyList<CheckpointEntry> entries, string beatId, bool recovered, int visit)
     {
-        CheckpointEntry? atOrBefore = null;
-        CheckpointEntry? earliest = null;
-        foreach (var entry in entries)
-        {
-            if (entry.BeatId != beatId || entry.Recovered != recovered)
-            {
-                continue;
-            }
-
-            if (earliest is null || entry.Visit < earliest.Visit)
-            {
-                earliest = entry;
-            }
-
-            if (entry.Visit <= visit && (atOrBefore is null || entry.Visit > atOrBefore.Visit))
-            {
-                atOrBefore = entry;
-            }
-        }
-
-        return atOrBefore ?? earliest;
+        var candidates = entries.Where(entry => entry.BeatId == beatId && entry.Recovered == recovered).ToList();
+        return candidates.Where(entry => entry.Visit <= visit).MaxBy(entry => entry.Visit)
+            ?? candidates.MinBy(entry => entry.Visit);
     }
 
     /// <summary>

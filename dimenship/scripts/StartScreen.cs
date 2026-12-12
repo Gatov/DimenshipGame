@@ -78,18 +78,18 @@ public partial class StartScreen : Control
 
     /// <summary>
     /// Prints one line per checkpoint and quits with 0 only when every one reads ok, which includes
-    /// there being at least one: <see cref="PresenterKit.VerifyAll"/> answers a line that does not
-    /// end in ok for an empty directory, so a build that lost its checkpoints fails here.
+    /// there being at least one: <see cref="PresenterKit.VerifyAll"/> answers a failed line for an
+    /// empty directory, so a build that lost its checkpoints fails here.
     /// </summary>
     private void VerifyCheckpointsAndQuit()
     {
-        var lines = PresenterKit.VerifyAll();
-        foreach (var line in lines)
+        var results = PresenterKit.VerifyAll();
+        foreach (var (line, _) in results)
         {
             GD.Print(line);
         }
 
-        var allOk = lines.Count > 0 && lines.All(line => line.EndsWith(" ok", StringComparison.Ordinal));
+        var allOk = results.Count > 0 && results.All(result => result.Ok);
         GetTree().Quit(allOk ? 0 : 1);
     }
 

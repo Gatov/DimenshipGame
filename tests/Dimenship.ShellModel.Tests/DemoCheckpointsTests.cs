@@ -14,7 +14,15 @@ public class DemoCheckpointsTests
     private const string Regenerate =
         "dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints";
 
-    private static IReadOnlyList<RecordedCheckpoint> Recorded() => DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario);
+    /// <summary>
+    /// One recording for every test that only reads it: a recording plays the whole demo. It holds
+    /// only strings, so sharing it lets no test change another's. The byte-identity test records
+    /// once more, fresh, to compare two independent runs.
+    /// </summary>
+    internal static IReadOnlyList<RecordedCheckpoint> Recorded() => Shared.Value;
+
+    private static readonly Lazy<IReadOnlyList<RecordedCheckpoint>> Shared =
+        new(() => DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario));
 
     [Test]
     public void Recording_GivesOneCheckpointPerBeatEntered_NamedByVisitAndBeat()
@@ -29,8 +37,9 @@ public class DemoCheckpointsTests
     [Test]
     public void Recording_Twice_IsByteIdentical()
     {
-        Assert.That(Recorded(), Is.EqualTo(Recorded()));
-        Assert.That(Recorded().All(c => !c.World.Contains('\r') && !c.Demo.Contains('\r')));
+        var fresh = DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario);
+        Assert.That(fresh, Is.EqualTo(Recorded()));
+        Assert.That(fresh.All(c => !c.World.Contains('\r') && !c.Demo.Contains('\r')));
     }
 
     [Test]

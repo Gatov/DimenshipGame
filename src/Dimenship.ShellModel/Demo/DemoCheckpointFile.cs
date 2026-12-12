@@ -271,11 +271,8 @@ public static class DemoCheckpointFile
 
         var reader = new Mapper();
         var beat = reader.Required(dto.Beat, "beat");
-        var version = reader.Required(dto.Version, "version");
-        if (version is { } stated && stated != Version)
-        {
-            reader.Error($"version {stated} is not the version this build reads ({Version})");
-        }
+        // Only presence is left to check: VersionRefusal has already refused any other number.
+        reader.Required(dto.Version, "version");
 
         var director = reader.Director(dto.Director, "director");
         var program = reader.Program(dto.Program, "program");

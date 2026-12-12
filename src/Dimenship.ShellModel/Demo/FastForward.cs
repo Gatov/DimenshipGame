@@ -98,11 +98,10 @@ public static class FastForward
         Func<WorldSnapshot, bool> objectiveReady,
         long cap = Cap)
     {
-        var start = snapshot();
-        if (!SomethingUnderWay(start))
+        var before = snapshot();
+        if (!SomethingUnderWay(before))
             return 0;
 
-        var before = start;
         long advanced = 0;
         while (advanced < cap)
         {

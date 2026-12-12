@@ -1,5 +1,3 @@
-using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
@@ -13,13 +11,6 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class PublisherDemoTests
 {
-    private static readonly ExecutorId Pad = new("dock_a");
-    private static readonly StorageId PadHold = new("dock_a_hold");
-    private static readonly StratumId Rift = new("shallow_rift");
-    private static readonly StratumId Archive = new("native_archive");
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
-
     [Test]
     public void TheDemo_HasTheSpecsElevenBeats_InOrder()
     {
