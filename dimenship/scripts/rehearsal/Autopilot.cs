@@ -14,9 +14,12 @@ namespace Dimenship.Rehearsal;
 /// <summary>
 /// One thing the autopilot does on a beat, as a presenter would: its <paramref name="Step"/> is
 /// the sentence the report names if it cannot be done ("could not {Step}"), and
-/// <paramref name="Act"/> answers whether the control it needed was on screen to be used.
+/// <paramref name="Act"/> does it and answers null, or answers why it could not, in the move's own
+/// words. The reason is the move's because only the move knows it: a LAUNCH refused six times read
+/// "not on screen" when the caller supplied the reason, which sends whoever reads the report looking
+/// for a missing button that was there and pressed.
 /// </summary>
-public sealed record PresenterMove(string Step, Func<Task<bool>> Act);
+public sealed record PresenterMove(string Step, Func<Task<string?>> Act);
 
 /// <summary>
 /// Plays the publisher demo by itself, the way a presenter would, and measures it. It is a node on
@@ -47,6 +50,9 @@ public partial class Autopilot : Node
 
     /// <summary>The whole run is capped here, so a demo that never ends reports and quits.</summary>
     private const long RunCapMs = 20 * 60 * 1000;
+
+    /// <summary>What a move that found no control to use answers.</summary>
+    private const string NotOnScreen = "not on screen";
 
     private readonly RehearsalArguments _arguments;
     private readonly RehearsalLog _log = new();
@@ -188,22 +194,22 @@ public partial class Autopilot : Node
                     PickSite("Rift"),
                     LoadIfShown(),
                     PressLaunch(),
-                    new("wait for the craft to land (UNLOAD TO HOLD)", async () =>
+                    new("wait for the craft to land (UNLOAD TO HOLD)", () => OnTheGame(async () =>
                     {
                         var startMs = _clockMs;
                         while (Hands.Button("UNLOAD TO HOLD") is null)
                         {
                             if (_clockMs - startMs > WaitTimeoutMs)
                             {
-                                return false;
+                                return "no UNLOAD TO HOLD in 120 s";
                             }
 
                             await ResumeIfPaused();
                             await NextFrame();
                         }
 
-                        return true;
-                    }),
+                        return null;
+                    })),
                     Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
                     FastForward(),
                 };
@@ -222,7 +228,7 @@ public partial class Autopilot : Node
                     {
                         var dropped = await Hands.DropBefore("Wait Until Clear", "take a sample");
                         await Pause(_pace.ActionMs);
-                        return dropped;
+                        return dropped ? null : "not on screen, or the block refused the drop";
                     }),
                 }.Concat(Launch("Archive")).ToList();
 
@@ -292,12 +298,12 @@ public partial class Autopilot : Node
     {
         if (await Hands.Until(() => Hands.Button(prefix), UiWaitMs) is not { } button)
         {
-            return false;
+            return NotOnScreen;
         }
 
         await Hands.Click(button);
         await Pause(_pace.ActionMs);
-        return true;
+        return null;
     });
 
     /// <summary>
@@ -306,50 +312,77 @@ public partial class Autopilot : Node
     /// ticks an objective or a plan leaves Active, which can be before the last of the cargo is
     /// aboard; the pad's inspector then says so in a refusal and a presenter does what the demo's
     /// own script does, which is to wait it out and press LAUNCH again. A bounded number of tries, so
-    /// a pad that will never be loaded fails the move and does not press forever.
+    /// a pad that will never be loaded fails the move and does not press forever. The wait between
+    /// tries is a wait on the game (<see cref="OnTheGame{T}"/>), so a screen that stands still in it
+    /// is a still run the report can see.
     /// </summary>
     private PresenterMove PressLaunch() => new("press LAUNCH", async () =>
     {
-        for (var attempt = 0; attempt < 6; attempt++)
+        const int tries = 6;
+        for (var attempt = 0; attempt < tries; attempt++)
         {
             if (await Hands.Until(() => Hands.Button("LAUNCH"), UiWaitMs) is not { } button)
             {
                 // No LAUNCH button after an earlier try means the craft is away.
-                return attempt > 0;
+                return attempt > 0 ? null : NotOnScreen;
             }
 
             await Hands.Click(button);
             await Pause(_pace.ActionMs);
             if (Hands.Label("REFUSED") is null)
             {
-                return true;
+                return null;
             }
 
             GD.Print($"rehearsal: LAUNCH refused in {_actedBeat}, pressed F8 and retried");
-            await Hands.Key(Key.F8);
-            await Pause(_pace.ActionMs);
+            await OnTheGame(async () =>
+            {
+                await Hands.Key(Key.F8);
+                await Pause(_pace.ActionMs);
+                return true;
+            });
         }
 
-        return false;
+        return "LAUNCH refused six times";
     });
+
+    /// <summary>
+    /// Runs a wait on the game inside a move with <see cref="_presenterWaiting"/> set, and clears it
+    /// however the wait ends. A move's waits ran with the flag false (the rift's wait for UNLOAD TO
+    /// HOLD, the F8 between refused LAUNCHes), so a screen standing still there was invisible to
+    /// the report, which is the very stall a rehearsal exists to find. A wait for a control to appear
+    /// before a click is not wrapped: that is the autopilot's own hands, not the game owing an answer.
+    /// </summary>
+    private async Task<T> OnTheGame<T>(Func<Task<T>> wait)
+    {
+        _presenterWaiting = true;
+        try
+        {
+            return await wait();
+        }
+        finally
+        {
+            _presenterWaiting = false;
+        }
+    }
 
     private PresenterMove ClickLabel(string step, string text) => new(step, async () =>
     {
         if (await Hands.Until(() => Hands.Label(text), UiWaitMs) is not { } label)
         {
-            return false;
+            return NotOnScreen;
         }
 
         await Hands.Click(label);
         await Pause(_pace.ActionMs);
-        return true;
+        return null;
     });
 
     private PresenterMove PressKey(string step, Key key) => new(step, async () =>
     {
         await Hands.Key(key);
         await Pause(_pace.ActionMs);
-        return true;
+        return null;
     });
 
     /// <summary>F8, the presenter's fast-forward, which runs a wait to its end and stops where the director ticks an objective.</summary>
@@ -359,11 +392,11 @@ public partial class Autopilot : Node
     {
         if (!await Hands.Until(() => Hands.PickSite(site), UiWaitMs))
         {
-            return false;
+            return NotOnScreen;
         }
 
         await Pause(_pace.ActionMs);
-        return true;
+        return null;
     });
 
     /// <summary>
@@ -376,14 +409,14 @@ public partial class Autopilot : Node
     {
         if (Hands.Button("LOAD") is not { } load)
         {
-            return true;
+            return null;
         }
 
         await Hands.Click(load);
         await Pause(_pace.ActionMs);
         await Hands.Key(Key.F8);
         await Pause(_pace.ActionMs);
-        return true;
+        return null;
     });
 
     private async Task Run()
@@ -427,10 +460,21 @@ public partial class Autopilot : Node
             {
                 if (_lastGlance is not null)
                 {
-                    // The overlay that was there is gone: it frees itself when the last beat is
+                    // The overlay that was there is gone. It frees itself when the last beat is
                     // done, and spinning on for the run's cap in front of nothing would report a
-                    // demo that finished as one that never ended.
-                    _overlayGone = true;
+                    // demo that finished as one that never ended. But it is the end only if the
+                    // last beat was on screen: an overlay freed in the middle of the demo (a jump
+                    // that failed, a scene change, a fault) read as finished reported CLEAN and
+                    // exit 0 over a demo nobody saw through.
+                    if (_lastGlance.BeatId == PublisherDemo.Beats[^1].Id)
+                    {
+                        _overlayGone = true;
+                    }
+                    else
+                    {
+                        _log.Stop("finish the demo", $"the demo overlay closed in {_lastGlance.BeatId}");
+                    }
+
                     return;
                 }
 
@@ -504,9 +548,9 @@ public partial class Autopilot : Node
             _actedBeat = glance.BeatId;
             foreach (var move in moves)
             {
-                if (!await move.Act())
+                if (await move.Act() is { } reason)
                 {
-                    _log.Stop(move.Step, "not on screen");
+                    _log.Stop(move.Step, reason);
                     return false;
                 }
             }
@@ -517,9 +561,10 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Waits, as a presenter waits for the game to answer, until the beat changes or glass comes up
-    /// or the demo ends, in frame time. <see cref="_presenterWaiting"/> is true only here: the
-    /// log counts a screen that does not move as a still run only while a move has been made and the
-    /// game owes an answer, never during the autopilot's own reading.
+    /// or the demo ends, in frame time. <see cref="_presenterWaiting"/> is true here and inside a
+    /// move's own waits on the game (<see cref="OnTheGame{T}"/>), and nowhere else: the log counts
+    /// a screen that does not move as a still run only while a move has been made and the game owes
+    /// an answer, never during the autopilot's own reading or its hands finding a control.
     /// </summary>
     private async Task<bool> WaitForChange(DemoGlance from, string step)
     {
