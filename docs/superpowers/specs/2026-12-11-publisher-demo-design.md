@@ -119,9 +119,9 @@ is that accounting, and every part marked *durable* is built to the repository's
 | Presenter kit | Beat jump, reset, fast-forward | Mostly durable: checkpoints are ordinary saves (see Decision 7). |
 | Expedition phase on the Launch Pad | Real kernel: a launch withdraws goods from the pad, they are away for a duration, and a return deposits cargo | **Durable.** This is the review's P2, the first step of A. |
 | Sites in `strata.json` | The two demo sites, each with a duration and a return | **Durable**, the first entries the empty file has had. |
-| Mission animation player | Plays a timeline of events (move, wait, sweep, alarm, sample, return) in line art | **Durable.** The real mission simulation emits the same kind of timeline; only who writes it changes. |
-| Mission timelines (3) | Hand-authored | Thrown away (replaced by simulated ones). |
-| Outcome resolver | Checks the program for the fixing card and picks timeline 2a or 2b | Thrown away; it is the single thing A replaces most directly. |
+| Mission animation player | Plays a timeline of events (move, wait, sweep, alarm, sample, return) in line art. Built in Plan 5: a glass panel over the shell, drawn each frame from the kernel's ticks (`TripClock`), never from a clock of its own | **Durable.** The real mission simulation emits the same kind of timeline; only who writes it changes. |
+| Mission timelines (3) | The Rift's work and the archive's patrol are hand-authored. The archive bot's moves, preset and fixed, are laid out from the resolver's walk (Plan 5), so the animation and the debrief cannot tell two stories | Thrown away (replaced by simulated ones). |
+| Outcome resolver | Walks the program from the landing zone and records the bot's steps (`ArchiveRetrieval.Walk`); the outcome and the archive timeline are both read from that one walk, so nothing picks between 2a and 2b | Thrown away; it is the single thing A replaces most directly. |
 | Debrief trace panel | Shows authored rule-firing lines matched to the timeline | **Durable** renderer; the trace becomes runtime output. |
 | Mission vocabulary in the Programs mock | New condition and action blocks for a bot in the field | Informs the real language; the mock itself stays a mock. |
 | Bots as whole items | Two items assembled by brief demo recipes | Likely replaced if robots become instances with sockets. Small. |
@@ -209,17 +209,21 @@ stays as it is. The demo's director, beat list and texts do not run in an ordina
   fittings in the projected art and presses ASSEMBLE, which places the real factory order. Fittings
   are not editable in the demo and do not affect any outcome: the fix is the program, and a second
   lever would blur beat 7. This keeps "the cost you see is what the factory consumes" true. Plan 3 reused the
-  existing Hauler and Surveyor frames; whether the bots later earn frames of their own is Plan 5's
-  call, made with the art.
+  existing Hauler and Surveyor frames; whether the bots later earn frames of their own was Plan 5's
+  call, made with the art, and Plan 5 kept them: the animation draws a small bot glyph, not the
+  frame, so a frame of their own would buy nothing on screen.
 - **The expedition, the sites and the bot recipes are live in an ordinary campaign.** They are
   durable (Decision 5) and the campaign's first source and sink; hiding them would be gating work
   that protects nothing. Only the director, the beat list, the presenter kit and the story texts
   are demo-only. Work merges to master in the usual small PRs.
 - **The vessel keeps running during a mission animation.** The animation plays over the shell
-  while the director runs the sim at a fixed demo speed; each site's duration is authored so the
-  kernel's return lands as the animation ends. If it has not landed, the director fast-forwards
-  the remainder through the driver's speed control, never by changing the world. The animation
-  never waits on a still vessel.
+  while the sim runs at the demo speed. The animation never waits on a still vessel. *As built in
+  Plan 5:* the animation spans the whole trip and is drawn from the kernel's ticks, so the return
+  lands as it ends by construction, and there is no remainder for anything to fast-forward. The
+  overlay sets ×5 once per trip, on the frame the trip first comes on screen (which also unpauses
+  a paused vessel), and never again: a presenter who pauses, picks another speed or presses F8
+  keeps that choice, and the animation stays in step either way. Each site's timing is authored so
+  a trip lasts 35 to 55 seconds at ×5.
 
 ## Goals
 
@@ -327,7 +331,10 @@ parallel, and the factory keeps running. A mission has five phases, which are ex
 - **Timing is per site, and symmetric.** A site authors its transit time and its work time; the
   trip home takes as long as the trip out. Preparation is a short constant for a pad, not per
   site. This replaces Plan 1's single `travelTicks`. The demo's animations (Decision 11) span the
-  trip, and the work time is what Plan 5 tunes so the return lands as an animation ends.
+  trip. Plan 5 tuned both lengths so a trip is short enough to watch (the Shallow Rift 20 out, 160
+  at work; the archive 20 and 200; 42 s and 50 s at ×5), and the return lands as an animation ends
+  by construction, because the animation is drawn from the trip's own ticks rather than timed to
+  match them.
 - **`Unloading` takes over "back but no room".** Plan 1 used `Inbound` for that and `Outbound` for
   the whole round trip, because it had only a launch and a return. Each name now means what it
   says. `Unloading` is appended to the enum, not inserted, by the house rule for saved enums.

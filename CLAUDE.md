@@ -46,8 +46,9 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 ### `src/Dimenship.Shell` — engine-free shell types
 
 `PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
-`GraphSelection`, `FlowBands`, `FrameArtSerializer`, `StageGeometry`, and `ShellMath` (a meter's
-share of its track, worked out once). Pure logic that the Godot
+`GraphSelection`, `FlowBands`, `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
+and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, and `ShellMath` (a
+meter's share of its track, worked out once). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
 `Dimenship.Core`.
 
@@ -84,7 +85,9 @@ meaning at a site), and `ArchiveRetrieval.Resolve` reads it and never a Programs
 is a stand-in the real program runtime replaces, said so in its doc comment: a pure function of
 the program with no clock and no random source, walking an authored three-waypoint archive and
 answering Recovered, Scorched or Stalled with a rule trace; a rule fires at most once per
-(rule, waypoint), so it terminates whatever the program is. An objective latches, so a
+(rule, waypoint), so it terminates whatever the program is. `ArchiveRetrieval.Walk` is that walk
+with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the debrief and the
+animation read one walk. An objective latches, so a
 checklist never un-ticks work the player did, and the director observes only; it changes the world
 through nothing but `Execute`. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` text for
 the owner to replace; the directive bodies, hints, trace lines and outcome headlines are authored
@@ -99,6 +102,16 @@ real engine by the commands the shell issues, deriving each move from the snapsh
 (records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
 to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
 checkpoint a jump lands on, by beat and recovered state, never by visit alone).
+Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
+a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
+how far through its phase and through the whole trip, both permille, from the kernel's stored phase
+end and the site's authored lengths, and never from a clock of its own. `TripOnScreen.Pick` is the
+newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
+trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
+span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
+`DemoTimelines.For` is the demo's two: the Rift's authored mining trip, and the archive's bot laid
+out from `ArchiveRetrieval.Walk` beside one authored patrol that is the same for every program
+(D2). `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 
 ### `dimenship/` — the Godot project
 
@@ -114,11 +127,15 @@ scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate,
                              ObjectiveTracker, ObjectiveChecklist, DemoSession, DemoPorts, and
                              PresenterKit (the presenter's four keys)
+scripts/ui/missions/         The mission animation: MissionAnimation (the glass panel a demo trip plays in),
+                             MissionArtLibrary (a site's scene and the glyphs) and SvgRaster
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
 export_presets.cfg           The Windows Desktop export preset (Dimenship.sln beside it is what the C# export requires)
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
+assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
+assets/missions/glyphs/      The craft, bot and patrol glyphs the mission animation stands on a scene
 ```
 
 ## The rules that are enforced, not just agreed
@@ -490,9 +507,26 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   evidence) are `[PLACEHOLDER]` text for the owner; the directives, hints, trace lines and outcome
   headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
-  `DemoPorts`, the three delegates (program, whether it is open, open it) that keep the overlay
+  `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
   from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
-  because a cached one would be the same object after the player edited the draft. The recipe
+  because a cached one would be the same object after the player edited the draft. `DemoPorts` also
+  carries `TickPhasePermille` and `RunTrip`, for the mission animation (Plan 5): a
+  `MissionAnimation` panel at the centre view's bottom centre, a layer beside the tracker and not a
+  view, so "The craft is home" ticks in sight. **It is shown only while the director is tracking and
+  a trip is under way at a site with a scene** (`TripOnScreen.Pick` over `DemoTimelines.Sites`), and
+  hidden by anything else: a briefing, a plate, a landing, a cancel, a jump. **It follows ticks**:
+  each frame it presents `TripClock.Of` over the delivered tick and the driver's fraction of the
+  next, so a pause stands it still, a speed change or F8 keeps it in step, and the craft lands as it
+  ends. `TickPhasePermille` answers 999 while the driver is ahead of the snapshot the shell last
+  delivered, because the shell delivers before the driver advances in a frame, and without it the
+  bot stepped back most of a tick once per tick. **The overlay sets ×5 once per trip**
+  (`RunTrip`, on the frame a new mission id first comes on screen, which also unpauses), and never
+  again, so a presenter's pause or speed is kept. It never holds the accelerators. The bot's archive
+  moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`, under the
+  program `DemoDirector.ProgramOf` captured at launch); only the patrol and the Rift's work are
+  authored. **A campaign launch shows no animation**, because the panel lives in the demo overlay. A
+  scene that will not load costs the art and not the trip: the panel shrinks to its header, one line
+  naming the problem and a meter. The recipe
   presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
@@ -1032,3 +1066,11 @@ central decisions are ones an implementer would otherwise make differently and w
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
   - **Every mission is kept**; views show the ones under way plus the last finished per pad. The
     filter is the shell's, so the ledger is never trimmed.
+- **A demo trip is timed for ×5, and the two sites are authored to it** (Plan 5). A trip is
+  `LaunchPreparationTicks + 2 × transitTicks + workTicks` (`TripClock.TripLength`): 210 ticks to
+  the Shallow Rift and 250 to the archive, 42 s and 50 s at `MissionPace.DemoSpeed`.
+  `EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds every site to 35 to
+  55 s, so a retune of `strata.json` or of the speed changes both, and the checkpoints are then
+  re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.
+  A timeline is laid out in permille of the work span, never in seconds, so a retune stretches the
+  animation with the trip and the craft still lands as it ends.

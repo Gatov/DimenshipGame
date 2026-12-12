@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** While a demo craft is away, a glass panel over the shell plays the trip in line art. At the
 Shallow Rift the bot mines. At the Native Strata Archive the bot walks the program it launched
