@@ -15,7 +15,7 @@ vocabulary or behaviour, the GDD wins — that rule is stated in the specs and i
 ## Layout
 
 ```
-DimenshipGame.sln            All nine projects
+DimenshipGame.sln            All ten projects
 Directory.Build.props        Nullable enable, LangVersion latest — applies to every project
 src/Dimenship.Core/          The simulation kernel. No Godot, no float.
 src/Dimenship.Shell/         Engine-free shell types: panel ids, layout state, graph geometry.
