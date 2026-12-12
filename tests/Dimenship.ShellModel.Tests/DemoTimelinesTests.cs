@@ -1,0 +1,227 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Missions;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+public class DemoTimelinesTests
+{
+    private const string Landing = ArchiveRetrieval.Landing, Archive = ArchiveRetrieval.Archive, Shelf = ArchiveRetrieval.Shelf;
+
+    private static MissionCondition At(string w) => new(MissionConditionKind.AtWaypoint, w);
+    private static MissionAction Move(string w) => new(MissionActionKind.MoveTo, w);
+    private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
+
+    private static MissionTimeline Of(MissionProgram program) =>
+        DemoTimelines.Archive(ArchiveRetrieval.Walk(program));
+
+    private static TimelineEvent E(TimelineEventKind kind, string from, string to, int start, int end) =>
+        new(kind, from, to, start, end);
+
+    /// <summary>The programs the animation has to cope with: the two the demo plays and four odd shapes.</summary>
+    private static IEnumerable<(string Name, MissionProgram Program)> Programs()
+    {
+        yield return ("preset", ArchiveRetrieval.Preset);
+        yield return ("fix", DemoPlaythrough.AuthoredFix);
+        yield return ("empty", new MissionProgram(Array.Empty<MissionRule>()));
+        yield return ("never reaches the shelf", new MissionProgram(new[] { Rule(At(Landing), Move(Archive)) }));
+        yield return ("returns empty", new MissionProgram(new[]
+        {
+            Rule(At(Landing), Move(Archive)),
+            Rule(At(Archive), new MissionAction(MissionActionKind.ReturnToCraft)),
+        }));
+        yield return ("bounces", new MissionProgram(new[]
+        {
+            Rule(At(Landing), Move(Archive)),
+            Rule(At(Archive), Move(Shelf)),
+            Rule(At(Shelf), Move(Archive)),
+            Rule(At(Archive), Move(Shelf)),
+            Rule(At(Shelf), Move(Archive)),
+            Rule(At(Archive), Move(Shelf)),
+            Rule(At(Shelf), Move(Archive)),
+            Rule(At(Archive), Move(Shelf)),
+        }));
+    }
+
+    [Test]
+    public void ThePresetsTrip_TripsTheAlarm_WhileThePatrolIsAtTheShelf()
+    {
+        var bot = Of(ArchiveRetrieval.Preset).Bot;
+
+        Assert.That(bot, Is.EqualTo(new[]
+        {
+            E(TimelineEventKind.Move, Landing, Archive, 0, 200),
+            E(TimelineEventKind.Move, Archive, Shelf, 200, 400),
+            E(TimelineEventKind.Alarm, Shelf, Shelf, 400, 550),
+            E(TimelineEventKind.Return, Shelf, Landing, 550, 750),
+        }));
+        var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
+        Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives));
+        Assert.That(alarm.End, Is.LessThanOrEqualTo(DemoTimelines.PatrolLeaves));
+    }
+
+    [Test]
+    public void TheFixesTrip_WaitsThePatrolOut_ThenSamples()
+    {
+        var bot = Of(DemoPlaythrough.AuthoredFix).Bot;
+
+        Assert.That(bot, Is.EqualTo(new[]
+        {
+            E(TimelineEventKind.Move, Landing, Archive, 0, 200),
+            E(TimelineEventKind.Move, Archive, Shelf, 200, 400),
+            E(TimelineEventKind.Wait, Shelf, Shelf, 400, 650),
+            E(TimelineEventKind.Sample, Shelf, Shelf, 650, 750),
+            E(TimelineEventKind.Return, Shelf, Landing, 750, 950),
+        }));
+        Assert.That(bot.Single(e => e.Kind == TimelineEventKind.Sample).Start,
+            Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves));
+    }
+
+    [Test]
+    public void ThePatrol_IsTheSameForEveryProgram()
+    {
+        var preset = Of(ArchiveRetrieval.Preset).Patrol;
+
+        Assert.That(preset, Is.Not.Empty);
+        foreach (var (name, program) in Programs())
+            Assert.That(Of(program).Patrol, Is.EqualTo(preset), name);
+    }
+
+    [Test]
+    public void EveryArchiveTrip_EndsWithTheBotAtTheLanding_InsideTheWorkSpan()
+    {
+        foreach (var (name, program) in Programs())
+        {
+            var bot = Of(program).Bot;
+
+            if (bot.Count == 0)
+            {
+                Assert.That(program.Rules, Is.Empty, $"{name}: only a program that never moved has no bot events");
+                continue;
+            }
+
+            Assert.That(bot[^1].To, Is.EqualTo(Landing), name);
+            Assert.That(bot[^1].End, Is.LessThanOrEqualTo(1000), name);
+            for (var i = 0; i < bot.Count; i++)
+            {
+                Assert.That(bot[i].Start, Is.GreaterThanOrEqualTo(0), name);
+                Assert.That(bot[i].Start, Is.LessThan(bot[i].End), $"{name}: event {i} has length");
+                if (i > 0)
+                {
+                    Assert.That(bot[i].Start, Is.GreaterThanOrEqualTo(bot[i - 1].End), $"{name}: event {i} overlaps");
+                    Assert.That(bot[i].From, Is.EqualTo(bot[i - 1].To), $"{name}: event {i} starts where the last ended");
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void TheAnimation_NeverContradictsTheDebrief()
+    {
+        foreach (var (name, program) in Programs())
+        {
+            var walk = ArchiveRetrieval.Walk(program);
+            var kinds = DemoTimelines.Archive(walk).Bot.Select(e => e.Kind).ToList();
+
+            Assert.That(kinds.Contains(TimelineEventKind.Alarm), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Scorched), name);
+            Assert.That(kinds.Contains(TimelineEventKind.Sample), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Recovered), name);
+        }
+    }
+
+    [Test]
+    public void TheRiftTrip_GoesToTheSeam_Mines_AndComesBack()
+    {
+        var rift = DemoTimelines.Rift();
+
+        Assert.That(rift.Bot, Is.EqualTo(new[]
+        {
+            E(TimelineEventKind.Move, Landing, "seam", 0, 200),
+            E(TimelineEventKind.Mine, "seam", "seam", 200, 800),
+            E(TimelineEventKind.Return, "seam", Landing, 800, 1000),
+        }));
+        Assert.That(rift.Patrol, Is.Empty);
+        Assert.That(rift.PatrolAt(500), Is.Null);
+    }
+
+    [Test]
+    public void ThePose_HasTheBotAboard_UntilTheCraftHasLanded()
+    {
+        var timeline = Of(ArchiveRetrieval.Preset);
+        var post = new Leg("patrol_post", "patrol_post", 0);
+
+        var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40), timeline);
+        Assert.That(preparing, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post, false)));
+
+        var outbound = StagePose.At(new TripMoment(MissionPhase.Outbound, 600, 200), timeline);
+        Assert.That(outbound, Is.EqualTo(new StagePose(new Leg("approach", "landing", 600), null, null, post, false)));
+
+        var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400), timeline);
+        Assert.That(working.Craft, Is.EqualTo(new Leg("landing", "landing", 0)));
+        Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Archive, 500)));
+        Assert.That(working.Doing, Is.EqualTo(TimelineEventKind.Move));
+        Assert.That(working.Patrol, Is.EqualTo(post));
+
+        var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 250, 800), timeline);
+        Assert.That(inbound, Is.EqualTo(new StagePose(new Leg("landing", "approach", 250), null, null, post, false)));
+
+        foreach (var phase in new[] { MissionPhase.Unloading, MissionPhase.Delivered })
+        {
+            var home = StagePose.At(new TripMoment(phase, 1000, 1000), timeline);
+            Assert.That(home, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post, false)), phase.ToString());
+        }
+    }
+
+    [Test]
+    public void ThePose_RaisesTheAlarm_OnlyDuringTheAlarm()
+    {
+        var timeline = Of(ArchiveRetrieval.Preset);
+
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 475, 0), timeline).Alarm, Is.True);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 300, 0), timeline).Alarm, Is.False);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 600, 0), timeline).Alarm, Is.False);
+    }
+
+    [Test]
+    public void BetweenEvents_TheBotStandsWhereTheLastOneLeftIt()
+    {
+        var timeline = new MissionTimeline(
+            new[]
+            {
+                E(TimelineEventKind.Move, Landing, Archive, 100, 200),
+                E(TimelineEventKind.Sample, Archive, Archive, 400, 500),
+            },
+            Array.Empty<TimelineEvent>());
+
+        Assert.That(timeline.BotAt(50), Is.EqualTo((new Leg(Landing, Landing, 0), TimelineEventKind.Hold)), "before the first");
+        Assert.That(timeline.BotAt(300), Is.EqualTo((new Leg(Archive, Archive, 0), TimelineEventKind.Hold)), "in a gap");
+        Assert.That(timeline.BotAt(900), Is.EqualTo((new Leg(Archive, Archive, 0), TimelineEventKind.Hold)), "after the last");
+        Assert.That(timeline.BotAt(450), Is.EqualTo((new Leg(Archive, Archive, 500), TimelineEventKind.Sample)), "inside one");
+    }
+
+    [Test]
+    public void ABotWithNoEvents_StandsAtTheLanding()
+    {
+        var empty = Of(new MissionProgram(Array.Empty<MissionRule>()));
+
+        Assert.That(empty.Bot, Is.Empty);
+        Assert.That(empty.BotAt(500), Is.EqualTo((new Leg("landing", "landing", 0), TimelineEventKind.Hold)));
+    }
+
+    [Test]
+    public void ASiteWithNoScene_HasNoTimeline()
+    {
+        Assert.That(DemoTimelines.For(new StratumId("nowhere"), null), Is.Null);
+        Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_archive") }));
+        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null)!.Bot, Is.EqualTo(DemoTimelines.Rift().Bot));
+    }
+
+    [Test]
+    public void TheArchiveWithNoProgram_IsThePresetsTrip()
+    {
+        var none = DemoTimelines.For(new StratumId("native_archive"), null)!;
+
+        Assert.That(none.Bot, Is.EqualTo(Of(ArchiveRetrieval.Preset).Bot));
+    }
+}

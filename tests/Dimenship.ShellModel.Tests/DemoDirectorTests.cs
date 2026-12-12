@@ -304,6 +304,23 @@ public class DemoDirectorTests
     }
 
     [Test]
+    public void TheDirector_KnowsTheProgramATripLaunchedWith()
+    {
+        var vessel = new Vessel();
+        var director = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("end") }, Source);
+        director.Acknowledge();
+        vessel.LaunchToTheArchive();
+        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+        var mission = vessel.Engine.Snapshot.Missions.Single().Id;
+
+        // The program on screen changes after the launch; the trip keeps the one it flew.
+        director.Observe(vessel.Engine.Snapshot, Recovering(), false);
+
+        Assert.That(director.ProgramOf(mission), Is.SameAs(ArchiveRetrieval.Preset));
+        Assert.That(director.ProgramOf(new MissionId(mission.Value + 99)), Is.Null);
+    }
+
+    [Test]
     public void ADebrief_TakesTheLatestDeliveredTrip_AndRetiresTheEarlierOnes()
     {
         var vessel = new Vessel();

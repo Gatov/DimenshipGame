@@ -224,6 +224,15 @@ public sealed class DemoDirector
         }
     }
 
+    /// <summary>
+    /// The program <paramref name="mission"/> launched with, or null for a trip the director has
+    /// not seen launch (another site's, or one it never observed). The animation reads this rather
+    /// than the program on screen, for the reason a debrief does: a player who edits the program
+    /// while the craft is away has not changed what the craft is doing.
+    /// </summary>
+    public MissionProgram? ProgramOf(MissionId mission) =>
+        _captured.TryGetValue(mission.Value, out var trip) ? trip.Program : null;
+
     private void MoveOn()
     {
         // Checked before anything is touched. A beat that chooses its successor reads the world,
