@@ -180,6 +180,14 @@ public static class PublisherDemo
     /// first; F8 stopped where the first order finished, with the bot part-way onto the pad, and
     /// LAUNCH was refused; and the second order finished mid-flight, which pauses the driver and
     /// stood the trip still under the presenter.
+    /// <para>
+    /// It also lasts, which Aboard alone did not: the finished bot was whole in the buffer for one
+    /// tick, and the next put half a unit of it on the line. F8 stops on the tick an objective first
+    /// holds, and a running clock can advance once more before the shell hands the director a
+    /// snapshot, so the director missed that tick and the beat stood still until the whole bot
+    /// reached the hold. A bot the finished order has let go stays where it is until the presenter
+    /// moves it.
+    /// </para>
     /// </summary>
     private static bool Assembled(WorldSnapshot snapshot, string bot) =>
         Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));
