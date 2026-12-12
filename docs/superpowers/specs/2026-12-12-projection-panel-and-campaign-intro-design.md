@@ -104,11 +104,12 @@ pixel-exact.
 - **What this costs:** the content is not seen rising. This is deliberate. The moment that is
   worth the player's attention is the content arriving, not the hinge.
 
-### Decision 2. The perspective is a real projection, and it never inverts
+### Decision 2. The perspective is one projection, fitted to the sketch
 
-The sketch's 45° frame is wider at the top than at the bottom, which reads as the panel leaning
-toward the viewer, so as drawn the motion would seem to flip halfway. The plate's corners come
-from one rule, so every frame between flat and upright is consistent.
+The sketch's three frames are consistent: at 0° and at 45° the top edge is narrower than the
+bottom one, because it is farther away, and the keystone eases off as the plate rises. The plate's
+corners come from one rule that reproduces those frames, so every frame between them is
+consistent too, rather than being interpolated between three drawings.
 
 **The rule.** The plate is the final rectangle `(X, Y, W, H)`, hinged on its bottom edge and
 tilted back by an angle `θ`, from `0°` (lying flat, top edge away from the viewer) to `90°`
@@ -118,22 +119,30 @@ the hinge and `H·cos θ` behind the screen plane, so its scale is `s = D / (D +
 height on screen above the hinge is `E + (H·sin θ − E)·s`. The top edge is centred and `W·s`
 wide. The bottom edge never moves.
 
-With **`D = 2·H` and `E = 0.6·H`**, the plate at `0°` is a trapezoid 20% of its final height with
-a top edge two-thirds of its final width, which matches the sketch's first frame. From there, both
-the height and the top width grow **monotonically** to the final rectangle:
+**Fitted to the sketch.** Measured off the sketch, relative to each frame's own bottom width and
+the upright panel's proportions, the flat frame is about 37% of the upright height with a top edge
+about 74% of the bottom, and the 45° frame about 85% and 85%. **`D = 3·H` and `E = 1.5·H`** come
+close to both:
 
 | θ | 0° | 15° | 30° | 45° | 60° | 75° | 90° |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| height / H | 0.20 | 0.37 | 0.53 | 0.68 | 0.81 | 0.92 | 1.00 |
-| top width / W | 0.67 | 0.67 | 0.70 | 0.74 | 0.80 | 0.89 | 1.00 |
+| height / H | 0.38 | 0.56 | 0.72 | 0.86 | 0.96 | 1.01 | 1.00 |
+| top width / W | 0.75 | 0.76 | 0.78 | 0.81 | 0.86 | 0.92 | 1.00 |
+| the sketch | 0.37, 0.74 | | | 0.85, 0.85 | | | 1, 1 |
 
+- **The camera is above the upright plate's top edge** (`E > H`), which is what the sketch's
+  steep 0° frame implies: the viewer looks down on the console. A consequence is real and is kept:
+  just before upright, a plate still leaning back slightly reads about 1% taller than it ends,
+  and settles. A camera at or below the top edge would make the height strictly increasing, but
+  it cannot give the sketch's flat frame without a much sharper keystone than the sketch draws.
 - The rule lives in `Dimenship.Shell` as `ProjectionGeometry.Corners(rect, tiltPermille)`,
   engine-free and tested, like `StageGeometry` and `GraphCamera`. The tests are the invariants
   that the eye catches when broken: at full tilt the corners equal the rectangle exactly; the
-  bottom edge is fixed at every tilt; height and top width never decrease as tilt increases; and
-  the top edge is never wider than the bottom one.
-- The angle is eased (ease-out cubic), with **no overshoot**. A plate that bounces past upright is
-  a toy, and the shell is a console.
+  bottom edge is fixed at every tilt; the top width never decreases as tilt increases; the top
+  edge is never wider than the bottom one; and the height never exceeds its final value by more
+  than 2%.
+- The angle is eased (ease-out cubic), with **no overshoot** in the angle itself. A plate that
+  bounces past upright is a toy, and the shell is a console.
 
 ### Decision 3. The panel rises from where it belongs, and folds back there
 
@@ -459,7 +468,7 @@ Not part of this design's build. Recorded so the component's shape is checked ag
 | The sketch | This design | Why |
 | :--- | :--- | :--- |
 | The panel rises with its content on it | A blank plate rises; content is projected once upright | No 3D, no text in perspective (Decision 1) |
-| The 45° frame is wider at the top | One projection rule, monotone throughout | The sketch's frame reads as leaning forward (Decision 2) |
+| Three keyframes | One projection rule fitted to them | Every frame between them is consistent (Decision 2) |
 | A generic emitter at the bottom centre | Rises from its origin and folds back there | Shows where it came from and where to find it again (Decision 3) |
 | Frosted glass | Transparent glass | The frost samples the backdrop, not the shell behind (Decision 7) |
 | About 65% of the screen | Narrower for the intro; up to 65% for a panel with art | Prose needs a readable line length (Decision 13) |
