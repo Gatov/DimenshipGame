@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.Content;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -66,10 +65,8 @@ public sealed partial class DemoOverlay : Control
     private bool _suspending;
     private bool _finished;
 
-    /// <summary>The trip on screen as of the last snapshot, and its site; both null while the panel is hidden.</summary>
+    /// <summary>The trip on screen as of the last snapshot; null while the panel is hidden.</summary>
     private MissionState? _mission;
-
-    private StratumDefinition? _site;
 
     /// <summary>
     /// The last trip the panel was bound to and the speed set for. Kept while the panel is hidden,
@@ -140,13 +137,10 @@ public sealed partial class DemoOverlay : Control
         // minimum changes with the rows a beat gives it, so it is placed again on either rather
         // than once. The mission panel likewise, and its minimum changes when a trip binds a scene
         // or falls back to its one line.
-        _frame.ItemRectChanged += PlaceTracker;
+        _frame.ItemRectChanged += PlaceLayers;
         _tracker.MinimumSizeChanged += PlaceTracker;
-        PlaceTracker();
-
-        _frame.ItemRectChanged += PlaceTrip;
         _animation.MinimumSizeChanged += PlaceTrip;
-        PlaceTrip();
+        PlaceLayers();
 
         // Beat zero is on screen before the first snapshot arrives: the intro plate is the first
         // thing the demo shows, and it should not wait on the simulation to be shown it.
@@ -223,8 +217,7 @@ public sealed partial class DemoOverlay : Control
         // The centre view outlives the overlay, which frees itself after the last beat and is
         // replaced on every presenter jump; a handler left on it would be called on a freed node
         // the next time a split moved.
-        _frame.ItemRectChanged -= PlaceTracker;
-        _frame.ItemRectChanged -= PlaceTrip;
+        _frame.ItemRectChanged -= PlaceLayers;
     }
 
     /// <summary>
@@ -235,16 +228,17 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_finished || _mission is null || _site is null || _snapshot is null)
+        if (!_finished && _mission is not null && _snapshot is not null)
         {
-            return;
+            _animation.Present(_mission, _snapshot.Tick, _ports.TickPhasePermille());
         }
+    }
 
-        // Null only for a cancelled or lost trip, which Pick never answers.
-        if (TripClock.Of(_mission, _site, _snapshot.Tick, _ports.TickPhasePermille()) is { } moment)
-        {
-            _animation.Present(moment);
-        }
+    /// <summary>Both layers over the centre view, placed again whenever it moves.</summary>
+    private void PlaceLayers()
+    {
+        PlaceTracker();
+        PlaceTrip();
     }
 
     /// <summary>
@@ -377,7 +371,6 @@ public sealed partial class DemoOverlay : Control
         if (mission is null || site is null)
         {
             _mission = null;
-            _site = null;
             SetShown(_animation, false);
             return;
         }
@@ -393,7 +386,6 @@ public sealed partial class DemoOverlay : Control
         }
 
         _mission = mission;
-        _site = site;
         SetShown(_animation, true);
     }
 

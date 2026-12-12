@@ -166,7 +166,7 @@ public static class DemoTimelines
             switch (step.Kind)
             {
                 case WalkStepKind.MoveTo:
-                    Add(TimelineEventKind.Move, step.Waypoint ?? at, MoveLength);
+                    Add(TimelineEventKind.Move, step.Waypoint, MoveLength);
                     break;
                 case WalkStepKind.WaitForPatrol:
                     // The first wait is stretched to the patrol's leaving when it is placed; a later

@@ -1,7 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
-
 namespace Dimenship.Shell;
 
 /// <summary>
@@ -49,54 +45,26 @@ public sealed record FrameArtLoadResult(FrameArt? Art, IReadOnlyList<string> War
 /// </summary>
 public static class FrameArtSerializer
 {
-    /// <summary>The catalog's id pattern, so a socket id could be a content id if sockets ever become content.</summary>
-    private static readonly Regex IdPattern = new("^[a-z][a-z0-9_]*$", RegexOptions.CultureInvariant);
-
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    };
-
-    private sealed record PointDto(int? X, int? Y);
-
-    private sealed record SizeDto(int? Width, int? Height);
-
-    private sealed record SocketDto(string? Id, PointDto? Anchor, PointDto? Box);
+    private sealed record SocketDto(string? Id, ArtSidecar.PointDto? Anchor, ArtSidecar.PointDto? Box);
 
     private sealed record Dto(
         string? Notes,
         string? Frame,
         string? Artwork,
-        SizeDto? Canvas,
+        ArtSidecar.SizeDto? Canvas,
         List<SocketDto?>? Sockets);
 
     public static FrameArtLoadResult Load(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        if (ArtSidecar.Parse<Dto>(json, out var failure) is not { } dto)
         {
-            return Failed("placement file is empty");
-        }
-
-        Dto? dto;
-        try
-        {
-            dto = JsonSerializer.Deserialize<Dto>(json, Options);
-        }
-        catch (JsonException e)
-        {
-            return Failed($"placement file is not valid: {e.Message}");
-        }
-
-        if (dto is null)
-        {
-            return Failed("placement file deserialized to null");
+            return new FrameArtLoadResult(null, new[] { failure! });
         }
 
         var warnings = new List<string>();
-        var frame = Required(dto.Frame, "frame", warnings);
-        var artwork = Required(dto.Artwork, "artwork", warnings);
-        var canvas = ReadCanvas(dto.Canvas, warnings);
+        var frame = ArtSidecar.Required(dto.Frame, "frame", warnings);
+        var artwork = ArtSidecar.Required(dto.Artwork, "artwork", warnings);
+        var canvas = ArtSidecar.ReadCanvas(dto.Canvas, warnings);
         var sockets = ReadSockets(dto.Sockets, canvas, warnings);
 
         return warnings.Count > 0 || frame is null || artwork is null || canvas is null
@@ -141,50 +109,6 @@ public static class FrameArtSerializer
         return warnings;
     }
 
-    private static FrameArtLoadResult Failed(string warning) => new(null, new[] { warning });
-
-    private static string? Required(string? value, string name, List<string> warnings)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            return value;
-        }
-
-        warnings.Add($"placement names no {name}");
-        return null;
-    }
-
-    private static (int W, int H)? ReadCanvas(SizeDto? dto, List<string> warnings)
-    {
-        if (dto is null)
-        {
-            warnings.Add("placement names no canvas");
-            return null;
-        }
-
-        var width = Positive(dto.Width, "width", warnings);
-        var height = Positive(dto.Height, "height", warnings);
-
-        return width is { } w && height is { } h ? (w, h) : null;
-    }
-
-    private static int? Positive(int? value, string name, List<string> warnings)
-    {
-        if (value is not { } number)
-        {
-            warnings.Add($"canvas names no {name}");
-            return null;
-        }
-
-        if (number > 0)
-        {
-            return number;
-        }
-
-        warnings.Add($"canvas {name} must be positive, not {number}");
-        return null;
-    }
-
     private static IReadOnlyList<FrameArtSocket> ReadSockets(
         List<SocketDto?>? dtos, (int W, int H)? canvas, List<string> warnings)
     {
@@ -212,7 +136,7 @@ public static class FrameArtSerializer
                 continue;
             }
 
-            if (!IdPattern.IsMatch(dto.Id))
+            if (!ArtSidecar.IdPattern.IsMatch(dto.Id))
             {
                 warnings.Add($"socket id '{dto.Id}' is not a valid id");
                 continue;
@@ -224,8 +148,8 @@ public static class FrameArtSerializer
                 continue;
             }
 
-            var anchor = Point(dto.Anchor, $"socket '{dto.Id}' anchor", warnings);
-            var box = Point(dto.Box, $"socket '{dto.Id}' box", warnings);
+            var anchor = ArtSidecar.Point(dto.Anchor, $"socket '{dto.Id}' anchor", warnings);
+            var box = ArtSidecar.Point(dto.Box, $"socket '{dto.Id}' box", warnings);
 
             if (anchor is not { } a || box is not { } b)
             {
@@ -242,28 +166,5 @@ public static class FrameArtSerializer
         }
 
         return sockets;
-    }
-
-    private static (int X, int Y)? Point(PointDto? dto, string what, List<string> warnings)
-    {
-        if (dto is null)
-        {
-            warnings.Add($"{what} is missing");
-            return null;
-        }
-
-        if (dto.X is not { } x)
-        {
-            warnings.Add($"{what} names no x");
-            return null;
-        }
-
-        if (dto.Y is not { } y)
-        {
-            warnings.Add($"{what} names no y");
-            return null;
-        }
-
-        return (x, y);
     }
 }

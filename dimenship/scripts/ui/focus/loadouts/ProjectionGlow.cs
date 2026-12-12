@@ -42,4 +42,21 @@ public static class ProjectionGlow
         material.SetShaderParameter("tint", ShellPalette.Projection);
         return material;
     }
+
+    /// <summary>
+    /// Draws <paramref name="item"/> through <paramref name="glow"/>, or, with no shader, in the
+    /// projection colour with no halo: the art still reads, only without its glow. One copy, so
+    /// every stage that projects line art falls back the same way.
+    /// </summary>
+    public static void Apply(CanvasItem item, ShaderMaterial? glow)
+    {
+        if (glow is not null)
+        {
+            item.Material = glow;
+        }
+        else
+        {
+            item.SelfModulate = ShellPalette.Projection;
+        }
+    }
 }

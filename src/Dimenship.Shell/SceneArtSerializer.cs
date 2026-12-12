@@ -1,7 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
-
 namespace Dimenship.Shell;
 
 /// <summary>
@@ -47,101 +43,29 @@ public static class SceneArtSerializer
     /// <summary>The place every scene's craft sets down on, and every bot starts and ends at.</summary>
     public const string Landing = "landing";
 
-    /// <summary>The catalog's id pattern, so a place id is spelt the way a waypoint id is.</summary>
-    private static readonly Regex IdPattern = new("^[a-z][a-z0-9_]*$", RegexOptions.CultureInvariant);
-
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    };
-
-    private sealed record PointDto(int? X, int? Y);
-
-    private sealed record SizeDto(int? Width, int? Height);
-
     private sealed record Dto(
         string? Notes,
         string? Scene,
         string? Artwork,
-        SizeDto? Canvas,
-        Dictionary<string, PointDto?>? Places);
+        ArtSidecar.SizeDto? Canvas,
+        Dictionary<string, ArtSidecar.PointDto?>? Places);
 
     public static SceneArtLoadResult Load(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
+        if (ArtSidecar.Parse<Dto>(json, out var failure) is not { } dto)
         {
-            return Failed("placement file is empty");
-        }
-
-        Dto? dto;
-        try
-        {
-            dto = JsonSerializer.Deserialize<Dto>(json, Options);
-        }
-        catch (JsonException e)
-        {
-            return Failed($"placement file is not valid: {e.Message}");
-        }
-
-        if (dto is null)
-        {
-            return Failed("placement file deserialized to null");
+            return new SceneArtLoadResult(null, new[] { failure! });
         }
 
         var warnings = new List<string>();
-        var scene = Required(dto.Scene, "scene", warnings);
-        var artwork = Required(dto.Artwork, "artwork", warnings);
-        var canvas = ReadCanvas(dto.Canvas, warnings);
+        var scene = ArtSidecar.Required(dto.Scene, "scene", warnings);
+        var artwork = ArtSidecar.Required(dto.Artwork, "artwork", warnings);
+        var canvas = ArtSidecar.ReadCanvas(dto.Canvas, warnings);
         var places = ReadPlaces(dto.Places, canvas, warnings);
 
         return warnings.Count > 0 || scene is null || artwork is null || canvas is null
             ? new SceneArtLoadResult(null, warnings)
             : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places), warnings);
-    }
-
-    private static SceneArtLoadResult Failed(string warning) => new(null, new[] { warning });
-
-    private static string? Required(string? value, string name, List<string> warnings)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            return value;
-        }
-
-        warnings.Add($"placement names no {name}");
-        return null;
-    }
-
-    private static (int Width, int Height)? ReadCanvas(SizeDto? dto, List<string> warnings)
-    {
-        if (dto is null)
-        {
-            warnings.Add("placement names no canvas");
-            return null;
-        }
-
-        var width = Positive(dto.Width, "width", warnings);
-        var height = Positive(dto.Height, "height", warnings);
-
-        return width is { } w && height is { } h ? (w, h) : null;
-    }
-
-    private static int? Positive(int? value, string name, List<string> warnings)
-    {
-        if (value is not { } number)
-        {
-            warnings.Add($"canvas names no {name}");
-            return null;
-        }
-
-        if (number > 0)
-        {
-            return number;
-        }
-
-        warnings.Add($"canvas {name} must be positive, not {number}");
-        return null;
     }
 
     /// <summary>
@@ -150,7 +74,7 @@ public static class SceneArtSerializer
     /// anything and the file would still read as correct.
     /// </summary>
     private static IReadOnlyDictionary<string, (int X, int Y)> ReadPlaces(
-        Dictionary<string, PointDto?>? dtos, (int Width, int Height)? canvas, List<string> warnings)
+        Dictionary<string, ArtSidecar.PointDto?>? dtos, (int Width, int Height)? canvas, List<string> warnings)
     {
         var places = new Dictionary<string, (int X, int Y)>();
 
@@ -162,13 +86,13 @@ public static class SceneArtSerializer
 
         foreach (var (id, dto) in dtos)
         {
-            if (!IdPattern.IsMatch(id))
+            if (!ArtSidecar.IdPattern.IsMatch(id))
             {
                 warnings.Add($"place id '{id}' is not a valid id");
                 continue;
             }
 
-            if (Point(dto, $"place '{id}'", warnings) is not { } point)
+            if (ArtSidecar.Point(dto, $"place '{id}'", warnings) is not { } point)
             {
                 continue;
             }
@@ -193,28 +117,6 @@ public static class SceneArtSerializer
         return places;
     }
 
-    private static (int X, int Y)? Point(PointDto? dto, string what, List<string> warnings)
-    {
-        if (dto is null)
-        {
-            warnings.Add($"{what} is missing");
-            return null;
-        }
-
-        if (dto.X is not { } x)
-        {
-            warnings.Add($"{what} names no x");
-            return null;
-        }
-
-        if (dto.Y is not { } y)
-        {
-            warnings.Add($"{what} names no y");
-            return null;
-        }
-
-        return (x, y);
-    }
 }
 
 /// <summary>

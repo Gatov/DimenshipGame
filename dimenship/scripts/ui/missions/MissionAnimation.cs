@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -62,6 +63,10 @@ public sealed partial class MissionAnimation : PanelContainer
     private readonly Actor _craft;
     private readonly Actor _bot;
     private readonly Actor _patrol;
+
+    /// <summary>The three actors in drawing order, patrol under craft under bot.</summary>
+    private readonly Actor[] _actors;
+
     private readonly AlarmRing _ring;
 
     private readonly VBoxContainer _fallback;
@@ -76,6 +81,9 @@ public sealed partial class MissionAnimation : PanelContainer
     private StageFit _fit;
     private int _glyphSize;
     private StagePose? _pose;
+
+    /// <summary>The moment last drawn, so a paused trip is not drawn again sixty times a second.</summary>
+    private TripMoment? _presented;
 
     private string? _shownWord;
     private long _shownLeft = -1;
@@ -132,8 +140,9 @@ public sealed partial class MissionAnimation : PanelContainer
         _craft = new Actor("craft", Projected(glow));
         _bot = new Actor("bot", Projected(glow));
         _patrol = new Actor("patrol", Projected(glow));
+        _actors = new[] { _patrol, _craft, _bot };
 
-        foreach (var actor in new[] { _patrol, _craft, _bot })
+        foreach (var actor in _actors)
         {
             _stage.AddChild(actor.Rect);
         }
@@ -179,9 +188,10 @@ public sealed partial class MissionAnimation : PanelContainer
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
         // actors are not left where its pose put them.
         _pose = null;
-        _craft.Rect.Visible = _bot.Rect.Visible = _patrol.Rect.Visible = _ring.Visible = false;
+        _presented = null;
+        HideActors();
 
-        _title.Text = $"MISSION · {site.Label.ToUpperInvariant()}";
+        _title.Text = $"MISSION · {Labels.Site(site.Id)}";
 
         var entry = MissionArtLibrary.Scene(site.Id);
         var problem = entry.Warnings.Count > 0 ? entry.Warnings[0] : null;
@@ -219,7 +229,7 @@ public sealed partial class MissionAnimation : PanelContainer
     {
         _art = null;
         _svg = null;
-        _craft.Rect.Visible = _bot.Rect.Visible = _patrol.Rect.Visible = _ring.Visible = false;
+        HideActors();
 
         _stage.Visible = false;
         _fallback.Visible = true;
@@ -240,9 +250,21 @@ public sealed partial class MissionAnimation : PanelContainer
         _stage.CustomMinimumSize = new Vector2(0, Mathf.Floor(height));
     }
 
+    private void HideActors()
+    {
+        foreach (var actor in _actors)
+        {
+            actor.Rect.Visible = false;
+        }
+
+        _ring.Visible = false;
+    }
+
     /// <summary>
-    /// Draws <paramref name="moment"/>. Called per frame while the panel is shown, and cheap enough
-    /// for it: the textures are rasterised on <see cref="Bind"/> and resize only, and a frame
+    /// Draws <paramref name="mission"/> at <paramref name="tick"/> and <paramref name="permille"/>
+    /// of the next (<see cref="TripClock.Of"/>, over the site <see cref="Bind"/> was given). Called
+    /// per frame while the panel is shown, and cheap enough for it: the textures are rasterised on
+    /// <see cref="Bind"/> and resize only, a moment already drawn is not drawn again, and a frame
     /// moves glyphs and rewrites a label only when its text changed.
     /// <para>
     /// The time left is derived from the moment rather than handed in as a tick: the trip's
@@ -253,16 +275,19 @@ public sealed partial class MissionAnimation : PanelContainer
     /// </para>
     /// <para>
     /// A cancelled or lost trip has no moment (<see cref="TripClock.Of"/> answers null for both),
-    /// so handing one in is the caller's bug, and <see cref="StagePose.At"/> says so by throwing.
+    /// and draws nothing; <see cref="TripOnScreen.Pick"/> never answers one.
     /// </para>
     /// </summary>
-    public void Present(TripMoment moment)
+    public void Present(MissionState mission, long tick, int permille)
     {
-        if (_site is null || _timeline is null)
+        if (_site is null || _timeline is null
+            || TripClock.Of(mission, _site, tick, permille) is not { } moment
+            || moment == _presented)
         {
             return;
         }
 
+        _presented = moment;
         _pose = StagePose.At(moment, _timeline);
 
         var word = _pose.Alarm ? "ALARM" : PhaseWord(moment.Phase);
@@ -321,7 +346,7 @@ public sealed partial class MissionAnimation : PanelContainer
 
         _glyphSize = StageGeometry.Scale(GlyphCanvas, _fit.ScalePermille);
 
-        foreach (var actor in new[] { _craft, _bot, _patrol })
+        foreach (var actor in _actors)
         {
             actor.Rect.Size = new Vector2(_glyphSize, _glyphSize);
             actor.Rect.Texture = MissionArtLibrary.Glyph(actor.Name) is { } svg
@@ -384,51 +409,27 @@ public sealed partial class MissionAnimation : PanelContainer
     /// </summary>
     private static string? MissingPlace(StratumId site, SceneArt art, MissionTimeline timeline)
     {
-        // The craft's two places are not listed: the sidecar was refused already if it lacked
-        // either (SceneArtSerializer), and a bot with no events stands on the landing.
-        var places = new List<string>();
-
-        foreach (var e in timeline.Bot)
+        if (timeline.Places.FirstOrDefault(place => !art.Places.ContainsKey(place)) is not { } place)
         {
-            places.Add(e.From);
-            places.Add(e.To);
+            return null;
         }
 
-        foreach (var e in timeline.Patrol)
+        var problem = $"{site}.json: the trip visits '{place}', which the scene does not place";
+
+        if (WarnedPlaces.Add((site, place)))
         {
-            places.Add(e.From);
-            places.Add(e.To);
+            GD.PushWarning($"Mission art: {problem}");
         }
 
-        foreach (var place in places)
-        {
-            if (art.Places.ContainsKey(place))
-            {
-                continue;
-            }
-
-            var problem = $"{site}.json: the trip visits '{place}', which the scene does not place";
-
-            if (WarnedPlaces.Add((site, place)))
-            {
-                GD.PushWarning($"Mission art: {problem}");
-            }
-
-            return problem;
-        }
-
-        return null;
+        return problem;
     }
 
-    private static string PhaseWord(MissionPhase phase) => phase switch
-    {
-        MissionPhase.Preparing => "PREPARING",
-        MissionPhase.Outbound => "OUTBOUND",
-        MissionPhase.Working => "ON SITE",
-        MissionPhase.Inbound => "INBOUND",
-        MissionPhase.Unloading => "UNLOADING",
-        _ => phase.ToString().ToUpperInvariant(),
-    };
+    /// <summary>
+    /// The pad's own phase words (<see cref="Labels.Phase"/>), but for the time on site: the panel
+    /// is showing what the bot does there, so it reads <c>ON SITE</c> where the pad reads <c>WORKING</c>.
+    /// </summary>
+    private static string PhaseWord(MissionPhase phase) =>
+        phase == MissionPhase.Working ? "ON SITE" : Labels.Phase(phase);
 
     /// <summary>Simulated time as <c>mm:ss</c>. A trip is minutes long, so it never needs the hour.</summary>
     private static string Clock(long ticks) => string.Create(
@@ -445,17 +446,7 @@ public sealed partial class MissionAnimation : PanelContainer
             Visible = false,
         };
 
-        // A missing shader leaves the art in the projection colour with no halo, as LoadoutStage
-        // falls back: it still reads, only without its glow.
-        if (glow is not null)
-        {
-            rect.Material = glow;
-        }
-        else
-        {
-            rect.SelfModulate = ShellPalette.Projection;
-        }
-
+        ProjectionGlow.Apply(rect, glow);
         return rect;
     }
 

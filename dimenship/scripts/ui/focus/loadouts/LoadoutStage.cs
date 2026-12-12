@@ -76,14 +76,7 @@ public sealed partial class LoadoutStage : Control
             StretchMode = TextureRect.StretchModeEnum.Scale,
         };
 
-        if (ProjectionGlow.Create() is { } glow)
-        {
-            _art.Material = glow;
-        }
-        else
-        {
-            _art.SelfModulate = ShellPalette.Projection;
-        }
+        ProjectionGlow.Apply(_art, ProjectionGlow.Create());
 
         AddChild(_art);
 

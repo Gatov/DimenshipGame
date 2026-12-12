@@ -272,10 +272,10 @@ public class DemoTimelinesTests
         var post = new Leg("patrol_post", "patrol_post", 0);
 
         var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40), timeline);
-        Assert.That(preparing, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post, false)));
+        Assert.That(preparing, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post)));
 
         var outbound = StagePose.At(new TripMoment(MissionPhase.Outbound, 600, 200), timeline);
-        Assert.That(outbound, Is.EqualTo(new StagePose(new Leg("approach", "landing", 600), null, null, post, false)));
+        Assert.That(outbound, Is.EqualTo(new StagePose(new Leg("approach", "landing", 600), null, null, post)));
 
         var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400), timeline);
         Assert.That(working.Craft, Is.EqualTo(new Leg("landing", "landing", 0)));
@@ -284,12 +284,12 @@ public class DemoTimelinesTests
         Assert.That(working.Patrol, Is.EqualTo(post));
 
         var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 250, 800), timeline);
-        Assert.That(inbound, Is.EqualTo(new StagePose(new Leg("landing", "approach", 250), null, null, post, false)));
+        Assert.That(inbound, Is.EqualTo(new StagePose(new Leg("landing", "approach", 250), null, null, post)));
 
         foreach (var phase in new[] { MissionPhase.Unloading, MissionPhase.Delivered })
         {
             var home = StagePose.At(new TripMoment(phase, 1000, 1000), timeline);
-            Assert.That(home, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post, false)), phase.ToString());
+            Assert.That(home, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post)), phase.ToString());
         }
     }
 

@@ -1,4 +1,5 @@
 using Dimenship.Core.State;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -33,7 +34,15 @@ public sealed record Leg(string From, string To, int Permille);
 public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnlyList<TimelineEvent> Patrol)
 {
     /// <summary>Where a bot with no events stands: every scene places the craft's landing.</summary>
-    private const string Landing = "landing";
+    private const string Landing = SceneArtSerializer.Landing;
+
+    /// <summary>
+    /// Every place an event starts or ends at, each once. The craft's approach and landing are not
+    /// listed: a scene that lacks either is refused when its sidecar is read. Answered here, once,
+    /// so the panel that refuses a scene missing one and the test that holds the shipped scenes to
+    /// it read the same list.
+    /// </summary>
+    public IEnumerable<string> Places => Bot.Concat(Patrol).SelectMany(e => new[] { e.From, e.To }).Distinct();
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
     public (Leg Where, TimelineEventKind Doing) BotAt(int permille) =>
@@ -75,9 +84,12 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
 /// place through the phases outside the work, at the start of its list before and at the end after,
 /// so it never pops in at the landing.
 /// </remarks>
-public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol, bool Alarm)
+public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol)
 {
-    private const string Approach = "approach", Landing = "landing";
+    private const string Approach = SceneArtSerializer.Approach, Landing = SceneArtSerializer.Landing;
+
+    /// <summary>The bot has set the alarm off, which is the ring and the header's <c>ALARM</c>.</summary>
+    public bool Alarm => Doing == TimelineEventKind.Alarm;
 
     /// <summary>
     /// The pose of a trip at <paramref name="moment"/>. A cancelled or lost trip has no moment (see
@@ -88,18 +100,17 @@ public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Le
         switch (moment.Phase)
         {
             case MissionPhase.Preparing:
-                return new StagePose(new Leg(Approach, Approach, 0), null, null, timeline.PatrolAt(0), false);
+                return new StagePose(new Leg(Approach, Approach, 0), null, null, timeline.PatrolAt(0));
             case MissionPhase.Outbound:
-                return new StagePose(new Leg(Approach, Landing, moment.PhasePermille), null, null, timeline.PatrolAt(0), false);
+                return new StagePose(new Leg(Approach, Landing, moment.PhasePermille), null, null, timeline.PatrolAt(0));
             case MissionPhase.Working:
                 var (where, doing) = timeline.BotAt(moment.PhasePermille);
-                return new StagePose(new Leg(Landing, Landing, 0), where, doing,
-                    timeline.PatrolAt(moment.PhasePermille), doing == TimelineEventKind.Alarm);
+                return new StagePose(new Leg(Landing, Landing, 0), where, doing, timeline.PatrolAt(moment.PhasePermille));
             case MissionPhase.Inbound:
-                return new StagePose(new Leg(Landing, Approach, moment.PhasePermille), null, null, timeline.PatrolAt(1000), false);
+                return new StagePose(new Leg(Landing, Approach, moment.PhasePermille), null, null, timeline.PatrolAt(1000));
             case MissionPhase.Unloading:
             case MissionPhase.Delivered:
-                return new StagePose(new Leg(Approach, Approach, 0), null, null, timeline.PatrolAt(1000), false);
+                return new StagePose(new Leg(Approach, Approach, 0), null, null, timeline.PatrolAt(1000));
             default:
                 throw new ArgumentOutOfRangeException(nameof(moment), moment.Phase, "A trip with no moment has no pose.");
         }

@@ -1,3 +1,5 @@
+using Dimenship.Shell;
+
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>How a walk ended. Members are appended, never inserted.</summary>
@@ -40,7 +42,7 @@ public enum WalkStepKind { MoveTo, WaitForPatrol, TakeSample, Scorched, ReturnTo
 /// A step is recorded only when an action changes the bot or ends the walk, so a mission animation
 /// laid out from these steps shows what happened and nothing the program merely attempted.
 /// </remarks>
-public sealed record WalkStep(WalkStepKind Kind, string? Waypoint, int Rule);
+public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule);
 
 /// <summary>
 /// A walk's outcome and the steps behind it. The steps are what the animation plays and the outcome
@@ -83,7 +85,7 @@ public static class ArchiveRetrieval
     /// <summary>The program's key in the Programs mock.</summary>
     public const string Key = "archive_retrieval";
 
-    public const string Landing = "landing", Archive = "archive", Shelf = "record_shelf";
+    public const string Landing = SceneArtSerializer.Landing, Archive = "archive", Shelf = "record_shelf";
 
     /// <summary>The waypoints a program can name, in the order the mock offers them.</summary>
     public static IReadOnlyList<(string Id, string Label)> Waypoints { get; } = new[]

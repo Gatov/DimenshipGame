@@ -49,11 +49,7 @@ public class SceneArtTests
         foreach (var (scene, trip, timeline) in cases)
         {
             var places = Scene(scene).Places;
-            var named = timeline.Bot.Concat(timeline.Patrol)
-                .SelectMany(e => new[] { e.From, e.To })
-                .Append("approach")
-                .Append("landing")
-                .Distinct();
+            var named = timeline.Places.Append(SceneArtSerializer.Approach).Append(SceneArtSerializer.Landing);
 
             foreach (var place in named)
             {
