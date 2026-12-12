@@ -45,14 +45,17 @@ public partial class Autopilot : Node
     /// <summary>A wait for the game to answer a move gives up after this much frame time.</summary>
     private const long WaitTimeoutMs = 120_000;
 
-    /// <summary>A control a move needs is given this long, in frame time, to appear after what opens it.</summary>
-    private const long UiWaitMs = 5_000;
-
     /// <summary>The whole run is capped here, so a demo that never ends reports and quits.</summary>
     private const long RunCapMs = 20 * 60 * 1000;
 
     /// <summary>What a move that found no control to use answers.</summary>
     private const string NotOnScreen = "not on screen";
+
+    /// <summary>How a wait that timed out says so, from the timeout itself so the two cannot disagree.</summary>
+    private static readonly string NothingFor = $"{WaitTimeoutMs / 1000} s";
+
+    /// <summary>LAUNCH is pressed at most this many times before the move fails.</summary>
+    private const int LaunchTries = 6;
 
     private readonly RehearsalArguments _arguments;
     private readonly RehearsalLog _log = new();
@@ -76,15 +79,17 @@ public partial class Autopilot : Node
     /// </summary>
     private DemoGlance? _lastGlance;
 
-    private bool _overlayGone;
     private bool _presenterWaiting;
-    private bool _ended;
+    private long _lastPauseCheckMs;
 
     public Autopilot(RehearsalArguments arguments)
     {
         _arguments = arguments;
+        Hands = new PresenterHands(this);
         Name = "Autopilot";
     }
+
+    private PresenterHands Hands { get; }
 
     public override void _Ready()
     {
@@ -98,11 +103,6 @@ public partial class Autopilot : Node
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_ended)
-        {
-            return;
-        }
-
         _clockMs += (long)Math.Round(delta * 1000);
 
         var overlay = FindOverlay();
@@ -175,12 +175,13 @@ public partial class Autopilot : Node
         switch (beatId)
         {
             case "build_pad":
-                return new List<PresenterMove>(SelectPad())
-                {
+                return
+                [
+                    .. SelectPad(),
                     Press("press BUILD", "BUILD"),
                     Press("press CONFIRM BUILD", "CONFIRM BUILD"),
                     FastForward(),
-                };
+                ];
 
             case "extraction_bot":
                 return Assemble("Extraction Bot");
@@ -189,48 +190,27 @@ public partial class Autopilot : Node
                 return Assemble("Evidence Bot");
 
             case "rift":
-                return new List<PresenterMove>(SelectPad())
-                {
-                    PickSite("Rift"),
-                    LoadIfShown(),
-                    PressLaunch(),
-                    new("wait for the craft to land (UNLOAD TO HOLD)", () => OnTheGame(async () =>
-                    {
-                        var startMs = _clockMs;
-                        while (Hands.Button("UNLOAD TO HOLD") is null)
-                        {
-                            if (_clockMs - startMs > WaitTimeoutMs)
-                            {
-                                return "no UNLOAD TO HOLD in 120 s";
-                            }
-
-                            await ResumeIfPaused();
-                            await NextFrame();
-                        }
-
-                        return null;
-                    })),
+                return
+                [
+                    .. Launch("Rift"),
+                    new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
                     Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
                     FastForward(),
-                };
+                ];
 
             case "program":
-                return new List<PresenterMove>();
+                return [];
 
             case "archive":
                 return Launch("Archive");
 
             case "fix":
-                return new List<PresenterMove>
-                {
+                return
+                [
                     Press("open Programs", "Programs"),
-                    new("drop Wait Until Clear before take a sample", async () =>
-                    {
-                        var dropped = await Hands.DropBefore("Wait Until Clear", "take a sample");
-                        await Pause(_pace.ActionMs);
-                        return dropped ? null : "not on screen, or the block refused the drop";
-                    }),
-                }.Concat(Launch("Archive")).ToList();
+                    new("drop Wait Until Clear before take a sample", DropFix),
+                    .. Launch("Archive"),
+                ];
 
             default:
                 return null;
@@ -262,49 +242,85 @@ public partial class Autopilot : Node
         }
     }
 
-    private long _lastPauseCheckMs;
-
-    private PresenterHands Hands => _hands ??= new PresenterHands(this);
-
-    private PresenterHands? _hands;
-
     /// <summary>Opens the base graph and selects Launch Pad 1, the way a presenter does: the graph is given focus by a click on a card first, so that F fits it.</summary>
-    private IEnumerable<PresenterMove> SelectPad() => new[]
-    {
+    private List<PresenterMove> SelectPad() =>
+    [
         Press("open the Base Graph", "Base Graph"),
         ClickLabel("click the Resource Storage card", "Resource Storage"),
         PressKey("fit the graph (F)", Key.F),
         ClickLabel("click the Launch Pad 1 card", "Launch Pad 1"),
-    };
+    ];
 
-    private List<PresenterMove> Assemble(string bot) => new()
-    {
+    private List<PresenterMove> Assemble(string bot) =>
+    [
         Press("open Robotics", "Robotics"),
         ClickLabel($"click {bot}", bot),
         Press("press ASSEMBLE", "ASSEMBLE"),
         Press("press CONFIRM ASSEMBLE", "CONFIRM ASSEMBLE"),
         FastForward(),
-    };
+    ];
 
-    private List<PresenterMove> Launch(string site) => new List<PresenterMove>(SelectPad())
-    {
+    private List<PresenterMove> Launch(string site) =>
+    [
+        .. SelectPad(),
         PickSite(site),
         LoadIfShown(),
         PressLaunch(),
-    };
+    ];
+
+    /// <summary>The rift's craft is home when the pad offers UNLOAD TO HOLD; a wait on the game, so a still screen in it is seen.</summary>
+    private Task<string?> WaitForLanding() => OnTheGame(async () =>
+    {
+        var startMs = _clockMs;
+        while (Hands.Button("UNLOAD TO HOLD") is null)
+        {
+            if (_clockMs - startMs > WaitTimeoutMs)
+            {
+                return $"no UNLOAD TO HOLD in {NothingFor}";
+            }
+
+            await ResumeIfPaused();
+            await Hands.NextFrame();
+        }
+
+        return (string?)null;
+    });
+
+    /// <summary>The fix beat's one edit: <i>Wait Until Clear</i> dropped ahead of <i>Take Sample</i>.</summary>
+    private async Task<string?> DropFix()
+    {
+        var dropped = await Hands.DropBefore("Wait Until Clear", "take a sample");
+        await Hands.Pause(_pace.ActionMs);
+        return dropped ? null : "not on screen, or the block refused the drop";
+    }
 
     /// <summary>Waits for a button to be on screen and enabled, then clicks it, then lets a presenter's beat pass.</summary>
-    private PresenterMove Press(string step, string prefix) => new(step, async () =>
+    private PresenterMove Press(string step, string prefix) => ClickWhen(step, () => Hands.Button(prefix));
+
+    private PresenterMove ClickLabel(string step, string text) => ClickWhen(step, () => Hands.Label(text));
+
+    private PresenterMove ClickWhen(string step, Func<Control?> find) => new(step, async () =>
     {
-        if (await Hands.Until(() => Hands.Button(prefix), UiWaitMs) is not { } button)
+        if (await Hands.Until(find, PresenterHands.UiWaitMs) is not { } control)
         {
             return NotOnScreen;
         }
 
-        await Hands.Click(button);
-        await Pause(_pace.ActionMs);
+        await ClickAndPause(control);
         return null;
     });
+
+    private async Task ClickAndPause(Control control)
+    {
+        await Hands.Click(control);
+        await Hands.Pause(_pace.ActionMs);
+    }
+
+    private async Task KeyAndPause(Key key)
+    {
+        await Hands.Key(key);
+        await Hands.Pause(_pace.ActionMs);
+    }
 
     /// <summary>
     /// LAUNCH, and again after F8 for as long as the pad says it lacks what the site needs. LOAD
@@ -318,17 +334,15 @@ public partial class Autopilot : Node
     /// </summary>
     private PresenterMove PressLaunch() => new("press LAUNCH", async () =>
     {
-        const int tries = 6;
-        for (var attempt = 0; attempt < tries; attempt++)
+        for (var attempt = 0; attempt < LaunchTries; attempt++)
         {
-            if (await Hands.Until(() => Hands.Button("LAUNCH"), UiWaitMs) is not { } button)
+            if (await Hands.Until(() => Hands.Button("LAUNCH"), PresenterHands.UiWaitMs) is not { } button)
             {
                 // No LAUNCH button after an earlier try means the craft is away.
                 return attempt > 0 ? null : NotOnScreen;
             }
 
-            await Hands.Click(button);
-            await Pause(_pace.ActionMs);
+            await ClickAndPause(button);
             if (Hands.Label("REFUSED") is null)
             {
                 return null;
@@ -337,13 +351,12 @@ public partial class Autopilot : Node
             GD.Print($"rehearsal: LAUNCH refused in {_actedBeat}, pressed F8 and retried");
             await OnTheGame(async () =>
             {
-                await Hands.Key(Key.F8);
-                await Pause(_pace.ActionMs);
+                await KeyAndPause(Key.F8);
                 return true;
             });
         }
 
-        return "LAUNCH refused six times";
+        return $"LAUNCH refused {LaunchTries} times";
     });
 
     /// <summary>
@@ -366,22 +379,9 @@ public partial class Autopilot : Node
         }
     }
 
-    private PresenterMove ClickLabel(string step, string text) => new(step, async () =>
-    {
-        if (await Hands.Until(() => Hands.Label(text), UiWaitMs) is not { } label)
-        {
-            return NotOnScreen;
-        }
-
-        await Hands.Click(label);
-        await Pause(_pace.ActionMs);
-        return null;
-    });
-
     private PresenterMove PressKey(string step, Key key) => new(step, async () =>
     {
-        await Hands.Key(key);
-        await Pause(_pace.ActionMs);
+        await KeyAndPause(key);
         return null;
     });
 
@@ -390,12 +390,12 @@ public partial class Autopilot : Node
 
     private PresenterMove PickSite(string site) => new($"pick the {site} site", async () =>
     {
-        if (!await Hands.Until(() => Hands.PickSite(site), UiWaitMs))
+        if (!await Hands.Until(() => Hands.PickSite(site), PresenterHands.UiWaitMs))
         {
             return NotOnScreen;
         }
 
-        await Pause(_pace.ActionMs);
+        await Hands.Pause(_pace.ActionMs);
         return null;
     });
 
@@ -412,10 +412,8 @@ public partial class Autopilot : Node
             return null;
         }
 
-        await Hands.Click(load);
-        await Pause(_pace.ActionMs);
-        await Hands.Key(Key.F8);
-        await Pause(_pace.ActionMs);
+        await ClickAndPause(load);
+        await KeyAndPause(Key.F8);
         return null;
     });
 
@@ -447,7 +445,7 @@ public partial class Autopilot : Node
         // start screen and the shell load, and a size set earlier is overwritten by it.
         HonourResolution();
 
-        while (!_ended)
+        while (true)
         {
             if (_clockMs > RunCapMs)
             {
@@ -456,30 +454,30 @@ public partial class Autopilot : Node
             }
 
             var glance = FindOverlay()?.Glance;
+            if (glance is null && _lastGlance is null)
+            {
+                await Hands.NextFrame();
+                continue;
+            }
+
             if (glance is null)
             {
-                if (_lastGlance is not null)
+                // The overlay that was there is gone. It frees itself when the last beat is done,
+                // and spinning on for the run's cap in front of nothing would report a demo that
+                // finished as one that never ended. But it is the end only if the last beat was on
+                // screen: an overlay freed in the middle of the demo (a jump that failed, a scene
+                // change, a fault) read as finished reported CLEAN and exit 0 over a demo nobody
+                // saw through.
+                if (_lastGlance!.BeatId == PublisherDemo.Beats[^1].Id)
                 {
-                    // The overlay that was there is gone. It frees itself when the last beat is
-                    // done, and spinning on for the run's cap in front of nothing would report a
-                    // demo that finished as one that never ended. But it is the end only if the
-                    // last beat was on screen: an overlay freed in the middle of the demo (a jump
-                    // that failed, a scene change, a fault) read as finished reported CLEAN and
-                    // exit 0 over a demo nobody saw through.
-                    if (_lastGlance.BeatId == PublisherDemo.Beats[^1].Id)
-                    {
-                        _overlayGone = true;
-                    }
-                    else
-                    {
-                        _log.Stop("finish the demo", $"the demo overlay closed in {_lastGlance.BeatId}");
-                    }
-
-                    return;
+                    _log.Observe(_clockMs, _lastGlance with { Finished = true }, false);
+                }
+                else
+                {
+                    _log.Stop("finish the demo", $"the demo overlay closed in {_lastGlance.BeatId}");
                 }
 
-                await NextFrame();
-                continue;
+                return;
             }
 
             if (glance.Finished)
@@ -494,7 +492,7 @@ public partial class Autopilot : Node
 
             if (glance.Revealing)
             {
-                await NextFrame();
+                await Hands.NextFrame();
                 continue;
             }
 
@@ -526,10 +524,8 @@ public partial class Autopilot : Node
             ? _pace.ReadPlateMs
             : glance.BeatId == "debrief" ? _pace.ReadDebriefMs : _pace.ReadBriefingMs;
 
-        _presenterWaiting = false;
-        await Pause(readMs);
-
-        PressEnter();
+        await Hands.Pause(readMs);
+        await Hands.Key(Key.Enter);
         return await WaitForChange(glance, $"wait for {glance.BeatId} to move on");
     }
 
@@ -570,38 +566,37 @@ public partial class Autopilot : Node
     {
         // One frame first: input parsed this frame is flushed at the next, so the unchanged glance
         // is not mistaken for the game having ignored the press.
-        await NextFrame();
+        await Hands.NextFrame();
 
-        _presenterWaiting = true;
-        var startMs = _clockMs;
-        while (!_ended)
+        return await OnTheGame(async () =>
         {
-            var now = FindOverlay()?.Glance;
-            if (now is null || now.Finished || now.BeatId != from.BeatId
-                || now.Briefing != from.Briefing || now.Plate != from.Plate
-                || (now.Revealing && !from.Revealing))
+            var startMs = _clockMs;
+            while (true)
             {
-                _presenterWaiting = false;
-                return true;
+                var now = FindOverlay()?.Glance;
+                if (now is null || now.Finished || now.BeatId != from.BeatId
+                    || now.Briefing != from.Briefing || now.Plate != from.Plate
+                    || (now.Revealing && !from.Revealing))
+                {
+                    return true;
+                }
+
+                if (_clockMs > RunCapMs)
+                {
+                    _log.Stop("finish the demo", "over 20 minutes");
+                    return false;
+                }
+
+                if (_clockMs - startMs > WaitTimeoutMs)
+                {
+                    _log.Stop(step, $"nothing changed in {NothingFor}");
+                    return false;
+                }
+
+                await ResumeIfPaused();
+                await Hands.NextFrame();
             }
-
-            if (_clockMs > RunCapMs)
-            {
-                _log.Stop("finish the demo", "over 20 minutes");
-                return false;
-            }
-
-            if (_clockMs - startMs > WaitTimeoutMs)
-            {
-                _log.Stop(step, "nothing changed in 120 s");
-                return false;
-            }
-
-            await ResumeIfPaused();
-            await NextFrame();
-        }
-
-        return false;
+        });
     }
 
     /// <summary>
@@ -610,9 +605,9 @@ public partial class Autopilot : Node
     /// </summary>
     private async Task<bool> PressDemo()
     {
-        await NextFrame();
+        await Hands.NextFrame();
 
-        if (await Hands.Until(() => Hands.Button("Demo"), UiWaitMs) is not { } button)
+        if (await Hands.Until(() => Hands.Button("Demo"), PresenterHands.UiWaitMs) is not { } button)
         {
             _log.Stop("press Demo", "not on screen");
             return false;
@@ -634,38 +629,14 @@ public partial class Autopilot : Node
         {
             if (_clockMs - startMs > WaitTimeoutMs)
             {
-                _log.Stop("open the demo", "no demo overlay in 120 s");
+                _log.Stop("open the demo", $"no demo overlay in {NothingFor}");
                 return false;
             }
 
-            await NextFrame();
+            await Hands.NextFrame();
         }
 
         return true;
-    }
-
-    private void PressEnter()
-    {
-        foreach (var pressed in new[] { true, false })
-        {
-            Input.ParseInputEvent(new InputEventKey
-            {
-                Keycode = Key.Enter,
-                PhysicalKeycode = Key.Enter,
-                Pressed = pressed,
-            });
-        }
-    }
-
-    /// <summary>A pause of the autopilot's own, on a game-time timer, with nothing awaited from the game.</summary>
-    private async Task Pause(long ms)
-    {
-        await ToSignal(GetTree().CreateTimer(ms / 1000.0), SceneTreeTimer.SignalName.Timeout);
-    }
-
-    private async Task NextFrame()
-    {
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     /// <summary>
@@ -675,11 +646,6 @@ public partial class Autopilot : Node
     /// </summary>
     private void End()
     {
-        if (_ended)
-        {
-            return;
-        }
-
         try
         {
             // The demo's last glance is taken in here and not left to _Process: a continuation runs
@@ -689,12 +655,6 @@ public partial class Autopilot : Node
             {
                 _log.Observe(_clockMs, finished, false);
             }
-            else if (_overlayGone && _lastGlance is not null)
-            {
-                _log.Observe(_clockMs, _lastGlance with { Finished = true }, false);
-            }
-
-            _ended = true;
 
             var report = RehearsalReport.Of(_log, RehearsalTargets.D1, RehearsalLimits.Spec);
             var window = GetWindow().Size;
@@ -722,7 +682,6 @@ public partial class Autopilot : Node
             // Whatever went wrong building the report, the process must still end: this runs in a
             // task nobody awaits, so an exception left to escape would leave the game running with
             // no autopilot and no exit status.
-            _ended = true;
             GD.PushError($"Rehearsal could not report: {exception}");
             GetTree().Quit(2);
         }

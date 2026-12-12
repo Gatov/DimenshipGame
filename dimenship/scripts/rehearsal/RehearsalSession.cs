@@ -1,5 +1,3 @@
-using Dimenship.ShellModel.Demo;
-
 namespace Dimenship.Rehearsal;
 
 /// <summary>
@@ -21,13 +19,9 @@ public static class RehearsalSession
     /// <summary>Whether this process was started with the rehearsal switch. False until <see cref="Begin"/>.</summary>
     public static bool Active { get; private set; }
 
-    /// <summary>The switch's arguments, null while <see cref="Active"/> is false.</summary>
-    public static RehearsalArguments? Arguments { get; private set; }
-
     /// <summary>Marks the process as a rehearsal. Called once, by the start screen, before anything reads <see cref="Active"/>.</summary>
-    public static void Begin(RehearsalArguments arguments)
+    public static void Begin()
     {
-        Arguments = arguments;
         Active = true;
     }
 }

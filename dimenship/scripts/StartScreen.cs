@@ -83,7 +83,7 @@ public partial class StartScreen : Control
         // children and refuses another. Without the switch nothing here runs.
         if (RehearsalArguments.Parse(OS.GetCmdlineUserArgs()) is { } rehearsal)
         {
-            RehearsalSession.Begin(rehearsal);
+            RehearsalSession.Begin();
             GetTree().Root.CallDeferred(Node.MethodName.AddChild, new Autopilot(rehearsal));
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -32,6 +33,9 @@ namespace Dimenship.Rehearsal;
 /// </summary>
 public sealed class PresenterHands
 {
+    /// <summary>A control a move needs is given this long, in frame time, to appear after what opens it.</summary>
+    public const long UiWaitMs = 5_000;
+
     private readonly Node _host;
 
     public PresenterHands(Node host)
@@ -44,36 +48,16 @@ public sealed class PresenterHands
     /// <paramref name="prefix"/> in any case. A disabled button is not found because a presenter
     /// cannot press one, and a move that could would report a demo that cannot be played.
     /// </summary>
-    public Godot.Button? Button(string prefix)
-    {
-        foreach (var node in Descendants(_host.GetTree().Root))
-        {
-            if (node is Godot.Button { Disabled: false } button
-                && button.IsVisibleInTree()
-                && button.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                return button;
-            }
-        }
-
-        return null;
-    }
+    public Godot.Button? Button(string prefix) =>
+        All<Godot.Button>("Button").FirstOrDefault(button =>
+            !button.Disabled
+            && button.IsVisibleInTree()
+            && button.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The first visible label in tree order whose text contains <paramref name="text"/>, in any case.</summary>
-    public Control? Label(string text)
-    {
-        foreach (var node in Descendants(_host.GetTree().Root))
-        {
-            if (node is Godot.Label label
-                && label.IsVisibleInTree()
-                && label.Text.Contains(text, StringComparison.OrdinalIgnoreCase))
-            {
-                return label;
-            }
-        }
-
-        return null;
-    }
+    public Control? Label(string text) =>
+        All<Godot.Label>("Label").FirstOrDefault(label =>
+            label.IsVisibleInTree() && label.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Pushes a mouse motion, then a left press, then a release, at the centre of <paramref name="control"/>
@@ -101,25 +85,18 @@ public sealed class PresenterHands
         viewport.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
         await NextFrame();
 
-        viewport.PushInput(new InputEventMouseButton
+        foreach (var pressed in new[] { true, false })
         {
-            ButtonIndex = MouseButton.Left,
-            ButtonMask = MouseButtonMask.Left,
-            Pressed = true,
-            Position = at,
-            GlobalPosition = at,
-        }, true);
-        await NextFrame();
-
-        viewport.PushInput(new InputEventMouseButton
-        {
-            ButtonIndex = MouseButton.Left,
-            ButtonMask = 0,
-            Pressed = false,
-            Position = at,
-            GlobalPosition = at,
-        }, true);
-        await NextFrame();
+            viewport.PushInput(new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left,
+                ButtonMask = pressed ? MouseButtonMask.Left : 0,
+                Pressed = pressed,
+                Position = at,
+                GlobalPosition = at,
+            }, true);
+            await NextFrame();
+        }
     }
 
     /// <summary>A key press, then its release, one frame apart.</summary>
@@ -139,9 +116,9 @@ public sealed class PresenterHands
     /// </summary>
     public bool PickSite(string text)
     {
-        foreach (var node in Descendants(_host.GetTree().Root))
+        foreach (var options in All<OptionButton>("OptionButton"))
         {
-            if (node is not OptionButton { Disabled: false } options || !options.IsVisibleInTree())
+            if (options.Disabled || !options.IsVisibleInTree())
             {
                 continue;
             }
@@ -169,7 +146,7 @@ public sealed class PresenterHands
     /// </summary>
     public async Task<bool> DropBefore(string paletteEntry, string blockText)
     {
-        if (await Until(() => Button("ACTIONS"), 5_000) is not { } tab)
+        if (await Until(() => Button("ACTIONS"), UiWaitMs) is not { } tab)
         {
             return false;
         }
@@ -179,9 +156,9 @@ public sealed class PresenterHands
 
         // The entry class is private to the palette; its drag source is found as the panel above
         // the label, which is all that is needed of it.
-        var entryLabel = await Until(() => Label(paletteEntry), 5_000);
+        var entryLabel = await Until(() => Label(paletteEntry), UiWaitMs);
         var entry = Ancestor<PanelContainer>(entryLabel, panel => panel.GetType().Name == "Entry");
-        var block = Ancestor<Dimenship.Ui.BlockView>(await Until(() => Label(blockText), 5_000), _ => true);
+        var block = Ancestor<Dimenship.Ui.BlockView>(await Until(() => Label(blockText), UiWaitMs), _ => true);
         if (entry is null || block is null)
         {
             return false;
@@ -229,7 +206,9 @@ public sealed class PresenterHands
 
     /// <summary>As <see cref="Until{T}"/>, for a condition with no control to give back.</summary>
     public async Task<bool> Until(Func<bool> condition, long timeoutMs) =>
-        await Until(() => condition() ? (object)true : null, timeoutMs) is not null;
+        await Until(() => condition() ? Found : null, timeoutMs) is not null;
+
+    private static readonly object Found = new();
 
     private static T? Ancestor<T>(Node? from, Func<T, bool> accept) where T : Node
     {
@@ -244,21 +223,19 @@ public sealed class PresenterHands
         return null;
     }
 
-    private static IEnumerable<Node> Descendants(Node node)
-    {
-        foreach (var child in node.GetChildren())
-        {
-            yield return child;
-            foreach (var below in Descendants(child))
-            {
-                yield return below;
-            }
-        }
-    }
+    /// <summary>
+    /// Every node of the engine class <paramref name="engineClass"/> under the root, in tree order,
+    /// found by the engine's own walk: one native call where a managed recursion marshalled a child
+    /// array per node on every poll frame.
+    /// </summary>
+    private IEnumerable<T> All<T>(string engineClass) where T : Node =>
+        _host.GetTree().Root.FindChildren("*", engineClass, true, false).OfType<T>();
 
-    private async Task NextFrame() =>
+    /// <summary>One frame, awaited.</summary>
+    public async Task NextFrame() =>
         await _host.ToSignal(_host.GetTree(), SceneTree.SignalName.ProcessFrame);
 
-    private async Task Pause(long ms) =>
+    /// <summary>A pause of the hands' own, on a game-time timer, with nothing awaited from the game.</summary>
+    public async Task Pause(long ms) =>
         await _host.ToSignal(_host.GetTree().CreateTimer(ms / 1000.0), SceneTreeTimer.SignalName.Timeout);
 }

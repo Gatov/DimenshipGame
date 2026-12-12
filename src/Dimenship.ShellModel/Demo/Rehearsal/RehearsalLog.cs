@@ -38,7 +38,6 @@ public sealed class RehearsalLog
     private DemoGlance? _previous;
     private bool _previousWaiting;
     private long _lastMs;
-    private bool _stopped;
 
     private string _spanBeat = "";
     private long _spanStart;
@@ -62,8 +61,7 @@ public sealed class RehearsalLog
                 return _closed;
             }
 
-            var all = new List<BeatSpan>(_closed) { new(_spanBeat, _spanStart, _lastMs, _spanWaiting) };
-            return all;
+            return new List<BeatSpan>(_closed) { new(_spanBeat, _spanStart, _lastMs, _spanWaiting) };
         }
     }
 
@@ -108,7 +106,7 @@ public sealed class RehearsalLog
     /// </summary>
     public void Observe(long frameMs, DemoGlance glance, bool presenterWaiting)
     {
-        if (Finished || _stopped)
+        if (Finished || Stopped is not null)
         {
             return;
         }
@@ -139,7 +137,6 @@ public sealed class RehearsalLog
             CloseSpan(frameMs);
             CloseStill();
             Finished = true;
-            _previous = glance;
             return;
         }
 
@@ -162,12 +159,11 @@ public sealed class RehearsalLog
     /// </summary>
     public void Stop(string step, string reason)
     {
-        if (Finished || _stopped)
+        if (Finished || Stopped is not null)
         {
             return;
         }
 
-        _stopped = true;
         CloseStill();
         Stopped = (step, reason, _previous?.BeatId ?? "", _lastMs);
     }

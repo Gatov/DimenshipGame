@@ -268,7 +268,7 @@ public sealed partial class MissionAnimation : PanelContainer
 
         _traceMs += FrameClock.StepMs(delta);
         _sceneWhole = _traceMs >= SceneTraceMs;
-        _scene.Trace(_sceneWhole ? 1000 : (int)(_traceMs * 1000L / SceneTraceMs));
+        _scene.Trace(_sceneWhole ? 1000 : ShellMath.Permille(_traceMs, SceneTraceMs));
 
         if (_sceneWhole)
         {

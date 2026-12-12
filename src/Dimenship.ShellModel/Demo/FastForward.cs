@@ -94,9 +94,15 @@ public static class FastForward
                 return true;
         }
 
-        // A task the registry has retired out of the snapshot's window is finished too.
+        // A task the registry has retired out of the snapshot's window is finished too. The earlier
+        // snapshot is read first: this runs once a tick of a press, and an assembly or plan wait
+        // has no work queued by hand, so the later one is then never read.
+        var waiting = QueuedByHand(before).Select(t => t.Id).ToList();
+        if (waiting.Count == 0)
+            return false;
+
         var unfinished = QueuedByHand(now).Select(t => t.Id).ToHashSet();
-        return QueuedByHand(before).Any(t => !unfinished.Contains(t.Id));
+        return waiting.Any(id => !unfinished.Contains(id));
     }
 
     /// <summary>
