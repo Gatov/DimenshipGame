@@ -326,6 +326,16 @@ public class SvgStrokesTests
         Assert.That(result.Warnings, Has.Some.Contains("'use'"));
     }
 
+    [TestCase("<line x2=\"10\" stroke-dasharray=\"2 3\" stroke-dashoffset=\"1\"/>", "stroke-dashoffset")]
+    [TestCase("<g stroke-dashoffset=\"1\"><line x2=\"10\"/></g>", "stroke-dashoffset")]
+    [TestCase("<path d=\"M0 0 L10 0\" pathLength=\"100\" stroke-dasharray=\"2 3\"/>", "pathLength")]
+    public void AnAttributeThatMovesOrRescalesTheDashes_IsRefusedByName(string body, string attribute)
+    {
+        var result = Parsed(body);
+        Assert.That(result.Drawing, Is.Null);
+        Assert.That(result.Warnings, Has.Some.Contains(attribute));
+    }
+
     [Test]
     public void AnUnknownTransformFunction_IsRefusedNamingTheElement()
     {

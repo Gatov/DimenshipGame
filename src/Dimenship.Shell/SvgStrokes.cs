@@ -34,7 +34,8 @@ public sealed record SvgDrawingResult(SvgDrawing? Drawing, IReadOnlyList<string>
 /// attributes <c>viewBox</c>, <c>transform</c> (<c>translate</c>, <c>rotate</c>, <c>scale</c>,
 /// <c>matrix</c>), <c>stroke</c> (<c>none</c> skips a shape), <c>stroke-width</c> and
 /// <c>stroke-dasharray</c>, the last three inherited. Attributes that do not change what is drawn
-/// as a stroke (fill, caps, joins, width, height, id, opacity) are ignored.
+/// as a stroke (fill, caps, joins, width, height, id, opacity) are ignored. The ones that do,
+/// and are not read (<c>style</c>, <c>stroke-dashoffset</c>, <c>pathLength</c>), are refused.
 /// </para>
 /// <para>
 /// Anything else that would change the trace is <b>refused by name</b> rather than skipped: a
@@ -175,10 +176,15 @@ public static class SvgStrokes
                 return;
             }
 
-            if (element.Attribute("style") is not null)
+            // Each of these changes where a stroke or its dashes fall, and none is read, so tracing
+            // past one would draw different dashes from the finished picture.
+            foreach (var refused in ChangesTheStroke)
             {
-                warnings.Add($"'{name}' carries a style attribute, which is outside the traceable subset");
-                return;
+                if (element.Attribute(refused) is not null)
+                {
+                    warnings.Add($"'{name}' carries a {refused} attribute, which is outside the traceable subset");
+                    return;
+                }
             }
 
             if (element.Attribute("display")?.Value.Trim() == "none")
@@ -221,6 +227,8 @@ public static class SvgStrokes
                     break;
             }
         }
+
+        private static readonly string[] ChangesTheStroke = ["style", "stroke-dashoffset", "pathLength"];
 
         private static readonly HashSet<string> Subset =
             ["svg", "g", "path", "line", "polyline", "polygon", "rect", "circle", "ellipse"];
