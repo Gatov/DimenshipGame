@@ -45,7 +45,7 @@ public static class PublisherDemo
     {
         Plate("intro", new[]
         {
-            "[PLACEHOLDER] Intro: a courtroom, and I am the one in the frame, accused of a murder I did not commit.",
+            "[PLACEHOLDER] Intro: the control room, fine-tuning the Dimenship, when my AI breaks in: I am framed for a murder.",
             "[PLACEHOLDER] Intro: I fled, through a seam torn open between one world and the next.",
             "[PLACEHOLDER] Intro: now the vessel drifts with nothing around it; the owner writes the rest of the premise here.",
             "[PLACEHOLDER] Intro: I cannot go back, but my machines can.",

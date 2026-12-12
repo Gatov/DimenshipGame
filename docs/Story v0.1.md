@@ -61,7 +61,7 @@ rewrite, not shipped copy.
 
 | # | Drawing today (`dimenship/assets/demo/`) | Draft sentence | Fits the opening? |
 |---|---|---|---|
-| 1 | `intro_1.svg`: a courtroom bench | *"I was fine-tuning the Dimenship when my AI broke in: a rival's engineer — someone I knew — was dead, and the evidence said I did it."* | **No.** The opening has no courtroom. The drawing wants to be the lab: the vessel on its stand, and a console with the AI's warning. |
+| 1 | `intro_1.svg`: the Dimenship's control room; he stands at the console while the AI's warning and countdown fill the screen and the alarm lamp flashes | *"I was fine-tuning the Dimenship when my AI broke in: a rival's engineer — someone I knew — was dead, and the evidence said I did it."* | **Yes.** Redrawn 2026-12-12; it was a courtroom. |
 | 2 | `intro_2.svg`: a seam torn between worlds | *"It gave me minutes before they came for me."* | **Partly.** The seam is the flight. The countdown has no drawing yet. Sentences 2 and 3 could swap drawings, or the countdown could get its own. |
 | 3 | `intro_3.svg`: the vessel adrift by a folded stratum | *"So I took the ship and ran to a stratum where time runs slow — slow enough to think."* | **Yes.** It is the slower-time stratum. |
 | 4 | `intro_4.svg`: a craft lowering toward a site | *"I can't go back. But my machines can."* | **Yes.** It is the hook, and it leads into beat 1. |
@@ -131,4 +131,5 @@ Answering 3.1 to 3.4 unblocks the demo's six sentences. The rest can wait for th
 
 - v0.1 (2026-12-12): the document is started. It collects the premise from the GDD and the demo's
   beats from the demo spec, and records the owner's opening. It drafts the four intro sentences
-  from that opening and flags `intro_1.svg` (the courtroom) as not fitting it.
+  from that opening and flags `intro_1.svg` (the courtroom) as not fitting it. The same day
+  `intro_1.svg` is redrawn as the Dimenship's control room.
