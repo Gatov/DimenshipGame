@@ -1,8 +1,8 @@
 # Publisher Demo 6: The Glass Look and the Story Art Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** A briefing rises from the bottom of the shell as tilted glass and swings upright. Its line
 art then draws itself like a laser trace, and its text flickers on. The intro, lawyer and evidence
@@ -154,7 +154,7 @@ plate today shows an empty frame reading `ART: intro silhouettes`.
 - **The canvas comes from `viewBox` only.** A missing or non-integer viewBox, or one not starting
   `0 0`, is a warning.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 private static SvgDrawing Drawn(string body, string root = "") =>
@@ -197,16 +197,16 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
 
   Today that source is the two frames, the two scenes and the three glyphs: the scenes use `A`,
   `C`, a `rotate` and `stroke-dasharray`, and the patrol uses `A`.
-- [ ] **Step 2: Run them and watch them fail.** Run
+- [x] **Step 2: Run them and watch them fail.** Run
   `dotnet test tests/Dimenship.Shell.Tests --filter "FullyQualifiedName~SvgStrokesTests"`.
   Expected: a compile failure naming `SvgStrokes`.
-- [ ] **Step 3: Implement `SvgStrokes.Parse`** with `XDocument.Parse`, walking elements
+- [x] **Step 3: Implement `SvgStrokes.Parse`** with `XDocument.Parse`, walking elements
   recursively with an inherited state (a 3x2 matrix, the width, the dash array and stroke-none).
   The doc comment names the subset and why it is refused rather than skipped: a silently dropped
   shape traces a drawing the artist did not draw.
-- [ ] **Step 4: Run the Shell suite.** Expected: all green, with seven shipped files in the
+- [x] **Step 4: Run the Shell suite.** Expected: all green, with seven shipped files in the
   `TestCaseSource`.
-- [ ] **Step 5: Commit**, with the subject `feat: a line-art svg is read into the strokes a laser would trace`.
+- [x] **Step 5: Commit**, with the subject `feat: a line-art svg is read into the strokes a laser would trace`.
 
 ---
 
@@ -226,7 +226,7 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
   ends on an interpolated point, and `Head` is that point. `Head` is null at 0 and at 1000, and
   `permille` is clamped to 0..1000.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Test] public void AtZero_NothingIsDrawn_AndThereIsNoHead()
@@ -237,10 +237,10 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
 [Test] public void OutOfRange_IsClamped()                                  // -5 behaves as 0, 1200 as 1000
 ```
 
-- [ ] **Step 2: Run them and watch them fail** (a compile failure naming `StrokeTrace`).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the Shell suite.** Expected: all green.
-- [ ] **Step 5: Commit**, with the subject `feat: a drawing can be traced to any permille, with the laser's head where it stops`.
+- [x] **Step 2: Run them and watch them fail** (a compile failure naming `StrokeTrace`).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the Shell suite.** Expected: all green.
+- [x] **Step 5: Commit**, with the subject `feat: a drawing can be traced to any permille, with the laser's head where it stops`.
 
 ---
 
@@ -294,7 +294,7 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
   the last step. In step `i`, earlier arts are whole and earlier lines are on. `Done` is true at
   and past the total, and with no arts and no lines it is true at once.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 // GlassMotionTests
@@ -317,12 +317,12 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
 [Test] public void AtTheTotal_ItIsDone()
 ```
 
-- [ ] **Step 2: Run them and watch them fail** (a compile failure naming `GlassMotion` and
+- [x] **Step 2: Run them and watch them fail** (a compile failure naming `GlassMotion` and
   `PlateSequence`).
-- [ ] **Step 3: Implement both.** The doc comments say the paces are tuned on the meeting laptop
+- [x] **Step 3: Implement both.** The doc comments say the paces are tuned on the meeting laptop
   (D12), and that the numbers live here so the tuning is a one-line edit with its tests beside it.
-- [ ] **Step 4: Run the Shell suite.** Expected: all green.
-- [ ] **Step 5: Commit**, with the subject `feat: a briefing's rise, trace and flicker, and a plate's sequence, are timed in one place`.
+- [x] **Step 4: Run the Shell suite.** Expected: all green.
+- [x] **Step 5: Commit**, with the subject `feat: a briefing's rise, trace and flicker, and a plate's sequence, are timed in one place`.
 
 ---
 
@@ -351,14 +351,14 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
 - Produces: the eight files at the paths above. Task 5 names them by path relative to
   `res://assets/`, for example `demo/intro_1.svg`.
 
-- [ ] **Step 1: Author the eight SVGs** in the register (Global Constraints). Strokes 2–6 wide at
+- [x] **Step 1: Author the eight SVGs** in the register (Global Constraints). Strokes 2–6 wide at
   this canvas, and every shape inside the traceable subset.
-- [ ] **Step 2: Run the Shell suite.** Expected: `EveryShippedLineArt_TracesWithNoWarnings` now
+- [x] **Step 2: Run the Shell suite.** Expected: `EveryShippedLineArt_TracesWithNoWarnings` now
   runs 15 cases, all green.
-- [ ] **Step 3: Render a preview** of each through Godot (`Image.LoadSvgFromString` to PNG from a
+- [x] **Step 3: Render a preview** of each through Godot (`Image.LoadSvgFromString` to PNG from a
   scratch headless script, never committed), look at every one, and fix what reads badly. Put the
   preview paths in the report for the reviewer.
-- [ ] **Step 4: Commit**, with the subject `feat: the intro, the lawyer, the evidence and two briefings have their line art`.
+- [x] **Step 4: Commit**, with the subject `feat: the intro, the lawyer, the evidence and two briefings have their line art`.
 
 ---
 
@@ -397,7 +397,7 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
 - **The intro's body becomes four lines**, one per drawing, each starting `[PLACEHOLDER]`. The
   existing first line's premise is spread across them.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```csharp
 [Test] public void EveryBeatsArt_IsShippedLineArtThatTraces()     // each path exists under the copied assets and SvgStrokes.Parse has no warnings
@@ -406,12 +406,12 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
 [Test] public void EveryNewIntroLine_IsStillMarkedPlaceholder()
 ```
 
-- [ ] **Step 2: Run them and watch them fail** (a compile failure naming `Beat.Art`).
-- [ ] **Step 3: Implement.** `Directive` and `Plate` take the art, and `ArtNote` is gone from the
+- [x] **Step 2: Run them and watch them fail** (a compile failure naming `Beat.Art`).
+- [x] **Step 3: Implement.** `Directive` and `Plate` take the art, and `ArtNote` is gone from the
   code. Build `dimenship/Dimenship.csproj` too.
-- [ ] **Step 4: Run every suite** (`dotnet test DimenshipGame.sln`). Expected: all green,
+- [x] **Step 4: Run every suite** (`dotnet test DimenshipGame.sln`). Expected: all green,
   `TheShippedCheckpoints_AreWhatRecordingGivesToday` included.
-- [ ] **Step 5: Commit**, with the subject `feat: every demo beat names the line art it shows`.
+- [x] **Step 5: Commit**, with the subject `feat: every demo beat names the line art it shows`.
 
 ---
 
@@ -454,17 +454,17 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
     - When every art has a `Problem`, the frame shows one line, `ART UNAVAILABLE — {first problem}`
       in the `Note` style. Art that fails alone is left out of the stack.
 
-- [ ] **Step 1: Implement `DemoArtLibrary` and `LaserArt`.** Doc comments: why the trace is
+- [x] **Step 1: Implement `DemoArtLibrary` and `LaserArt`.** Doc comments: why the trace is
   vectors and the finish is the raster (a finished trace must look like the art everywhere else),
   and why nothing here names a colour but the palette's.
-- [ ] **Step 2: Implement the plate.** The overlay does not drive it yet, so add a temporary call
+- [x] **Step 2: Implement the plate.** The overlay does not drive it yet, so add a temporary call
   of `Finish()` in `Bind` and remove it in Task 7. The class comment drops "a placeholder until
   Plan 6".
-- [ ] **Step 3: Build** `dimenship/Dimenship.csproj`. Expected: 0 warnings, 0 errors.
-- [ ] **Step 4: Preview.** Run the game to the intro plate, lawyer plate and evidence plate, and
+- [x] **Step 3: Build** `dimenship/Dimenship.csproj`. Expected: 0 warnings, 0 errors.
+- [x] **Step 4: Preview.** Run the game to the intro plate, lawyer plate and evidence plate, and
   screenshot each settled. Rename one file, check the frame names the problem, and restore it.
   Delete `%APPDATA%/Godot/app_userdata/Dimenship/layout.json` after each run.
-- [ ] **Step 5: Commit**, with the subject `feat: a plate's line art is drawn on as a laser trace`.
+- [x] **Step 5: Commit**, with the subject `feat: a plate's line art is drawn on as a laser trace`.
 
 ---
 
@@ -515,13 +515,13 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
       - Space also pauses, as it does under any briefing today.
       - Outside a reveal the existing Space rule is unchanged.
 
-- [ ] **Step 1: Implement `GlassSlab` and the panel's `Reveal` and art strip.** The class comment
+- [x] **Step 1: Implement `GlassSlab` and the panel's `Reveal` and art strip.** The class comment
   replaces "This is the flat version" with what the reveal is and why the slab is a drawn
   stand-in: the content appears only once the glass settles (D3), so only glass moves, and a
   viewport would starve the frost of the screen it samples.
-- [ ] **Step 2: Drive it from the overlay, with the skip rule.**
-- [ ] **Step 3: Build.** Expected: 0 warnings, 0 errors.
-- [ ] **Step 4: Driven check** (the controller's, after the task review). Each with screenshots,
+- [x] **Step 2: Drive it from the overlay, with the skip rule.**
+- [x] **Step 3: Build.** Expected: 0 warnings, 0 errors.
+- [x] **Step 4: Driven check** (the controller's, after the task review). Each with screenshots,
   deleting `layout.json` after each run:
   - The first briefing rises in about a second, and a mid-rise frame shows the trapezoid. The
     second rises in about half that.
@@ -530,7 +530,7 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
   - Space during a rise pauses.
   - The intro draws four silhouettes with four sentences, then CONTINUE.
   - A window resize mid-rise lands the panel where it belongs.
-- [ ] **Step 5: Commit**, with the subject `feat: a briefing rises as tilted glass and its art traces itself before its text flickers on`.
+- [x] **Step 5: Commit**, with the subject `feat: a briefing rises as tilted glass and its art traces itself before its text flickers on`.
 
 ---
 
@@ -550,12 +550,12 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
     will not draw is found in one place.
   - The trip's moment, the meter and the header still follow ticks.
 
-- [ ] **Step 1: Implement.** Keep the class comment's "it draws and decides nothing"; the trace is
+- [x] **Step 1: Implement.** Keep the class comment's "it draws and decides nothing"; the trace is
   how it appears, not where anyone stands.
-- [ ] **Step 2: Build.** Expected: 0 warnings, 0 errors.
-- [ ] **Step 3: Driven check** (the controller's): the Rift scene traces as the trip opens, the
+- [x] **Step 2: Build.** Expected: 0 warnings, 0 errors.
+- [x] **Step 3: Driven check** (the controller's): the Rift scene traces as the trip opens, the
   craft appears after it, and the trip's timing is unchanged (about 42 s at ×5).
-- [ ] **Step 4: Commit**, with the subject `feat: a mission scene is traced on as its trip opens`.
+- [x] **Step 4: Commit**, with the subject `feat: a mission scene is traced on as its trip opens`.
 
 ---
 
@@ -570,18 +570,18 @@ public void EveryShippedLineArt_TracesWithNoWarnings(string file)
   - D12's art list is marked drawn.
 - Modify: this plan, setting `Status: Built` and ticking the steps.
 
-- [ ] **Step 1: Update the docs.**
-- [ ] **Step 2: Run every suite.** Expected: all green.
-- [ ] **Step 3: A full demo play-through** in the game (the controller's driver), from the intro to
+- [x] **Step 1: Update the docs.**
+- [x] **Step 2: Run every suite.** Expected: all green.
+- [x] **Step 3: A full demo play-through** in the game (the controller's driver), from the intro to
   the evidence plate, watching:
   - every reveal;
   - the timings of both archive trips (unchanged from Plan 5);
   - the debriefs (scorched, then recovered);
   - a console with nothing new but the known warnings.
-- [ ] **Step 4: A corrupt-art run.** Temporarily break `demo/lawyer.svg`, play to the lawyer
+- [x] **Step 4: A corrupt-art run.** Temporarily break `demo/lawyer.svg`, play to the lawyer
   plate, and check its sentence, CONTINUE and the frame's problem line. Restore the file from a
   copy, and confirm with `git status`.
-- [ ] **Step 5: Export and verify.** Run `GODOT=<console exe> tools/export-demo.sh`, then
+- [x] **Step 5: Export and verify.** Run `GODOT=<console exe> tools/export-demo.sh`, then
   `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`. Expected: twelve `ok`
   lines and exit 0. Also confirm the eight new SVGs are in `Dimenship.pck` (`grep -a`).
-- [ ] **Step 6: Commit**, with the subject `docs: the record says the glass rises and the story art is drawn`.
+- [x] **Step 6: Commit**, with the subject `docs: the record says the glass rises and the story art is drawn`.

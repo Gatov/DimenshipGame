@@ -50,7 +50,22 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, and `ShellMath` (a
 meter's share of its track, worked out once). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
-`Dimenship.Core`.
+`Dimenship.Core`. Plan 6's glass and story art are four rule types here. `SvgStrokes.Parse` reads one
+of the game's hand-written line-art SVGs into polylines in document order and, like
+`SceneArtSerializer`, **collects every problem as a warning and answers a drawing only when there
+are none**: an element or attribute outside the traceable subset is refused by name, never skipped
+in silence, because a shape dropped quietly traces a picture the artist did not draw (the subset is
+under the DEMO bullet below). `StrokeTrace.At` answers how much of a drawing is drawn at a permille
+of its total length, and where the laser's head is: one constant speed through the strokes in
+document order, so a long outline takes longer than a short one, never equal time per stroke, which
+wipes a drawing on rather than tracing it. `GlassMotion` answers, for a pace (`GlassPace.First`,
+`GlassPace.Later`) and elapsed wall-clock time, which stage a briefing is in (rise, trace,
+flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
+`FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
+them, each tracing a drawing and flickering its sentence. All four are functions of elapsed time,
+so finishing a reveal at once is passing a large one, and a pause or a skipped frame cannot leave
+it in a state the numbers do not describe; the paces live beside their tests so that tuning on
+the meeting laptop is a one-line edit.
 
 ### `src/Dimenship.ShellModel` — the shell's interaction models
 
@@ -89,9 +104,13 @@ answering Recovered, Scorched or Stalled with a rule trace; a rule fires at most
 with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the debrief and the
 animation read one walk. An objective latches, so a
 checklist never un-ticks work the player did, and the director observes only; it changes the world
-through nothing but `Execute`. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` text for
-the owner to replace; the directive bodies, hints, trace lines and outcome headlines are authored
-copy. A read projection thrown away after use still belongs in `Core/Presentation`;
+through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
+`res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
+`i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
+parameter so a beat cannot be added without deciding what it shows. The director never reads a
+path. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` sentences for the owner to
+replace (their drawings are real, from Plan 6); the directive bodies, hints, trace lines and
+outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
 Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the director's visit, index,
@@ -127,9 +146,10 @@ scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, She
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
-scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate,
-                             ObjectiveTracker, ObjectiveChecklist, DemoSession, DemoPorts, and
-                             PresenterKit (the presenter's four keys)
+scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
+                             (the rising pane), LaserArt (a drawing traced as a laser), DemoArtLibrary
+                             (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
+                             DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/missions/         The mission animation: MissionAnimation (the glass panel a demo trip plays in),
                              MissionArtLibrary (a site's scene and the glyphs) and SvgRaster
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
@@ -139,6 +159,8 @@ assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
 assets/missions/glyphs/      The craft, bot and patrol glyphs the mission animation stands on a scene
+assets/demo/                 The demo's own line art (Plan 6): the intro's four silhouettes, the lawyer, the evidence,
+                             the launch pad and the program card, each with a Keep File sidecar
 ```
 
 ## The rules that are enforced, not just agreed
@@ -503,12 +525,12 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads
   and clears it, so a spent request can never make a later NEW CAMPAIGN play the beats over a
   player's own vessel. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
-  `Window`, for the frost shader's sake) over the shipped vessel: flat glass briefings, a story
+  `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
-  `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates (intro, lawyer,
-  evidence) are `[PLACEHOLDER]` text for the owner; the directives, hints, trace lines and outcome
-  headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
+  `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates' sentences (intro,
+  lawyer, evidence) are `[PLACEHOLDER]` text for the owner, and their drawings are real; the
+  directives, hints, trace lines and outcome headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
   `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
   from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
@@ -530,11 +552,71 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   program `DemoDirector.ProgramOf` captured at launch); only the patrol and the Rift's work are
   authored. **A campaign launch shows no animation**, because the panel lives in the demo overlay. A
   scene that will not load costs the art and not the trip: the panel shrinks to its header, one line
-  naming the problem and a meter. The recipe
+  naming the problem and a meter. **The scene is traced on as a trip opens** (Plan 6): it is a
+  `LaserArt` over the whole stage, drawn in over `SceneTraceMs` (600 ms) of the frame's own delta
+  and not of ticks, so a paused trip still shows its scene drawn in where a trace that waited on a
+  tick would never finish. The craft, bot and patrol stay hidden until it is whole, and the frame
+  that finishes it stands them up. It restarts on each `Bind`, which is a new trip at a site, and
+  never on `Present`, which would restart it every frame; the meter, header and phase word follow
+  ticks throughout. The scene's problem is found in one place, `LaserArt`'s first layout, and the
+  panel falls back as above. The recipe
   presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign, through `ShellActions.Execute`.
+- **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
+  (publisher demo spec D3 and D12, Plan 6). A `GlassSlab`, which the overlay draws beneath the panel
+  (`BgPanel` fill, the frost over it, a 2 px `ProjectionGuide` edge), rises off the bottom edge as a
+  pane tilted back and swings upright onto the panel's rect by `GlassMotion.Slab`; the panel is
+  transparent meanwhile. The slab is a drawn stand-in and not the panel rendered into a viewport
+  and tilted, because only glass moves until it settles and a second viewport would starve the
+  frost of the screen it samples. Once it settles the panel's art strip (a `LaserArt`) traces
+  itself, and then the five rows flicker on top to bottom. **The first briefing gets the full rise
+  (`GlassPace.First`, about a second) and every later one about half (`GlassPace.Later`)**: the
+  presenter sees six or more in ten minutes and it must never feel slow. The overlay accumulates
+  wall time per frame and drives the reveal from it, a frame's step capped at 100 ms so a load
+  hitch cannot spend the intro's first drawing unseen, and re-reads the panel's rect every frame
+  so a resize mid-rise lands the glass where the panel is. A swap starts the new view's reveal from
+  zero and draws it in the same frame, so a panel is never on screen at full strength before it
+  rises. The shell behind dims and frosts: the scrim carries a `FrostPane` under its dim colour,
+  both faded by its modulate, with the frost at `ShellPalette.ScrimFrostModulate` (half strength,
+  because the frost is the blurred backdrop and at full strength it would replace the base graph a
+  directive is read beside). `frosted_glass.gdshader` writes `COLOR.a` and not 1.0, which is the
+  white fill under every existing pane's modulate of 1; with 1.0 a modulate's alpha was dropped, so
+  a briefing's frost stood at full strength while the briefing was transparent and a scrim frost
+  could not fade. **Skipping: while a reveal plays, any key press that is not an echo, or any mouse
+  button press, finishes it and is consumed ahead of the GUI**, so Enter or a click on the rising
+  glass never also acknowledges. Space finishes it and still pauses, and F5 to F8 pass through to the
+  presenter kit untouched. A plate draws each path in `Beat.Art` as a `LaserArt` stacked in one
+  720x405 frame, so the intro's four drawings, each in its own quarter of the canvas, build up into
+  one strip, and plays `PlateSequence`'s steps: drawing `i` traced, then sentence `i` flickered on,
+  later sentences kept transparent so nothing moves as they arrive. CONTINUE is transparent and lets
+  clicks through until the plate is done but keeps the focus, and a press before the end finishes
+  the plate and does not skip it. **`LaserArt` draws a trace as vectors from `StrokeTrace.At`** (each
+  stroke in the projection colour over a pass three times as wide in `ProjectionHalo`, a dot at the
+  head), and at 1000 shows the same rasterised, projected texture as every other line art in the
+  shell, crossfading the vectors off it over 150 ms. Keeping the vectors as the finished picture
+  was rejected: a second rendering of the art, near but never the projection, would make the
+  lawyer look different on the plate and in a briefing. It switches processing off in `_Ready`
+  and not in its constructor, because Godot switches it back on at READY for any node overriding
+  `_Process`, and that one stray call cleared the trace's vectors halfway through a reveal. **The
+  traceable subset is what every shipped line art must stay inside**: elements `svg`, `g`, `path`,
+  `line`, `polyline`, `polygon`, `rect` (with `rx`/`ry`), `circle` and `ellipse`; path commands
+  `M L H V C S Q T A Z`, absolute and relative; attributes `viewBox` (on the root, `0 0 W H` with
+  positive integers), `transform` (`translate`, `rotate`, `scale`, `matrix`), `stroke` (`none` skips
+  a shape), `stroke-width` and `stroke-dasharray`, the last three inherited. Anything else,
+  including `style`, `stroke-dashoffset` and `pathLength`, which would put dashes where the
+  finished picture does not, is refused by name. It is enforced in two places and not by
+  discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
+  except the icons (31 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
+  beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
+  refuses fails the build and does not draw an empty frame in front of an audience. Art outside the
+  subset that reaches `LaserArt` anyway keeps its source and fades in rather than being traced.
+  `DemoArtLibrary` reads each file once per process through `FileAccess` (an export packs `res://`),
+  warns once, and a missing file is a problem the frame names (`ART UNAVAILABLE`) when every drawing
+  has one, while one failing alone is left out of the stack. Briefings reuse drawings that
+  already existed (`hauler_frame`, `surveyor_frame` and the two mission scenes) and no callouts
+  were drawn; `ShellTheme.ArtPlaceholder` is gone.
 - **The presenter kit** (publisher demo spec D4 and D9, Plan 4) is four keys in a demo shell and
   nothing outside one: **F5** resets the current beat, **F6** goes to the previous beat, **F7** to
   the next and **F8** fast-forwards. They are dispatched before `ShellActions.Suspended` is read,
