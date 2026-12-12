@@ -19,8 +19,9 @@ public sealed record PlatePace(int TraceMs, int FlickerMs, int HoldMs)
 public readonly record struct PlateMoment(int Step, int TracePermille, int FlickerPermille, bool Done);
 
 /// <summary>
-/// The timing of a story plate's drawings and sentences, as pure functions of elapsed wall-clock
-/// milliseconds (the intro is "line-art silhouettes drawn on in sequence, one sentence at a time", D1).
+/// The timing of a story plate's drawings and sentences, as pure functions of elapsed frame
+/// milliseconds (<see cref="FrameClock"/>; the intro is "line-art silhouettes drawn on in sequence,
+/// one sentence at a time", D1).
 /// There are <c>max(arts, lines)</c> steps, so a plate with more sentences than drawings, or the reverse,
 /// plays all of both rather than dropping the extras. Step <c>i</c> traces drawing <c>i</c> if there is
 /// one, then flickers sentence <c>i</c> if there is one, then holds, except after the last step, where a

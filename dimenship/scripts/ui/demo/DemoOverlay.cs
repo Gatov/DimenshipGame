@@ -44,7 +44,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// A briefing or a plate is revealed rather than shown (publisher demo D3): a briefing's glass
 /// rises as a <see cref="GlassSlab"/>, its art traces and its rows flicker on, and a plate draws
-/// its drawings and sentences in turn. Both are pure functions of elapsed wall time, which this
+/// its drawings and sentences in turn. Both are pure functions of elapsed frame time (<see cref="FrameClock"/>), which this
 /// overlay accumulates in <c>_Process</c> and hands over each frame, so a pause of the vessel never
 /// stalls a story and a skip is the same call with the whole reveal's length. The first briefing of
 /// an overlay gets the full pace and every later one the quicker (<see cref="GlassPace"/>), because
@@ -60,13 +60,6 @@ public sealed partial class DemoOverlay : Control
 
     /// <summary>The mission panel's share of the centre view's width, in permille, below <see cref="TripMaxWidth"/>.</summary>
     private const int TripWidthPermille = 600;
-
-    /// <summary>
-    /// The most wall time one frame may move a reveal on, in milliseconds. The overlay is built in
-    /// the frame the shell loads, and that frame's delta can carry the load: unclamped, it would
-    /// spend the intro's first drawing before the first frame the presenter saw.
-    /// </summary>
-    private const long MaxRevealStepMs = 100;
 
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
@@ -86,7 +79,7 @@ public sealed partial class DemoOverlay : Control
     private bool _suspending;
     private bool _finished;
 
-    /// <summary>Wall-clock milliseconds into the reveal of the briefing or plate on screen.</summary>
+    /// <summary>Frame milliseconds (<see cref="FrameClock"/>) into the reveal of the briefing or plate on screen.</summary>
     private long _revealMs;
 
     /// <summary>
@@ -137,6 +130,21 @@ public sealed partial class DemoOverlay : Control
         _ports = ports;
         Name = "DemoOverlay";
     }
+
+    /// <summary>
+    /// What the rehearsal's autopilot may see of the overlay: the beat on screen and which glass is
+    /// up. A debrief is a view of the briefing panel, so it reads as a briefing. Read by nothing
+    /// else, and it allocates only when read, so a game that is not being rehearsed pays nothing
+    /// for it. It is a read and never a handle: the autopilot acts through input, as a presenter
+    /// does, and not through anything this overlay exposes.
+    /// </summary>
+    public DemoGlance Glance => new(
+        _director.Current.Id,
+        _director.Stage == DirectorStage.Finished,
+        _view == View.Briefing,
+        _view == View.Plate,
+        _revealing,
+        _animation.Visible);
 
     private enum View
     {
@@ -333,7 +341,7 @@ public sealed partial class DemoOverlay : Control
 
         if (_revealing)
         {
-            _revealMs += Math.Min((long)Math.Round(delta * 1000), MaxRevealStepMs);
+            _revealMs += FrameClock.StepMs(delta);
             DriveReveal();
         }
 

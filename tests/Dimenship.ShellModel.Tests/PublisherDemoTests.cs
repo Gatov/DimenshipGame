@@ -1,3 +1,4 @@
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
@@ -193,5 +194,51 @@ public class PublisherDemoTests
         }
 
         Assert.That(PublisherDemo.Beats.Select(b => played.LeftAt[b.Id]), Is.Ordered);
+    }
+
+    /// <summary>
+    /// A bot beat's objective, once done, is still done a tick later. F8 stops on the tick an
+    /// objective first holds, and when the clock is running the shell may advance one more tick
+    /// before it hands the director a snapshot. "Aboard" read alone held for that one tick only:
+    /// the finished bot was whole in the factory's buffer, and the next tick put half a unit of it
+    /// on the line to the hold, so the director missed it and the beat waited, still, for the whole
+    /// bot to reach the hold (4.4 s at x5 in the live rehearsal, none at a fixed 30 fps, where no
+    /// tick landed in that frame).
+    /// </summary>
+    [TestCase("extraction_bot", "extraction_bot")]
+    [TestCase("evidence_bot", "evidence_bot")]
+    public void ABotBeatsObjective_StillHolds_TheTickAfterItFirstHolds(string beatId, string bot)
+    {
+        var engine = new Vessel().Engine;
+        var director = PublisherDemo.CreateDirector();
+        try
+        {
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
+                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                beforeObserve: (d, _) =>
+                {
+                    if (d.Current.Id == beatId && d.Stage == DirectorStage.Tracking)
+                        throw new OperationCanceledException();
+                });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        var objective = PublisherDemo.Beats.Single(b => b.Id == beatId).Objectives.Single();
+        bool Done() => objective.Done(new DemoState(engine.Snapshot, ArchiveRetrieval.Preset, false,
+            new HashSet<MissionId>(), null));
+
+        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, new ItemId(bot))!.Order), Is.Not.InstanceOf<CommandRefused>());
+        var start = engine.Snapshot.Tick;
+        while (!Done())
+        {
+            Assert.That(engine.Snapshot.Tick - start, Is.LessThan(FastForward.Cap), "the bot was never made");
+            engine.Advance(1);
+        }
+
+        engine.Advance(1);
+
+        Assert.That(Done(), Is.True);
     }
 }

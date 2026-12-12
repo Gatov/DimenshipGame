@@ -282,6 +282,8 @@ roughly 8.5 available, plus perhaps half a week for the line art now that Claude
 | Intro, lawyer and evidence plates (art and text in parallel) | 0.5 |
 | Pace tuning, rehearsal, a recorded fallback video of a full run | 1.0 |
 
+Built in Plan 7: `--rehearse`, `tools/rehearse.sh`, the record in `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`
+
 **Sequence:** an ugly but complete end-to-end run (every beat present, placeholder art, flat
 panels) by about week 4, then polish. A complete rough demo is worth more than a polished half.
 
@@ -308,6 +310,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
     the glow and the perspective rise are tuned on that GPU at that screen's resolution rather
     than discovered at the rehearsal.
   - The recorded fallback video is captured from that build on that laptop.
+  - **The fallback video has its command** (Plan 7): on the laptop, from the build folder, `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal`, or `tools/rehearse.sh OUT_DIR --movie` from the repository. It records the autopilot's run of the whole demo, so the video is a clean full pass and a presenter's hands are not in it; the rehearsal's own times are frame time, so a movie run reports what a live one does.
   - **The export preset exists** (Plan 4): `dimenship/export_presets.cfg` and `tools/export-demo.sh` make `build/windows/Dimenship.exe`, and `Dimenship.console.exe --headless -- --verify-checkpoints` says whether the checkpoints inside it load (the console exe, which the preset ships beside the game: the GUI exe returns at once in PowerShell or cmd with no output and no exit code). The run on the laptop, and the tuning on that GPU, are the owner's.
 
 ### 13. The mission lifecycle (the owner's answers, 2026-12-11)
