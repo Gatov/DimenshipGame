@@ -4,14 +4,23 @@ using Dimenship.Shell;
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>What an actor is doing during a timeline event. Members are appended, never inserted.</summary>
-public enum TimelineEventKind { Move, Hold, Wait, Sample, Alarm, Mine, Return }
+/// <see cref="Fly"/>, <see cref="Cut"/>, <see cref="Collect"/> and <see cref="Unload"/> are the
+/// space miner's sortie (the space mining bot spec): it flies to a rock, cuts it with its laser,
+/// gathers the spall on its collector, flies back and unloads into the craft.
+public enum TimelineEventKind { Move, Hold, Wait, Sample, Alarm, Mine, Return, Fly, Cut, Collect, Unload }
 
 /// <summary>
 /// One thing an actor does during the Working phase. <see cref="Start"/> and <see cref="End"/> are
 /// permille of the phase, as every ratio here is, so a pose is a pure function of the moment and
 /// holds no float. An event that stands still has <see cref="From"/> equal to <see cref="To"/>.
+/// <para>
+/// <see cref="Face"/> is the place the bot faces at the end of a <see cref="TimelineEventKind.Fly"/>
+/// and throughout a <see cref="TimelineEventKind.Cut"/>, <see cref="TimelineEventKind.Collect"/>
+/// or <see cref="TimelineEventKind.Unload"/>: the rock it works, or the craft it unloads into. A
+/// walking bot faces nothing, and leaves it null.
+/// </para>
 /// </summary>
-public sealed record TimelineEvent(TimelineEventKind Kind, string From, string To, int Start, int End);
+public sealed record TimelineEvent(TimelineEventKind Kind, string From, string To, int Start, int End, string? Face = null);
 
 /// <summary>
 /// A point <see cref="Permille"/> of the way from one place to another. The stage draws it by
@@ -30,8 +39,10 @@ public sealed record Leg(string From, string To, int Permille);
 /// The lists compare by reference, as every record holding a list does here; compare them by
 /// sequence. An empty bot list is a bot that never left the landing, which is what a program that
 /// does nothing at the site looks like, and the bot then stands at the landing for the whole span.
+/// <see cref="BotGlyph"/> names the glyph the stage stands the bot as: the archive's walker is
+/// <c>bot</c> and the Rift's space miner <c>miner</c>, so a site's look is the timeline's to say.
 /// </remarks>
-public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnlyList<TimelineEvent> Patrol)
+public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnlyList<TimelineEvent> Patrol, string BotGlyph = "bot")
 {
     /// <summary>Where a bot with no events stands: every scene places the craft's landing.</summary>
     private const string Landing = SceneArtSerializer.Landing;
@@ -45,10 +56,31 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     public IEnumerable<string> Places => Bot.Concat(Patrol).SelectMany(e => new[] { e.From, e.To }).Distinct();
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
-    public (Leg Where, TimelineEventKind Doing) BotAt(int permille) =>
-        Bot.Count == 0
-            ? (new Leg(Landing, Landing, 0), TimelineEventKind.Hold)
-            : Resolve(Bot, permille);
+    public (Leg Where, TimelineEventKind Doing) BotAt(int permille)
+    {
+        var (where, doing, _) = BotWithFacing(permille);
+        return (where, doing);
+    }
+
+    /// <summary>
+    /// <see cref="BotAt"/>, and which way the bot faces: non-null only while it flies, cuts,
+    /// collects or unloads, which are the events that name a <see cref="TimelineEvent.Face"/>.
+    /// </summary>
+    public (Leg Where, TimelineEventKind Doing, Facing? Facing) BotWithFacing(int permille)
+    {
+        if (Bot.Count == 0)
+            return (new Leg(Landing, Landing, 0), TimelineEventKind.Hold, null);
+
+        var (where, doing, inside, progress) = Resolve(Bot, permille);
+        var facing = inside?.Kind switch
+        {
+            TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress),
+            TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
+                new Facing(inside.Face ?? inside.To, null, 0, Burning: false),
+            _ => null,
+        };
+        return (where, doing, facing);
+    }
 
     /// <summary>Where the patrol is at <paramref name="permille"/>, or null for a site with none.</summary>
     public Leg? PatrolAt(int permille) => Patrol.Count == 0 ? null : Resolve(Patrol, permille).Where;
@@ -57,8 +89,13 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     /// Inside an event, the way through it. Between events or after the last, standing at the
     /// previous event's end; before the first, at its start. Standing is <see cref="TimelineEventKind.Hold"/>
     /// whatever the neighbouring event was, so a bot that has finished mining is not drawn mining.
+    /// A <see cref="TimelineEventKind.Fly"/> is eased along its leg by
+    /// <see cref="FlightProfile.Distance"/>, so the bot speeds up and slows down rather than
+    /// gliding; every other kind moves at one speed. The event it is inside, and how far through
+    /// it in permille, come back with it, for the facing.
     /// </summary>
-    private static (Leg Where, TimelineEventKind Doing) Resolve(IReadOnlyList<TimelineEvent> events, int permille)
+    private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, int Progress) Resolve(
+        IReadOnlyList<TimelineEvent> events, int permille)
     {
         TimelineEvent? previous = null;
         foreach (var e in events)
@@ -66,12 +103,17 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
             if (permille < e.Start)
                 break;
             if (permille < e.End)
-                return (new Leg(e.From, e.To, (permille - e.Start) * 1000 / (e.End - e.Start)), e.Kind);
+            {
+                var progress = (permille - e.Start) * 1000 / (e.End - e.Start);
+                var along = e.Kind == TimelineEventKind.Fly ? FlightProfile.Distance(progress) : progress;
+                return (new Leg(e.From, e.To, along), e.Kind, e, progress);
+            }
+
             previous = e;
         }
 
         var place = previous?.To ?? events[0].From;
-        return (new Leg(place, place, 0), TimelineEventKind.Hold);
+        return (new Leg(place, place, 0), TimelineEventKind.Hold, null, 0);
     }
 }
 
@@ -82,9 +124,11 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
 /// The bot is null while it is aboard: until the craft has landed and after it has lifted, no bot
 /// stands on the ground, and drawing one anyway would put it in two places. The patrol keeps its
 /// place through the phases outside the work, at the start of its list before and at the end after,
-/// so it never pops in at the landing.
+/// so it never pops in at the landing. <see cref="BotFacing"/> is set only while the bot flies, cuts,
+/// collects or unloads (see <see cref="FlightProfile"/>); a walker, and a bot standing between
+/// events, faces nothing and is drawn upright.
 /// </remarks>
-public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol)
+public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol, Facing? BotFacing = null)
 {
     private const string Approach = SceneArtSerializer.Approach, Landing = SceneArtSerializer.Landing;
 
@@ -104,8 +148,8 @@ public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Le
             case MissionPhase.Outbound:
                 return new StagePose(new Leg(Approach, Landing, moment.PhasePermille), null, null, timeline.PatrolAt(0));
             case MissionPhase.Working:
-                var (where, doing) = timeline.BotAt(moment.PhasePermille);
-                return new StagePose(new Leg(Landing, Landing, 0), where, doing, timeline.PatrolAt(moment.PhasePermille));
+                var (where, doing, facing) = timeline.BotWithFacing(moment.PhasePermille);
+                return new StagePose(new Leg(Landing, Landing, 0), where, doing, timeline.PatrolAt(moment.PhasePermille), facing);
             case MissionPhase.Inbound:
                 return new StagePose(new Leg(Landing, Approach, moment.PhasePermille), null, null, timeline.PatrolAt(1000));
             case MissionPhase.Unloading:

@@ -559,7 +559,7 @@ public sealed partial class DemoOverlay : Control
         if (mission.Id != _bound)
         {
             // Pick only answers sites DemoTimelines has a scene for, so For is never null here.
-            var timeline = DemoTimelines.For(site.Id, _director.ProgramOf(mission.Id) ?? _ports.Program())!;
+            var timeline = DemoTimelines.For(site.Id, _director.ProgramOf(mission.Id) ?? _ports.Program(), mission.Work)!;
             _animation.Bind(site, timeline);
             _bound = mission.Id;
             PlaceTrip();

@@ -4,7 +4,7 @@ using Dimenship.ShellModel.Missions;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The demo's mission scenes as timelines: the Rift's authored mining trip, and the archive's
+/// The demo's mission scenes as timelines: the Rift's space miner flying its sorties, and the archive's
 /// bot laid out from the walk the debrief judges under one authored patrol.
 /// </summary>
 /// <remarks>
@@ -25,7 +25,23 @@ public static class DemoTimelines
     /// <summary>The permille of the work span at which the patrol reaches the shelf and leaves it.</summary>
     public const int PatrolArrives = 350, PatrolLeaves = 650;
 
-    private const string Landing = ArchiveRetrieval.Landing, Seam = "seam";
+    private const string Landing = ArchiveRetrieval.Landing;
+
+    /// <summary>Where the miner leaves the craft and comes back to unload, beside the landing.</summary>
+    private const string Dock = "dock";
+
+    /// <summary>How many rocks the Rift's scene places, as <c>rock_1</c>..<c>rock_6</c> with a <c>stand_k</c> before each.</summary>
+    public const int RiftRocks = 6;
+
+    /// <summary>
+    /// A sortie's steps, as cumulative shares of its slot in permille: fly out, cut, collect, fly
+    /// home, unload. The flights are the longest because a flip-and-burn is the thing to watch.
+    /// </summary>
+    private static readonly (TimelineEventKind Kind, int Until)[] SortieShares =
+    {
+        (TimelineEventKind.Fly, 300), (TimelineEventKind.Cut, 500), (TimelineEventKind.Collect, 700),
+        (TimelineEventKind.Fly, 950), (TimelineEventKind.Unload, 1000),
+    };
     private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
     private const int MoveLength = 200, WaitedLength = 50, SampleLength = 100, AlarmLength = 150, ReturnLength = 200;
@@ -47,24 +63,57 @@ public static class DemoTimelines
     /// The timeline of <paramref name="site"/>, or null for a site with no scene. The archive with
     /// no program is the preset's trip, so a scene shown before any launch has something to show.
     /// </summary>
-    public static MissionTimeline? For(StratumId site, MissionProgram? program)
+    /// <paramref name="work"/> is the trip's work as the snapshot carries it on the mission, which
+    /// is how many sorties the Rift's miner flies.
+    public static MissionTimeline? For(StratumId site, MissionProgram? program, SiteWork work)
     {
         if (site == RiftSite)
-            return Rift();
+            return Rift(work);
         if (site == ArchiveSite)
             return Archive(ArchiveRetrieval.Walk(program ?? ArchiveRetrieval.Preset));
         return null;
     }
 
-    /// <summary>The Shallow Rift: out to the seam, mine, back. There is no patrol.</summary>
-    public static MissionTimeline Rift() => new(
-        new[]
+    /// <summary>
+    /// The Shallow Rift: the space miner flies one sortie per load the kernel counts, each to the
+    /// next rock in turn (rock <c>k mod 6 + 1</c>), and ends the work at the dock. There is no
+    /// patrol.
+    /// </summary>
+    /// <remarks>
+    /// Sortie <c>k</c> occupies <c>[SlotStart(k), SlotStart(k + 1))</c>, the kernel's own boundaries
+    /// (<see cref="SiteWork.SlotStart"/>), and not <c>k × 1000 / n</c>: the pad's card and the
+    /// panel's header read the sortie under way through <see cref="SiteWork.SortieAt"/>, and a slot
+    /// laid out by a second rounding would have the header say sortie 3 while the bot still unloads
+    /// sortie 2. Each step ends at its cumulative share of the slot rounded down, and the last at
+    /// the slot's end exactly, so the events tile the work with no gap and no overlap.
+    /// </remarks>
+    public static MissionTimeline Rift(SiteWork work)
+    {
+        var events = new List<TimelineEvent>(SortieShares.Length * work.Sorties);
+        for (var k = 0; k < work.Sorties; k++)
         {
-            new TimelineEvent(TimelineEventKind.Move, Landing, Seam, 0, 200),
-            new TimelineEvent(TimelineEventKind.Mine, Seam, Seam, 200, 800),
-            new TimelineEvent(TimelineEventKind.Return, Seam, Landing, 800, 1000),
-        },
-        Array.Empty<TimelineEvent>());
+            var rock = $"rock_{(k % RiftRocks) + 1}";
+            var stand = $"stand_{(k % RiftRocks) + 1}";
+            var start = work.SlotStart(k);
+            var length = work.SlotStart(k + 1) - start;
+            var at = start;
+            foreach (var (kind, until) in SortieShares)
+            {
+                var end = until == 1000 ? start + length : start + length * until / 1000;
+                var (from, to, face) = kind switch
+                {
+                    TimelineEventKind.Fly when at == start => (Dock, stand, rock),
+                    TimelineEventKind.Fly => (stand, Dock, Landing),
+                    TimelineEventKind.Unload => (Dock, Dock, Landing),
+                    _ => (stand, stand, rock),
+                };
+                events.Add(new TimelineEvent(kind, from, to, at, end, face));
+                at = end;
+            }
+        }
+
+        return new MissionTimeline(events, Array.Empty<TimelineEvent>(), BotGlyph: "miner");
+    }
 
     /// <summary>
     /// The Native Strata Archive for <paramref name="walk"/>. The patrol does not read the walk.

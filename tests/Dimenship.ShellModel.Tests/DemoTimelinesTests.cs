@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -250,19 +251,114 @@ public class DemoTimelinesTests
         }));
     }
 
-    [Test]
-    public void TheRiftTrip_GoesToTheSeam_Mines_AndComesBack()
-    {
-        var rift = DemoTimelines.Rift();
+    /// <summary>The shipped Rift's work under the shipped dock's hold: four sorties.</summary>
+    private static SiteWork RiftWork => SiteWork.Of(
+        Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
+        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold);
 
-        Assert.That(rift.Bot, Is.EqualTo(new[]
+    /// <summary>The archive's work: a timed site, with no sorties.</summary>
+    private static SiteWork ArchiveWork => SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_archive"))!, craftHold: null);
+
+    /// <summary>A Rift-shaped work of <paramref name="sorties"/> sorties.</summary>
+    private static SiteWork Sorties(int sorties) => new(sorties * 40L, sorties, 40, 20000, new ItemId("matter_mix"), sorties * 20000L);
+
+    [Test]
+    public void TheRift_TilesTheWork_WithOneSlotPerSortie()
+    {
+        for (var n = 1; n <= SiteWork.MaxSorties; n++)
         {
-            E(TimelineEventKind.Move, Landing, "seam", 0, 200),
-            E(TimelineEventKind.Mine, "seam", "seam", 200, 800),
-            E(TimelineEventKind.Return, "seam", Landing, 800, 1000),
+            var bot = DemoTimelines.Rift(Sorties(n)).Bot;
+
+            Assert.That(bot, Has.Count.EqualTo(5 * n), $"n={n}");
+            Assert.That(bot[0].Start, Is.EqualTo(0), $"n={n}");
+            Assert.That(bot[^1].End, Is.EqualTo(1000), $"n={n}");
+            for (var i = 1; i < bot.Count; i++)
+            {
+                Assert.That(bot[i].Start, Is.EqualTo(bot[i - 1].End), $"n={n} event {i}");
+                Assert.That(bot[i].End, Is.GreaterThan(bot[i].Start), $"n={n} event {i} has a length");
+            }
+        }
+    }
+
+    [Test]
+    public void EachSortie_FliesOutCutsCollectsFliesHomeAndUnloads()
+    {
+        var bot = DemoTimelines.Rift(RiftWork).Bot;
+
+        Assert.That(bot.Take(5), Is.EqualTo(new[]
+        {
+            new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 75, Face: "rock_1"),
+            new TimelineEvent(TimelineEventKind.Cut, "stand_1", "stand_1", 75, 125, Face: "rock_1"),
+            new TimelineEvent(TimelineEventKind.Collect, "stand_1", "stand_1", 125, 175, Face: "rock_1"),
+            new TimelineEvent(TimelineEventKind.Fly, "stand_1", "dock", 175, 237, Face: "landing"),
+            new TimelineEvent(TimelineEventKind.Unload, "dock", "dock", 237, 250, Face: "landing"),
         }));
+        Assert.That(bot.Skip(5).First().To, Is.EqualTo("stand_2"), "the next sortie works the next rock");
+    }
+
+    [Test]
+    public void SortieBoundaries_AreTheKernelsSlotStarts()
+    {
+        foreach (var n in new[] { 3, 6, 7 })
+        {
+            var work = Sorties(n);
+            var bot = DemoTimelines.Rift(work).Bot;
+            for (var k = 0; k < n; k++)
+            {
+                Assert.That(bot[5 * k].Start, Is.EqualTo(work.SlotStart(k)), $"n={n} sortie {k}");
+                Assert.That(work.SortieAt(bot[5 * k].Start), Is.EqualTo(k));
+                Assert.That(work.SortieAt(bot[5 * k + 4].End - 1), Is.EqualTo(k), "the unload is still this sortie's");
+            }
+        }
+    }
+
+    [Test]
+    public void TheBot_EndsTheWorkAtTheDock()
+    {
+        var rift = DemoTimelines.Rift(RiftWork);
+
+        Assert.That(rift.Bot[^1].To, Is.EqualTo("dock"));
+        Assert.That(rift.BotAt(1000).Where, Is.EqualTo(new Leg("dock", "dock", 0)));
         Assert.That(rift.Patrol, Is.Empty);
         Assert.That(rift.PatrolAt(500), Is.Null);
+    }
+
+    [Test]
+    public void TheRiftsBot_IsTheMiner_AndTheArchivesTheWalker()
+    {
+        Assert.That(DemoTimelines.Rift(RiftWork).BotGlyph, Is.EqualTo("miner"));
+        Assert.That(Of(ArchiveRetrieval.Preset).BotGlyph, Is.EqualTo("bot"));
+    }
+
+    [Test]
+    public void AFlight_IsEasedByTheProfile_AndFacesItsWay()
+    {
+        var rift = DemoTimelines.Rift(RiftWork);
+
+        Assert.That(rift.BotAt(15).Where.Permille, Is.EqualTo(FlightProfile.Distance(200)), "a fifth of the way out in time");
+        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 10, 300), rift);
+        Assert.That(pose.BotFacing, Is.EqualTo(new Facing("stand_1", null, 0, Burning: true)));
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), rift).BotFacing,
+            Is.EqualTo(new Facing("rock_1", null, 0, Burning: false)), "cutting, it faces the rock");
+    }
+
+    [Test]
+    public void TheSameMoment_IsAlwaysTheSamePose()
+    {
+        var rift = DemoTimelines.Rift(RiftWork);
+        for (var p = 0; p <= 1000; p += 7)
+        {
+            var moment = new TripMoment(MissionPhase.Working, p, 500);
+            Assert.That(StagePose.At(moment, rift), Is.EqualTo(StagePose.At(moment with { }, rift)), $"p={p}");
+        }
+    }
+
+    [Test]
+    public void TheArchivesBot_HasNoFacing()
+    {
+        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), Of(ArchiveRetrieval.Preset));
+
+        Assert.That(pose.BotFacing, Is.Null);
     }
 
     [Test]
@@ -332,15 +428,15 @@ public class DemoTimelinesTests
     [Test]
     public void ASiteWithNoScene_HasNoTimeline()
     {
-        Assert.That(DemoTimelines.For(new StratumId("nowhere"), null), Is.Null);
+        Assert.That(DemoTimelines.For(new StratumId("nowhere"), null, RiftWork), Is.Null);
         Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_archive") }));
-        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null)!.Bot, Is.EqualTo(DemoTimelines.Rift().Bot));
+        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null, RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
     }
 
     [Test]
     public void TheArchiveWithNoProgram_IsThePresetsTrip()
     {
-        var none = DemoTimelines.For(new StratumId("native_archive"), null)!;
+        var none = DemoTimelines.For(new StratumId("native_archive"), null, ArchiveWork)!;
 
         Assert.That(none.Bot, Is.EqualTo(Of(ArchiveRetrieval.Preset).Bot));
     }
