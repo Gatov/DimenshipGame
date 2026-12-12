@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
@@ -41,6 +42,9 @@ public partial class Autopilot : Node
     /// <summary>A wait for the game to answer a move gives up after this much frame time.</summary>
     private const long WaitTimeoutMs = 120_000;
 
+    /// <summary>A control a move needs is given this long, in frame time, to appear after what opens it.</summary>
+    private const long UiWaitMs = 5_000;
+
     /// <summary>The whole run is capped here, so a demo that never ends reports and quits.</summary>
     private const long RunCapMs = 20 * 60 * 1000;
 
@@ -58,6 +62,15 @@ public partial class Autopilot : Node
     /// </summary>
     private string? _actedBeat;
     private long _clockMs;
+
+    /// <summary>
+    /// The last glance taken of a live overlay. The overlay frees itself when the last beat is
+    /// acknowledged, so the end of a demo is, to the autopilot, an overlay that was there and is
+    /// not: this is what it was showing when it went.
+    /// </summary>
+    private DemoGlance? _lastGlance;
+
+    private bool _overlayGone;
     private bool _presenterWaiting;
     private bool _ended;
 
@@ -89,7 +102,41 @@ public partial class Autopilot : Node
         var overlay = FindOverlay();
         if (overlay is not null)
         {
-            _log.Observe(_clockMs, overlay.Glance, _presenterWaiting);
+            _lastGlance = overlay.Glance;
+            _log.Observe(_clockMs, _lastGlance, _presenterWaiting);
+        }
+    }
+
+    /// <summary>
+    /// Sizes the window to <c>--resolution WxH</c> if the run was given one. The engine's own switch
+    /// is applied first and then overwritten at startup by the settings' window size (the
+    /// player's chosen resolution, 1920x1080 by default), so a rehearsal asked for 1280x720 would
+    /// report a window it was not given, and two runs at "different" sizes would be one run twice.
+    /// It touches only this process's window and never the settings file, so a rehearsal still
+    /// leaves what the presenter chose alone.
+    /// </summary>
+    private static void HonourResolution()
+    {
+        // The process's own command line: the engine consumes its switches, so neither
+        // OS.GetCmdlineArgs nor the user args still hold this one by the time a node reads them.
+        var args = System.Environment.GetCommandLineArgs();
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] != "--resolution")
+            {
+                continue;
+            }
+
+            var parts = args[i + 1].Split('x');
+            if (parts.Length == 2
+                && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var width)
+                && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height)
+                && width > 0 && height > 0)
+            {
+                DisplayServer.WindowSetSize(new Vector2I(width, height));
+            }
+
+            return;
         }
     }
 
@@ -105,12 +152,239 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// The seam Task 3 fills in: what a presenter does on a beat, in order. Null means nothing is
-    /// known for the beat and the run stops there with that said, which is a different answer from an
-    /// empty list (nothing to press, wait for the game), and is how a beat added to the demo without
-    /// a rehearsal for it shows up as a report and not as a silent wait.
+    /// What a presenter does on a beat, in order, as the demo's own D1 script has it. Null means
+    /// nothing is known for the beat and the run stops there with that said, which is a different
+    /// answer from an empty list (nothing to press, wait for the game), and is how a beat added to
+    /// the demo without a rehearsal for it shows up as a report and not as a silent wait. The
+    /// plates and the debriefs are acknowledged by the loop and never reach here; the program beat
+    /// has nothing to press because acknowledging its briefing opens Programs on Archive Retrieval,
+    /// which is its objective.
+    /// <para>
+    /// Every move looks its control up afresh after waiting for it, and none holds a node, because
+    /// the shell frees a view's panels on each switch.
+    /// </para>
     /// </summary>
-    private IReadOnlyList<PresenterMove>? MovesFor(string beatId) => null;
+    private IReadOnlyList<PresenterMove>? MovesFor(string beatId)
+    {
+        switch (beatId)
+        {
+            case "build_pad":
+                return new List<PresenterMove>(SelectPad())
+                {
+                    Press("press BUILD", "BUILD"),
+                    Press("press CONFIRM BUILD", "CONFIRM BUILD"),
+                    FastForward(),
+                };
+
+            case "extraction_bot":
+                return Assemble("Extraction Bot");
+
+            case "evidence_bot":
+                return Assemble("Evidence Bot");
+
+            case "rift":
+                return new List<PresenterMove>(SelectPad())
+                {
+                    PickSite("Rift"),
+                    LoadIfShown(),
+                    PressLaunch(),
+                    new("wait for the craft to land (UNLOAD TO HOLD)", async () =>
+                    {
+                        var startMs = _clockMs;
+                        while (Hands.Button("UNLOAD TO HOLD") is null)
+                        {
+                            if (_clockMs - startMs > WaitTimeoutMs)
+                            {
+                                return false;
+                            }
+
+                            await ResumeIfPaused();
+                            await NextFrame();
+                        }
+
+                        return true;
+                    }),
+                    Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
+                    FastForward(),
+                };
+
+            case "program":
+                return new List<PresenterMove>();
+
+            case "archive":
+                return Launch("Archive");
+
+            case "fix":
+                return new List<PresenterMove>
+                {
+                    Press("open Programs", "Programs"),
+                    new("drop Wait Until Clear before take a sample", async () =>
+                    {
+                        var dropped = await Hands.DropBefore("Wait Until Clear", "take a sample");
+                        await Pause(_pace.ActionMs);
+                        return dropped;
+                    }),
+                }.Concat(Launch("Archive")).ToList();
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Presses Space if the status bar reads PAUSED, as a presenter would on seeing the game stop
+    /// under them. The driver pauses on a plan's completion by design (it is the player's next turn),
+    /// and a plan finishing while a craft is away stops the trip's clock; an autopilot that only
+    /// watched would wait out its whole timeout on a game that was waiting on it. Looked up at most
+    /// once a second of frame time, because it walks the whole tree.
+    /// </summary>
+    private async Task ResumeIfPaused()
+    {
+        if (_clockMs - _lastPauseCheckMs < 1_000)
+        {
+            return;
+        }
+
+        _lastPauseCheckMs = _clockMs;
+        if (Hands.Label("PAUSED") is not null)
+        {
+            // Said on the console, never absorbed: a clock that stopped under the presenter is a
+            // stall the presenter would hit too, and a report that hid it would look cleaner than
+            // the demo is.
+            GD.Print($"rehearsal: resumed a paused clock in {_lastGlance?.BeatId ?? _actedBeat}");
+            await Hands.Key(Key.Space);
+        }
+    }
+
+    private long _lastPauseCheckMs;
+
+    private PresenterHands Hands => _hands ??= new PresenterHands(this);
+
+    private PresenterHands? _hands;
+
+    /// <summary>Opens the base graph and selects Launch Pad 1, the way a presenter does: the graph is given focus by a click on a card first, so that F fits it.</summary>
+    private IEnumerable<PresenterMove> SelectPad() => new[]
+    {
+        Press("open the Base Graph", "Base Graph"),
+        ClickLabel("click the Resource Storage card", "Resource Storage"),
+        PressKey("fit the graph (F)", Key.F),
+        ClickLabel("click the Launch Pad 1 card", "Launch Pad 1"),
+    };
+
+    private List<PresenterMove> Assemble(string bot) => new()
+    {
+        Press("open Robotics", "Robotics"),
+        ClickLabel($"click {bot}", bot),
+        Press("press ASSEMBLE", "ASSEMBLE"),
+        Press("press CONFIRM ASSEMBLE", "CONFIRM ASSEMBLE"),
+        FastForward(),
+    };
+
+    private List<PresenterMove> Launch(string site) => new List<PresenterMove>(SelectPad())
+    {
+        PickSite(site),
+        LoadIfShown(),
+        PressLaunch(),
+    };
+
+    /// <summary>Waits for a button to be on screen and enabled, then clicks it, then lets a presenter's beat pass.</summary>
+    private PresenterMove Press(string step, string prefix) => new(step, async () =>
+    {
+        if (await Hands.Until(() => Hands.Button(prefix), UiWaitMs) is not { } button)
+        {
+            return false;
+        }
+
+        await Hands.Click(button);
+        await Pause(_pace.ActionMs);
+        return true;
+    });
+
+    /// <summary>
+    /// LAUNCH, and again after F8 for as long as the pad says it lacks what the site needs. LOAD
+    /// orders the bot onto the pad and F8 fast-forwards, but a fast-forward stops where the director
+    /// ticks an objective or a plan leaves Active, which can be before the last of the cargo is
+    /// aboard; the pad's inspector then says so in a refusal and a presenter does what the demo's
+    /// own script does, which is to wait it out and press LAUNCH again. A bounded number of tries, so
+    /// a pad that will never be loaded fails the move and does not press forever.
+    /// </summary>
+    private PresenterMove PressLaunch() => new("press LAUNCH", async () =>
+    {
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            if (await Hands.Until(() => Hands.Button("LAUNCH"), UiWaitMs) is not { } button)
+            {
+                // No LAUNCH button after an earlier try means the craft is away.
+                return attempt > 0;
+            }
+
+            await Hands.Click(button);
+            await Pause(_pace.ActionMs);
+            if (Hands.Label("REFUSED") is null)
+            {
+                return true;
+            }
+
+            GD.Print($"rehearsal: LAUNCH refused in {_actedBeat}, pressed F8 and retried");
+            await Hands.Key(Key.F8);
+            await Pause(_pace.ActionMs);
+        }
+
+        return false;
+    });
+
+    private PresenterMove ClickLabel(string step, string text) => new(step, async () =>
+    {
+        if (await Hands.Until(() => Hands.Label(text), UiWaitMs) is not { } label)
+        {
+            return false;
+        }
+
+        await Hands.Click(label);
+        await Pause(_pace.ActionMs);
+        return true;
+    });
+
+    private PresenterMove PressKey(string step, Key key) => new(step, async () =>
+    {
+        await Hands.Key(key);
+        await Pause(_pace.ActionMs);
+        return true;
+    });
+
+    /// <summary>F8, the presenter's fast-forward, which runs a wait to its end and stops where the director ticks an objective.</summary>
+    private PresenterMove FastForward() => PressKey("fast-forward (F8)", Key.F8);
+
+    private PresenterMove PickSite(string site) => new($"pick the {site} site", async () =>
+    {
+        if (!await Hands.Until(() => Hands.PickSite(site), UiWaitMs))
+        {
+            return false;
+        }
+
+        await Pause(_pace.ActionMs);
+        return true;
+    });
+
+    /// <summary>
+    /// LOAD and F8, only when a LOAD button shows. A pad that already holds what the site needs
+    /// shows none (after the program's fix the bot is back on the pad), and a presenter does not
+    /// press what is not there. Looked up after the pace's pause, because the pad's inspector
+    /// redraws on the tick after a site is picked.
+    /// </summary>
+    private PresenterMove LoadIfShown() => new("load the pad", async () =>
+    {
+        if (Hands.Button("LOAD") is not { } load)
+        {
+            return true;
+        }
+
+        await Hands.Click(load);
+        await Pause(_pace.ActionMs);
+        await Hands.Key(Key.F8);
+        await Pause(_pace.ActionMs);
+        return true;
+    });
 
     private async Task Run()
     {
@@ -136,6 +410,10 @@ public partial class Autopilot : Node
             return;
         }
 
+        // After the shell is up and not before: the settings' own window size is applied while the
+        // start screen and the shell load, and a size set earlier is overwritten by it.
+        HonourResolution();
+
         while (!_ended)
         {
             if (_clockMs > RunCapMs)
@@ -147,6 +425,15 @@ public partial class Autopilot : Node
             var glance = FindOverlay()?.Glance;
             if (glance is null)
             {
+                if (_lastGlance is not null)
+                {
+                    // The overlay that was there is gone: it frees itself when the last beat is
+                    // done, and spinning on for the run's cap in front of nothing would report a
+                    // demo that finished as one that never ended.
+                    _overlayGone = true;
+                    return;
+                }
+
                 await NextFrame();
                 continue;
             }
@@ -265,6 +552,7 @@ public partial class Autopilot : Node
                 return false;
             }
 
+            await ResumeIfPaused();
             await NextFrame();
         }
 
@@ -272,22 +560,20 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Presses the start screen's Demo button. This is the one direct emission the run allows, since
-    /// no real click is on hand yet; it is a stand-in for a click made through the presenter's
-    /// hands, and is replaced by one.
+    /// Presses the start screen's Demo button with a real click, as the presenter does, through the
+    /// same hands as every other move.
     /// </summary>
     private async Task<bool> PressDemo()
     {
         await NextFrame();
 
-        var button = GetTree().CurrentScene?.FindChild("DemoButton", true, false) as Button;
-        if (button is null)
+        if (await Hands.Until(() => Hands.Button("Demo"), UiWaitMs) is not { } button)
         {
             _log.Stop("press Demo", "not on screen");
             return false;
         }
 
-        button.EmitSignal(BaseButton.SignalName.Pressed);
+        await Hands.Click(button);
         return true;
     }
 
@@ -357,6 +643,10 @@ public partial class Autopilot : Node
             if (FindOverlay()?.Glance is { Finished: true } finished)
             {
                 _log.Observe(_clockMs, finished, false);
+            }
+            else if (_overlayGone && _lastGlance is not null)
+            {
+                _log.Observe(_clockMs, _lastGlance with { Finished = true }, false);
             }
 
             _ended = true;
