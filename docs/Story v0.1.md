@@ -1,9 +1,11 @@
 # Dimenship — Story v0.1
 
-The one place the story is written down. The owner writes the story; this document collects what
-is already settled, names what is not, and holds the words the demo shows.
+The one place the story is written down. It records what the owner has settled, holds the words
+the demo shows, and carries a full draft of the story for the owner to change.
 
-**Status:** started 2026-12-12. Only the premise and the opening are settled.
+**Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship and
+the shift. Drafted by Claude for the owner to change: the demo's words (section 2) and the whole
+story (section 3).
 
 **Where the story was before this document** (each one still says what it says; this document
 does not replace them):
@@ -94,57 +96,118 @@ the record that convicts him is shown to be made after the fact.
 
 ---
 
-## 3. Open questions (the owner's to answer)
+## 3. The whole story (Claude's draft, 2026-12-12)
 
-The demo's sentences answer some of these provisionally (marked **Demo:**); each answer is
-Claude's invention until the owner confirms or replaces it. The rest wait for the campaign.
+Written at the owner's request to carry the story past the demo. Nothing in this section is
+settled until the owner says so; it is one coherent version to react to, built on section 1, the
+demo's words in section 2 and the GDD's campaign frame (witness discovery, contradiction
+analysis, cross-stratum comparison, the final return to the Native Strata). Names are
+placeholders in spirit even where they read as final.
 
-### 3.1 The opening, in detail
+### 3.1 The world
 
-1. **The protagonist.** Name, age, and his place in his company: founder, lead engineer, or one
-   of many.
-2. **The local AI.** Does it have a name and a voice? Is it the same AI that flies the vessel and
-   runs the schematic? Why does it know before anyone else? Is it trustworthy?
-3. **The victim.** Who was the acquaintance, and what were they to him: friend, rival, former
-   colleague? **Demo:** Elias Varn, a rival company's engineer, once a friend.
-4. **The evidence.** The GDD says fabricated physical evidence, manipulated records and an
-   administrative AI's judgement. Which of these does he learn about in the intro? **Demo:**
-   records ("every record said I killed him"), and a forged door log is the first to fall.
-5. **The capture.** Who is coming in those few minutes: police, a corporate security force, the
-   administrative AI's enforcement? **Demo:** "Enforcement", with drones, left unnamed beyond
-   that.
+- **The Native Strata** is home: one world, governed by the **Concordance**. Its courts no longer
+  hear cases. Records go in and a verdict comes out of the **Arbiter**, an administrative AI. The
+  Arbiter is not corrupt. It judges exactly what it is given, and **whoever controls the records
+  controls the verdict**. That is the game's theme, and why the player wins by finding records
+  rather than by force.
+- **The strata** are other layers of reality, reached only by shifting. Most are void, with
+  fragments of matter hanging in it, and time runs at different rates in different strata. The
+  **refuge stratum** runs a day to each minute at home.
+- **The race.** The Concordance has promised a charter, sole rights to the strata, to the first
+  company whose vessel shifts and returns reliably. Dozens are trying. Contract disputes in the
+  race are settled by the Arbiter, like everything else.
+- **Write-once archives.** The Concordance keeps sealed originals of its records in archives
+  that cannot be edited, only appended to. Few people consult them, because the working registry
+  is faster. This is where the truth survives. The archives are on the Native Strata itself, and
+  guarded: the player cannot go, but his machines can.
 
-### 3.2 The world
+### 3.2 The cast
 
-6. **Slower-time strata.** Time runs at different rates on different strata. Is that a rule of the
-   whole world, and is it known to everyone or only to the Dimenship companies? It could be what
-   justifies the game's operational time (planning at leisure while the native strata barely
-   move), but that link is a design choice and not yet made. **Demo:** the refuge stratum runs a
-   day to each minute at home.
-7. **The race.** Why do dozens of companies want a vessel that reaches the strata? What is the
-   prize, and who funds it?
-8. **The Native Strata.** Is it simply the home world? What does returning to it mean at the
-   end: a trial, an exposure?
+- **The protagonist**: Ilan Reyne, founder and lead engineer of Reyne Dimensional, one of the
+  smaller firms in the race, and a near-certain winner of it. He narrates in the first person.
+- **Wren**, the vessel's local AI. It flies the Dimenship, runs its schematic and speaks to him.
+  It knew first because it watches the Arbiter's public docket, and the case against him was
+  filed complete, evidence and all, nineteen minutes before Varn's body was reported. Wren is
+  trustworthy, but one of the records used against him came from Wren's own telemetry, and
+  neither of them knows how. That doubt runs to Act 3.
+- **Elias Varn**, the victim: an engineer at **Halcyon Shift**, the largest company in the race,
+  and once Ilan's colleague and friend. Two days before he died he sent Ilan a message Ilan never
+  answered: *"Someone is writing the race's verdicts. Call me."*
+- **Mara Quell**, Ilan's lawyer, and the one person at home who believes him. Her messages reach
+  him stretched thin across the strata. She can file anything with the Arbiter; she cannot make
+  it look.
+- **Oren Hask**, Halcyon Shift's director. He wants the charter.
+- **Ines Marlow**, a records custodian at the Concordance's registry, with write access to the
+  working records the Arbiter reads. She is Hask's instrument, and later his liability.
 
-### 3.3 The frame
+### 3.3 What really happened
 
-9. **Who framed him, and why.** Was it a competitor, his own company, the administrative AI, or
-   someone who wanted his Dimenship?
-10. **Why him.** Was he chosen because of the vessel, or because of something he knows?
-11. **What really happened to the victim**, and what the truth looks like once it is
-    reconstructed.
+For two years Hask has been winning the race by removing competitors through the Arbiter. Marlow
+altered the working records of contract disputes (a falsified safety log, a forged transfer of
+patents, a backdated breach), and three rival companies were ruled out of the race one by one.
+Their crews, facing ruin or arrest, scattered: one shifted out and never came back.
 
-### 3.4 The people the demo shows
+Varn found the pattern in Halcyon's own accounts and went to Ilan, the strongest rival left. Hask
+learned of it. Varn was killed, and the murder was laid on Ilan with records Marlow wrote: a door
+log putting Ilan's key in Varn's lab, a transit record, and a clip of Ilan's vessel telemetry,
+copied through a firmware backdoor in a navigation module both firms bought from a Halcyon
+supplier. One killing silenced the witness and removed the last competitor.
 
-12. **The lawyer.** Who are they? Why do they still believe him? How do they reach him across
-    strata? **Demo:** Mara Quell; her message arrives "stretched thin across the strata".
-13. **The fragment.** What does the first piece of evidence show, and which part of the case does
-    it contradict? **Demo:** the archive's original shows the door log that placed him in Varn's
-    lab was written three hours after Varn died.
+What Marlow could not reach were the write-once originals, which is why every forgery is
+contradicted by an original appended later, or by a record that was never copied into the
+working registry at all.
+
+### 3.4 The campaign, in four acts
+
+1. **Refuge.** Ilan survives in the slow stratum and builds the Dimenship up from an emergency
+   footing into a working vessel. The first evidence run (the demo) brings back the archive's
+   original door log, written three hours after Varn died. Mara uses it to win a stay: the case
+   does not close at dawn, but it is not dropped. *The player learns: production, launches,
+   programs, failure as telemetry.*
+2. **The pattern.** Varn's message leads to the three companies ruled out before Ilan. Their
+   rulings are on the docket; their originals are in the archives; their crews are somewhere in
+   the strata. Each one found is a **witness**: a stranded crew, a wreck with its logs intact, a
+   beacon still repeating a distress call in a stratum where it has only been minutes. The Case
+   Board fills with contradictions between the working records and the originals, and Marlow's
+   access is in every one. *Witness discovery and cross-stratum comparison.*
+3. **Varn's last days.** Varn kept a copy of what he found where Hask could not reach it: on a
+   Halcyon test vessel he shifted out and left in a deep stratum. Recovering it means robots in a
+   hostile stratum Halcyon now patrols, because Hask knows the player is hunting. Its contents
+   tie Marlow to Hask, and they answer Wren's doubt: the telemetry clip was taken through the
+   backdoored navigation module, which the player must find and pull out of his own vessel.
+   *Hazardous missions, refit, the vessel as evidence.*
+4. **Return.** The Final Reconstruction Packet (GDD §9): the witness chain, the originals, the
+   backdoor, and verification questions the Arbiter will ask. It has to be complete before the
+   dawn at home, which in the refuge stratum is years. Mara files it. The Arbiter, given true
+   records, reverses itself without hesitation, and convicts Hask and Marlow as readily as it
+   once convicted Ilan, which is its own unease. Ilan shifts home.
+
+### 3.5 The ending
+
+He left at night with four minutes. He comes home the same morning, before the case was due to
+close, and years older than anyone who saw him go. The Dimenship works, the charter is his if he
+wants it, and the Arbiter still judges whatever it is given. Whether he takes the charter, or
+spends it on making the archives the Arbiter's only source, is the last choice and the owner's to
+write.
 
 ---
 
-## 4. Revision notes
+## 4. What the owner still decides
+
+Section 3 answers every question this document once listed. Each answer is Claude's draft, and
+these are the ones that would change the most if the owner answers differently:
+
+1. **The protagonist's name and history** (Ilan Reyne, founder of Reyne Dimensional).
+2. **Wren**: its name, its voice, and whether the doubt about its telemetry is worth keeping.
+3. **The villains**: whether Hask and Marlow, a rival director and an insider, are the frame, or
+   whether the Arbiter itself, or Ilan's own company, should be.
+4. **The Arbiter's place**: an honest machine fed false records (this draft), or something worse.
+5. **The time rate** (a minute at home to a day in the refuge stratum): it sets how long the
+   campaign is allowed to take in the story, and could set the game's own clock.
+6. **The ending's last choice.**
+
+## 5. Revision notes
 
 - v0.1 (2026-12-12): the document is started. It collects the premise from the GDD and the demo's
   beats from the demo spec, and records the owner's opening. It drafts the four intro sentences
@@ -153,3 +216,6 @@ Claude's invention until the owner confirms or replaces it. The rest wait for th
   sentences are written and ship in place of the placeholders; the owner settles that the
   Dimenship is a ring vessel that shifts and never lands, and `intro_2` to `intro_4` are redrawn
   to the story (the owner chose from two sketches each).
+- v0.1, later the same day: section 3 drafts the whole story (the world, the cast, what really
+  happened, four acts and the ending), and the open questions it answers become section 4, the
+  six decisions that would change it most.
