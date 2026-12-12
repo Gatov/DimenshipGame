@@ -420,19 +420,6 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// The frame a story plate's art will hang in, drawn empty around a note naming the art that
-    /// belongs there. Unfilled, in <see cref="ShellPalette.Projection"/>, so the placeholder reads
-    /// as a reserved space in the plate's own line-art colour rather than as a box of content: a
-    /// filled panel there would look like finished art that failed to load.
-    /// </summary>
-    public static StyleBoxFlat ArtPlaceholder()
-    {
-        var box = Surface(Colors.Transparent, ShellPalette.RadiusLg, ShellPalette.Projection);
-        box.SetContentMarginAll(ShellPalette.SpaceLg);
-        return box;
-    }
-
-    /// <summary>
     /// A bar's trough. Squared below 6px for the same reason its fill is: a curve larger than the
     /// shape carrying it reads as a rendering fault rather than as a style.
     /// </summary>

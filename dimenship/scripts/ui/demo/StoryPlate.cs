@@ -146,10 +146,6 @@ public sealed partial class StoryPlate : ColorRect
         _frame.Visible = _arts.Count > 0;
         ShowProblems();
         Apply(PlateSequence.At(PlatePace.Default, _arts.Count, _sentences.Count, 0));
-
-        // Task 7 removes this: until the overlay drives Advance with wall time, a plate that
-        // started at its first step would stand there with CONTINUE hidden for good.
-        Finish();
     }
 
     /// <summary>

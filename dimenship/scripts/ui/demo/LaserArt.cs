@@ -75,8 +75,15 @@ public sealed partial class LaserArt : Control
         AddChild(_raster);
 
         Resized += Layout;
-        SetProcess(false);
     }
+
+    /// <summary>
+    /// Processing is switched off here and not in the constructor: Godot turns it on at READY for
+    /// any node that overrides <c>_Process</c>, after the constructor has run, so a constructor's
+    /// <c>SetProcess(false)</c> never held and every new drawing ran one <c>_Process</c> it had no
+    /// fade for.
+    /// </summary>
+    public override void _Ready() => SetProcess(_fadeFrom is not null);
 
     /// <summary>
     /// Raised when <see cref="Problem"/> is first set by a layout, which is after
@@ -141,8 +148,17 @@ public sealed partial class LaserArt : Control
     public override void _Process(double delta)
     {
         // Redrawn every frame only while fading: a settled drawing is the raster alone, and
-        // nothing about it changes until the next Trace.
-        if (_fadeFrom is null || Fade() <= 0f)
+        // nothing about it changes until the next Trace. With no fade running there is nothing to
+        // do and, above all, nothing to clear: the vectors of a trace in progress live in _frame,
+        // and a stray call that dropped them would blank a drawing halfway through its trace.
+        if (_fadeFrom is null)
+        {
+            SetProcess(false);
+            return;
+        }
+
+        // Only a fade that has actually ended lets go of the vectors it was fading.
+        if (Fade() <= 0f)
         {
             _fadeFrom = null;
             _frame = null;

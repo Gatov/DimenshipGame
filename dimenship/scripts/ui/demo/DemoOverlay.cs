@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -39,6 +41,17 @@ namespace Dimenship.Ui;
 /// with a scene, and hidden in the same <see cref="Present"/> as anything else comes up. It never
 /// holds the accelerators: Space, the speed keys and F8 are what a presenter reaches for mid-trip.
 /// </para>
+/// <para>
+/// A briefing or a plate is revealed rather than shown (publisher demo D3): a briefing's glass
+/// rises as a <see cref="GlassSlab"/>, its art traces and its rows flicker on, and a plate draws
+/// its drawings and sentences in turn. Both are pure functions of elapsed wall time, which this
+/// overlay accumulates in <c>_Process</c> and hands over each frame, so a pause of the vessel never
+/// stalls a story and a skip is the same call with the whole reveal's length. The first briefing of
+/// an overlay gets the full pace and every later one the quicker (<see cref="GlassPace"/>), because
+/// a demo that repeated the full rise for every directive would feel slow, and D3 says it must
+/// never. The overlay is rebuilt on a presenter jump, so the first briefing after one is full pace
+/// again, as it would be in front of a fresh audience.
+/// </para>
 /// </summary>
 public sealed partial class DemoOverlay : Control
 {
@@ -48,12 +61,20 @@ public sealed partial class DemoOverlay : Control
     /// <summary>The mission panel's share of the centre view's width, in permille, below <see cref="TripMaxWidth"/>.</summary>
     private const int TripWidthPermille = 600;
 
+    /// <summary>
+    /// The most wall time one frame may move a reveal on, in milliseconds. The overlay is built in
+    /// the frame the shell loads, and that frame's delta can carry the load: unclamped, it would
+    /// spend the intro's first drawing before the first frame the presenter saw.
+    /// </summary>
+    private const long MaxRevealStepMs = 100;
+
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
     private readonly Control _frame;
     private readonly DemoPorts _ports;
 
     private ColorRect _scrim = null!;
+    private GlassSlab _slab = null!;
     private BriefingPanel _panel = null!;
     private StoryPlate _plate = null!;
     private ObjectiveTracker _tracker = null!;
@@ -64,6 +85,29 @@ public sealed partial class DemoOverlay : Control
     private WorldSnapshot? _snapshot;
     private bool _suspending;
     private bool _finished;
+
+    /// <summary>Wall-clock milliseconds into the reveal of the briefing or plate on screen.</summary>
+    private long _revealMs;
+
+    /// <summary>
+    /// Whether a reveal is still playing: driven per frame, and the time any click or key finishes
+    /// rather than reaches what is under it. Cleared once the reveal has settled, so a settled
+    /// panel costs nothing per frame and a press reaches its buttons again.
+    /// </summary>
+    private bool _revealing;
+
+    /// <summary>How many briefings this overlay has begun to reveal, which picks the pace of the next.</summary>
+    private int _briefingsRevealed;
+
+    /// <summary>The pace of the briefing on screen.</summary>
+    private GlassPace _pace = GlassPace.First;
+
+    /// <summary>
+    /// Whether the scrim was already up when this briefing began, because the view before it was a
+    /// briefing too. It then stays up rather than following the new rise from nothing: a
+    /// scrim that dropped and dimmed again between two briefings would read as the shell flashing.
+    /// </summary>
+    private bool _scrimHeld;
 
     /// <summary>The trip on screen as of the last snapshot; null while the panel is hidden.</summary>
     private MissionState? _mission;
@@ -115,6 +159,26 @@ public sealed partial class DemoOverlay : Control
         _scrim = new ColorRect { Color = ShellPalette.BgScrim, MouseFilter = MouseFilterEnum.Stop, Visible = false };
         _scrim.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_scrim);
+
+        // The shell behind a briefing dims and frosts (D3): a frost behind the scrim's dim colour,
+        // so the scrim's modulate fades both in together as the glass rises. Square, because it
+        // covers the window, and at partial strength, because the frost is the blurred backdrop and
+        // at full strength it would hide the base graph a directive is read beside.
+        if (ShellBackdrop.CreateFrostMaterial() is { } frost)
+        {
+            _scrim.AddChild(new FrostPane(_scrim)
+            {
+                Name = "FrostPane",
+                Material = frost,
+                Radius = 0,
+                ShowBehindParent = true,
+                Modulate = ShellPalette.ScrimFrostModulate,
+            });
+        }
+
+        // Beneath the panel: the slab is the glass rising onto the place the panel then appears in.
+        _slab = new GlassSlab();
+        AddChild(_slab);
 
         _panel = new BriefingPanel { Visible = false };
         _panel.HintRequested += OnHint;
@@ -190,12 +254,33 @@ public sealed partial class DemoOverlay : Control
     /// here, so nothing else could pause. This runs ahead of the GUI, takes the press, and routes it
     /// to the shell's own pause command; Enter still acknowledges through the focused button. While
     /// tracking, nothing is held and Space reaches the shell's binding as it always did.
+    /// <para>
+    /// While a reveal plays, any key press or mouse button press finishes it (D3: any click or key
+    /// finishes the animation at once) and is spent there. It runs ahead of the GUI for the same
+    /// reason Space does: Enter on the focused ACKNOWLEDGE, or a click landing on the rising glass,
+    /// would otherwise also acknowledge a briefing nobody has read. Space finishes the reveal and
+    /// still pauses, so the presenter's pause key means the same thing whenever it is pressed. F5 to
+    /// F8 pass untouched to the shell, which dispatches them ahead of its suspension: a presenter
+    /// who jumps mid-rise means the jump. An echo is not a press, so a held key finishes a reveal
+    /// once and does not then reach a settled panel's button through its repeats.
+    /// </para>
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (!HoldsInput
-            || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } key
-            || key.CtrlPressed || key.AltPressed || key.ShiftPressed || key.MetaPressed)
+        if (_revealing && Skips(@event))
+        {
+            GetViewport().SetInputAsHandled();
+            FinishReveal();
+
+            if (IsPlainSpace(@event))
+            {
+                _actions.PauseToggled();
+            }
+
+            return;
+        }
+
+        if (!HoldsInput || !IsPlainSpace(@event))
         {
             return;
         }
@@ -203,6 +288,19 @@ public sealed partial class DemoOverlay : Control
         GetViewport().SetInputAsHandled();
         _actions.PauseToggled();
     }
+
+    private static bool IsPlainSpace(InputEvent @event) =>
+        @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } key
+        && !key.CtrlPressed && !key.AltPressed && !key.ShiftPressed && !key.MetaPressed;
+
+    /// <summary>Whether <paramref name="event"/> finishes a reveal: a key press other than a presenter key, or a mouse button press.</summary>
+    private static bool Skips(InputEvent @event) => @event switch
+    {
+        InputEventKey { Pressed: true, Echo: false, Keycode: Key.F5 or Key.F6 or Key.F7 or Key.F8 } => false,
+        InputEventKey { Pressed: true, Echo: false } => true,
+        InputEventMouseButton { Pressed: true } => true,
+        _ => false,
+    };
 
     /// <summary>
     /// Gives the keyboard back if the overlay leaves the tree with a panel still up, such as when
@@ -228,10 +326,93 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     public override void _Process(double delta)
     {
-        if (!_finished && _mission is not null && _snapshot is not null)
+        if (_finished)
+        {
+            return;
+        }
+
+        if (_revealing)
+        {
+            _revealMs += Math.Min((long)Math.Round(delta * 1000), MaxRevealStepMs);
+            DriveReveal();
+        }
+
+        if (_mission is not null && _snapshot is not null)
         {
             _animation.Present(_mission, _snapshot.Tick, _ports.TickPhasePermille());
         }
+    }
+
+    /// <summary>
+    /// Starts the reveal of the view just swapped in, from nothing: a new beat arriving mid-reveal
+    /// starts its own rather than inheriting the old one's time, and nothing of the old one stays
+    /// hidden, because every part of the new one is drawn from this moment on. Drawn at once, in
+    /// the frame of the swap, so the panel is never on screen for a frame at full strength before
+    /// it rises.
+    /// </summary>
+    private void StartReveal(View view, View was)
+    {
+        _revealMs = 0;
+        _revealing = view is View.Briefing or View.Plate;
+        SetShown(_slab, false);
+
+        if (view == View.Briefing)
+        {
+            _pace = _briefingsRevealed == 0 ? GlassPace.First : GlassPace.Later;
+            _briefingsRevealed++;
+            _scrimHeld = was == View.Briefing;
+        }
+
+        if (_revealing)
+        {
+            DriveReveal();
+        }
+    }
+
+    /// <summary>
+    /// Draws the reveal at <see cref="_revealMs"/>. The panel's rect is read every frame, not once
+    /// at the start, because the panel is laid out the frame after it is bound and the window can
+    /// be resized mid-rise; the glass lands where the panel is, not where it was.
+    /// </summary>
+    private void DriveReveal()
+    {
+        switch (_view)
+        {
+            case View.Briefing:
+                var moment = GlassMotion.At(_pace, _panel.HasArt, _revealMs);
+                _panel.Reveal(moment);
+
+                var dim = _scrimHeld ? 1f : moment.RisePermille / 1000f;
+                _scrim.Modulate = new Color(Colors.White, dim);
+
+                var target = _panel.GetGlobalRect();
+                target.Position -= GlobalPosition;
+                _slab.Draw(target, target.Size.Y + ShellPalette.Space2Xl, moment.RisePermille);
+
+                _revealing = moment.Stage != GlassStage.Settled;
+                break;
+            case View.Plate:
+                _plate.Advance(_revealMs);
+                _revealing = !_plate.Done;
+                break;
+            default:
+                _revealing = false;
+                break;
+        }
+    }
+
+    /// <summary>The whole reveal at once: a briefing to its settled moment, a plate to its end.</summary>
+    private void FinishReveal()
+    {
+        if (_view == View.Plate)
+        {
+            _plate.Finish();
+            _revealing = false;
+            return;
+        }
+
+        _revealMs = GlassMotion.Total(_pace, _panel.HasArt);
+        DriveReveal();
     }
 
     /// <summary>Both layers over the centre view, placed again whenever it moves.</summary>
@@ -395,6 +576,7 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void Swap(View view, Beat beat)
     {
+        var was = _view;
         _view = view;
         _beat = _director.Index;
 
@@ -428,6 +610,8 @@ public sealed partial class DemoOverlay : Control
         {
             _plate.FocusDefault();
         }
+
+        StartReveal(view, was);
     }
 
     private void Refresh(Beat beat)
@@ -454,7 +638,9 @@ public sealed partial class DemoOverlay : Control
     private void Finish()
     {
         _finished = true;
+        _revealing = false;
         Suspend(false);
+        SetShown(_slab, false);
         SetShown(_animation, false);
         QueueFree();
     }

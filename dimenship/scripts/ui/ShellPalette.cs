@@ -175,6 +175,15 @@ public static class ShellPalette
     public static readonly Color UnbuiltModulate = new(1f, 1f, 1f, 0.5f);
 
     /// <summary>
+    /// How strongly the demo's briefing frosts the shell behind it, as an alpha-only modulate on a
+    /// full-window frost under <see cref="BgScrim"/> (publisher demo D3: the shell behind it dims
+    /// and frosts). Partial on purpose: the frost is the blurred backdrop and not a blur of the
+    /// shell, so at full strength it would replace the base graph outright, and a directive is read
+    /// beside the slot it names.
+    /// </summary>
+    public static readonly Color ScrimFrostModulate = new(1f, 1f, 1f, 0.5f);
+
+    /// <summary>
     /// A rule block's category in the programming view: control, branch, condition, action.
     /// Category and nothing finer — the same action drawn in two hues would be teaching the player
     /// a distinction the language does not have.
