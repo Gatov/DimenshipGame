@@ -76,18 +76,13 @@ public sealed partial class GlassSlab : Control
     public override void _ExitTree() => Settings.Changed -= OnSettingsChanged;
 
     /// <summary>
-    /// Draws the glass rising onto <paramref name="target"/> (in this control's space), its bottom
+    /// Places the glass rising onto <paramref name="target"/> (in this control's space), its bottom
     /// edge starting <paramref name="drop"/> below its place, <paramref name="risePermille"/> of the
     /// way up. Hidden at 1000, which is every stage after the rise, and while the target has no
     /// size yet: a panel bound this frame is laid out next frame, and a trapezoid of no area is a
     /// polygon Godot refuses to triangulate, with an error in the log for every frame it is asked.
-    /// <para>
-    /// It hides the inherited draw signal's name on purpose: this is the call the overlay makes
-    /// every frame of a rise, and the name says what it does. Nothing subscribes to this node's
-    /// own draw signal; its layers subscribe to theirs.
-    /// </para>
     /// </summary>
-    public new void Draw(Rect2 target, float drop, int risePermille)
+    public void Place(Rect2 target, float drop, int risePermille)
     {
         var shown = risePermille < 1000 && target.Size.X > 1f && target.Size.Y > 1f;
         DemoOverlay.SetShown(this, shown);
@@ -129,7 +124,6 @@ public sealed partial class GlassSlab : Control
             return;
         }
 
-        var graphics = Settings.Current.Graphics;
-        _frost.Visible = graphics.Backdrop && graphics.FrostedPanels;
+        _frost.Visible = FrostPane.Frosted;
     }
 }

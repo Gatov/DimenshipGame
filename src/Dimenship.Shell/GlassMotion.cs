@@ -59,7 +59,7 @@ public static class GlassMotion
     /// nothing to draw that still took its pace would be a pause the player waits through for nothing.
     /// </summary>
     public static long Total(GlassPace pace, bool hasArt) =>
-        Len(pace.RiseMs) + (hasArt ? Len(pace.TraceMs) : 0) + Len(pace.FlickerMs);
+        ShellMath.Duration(pace.RiseMs) + (hasArt ? ShellMath.Duration(pace.TraceMs) : 0) + ShellMath.Duration(pace.FlickerMs);
 
     /// <summary>
     /// The reveal at an elapsed time. Stages run back to back, a stage of no length is skipped and reads
@@ -75,21 +75,21 @@ public static class GlassMotion
             return new GlassMoment(GlassStage.Settled, 1000, 1000, 1000);
         }
 
-        var rise = Len(pace.RiseMs);
+        var rise = ShellMath.Duration(pace.RiseMs);
         if (elapsed < rise)
         {
-            return new GlassMoment(GlassStage.Rising, Share(elapsed, rise), 0, 0);
+            return new GlassMoment(GlassStage.Rising, ShellMath.Permille(elapsed, rise), 0, 0);
         }
 
-        var trace = hasArt ? Len(pace.TraceMs) : 0;
+        var trace = hasArt ? ShellMath.Duration(pace.TraceMs) : 0;
         var intoTrace = elapsed - rise;
         if (intoTrace < trace)
         {
-            return new GlassMoment(GlassStage.Tracing, 1000, Share(intoTrace, trace), 0);
+            return new GlassMoment(GlassStage.Tracing, 1000, ShellMath.Permille(intoTrace, trace), 0);
         }
 
         return new GlassMoment(
-            GlassStage.Flickering, 1000, 1000, Share(intoTrace - trace, Len(pace.FlickerMs)));
+            GlassStage.Flickering, 1000, 1000, ShellMath.Permille(intoTrace - trace, ShellMath.Duration(pace.FlickerMs)));
     }
 
     /// <summary>
@@ -155,8 +155,4 @@ public static class GlassMotion
 
         return into < FlickerOnPermille || into >= FlickerOnPermille + FlickerOffPermille;
     }
-
-    private static long Len(int ms) => Math.Max(0, ms);
-
-    private static int Share(long into, long of) => of <= 0 ? 1000 : (int)(into * 1000 / of);
 }

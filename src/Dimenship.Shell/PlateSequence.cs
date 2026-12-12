@@ -37,7 +37,7 @@ public static class PlateSequence
             return 0;
         }
 
-        long total = Math.Max(0, steps - 1) * Len(pace.HoldMs);
+        long total = Math.Max(0, steps - 1) * ShellMath.Duration(pace.HoldMs);
         for (var step = 0; step < steps; step++)
         {
             total += Active(pace, step < arts, step < lines);
@@ -62,7 +62,7 @@ public static class PlateSequence
             return new PlateMoment(steps, 1000, 1000, true);
         }
 
-        var hold = Len(pace.HoldMs);
+        var hold = ShellMath.Duration(pace.HoldMs);
         var start = 0L;
 
         for (var step = 0; step < steps; step++)
@@ -74,17 +74,17 @@ public static class PlateSequence
 
             if (into < active + (step == steps - 1 ? 0 : hold))
             {
-                var trace = hasArt ? Len(pace.TraceMs) : 0;
+                var trace = hasArt ? ShellMath.Duration(pace.TraceMs) : 0;
 
                 if (into < trace)
                 {
-                    return new PlateMoment(step, Share(into, trace), 0, false);
+                    return new PlateMoment(step, ShellMath.Permille(into, trace), 0, false);
                 }
 
-                var flicker = hasLine ? Len(pace.FlickerMs) : 0;
+                var flicker = hasLine ? ShellMath.Duration(pace.FlickerMs) : 0;
                 var intoFlicker = into - trace;
 
-                return new PlateMoment(step, 1000, intoFlicker < flicker ? Share(intoFlicker, flicker) : 1000, false);
+                return new PlateMoment(step, 1000, intoFlicker < flicker ? ShellMath.Permille(intoFlicker, flicker) : 1000, false);
             }
 
             start += active + hold;
@@ -96,9 +96,5 @@ public static class PlateSequence
     private static int Steps(int arts, int lines) => Math.Max(Math.Max(0, arts), Math.Max(0, lines));
 
     private static long Active(PlatePace pace, bool hasArt, bool hasLine) =>
-        (hasArt ? Len(pace.TraceMs) : 0) + (hasLine ? Len(pace.FlickerMs) : 0);
-
-    private static long Len(int ms) => Math.Max(0, ms);
-
-    private static int Share(long into, long of) => of <= 0 ? 1000 : (int)(into * 1000 / of);
+        (hasArt ? ShellMath.Duration(pace.TraceMs) : 0) + (hasLine ? ShellMath.Duration(pace.FlickerMs) : 0);
 }

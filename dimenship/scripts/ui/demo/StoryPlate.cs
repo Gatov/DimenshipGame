@@ -162,9 +162,12 @@ public sealed partial class StoryPlate : ColorRect
         Apply(PlateSequence.At(PlatePace.Default, _arts.Count, _sentences.Count, elapsedMs));
     }
 
-    /// <summary>Every drawing whole and every sentence on, at once.</summary>
+    /// <summary>
+    /// Every drawing whole and every sentence on, at once: the sequence's own moment past its end,
+    /// so finishing a plate and letting it play out cannot disagree on what done looks like.
+    /// </summary>
     public void Finish() =>
-        Apply(new PlateMoment(Math.Max(_arts.Count, _sentences.Count), 1000, 1000, true));
+        Apply(PlateSequence.At(PlatePace.Default, _arts.Count, _sentences.Count, long.MaxValue));
 
     /// <inheritdoc cref="BriefingPanel.FocusDefault"/>
     public void FocusDefault() => _continue.CallDeferred(Control.MethodName.GrabFocus);

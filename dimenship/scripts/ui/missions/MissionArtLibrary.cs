@@ -34,7 +34,15 @@ public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings
 /// </summary>
 public static class MissionArtLibrary
 {
-    private const string ScenesRoot = "res://assets/missions/scenes";
+    private const string ScenesFolder = "missions/scenes";
+    private const string ScenesRoot = "res://assets/" + ScenesFolder;
+
+    /// <summary>
+    /// A scene's artwork as <see cref="DemoArtLibrary"/> names it, relative to <c>res://assets/</c>.
+    /// Built here beside <see cref="ScenesRoot"/>, so the folder the sidecar's artwork is checked in
+    /// and the one it is drawn from cannot part.
+    /// </summary>
+    public static string ScenePath(string artwork) => $"{ScenesFolder}/{artwork}";
     private const string GlyphsRoot = "res://assets/missions/glyphs";
 
     private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();

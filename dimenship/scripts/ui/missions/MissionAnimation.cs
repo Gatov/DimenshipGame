@@ -235,7 +235,7 @@ public sealed partial class MissionAnimation : PanelContainer
         }
 
         _art = entry.Art;
-        _sceneEntry = DemoArtLibrary.Load($"missions/scenes/{entry.Art!.Artwork}");
+        _sceneEntry = DemoArtLibrary.Load(MissionArtLibrary.ScenePath(entry.Art!.Artwork));
         _stage.Visible = true;
         _fallback.Visible = false;
         _problem.Text = "";
@@ -244,7 +244,7 @@ public sealed partial class MissionAnimation : PanelContainer
         // Bound before the layout, because the layout is what gives it a size to find out whether
         // its artwork rasterises at.
         _scene.Bind(_sceneEntry);
-        _scene.Trace(0);
+        SetProcess(true);
 
         Layout();
         CheckScene();
@@ -269,7 +269,9 @@ public sealed partial class MissionAnimation : PanelContainer
         if (_sceneWhole)
         {
             // A paused trip presents no new moment, so nothing else would stand the actors up.
+            // Nothing is left to trace until the next Bind, which switches processing back on.
             Place();
+            SetProcess(false);
         }
     }
 

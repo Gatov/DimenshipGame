@@ -34,13 +34,7 @@ public sealed record TraceFrame(IReadOnlyList<SvgStroke> Drawn, (float X, float 
 public static class StrokeTrace
 {
     /// <summary>The total length of every stroke of the drawing, in artwork units.</summary>
-    public static float Length(SvgDrawing drawing)
-    {
-        double total = 0;
-        foreach (var stroke in drawing.Strokes)
-            total += StrokeLength(stroke);
-        return (float)total;
-    }
+    public static float Length(SvgDrawing drawing) => (float)Total(drawing.Strokes);
 
     /// <summary>
     /// What is drawn when <paramref name="permille"/> of the total length has been traced.
@@ -58,10 +52,7 @@ public static class StrokeTrace
         if (permille >= 1000)
             return new TraceFrame(strokes, null);
 
-        double total = 0;
-        foreach (var stroke in strokes)
-            total += StrokeLength(stroke);
-
+        var total = Total(strokes);
         if (total <= 0)
             return new TraceFrame(strokes, null);
 
@@ -124,6 +115,14 @@ public static class StrokeTrace
         }
 
         return new SvgStroke(part, stroke.Width);
+    }
+
+    private static double Total(IReadOnlyList<SvgStroke> strokes)
+    {
+        double total = 0;
+        foreach (var stroke in strokes)
+            total += StrokeLength(stroke);
+        return total;
     }
 
     private static double StrokeLength(SvgStroke stroke)

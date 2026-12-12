@@ -11,9 +11,9 @@ namespace Dimenship.Shell;
 /// <para>
 /// This is deliberately not <see cref="SvgStrokes"/>' question. A drawing outside the traceable
 /// subset (it has <c>&lt;text&gt;</c>, say) is well-formed and rasterises fine, and refusing it here
-/// would withhold a picture that is perfectly showable. The reader is set up the way
-/// <see cref="SvgStrokes.Parse"/> sets its own: DTDs prohibited and no resolver, so a source can
-/// declare no entity and reach no file or address, and one that tries is not well-formed here.
+/// would withhold a picture that is perfectly showable. It and <see cref="SvgStrokes.Parse"/> read
+/// through the one reader <see cref="Open"/> builds, so the two cannot drift apart on what a source
+/// may reach.
 /// </para>
 /// </summary>
 public static class SvgSource
@@ -31,8 +31,7 @@ public static class SvgSource
 
         try
         {
-            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
-            using var reader = XmlReader.Create(new StringReader(svg), settings);
+            using var reader = Open(svg);
             var sawRoot = false;
             while (reader.Read())
             {
@@ -46,4 +45,14 @@ public static class SvgSource
             return false;
         }
     }
+
+    /// <summary>
+    /// The reader every SVG in the shell is read through: DTDs prohibited and no resolver, so a
+    /// source can declare no entity and reach no file or address. Written once, because a second copy
+    /// of these settings is one that a later edit leaves open.
+    /// </summary>
+    internal static XmlReader Open(string svg) =>
+        XmlReader.Create(
+            new StringReader(svg),
+            new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
 }

@@ -296,7 +296,7 @@ public sealed partial class DemoOverlay : Control
     /// <summary>Whether <paramref name="event"/> finishes a reveal: a key press other than a presenter key, or a mouse button press.</summary>
     private static bool Skips(InputEvent @event) => @event switch
     {
-        InputEventKey { Pressed: true, Echo: false, Keycode: Key.F5 or Key.F6 or Key.F7 or Key.F8 } => false,
+        InputEventKey { Pressed: true, Echo: false } key when ShellActions.IsPresenterKey(key.Keycode) => false,
         InputEventKey { Pressed: true, Echo: false } => true,
         InputEventMouseButton { Pressed: true } => true,
         _ => false,
@@ -387,7 +387,7 @@ public sealed partial class DemoOverlay : Control
 
                 var target = _panel.GetGlobalRect();
                 target.Position -= GlobalPosition;
-                _slab.Draw(target, target.Size.Y + ShellPalette.Space2Xl, moment.RisePermille);
+                _slab.Place(target, target.Size.Y + ShellPalette.Space2Xl, moment.RisePermille);
 
                 _revealing = moment.Stage != GlassStage.Settled;
                 break;

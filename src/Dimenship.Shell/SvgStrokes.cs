@@ -81,10 +81,9 @@ public static class SvgStrokes
         XDocument document;
         try
         {
-            // DTDs are prohibited: this reads files the game ships, and an entity declaration in
-            // one is never line art.
-            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
-            using var reader = XmlReader.Create(new StringReader(svg), settings);
+            // DTDs are prohibited (SvgSource.Open): this reads files the game ships, and an entity
+            // declaration in one is never line art.
+            using var reader = SvgSource.Open(svg);
             document = XDocument.Load(reader);
         }
         catch (XmlException e)
