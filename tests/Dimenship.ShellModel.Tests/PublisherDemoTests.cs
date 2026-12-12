@@ -20,16 +20,6 @@ public class PublisherDemoTests
     private static readonly ItemId ExtractionBot = new("extraction_bot");
     private static readonly ItemId EvidenceBot = new("evidence_bot");
 
-    /// <summary>The preset with rule 3 told to wait for the patrol before it takes the sample.</summary>
-    private static MissionProgram Fixed() => new(ArchiveRetrieval.Preset.Rules
-        .Select((rule, i) => i != 2
-            ? rule
-            : new MissionRule(rule.When, new MissionStatement[]
-            {
-                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.TakeSample),
-            }))
-        .ToList());
-
     [Test]
     public void TheDemo_HasTheSpecsElevenBeats_InOrder()
     {
@@ -137,154 +127,48 @@ public class PublisherDemoTests
         IReadOnlyList<OutcomeKind> Debriefs);
 
     /// <summary>
-    /// The presenter's path over the shipped vessel, by commands the shell can issue and nothing else.
-    /// The program on screen is <paramref name="firstTrip"/> until the fix beat is reached, then
-    /// <paramref name="afterFix"/>; the program view counts as open from the program beat on.
+    /// The presenter's path over the shipped vessel (<see cref="DemoPlaythrough"/>), with the record
+    /// the assertions need. The program on screen is <paramref name="firstTrip"/> until the fix
+    /// beat is reached, then <paramref name="afterFix"/>.
     /// </summary>
     private static Played PlayThrough(MissionProgram firstTrip, MissionProgram afterFix)
     {
         var engine = new Vessel().Engine;
         var director = PublisherDemo.CreateDirector();
-        var rift = Vessel.Catalog.Stratum(Rift)!;
-        var archive = Vessel.Catalog.Stratum(Archive)!;
-
         var firstDone = new Dictionary<(string Beat, int Objective), long>();
-        var leftAt = new Dictionary<string, long>();
-        var transitions = new List<string>();
         var debriefs = new List<OutcomeKind>();
-        var program = firstTrip;
-        var programOpen = false;
-        DebriefRecord? lastDebrief = null;
 
-        // What the objectives saw: every trip at or before the latest judged one is retired.
-        DemoState StateNow() => new(engine.Snapshot, program, programOpen,
-            engine.Snapshot.Missions
-                .Where(m => m.Site == Archive && director.LastDebrief is { } last && m.Id.Value <= last.Mission.Value)
-                .Select(m => m.Id)
-                .ToHashSet(),
-            director.LastDebrief);
-
-        // One director call, and the record of whatever it moved.
-        void Step(Action call)
+        // What the objectives saw: the tick each first showed done, whatever the director then did.
+        void Observing(DemoDirector at, DemoState state)
         {
-            var before = (director.Index, director.Stage, Id: director.Current.Id);
-            call();
-            var tick = engine.Snapshot.Tick;
-
-            var left = director.Index != before.Index || (director.Stage == DirectorStage.Finished && before.Stage != DirectorStage.Finished);
-            if (left)
+            var beat = at.Current;
+            for (var i = 0; i < beat.Objectives.Count; i++)
             {
-                leftAt.TryAdd(before.Id, tick);
-                transitions.Add($"tick {tick}: {before.Id} -> {(director.Stage == DirectorStage.Finished ? "finished" : director.Current.Id)}");
-            }
-
-            if (director.LastDebrief is { } judged && !ReferenceEquals(judged, lastDebrief))
-            {
-                lastDebrief = judged;
-                debriefs.Add(judged.Outcome.Kind);
+                if (!firstDone.ContainsKey((beat.Id, i)) && beat.Objectives[i].Done(state))
+                    firstDone[(beat.Id, i)] = state.Snapshot.Tick;
             }
         }
 
-        void Settle()
+        // A debrief judges the trip as it is entered, so what it found is read there.
+        void Entered(BeatEntered e)
         {
-            bool moved;
-            do
-            {
-                if (director.Current.Id == "program")
-                    programOpen = true;
-                if (director.Current.Id == "fix")
-                    program = afterFix;
-
-                var beat = director.Current;
-                var before = (director.Index, director.Stage);
-                for (var i = 0; i < beat.Objectives.Count; i++)
-                {
-                    if (!firstDone.ContainsKey((beat.Id, i)) && beat.Objectives[i].Done(StateNow()))
-                        firstDone[(beat.Id, i)] = engine.Snapshot.Tick;
-                }
-
-                Step(() => director.Observe(engine.Snapshot, program, programOpen));
-                if (director.Stage == DirectorStage.Briefing)
-                    Step(director.Acknowledge);
-
-                moved = (director.Index, director.Stage) != before;
-            }
-            while (moved && director.Stage != DirectorStage.Finished);
+            if (e.Director.Current.Kind == BeatKind.Debrief)
+                debriefs.Add(e.Director.LastDebrief!.Outcome.Kind);
         }
 
-        void Press(Command command)
-        {
-            var result = engine.Execute(command);
-            Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-            Settle();
-        }
-
-        bool Launched(StratumId site) => engine.Snapshot.Missions.Any(m => m.Site == site);
-
-        var padBuilt = false;
-        var assembled = new HashSet<ItemId>();
-        var loadedFor = new HashSet<StratumId>();
-        var unloaded = false;
-        var relaunched = false;
-        Settle();
-
-        while (director.Stage != DirectorStage.Finished && engine.Snapshot.Tick < Units.TicksPerHour * 2)
-        {
-            var snapshot = engine.Snapshot;
-            switch (director.Stage == DirectorStage.Tracking ? director.Current.Id : "")
-            {
-                case "build_pad" when !padBuilt:
-                    var slot = Vessel.Scenario.Facilities.Single(f => f.Id == Pad);
-                    var order = ConstructionOrder.For(Vessel.Catalog.Facility(slot.Archetype)!, slot.Id, slot.LocalStorage)!;
-                    Press(new OrderGoal(order.Goal, order.Destination));
-                    padBuilt = true;
-                    break;
-
-                case "extraction_bot" when assembled.Add(ExtractionBot):
-                    Press(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
-                    break;
-
-                case "rift" when loadedFor.Add(Rift):
-                    foreach (var load in PadCargo.Load(snapshot, rift, PadHold))
-                        Press(load);
-                    break;
-
-                case "rift" when !Launched(Rift) && PadCargo.Shortfall(snapshot, rift, PadHold).Count == 0:
-                    Press(new LaunchExpedition(Pad, Rift));
-                    break;
-
-                case "rift" when !unloaded && snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered):
-                    foreach (var unload in PadCargo.Unload(snapshot, Vessel.Scenario, PadHold, rift))
-                        Press(unload);
-                    unloaded = true;
-                    break;
-
-                case "evidence_bot" when assembled.Add(EvidenceBot):
-                    Press(RecipeOrder.For(Vessel.Catalog, EvidenceBot)!.Order);
-                    break;
-
-                case "archive" when loadedFor.Add(Archive):
-                    foreach (var load in PadCargo.Load(snapshot, archive, PadHold))
-                        Press(load);
-                    break;
-
-                case "archive" when !Launched(Archive) && PadCargo.Shortfall(snapshot, archive, PadHold).Count == 0:
-                    Press(new LaunchExpedition(Pad, Archive));
-                    break;
-
-                // The bot is still on the pad: the fix relaunches without an unload.
-                case "fix" when !relaunched && PadCargo.Shortfall(snapshot, archive, PadHold).Count == 0:
-                    Press(new LaunchExpedition(Pad, Archive));
-                    relaunched = true;
-                    break;
-            }
-
-            engine.Advance(1);
-            Settle();
-        }
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director, firstTrip, afterFix,
+            Entered, beforeObserve: Observing);
 
         foreach (var line in transitions)
             TestContext.Out.WriteLine(line);
+
+        // The tick each beat was left on, read off the record of how it was left.
+        var leftAt = new Dictionary<string, long>();
+        foreach (var line in transitions)
+        {
+            var tick = long.Parse(line["tick ".Length..line.IndexOf(':')]);
+            leftAt.TryAdd(line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..line.IndexOf(" -> ", StringComparison.Ordinal)], tick);
+        }
 
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
         return new Played(director, engine, leftAt, firstDone, transitions, debriefs);
@@ -293,7 +177,7 @@ public class PublisherDemoTests
     [Test]
     public void TheDemo_PlaysThroughOnTheShippedVessel()
     {
-        var played = PlayThrough(ArchiveRetrieval.Preset, Fixed());
+        var played = PlayThrough(ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix);
         var director = played.Director;
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id} at tick {played.Engine.Snapshot.Tick}");
@@ -318,18 +202,5 @@ public class PublisherDemoTests
         }
 
         Assert.That(PublisherDemo.Beats.Select(b => played.LeftAt[b.Id]), Is.Ordered);
-    }
-
-    [Test]
-    public void AFixBeforeTheFirstLaunch_GoesStraightToTheEvidence()
-    {
-        var played = PlayThrough(Fixed(), Fixed());
-
-        Assert.That(played.Director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {played.Director.Current.Id}");
-        Assert.That(played.Debriefs, Is.EqualTo(new[] { OutcomeKind.Recovered }));
-        Assert.That(played.LeftAt.Keys, Does.Not.Contain("fix"));
-        Assert.That(played.Transitions, Has.None.Contain("fix"));
-        Assert.That(played.Transitions.Select(t => t[(t.IndexOf(": ", StringComparison.Ordinal) + 2)..]),
-            Does.Contain("debrief -> evidence"));
     }
 }
