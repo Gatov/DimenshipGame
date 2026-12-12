@@ -20,7 +20,53 @@ public class DemoTimelinesTests
     private static TimelineEvent E(TimelineEventKind kind, string from, string to, int start, int end) =>
         new(kind, from, to, start, end);
 
-    /// <summary>The programs the animation has to cope with: the two the demo plays and four odd shapes.</summary>
+    private static MissionAction Do(MissionActionKind kind) => new(kind);
+
+    private static readonly MissionCondition Holding = new(MissionConditionKind.HoldingSample);
+
+    /// <summary>The fix with its fourth rule, the one that brings the sample home, replaced or removed.</summary>
+    private static MissionProgram FixWithRuleFour(MissionRule? rule) => new(
+        DemoPlaythrough.AuthoredFix.Rules.Take(3).Concat(rule is null ? Array.Empty<MissionRule>() : new[] { rule }).ToList());
+
+    /// <summary>The fix with no rule to bring the sample home: it stalls holding it.</summary>
+    private static MissionProgram StallsHoldingTheSample => FixWithRuleFour(null);
+
+    /// <summary>The fix whose fourth rule walks the sample to the landing rather than returning with it.</summary>
+    private static MissionProgram WalksTheSampleToTheLanding => FixWithRuleFour(Rule(Holding, Move(Landing)));
+
+    /// <summary>The fix whose fourth rule detours by the hall before returning: Recovered, by a long tail.</summary>
+    private static MissionProgram DetoursHome =>
+        FixWithRuleFour(Rule(Holding, Move(Archive), Move(Landing), Do(MissionActionKind.ReturnToCraft)));
+
+    /// <summary>Straight to the shelf and a sample at once: at the shelf before the patrol is.</summary>
+    private static MissionProgram ScorchesOnOneMove =>
+        new(new[] { Rule(At(Landing), Move(Shelf), Do(MissionActionKind.TakeSample)) });
+
+    /// <summary>To the shelf, back to the hall and to the shelf again before sampling: a long way to the alarm.</summary>
+    private static MissionProgram ScorchesAfterFourMoves => new(new[]
+    {
+        Rule(At(Landing), Move(Archive)),
+        Rule(At(Archive), Move(Shelf)),
+        Rule(At(Shelf), Move(Archive)),
+        Rule(At(Archive), Move(Shelf)),
+        Rule(At(Shelf), Do(MissionActionKind.TakeSample)),
+    });
+
+    /// <summary>
+    /// Whether the craft has to recall the bot: the walk ran out of rules away from the landing. A
+    /// scorched walk is brought home by its alarm and a returned one by its own rule, so neither is.
+    /// </summary>
+    private static bool NeedsARecall(MissionWalk walk) =>
+        walk.Outcome.Kind == OutcomeKind.Stalled
+        && walk.Steps.Count > 0
+        && walk.Steps[^1].Kind != WalkStepKind.ReturnToCraft
+        && walk.Steps[^1].Waypoint != Landing;
+
+    /// <summary>
+    /// The programs the animation has to cope with: the two the demo plays, four odd shapes, and
+    /// the final review's counter-examples (a sample held with no way home, a sample walked home, a
+    /// long tail after the sample, and an alarm reached too early and too late).
+    /// </summary>
     private static IEnumerable<(string Name, MissionProgram Program)> Programs()
     {
         yield return ("preset", ArchiveRetrieval.Preset);
@@ -43,6 +89,11 @@ public class DemoTimelinesTests
             Rule(At(Shelf), Move(Archive)),
             Rule(At(Archive), Move(Shelf)),
         }));
+        yield return ("stalls holding the sample", StallsHoldingTheSample);
+        yield return ("walks the sample to the landing", WalksTheSampleToTheLanding);
+        yield return ("detours home", DetoursHome);
+        yield return ("scorches on one move", ScorchesOnOneMove);
+        yield return ("scorches after four moves", ScorchesAfterFourMoves);
     }
 
     [Test]
@@ -117,17 +168,86 @@ public class DemoTimelinesTests
         }
     }
 
+    /// <summary>
+    /// The animation shows what the bot did and reads as the debrief does: an alarm exactly when
+    /// the walk was scorched, a sample exactly when the walk took one, and a sample carried home by
+    /// a return only when it was recovered. A walk that stalled away from the landing stands idle
+    /// and is recalled at the very end, so a stall never looks like a homecoming.
+    /// </summary>
     [Test]
     public void TheAnimation_NeverContradictsTheDebrief()
     {
         foreach (var (name, program) in Programs())
         {
             var walk = ArchiveRetrieval.Walk(program);
-            var kinds = DemoTimelines.Archive(walk).Bot.Select(e => e.Kind).ToList();
+            var bot = DemoTimelines.Archive(walk).Bot;
+            var kinds = bot.Select(e => e.Kind).ToList();
+            var tookASample = walk.Steps.Any(s => s.Kind == WalkStepKind.TakeSample);
 
             Assert.That(kinds.Contains(TimelineEventKind.Alarm), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Scorched), name);
-            Assert.That(kinds.Contains(TimelineEventKind.Sample), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Recovered), name);
+            Assert.That(kinds.Contains(TimelineEventKind.Sample), Is.EqualTo(tookASample), name);
+
+            if (walk.Outcome.Kind != OutcomeKind.Recovered && NeedsARecall(walk))
+            {
+                Assert.That(bot[^1].Kind, Is.EqualTo(TimelineEventKind.Return), $"{name}: recalled");
+                Assert.That(bot[^1].Start, Is.EqualTo(800), $"{name}: the recall waits for the end of the work");
+                Assert.That(bot[^1].End, Is.EqualTo(1000), name);
+                Assert.That(bot[^2].End, Is.LessThan(800), $"{name}: the bot stands idle before the recall");
+            }
         }
+    }
+
+    /// <summary>
+    /// The moments that meet the patrol sit on the patrol, whatever the route before them: a
+    /// sample taken on a recovered trip is taken after the patrol has left the shelf, and an alarm
+    /// sounds while the patrol stands at its watch. Scaling a long layout to the span once dragged
+    /// both off the patrol, which is not scaled.
+    /// </summary>
+    [Test]
+    public void TheMomentsThatMeetThePatrol_StayOnIt_HoweverLongTheRoute()
+    {
+        foreach (var (name, program) in Programs())
+        {
+            var walk = ArchiveRetrieval.Walk(program);
+            var bot = DemoTimelines.Archive(walk).Bot;
+
+            if (walk.Outcome.Kind == OutcomeKind.Recovered)
+            {
+                foreach (var sample in bot.Where(e => e.Kind == TimelineEventKind.Sample))
+                    Assert.That(sample.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves), $"{name}: sampled in front of the patrol");
+            }
+
+            if (walk.Outcome.Kind == OutcomeKind.Scorched)
+            {
+                var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
+                Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives), $"{name}: alarmed before the patrol arrived");
+                Assert.That(alarm.Start, Is.LessThan(DemoTimelines.PatrolLeaves), $"{name}: alarmed after the patrol left");
+            }
+        }
+    }
+
+    [Test]
+    public void AWalkThatStallsHoldingTheSample_StandsAtTheShelf_UntilTheCraftRecallsIt()
+    {
+        Assert.That(Of(StallsHoldingTheSample).Bot, Is.EqualTo(new[]
+        {
+            E(TimelineEventKind.Move, Landing, Archive, 0, 200),
+            E(TimelineEventKind.Move, Archive, Shelf, 200, 400),
+            E(TimelineEventKind.Wait, Shelf, Shelf, 400, 650),
+            E(TimelineEventKind.Sample, Shelf, Shelf, 650, 750),
+            E(TimelineEventKind.Return, Shelf, Landing, 800, 1000),
+        }));
+    }
+
+    [Test]
+    public void ABotAtTheShelfBeforeThePatrol_StandsThere_UntilThePatrolArrives_ThenTripsTheAlarm()
+    {
+        Assert.That(Of(ScorchesOnOneMove).Bot, Is.EqualTo(new[]
+        {
+            E(TimelineEventKind.Move, Landing, Shelf, 0, 200),
+            E(TimelineEventKind.Alarm, Shelf, Shelf, DemoTimelines.PatrolArrives, 500),
+            E(TimelineEventKind.Return, Shelf, Landing, 500, 700),
+        }));
     }
 
     [Test]

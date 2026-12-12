@@ -9,11 +9,16 @@ namespace Dimenship.ShellModel.Demo;
 /// </summary>
 /// <remarks>
 /// The archive's bot is built from <see cref="ArchiveRetrieval.Walk"/> and from nothing else, so
-/// what is drawn is what the debrief says: an alarm exists exactly when the walk was scorched and a
-/// sample exactly when it was recovered. The patrol is the same list for every program (publisher
-/// demo spec D2), which is what makes the second run replay the first with only the program
-/// different. What happens here is authored and confined to the far side of the launch (D6); none
-/// of it is read by the kernel.
+/// what is drawn is what the bot did and never contradicts the debrief: an alarm exists exactly
+/// when the walk was scorched, a sample exactly when the walk took one, and the bot ends every trip
+/// at the landing. The trip reads as a homecoming with the sample only when it was recovered: a
+/// bot that took the sample and stalled stands idle where it stopped and is recalled at the end of
+/// the work, rather than walked home straight after the sample as a recovered one is. A walk whose
+/// own move takes the sample to the landing keeps that move, because it is what the bot did, and
+/// the debrief's trace says why that is still no sample. The patrol is the same list for every
+/// program (publisher demo spec D2), which is what makes the second run replay the first with only
+/// the program different. What happens here is authored and confined to the far side of the
+/// launch (D6); none of it is read by the kernel.
 /// </remarks>
 public static class DemoTimelines
 {
@@ -25,6 +30,12 @@ public static class DemoTimelines
 
     private const int MoveLength = 200, WaitedLength = 50, SampleLength = 100, AlarmLength = 150, ReturnLength = 200;
     private const int WorkSpan = 1000;
+
+    /// <summary>The least a compressed step is given, so it is still seen to happen.</summary>
+    private const int MinimumLength = 20;
+
+    /// <summary>The least a stalled bot stands idle before the craft recalls it, so the stall is seen.</summary>
+    private const int StandLength = 50;
 
     private static readonly StratumId RiftSite = new("shallow_rift");
     private static readonly StratumId ArchiveSite = new("native_archive");
@@ -68,21 +79,85 @@ public static class DemoTimelines
     };
 
     /// <summary>
-    /// Lays the walk's steps end to end from the start of the span, each beginning where the last
-    /// ended. A bot that is not at the landing when its program ends is recalled, because the kernel
-    /// brings it home either way and the craft must not leave without it. A layout longer than the
-    /// span is scaled to fit rather than cut, so a long program is quicker, never truncated.
+    /// Lays the walk's steps out in order, each beginning where the last ended, around the one step
+    /// that meets the patrol: the first <see cref="TimelineEventKind.Wait"/> or the
+    /// <see cref="TimelineEventKind.Alarm"/> (a walk has at most one of the two kinds, because any
+    /// wait clears the patrol for the rest of the walk and so no later sample can be scorched).
+    /// <list type="bullet">
+    /// <item>A wait ends as the patrol leaves (<see cref="PatrolLeaves"/>), so a sample after it is
+    /// taken with the shelf clear. The steps before it fit before
+    /// <c>PatrolLeaves - WaitedLength</c>, so the wait is never shorter than a beat.</item>
+    /// <item>An alarm sounds no earlier than the patrol arrives (<see cref="PatrolArrives"/>) and ends
+    /// by the time it leaves. A bot at the shelf early stands there, with no event, until the patrol
+    /// is at its watch; the steps before it fit before <c>PatrolLeaves - AlarmLength</c>.</item>
+    /// <item>The steps after the anchor, and a walk with no anchor at all, fit what is left of the
+    /// span.</item>
+    /// </list>
+    /// Steps that do not fit are compressed, never cut, and each keeps at least
+    /// <see cref="MinimumLength"/>. The whole layout was once scaled to the span instead, which
+    /// dragged the wait, the sample and the alarm off the patrol, which is not scaled: a long
+    /// recovered trip sampled in front of the patrol, and a short scorched one alarmed before it
+    /// had arrived. Only the steps before and after the anchor move, so it stays where the debrief
+    /// says it was.
+    /// <para>
+    /// A bot that is not at the landing when its program ends is recalled, because the kernel
+    /// brings it home either way and the craft must not leave without it. The recall is the last
+    /// <see cref="ReturnLength"/> of the span, and the walk is laid out to end at least
+    /// <see cref="StandLength"/> before it, so the bot stands idle where it stopped and the stall is
+    /// seen. Laid straight after the walk, a bot that stalled holding the sample walked it home
+    /// exactly as a recovered one does, and the animation told the debrief's "No sample" the other
+    /// way. A walk whose own move reaches the landing is not recalled and keeps that move: moving to
+    /// the landing is not returning to the craft, and the debrief's trace says so.
+    /// </para>
+    /// <para>
+    /// A span that cannot give every step a permille (several hundred steps, which no canvas
+    /// program reaches) gives the surplus steps no length; they are never drawn, and the layout
+    /// still ends at the landing.
+    /// </para>
     /// </summary>
     private static IReadOnlyList<TimelineEvent> BotEvents(MissionWalk walk)
     {
+        var steps = Steps(walk, out var stoppedAt);
+        var recalled = stoppedAt != Landing;
+        var end = recalled ? WorkSpan - ReturnLength - StandLength : WorkSpan;
+
         var events = new List<TimelineEvent>();
+        var anchor = steps.FindIndex(s => s.Kind is TimelineEventKind.Wait or TimelineEventKind.Alarm);
+
+        if (anchor < 0)
+        {
+            Fit(events, steps, 0, end);
+        }
+        else
+        {
+            var meets = steps[anchor];
+            var waits = meets.Kind == TimelineEventKind.Wait;
+            var before = Fit(events, steps.GetRange(0, anchor), 0, PatrolLeaves - (waits ? WaitedLength : AlarmLength));
+            var start = waits ? before : Math.Max(before, PatrolArrives);
+            var stop = waits ? PatrolLeaves : start + AlarmLength;
+
+            events.Add(new TimelineEvent(meets.Kind, meets.From, meets.To, start, stop));
+            Fit(events, steps.GetRange(anchor + 1, steps.Count - anchor - 1), stop, end);
+        }
+
+        if (recalled)
+            events.Add(new TimelineEvent(TimelineEventKind.Return, stoppedAt, Landing, WorkSpan - ReturnLength, WorkSpan));
+
+        return events;
+    }
+
+    /// <summary>
+    /// The walk's steps as events not yet placed in time, each with its natural length, and where
+    /// the bot stood when the walk ended.
+    /// </summary>
+    private static List<Unplaced> Steps(MissionWalk walk, out string stoppedAt)
+    {
+        var steps = new List<Unplaced>();
         var at = Landing;
-        var t = 0;
 
         void Add(TimelineEventKind kind, string to, int length)
         {
-            events.Add(new TimelineEvent(kind, at, to, t, t + length));
-            t += length;
+            steps.Add(new Unplaced(kind, at, to, length));
             at = to;
         }
 
@@ -94,8 +169,9 @@ public static class DemoTimelines
                     Add(TimelineEventKind.Move, step.Waypoint ?? at, MoveLength);
                     break;
                 case WalkStepKind.WaitForPatrol:
-                    // Until the patrol has left, or a short beat when it already has.
-                    Add(TimelineEventKind.Wait, at, t < PatrolLeaves ? PatrolLeaves - t : WaitedLength);
+                    // The first wait is stretched to the patrol's leaving when it is placed; a later
+                    // one finds the shelf already clear and is a short beat.
+                    Add(TimelineEventKind.Wait, at, WaitedLength);
                     break;
                 case WalkStepKind.TakeSample:
                     Add(TimelineEventKind.Sample, at, SampleLength);
@@ -110,16 +186,52 @@ public static class DemoTimelines
             }
         }
 
-        if (at != Landing)
-            Add(TimelineEventKind.Return, Landing, ReturnLength);
-
-        if (t <= WorkSpan)
-            return events;
-
-        var scaled = events
-            .Select(e => e with { Start = e.Start * WorkSpan / t, End = e.End * WorkSpan / t })
-            .ToList();
-        scaled[^1] = scaled[^1] with { End = WorkSpan };
-        return scaled;
+        stoppedAt = at;
+        return steps;
     }
+
+    /// <summary>
+    /// Places <paramref name="steps"/> end to end from <paramref name="from"/>, at their natural
+    /// lengths when they fit before <paramref name="to"/> and compressed to end on it when they do
+    /// not, and answers where the last one ends. Compression gives each step
+    /// <see cref="MinimumLength"/> (or an equal share of the span, if that is less) and shares the
+    /// rest in proportion to what each step had above it, with the boundaries worked out
+    /// cumulatively, so the lengths sum to the span exactly and never go backwards.
+    /// </summary>
+    private static int Fit(List<TimelineEvent> events, IReadOnlyList<Unplaced> steps, int from, int to)
+    {
+        var natural = steps.Sum(s => s.Length);
+        var t = from;
+
+        if (from + natural <= to)
+        {
+            foreach (var s in steps)
+            {
+                events.Add(new TimelineEvent(s.Kind, s.From, s.To, t, t + s.Length));
+                t += s.Length;
+            }
+
+            return t;
+        }
+
+        var span = to - from;
+        var floor = Math.Min(MinimumLength, span / steps.Count);
+        var spare = span - (floor * steps.Count);
+        var above = natural - (floor * steps.Count);
+        var shared = 0;
+
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var s = steps[i];
+            shared += s.Length - floor;
+            var stop = from + (floor * (i + 1)) + (shared * spare / above);
+            events.Add(new TimelineEvent(s.Kind, s.From, s.To, t, stop));
+            t = stop;
+        }
+
+        return t;
+    }
+
+    /// <summary>A step of the walk as an event with its natural length and no place in time yet.</summary>
+    private sealed record Unplaced(TimelineEventKind Kind, string From, string To, int Length);
 }
