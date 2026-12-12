@@ -177,21 +177,18 @@ public static class DemoPlaythrough
 
         // Loading and launching the pad, shared by the rift, the archive and the fix: load what
         // the pad lacks (netted against what is on its way), then launch once nothing is lacking.
-        // Returns whether the move pressed anything, so a beat takes one move a tick.
-        bool LoadOrLaunch(StratumDefinition site, bool load)
+        // A tick may press every load it needs, or the launch, or nothing while the pad is not ready.
+        void LoadOrLaunch(StratumDefinition site, bool load)
         {
             if (load && PadCargo.Load(engine.Snapshot, site, PadHold) is { Count: > 0 } loads)
             {
                 foreach (var order in loads)
                     Press(order);
-                return true;
+                return;
             }
 
-            if (!Ready(site))
-                return false;
-
-            Press(new LaunchExpedition(Pad, site.Id));
-            return true;
+            if (Ready(site))
+                Press(new LaunchExpedition(Pad, site.Id));
         }
 
         // The first beat's entry is the run's own start: the director has not moved to reach it.
