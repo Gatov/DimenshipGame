@@ -1,3 +1,4 @@
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -25,16 +26,37 @@ public static class FastForward
 
     /// <summary>
     /// Whether anything is in progress that fast-forward could wait out: a mission anywhere from
-    /// Preparing through Unloading, or a plan still Active.
+    /// Preparing through Unloading, a plan still Active, or work queued by hand that has an end.
     /// </summary>
     public static bool SomethingUnderWay(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase))
-        || snapshot.Plans.Any(p => p.State == PlanState.Active);
+        || snapshot.Plans.Any(p => p.State == PlanState.Active)
+        || QueuedByHand(snapshot).Any();
+
+    /// <summary>
+    /// The unfinished tasks no plan spawned and whose script ends: a transfer of a stated quantity or
+    /// a production of a stated number of runs. UNLOAD TO HOLD queues its transfers this way, with no
+    /// plan, and before these counted F8 saw nothing under way after it and advanced nothing; the
+    /// presenter then watched a pad's Matter Mix crawl down its line for half a minute.
+    /// <para>
+    /// Open-ended work is left out on purpose. The shipped vessel opens with standing orders that
+    /// never finish (the Hydrogen extractor's run and the line out of its buffer), and counting them
+    /// would make every press between beats run the full hour of <see cref="Cap"/>.
+    /// </para>
+    /// </summary>
+    private static IEnumerable<TaskInstanceState> QueuedByHand(WorldSnapshot snapshot)
+    {
+        var planned = snapshot.Plans.SelectMany(p => p.SpawnedTasks).ToHashSet();
+        return snapshot.Tasks.Where(t =>
+            t.State != TaskState.Complete
+            && !planned.Contains(t.Id)
+            && t.Action is Transfer { Quantity: not null } or Produce { Runs: not null });
+    }
 
     /// <summary>
     /// Whether a wait that was on in <paramref name="before"/> has finished in <paramref name="now"/>:
-    /// a mission that was under way is Delivered or Cancelled, or a plan that was Active is not
-    /// and no craft is away.
+    /// a mission that was under way is Delivered or Cancelled, or a plan that was Active is not, or
+    /// work queued by hand that had an end has finished, and no craft is away.
     /// <para>
     /// A plan finishing is ignored while any mission is under way in <paramref name="now"/>. A
     /// fast-forward goes through a wait (publisher demo spec, D4), and a trip is the wait the
@@ -70,7 +92,9 @@ public static class FastForward
                 return true;
         }
 
-        return false;
+        // A task the registry has retired out of the snapshot's window is finished too.
+        var unfinished = QueuedByHand(now).Select(t => t.Id).ToHashSet();
+        return QueuedByHand(before).Any(t => !unfinished.Contains(t.Id));
     }
 
     /// <summary>

@@ -116,6 +116,76 @@ public class FastForwardTests
         Assert.That(engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete), Is.EqualTo(completedBefore));
     }
 
+    /// <summary>The shipped vessel the tick the rift craft is home, before anything is unloaded.</summary>
+    private static (SimulationEngine Engine, DemoDirector Director) WithTheRiftCraftHome()
+    {
+        var engine = new Vessel().Engine;
+        var director = PublisherDemo.CreateDirector();
+        try
+        {
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
+                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                beforeObserve: (_, state) =>
+                {
+                    if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered))
+                        throw new Reached();
+                });
+        }
+        catch (Reached)
+        {
+            return (engine, director);
+        }
+
+        throw new InvalidOperationException("The play-through never brought the rift craft home.");
+    }
+
+    /// <summary>
+    /// UNLOAD TO HOLD queues its transfers by hand, with no plan, and F8 used to see nothing under
+    /// way there and advance nothing: the presenter then watched 80 Matter Mix crawl down a
+    /// half-unit-a-tick line for 160 ticks, half a minute at the demo speed, with nothing to press.
+    /// </summary>
+    [Test]
+    public void FastForward_RunsAnUnloadQueuedByHand_ToItsEnd()
+    {
+        var (engine, _) = WithTheRiftCraftHome();
+        var rift = Vessel.Catalog.Stratum(Rift)!;
+        var padHold = new StorageId("dock_a_hold");
+        var unloads = PadCargo.Unload(engine.Snapshot, Vessel.Scenario, padHold, rift);
+        Assert.That(unloads, Is.Not.Empty);
+        foreach (var unload in unloads)
+            Assert.That(engine.Execute(unload), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
+
+        Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
+        var matterOnThePad = engine.Snapshot.Storages.Single(s => s.Id == padHold).Items
+            .Where(i => i.Id.Value == "matter_mix").Sum(i => i.Amount);
+        Assert.That(matterOnThePad, Is.EqualTo(0));
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.False, "the vessel's standing orders are not a wait");
+    }
+
+    /// <summary>
+    /// The presenter's F8 after UNLOAD TO HOLD stops where the director ticks the beat's last
+    /// objective, the Matter Mix off the pad, and not later.
+    /// </summary>
+    [Test]
+    public void AfterUnloadToHold_F8_StopsWhereTheRiftBeatsLastObjectiveTicks()
+    {
+        var (engine, director) = WithTheRiftCraftHome();
+        var rift = Vessel.Catalog.Stratum(Rift)!;
+        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
+        foreach (var unload in PadCargo.Unload(engine.Snapshot, Vessel.Scenario, new StorageId("dock_a_hold"), rift))
+            engine.Execute(unload);
+
+        var ticks = PressF8(engine, director);
+
+        Assert.That(ticks, Is.GreaterThan(0));
+        Assert.That(director.WouldTick(engine.Snapshot, ArchiveRetrieval.Preset, false), Is.True);
+        Assert.That(director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false), Is.True);
+        Assert.That(director.Current.Id, Is.Not.EqualTo("rift"));
+    }
+
     [Test]
     public void FastForward_WithNothingUnderWay_AdvancesNothing()
     {
