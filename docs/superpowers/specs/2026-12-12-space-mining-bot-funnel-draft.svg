@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Hull: a chamfered pressure body, seams and greebles. -->
+  <path d="M450 300 H690 L730 332 V408 L690 440 H450 L414 408 V332 Z"/>
+  <path d="M450 314 H686 L716 338 M716 402 L686 426 H450" stroke-width="1"/>
+  <path d="M500 314 V426 M610 314 V426 M660 314 V426" stroke-width="1"/>
+  <path d="M512 330 H598 M512 338 H566 M622 330 H648 M622 412 H648" stroke-width="1"/>
+  <!-- Power hatch (power). -->
+  <rect x="520" y="352" width="66" height="50" rx="4"/>
+  <circle cx="553" cy="377" r="10"/>
+  <circle cx="553" cy="377" r="4" stroke-width="1"/>
+  <!-- Main ion engine aft: housing, flanges, the gridded face and its plume. -->
+  <rect x="340" y="326" width="74" height="88" rx="6"/>
+  <path d="M356 326 V414 M398 326 V414" stroke-width="1"/>
+  <ellipse cx="340" cy="370" rx="14" ry="44"/>
+  <ellipse cx="340" cy="370" rx="9" ry="32" stroke-width="1"/>
+  <ellipse cx="340" cy="370" rx="5" ry="18" stroke-width="1"/>
+  <path d="M320 350 L236 338 M318 370 H226 M320 390 L236 402" stroke-width="1" stroke-dasharray="10 12"/>
+  <!-- Outrigger ion pods, upper and lower, on paired struts. -->
+  <path d="M470 300 L452 232 M492 300 L474 232 M461 266 H483" />
+  <rect x="400" y="200" width="88" height="32" rx="10"/>
+  <path d="M420 200 V232 M466 200 V232" stroke-width="1"/>
+  <ellipse cx="400" cy="216" rx="6" ry="16"/>
+  <path d="M392 216 H316" stroke-width="1" stroke-dasharray="10 12"/>
+  <path d="M470 440 L452 508 M492 440 L474 508 M461 474 H483"/>
+  <rect x="400" y="508" width="88" height="32" rx="10"/>
+  <path d="M420 508 V540 M466 508 V540" stroke-width="1"/>
+  <ellipse cx="400" cy="524" rx="6" ry="16"/>
+  <path d="M392 524 H316" stroke-width="1" stroke-dasharray="10 12"/>
+  <!-- Radiator fin on the spine. -->
+  <path d="M560 300 L576 256 H656 L640 300"/>
+  <path d="M576 300 L592 256 M592 300 L608 256 M608 300 L624 256 M624 300 L640 256" stroke-width="1"/>
+  <!-- Sensor mast and dish (sensor). -->
+  <path d="M684 300 V256"/>
+  <path d="M660 238 H708 Q702 256 684 256 Q666 256 660 238 Z"/>
+  <path d="M664 238 L684 220 L704 238" stroke-width="1"/>
+  <circle cx="684" cy="208" r="10"/>
+  <circle cx="684" cy="208" r="4" stroke-width="1"/>
+  <!-- RCS quads at the rear corners. -->
+  <rect x="434" y="288" width="14" height="12" rx="2"/>
+  <path d="M434 294 H424 M441 288 V278" stroke-width="1"/>
+  <rect x="434" y="440" width="14" height="12" rx="2"/>
+  <path d="M434 446 H424 M441 452 V462" stroke-width="1"/>
+  <!-- The electrostatic collector: a cone of electrode bands flaring to the mouth. -->
+  <path d="M730 336 L920 226 M730 404 L920 514"/>
+  <path d="M730 354 L920 290 M730 386 L920 450" stroke-width="1"/>
+  <ellipse cx="790" cy="370" rx="10" ry="69" stroke-width="1.5"/>
+  <ellipse cx="855" cy="370" rx="16" ry="106" stroke-width="1.5"/>
+  <ellipse cx="920" cy="370" rx="24" ry="144"/>
+  <ellipse cx="920" cy="370" rx="18" ry="134" stroke-width="1"/>
+  <!-- Collector boss (cargo). -->
+  <path d="M830 278 V262"/>
+  <circle cx="830" cy="252" r="10"/>
+  <circle cx="830" cy="252" r="4" stroke-width="1"/>
+  <!-- The mining laser on the collector's axis: barrel, cooling rings, emitter head (tool). -->
+  <rect x="730" y="361" width="140" height="18" rx="3"/>
+  <path d="M760 356 V384 M790 356 V384 M820 356 V384" stroke-width="1"/>
+  <path d="M870 354 H892 L906 364 V376 L892 386 H870 Z"/>
+  <circle cx="884" cy="370" r="10"/>
+  <circle cx="884" cy="370" r="4" stroke-width="1"/>
+  <!-- Armour skirt under the hull (defense). -->
+  <path d="M520 440 L532 456 H638 L650 440"/>
+  <path d="M556 440 L562 456 M585 440 V456 M614 440 L608 456" stroke-width="1"/>
+  <path d="M585 456 V460"/>
+  <circle cx="585" cy="470" r="10"/>
+  <circle cx="585" cy="470" r="4" stroke-width="1"/>
+</svg>
