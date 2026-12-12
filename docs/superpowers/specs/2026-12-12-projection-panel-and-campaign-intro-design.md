@@ -1,20 +1,22 @@
 # Projection Panel and Campaign Intro — Design
 
 Date: 2026-12-12
-Status: Draft. Nothing here is built. The decisions the project owner has to make are marked
-**Owner**.
+Status: Draft. Nothing here is built. The project owner's decisions were taken on 2026-12-12 and
+are recorded under *Owner decisions*; the Introduction scenario (Decisions 16 and 17) follows from
+the second of them.
 
 ## Goal
 
 Give the shell one way to show a **rare, important message**: a glass panel that rises out of the
 console as a blank plate and then has its content projected onto it. The panel is a reusable
 component. This design specifies it in general, and then its first use, the **campaign intro**:
-the panel a new campaign opens with, which says who the player is, what the vessel is, and what
-to do first.
+the panel a new game of the **Introduction** scenario opens with, which says who the player is,
+what the vessel is, and what to do first.
 
 The component is presentation only. It reads content and the snapshot and changes the world
 through nothing but `ShellActions`, the way every other surface does. The intro adds one optional
-field to the scenario. Nothing is saved.
+field to the scenario, and a second shipped scenario, the Introduction, carries it. Nothing is
+saved.
 
 Why build it now, before missions exist: a briefing panel for missions would present a system that
 has no design yet (`docs/reviews/2026-11-09-game-design-review.md`, *Missions and strata: No*).
@@ -66,7 +68,11 @@ use comes later and is sketched at the end, so the component is not designed int
 - **Origin** — the place on screen the panel rises from and folds back into.
 - **Clear mark** — a rectangle of the real shell the dimming leaves undimmed, so the panel can
   point at something on the screen behind it.
-- **Campaign intro** — the projection panel a new campaign opens with.
+- **Campaign intro** — the projection panel a new game opens with when its scenario has an
+  `intro`. The shipped one is on the Introduction.
+- **Introduction** — the shipped scenario that opens with the intro, and later with the briefing
+  (Decision 16). **Free play** is the label `default_vessel` takes beside it: the same vessel,
+  with no guidance.
 - **Briefing is not used here.** The UX adoption design already took it for the scenario-authored
   step list. The intro *shows* the briefing's steps when the briefing exists, and is not itself
   one. The future mission use is called a **mission directive**, the word on the owner's sketch,
@@ -301,11 +307,11 @@ copy goes in the scenario JSON, parsed and linked like everything else, not into
   rule working as intended, not an exception to it.
 - Loader tests break one thing each, on the `ContentTree` pattern. The fidelity test reads the
   shipped intro.
+- Only the Introduction carries one (Decision 16). `default_vessel.json` does not.
 
 ### Decision 12. What the intro says
 
-Draft copy, from the GDD's premise and the vessel as it actually ships. **Owner:** approve or
-rewrite it.
+From the GDD's premise and the vessel as it actually ships. Approved by the owner on 2026-12-12.
 
 > **REFUGE STRATUM**
 >
@@ -320,9 +326,13 @@ rewrite it.
 >
 > Time is stopped. Look around, and start it when you are ready.
 
-- The second paragraph is true of `default_vessel.json` (Extractor, Reactor Alpha, Factory Alpha,
-  and the stock that stands in for missions). If the opening build changes, the copy changes in
-  the same edit, because both are in the scenario file.
+- The second paragraph is true of `default_vessel.json`, which the Introduction is based on
+  (Extractor, Reactor Alpha, Factory Alpha, and the stock that stands in for missions). The copy
+  and the vessel are now in two files, so a test holds the claim:
+  `TheIntroductionsCopy_DescribesTheVesselItIsBasedOn` checks that the base opens with exactly
+  three built facilities, one each of the `hydrogen_extractor`, `matter_reactor` and `factory`
+  archetypes. A change to the opening build fails it
+  by name, and whoever makes that change rewrites the paragraph.
 - It promises nothing that does not exist. It does not say the vessel *will* send missions, only
   what it must do first.
 - The last line teaches the one control a new player needs first, since a new campaign opens
@@ -352,17 +362,18 @@ a panel with an illustration, not three paragraphs, whose lines would become too
 
 ### Decision 14. When it opens, and how to see it again
 
-- **It opens when the shell starts a new campaign.** Today that is every entry into the shell,
-  because the shell has no load path and `SimulationDriver` always starts from
-  `ShellContent.NewGame()`. When save and load reach the shell, the start screen records which one
-  the player chose in a process-lifetime `ShellLaunch` value before it changes scene, and a loaded
-  campaign never opens the intro.
+- **It opens when the shell starts a new game of a scenario that has an intro.** The start screen
+  records the scenario the player chose in a process-lifetime `ShellLaunch` value before it
+  changes scene (Decision 17), and `SimulationDriver` starts from `ShellContent.NewGame(scenario)`
+  instead of always from the default vessel. When load reaches the shell, `ShellLaunch` records a
+  load instead, and a load never opens the intro.
 - It opens over the base graph. If the restored layout's centre view is another view, the shell
   shows the overview first through `FocusRequested`, so the clear mark has a card to point at.
 - It plays the **Full** variant.
-- It can be reopened from the Vessel menu (*Campaign intro*), with the **Short** variant. Nothing
-  records that it was seen: whether to show it is decided by *new campaign or not*, which is not
-  state.
+- It can be reopened from the Vessel menu (*Introduction*), with the **Short** variant. The entry
+  is there only while the running scenario, read through `WorldState.ScenarioId`, has an intro.
+  Nothing records that it was seen: whether to show it is decided by *new game or not*, which is
+  not state.
 - **Origin:** the overview's attention line (UX adoption E) once that exists, since that is where
   the briefing then lives and where the player will look for it again. Until then, the bottom
   centre of the centre zone, which is the sketch's emitter position.
@@ -380,6 +391,48 @@ The intro is buildable before the UX adoption design's briefing, and better afte
   before the panel goes. Esc closes without acting.
 - The intro never shows which steps are done. That is the attention line's job, and a panel that
   opens once per campaign would only ever show none done.
+
+### Decision 16. The Introduction is its own scenario, based on the shipped vessel
+
+The intro and the briefing belong to a guided start, not to every game. A player who has done it
+once chooses Free play, and a player who wants it again chooses the Introduction. So they live on
+a scenario of their own, which also answers the UX adoption design's open question about where
+the briefing lives.
+
+- **`scenarios/introduction.json`**, id `introduction`, label `Introduction`, listed **first** in
+  the manifest.
+- **It names its vessel instead of copying it**: `"basedOn": "default_vessel"`. A scenario with
+  `basedOn` carries only `id`, `label`, `notes`, `basedOn` and `intro` (and `briefing` when that
+  exists). Every other scenario field beside `basedOn` is a content error naming the field.
+- **One level only.** The base must exist and must not itself have a `basedOn`, so there are no
+  chains and no cycles to detect. Errors are collected, like every other link error.
+- **The linker resolves it completely.** The result is an ordinary `Scenario` record with the
+  base's vessel and its own `Id`, `Label` and `Intro`. Nothing downstream, the seeder, the engine,
+  the save or the replay harness, knows it was based on anything. A game of the Introduction saves
+  `scenarioId: "introduction"` and loads through the same lookup as any other scenario.
+- **Rejected: copying `default_vessel.json`.** It is 392 lines, and two copies of one vessel drift:
+  a layout edit reaches one and not the other, and the symptom is an introduction that teaches a
+  vessel the player then does not get. It is the same reason a recycle schematic is never authored
+  beside its build schematic.
+- **Rejected: the intro on `default_vessel` with a skip preference.** It would put the briefing's
+  steps into every game, and the owner chose a separate start.
+- **If the Introduction should later become a smaller teaching vessel,** its author replaces
+  `basedOn` with a full vessel. Nothing else changes.
+- Test support (`Shipped`, `DefaultVessel`, the ShellModel `Vessel`) already selects
+  `default_vessel` by id, so a second scenario breaks none of it. The replay scripts name their
+  scenario and are unaffected.
+
+### Decision 17. The start screen offers the scenarios
+
+- **PLAY is replaced by one button per scenario**, in manifest order, captioned by the scenario's
+  label in capitals: **INTRODUCTION**, then **FREE PLAY**. The first takes focus, so a new player
+  pressing Enter lands in the Introduction.
+- **`default_vessel`'s label changes from "Dimenship" to "Free play".** The label is read nowhere
+  in code today, and a save stores the scenario's id, not its label, so this renames nothing a
+  save depends on.
+- SETTINGS and QUIT are unchanged.
+- **Rejected: a separate scenario-selection screen.** Two entries do not need a screen of their
+  own, and a third step between the title and the game is a step every player pays for.
 
 ---
 
@@ -417,21 +470,22 @@ Not part of this design's build. Recorded so the component's shape is checked ag
 - The mission directive and everything it presents: missions, readiness, strata art.
 - Sound. An emitter hum would be the first thing played into the `SFX` bus, which has no source
   yet. It is worth doing with the first SFX, not as part of this.
-- A *don't show again* preference for the intro. It shows once per campaign, and one press skips
-  it.
+- A *don't show again* preference for the intro. Free play is the way not to see it, and one
+  press skips it.
 - Animated motion anywhere else in the shell. Decision 9's setting is written to cover future
   decorative motion; nothing else is changed to use it now.
 
 ## Owner decisions
 
-1. **The copy** (Decision 12): approve or rewrite.
-2. **Where the intro lives**: in `default_vessel.json`, or in a separate introductory scenario.
-   This is the same open question the UX adoption design asks of the briefing, and both should be
-   answered together.
-3. **Reduce motion on the Graphics tab** (Decision 9), rather than on Gameplay or not at all.
-4. **Build order**: the intro before the briefing (premise only, then steps added), or both
-   together. The recommendation is the intro first: it is small, it proves the component, and it
-   gives a new player a sentence of purpose while the briefing is designed.
+Taken on 2026-12-12.
+
+1. **The copy** (Decision 12): approved as drafted.
+2. **Where the intro lives**: in a separate introductory scenario, not in `default_vessel.json`.
+   Decisions 16 and 17 design it. The briefing goes there too, which closes the same question in
+   the UX adoption design.
+3. **Reduce motion on the Graphics tab** (Decision 9): to be tried there.
+4. **Build order**: the intro before the briefing, premise first and the steps added when the
+   briefing ships.
 
 ## Build order
 
@@ -439,10 +493,12 @@ Not part of this design's build. Recorded so the component's shape is checked ag
 2. `ReduceMotion` in settings, with serializer tests, and its row on the Graphics tab.
 3. `ProjectionPanel`, `ProjectionPlate`, the scrim shader and the palette entries, checked by eye
    with a placeholder content.
-4. `ScenarioIntro` in the loader, its loader tests, and the shipped copy.
-5. The campaign intro: opening on a new campaign, the Vessel menu entry, BEGIN.
-6. When the briefing ships: the steps, BEGIN's action and the clear mark.
+4. `ScenarioIntro` and `basedOn` in the loader, with loader tests; `introduction.json` with the
+   shipped copy, its manifest entry, the Free play label, and the copy guard test.
+5. The start screen's scenario buttons, `ShellLaunch` and `ShellContent.NewGame(scenario)`.
+6. The campaign intro: opening on a new game of the Introduction, the Vessel menu entry, BEGIN.
+7. When the briefing ships: the steps, BEGIN's action and the clear mark.
 
 A visual check needs Godot and cannot be made in the cloud container. Steps 1, 2 and 4 are fully
-covered by the test suites. Step 3 and step 5 are verified by running the game, and should not be
+covered by the test suites. Steps 3, 5 and 6 are verified by running the game, and should not be
 reported as checked without that.

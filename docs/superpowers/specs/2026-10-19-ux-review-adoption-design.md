@@ -208,6 +208,9 @@ objectives, and K6 chose not to name committed plans that.
   step stays done once a later one is, which is still derived.
 - **Owner:** should the briefing live in `default_vessel.json`, or in a separate introductory
   scenario? The start screen offers one campaign today.
+  **Decided 2026-12-12:** a separate scenario, the Introduction, based on the shipped vessel. See
+  `docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md`, Decisions 16
+  and 17.
 
 ### C. Diagnosis to intervention (UX-05)
 
