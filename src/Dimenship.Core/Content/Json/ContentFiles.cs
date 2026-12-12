@@ -369,7 +369,16 @@ public sealed record ScenarioIntroDto
 
     public string? Title { get; init; }
 
-    public IReadOnlyList<string>? Body { get; init; }
+    public IReadOnlyList<IntroParagraphDto>? Body { get; init; }
+}
+
+/// <summary>One paragraph of a scenario's intro, and the picture shown with it, if any.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record IntroParagraphDto
+{
+    public string? Text { get; init; }
+
+    public string? Art { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

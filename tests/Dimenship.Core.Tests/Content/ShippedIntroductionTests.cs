@@ -31,7 +31,7 @@ public class ShippedIntroductionTests
     }
 
     /// <summary>
-    /// The intro's second paragraph says the vessel "wakes thin: one extractor, one reactor, one
+    /// The intro's second paragraph says the vessel wakes with "one extractor, one reactor, one
     /// factory". The copy and the vessel are in two files, so this holds the claim: change the
     /// opening build, and rewrite the paragraph in <c>scenarios/introduction.json</c> with it.
     /// </summary>
@@ -47,6 +47,16 @@ public class ShippedIntroductionTests
             built,
             Is.EqualTo(new[] { "factory", "hydrogen_extractor", "matter_reactor" }),
             "the opening build changed; rewrite the intro's second paragraph to match it");
-        Assert.That(Introduction.Intro!.Body[1], Does.StartWith("It wakes thin: one extractor, one reactor, one factory"));
+        Assert.That(Introduction.Intro!.Body[1].Text, Does.Contain("one extractor, one reactor, one factory"));
+    }
+
+    [Test]
+    public void EveryPictureTheIntroNames_IsDrawn()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "intro");
+        foreach (var art in Introduction.Intro!.Body.Select(p => p.Art).OfType<string>())
+        {
+            Assert.That(File.Exists(Path.Combine(root, art + ".svg")), Is.True, $"assets/intro/{art}.svg");
+        }
     }
 }

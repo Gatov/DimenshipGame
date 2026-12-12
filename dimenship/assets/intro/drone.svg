@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240" stroke-linecap="round" stroke-linejoin="round">
+  <!-- What the vessel must make: a drone crossing the strata towards a rift. Grayscale by design:
+       see accused.svg. -->
+  <defs>
+    <radialGradient id="rift" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="290" cy="100" rx="64" ry="96" fill="url(#rift)"/>
+  <ellipse cx="290" cy="100" rx="16" ry="58" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+  <ellipse cx="290" cy="100" rx="7" ry="40" fill="none" stroke="#ffffff" stroke-width="1" stroke-opacity="0.6"/>
+  <path d="M96 112 C150 104 206 98 266 100" fill="none" stroke="#ffffff" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2 6"/>
+  <path d="M0 240 V178 C60 168 110 184 170 174 C230 164 290 180 360 170 V240 Z" fill="#000000"/>
+  <path d="M0 178 C60 168 110 184 170 174 C230 164 290 180 360 170" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+  <g fill="none" stroke="#ffffff">
+    <path d="M0 194 C70 186 120 198 180 190 C240 182 300 196 360 188" stroke-width="1" stroke-opacity="0.55"/>
+    <path d="M0 210 C80 204 130 214 190 206 C250 200 300 212 360 204" stroke-width="1" stroke-opacity="0.35"/>
+    <path d="M0 226 C90 220 140 230 200 222 C260 216 310 228 360 220" stroke-width="1" stroke-opacity="0.2"/>
+  </g>
+  <g fill="#000000" stroke="#ffffff" stroke-width="1.4">
+    <path d="M58 104 H122 M66 104 V98 M114 104 V98" fill="none"/>
+    <ellipse cx="66" cy="96" rx="18" ry="3"/>
+    <ellipse cx="114" cy="96" rx="18" ry="3"/>
+    <path d="M70 108 Q90 96 110 108 L104 120 Q90 126 76 120 Z"/>
+    <circle cx="90" cy="126" r="6"/>
+  </g>
+  <circle cx="90" cy="126" r="2" fill="#ffffff"/>
+  <path d="M86 132 L70 176 M94 132 L110 176" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1"/>
+</svg>

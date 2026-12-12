@@ -55,20 +55,32 @@ public sealed record Scenario(
 }
 
 /// <summary>
-/// A scenario's opening text: a kicker line, a title and one to three paragraphs.
+/// A scenario's opening text: a kicker line, a title and one to three paragraphs, each with an
+/// optional picture.
 /// <para>
 /// Lengths are content rules, checked by the loader with the field named
 /// (<see cref="MaxKickerLength"/> and the rest). The panel that shows it is a fixed size, and copy
 /// that did not fit would otherwise be clipped on screen, where nobody reports it.
 /// </para>
 /// </summary>
-public sealed record ScenarioIntro(string Kicker, string Title, IReadOnlyList<string> Body)
+public sealed record ScenarioIntro(string Kicker, string Title, IReadOnlyList<IntroParagraph> Body)
 {
     public const int MaxKickerLength = 48;
     public const int MaxTitleLength = 72;
     public const int MaxParagraphLength = 280;
     public const int MaxParagraphs = 3;
 }
+
+/// <summary>
+/// One paragraph of an intro and the picture beside it.
+/// <para>
+/// <see cref="Art"/> is a name, not a path: the shell finds the drawing by convention under
+/// <c>res://assets/intro/</c>, the way the loadout composer finds a fitting's image, and draws an
+/// empty space with a warning when there is none. The loader cannot check it, because the art is
+/// outside the content tree, and content that named a path would be naming the shell's folders.
+/// </para>
+/// </summary>
+public sealed record IntroParagraph(string Text, string? Art);
 
 /// <summary>
 /// A storage this campaign starts with.

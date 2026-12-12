@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The accused, under the judgement that convicted them. Grayscale by design: silhouette.gdshader
+       maps black to the palette's shade and white to its projection tint, and the alpha is the
+       drawing's. No colour lives here. -->
+  <defs>
+    <radialGradient id="backlight" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="180" cy="118" rx="170" ry="96" fill="url(#backlight)"/>
+  <g fill="none" stroke="#ffffff">
+    <circle cx="180" cy="104" r="74" stroke-width="1.5"/>
+    <circle cx="180" cy="104" r="52" stroke-width="1" stroke-opacity="0.6" stroke-dasharray="3 5"/>
+    <circle cx="180" cy="104" r="18" stroke-width="1.5"/>
+    <circle cx="180" cy="104" r="5" fill="#ffffff"/>
+    <path d="M60 104 H160 M200 104 H300" stroke-width="1" stroke-opacity="0.7"/>
+    <path d="M180 22 V40 M180 168 V178 M98 104 H110 M250 104 H262" stroke-width="1.5"/>
+  </g>
+  <path d="M24 204 H336" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.5"/>
+  <path d="M60 214 H300" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1"/>
+  <g fill="#000000" stroke="#ffffff" stroke-width="1.4">
+    <path d="M166 122 Q180 116 194 122 L206 134 L211 172 L207 196 L199 196 L197 204 L189 204 L187 196 L173 196 L171 204 L163 204 L161 196 L153 196 L149 172 L154 134 Z"/>
+    <path d="M168 120 Q170 98 180 96 Q190 98 192 120 Z"/>
+    <circle cx="180" cy="104" r="11"/>
+  </g>
+</svg>

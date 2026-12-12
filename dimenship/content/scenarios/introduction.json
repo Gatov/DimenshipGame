@@ -6,10 +6,19 @@
     "kicker": "REFUGE STRATUM",
     "title": "You cannot go back. The vessel can.",
     "body": [
-      "You stand accused of a murder you did not commit: the physical evidence fabricated, the records altered, and the judgement processed by machine. You cannot act in person. Everything you do from here, the vessel does for you.",
-      "It wakes thin: one extractor, one reactor, one factory, and a hold of Matter Mix. Before it can send anything into the strata, it has to make what it needs.",
-      "Time is stopped. Look around, and start it when you are ready."
+      {
+        "art": "accused",
+        "text": "Framed for a murder you did not commit, you cannot act in person."
+      },
+      {
+        "art": "vessel",
+        "text": "The vessel acts for you. It wakes thin: one extractor, one reactor, one factory."
+      },
+      {
+        "art": "drone",
+        "text": "Before it sends anything into the strata, it must make what it needs. Time waits until you start it."
+      }
     ]
   },
-  "notes": "The guided start: the shipped vessel, opened with the campaign intro, and later with the briefing's first steps. basedOn takes default_vessel's vessel whole, so a layout edit there reaches this scenario too; beside it only id, label, notes and intro may be given, and one level only (the base must have a vessel of its own). The intro is plain text: a kicker of at most 48 characters, a title of at most 72, and one to three paragraphs of at most 280 each, with no line breaks or markup, because the panel that shows it is a fixed size. The second paragraph describes the base's opening build, and TheIntroductionsCopy_DescribesTheVesselItIsBasedOn holds it to that: change the opening build and that test names this paragraph for rewriting. See docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md."
+  "notes": "The guided start: the shipped vessel, opened with the campaign intro, and later with the briefing's first steps. basedOn takes default_vessel's vessel whole, so a layout edit there reaches this scenario too; beside it only id, label, notes and intro may be given, and one level only (the base must have a vessel of its own). The intro is plain text: a kicker of at most 48 characters, a title of at most 72, and one to three paragraphs of at most 280 each, with no line breaks or markup, because the panel that shows it is a fixed size. A paragraph's art names a drawing in dimenship/assets/intro/ by file name, without the .svg. The second paragraph describes the base's opening build, and TheIntroductionsCopy_DescribesTheVesselItIsBasedOn holds it to that: change the opening build and that test names this paragraph for rewriting. See docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md."
 }

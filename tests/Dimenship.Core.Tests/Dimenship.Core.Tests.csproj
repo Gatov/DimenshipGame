@@ -15,6 +15,13 @@
   <ItemGroup>
     <None Include="..\..\dimenship\content\**\*.json" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!--
+    The intro's drawings, which content names and the shell draws. Copied only so a test can say a
+    scenario names a picture nobody drew; the kernel never reads them.
+  -->
+  <ItemGroup>
+    <None Include="..\..\dimenship\assets\intro\*.svg" LinkBase="intro" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
     <!--

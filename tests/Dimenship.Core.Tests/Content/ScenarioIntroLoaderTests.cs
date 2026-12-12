@@ -18,7 +18,7 @@ public class ScenarioIntroLoaderTests
         "intro": {
             "kicker": "TEST STRATUM",
             "title": "A title that fits.",
-            "body": [ "One paragraph.", "Another one." ]
+            "body": [ { "text": "One paragraph.", "art": "first" }, { "text": "Another one." } ]
           },
         """;
 
@@ -58,7 +58,7 @@ public class ScenarioIntroLoaderTests
         var intro = result.Scenarios.Single().Intro!;
         Assert.That(intro.Kicker, Is.EqualTo("TEST STRATUM"));
         Assert.That(intro.Title, Is.EqualTo("A title that fits."));
-        Assert.That(intro.Body, Is.EqualTo(new[] { "One paragraph.", "Another one." }));
+        Assert.That(intro.Body, Is.EqualTo(new[] { new IntroParagraph("One paragraph.", "first"), new IntroParagraph("Another one.", null) }));
     }
 
     [Test]
@@ -79,7 +79,7 @@ public class ScenarioIntroLoaderTests
             .Load();
 
         AssertOneError(result, ContentTree.Scenario, "intro.kicker", "fit the panel");
-        AssertOneError(result, ContentTree.Scenario, "intro.body[1]", "fit the panel");
+        AssertOneError(result, ContentTree.Scenario, "intro.body[1].text", "fit the panel");
     }
 
     [Test]
@@ -93,7 +93,7 @@ public class ScenarioIntroLoaderTests
     [Test]
     public void MoreParagraphsThanThePanelHolds_IsAnError()
     {
-        var result = WithIntro(AnIntro.Replace("\"Another one.\"", "\"Two.\", \"Three.\", \"Four.\"")).Load();
+        var result = WithIntro(AnIntro.Replace("{ \"text\": \"Another one.\" }", "{ \"text\": \"Two.\" }, { \"text\": \"Three.\" }, { \"text\": \"Four.\" }")).Load();
 
         AssertOneError(result, ContentTree.Scenario, "intro.body", "at most 3");
     }
@@ -101,7 +101,7 @@ public class ScenarioIntroLoaderTests
     [Test]
     public void AnIntroWithNoBody_IsAnError()
     {
-        var result = WithIntro(AnIntro.Replace("[ \"One paragraph.\", \"Another one.\" ]", "[]")).Load();
+        var result = WithIntro(AnIntro.Replace("[ { \"text\": \"One paragraph.\", \"art\": \"first\" }, { \"text\": \"Another one.\" } ]", "[]")).Load();
 
         AssertOneError(result, ContentTree.Scenario, "intro.body", "one to 3");
     }
@@ -111,7 +111,7 @@ public class ScenarioIntroLoaderTests
     {
         var result = WithIntro(AnIntro.Replace("One paragraph.", "One para-\\ngraph.")).Load();
 
-        AssertOneError(result, ContentTree.Scenario, "intro.body[0]", "a line break");
+        AssertOneError(result, ContentTree.Scenario, "intro.body[0].text", "a line break");
     }
 
     [Test]
@@ -120,6 +120,14 @@ public class ScenarioIntroLoaderTests
         var result = WithIntro(AnIntro.Replace("A title that fits.", "A [b]bold[/b] title")).Load();
 
         AssertOneError(result, ContentTree.Scenario, "intro.title", "no markup");
+    }
+
+    [Test]
+    public void ArtNamedByPath_IsRefused_BecauseItNamesADrawingNotAFolder()
+    {
+        var result = WithIntro(AnIntro.Replace("\"art\": \"first\"", "\"art\": \"res://assets/intro/first.svg\"")).Load();
+
+        AssertOneError(result, ContentTree.Scenario, "intro.body[0].art", "names a drawing");
     }
 
     [Test]

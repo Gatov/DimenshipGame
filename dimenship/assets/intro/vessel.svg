@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The vessel over its refuge stratum. Three bays are lit, the extractor, the reactor and the
+       factory it wakes with; the rest of the hull is dark. Grayscale by design: see accused.svg. -->
+  <defs>
+    <radialGradient id="backlight" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="180" cy="118" rx="175" ry="90" fill="url(#backlight)"/>
+  <ellipse cx="282" cy="112" rx="15" ry="50" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+  <ellipse cx="282" cy="112" rx="8" ry="34" fill="none" stroke="#ffffff" stroke-width="1" stroke-opacity="0.6"/>
+  <g fill="#000000" stroke="#ffffff" stroke-width="1.4">
+    <path d="M40 118 L84 98 L250 92 L300 102 L326 114 L300 126 L250 136 L84 134 Z"/>
+    <path d="M118 96 L124 82 L188 80 L194 94 Z"/>
+    <path d="M206 92 L210 70 L222 70 L226 92 Z"/>
+    <path d="M90 134 L100 148 L150 148 L156 135 Z"/>
+  </g>
+  <g fill="none" stroke="#ffffff">
+    <path d="M216 70 V54 M212 60 H220" stroke-width="1.2"/>
+    <path d="M84 116 H300" stroke-width="0.8" stroke-opacity="0.5"/>
+  </g>
+  <g fill="#ffffff">
+    <rect x="122" y="108" width="14" height="5" rx="1"/>
+    <rect x="166" y="108" width="14" height="5" rx="1"/>
+    <rect x="210" y="108" width="14" height="5" rx="1"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.18">
+    <rect x="100" y="108" width="10" height="5" rx="1"/>
+    <rect x="144" y="108" width="14" height="5" rx="1"/>
+    <rect x="188" y="108" width="14" height="5" rx="1"/>
+    <rect x="232" y="108" width="14" height="5" rx="1"/>
+    <rect x="254" y="108" width="12" height="5" rx="1"/>
+  </g>
+  <path d="M0 240 V206 L34 196 L58 202 L92 184 L118 194 L150 188 L176 198 L214 182 L246 194 L280 186 L312 198 L360 190 V240 Z" fill="#000000"/>
+  <path d="M0 206 L34 196 L58 202 L92 184 L118 194 L150 188 L176 198 L214 182 L246 194 L280 186 L312 198 L360 190" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+  <path d="M40 218 L80 212 M150 214 L200 208 M260 216 L320 210" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1"/>
+</svg>
