@@ -41,6 +41,81 @@ public class FastForwardTests
         throw new InvalidOperationException("The play-through never launched a rift mission.");
     }
 
+    /// <summary>
+    /// <see cref="WithARiftLaunched"/>, with twenty Matter Mix ordered to Launch Pad 2 as the craft
+    /// leaves: a plan that finishes while the craft is away. The presenter's own path leaves none
+    /// running at launch once each bot beat waits for its assembly order to finish, so the case is
+    /// built here.
+    /// </summary>
+    private static SimulationEngine WithARiftLaunchedAndAnOrderRunning()
+    {
+        var engine = WithARiftLaunched();
+        Assert.That(engine.Execute(new OrderGoal(new ItemAmount(new ItemId("matter_mix"), 20_000), new StorageId("dock_b_hold"))), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(engine.Snapshot.Plans.Any(p => p.State == PlanState.Active), Is.True);
+        return engine;
+    }
+
+    /// <summary>
+    /// The shipped vessel with the director tracking the rift beat, as a presenter finds it after
+    /// acknowledging the briefing: the pad built and the extraction bot made, nothing yet loaded.
+    /// </summary>
+    private static (SimulationEngine Engine, DemoDirector Director) OnTheRiftBeat()
+    {
+        var engine = new Vessel().Engine;
+        var director = PublisherDemo.CreateDirector();
+        try
+        {
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
+                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                beforeObserve: (d, _) =>
+                {
+                    if (d.Current.Id == "rift" && d.Stage == DirectorStage.Tracking)
+                        throw new Reached();
+                });
+        }
+        catch (Reached)
+        {
+            return (engine, director);
+        }
+
+        throw new InvalidOperationException("The play-through never reached the rift beat.");
+    }
+
+    /// <summary>The presenter's F8, as <c>PresenterKit</c> binds it: stop where the director would tick.</summary>
+    private static long PressF8(SimulationEngine engine, DemoDirector director) =>
+        FastForward.Run(() => engine.Snapshot, () => engine.Advance(1),
+            snapshot => director.WouldTick(snapshot, ArchiveRetrieval.Preset, programOpen: false));
+
+    /// <summary>
+    /// LOAD, F8, LAUNCH on the rift beat: the launch is taken at the first press, and no plan
+    /// finishes while the craft is away. Before the bot beat waited for its assembly order, F8 stopped
+    /// where that order finished with the bot part-way onto the pad, so LAUNCH was refused, and the
+    /// second bot the LOAD had ordered finished mid-flight, which pauses the shell's driver and stood
+    /// the trip still under the presenter.
+    /// </summary>
+    [Test]
+    public void OnTheRiftBeat_LoadThenF8_ReadiesThePad_AndNoPlanFinishesInFlight()
+    {
+        var (engine, director) = OnTheRiftBeat();
+        var rift = Vessel.Catalog.Stratum(Rift)!;
+        var padHold = new StorageId("dock_a_hold");
+
+        foreach (var load in PadCargo.Load(engine.Snapshot, rift, padHold))
+            Assert.That(engine.Execute(load), Is.Not.InstanceOf<CommandRefused>());
+        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
+        PressF8(engine, director);
+        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
+
+        var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Rift));
+        Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
+
+        var completedBefore = engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete);
+        while (engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
+            engine.Advance(1);
+
+        Assert.That(engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete), Is.EqualTo(completedBefore));
+    }
+
     [Test]
     public void FastForward_WithNothingUnderWay_AdvancesNothing()
     {
@@ -77,7 +152,7 @@ public class FastForwardTests
     [Test]
     public void FastForward_TakesATripThroughEveryPhase_InOnePress_AndStopsWhenItIsDelivered()
     {
-        var engine = WithARiftLaunched();
+        var engine = WithARiftLaunchedAndAnOrderRunning();
         Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Preparing));
         var start = engine.Snapshot.Tick;
         var phases = new List<MissionPhase>();
@@ -96,7 +171,7 @@ public class FastForwardTests
         }, _ => false);
 
         Assert.That(planLeftActiveMidTrip, Is.True,
-            "the shipped path has the pad's load plan finish while the craft is away, and it must not end the wait");
+            "the order placed at launch finishes while the craft is away, and it must not end the wait");
 
         Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(phases.Distinct(), Is.SupersetOf(new[]
@@ -110,9 +185,8 @@ public class FastForwardTests
     [Test]
     public void FastForward_APlanFinishingWhileACraftIsAway_DoesNotEndTheWait()
     {
-        var engine = WithARiftLaunched();
+        var engine = WithARiftLaunchedAndAnOrderRunning();
         var before = engine.Snapshot;
-        Assert.That(before.Plans.Any(p => p.State == PlanState.Active), Is.True, "a plan is active at launch on the shipped path");
 
         // Advance until that plan has left Active, with the craft still away.
         var now = before;

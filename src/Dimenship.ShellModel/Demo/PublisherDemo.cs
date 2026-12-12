@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -58,7 +59,7 @@ public static class PublisherDemo
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
-            new[] { new Objective("An extraction bot is assembled", d => Aboard(d.Snapshot, ExtractionBot)) },
+            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, ExtractionBot)) },
             "Open Robotics, select Extraction Bot and press ASSEMBLE.",
             "loadouts/frames/hauler_frame.svg"),
 
@@ -81,7 +82,7 @@ public static class PublisherDemo
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
-            new[] { new Objective("An evidence bot is assembled", d => Aboard(d.Snapshot, EvidenceBot)) },
+            new[] { new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)) },
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
@@ -169,6 +170,19 @@ public static class PublisherDemo
     private static bool Aboard(WorldSnapshot snapshot, string bot) =>
         snapshot.Storages.Any(s => s.Items.Any(i => i.Id.Value == bot && i.Amount >= 1_000))
         || snapshot.Missions.Any(m => m.Manifest.Any(a => a.Item.Value == bot));
+
+    /// <summary>
+    /// A bot is assembled when one is aboard and no order for it is still under way
+    /// (<see cref="RecipeOrder.UnderWay"/>), which is to say when ASSEMBLE's plan has carried it to
+    /// the hold and let it go. Aboard alone ticked while the bot still sat in the factory's buffer
+    /// or on the line to the hold, held for the plan that made it. The next beat then opened on a
+    /// bot the hold could not count as free stock, so its LOAD planned a second bot behind the
+    /// first; F8 stopped where the first order finished, with the bot part-way onto the pad, and
+    /// LAUNCH was refused; and the second order finished mid-flight, which pauses the driver and
+    /// stood the trip still under the presenter.
+    /// </summary>
+    private static bool Assembled(WorldSnapshot snapshot, string bot) =>
+        Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);
