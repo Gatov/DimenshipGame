@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using Dimenship.Core;
+using Dimenship.Rehearsal;
+using Dimenship.ShellModel.Demo;
 using Dimenship.Ui;
 using Godot;
 
@@ -74,6 +76,16 @@ public partial class StartScreen : Control
         _quitButton.Visible = OS.GetName() is not ("Android" or "iOS" or "Web");
 
         _playButton.GrabFocus();
+
+        // Last, so the Demo button the autopilot presses exists. The autopilot is added to the root
+        // and not to this scene, because the scene change to the shell frees this screen and the
+        // rehearsal has to outlive it; it is deferred because the root is still adding this scene's
+        // children and refuses another. Without the switch nothing here runs.
+        if (RehearsalArguments.Parse(OS.GetCmdlineUserArgs()) is { } rehearsal)
+        {
+            RehearsalSession.Begin(rehearsal);
+            GetTree().Root.CallDeferred(Node.MethodName.AddChild, new Autopilot(rehearsal));
+        }
     }
 
     /// <summary>

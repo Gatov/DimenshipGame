@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -85,7 +86,9 @@ public sealed partial class ShellRoot : Control
 
         RegisterPanels();
 
-        _layout = LayoutStore.Load(_registry.Descriptors, Defaults).State;
+        // A rehearsal never reads the player's layout: every rehearsal starts from the same one, or
+        // two reports of one build would differ by whatever the last person left docked.
+        _layout = RehearsalSession.Active ? Defaults : LayoutStore.Load(_registry.Descriptors, Defaults).State;
 
         BuildTree();
         ApplyLayout();
@@ -628,5 +631,17 @@ public sealed partial class ShellRoot : Control
         _console.Visible = !_layout.ConsoleCollapsed;
     }
 
-    private void Persist() => LayoutStore.Save(_layout);
+    /// <summary>
+    /// Saves the layout, except in a rehearsal: it runs on the presenter's own machine, and a
+    /// rehearsal that docked a panel there would change the layout the meeting opens with.
+    /// </summary>
+    private void Persist()
+    {
+        if (RehearsalSession.Active)
+        {
+            return;
+        }
+
+        LayoutStore.Save(_layout);
+    }
 }

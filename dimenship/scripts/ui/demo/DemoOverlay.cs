@@ -138,6 +138,21 @@ public sealed partial class DemoOverlay : Control
         Name = "DemoOverlay";
     }
 
+    /// <summary>
+    /// What the rehearsal's autopilot may see of the overlay: the beat on screen and which glass is
+    /// up. A debrief is a view of the briefing panel, so it reads as a briefing. Read by nothing
+    /// else, and it allocates only when read, so a game that is not being rehearsed pays nothing
+    /// for it. It is a read and never a handle: the autopilot acts through input, as a presenter
+    /// does, and not through anything this overlay exposes.
+    /// </summary>
+    public DemoGlance Glance => new(
+        _director.Current.Id,
+        _director.Stage == DirectorStage.Finished,
+        _view == View.Briefing,
+        _view == View.Plate,
+        _revealing,
+        _animation.Visible);
+
     private enum View
     {
         None,
