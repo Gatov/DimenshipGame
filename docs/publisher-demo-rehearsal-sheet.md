@@ -8,7 +8,7 @@ In PowerShell, from the build folder:
 
 1. `.\Dimenship.console.exe --headless -- --verify-checkpoints` prints twelve `ok` lines.
 2. `.\Dimenship.console.exe -- --rehearse --rehearse-out C:\rehearsal` plays the demo by itself. Read `C:\rehearsal\report.md`: exit 0 is clean, 1 has findings, 2 did not finish.
-3. `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal` records the fallback video on this GPU.
+3. After step 2, which makes `C:\rehearsal`: `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal` records the fallback video on this GPU.
 
 I left `--resolution` off: Settings opens at 1920x1080, the window you will present in. The report's Window line says what it ran at. To rehearse another size, add `--resolution WxH` before `--`.
 
@@ -22,16 +22,16 @@ I left `--resolution` off: Settings opens at 1920x1080, the window you will pres
 
 | Beat | Target | What you do | Where F8 saves the wait |
 | --- | --- | --- | --- |
-| 0 Intro | 0:45 | Enter through the four plates | Nothing to wait for |
+| 0 Intro | 0:45 | Let the plate play its four drawings and sentences, then press Enter once | Nothing to wait for |
 | 1 Build the first Launch Pad | 1:15 | Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
 | 2 Assemble the extraction bot | 1:00 | Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
 | 3 Extraction mission | 1:15 | Launch Pad 1, pick the Rift, LOAD, LAUNCH. When home, UNLOAD TO HOLD | After LOAD, and after UNLOAD |
 | 4 The lawyer | 0:30 | Enter | Nothing to wait for |
 | 5 Assemble the evidence bot | 1:00 | Robotics, Evidence Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
 | 6 Program it | 1:00 | Enter. Programs opens on Archive Retrieval. Read it through | Nothing to wait for |
-| 7 Fail, debrief, fix, succeed | 3:00 | Launch Pad 1, pick the Archive, LOAD, LAUNCH. Enter on the debrief | After LOAD, and when the craft is home |
-| 7, the fix | | Programs, ACTIONS tab. Drag WAIT UNTIL CLEAR onto TAKE SAMPLE in rule 3 | |
-| 7, again | | LAUNCH again (the bot is on the pad). Enter on the debrief and the evidence plate | When the craft is home |
+| 7 Fail, debrief, fix, succeed | 3:00 | Launch Pad 1, pick the Archive, LOAD, LAUNCH. Enter on the debrief | After LOAD. During the trip only to skip it |
+| 7, the fix | | Programs, ACTIONS tab. Drag WAIT UNTIL CLEAR onto the top half of TAKE SAMPLE in rule 3, so it lands before it | |
+| 7, again | | LAUNCH again (the bot is on the pad). Enter on the debrief and the evidence plate | During the trip only to skip it |
 
 The two trips take 42 s and 50 s at the demo's speed, and that is your time to talk. The autopilot plays the whole demo in 4:28 with only reading pauses, so the rest of your ten minutes is talking.
 
