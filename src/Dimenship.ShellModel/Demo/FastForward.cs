@@ -33,7 +33,15 @@ public static class FastForward
 
     /// <summary>
     /// Whether a wait that was on in <paramref name="before"/> has finished in <paramref name="now"/>:
-    /// a mission that was under way is Delivered or Cancelled, or a plan that was Active is not.
+    /// a mission that was under way is Delivered or Cancelled, or a plan that was Active is not
+    /// and no craft is away.
+    /// <para>
+    /// A plan finishing is ignored while any mission is under way in <paramref name="now"/>. A
+    /// fast-forward goes through a wait (publisher demo spec, D4), and a trip is the wait the
+    /// presenter pressed it for. On the shipped path the pad's load plan is still Active when the
+    /// craft leaves and finishes part way through the flight, and no beat waits on it, so ending
+    /// there would stop the press mid-trip and take a second to finish it.
+    /// </para>
     /// A mission or plan that appeared since, or was already finished, is not an end: only a wait
     /// that was seen running can be seen to stop.
     /// </summary>
@@ -48,6 +56,9 @@ public static class FastForward
             if (after is { Phase: MissionPhase.Delivered or MissionPhase.Cancelled })
                 return true;
         }
+
+        if (now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
+            return false;
 
         foreach (var plan in before.Plans)
         {

@@ -35,12 +35,6 @@ public class FastForwardTests
         }
         catch (Reached)
         {
-            // The pad's load is a plan, and it can read Active for the first part of the trip.
-            // Cancelling it leaves the trip the only wait, so one press is the whole story.
-            foreach (var plan in engine.Snapshot.Plans.Where(p => p.State == PlanState.Active).ToList())
-                engine.Execute(new CancelPlan(plan.Id));
-            while (engine.Snapshot.Plans.Any(p => p.State == PlanState.Active))
-                engine.Advance(1);
             return engine;
         }
 
@@ -87,12 +81,22 @@ public class FastForwardTests
         Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Preparing));
         var start = engine.Snapshot.Tick;
         var phases = new List<MissionPhase>();
+        var planWasActive = engine.Snapshot.Plans.Any(p => p.State == PlanState.Active);
+        var planLeftActiveMidTrip = false;
 
         var ticks = FastForward.Run(() => engine.Snapshot, () =>
         {
             engine.Advance(1);
-            phases.Add(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase);
+            var mission = engine.Snapshot.Missions.Single(m => m.Site == Rift);
+            phases.Add(mission.Phase);
+            var active = engine.Snapshot.Plans.Any(p => p.State == PlanState.Active);
+            if (planWasActive && !active && mission.Phase != MissionPhase.Delivered)
+                planLeftActiveMidTrip = true;
+            planWasActive = active;
         }, _ => false);
+
+        Assert.That(planLeftActiveMidTrip, Is.True,
+            "the shipped path has the pad's load plan finish while the craft is away, and it must not end the wait");
 
         Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(phases.Distinct(), Is.SupersetOf(new[]
@@ -101,6 +105,25 @@ public class FastForwardTests
         }));
         Assert.That(ticks, Is.EqualTo(engine.Snapshot.Tick - start));
         Assert.That(phases.Count(p => p == MissionPhase.Delivered), Is.EqualTo(1), "it stopped on the tick of delivery");
+    }
+
+    [Test]
+    public void FastForward_APlanFinishingWhileACraftIsAway_DoesNotEndTheWait()
+    {
+        var engine = WithARiftLaunched();
+        var before = engine.Snapshot;
+        Assert.That(before.Plans.Any(p => p.State == PlanState.Active), Is.True, "a plan is active at launch on the shipped path");
+
+        // Advance until that plan has left Active, with the craft still away.
+        var now = before;
+        while (now.Plans.Any(p => p.State == PlanState.Active))
+        {
+            engine.Advance(1);
+            now = engine.Snapshot;
+        }
+
+        Assert.That(now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)), Is.True);
+        Assert.That(FastForward.WaitEnded(before, now), Is.False);
     }
 
     [Test]
