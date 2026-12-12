@@ -23,7 +23,7 @@ namespace Dimenship.Ui;
 /// flickers on, which is the intro's "line-art silhouettes drawn on in sequence, one sentence at a
 /// time" (D1). Every drawing is a <see cref="LaserArt"/> stacked in one frame, so the intro's four
 /// drawings, each in its own quarter of the canvas, build up into one strip rather than replacing
-/// each other. When is the caller's: <see cref="Advance"/> is handed elapsed wall time, so a pause
+/// each other. When is the caller's: <see cref="Advance"/> is handed elapsed frame time (<see cref="FrameClock"/>), so a pause
 /// of the simulation does not stop a story, and <see cref="Finish"/> ends it at once.
 /// </para>
 /// <para>
@@ -149,7 +149,7 @@ public sealed partial class StoryPlate : ColorRect
     }
 
     /// <summary>
-    /// The plate <paramref name="elapsedMs"/> of wall time into its sequence. Once done it stays
+    /// The plate <paramref name="elapsedMs"/> of frame time (<see cref="FrameClock"/>) into its sequence. Once done it stays
     /// done, so a late frame cannot rewind a plate that a click has already finished.
     /// </summary>
     public void Advance(long elapsedMs)

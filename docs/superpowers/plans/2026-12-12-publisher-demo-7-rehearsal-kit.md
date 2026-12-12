@@ -339,7 +339,7 @@ Expected: all four suites pass, with ShellModel up by the new count.
   - `Task Click(Control c)`: pushes a mouse motion, then a left press, then a release at the control's on-screen centre through `GetViewport().PushInput(e, true)`, one frame apart.
   - `Task Key(Key k)`: a press, then a release, one frame apart.
   - `bool PickSite(string text)`: the visible `OptionButton` holding an item that contains `text`. It calls `Select` and emits `ItemSelected`, which is what a pick from its popup ends in.
-  - `bool DropBefore(string paletteEntry, string blockText)`: takes the `BlockPalette` entry whose label contains `paletteEntry` (its ACTIONS tab opened first). Calls its `_GetDragData`, then the `_DropData` of the `BlockView` whose label contains `blockText`, at that block's top edge. **This is the one move not made with pushed input**: a pushed mouse drag does not start a Godot drag reliably, and these are the handlers a real drag ends in.
+  - `bool DropBefore(string paletteEntry, string blockText)`: takes the `BlockPalette` entry whose label contains `paletteEntry` (its ACTIONS tab opened first). Calls its `_GetDragData`, then the `_DropData` of the `BlockView` whose label contains `blockText`, at that block's top edge. **This is one of two moves not made with pushed input**: a pushed mouse drag does not start a Godot drag reliably, and these are the handlers a real drag ends in. The other is `PickSite`, which calls the `OptionButton`'s `Select` and emits `ItemSelected`, because its popup is a window of its own.
 
 **The moves** (each a named step; Enter on briefings and plates is the loop's, not a move):
 

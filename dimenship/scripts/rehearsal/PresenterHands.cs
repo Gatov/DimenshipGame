@@ -19,12 +19,15 @@ namespace Dimenship.Rehearsal;
 /// over a button no one could press.
 /// </para>
 /// <para>
-/// <b>The one exception is <see cref="DropBefore"/></b>, which calls the drag source's and the drop
-/// target's own handlers. A pushed mouse drag does not start a Godot drag reliably (the engine wants
-/// motion over several frames and a drag threshold the pushed events do not give it), and these are
-/// the very handlers a real drag ends in, so what is skipped is the gesture and not the rule. A move
-/// that tried the gesture and sometimes failed would make a flaky rehearsal, which is a report that
-/// cannot be believed either way.
+/// <b>There are two exceptions, each for its own reason.</b> <see cref="DropBefore"/> calls the drag
+/// source's and the drop target's own handlers. A pushed mouse drag does not start a Godot drag
+/// reliably (the engine wants motion over several frames and a drag threshold the pushed events do
+/// not give it), and these are the very handlers a real drag ends in, so what is skipped is the
+/// gesture and not the rule. A move that tried the gesture and sometimes failed would make a flaky
+/// rehearsal, which is a report that cannot be believed either way. <see cref="PickSite"/> calls the
+/// site list's <c>Select</c> and emits its <c>ItemSelected</c>, because an <c>OptionButton</c>'s
+/// popup is a window of its own, and a pushed click would first have to find that window open and
+/// then hit an item in it; the signal is what a pick from the popup ends in.
 /// </para>
 /// </summary>
 public sealed class PresenterHands

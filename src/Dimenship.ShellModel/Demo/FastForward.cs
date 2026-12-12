@@ -60,9 +60,11 @@ public static class FastForward
     /// <para>
     /// A plan finishing is ignored while any mission is under way in <paramref name="now"/>. A
     /// fast-forward goes through a wait (publisher demo spec, D4), and a trip is the wait the
-    /// presenter pressed it for. On the shipped path the pad's load plan is still Active when the
-    /// craft leaves and finishes part way through the flight, and no beat waits on it, so ending
-    /// there would stop the press mid-trip and take a second to finish it.
+    /// presenter pressed it for. The presenter's scripted path has no plan running when a craft
+    /// leaves, but a presenter who orders something just before launching does (the suite's case
+    /// orders Matter Mix to the other pad as the craft leaves): that plan finishes part way through
+    /// the flight and no beat waits on it, so ending there would stop the press mid-trip and take
+    /// a second to finish it.
     /// </para>
     /// A mission or plan that appeared since, or was already finished, is not an end: only a wait
     /// that was seen running can be seen to stop.

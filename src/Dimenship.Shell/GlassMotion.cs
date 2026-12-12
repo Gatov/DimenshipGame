@@ -35,8 +35,8 @@ public sealed record GlassPace(int RiseMs, int TraceMs, int FlickerMs)
 public readonly record struct GlassMoment(GlassStage Stage, int RisePermille, int TracePermille, int FlickerPermille);
 
 /// <summary>
-/// The timing and the geometry of a briefing panel's reveal, as pure functions of elapsed wall-clock
-/// milliseconds. The view calls these every frame and draws what they answer, so what it shows can be
+/// The timing and the geometry of a briefing panel's reveal, as pure functions of elapsed frame
+/// milliseconds (<see cref="FrameClock"/>). The view calls these every frame and draws what they answer, so what it shows can be
 /// tested without an engine, and an animation that is a function of elapsed time can be finished at
 /// once by passing a large one (D3: any click or key finishes it).
 /// </summary>

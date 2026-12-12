@@ -79,7 +79,7 @@ public sealed partial class DemoOverlay : Control
     private bool _suspending;
     private bool _finished;
 
-    /// <summary>Wall-clock milliseconds into the reveal of the briefing or plate on screen.</summary>
+    /// <summary>Frame milliseconds (<see cref="FrameClock"/>) into the reveal of the briefing or plate on screen.</summary>
     private long _revealMs;
 
     /// <summary>
