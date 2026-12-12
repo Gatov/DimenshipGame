@@ -105,8 +105,14 @@ public sealed class PresenterKit
             snapshot => director.WouldTick(snapshot, _ports.Program(), _ports.ProgramOpen()));
     }
 
-    private void Index()
+    /// <summary>
+    /// Reads the checkpoint directory into visit order. Static, with the warnings handed back as
+    /// text, so the jump keys and <see cref="VerifyAll"/> index the directory by one rule and a
+    /// build cannot pass the verify switch on a file the keys would then skip.
+    /// </summary>
+    private static SortedDictionary<int, string> ReadStems(List<string> warnings)
     {
+        var stems = new SortedDictionary<int, string>();
         var files = DirAccess.GetFilesAt(Directory);
         foreach (var file in files.Order(StringComparer.Ordinal))
         {
@@ -119,20 +125,70 @@ public sealed class PresenterKit
             var dash = stem.IndexOf('-');
             if (dash <= 0 || !int.TryParse(stem[..dash], out var visit))
             {
-                GD.PushWarning($"Presenter kit: '{file}' does not start with a visit number, and is ignored.");
+                warnings.Add($"'{file}' does not start with a visit number, and is ignored.");
                 continue;
             }
 
-            if (!_stems.TryAdd(visit, stem))
+            if (!stems.TryAdd(visit, stem))
             {
-                GD.PushWarning($"Presenter kit: visit {visit} has two checkpoints ('{_stems[visit]}' and '{stem}'); the first is kept.");
+                warnings.Add($"visit {visit} has two checkpoints ('{stems[visit]}' and '{stem}'); the first is kept.");
             }
+        }
+
+        return stems;
+    }
+
+    private void Index()
+    {
+        var warnings = new List<string>();
+        foreach (var (visit, stem) in ReadStems(warnings))
+        {
+            _stems.Add(visit, stem);
+        }
+
+        foreach (var warning in warnings)
+        {
+            GD.PushWarning($"Presenter kit: {warning}");
         }
 
         if (_stems.Count == 0)
         {
             GD.PushWarning($"Presenter kit: no checkpoints under {Directory}; the jump keys will do nothing.");
         }
+    }
+
+    /// <summary>
+    /// Reads and checks every shipped checkpoint the way a jump does, without moving anywhere, and
+    /// answers one line per checkpoint: <c>"00-intro ok"</c>, or the stem followed by that
+    /// checkpoint's errors. The jump path calls the same <see cref="Load"/>, so the verify switch and
+    /// F7 cannot disagree: a build that says every line is ok is one whose keys will not refuse.
+    /// An empty directory answers one line saying so, never an empty list, because a build that
+    /// lost its checkpoints would otherwise read as nothing wrong.
+    /// </summary>
+    public static IReadOnlyList<string> VerifyAll()
+    {
+        var warnings = new List<string>();
+        var stems = ReadStems(warnings);
+        var lines = new List<string>();
+        foreach (var warning in warnings)
+        {
+            lines.Add($"warning: {warning}");
+        }
+
+        if (stems.Count == 0)
+        {
+            lines.Add($"no checkpoints under {Directory}");
+            return lines;
+        }
+
+        foreach (var stem in stems.Values)
+        {
+            var errors = new List<string>();
+            Load(stem, errors);
+            lines.Add(errors.Count == 0 ? $"{stem} ok" : $"{stem} FAILED:\n  " + string.Join("\n  ", errors));
+        }
+
+        return lines;
     }
 
     private void Jump(int visit)
@@ -144,12 +200,27 @@ public sealed class PresenterKit
         }
 
         var errors = new List<string>();
+        var loaded = Load(stem, errors);
+        if (loaded is null)
+        {
+            Refuse(stem, errors);
+            return;
+        }
+
+        _restart(loaded.Value.World, loaded.Value.Checkpoint.Program, loaded.Value.Checkpoint.Director);
+    }
+
+    /// <summary>
+    /// Reads both files of a checkpoint and checks them against the catalog, the scenarios and the
+    /// beat list, collecting every error. Null, with the errors filled, when anything is wrong.
+    /// </summary>
+    private static (WorldState World, DemoCheckpoint Checkpoint)? Load(string stem, List<string> errors)
+    {
         var world = ReadFile(Directory + DemoCheckpoints.WorldFile(stem), errors);
         var demo = ReadFile(Directory + DemoCheckpoints.DemoFile(stem), errors);
         if (world is null || demo is null)
         {
-            Refuse(stem, errors);
-            return;
+            return null;
         }
 
         var save = WorldSave.Read(world, ShellContent.Catalog, ShellContent.Scenarios);
@@ -169,11 +240,10 @@ public sealed class PresenterKit
 
         if (errors.Count > 0 || !save.Succeeded || !read.Succeeded)
         {
-            Refuse(stem, errors);
-            return;
+            return null;
         }
 
-        _restart(save.State!, read.Checkpoint!.Program, read.Checkpoint.Director);
+        return (save.State!, read.Checkpoint!);
     }
 
     private static string? ReadFile(string path, List<string> errors)

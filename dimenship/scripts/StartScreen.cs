@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Dimenship.Core;
 using Dimenship.Ui;
 using Godot;
@@ -15,8 +17,22 @@ public partial class StartScreen : Control
     private Button _quitButton = null!;
     private SettingsOverlay? _settings;
 
+    /// <summary>
+    /// A user argument (after <c>--</c> on the command line) that checks the demo's checkpoints and
+    /// quits, so the owner can ask the build on the laptop whether they load before the meeting and
+    /// not during it. It is a switch on this scene because this is the first one the process shows;
+    /// nothing in the shell has to know it exists.
+    /// </summary>
+    private const string VerifyCheckpointsArgument = "--verify-checkpoints";
+
     public override void _Ready()
     {
+        if (OS.GetCmdlineUserArgs().Contains(VerifyCheckpointsArgument))
+        {
+            VerifyCheckpointsAndQuit();
+            return;
+        }
+
         // The first scene the process shows, so this is where the engine stops running on the
         // values in project.godot and starts running on the player's.
         Settings.ApplyTo(GetTree());
@@ -56,6 +72,23 @@ public partial class StartScreen : Control
         _quitButton.Visible = OS.GetName() is not ("Android" or "iOS" or "Web");
 
         _playButton.GrabFocus();
+    }
+
+    /// <summary>
+    /// Prints one line per checkpoint and quits with 0 only when every one reads ok, which includes
+    /// there being at least one: <see cref="PresenterKit.VerifyAll"/> answers a line that does not
+    /// end in ok for an empty directory, so a build that lost its checkpoints fails here.
+    /// </summary>
+    private void VerifyCheckpointsAndQuit()
+    {
+        var lines = PresenterKit.VerifyAll();
+        foreach (var line in lines)
+        {
+            GD.Print(line);
+        }
+
+        var allOk = lines.Count > 0 && lines.All(line => line.EndsWith(" ok", StringComparison.Ordinal));
+        GetTree().Quit(allOk ? 0 : 1);
     }
 
     private void OnPlayPressed()
