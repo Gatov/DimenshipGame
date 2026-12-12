@@ -19,8 +19,9 @@ namespace Dimenship.ShellModel.Demo;
 /// fails the play-through test, which is where it should fail.
 /// </para>
 /// <para>
-/// The intro, the lawyer's words and the evidence fragment are the owner's to write, so each ships
-/// as a line starting <c>[PLACEHOLDER]</c> that cannot be mistaken for shipped copy.
+/// The intro, the lawyer's words and the evidence fragment are the story's, and
+/// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
+/// of one there, so the story cannot drift into code that nobody reads as a story.
 /// </para>
 /// <para>
 /// The path is a loop. <c>archive</c> sends the evidence bot out, <c>debrief</c> judges the trip by
@@ -45,10 +46,10 @@ public static class PublisherDemo
     {
         Plate("intro", new[]
         {
-            "[PLACEHOLDER] Intro: the control room, fine-tuning the Dimenship, when my AI breaks in: I am framed for a murder.",
-            "[PLACEHOLDER] Intro: I fled, through a seam torn open between one world and the next.",
-            "[PLACEHOLDER] Intro: now the vessel drifts with nothing around it; the owner writes the rest of the premise here.",
-            "[PLACEHOLDER] Intro: I cannot go back, but my machines can.",
+            "I was tuning the Dimenship when my AI cut in: Elias Varn was dead \u2014 a rival's engineer, once a friend \u2014 and every record said I killed him.",
+            "Enforcement was already on its way. It gave me four minutes.",
+            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.",
+            "Here I can think. I can plan. I can't go back \u2014 but my machines can.",
         }, "demo/intro_1.svg", "demo/intro_2.svg", "demo/intro_3.svg", "demo/intro_4.svg"),
 
         Directive(1, "build_pad", "Build the first Launch Pad",
@@ -77,7 +78,7 @@ public static class PublisherDemo
 
         Plate("lawyer", new[]
         {
-            "[PLACEHOLDER] The lawyer: a message arrives from the one person who still believes me.",
+            "A message, stretched thin across the strata, from Mara Quell, my lawyer: \u201cThey close the case at dawn, home time. Bring me something real.\u201d",
         }, "demo/lawyer.svg"),
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
@@ -125,7 +126,7 @@ public static class PublisherDemo
 
         Plate("evidence", new[]
         {
-            "[PLACEHOLDER] The evidence: one sentence from the fragment the bot brought home.",
+            "The archive kept the original: the door log that put me in Varn's lab was written three hours after he died.",
         }, "demo/evidence.svg"),
     };
 

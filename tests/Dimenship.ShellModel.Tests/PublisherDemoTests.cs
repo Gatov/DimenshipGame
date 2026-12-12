@@ -91,12 +91,13 @@ public class PublisherDemoTests
     }
 
     [Test]
-    public void EveryStoryString_IsMarkedAPlaceholder_UntilTheOwnerWritesIt()
+    public void EveryStoryPlate_SaysSomething_AndNoPlaceholderShips()
     {
         foreach (var plate in PublisherDemo.Beats.Where(b => b.Kind == BeatKind.Plate))
         {
             Assert.That(plate.Body, Is.Not.Empty, plate.Id);
-            Assert.That(plate.Body, Has.All.StartsWith("[PLACEHOLDER]"), plate.Id);
+            Assert.That(plate.Body, Has.None.Contains("PLACEHOLDER"), plate.Id);
+            Assert.That(plate.Body, Has.All.Not.Empty, plate.Id);
         }
     }
 

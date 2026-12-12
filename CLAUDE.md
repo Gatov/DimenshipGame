@@ -131,9 +131,10 @@ through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat s
 `res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
-path. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` sentences for the owner to
-replace (their drawings are real, from Plan 6); the directive bodies, hints, trace lines and
-outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
+path. The intro, lawyer and evidence plates carry the story's sentences, copied from
+`docs/Story v0.1.md`, which is where a change to them starts; no placeholder ships, and
+`EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies, hints,
+trace lines and outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
 Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the director's visit, index,
@@ -191,7 +192,7 @@ assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
 assets/missions/glyphs/      The craft, bot and patrol glyphs the mission animation stands on a scene
-assets/demo/                 The demo's own line art (Plan 6): the intro's four silhouettes, the lawyer, the evidence,
+assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer, the evidence,
                              the launch pad and the program card, each with a Keep File sidecar
 ```
 
@@ -560,8 +561,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
-  `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates' sentences (intro,
-  lawyer, evidence) are `[PLACEHOLDER]` text for the owner, and their drawings are real; the
+  `DemoOverlay.HoldsInput` before it releases the flag. The three story plates' sentences (intro,
+  lawyer, evidence) are the story's, from `docs/Story v0.1.md`; the
   directives, hints, trace lines and outcome headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
   `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
