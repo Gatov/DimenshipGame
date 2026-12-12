@@ -42,7 +42,8 @@ public enum DirectorStage
 /// launched with, never by the program on screen when it landed: a player who fixes the program
 /// while the craft is away has not yet tested the fix.
 /// </para>
-/// The state is session-lifetime and is never saved.
+/// The state is session-lifetime and never goes into a kernel save. A presenter's checkpoint keeps
+/// it beside the save as a <see cref="DirectorMemory"/>, through <see cref="Remember"/> and <see cref="Restore"/>.
 /// </summary>
 public sealed class DemoDirector
 {
@@ -72,6 +73,15 @@ public sealed class DemoDirector
         if (beats.Count == 0)
             throw new ArgumentException("A director needs at least one beat to walk.");
 
+        // A beat's id is how a Next names its target and how a checkpoint file is named, so two
+        // beats sharing one would send a jump, or a restore, to whichever came first.
+        var seen = new HashSet<string>();
+        foreach (var beat in beats)
+        {
+            if (!seen.Add(beat.Id))
+                throw new ArgumentException($"Two beats share the id '{beat.Id}'; a beat's id must name one beat.");
+        }
+
         _beats = beats;
         _debrief = debrief;
         _ticks = new bool[beats[0].Objectives.Count];
@@ -79,6 +89,13 @@ public sealed class DemoDirector
 
     /// <summary>The position of <see cref="Current"/> in the beat list. After the last beat it stays there.</summary>
     public int Index { get; private set; }
+
+    /// <summary>
+    /// Zero on the first beat, plus one for every beat entered after it, a <see cref="Beat.Next"/>
+    /// jump included. <see cref="Index"/> repeats when the demo loops through a fix, so it cannot
+    /// say which pass a checkpoint was taken on, and two checkpoints of one beat would collide.
+    /// </summary>
+    public int Visit { get; private set; }
 
     public Beat Current => _beats[Index];
 
@@ -216,6 +233,7 @@ public sealed class DemoDirector
             Index++;
         }
 
+        Visit++;
         Stage = DirectorStage.Briefing;
         _ticks = new bool[Current.Objectives.Count];
 
@@ -256,5 +274,82 @@ public sealed class DemoDirector
         }
 
         LastDebrief = new DebriefRecord(latest, outcome, _attempts, _failures);
+    }
+
+    /// <summary>
+    /// What a checkpoint must keep of this director: its place and everything it has learned. The
+    /// ticks and the hint are left out on purpose, because a checkpoint is taken as a beat opens.
+    /// </summary>
+    public DirectorMemory Remember() => new(
+        Visit,
+        Index,
+        _captured.Select(c => new CapturedTrip(c.Key, c.Value.Program)).ToList(),
+        _debriefed.Select(id => id.Value).Order().ToList(),
+        _attempts,
+        _failures,
+        LastDebrief?.Mission.Value);
+
+    /// <summary>
+    /// Put this director back where <paramref name="memory"/> was taken, on that beat's briefing
+    /// with nothing ticked and no hint shown. It works on a director that has never observed
+    /// anything, which is the case that matters: a checkpoint is loaded into a fresh one.
+    /// <para>
+    /// Everything is checked before anything is assigned. A refusal that had already moved
+    /// <see cref="Index"/> would leave a director standing on one beat with another beat's
+    /// debrief, and the caller, told the restore failed, would carry on with it.
+    /// </para>
+    /// <para>
+    /// The last debrief is rebuilt by running the resolver on the captured program, never read
+    /// back, so it cannot disagree with the program. The observation the director last read is
+    /// dropped, because it is a snapshot of a world the caller has just replaced.
+    /// </para>
+    /// </summary>
+    /// <exception cref="ArgumentException">The memory does not fit this director's beats or debrief source.</exception>
+    public void Restore(DirectorMemory memory)
+    {
+        if (memory.Index < 0 || memory.Index >= _beats.Count)
+            throw new ArgumentException($"The memory stands on beat {memory.Index}, and the director has {_beats.Count} beats.");
+        if (memory.Visit < 0 || memory.Attempts < 0 || memory.Failures < 0)
+            throw new ArgumentException("The memory holds a negative visit, attempt or failure count.");
+
+        var captured = new SortedDictionary<long, (MissionId Id, MissionProgram Program)>();
+        foreach (var trip in memory.Captured)
+        {
+            if (!captured.TryAdd(trip.Mission, (new MissionId(trip.Mission), trip.Program)))
+                throw new ArgumentException($"The memory captures mission {trip.Mission} twice.");
+        }
+
+        var debriefed = new HashSet<MissionId>();
+        foreach (var id in memory.Debriefed)
+        {
+            if (!captured.ContainsKey(id))
+                throw new ArgumentException($"The memory has mission {id} debriefed, and no captured trip is that mission.");
+            debriefed.Add(new MissionId(id));
+        }
+
+        DebriefRecord? last = null;
+        if (memory.LastDebrief is { } lastId)
+        {
+            if (_debrief is null)
+                throw new ArgumentException("The memory has a last debrief, and this director has no debrief source to judge it by.");
+            if (!captured.TryGetValue(lastId, out var trip))
+                throw new ArgumentException($"The memory's last debrief is mission {lastId}, and no captured trip is that mission.");
+            last = new DebriefRecord(new MissionId(lastId), _debrief.Resolve(trip.Program), memory.Attempts, memory.Failures);
+        }
+
+        _captured.Clear();
+        foreach (var (key, trip) in captured)
+            _captured.Add(key, trip);
+        _debriefed.Clear();
+        _debriefed.UnionWith(debriefed);
+        _attempts = memory.Attempts;
+        _failures = memory.Failures;
+        LastDebrief = last;
+        Visit = memory.Visit;
+        Index = memory.Index;
+        Stage = DirectorStage.Briefing;
+        HintShown = false;
+        _ticks = new bool[Current.Objectives.Count];
+        _snapshot = null;
     }
 }
