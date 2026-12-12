@@ -171,6 +171,8 @@ player can picture, not 0.025 of a frame). Existing items and schematics are not
 
 ### 8. The programming step stays a mock, with a mission vocabulary
 
+**Built in Plan 3** (`docs/superpowers/plans/2026-12-11-publisher-demo-3-bots-and-programs.md`); the exact vocabulary and the resolver's walk are under "Left to the builder".
+
 `ProgramsFocus` stays a labelled concept mock and its model stays in the Godot assembly; this
 design does not start the program runtime. It adds:
 
@@ -195,6 +197,8 @@ The start screen gets a demo entry that boots into the intro on the shipped vess
 stays as it is. The demo's director, beat list and texts do not run in an ordinary campaign.
 
 ### 11. Calls made after the builder check (Claude's, open to the owner's correction)
+
+**Built in Plans 1 to 3.** The expedition and the sites came with Plans 1 and 2; the locked recipe presets and ASSEMBLE came with Plan 3. The two frame drawings were not needed: the Hauler and the Surveyor fit the extraction and evidence bots.
 
 - **The Loadouts view shows a locked preset per bot.** Each demo bot is a loadout template whose
   rolled-up cost equals its recipe's inputs exactly; the player sees the frame, the sockets and the
@@ -335,7 +339,22 @@ parallel, and the factory keeps running. A mission has five phases, which are ex
 
 - Which existing surface beat 1's build uses (inspector BUILD or the Operations composer) and how
   the director points at it.
-- The exact mission vocabulary, the scene layouts, and the timeline format.
+- The exact mission vocabulary, the scene layouts, and the timeline format. (The vocabulary is
+  settled by Plan 3: seven blocks in the Programs mock's Mission domain, three conditions, *At
+  Waypoint* (a waypoint slot), *Patrol In Range* and *Holding Sample*, and four actions, *Move To*
+  (a waypoint slot), *Wait Until Clear*, *Take Sample* and *Return To Craft*, over three
+  waypoints: Landing Zone, Archive Hall and Record Shelf. `ArchiveRetrieval.Resolve` walks a
+  neutral `MissionProgram` from the landing zone. Each step picks the first rule, in order, whose
+  condition holds and which has not already fired at this waypoint, records it in the trace, and
+  runs its actions; a rule fires at most once per (rule, waypoint), so the walk ends whatever the
+  program is. *Patrol In Range* holds at the shelf until the bot has waited, and *Take Sample*
+  at the shelf before waiting ends the walk **Scorched**, while after waiting it holds the sample.
+  *Return To Craft* with the sample ends it **Recovered**, without one **Stalled**, and no rule
+  left to fire is **Stalled** as well; the trace names the rule or the stage that ended it. The
+  preset is four rules and never checks for the patrol, so the first trip scorches the sample and
+  the fix is a rule that waits for the patrol, placed ahead of the take. The outcome is a pure
+  function of the program the craft launched with. The scene layouts and timeline format are
+  still open.)
 - Whether returns land in the pad's hold or the main hold, and the expedition's tick placement.
   (Settled by Plan 1: the pad's hold, and returns before transport.)
 - The preparation constant, and whether a phase change emits an event of its own. (Settled by

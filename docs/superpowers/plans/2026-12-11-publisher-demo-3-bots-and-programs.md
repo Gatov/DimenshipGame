@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** Both bots are assembled from locked loadout presets whose ASSEMBLE places the real
 factory order. The evidence bot runs a pre-filled mission program in the Programs mock. A

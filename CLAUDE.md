@@ -39,7 +39,7 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). |
-| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (what a site needs loaded, as `Shortfall`, which is un-netted and so means *ready to launch*; `Load`, which nets transfers already inbound to the pad's hold; and `Unload`, which nets transfers already queued off it and keeps what the selected site requires, so a second press queues nothing twice) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
+| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, delivered to the main hold, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot. `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (what a site needs loaded, as `Shortfall`, which is un-netted and so means *ready to launch*; `Load`, which nets transfers already inbound to the pad's hold; and `Unload`, which nets transfers already queued off it and keeps what the selected site requires, so a second press queues nothing twice) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
 
 ### `src/Dimenship.Shell` — engine-free shell types
 
@@ -62,12 +62,31 @@ choices only set state; the view follows each with `Refresh(snapshot, freshCompo
 says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
 lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
 plan CANCEL. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
-`DemoDirector` walks a beat list and ticks objectives off the snapshot (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's nine beats. An objective latches, so a
+`DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
+then Finished), and `PublisherDemo.Beats` is the demo's eleven beats. `DemoState` is the snapshot
+plus what only the shell knows: the `MissionProgram` as the Programs view has it, whether that view
+is open, and the trips already judged. An objective is therefore no longer a function of the
+snapshot alone, because "program the bot" is done in a view and the world cannot see it until the
+craft is sent. A beat's `Next` names the beat to go to after it (null, or a null result, means the
+following one), which is how the demo loops through a fix without a second director, and
+`OpensProgram` is a key the overlay opens in Programs on acknowledge, which the director never
+reads. A `BeatKind.Debrief` beat judges the latest delivered, unjudged archive trip as it is
+entered, through a `DebriefSource` (the site, and the resolver handed in so the director stays
+the durable part). **A trip is judged by the program it launched with**: `Observe` captures the
+program on the first call that sees the mission, the next snapshot after the press that launched
+it, and capturing at landing would credit a mid-flight fix to a trip that never flew it.
+`DebriefHintAvailable` offers the fix hint only from the second failure, so a presenter who gets
+it right in one or two trips is never nagged. `MissionProgram` is a neutral record of a mission
+program (rules of conditions and actions or branches, with an `Other` kind for any block with no
+meaning at a site), and `ArchiveRetrieval.Resolve` reads it and never a Programs mock draft. It
+is a stand-in the real program runtime replaces, said so in its doc comment: a pure function of
+the program with no clock and no random source, walking an authored three-waypoint archive and
+answering Recovered, Scorched or Stalled with a rule trace; a rule fires at most once per
+(rule, waypoint), so it terminates whatever the program is. An objective latches, so a
 checklist never un-ticks work the player did, and the director observes only; it changes the world
 through nothing but `Execute`. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` text for
-the owner to replace; the directive bodies and hints are authored copy, and the Programs directive
-is a `[PLAN 3]` stub. A read projection thrown away after use still belongs in `Core/Presentation`;
+the owner to replace; the directive bodies, hints, trace lines and outcome headlines are authored
+copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
 
@@ -403,12 +422,29 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   **concept mock**: it authors programs, nothing executes them, nothing persists. Its mutable model
   lives in the Godot assembly on purpose so it cannot break the tested kernel. Do not build the real
   program runtime on top of it — when that system ships, the model moves to `Dimenship.Core` and
-  becomes records.
+  becomes records. It now speaks one bot's mission: a **Mission domain** of seven blocks
+  (conditions *At Waypoint*, *Patrol In Range*, *Holding Sample*; actions *Move To*, *Wait Until
+  Clear*, *Take Sample*, *Return To Craft*), and **Archive Retrieval**, first in the library, which
+  is the evidence bot's preset program. `MissionDraftBridge` is the one place a draft and a
+  `MissionProgram` are converted, and it refuses a program holding an `Other`, because that has no
+  block to come back as. The player's edits survive a view change because the list is parked on
+  `ShellContext.Programs` (`Zone.Show` frees the panel on every switch); `PendingProgramKey` is
+  how the demo opens a program and `SelectedProgramKey` how the director learns which is showing.
+  That is session-lifetime and nothing about it is saved. Still nothing executes a draft: the
+  stand-in resolver in `ShellModel` reads the converted record.
 - `LoadoutsFocus` and everything under `scripts/ui/focus/loadouts/` is the second labelled
-  **concept mock**, on the same terms: it composes loadout templates, nothing builds them, nothing
-  persists, and no robot, socket storage or refit task exists anywhere in the kernel. Its one live
-  reading is the build cost, which compares against `WorldSnapshot.Resources` through one shared
-  `VesselStock` rather than inventing stock. Its vocabulary is fixed and deliberate — **loadout
+  **concept mock**, on the same terms: it composes loadout templates, nothing persists, and no
+  robot, socket storage or refit task exists anywhere in the kernel. Nothing builds a template
+  except for two presets, which are **recipe-bound** (Extraction Bot on the Hauler frame, Evidence
+  Bot on the Surveyor): their `LoadoutDraft.Recipe` names the schematic that makes the bot, they
+  are locked against every edit, and their cost is the recipe's inputs rather than a roll-up of
+  frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
+  command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) place the
+  recipe's `OrderGoal` (`RecipeOrder`) through `ShellActions.Execute`, a planner order and never a
+  task queued by hand, and the bot is an ordinary stored item, with no robot created. QUEUE BUILD
+  is hidden for them because ASSEMBLE is the control that orders. Every other template is still
+  only composed. Its live reading is the build cost, which compares against
+  `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. Its vocabulary is fixed and deliberate — **loadout
   template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
   shipped bulk commodity; *fitting* is the word `2026-08-21-bot-composition-design.md` settled, and
   the mock's earlier placeholder *part* is gone. It is presented as a **glass console**
@@ -432,8 +468,14 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
   `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates (intro, lawyer,
-  evidence) are `[PLACEHOLDER]` text for the owner; the directives and hints are authored copy, and
-  the Programs directive is a `[PLAN 3]` stub. The Launch Pad's controls are not part of the demo:
+  evidence) are `[PLACEHOLDER]` text for the owner; the directives, hints, trace lines and outcome
+  headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
+  director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
+  `DemoPorts`, the three delegates (program, whether it is open, open it) that keep the overlay
+  from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
+  because a cached one would be the same object after the player edited the draft. The recipe
+  presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
+  campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign, through `ShellActions.Execute`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
