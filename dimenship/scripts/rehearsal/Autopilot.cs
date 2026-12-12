@@ -49,6 +49,14 @@ public partial class Autopilot : Node
     private readonly PresenterPace _pace = PresenterPace.Calm;
 
     private DemoOverlay? _overlay;
+
+    /// <summary>
+    /// The beat whose moves have been run in the current visit, null before any. A beat's moves run
+    /// once per visit: a panel coming up on the same beat and being acknowledged would otherwise
+    /// send the presenter through the beat's moves again. It is cleared when a different beat is
+    /// seen, so the second visit to a beat (the debrief is visited twice) acts afresh.
+    /// </summary>
+    private string? _actedBeat;
     private long _clockMs;
     private bool _presenterWaiting;
     private bool _ended;
@@ -123,7 +131,7 @@ public partial class Autopilot : Node
 
     private async Task Play()
     {
-        if (!await PressDemo())
+        if (!await PressDemo() || !await WaitForOverlay())
         {
             return;
         }
@@ -143,9 +151,14 @@ public partial class Autopilot : Node
                 continue;
             }
 
-            if (glance.Finished || _log.Finished)
+            if (glance.Finished)
             {
                 return;
+            }
+
+            if (_actedBeat is not null && glance.BeatId != _actedBeat)
+            {
+                _actedBeat = null;
             }
 
             if (glance.Revealing)
@@ -189,22 +202,26 @@ public partial class Autopilot : Node
         return await WaitForChange(glance, $"wait for {glance.BeatId} to move on");
     }
 
-    /// <summary>Runs a beat's moves once, then waits for the game to move on.</summary>
+    /// <summary>Runs a beat's moves once per visit, then waits for the game to move on.</summary>
     private async Task<bool> ActOn(DemoGlance glance)
     {
-        var moves = MovesFor(glance.BeatId);
-        if (moves is null)
+        if (_actedBeat != glance.BeatId)
         {
-            _log.Stop($"act on {glance.BeatId}", "no presenter moves for this beat");
-            return false;
-        }
-
-        foreach (var move in moves)
-        {
-            if (!await move.Act())
+            var moves = MovesFor(glance.BeatId);
+            if (moves is null)
             {
-                _log.Stop(move.Step, "not on screen");
+                _log.Stop($"act on {glance.BeatId}", "no presenter moves for this beat");
                 return false;
+            }
+
+            _actedBeat = glance.BeatId;
+            foreach (var move in moves)
+            {
+                if (!await move.Act())
+                {
+                    _log.Stop(move.Step, "not on screen");
+                    return false;
+                }
             }
         }
 
@@ -274,6 +291,28 @@ public partial class Autopilot : Node
         return true;
     }
 
+    /// <summary>
+    /// Waits for the demo's overlay to exist, in frame time. A press of Demo that never produces one
+    /// (the shell failed to open, or the request was refused) must end the run with a reason inside
+    /// the step's own timeout, and not spin to the twenty-minute cap with nothing on screen.
+    /// </summary>
+    private async Task<bool> WaitForOverlay()
+    {
+        var startMs = _clockMs;
+        while (FindOverlay() is null)
+        {
+            if (_clockMs - startMs > WaitTimeoutMs)
+            {
+                _log.Stop("open the demo", "no demo overlay in 120 s");
+                return false;
+            }
+
+            await NextFrame();
+        }
+
+        return true;
+    }
+
     private void PressEnter()
     {
         foreach (var pressed in new[] { true, false })
@@ -310,27 +349,47 @@ public partial class Autopilot : Node
             return;
         }
 
-        _ended = true;
-
-        var report = RehearsalReport.Of(_log, RehearsalTargets.D1, RehearsalLimits.Spec);
-        var window = GetWindow().Size;
-        var markdown = report.ToMarkdown(
-            string.Create(CultureInfo.InvariantCulture, $"{window.X}x{window.Y}"), _pace);
-
         try
         {
-            var dir = _arguments.OutDir.StartsWith("user://", StringComparison.Ordinal)
-                ? ProjectSettings.GlobalizePath(_arguments.OutDir)
-                : _arguments.OutDir;
-            Directory.CreateDirectory(dir);
-            File.WriteAllText(Path.Combine(dir, "report.md"), markdown, new UTF8Encoding(false));
+            // The demo's last glance is taken in here and not left to _Process: a continuation runs
+            // before this frame's _Process, so a run that ends on seeing the demo finished would
+            // otherwise report INCOMPLETE and cut the last beat a frame short.
+            if (FindOverlay()?.Glance is { Finished: true } finished)
+            {
+                _log.Observe(_clockMs, finished, false);
+            }
+
+            _ended = true;
+
+            var report = RehearsalReport.Of(_log, RehearsalTargets.D1, RehearsalLimits.Spec);
+            var window = GetWindow().Size;
+            var markdown = report.ToMarkdown(
+                string.Create(CultureInfo.InvariantCulture, $"{window.X}x{window.Y}"), _pace);
+
+            try
+            {
+                var dir = _arguments.OutDir.StartsWith("user://", StringComparison.Ordinal)
+                    ? ProjectSettings.GlobalizePath(_arguments.OutDir)
+                    : _arguments.OutDir;
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "report.md"), markdown, new UTF8Encoding(false));
+            }
+            catch (Exception exception)
+            {
+                GD.PushError($"Rehearsal could not write its report to {_arguments.OutDir}: {exception.Message}");
+            }
+
+            GD.Print(markdown);
+            GetTree().Quit(report.ExitCode);
         }
         catch (Exception exception)
         {
-            GD.PushError($"Rehearsal could not write its report to {_arguments.OutDir}: {exception.Message}");
+            // Whatever went wrong building the report, the process must still end: this runs in a
+            // task nobody awaits, so an exception left to escape would leave the game running with
+            // no autopilot and no exit status.
+            _ended = true;
+            GD.PushError($"Rehearsal could not report: {exception}");
+            GetTree().Quit(2);
         }
-
-        GD.Print(markdown);
-        GetTree().Quit(report.ExitCode);
     }
 }
