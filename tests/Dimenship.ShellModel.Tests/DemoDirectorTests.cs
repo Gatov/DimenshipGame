@@ -206,15 +206,15 @@ public class DemoDirectorTests
     }
 
     [Test]
-    public void Next_BeforeAnythingWasObserved_IsNotConsulted()
+    public void Next_BeforeAnythingWasObserved_IsNotConsulted_AndTheBeatIsNotLeft()
     {
         var consulted = false;
         var director = new DemoDirector(new[] { Plate("a", _ => { consulted = true; return "c"; }), Plate("b"), Plate("c") });
 
-        director.Acknowledge();
+        Assert.Throws<InvalidOperationException>(() => director.Acknowledge());
 
         Assert.That(consulted, Is.False);
-        Assert.That(director.Current.Id, Is.EqualTo("b"));
+        Assert.That(director.Current.Id, Is.EqualTo("a"), "a jump decided blind is refused, not replaced by the following beat");
     }
 
     [Test]
@@ -559,5 +559,71 @@ public class DemoDirectorTests
         var thrown = Assert.Throws<ArgumentException>(() => new DemoDirector(new[] { Plate("a"), Plate("b"), Plate("a") }));
 
         Assert.That(thrown!.Message, Does.Contain("'a'"));
+    }
+
+    /// <summary>The demo's shape: a trip, a debrief that sends a recovery to the evidence and a failure to the fix.</summary>
+    private static Beat[] DebriefFixEvidence() => new[]
+    {
+        TheTrip(),
+        new Beat("debrief", BeatKind.Debrief, "", "debrief", new[] { "debrief" }, Array.Empty<Objective>(), null, null,
+            d => d.LastDebrief!.Outcome.Kind == OutcomeKind.Recovered ? "evidence" : "fix"),
+        Plate("fix", _ => "trip"),
+        Plate("evidence"),
+    };
+
+    private static DirectorMemory MemoryAfterOneTripFlownWith(MissionProgram program)
+    {
+        var vessel = new Vessel();
+        var director = new DemoDirector(DebriefFixEvidence(), Source);
+        director.Acknowledge();
+        Launch(vessel);
+        director.Observe(vessel.Engine.Snapshot, program, false);
+        FlyHome(vessel, director, program);
+        Assert.That(director.Current.Id, Is.EqualTo("debrief"));
+        return director.Remember();
+    }
+
+    [Test]
+    public void ARestoredDebrief_AfterARecovery_GoesToTheEvidence_OnceObserved()
+    {
+        var memory = MemoryAfterOneTripFlownWith(Recovering());
+        var restored = new DemoDirector(DebriefFixEvidence(), Source);
+        restored.Restore(memory);
+        Assert.That(restored.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered));
+
+        restored.Observe(Snapshot(), Recovering(), false);
+        restored.Acknowledge();
+
+        Assert.That(restored.Current.Id, Is.EqualTo("evidence"));
+    }
+
+    [Test]
+    public void ARestoredDebrief_AfterAScorching_GoesToTheFix_OnceObserved()
+    {
+        var memory = MemoryAfterOneTripFlownWith(ArchiveRetrieval.Preset);
+        var restored = new DemoDirector(DebriefFixEvidence(), Source);
+        restored.Restore(memory);
+        Assert.That(restored.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Scorched));
+
+        restored.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        restored.Acknowledge();
+
+        Assert.That(restored.Current.Id, Is.EqualTo("fix"));
+    }
+
+    [Test]
+    public void ARestoredBeatThatChoosesItsSuccessor_RefusesToMoveOnBeforeAnyObservation()
+    {
+        var memory = MemoryAfterOneTripFlownWith(Recovering());
+        var restored = new DemoDirector(DebriefFixEvidence(), Source);
+        restored.Restore(memory);
+        var visit = restored.Visit;
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => restored.Acknowledge());
+
+        Assert.That(thrown!.Message, Does.Contain("Observe"));
+        Assert.That(restored.Index, Is.EqualTo(memory.Index));
+        Assert.That(restored.Visit, Is.EqualTo(visit));
+        Assert.That(restored.Stage, Is.EqualTo(DirectorStage.Briefing));
     }
 }

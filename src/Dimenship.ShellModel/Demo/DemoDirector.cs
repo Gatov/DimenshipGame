@@ -201,11 +201,16 @@ public sealed class DemoDirector
 
     private void MoveOn()
     {
+        // Checked before anything is touched. A beat that chooses its successor reads the world,
+        // and with no observation there is none to read: taking the following beat instead would
+        // send a restored debrief down the wrong branch with no error to show for it.
+        if (_snapshot is null && Current.Next is not null)
+            throw new InvalidOperationException(
+                $"Beat '{Current.Id}' chooses its successor from the world, and this director has not observed one. Observe the restored world before leaving the beat.");
+
         HintShown = false;
 
-        // Evaluated against the last observation. Before any, there is nothing to read, so the
-        // following beat is taken rather than a jump decided blind.
-        var target = _snapshot is null ? null : Current.Next?.Invoke(State());
+        var target = Current.Next?.Invoke(State());
         if (target is not null)
         {
             var found = -1;
@@ -302,6 +307,11 @@ public sealed class DemoDirector
     /// The last debrief is rebuilt by running the resolver on the captured program, never read
     /// back, so it cannot disagree with the program. The observation the director last read is
     /// dropped, because it is a snapshot of a world the caller has just replaced.
+    /// </para>
+    /// <para>
+    /// <see cref="Observe"/> must come before the beat is left. A beat's <see cref="Beat.Next"/>
+    /// reads the world and <see cref="LastDebrief"/>, so moving on from a restored beat that has
+    /// one, with nothing observed, throws rather than quietly taking the following beat.
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentException">The memory does not fit this director's beats or debrief source.</exception>
