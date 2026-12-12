@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "beat": "archive",
+  "director": {
+    "visit": 7,
+    "index": 7,
+    "captured": [],
+    "debriefed": [],
+    "attempts": 0,
+    "failures": 0,
+    "lastDebrief": null
+  },
+  "program": {
+    "rules": [
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "landing"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "MoveTo",
+              "waypoint": "archive"
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "archive"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "MoveTo",
+              "waypoint": "record_shelf"
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "record_shelf"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "TakeSample",
+              "waypoint": null
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "HoldingSample",
+          "waypoint": null
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "ReturnToCraft",
+              "waypoint": null
+            }
+          }
+        ],
+        "priority": 0
+      }
+    ]
+  }
+}

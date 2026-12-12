@@ -15,7 +15,7 @@ vocabulary or behaviour, the GDD wins — that rule is stated in the specs and i
 ## Layout
 
 ```
-DimenshipGame.sln            All nine projects
+DimenshipGame.sln            All ten projects
 Directory.Build.props        Nullable enable, LangVersion latest — applies to every project
 src/Dimenship.Core/          The simulation kernel. No Godot, no float.
 src/Dimenship.Shell/         Engine-free shell types: panel ids, layout state, graph geometry.
@@ -26,6 +26,8 @@ tests/Dimenship.Shell.Tests/ NUnit tests for the shell types.
 tests/Dimenship.ShellModel.Tests/ NUnit tests for the shell models, against the shipped vessel.
 tools/Dimenship.Replay/      Headless replay harness: a script of demands in, a metrics report out.
 tests/Dimenship.Replay.Tests/ NUnit tests for the harness.
+tools/Dimenship.DemoCheckpoints/ Plays the demo through and writes its checkpoints into dimenship/demo/checkpoints/.
+tools/export-demo.sh         Exports the Windows build of the demo to build/windows/ (gitignored).
 docs/                        GDD, transcribed specs, design specs, plans, reviews.
 .claude/skills/              Repo-local skills: svg-icon-maker, and yolo (the /yolo autonomous driver).
 ```
@@ -89,6 +91,14 @@ the owner to replace; the directive bodies, hints, trace lines and outcome headl
 copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
+Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the director's visit, index,
+captured trips, judged trips and counts, which `DemoDirector.Remember` / `Restore` hand across),
+`DemoCheckpoint` and `DemoCheckpointFile` (a checkpoint's demo half: beat, memory and program, in a
+version-checked JSON file read the way a save is), `DemoPlaythrough` (plays the demo through on a
+real engine by the commands the shell issues, deriving each move from the snapshot), `DemoCheckpoints`
+(records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
+to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
+checkpoint a jump lands on, by beat and recovered state, never by visit alone).
 
 ### `dimenship/` — the Godot project
 
@@ -102,7 +112,10 @@ scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate,
-                             ObjectiveTracker, ObjectiveChecklist, DemoSession, DemoPorts
+                             ObjectiveTracker, ObjectiveChecklist, DemoSession, DemoPorts, and
+                             PresenterKit (the presenter's four keys)
+demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
+export_presets.cfg           The Windows Desktop export preset (Dimenship.sln beside it is what the C# export requires)
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
@@ -484,6 +497,43 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign, through `ShellActions.Execute`.
+- **The presenter kit** (publisher demo spec D4 and D9, Plan 4) is four keys in a demo shell and
+  nothing outside one: **F5** resets the current beat, **F6** goes to the previous beat, **F7** to
+  the next and **F8** fast-forwards. They are dispatched before `ShellActions.Suspended` is read,
+  because a briefing is up exactly when the presenter needs them, and ignored while settings is
+  open. F5 to F7 jump to a checkpoint (`{visit:00}-{beatId}.world.json` and `.demo.json` under
+  `res://demo/checkpoints/`, named by visit because the debrief is visited twice); F8 lands on
+  none. **A jump is resolved by beat, not by visit**: `CheckpointChoice` picks the checkpoint for
+  the beat on screen and whether the sample has been recovered, because the director's visit count
+  equals a stem's number only on the scripted path (scorched once, fixed once), and a second
+  failure or an early fix moves it off. F6 and F7 step from the checkpoint F5 would have chosen,
+  and a beat with no checkpoint in that state is a logged warning that changes nothing.
+  `PresenterKit` reads and checks both files before anything moves and hands the whole checked pair
+  to `ShellRoot`'s restart; a refusal is a logged error and changes nothing. A jump **rebuilds the
+  driver's engine, the director and the overlay**, never edits them, and **lands paused on the base
+  graph**. It also **replaces the Archive Retrieval draft in Programs with the checkpoint's
+  program, which discards the player's edits to it**: a jump back to before the fix opens the
+  preset, and a jump to the fix beat opens the fix.
+  Fast-forward runs the wait to its end and no further: it stops when a craft under way is
+  Delivered or Cancelled, when a plan leaves Active while no craft is away, or when the director
+  would tick an objective, does nothing when nothing is under way, is ignored while a briefing or
+  plate is up, and is capped at one hour of ticks. The checkpoints are **recorded by playing the
+  demo through** (`tools/Dimenship.DemoCheckpoints`), never hand-edited, and
+  `TheShippedCheckpoints_AreWhatRecordingGivesToday` fails the build when they go stale. After a
+  content or beat change, regenerate them:
+  `dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints`.
+  The meeting runs an export: `GODOT=<Godot 4.7.1 .NET console exe> tools/export-demo.sh` writes
+  `build/windows/Dimenship.exe` (export templates for `4.7.1.stable.mono` must be installed, and
+  the preset's `include_filter="*.json"` is what puts the content and the checkpoints, which are
+  JSON, into the package). `Dimenship.console.exe --headless -- --verify-checkpoints` prints one
+  line per checkpoint (`00-intro ok`) and exits 0 only if every one loads, so the owner can ask the
+  build on the laptop before the meeting. **Run the console exe, not `Dimenship.exe`**: the GUI exe
+  returns at once in PowerShell or cmd with no output and no exit code. The preset's
+  `debug/export_console_wrapper=2` (always) is what ships the console exe beside it in a release
+  export. The switch uses `PresenterKit.VerifyAll`, which shares a jump's read-and-check but is not
+  the whole of a jump: a jump also restores the director and builds an engine, which the switch
+  does not, so an `ok` line says the files read and agree with the content, not that F7 has been
+  tried.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
   unlike `ProgramsFocus` and `LoadoutsFocus` beside it: it is the first surface in `dimenship/` that
   calls into the kernel rather than only reading a snapshot. Its composer state and rules are
@@ -590,6 +640,11 @@ dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship
 # A refactor's behaviour check: every script under every policy, built at a base ref and in the
 # working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
 tools/replay-diff.sh master
+
+# The demo: re-record its checkpoints after a content or beat change, then export the Windows build
+# and ask it whether its checkpoints load (twelve `ok` lines, exit 0).
+dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints
+GODOT=<console exe> tools/export-demo.sh && build/windows/Dimenship.console.exe --headless -- --verify-checkpoints
 ```
 
 Notes:

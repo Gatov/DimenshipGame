@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Godot;
@@ -47,6 +48,14 @@ public sealed partial class ShellRoot : Control
     private SettingsOverlay? _settings;
     private DemoOverlay? _demo;
 
+    /// <summary>
+    /// The demo's director, kept beside the overlay and outliving it: the overlay frees itself after
+    /// the last beat, and Previous has to find the visit it finished on.
+    /// </summary>
+    private DemoDirector? _director;
+
+    private PresenterKit? _presenter;
+
     public override void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -79,13 +88,95 @@ public sealed partial class ShellRoot : Control
         // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
         if (DemoSession.TakeRequest())
         {
-            _demo = new DemoOverlay(_actions, PublisherDemo.CreateDirector(), _centre, BuildDemoPorts());
-
-            // The overlay frees itself after the last beat. Dropping the reference as it leaves the
-            // tree is what keeps _Process from delivering a snapshot to a freed node.
-            _demo.TreeExiting += () => _demo = null;
-            AddChild(_demo);
+            var ports = BuildDemoPorts();
+            _director = PublisherDemo.CreateDirector();
+            AddDemoOverlay(_director, ports);
+            _presenter = new PresenterKit(
+                _driver,
+                () => _director,
+                ports,
+                () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
+                RestartDemo);
         }
+    }
+
+    private void AddDemoOverlay(DemoDirector director, DemoPorts ports)
+    {
+        var overlay = new DemoOverlay(_actions, director, _centre, ports);
+
+        // The overlay frees itself after the last beat. Dropping the reference as it leaves the
+        // tree is what keeps _Process from delivering a snapshot to a freed node. Compared by
+        // reference, because a restart can replace the overlay before the old one has left.
+        overlay.TreeExiting += () =>
+        {
+            if (ReferenceEquals(_demo, overlay))
+            {
+                _demo = null;
+            }
+        };
+        _demo = overlay;
+        AddChild(overlay);
+    }
+
+    /// <summary>
+    /// Puts a checked checkpoint in play (the presenter kit's jump). The director is restored first,
+    /// so a memory it refuses leaves the world untouched. Then, in this order: the world is replaced
+    /// and its snapshot delivered to the zones, the program is landed, Base Graph is shown, the
+    /// parked session state is cleared, the old overlay is freed and a new one is built over the
+    /// restored director.
+    /// <para>
+    /// The parked state is cleared after the focus change, because <see cref="Zone.Show"/> unmounts
+    /// the view it replaces and Operations parks its composer as it goes: cleared before, a jump
+    /// made from Operations would carry the old world's draft into the new one. The new overlay
+    /// is handed the snapshot directly, because <c>_Process</c> delivers only on a change and the
+    /// snapshot this restart made is already the one it last saw.
+    /// </para>
+    /// </summary>
+    private void RestartDemo(WorldState state, MissionProgram program, DirectorMemory memory)
+    {
+        var director = PublisherDemo.CreateDirector();
+        try
+        {
+            director.Restore(memory);
+        }
+        catch (System.ArgumentException e)
+        {
+            GD.PushError($"Presenter kit: the checkpoint's director memory was refused, and nothing was changed: {e.Message}");
+            return;
+        }
+
+        _driver.Load(state);
+        var snapshot = _driver.Snapshot;
+        _lastSnapshot = snapshot;
+        _centre.Deliver(snapshot);
+        _inspector.Deliver(snapshot);
+        _console.Deliver(snapshot);
+
+        PresenterKit.PlaceProgram(_context, program);
+        _actions.FocusRequested(OverviewId);
+        ClearParkedSession();
+
+        if (_demo is { } old && IsInstanceValid(old))
+        {
+            RemoveChild(old);
+            old.QueueFree();
+        }
+
+        _director = director;
+        AddDemoOverlay(director, BuildDemoPorts());
+        _demo!.Deliver(snapshot);
+    }
+
+    /// <summary>
+    /// What the shell parked for views that no longer describe the world: the Operations composer,
+    /// the selection (and the inspector that showed it) and the targets a view was about to consume.
+    /// </summary>
+    private void ClearParkedSession()
+    {
+        _context.OperationsComposer = null;
+        _context.PendingOperationsTarget = null;
+        _context.PendingProgramKey = null;
+        _actions.SelectionChanged(null);
     }
 
     /// <summary>
@@ -199,6 +290,17 @@ public sealed partial class ShellRoot : Control
             Persist();
         },
         PauseToggled = _driver.TogglePause,
+
+        // Nothing outside a demo shell has a kit, so the keys do nothing there. Nor while the
+        // settings menu is up: a restart frees the overlay, and the overlay's release of the key
+        // lock would lift the menu's.
+        PresenterRequested = command =>
+        {
+            if (_settings is null)
+            {
+                _presenter?.Handle(command);
+            }
+        },
         StepRequested = _driver.Step,
         Execute = _driver.Execute,
         PlanApproved = draft =>

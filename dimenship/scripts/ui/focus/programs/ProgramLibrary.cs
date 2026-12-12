@@ -38,7 +38,7 @@ public static class ProgramLibrary
 
     public static List<ProgramDraft> Create() => new()
     {
-        ArchiveRetrievalProgram(),
+        ArchiveRetrievalProgram(ArchiveRetrieval.Preset),
         MetalsRecovery(),
         ReactorBufferGuard(),
         ExtractorIdleWatch(),
@@ -50,11 +50,17 @@ public static class ProgramLibrary
     /// rather than written out again here, so the draft the player edits and the program the
     /// resolver walks begin as one and the same program and cannot drift apart. Its four rules are
     /// the walk to the shelf, the sample and the way home, and none of them checks for the patrol.
+    /// <para>
+    /// It takes the program as a parameter, and is public, so the presenter kit can put a
+    /// checkpoint's program (the fixed one, at the beats after the fix) in this entry's place with
+    /// the same name, scope and key the library gives the preset. A second builder for that entry
+    /// would be a second place for the two to drift.
+    /// </para>
     /// </summary>
-    private static ProgramDraft ArchiveRetrievalProgram()
+    public static ProgramDraft ArchiveRetrievalProgram(MissionProgram program)
     {
         var draft = MissionDraftBridge.ToDraft(
-            ArchiveRetrieval.Preset,
+            program,
             name: "Archive Retrieval",
             description: "The evidence bot's plan for the Native Strata Archive.",
             scope: "Evidence Bot",

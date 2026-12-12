@@ -1,0 +1,99 @@
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State.Save;
+using Dimenship.ShellModel.Demo;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>
+/// The shipped checkpoints: recorded by playing the demo, restorable to the same finish, and
+/// failing the build when the content moves under them.
+/// </summary>
+public class DemoCheckpointsTests
+{
+    private const string Regenerate =
+        "dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints";
+
+    /// <summary>
+    /// One recording for every test that only reads it: a recording plays the whole demo. It holds
+    /// only strings, so sharing it lets no test change another's. The byte-identity test records
+    /// once more, fresh, to compare two independent runs.
+    /// </summary>
+    internal static IReadOnlyList<RecordedCheckpoint> Recorded() => Shared.Value;
+
+    private static readonly Lazy<IReadOnlyList<RecordedCheckpoint>> Shared =
+        new(() => DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario));
+
+    [Test]
+    public void Recording_GivesOneCheckpointPerBeatEntered_NamedByVisitAndBeat()
+    {
+        Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
+        {
+            "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-lawyer", "05-evidence_bot",
+            "06-program", "07-archive", "08-debrief", "09-fix", "10-debrief", "11-evidence",
+        }));
+    }
+
+    [Test]
+    public void Recording_Twice_IsByteIdentical()
+    {
+        var fresh = DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario);
+        Assert.That(fresh, Is.EqualTo(Recorded()));
+        Assert.That(fresh.All(c => !c.World.Contains('\r') && !c.Demo.Contains('\r')));
+    }
+
+    [Test]
+    public void EveryCheckpoint_Restores_AndPlaysOnToTheSameFinish()
+    {
+        foreach (var recorded in Recorded())
+        {
+            var load = WorldSave.Read(recorded.World, Vessel.Catalog, new[] { Vessel.Scenario });
+            Assert.That(load.Succeeded, Is.True, $"{recorded.Stem} world: {string.Join("; ", load.Errors)}");
+
+            var read = DemoCheckpointFile.Read(recorded.Demo);
+            Assert.That(read.Succeeded, Is.True, $"{recorded.Stem} demo: {string.Join("; ", read.Errors)}");
+            var checkpoint = read.Checkpoint!;
+            Assert.That(checkpoint.Check(PublisherDemo.Beats), Is.Empty, recorded.Stem);
+
+            var director = PublisherDemo.CreateDirector();
+            director.Restore(checkpoint.Director);
+            var engine = new SimulationEngine(Vessel.Catalog, load.State!);
+
+            var debriefs = new List<OutcomeKind>();
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director, checkpoint.Program,
+                DemoPlaythrough.AuthoredFix,
+                e =>
+                {
+                    if (e.BeatId == "debrief")
+                        debriefs.Add(e.Director.LastDebrief!.Outcome.Kind);
+                });
+
+            Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"{recorded.Stem} stuck on {director.Current.Id}");
+            Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered), recorded.Stem);
+            if (checkpoint.Director.Visit < 8)
+                Assert.That(debriefs[0], Is.EqualTo(OutcomeKind.Scorched), $"{recorded.Stem} first debrief");
+        }
+    }
+
+    [Test]
+    public void TheShippedCheckpoints_AreWhatRecordingGivesToday()
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "checkpoints");
+        var shipped = Directory.GetFiles(directory, "*.json").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        var recorded = Recorded();
+        var expected = recorded.SelectMany(c => new[] { DemoCheckpoints.WorldFile(c.Stem), DemoCheckpoints.DemoFile(c.Stem) })
+            .Order(StringComparer.Ordinal).ToList();
+
+        Assert.That(shipped, Is.EqualTo(expected), $"The shipped checkpoints name different stems. Regenerate them with: {Regenerate}");
+
+        foreach (var c in recorded)
+        {
+            Assert.That(Normalised(Path.Combine(directory, DemoCheckpoints.WorldFile(c.Stem))), Is.EqualTo(c.World),
+                $"{c.Stem} world is stale. Regenerate the checkpoints with: {Regenerate}");
+            Assert.That(Normalised(Path.Combine(directory, DemoCheckpoints.DemoFile(c.Stem))), Is.EqualTo(c.Demo),
+                $"{c.Stem} demo is stale. Regenerate the checkpoints with: {Regenerate}");
+        }
+    }
+
+    private static string Normalised(string path) => File.ReadAllText(path).Replace("\r\n", "\n");
+}
