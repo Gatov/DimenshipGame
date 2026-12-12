@@ -46,6 +46,14 @@ public sealed record Rollup(
 /// tested content describing a subsystem that does not exist — a stronger claim than a mock is
 /// entitled to make.
 /// </para>
+/// <para>
+/// One draft kind does reach beyond the mock: a recipe-bound one (the two bots a factory makes) is
+/// priced from <c>ShellContent.Catalog</c> through <see cref="RecipeOrder"/>, because the factory
+/// charges its schematic's inputs and nothing a frame or fitting would add. A second copy of those
+/// inputs authored here would drift from the schematic and show a bill the order never spends.
+/// That makes this class dependent on the process-wide catalog, so it is not a pure function of its
+/// argument for such a draft; a free template still is.
+/// </para>
 /// </summary>
 public static class LoadoutRollup
 {

@@ -122,7 +122,10 @@ public sealed partial class ProgramsFocus : PanelBase
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        // A briefing or the settings menu over this view holds the shell's accelerators off, and an
+        // edit key must obey it: Ctrl+Z under a debrief would silently undo the fix just made.
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key
+            || _context?.Actions.Suspended == true)
         {
             return;
         }

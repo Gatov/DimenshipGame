@@ -167,7 +167,8 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// <summary>
     /// Only the vessel's material stock is taken, for the two cost readouts. Nothing else here is
     /// live: a template commands nothing, so there is nothing about the vessel for it to be out of
-    /// date with.
+    /// date with. The two recipe-bound bots are the exception, but only for their ASSEMBLE, which
+    /// reads the same snapshot to say whether its order is under way.
     /// </summary>
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
@@ -311,8 +312,9 @@ public sealed partial class LoadoutsFocus : PanelBase
         row.AddChild(chip);
 
         // Said in words beside the control rather than left as a greyed button to guess at, the way
-        // the programming view states its disabled ACTIVATE. There is no build task to queue and no
-        // construction unit to queue it on. The ticket's sketch leaves these three out; they stay,
+        // the programming view states its disabled ACTIVATE. For a free template there is no build
+        // task to queue and no construction unit to queue it on; the recipe-bound bots swap this
+        // caption for the locked one, because ASSEMBLE does place an order for them. The ticket's sketch leaves these three out; they stay,
         // because the mock's honesty is the one thing about it that is not presentation.
         _caption = new Label
         {
