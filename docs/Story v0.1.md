@@ -126,11 +126,13 @@ placeholders in spirit even where they read as final.
 
 - **The protagonist**: Ilan Reyne, founder and lead engineer of Reyne Dimensional, one of the
   smaller firms in the race, and a near-certain winner of it. He narrates in the first person.
-- **Wren**, the vessel's local AI. It flies the Dimenship, runs its schematic and speaks to him.
-  It knew first because it watches the Arbiter's public docket, and the case against him was
-  filed complete, evidence and all, nineteen minutes before Varn's body was reported. Wren is
-  trustworthy, but one of the records used against him came from Wren's own telemetry, and
-  neither of them knows how. That doubt runs to Act 3.
+- **Lyra**, the vessel's local AI, and she has a personality: a voice the player hears more than
+  anyone else's, dry and warm, the one companion in the refuge stratum. She flies the Dimenship,
+  runs its schematic and talks him through it, which is also how the player is taught the game.
+  She knew first because she watches the Arbiter's public docket, and the case against him was
+  filed complete, evidence and all, nineteen minutes before Varn's body was reported. Lyra is
+  trustworthy, but one of the records used against him came from Lyra's own telemetry, and
+  neither of them knows how. That doubt runs to Act 3, and it is hers as much as his.
 - **Elias Varn**, the victim: an engineer at **Halcyon Shift**, the largest company in the race,
   and once Ilan's colleague and friend. Two days before he died he sent Ilan a message Ilan never
   answered: *"Someone is writing the race's verdicts. Call me."*
@@ -174,7 +176,7 @@ working registry at all.
 3. **Varn's last days.** Varn kept a copy of what he found where Hask could not reach it: on a
    Halcyon test vessel he shifted out and left in a deep stratum. Recovering it means robots in a
    hostile stratum Halcyon now patrols, because Hask knows the player is hunting. Its contents
-   tie Marlow to Hask, and they answer Wren's doubt: the telemetry clip was taken through the
+   tie Marlow to Hask, and they answer Lyra's doubt: the telemetry clip was taken through the
    backdoored navigation module, which the player must find and pull out of his own vessel.
    *Hazardous missions, refit, the vessel as evidence.*
 4. **Return.** The Final Reconstruction Packet (GDD §9): the witness chain, the originals, the
@@ -199,7 +201,9 @@ Section 3 answers every question this document once listed. Each answer is Claud
 these are the ones that would change the most if the owner answers differently:
 
 1. **The protagonist's name and history** (Ilan Reyne, founder of Reyne Dimensional).
-2. **Wren**: its name, its voice, and whether the doubt about its telemetry is worth keeping.
+2. **Lyra**: her voice and look (she is meant to carry a little fan service, so whether she has a
+   face on screen or only a voice is a real choice), and whether the doubt about her telemetry is
+   worth keeping.
 3. **The villains**: whether Hask and Marlow, a rival director and an insider, are the frame, or
    whether the Arbiter itself, or Ilan's own company, should be.
 4. **The Arbiter's place**: an honest machine fed false records (this draft), or something worse.
@@ -219,3 +223,5 @@ these are the ones that would change the most if the owner answers differently:
 - v0.1, later the same day: section 3 drafts the whole story (the world, the cast, what really
   happened, four acts and the ending), and the open questions it answers become section 4, the
   six decisions that would change it most.
+- v0.1, later still: the vessel's AI is Lyra, a female character with a voice of her own, at the
+  owner's request (she is meant to carry a little fan service); she was Wren.
