@@ -44,7 +44,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// A briefing or a plate is revealed rather than shown (publisher demo D3): a briefing's glass
 /// rises as a <see cref="GlassSlab"/>, its art traces and its rows flicker on, and a plate draws
-/// its drawings and sentences in turn. Both are pure functions of elapsed wall time, which this
+/// its drawings and sentences in turn. Both are pure functions of elapsed frame time (<see cref="FrameClock"/>), which this
 /// overlay accumulates in <c>_Process</c> and hands over each frame, so a pause of the vessel never
 /// stalls a story and a skip is the same call with the whole reveal's length. The first briefing of
 /// an overlay gets the full pace and every later one the quicker (<see cref="GlassPace"/>), because
@@ -60,13 +60,6 @@ public sealed partial class DemoOverlay : Control
 
     /// <summary>The mission panel's share of the centre view's width, in permille, below <see cref="TripMaxWidth"/>.</summary>
     private const int TripWidthPermille = 600;
-
-    /// <summary>
-    /// The most wall time one frame may move a reveal on, in milliseconds. The overlay is built in
-    /// the frame the shell loads, and that frame's delta can carry the load: unclamped, it would
-    /// spend the intro's first drawing before the first frame the presenter saw.
-    /// </summary>
-    private const long MaxRevealStepMs = 100;
 
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
@@ -348,7 +341,7 @@ public sealed partial class DemoOverlay : Control
 
         if (_revealing)
         {
-            _revealMs += Math.Min((long)Math.Round(delta * 1000), MaxRevealStepMs);
+            _revealMs += FrameClock.StepMs(delta);
             DriveReveal();
         }
 

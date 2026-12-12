@@ -30,7 +30,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// <b>The scene traces itself on as the trip opens</b> (publisher demo plan 6), as a
-/// <see cref="LaserArt"/> over <see cref="SceneTraceMs"/> of wall time, and the actors stand
+/// <see cref="LaserArt"/> over <see cref="SceneTraceMs"/> of frame time, and the actors stand
 /// hidden until it is whole. That is how the panel appears, not where anyone stands: the trace
 /// never touches the pose, the meter, the header or the phase word, which keep following ticks
 /// throughout. It runs on the frame's own delta and not on ticks, so a paused trip still shows
@@ -93,8 +93,12 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>The scene's artwork as loaded, which is how a missing file is told from one that will not draw.</summary>
     private DemoArtEntry? _sceneEntry;
 
-    /// <summary>Wall-clock milliseconds the scene has been tracing since <see cref="Bind"/>.</summary>
-    private double _traceMs;
+    /// <summary>
+    /// Frame milliseconds the scene has been tracing since <see cref="Bind"/>, summed from
+    /// <see cref="FrameClock.StepMs"/> so a load hitch cannot spend the trace unseen and a fixed-step
+    /// run traces for as many frames as a live one.
+    /// </summary>
+    private long _traceMs;
 
     /// <summary>Whether the scene is whole, which is when the actors may stand on it.</summary>
     private bool _sceneWhole;
@@ -262,9 +266,9 @@ public sealed partial class MissionAnimation : PanelContainer
             return;
         }
 
-        _traceMs += delta * 1000d;
+        _traceMs += FrameClock.StepMs(delta);
         _sceneWhole = _traceMs >= SceneTraceMs;
-        _scene.Trace(_sceneWhole ? 1000 : (int)(_traceMs * 1000d / SceneTraceMs));
+        _scene.Trace(_sceneWhole ? 1000 : (int)(_traceMs * 1000L / SceneTraceMs));
 
         if (_sceneWhole)
         {
