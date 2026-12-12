@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dimenship.Core.Simulation;
+using Dimenship.ShellModel.Demo;
 
 namespace Dimenship.Ui;
 
@@ -37,10 +38,33 @@ public static class ProgramLibrary
 
     public static List<ProgramDraft> Create() => new()
     {
+        ArchiveRetrievalProgram(),
         MetalsRecovery(),
         ReactorBufferGuard(),
         ExtractorIdleWatch(),
     };
+
+    /// <summary>
+    /// The evidence bot's plan for the Native Strata Archive, first in the library because it is the
+    /// program the demo hands the presenter. It is built from <see cref="ArchiveRetrieval.Preset"/>
+    /// rather than written out again here, so the draft the player edits and the program the
+    /// resolver walks begin as one and the same program and cannot drift apart. Its four rules are
+    /// the walk to the shelf, the sample and the way home, and none of them checks for the patrol.
+    /// </summary>
+    private static ProgramDraft ArchiveRetrievalProgram()
+    {
+        var draft = MissionDraftBridge.ToDraft(
+            ArchiveRetrieval.Preset,
+            name: "Archive Retrieval",
+            description: "The evidence bot's plan for the Native Strata Archive.",
+            scope: "Evidence Bot",
+            key: ArchiveRetrieval.Key);
+
+        draft.Tier = "Basic";
+        draft.Reliability = "Untested";
+        draft.Version = "v1.0";
+        return draft;
+    }
 
     /// <summary>An empty program, for <c>+ NEW PROGRAM</c>. One rule, so the canvas is never blank.</summary>
     public static ProgramDraft Empty(int ordinal) => new()

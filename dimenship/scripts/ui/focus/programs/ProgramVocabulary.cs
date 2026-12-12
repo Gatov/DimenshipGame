@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Simulation;
+using Dimenship.ShellModel.Demo;
 
 namespace Dimenship.Ui;
 
@@ -26,12 +27,20 @@ public sealed record SlotSpec(
 /// <summary>
 /// One entry in the block vocabulary: the keyword cap the block wears, the words the palette lists
 /// it under, and the slots it declares.
+/// <para>
+/// <see cref="Words"/> is the block's own sentence for a block that declares no slots (the Mission
+/// domain's <c>patrol in range</c>, <c>take a sample</c>). Without it such a block would be a bare
+/// keyword cap, and seven blocks all capped <c>MISSION</c> could not be told apart on the canvas.
+/// Null on every block that has slots, because its slots and their lead words already read as the
+/// sentence.
+/// </para>
 /// </summary>
 public sealed record BlockSpec(
     string Keyword,
     string Summary,
     string Domain,
-    IReadOnlyList<SlotSpec> Slots);
+    IReadOnlyList<SlotSpec> Slots,
+    string? Words = null);
 
 /// <summary>
 /// The closed condition and action vocabulary, and the targets each slot may name.
@@ -57,9 +66,10 @@ public static class ProgramVocabulary
     public const string DomainFacility = "Facility";
     public const string DomainVessel = "Vessel";
     public const string DomainSystem = "System";
+    public const string DomainMission = "Mission";
 
     public static readonly IReadOnlyList<string> Domains =
-        new[] { DomainAll, DomainStorage, DomainFacility, DomainVessel, DomainSystem };
+        new[] { DomainAll, DomainStorage, DomainFacility, DomainVessel, DomainMission, DomainSystem };
 
     public static readonly IReadOnlyList<VocabularyOption> Items =
         Catalog.Items.Select(item => new VocabularyOption(item.Id.Value, item.Label)).ToList();
@@ -111,6 +121,13 @@ public static class ProgramVocabulary
         new VocabularyOption("falling", "Falling"),
     };
 
+    /// <summary>
+    /// The waypoints of the Native Strata Archive, from the same list the demo's resolver walks, so a
+    /// program can never name a waypoint the resolver does not know.
+    /// </summary>
+    public static readonly IReadOnlyList<VocabularyOption> Waypoints =
+        ArchiveRetrieval.Waypoints.Select(one => new VocabularyOption(one.Id, one.Label)).ToList();
+
     public static readonly IReadOnlyList<VocabularyOption> Toggles = new[]
     {
         new VocabularyOption("on", "On"),
@@ -133,8 +150,15 @@ public static class ProgramVocabulary
         SlotKind.ExecutorStatus => Statuses,
         SlotKind.Trend => Trends,
         SlotKind.Toggle => Toggles,
+        SlotKind.Waypoint => Waypoints,
         _ => Array.Empty<VocabularyOption>(),
     };
+
+    /// <summary>
+    /// The keyword cap of every Mission block. All seven wear the same one because the domain is the
+    /// category, and the block's own words (or its slot's lead) say which it is.
+    /// </summary>
+    private const string Mission = "MISSION";
 
     public static BlockSpec Spec(ConditionKind kind) => kind switch
     {
@@ -192,6 +216,20 @@ public static class ProgramVocabulary
                 new SlotSpec(SlotKind.Number, Trail: "%", Max: 100, Default: 20),
             }),
 
+        ConditionKind.AtWaypoint => new BlockSpec(
+            Mission, "Mission : At Waypoint", DomainMission, new[]
+            {
+                new SlotSpec(SlotKind.Waypoint, Lead: "at"),
+            }),
+
+        ConditionKind.PatrolInRange => new BlockSpec(
+            Mission, "Mission : Patrol In Range", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "patrol in range"),
+
+        ConditionKind.HoldingSample => new BlockSpec(
+            Mission, "Mission : Holding Sample", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "holding a sample"),
+
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown condition kind."),
     };
 
@@ -235,6 +273,24 @@ public static class ProgramVocabulary
                 new SlotSpec(SlotKind.Item, Lead: "units of"),
                 new SlotSpec(SlotKind.Storage, Lead: "in"),
             }),
+
+        ActionKind.MoveTo => new BlockSpec(
+            Mission, "Mission : Move To", DomainMission, new[]
+            {
+                new SlotSpec(SlotKind.Waypoint, Lead: "move to"),
+            }),
+
+        ActionKind.WaitForPatrol => new BlockSpec(
+            Mission, "Mission : Wait Until Clear", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "wait until the patrol is out of range"),
+
+        ActionKind.TakeSample => new BlockSpec(
+            Mission, "Mission : Take Sample", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "take a sample"),
+
+        ActionKind.ReturnToCraft => new BlockSpec(
+            Mission, "Mission : Return To Craft", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "return to the craft"),
 
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown action kind."),
     };

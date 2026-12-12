@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.Ui;
 
@@ -44,6 +46,14 @@ public sealed record Rollup(
 /// tested content describing a subsystem that does not exist — a stronger claim than a mock is
 /// entitled to make.
 /// </para>
+/// <para>
+/// One draft kind does reach beyond the mock: a recipe-bound one (the two bots a factory makes) is
+/// priced from <c>ShellContent.Catalog</c> through <see cref="RecipeOrder"/>, because the factory
+/// charges its schematic's inputs and nothing a frame or fitting would add. A second copy of those
+/// inputs authored here would drift from the schematic and show a bill the order never spends.
+/// That makes this class dependent on the process-wide catalog, so it is not a pure function of its
+/// argument for such a draft; a free template still is.
+/// </para>
 /// </summary>
 public static class LoadoutRollup
 {
@@ -52,7 +62,7 @@ public static class LoadoutRollup
         var frame = LoadoutCatalog.Frame(draft.FrameId);
         var contributions = new List<Contribution> { new(frame.Label, null, frame.Baseline) };
         var totals = frame.Baseline;
-        var cost = new List<ItemCost>(frame.Cost);
+        var cost = new List<ItemCost>(draft.RecipeBound ? RecipeCost(draft) : frame.Cost);
         var empty = 0;
 
         for (var i = 0; i < frame.Sockets.Count; i++)
@@ -67,7 +77,11 @@ public static class LoadoutRollup
 
             contributions.Add(new Contribution(fitting.Label, i, fitting.Delta));
             totals += fitting.Delta;
-            cost.AddRange(fitting.Cost);
+
+            if (!draft.RecipeBound)
+            {
+                cost.AddRange(fitting.Cost);
+            }
         }
 
         var supply = contributions.Where(entry => entry.Stats.Power > 0).Sum(entry => entry.Stats.Power);
@@ -76,6 +90,18 @@ public static class LoadoutRollup
         return new Rollup(
             frame, totals, contributions, Sum(cost), Judge(totals, empty), empty, supply, draw);
     }
+
+    /// <summary>
+    /// A recipe-bound draft's bill: the inputs of the one schematic that makes its item, read from
+    /// the catalog the factory runs on. The frame and fitting costs are not added, because the
+    /// factory does not charge them; summing both would show a bill the order never spends. A
+    /// recipe that resolves to nothing (no schematic, or two) shows no cost, and the view hides
+    /// ASSEMBLE with it.
+    /// </summary>
+    private static IEnumerable<ItemCost> RecipeCost(LoadoutDraft draft) =>
+        RecipeOrder.For(ShellContent.Catalog, new ItemId(draft.Recipe!)) is { } order
+            ? order.Recipe.Inputs.Select(input => new ItemCost(input.Item.Value, input.Quantity))
+            : Enumerable.Empty<ItemCost>();
 
     /// <summary>
     /// Over-budget outranks incomplete. Both keep a template from being built, but an empty socket

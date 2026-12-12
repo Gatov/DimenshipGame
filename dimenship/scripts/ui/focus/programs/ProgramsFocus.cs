@@ -31,7 +31,12 @@ public sealed partial class ProgramsFocus : PanelBase
     /// </summary>
     private const int UndoLimit = 64;
 
-    private readonly List<ProgramDraft> _programs = ProgramLibrary.Create();
+    /// <summary>
+    /// The library the player edits, which is <see cref="ShellContext.Programs"/> and not this view's
+    /// own: the zone frees the view on every change, and a list built here lost every edit with it.
+    /// Empty until <see cref="OnMount"/> binds it.
+    /// </summary>
+    private List<ProgramDraft> _programs = new();
     private readonly List<ProgramDraft> _undo = new();
     private readonly List<ProgramDraft> _redo = new();
 
@@ -42,6 +47,7 @@ public sealed partial class ProgramsFocus : PanelBase
 
     /// <summary>The draft as it stood before the edit in progress. What an undo entry is made of.</summary>
     private ProgramDraft? _baseline;
+    private ShellContext? _context;
     private int _selected;
 
     public override PanelId Id => ShellRoot.DoctrineId;
@@ -84,8 +90,25 @@ public sealed partial class ProgramsFocus : PanelBase
 
         inner.AddChild(Editor());
         inner.AddChild(new BlockPalette());
+    }
 
-        Select(0);
+    /// <summary>
+    /// Binds the parked library, then selects what was asked for: the program a pending key names,
+    /// else the one the view last showed, else the first. Selection waits for here rather than
+    /// <see cref="_Ready"/> because the library is the context's, and the context arrives only now.
+    /// The pending key is cleared whether or not it matched, so a stale request cannot reselect on a
+    /// later mount.
+    /// </summary>
+    public override void OnMount(ShellContext context)
+    {
+        _context = context;
+        _programs = context.Programs ??= ProgramLibrary.Create();
+
+        var wanted = context.PendingProgramKey ?? context.SelectedProgramKey;
+        context.PendingProgramKey = null;
+
+        var index = wanted is null ? -1 : _programs.FindIndex(one => one.Key == wanted);
+        Select(index >= 0 ? index : 0);
     }
 
     /// <summary>
@@ -99,7 +122,10 @@ public sealed partial class ProgramsFocus : PanelBase
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        // A briefing or the settings menu over this view holds the shell's accelerators off, and an
+        // edit key must obey it: Ctrl+Z under a debrief would silently undo the fix just made.
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key
+            || _context?.Actions.Suspended == true)
         {
             return;
         }
@@ -234,6 +260,11 @@ public sealed partial class ProgramsFocus : PanelBase
         _undo.Clear();
         _redo.Clear();
         _baseline = Current?.Clone();
+
+        if (_context is not null)
+        {
+            _context.SelectedProgramKey = Current?.Key;
+        }
 
         _canvas.SetProgram(Current);
         RefreshHeader();

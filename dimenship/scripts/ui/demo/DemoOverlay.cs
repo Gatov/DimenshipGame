@@ -35,6 +35,7 @@ public sealed partial class DemoOverlay : Control
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
     private readonly Control _frame;
+    private readonly DemoPorts _ports;
 
     private ColorRect _scrim = null!;
     private BriefingPanel _panel = null!;
@@ -52,11 +53,17 @@ public sealed partial class DemoOverlay : Control
     /// covers the whole window and knows nothing else of the shell's layout, and the window's own
     /// corner belongs to the inspector, whose header the tracker used to cover.
     /// </param>
-    public DemoOverlay(ShellActions actions, IReadOnlyList<Beat> beats, Control frame)
+    /// <param name="director">
+    /// Built by the caller, because the demo's director carries the debrief's resolver
+    /// (<see cref="PublisherDemo.CreateDirector"/>) and the overlay is not the place that knows which.
+    /// </param>
+    /// <param name="ports">The shell's Programs mock, as far as the director watches or opens it.</param>
+    public DemoOverlay(ShellActions actions, DemoDirector director, Control frame, DemoPorts ports)
     {
         _actions = actions;
-        _director = new DemoDirector(beats);
+        _director = director;
         _frame = frame;
+        _ports = ports;
         Name = "DemoOverlay";
     }
 
@@ -118,9 +125,17 @@ public sealed partial class DemoOverlay : Control
         }
 
         _snapshot = snapshot;
-        _director.Observe(snapshot);
+        Observe(snapshot);
         Present();
     }
+
+    /// <summary>
+    /// The program is read afresh on every observation and never held: the director captures the
+    /// one a trip launched with, and a program converted once and kept would judge a fix the player
+    /// made after the craft left.
+    /// </summary>
+    private void Observe(WorldSnapshot snapshot) =>
+        _director.Observe(snapshot, _ports.Program(), _ports.ProgramOpen());
 
     /// <summary>
     /// Whether a panel or a plate is up, which is to say whether this overlay is what holds the
@@ -217,11 +232,20 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void OnAcknowledge()
     {
+        // A beat that sends the presenter to a program does so on the press that closes its
+        // briefing, and only a briefing that the director takes: after tracking began, the same
+        // beat's key would reopen the program on every stray press.
+        var opens = _director.Stage == DirectorStage.Briefing ? _director.Current.OpensProgram : null;
         _director.Acknowledge();
+
+        if (opens is not null)
+        {
+            _ports.OpenProgram(opens);
+        }
 
         if (_snapshot is not null)
         {
-            _director.Observe(_snapshot);
+            Observe(_snapshot);
         }
 
         Present();
@@ -264,6 +288,9 @@ public sealed partial class DemoOverlay : Control
 
         switch (view)
         {
+            case View.Briefing when beat.Kind == BeatKind.Debrief:
+                _panel.BindDebrief(beat, _director.LastDebrief);
+                break;
             case View.Briefing:
                 _panel.Bind(beat);
                 break;
@@ -296,7 +323,11 @@ public sealed partial class DemoOverlay : Control
         switch (_view)
         {
             case View.Briefing:
-                _panel.Refresh(_director.Ticks, _director.HintShown, beat.Hint is not null, _snapshot?.Tick);
+                // A debrief offers its hint only once the trip has failed twice: the first
+                // failure is the demo's point, and a recovery needs none.
+                var hasHint = beat.Hint is not null
+                              && (beat.Kind != BeatKind.Debrief || _director.DebriefHintAvailable);
+                _panel.Refresh(_director.Ticks, _director.HintShown, hasHint, _snapshot?.Tick);
                 break;
             case View.Tracker:
                 _tracker.Refresh(_director.Ticks);

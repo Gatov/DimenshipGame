@@ -1,22 +1,56 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// One thing the player is asked to do, and the reading of the world that says it is done. The
-/// predicate takes the snapshot and nothing else, so an objective ticks itself from what the
-/// kernel reports and never from a button the player presses to say so. A checklist the player
+/// What the director shows an objective or a jump: the snapshot, the mission program as it stands
+/// in the Programs view, whether that view is on screen, and the director's own record of which
+/// archive trips it has judged. The program and the open flag are shell state the kernel does not
+/// have, which is why an objective can no longer be a function of the snapshot alone: "program the
+/// bot" is a thing the player does in a view, and the world cannot see it until the craft is sent.
+/// </summary>
+/// <param name="Debriefed">The trips the director has already judged, so a fix is judged on the next trip and never on a stale one.</param>
+/// <param name="LastDebrief">The latest judgement, or null before the first.</param>
+public sealed record DemoState(
+    WorldSnapshot Snapshot,
+    MissionProgram Program,
+    bool ProgramOpen,
+    IReadOnlySet<MissionId> Debriefed,
+    DebriefRecord? LastDebrief);
+
+/// <summary>
+/// One thing the player is asked to do, and the reading that says it is done. The predicate takes
+/// a <see cref="DemoState"/>, so an objective ticks itself from what the kernel reports and what
+/// the shell shows, and never from a button the player presses to say so. A checklist the player
 /// ticks by hand is a checklist that can disagree with the vessel, and one that lies about
 /// progress is worse than none.
 /// </summary>
-public sealed record Objective(string Text, Func<WorldSnapshot, bool> Done);
+public sealed record Objective(string Text, Func<DemoState, bool> Done);
+
+/// <summary>
+/// What the debrief judges: the site whose trips it watches, and the stand-in that resolves a
+/// program into an outcome. The resolver is handed in rather than named here so the director
+/// stays the durable part (D5) and only the demo knows there is an archive.
+/// </summary>
+public sealed record DebriefSource(StratumId Site, Func<MissionProgram, MissionOutcome> Resolve);
+
+/// <summary>
+/// One judged trip. <paramref name="Attempt"/> counts debriefs from 1 and
+/// <paramref name="Failures"/> the ones so far (this one included) that were not recovered; the
+/// fix hint is offered from the second failure, so a presenter who gets it right first or second
+/// time is never nagged.
+/// </summary>
+public sealed record DebriefRecord(MissionId Mission, MissionOutcome Outcome, int Attempt, int Failures);
 
 /// <summary>
 /// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do. A
 /// <see cref="Directive"/> asks something of the vessel and is tracked until its objectives are
-/// done.
+/// done. A <see cref="Debrief"/> is read like a plate, but the director first judges the latest
+/// archive trip as it is entered. Members are appended, never inserted.
 /// </summary>
-public enum BeatKind { Plate, Directive }
+public enum BeatKind { Plate, Directive, Debrief }
 
 /// <summary>
 /// One step of a guided sequence: what the screen says and what it asks. Everything the player
@@ -24,6 +58,12 @@ public enum BeatKind { Plate, Directive }
 /// cannot change how the sequence runs. <see cref="Hint"/> is held back until asked for, and
 /// <see cref="ArtNote"/> is a note to whoever draws the plate, not text the player sees. Both are
 /// optional and say so by being null rather than empty.
+/// <para>
+/// <see cref="Next"/> names the beat to go to after this one (null, or a null result, means the
+/// following beat), which is what lets the demo loop through a fix without a second director.
+/// <see cref="OpensProgram"/> is a program key the overlay opens in the Programs view on
+/// acknowledge; the director does nothing with it.
+/// </para>
 /// </summary>
 public sealed record Beat(
     string Id,
@@ -33,4 +73,6 @@ public sealed record Beat(
     IReadOnlyList<string> Body,
     IReadOnlyList<Objective> Objectives,
     string? Hint,
-    string? ArtNote);
+    string? ArtNote,
+    Func<DemoState, string?>? Next = null,
+    string? OpensProgram = null);

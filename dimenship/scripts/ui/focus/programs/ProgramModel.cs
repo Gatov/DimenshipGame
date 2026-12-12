@@ -48,6 +48,12 @@ public enum ConditionKind
     ExecutorStatusIs,
     ExecutorQueueLength,
     EnergyReservePercent,
+
+    // The Mission domain, appended: an enum's members are never inserted, so a value anything has
+    // stored keeps meaning what it meant. These three read the bot's state at a mission site.
+    AtWaypoint,
+    PatrolInRange,
+    HoldingSample,
 }
 
 /// <summary>
@@ -61,6 +67,12 @@ public enum ActionKind
     SetPriority,
     Hold,
     Reserve,
+
+    // The Mission domain, appended. What a bot does at a site, one step per block.
+    MoveTo,
+    WaitForPatrol,
+    TakeSample,
+    ReturnToCraft,
 }
 
 public enum Comparison
@@ -85,6 +97,9 @@ public enum SlotKind
     Trend,
     Toggle,
     Number,
+
+    /// <summary>A waypoint at a mission site, offered from <c>ArchiveRetrieval.Waypoints</c>.</summary>
+    Waypoint,
 }
 
 /// <summary>
@@ -271,6 +286,14 @@ public sealed class RuleDraft
 /// </summary>
 public sealed class ProgramDraft
 {
+    /// <summary>
+    /// A stable handle for a program the rest of the shell must be able to find again, or null for
+    /// one the player made. Not the name, which the player can edit, and not the list index, which
+    /// shifts as programs are added: the demo director follows the Archive Retrieval program by this
+    /// key and nothing else.
+    /// </summary>
+    public string? Key { get; set; }
+
     public required string Name { get; set; }
 
     public required string Description { get; set; }
@@ -292,6 +315,7 @@ public sealed class ProgramDraft
     {
         var copy = new ProgramDraft
         {
+            Key = Key,
             Name = Name,
             Description = Description,
             Scope = Scope,

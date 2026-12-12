@@ -1,0 +1,298 @@
+namespace Dimenship.ShellModel.Demo;
+
+/// <summary>How a walk ended. Members are appended, never inserted.</summary>
+public enum OutcomeKind { Recovered, Scorched, Stalled }
+
+/// <summary>
+/// What a walk found: the kind, a headline, and the rule trace that explains it.
+/// </summary>
+/// <remarks>
+/// A record compares a list by reference, so the compiler's own equality would call two identical
+/// walks different and make "the resolver is a pure function" untestable. Equality is overridden
+/// to compare <see cref="Trace"/> by sequence.
+/// </remarks>
+public sealed record MissionOutcome(OutcomeKind Kind, string Headline, IReadOnlyList<string> Trace)
+{
+    public bool Equals(MissionOutcome? other) =>
+        other is not null
+        && Kind == other.Kind
+        && Headline == other.Headline
+        && Trace.SequenceEqual(other.Trace);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Kind);
+        hash.Add(Headline);
+        foreach (var line in Trace) hash.Add(line);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>
+/// The outcome resolver of the publisher demo's Archive Retrieval mission: it walks a bot's
+/// <see cref="MissionProgram"/> over an authored archive and says whether the sample was
+/// recovered, scorched, or never taken, with the rule trace that shows why.
+/// </summary>
+/// <remarks>
+/// This is the outcome resolver the demo spec (D5) throws away. It is a stand-in: the real program
+/// runtime replaces it, and nothing here is that runtime. It reads a <see cref="MissionProgram"/>
+/// and never a Programs mock draft, so the mock cannot quietly become the runtime. It is a pure
+/// function of the program: no clock and no random source, so a mission stays a function of what
+/// was sent.
+/// <para>
+/// The walk terminates by construction. A rule fires at most once per waypoint, counted per (rule,
+/// waypoint) pair across the whole walk, so a program of two rules sending the bot back and forth
+/// runs out of firings rather than looping. A program that wanders onto a waypoint the vocabulary
+/// lacks still ends, because the pairs are finite.
+/// </para>
+/// <para>
+/// The next rule to fire is the one with the highest <see cref="MissionRule.Priority"/> among
+/// those that hold and have not yet fired here, and the earlier in the list wins a tie; after each
+/// firing the scan starts again. The canvas puts a priority on every rule and cannot reorder
+/// rules, so priority is the only way a player can make a rule added at the bottom run first, and
+/// a number the canvas offers must not be a lever that does nothing. A rule is still named in the
+/// trace by its on-screen number, which is its list position plus one, whatever its priority.
+/// </para>
+/// </remarks>
+public static class ArchiveRetrieval
+{
+    /// <summary>The program's key in the Programs mock.</summary>
+    public const string Key = "archive_retrieval";
+
+    public const string Landing = "landing", Archive = "archive", Shelf = "record_shelf";
+
+    /// <summary>The waypoints a program can name, in the order the mock offers them.</summary>
+    public static IReadOnlyList<(string Id, string Label)> Waypoints { get; } = new[]
+    {
+        (Landing, "Landing Zone"),
+        (Archive, "Archive Hall"),
+        (Shelf, "Record Shelf"),
+    };
+
+    /// <summary>
+    /// The program the player starts from: it walks to the shelf, takes the sample and comes home,
+    /// and never checks for the patrol, which is the whole point of the demo.
+    /// </summary>
+    public static MissionProgram Preset { get; } = new(new[]
+    {
+        Rule(At(Landing), Move(Archive)),
+        Rule(At(Archive), Move(Shelf)),
+        Rule(At(Shelf), new MissionAction(MissionActionKind.TakeSample)),
+        Rule(new MissionCondition(MissionConditionKind.HoldingSample), new MissionAction(MissionActionKind.ReturnToCraft)),
+    });
+
+    private static MissionCondition At(string waypoint) => new(MissionConditionKind.AtWaypoint, waypoint);
+
+    private static MissionAction Move(string waypoint) => new(MissionActionKind.MoveTo, waypoint);
+
+    private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
+
+    /// <summary>
+    /// Walks <paramref name="program"/> and reports how it ended. Never throws, whatever the shape
+    /// of the program: a block with no meaning in the field does nothing.
+    /// </summary>
+    public static MissionOutcome Resolve(MissionProgram program) => new Walk(program).Run();
+
+    /// <summary>
+    /// Whether any rule's condition, any branch arm's condition at any depth, or any action anywhere
+    /// is a patrol condition or a wait for the patrol: the program mentions the patrol, whether or
+    /// not it ran in time.
+    /// </summary>
+    private static bool ChecksForThePatrol(MissionProgram program) =>
+        program.Rules.Any(rule => rule.When?.Kind == MissionConditionKind.PatrolInRange
+            || MentionsThePatrol(rule.Then));
+
+    private static bool MentionsThePatrol(IReadOnlyList<MissionStatement> statements) =>
+        statements.Any(statement => statement switch
+        {
+            MissionAction action => action.Kind == MissionActionKind.WaitForPatrol,
+            MissionBranch branch =>
+                branch.Arms.Any(arm => arm.When.Kind == MissionConditionKind.PatrolInRange
+                    || MentionsThePatrol(arm.Then))
+                || (branch.Otherwise is not null && MentionsThePatrol(branch.Otherwise)),
+            _ => false,
+        });
+
+    private static string LabelOf(string? waypoint)
+    {
+        if (waypoint is null) return "[?]";
+        foreach (var (id, label) in Waypoints)
+            if (id == waypoint) return label;
+        return $"[{waypoint}]";
+    }
+
+    private static string Describe(MissionCondition? condition) => condition is null
+        ? "always"
+        : condition.Kind switch
+        {
+            MissionConditionKind.AtWaypoint => $"at {LabelOf(condition.Waypoint)}",
+            MissionConditionKind.PatrolInRange => "patrol in range",
+            MissionConditionKind.HoldingSample => "holding a sample",
+            _ => "(not a field condition)",
+        };
+
+    private static string Describe(IReadOnlyList<MissionStatement> statements) =>
+        statements.Count == 0
+            ? "(does nothing in the field)"
+            : string.Join(", ", statements.Select(Describe));
+
+    private static string Describe(MissionStatement statement) => statement switch
+    {
+        MissionAction action => action.Kind switch
+        {
+            MissionActionKind.MoveTo => $"move to {LabelOf(action.Waypoint)}",
+            MissionActionKind.WaitForPatrol => "wait until the patrol is out of range",
+            MissionActionKind.TakeSample => "take a sample",
+            MissionActionKind.ReturnToCraft => "return to the craft",
+            _ => "(does nothing in the field)",
+        },
+        MissionBranch branch => DescribeBranch(branch),
+        _ => "(does nothing in the field)",
+    };
+
+    private static string DescribeBranch(MissionBranch branch)
+    {
+        var parts = branch.Arms.Select(arm => $"if {Describe(arm.When)} → {Describe(arm.Then)}").ToList();
+        if (branch.Otherwise is not null) parts.Add($"otherwise → {Describe(branch.Otherwise)}");
+        return $"({string.Join("; ", parts)})";
+    }
+
+    /// <summary>One walk: the bot's state, the firings already spent, and the trace so far.</summary>
+    private sealed class Walk
+    {
+        private readonly MissionProgram _program;
+        private readonly List<string> _trace = new();
+        private readonly HashSet<(int Rule, string At)> _fired = new();
+        private string _at = Landing;
+        private bool _waited;
+        private bool _sample;
+        private bool _reachedShelf;
+        private bool _returnedEmpty;
+        private OutcomeKind? _ended;
+        private int _endingRule;
+
+        public Walk(MissionProgram program) => _program = program;
+
+        public MissionOutcome Run()
+        {
+            while (_ended is null)
+            {
+                var index = NextRule();
+                if (index < 0)
+                {
+                    _ended = OutcomeKind.Stalled;
+                    break;
+                }
+
+                var rule = _program.Rules[index];
+                _fired.Add((index, _at));
+                _trace.Add($"Rule {index + 1} · {Describe(rule.When)} → {Describe(rule.Then)}");
+                _endingRule = index + 1;
+                Execute(rule.Then);
+            }
+
+            return Finish();
+        }
+
+        private int NextRule()
+        {
+            // Strictly greater only, so of equal priorities the first in list order is kept.
+            var best = -1;
+            for (var i = 0; i < _program.Rules.Count; i++)
+            {
+                if (_fired.Contains((i, _at)) || !Holds(_program.Rules[i].When)) continue;
+                if (best < 0 || _program.Rules[i].Priority > _program.Rules[best].Priority) best = i;
+            }
+            return best;
+        }
+
+        private bool Holds(MissionCondition? condition)
+        {
+            if (condition is null) return true;
+            return condition.Kind switch
+            {
+                MissionConditionKind.AtWaypoint => condition.Waypoint is not null && _at == condition.Waypoint,
+                MissionConditionKind.PatrolInRange => _at == Shelf && !_waited,
+                MissionConditionKind.HoldingSample => _sample,
+                _ => false,
+            };
+        }
+
+        private void Execute(IReadOnlyList<MissionStatement> statements)
+        {
+            foreach (var statement in statements)
+            {
+                if (_ended is not null) return;
+                switch (statement)
+                {
+                    case MissionAction action:
+                        Perform(action);
+                        break;
+                    case MissionBranch branch:
+                        var arm = branch.Arms.FirstOrDefault(a => Holds(a.When));
+                        if (arm is not null) Execute(arm.Then);
+                        else if (branch.Otherwise is not null) Execute(branch.Otherwise);
+                        break;
+                }
+            }
+        }
+
+        private void Perform(MissionAction action)
+        {
+            switch (action.Kind)
+            {
+                case MissionActionKind.MoveTo:
+                    if (action.Waypoint is not null)
+                    {
+                        _at = action.Waypoint;
+                        if (_at == Shelf) _reachedShelf = true;
+                    }
+                    break;
+                case MissionActionKind.WaitForPatrol:
+                    _waited = true;
+                    break;
+                case MissionActionKind.TakeSample:
+                    if (_sample || _at != Shelf) break;
+                    if (!_waited) _ended = OutcomeKind.Scorched;
+                    else _sample = true;
+                    break;
+                case MissionActionKind.ReturnToCraft:
+                    _returnedEmpty = !_sample;
+                    _ended = _sample ? OutcomeKind.Recovered : OutcomeKind.Stalled;
+                    break;
+            }
+        }
+
+        private MissionOutcome Finish()
+        {
+            var kind = _ended!.Value;
+            switch (kind)
+            {
+                case OutcomeKind.Scorched:
+                    // Which sentence is true depends on whether the program looks at the patrol at all:
+                    // saying "nothing checks" of a program that does would send a player who tried
+                    // the obvious fix away believing the game ignored it.
+                    _trace.Add(ChecksForThePatrol(_program)
+                        ? $"Rule {_endingRule} fired with the patrol in range, before any rule waited for it."
+                        : $"Rule {_endingRule} fired with the patrol in range. Nothing in the program checks for the patrol.");
+                    return new MissionOutcome(kind, "Alarm: the sample was scorched", _trace);
+                case OutcomeKind.Recovered:
+                    _trace.Add("Sample taken clean and carried home.");
+                    return new MissionOutcome(kind, "Sample recovered", _trace);
+                default:
+                    // Home without a sample is a rule's doing and names it; the rest are a walk
+                    // that ran out of rules, worded by how far the bot got.
+                    if (_returnedEmpty)
+                        _trace.Add($"Rule {_endingRule} sent the bot home without a sample.");
+                    else if (_sample)
+                        _trace.Add("The bot held the sample and no rule brought it home.");
+                    else if (_reachedShelf)
+                        _trace.Add("The bot reached the record shelf and no rule took a sample.");
+                    else
+                        _trace.Add("The bot never reached the record shelf.");
+                    return new MissionOutcome(kind, "No sample", _trace);
+            }
+        }
+    }
+}

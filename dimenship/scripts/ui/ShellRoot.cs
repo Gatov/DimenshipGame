@@ -79,7 +79,7 @@ public sealed partial class ShellRoot : Control
         // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
         if (DemoSession.TakeRequest())
         {
-            _demo = new DemoOverlay(_actions, PublisherDemo.Beats, _centre);
+            _demo = new DemoOverlay(_actions, PublisherDemo.CreateDirector(), _centre, BuildDemoPorts());
 
             // The overlay frees itself after the last beat. Dropping the reference as it leaves the
             // tree is what keeps _Process from delivering a snapshot to a freed node.
@@ -87,6 +87,23 @@ public sealed partial class ShellRoot : Control
             AddChild(_demo);
         }
     }
+
+    /// <summary>
+    /// The demo's three reads of and writes to the Programs mock, built once and closed over this
+    /// shell. "Open" is the active focus view being Programs, which this shell already tracks as
+    /// <c>_layout.ActiveFocus</c>, and the program being Archive Retrieval, which the view writes on
+    /// every selection: a program selected and then left behind another view is not on screen.
+    /// </summary>
+    private DemoPorts BuildDemoPorts() => new(
+        Program: () => _context.Programs?.FirstOrDefault(one => one.Key == ArchiveRetrieval.Key) is { } draft
+            ? MissionDraftBridge.ToMission(draft)
+            : ArchiveRetrieval.Preset,
+        ProgramOpen: () => _layout.ActiveFocus == DoctrineId && _context.SelectedProgramKey == ArchiveRetrieval.Key,
+        OpenProgram: key =>
+        {
+            _context.PendingProgramKey = key;
+            _actions.FocusRequested(DoctrineId);
+        });
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 

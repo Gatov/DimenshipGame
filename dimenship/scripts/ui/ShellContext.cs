@@ -107,4 +107,27 @@ public sealed class ShellContext
     /// left once.
     /// </summary>
     public OperationsComposerState? OperationsComposer { get; set; }
+
+    /// <summary>
+    /// The Programs mock's library, kept across a view change. <see cref="Zone.Show"/> frees the
+    /// panel on every view change, so a list the view built itself lost every edit the moment the
+    /// player looked at another view. Created on first use by <see cref="ProgramLibrary.Create"/>,
+    /// and never saved: the mock persists nothing, and a context belongs to one shell, so a new
+    /// campaign starts from the library as shipped. Undo stays per view and is not parked.
+    /// </summary>
+    public List<ProgramDraft>? Programs { get; set; }
+
+    /// <summary>
+    /// The key of the program <see cref="ProgramsFocus.OnMount"/> should select, consumed by it:
+    /// read once, then cleared, for the reason <see cref="PendingOperationsTarget"/> is. The view that
+    /// reads it does not exist yet when whatever asks for it runs.
+    /// </summary>
+    public string? PendingProgramKey { get; set; }
+
+    /// <summary>
+    /// The key of the program the Programs view last showed, written on every selection (null for a
+    /// program the player made, which has no key). It is what the demo director reads to know which
+    /// program is open, and what the view reopens when no other is asked for.
+    /// </summary>
+    public string? SelectedProgramKey { get; set; }
 }

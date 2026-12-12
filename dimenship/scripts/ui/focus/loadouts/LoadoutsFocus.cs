@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -21,6 +23,13 @@ namespace Dimenship.Ui;
 /// <see cref="WorldSnapshot.Resources"/>, so the <i>held</i> column is the vessel's actual stock
 /// and moves as it produces and spends. Everything else — frames, sockets, fittings, prices — is
 /// invented, and <see cref="LoadoutCatalog"/> says so.
+/// </para>
+/// <para>
+/// The two bot templates are the exception to "nothing builds them". They are <b>recipe-bound</b>
+/// (<see cref="LoadoutDraft.Recipe"/>): locked against every edit, costed from the factory's recipe
+/// rather than from their frame and fittings, and ASSEMBLE places that recipe's order through
+/// <see cref="ShellActions.Execute"/> as BUILD does. Locked in this view, at each entry point
+/// that would change a template, so a picker never opens over a bill the factory sets.
 /// </para>
 /// <para>
 /// The panel identifier stays <c>robotics</c> and so does the title: the identifier is written into
@@ -75,6 +84,20 @@ public sealed partial class LoadoutsFocus : PanelBase
     private readonly VesselStock _stock = new();
     private LoadoutStrip _strip = null!;
     private PanelContainer _drawer = null!;
+    private Label _caption = null!;
+    private Button _queue = null!;
+
+    /// <summary>
+    /// ASSEMBLE's two presses. Any other selection disarms it, so a press armed on one bot can
+    /// never confirm an order for another.
+    /// </summary>
+    private readonly ConfirmGate _assembleGate = new();
+
+    /// <summary>The planner's refusal of the last confirmed ASSEMBLE, shown until the selection changes.</summary>
+    private string? _assembleRefusal;
+
+    private ShellContext? _context;
+    private WorldSnapshot? _snapshot;
 
     /// <summary>The template as it stood before the edit in progress. What an undo entry is made of.</summary>
     private LoadoutDraft? _baseline;
@@ -87,12 +110,33 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private int _socket;
 
+    private const string ConceptCaption = "CONCEPT — NOTHING IS BUILT FROM THIS";
+
+    /// <summary>
+    /// Where a recipe-bound template's concept caption goes: the bot is built, by the factory and
+    /// from its recipe, so the concept line would be false beside ASSEMBLE.
+    /// </summary>
+    private const string LockedCaption = "FACTORY RECIPE · LOCKED";
+
     public override PanelId Id => ShellRoot.RoboticsId;
 
     public override string Title => "Robotics";
 
     private LoadoutDraft? Current =>
         _selected >= 0 && _selected < _templates.Count ? _templates[_selected] : null;
+
+    /// <summary>
+    /// True when the selected template is recipe-bound and so cannot change frame or fittings. One
+    /// answer for every entry point, so a new way to edit a template has one line to remember.
+    /// </summary>
+    private bool Locked => Current?.RecipeBound == true;
+
+    /// <summary>
+    /// Takes the context ASSEMBLE commands through. It arrives after <c>_Ready</c> (<c>Zone.Show</c>
+    /// adds the panel, then mounts it), which is why the button's handler reads it here and not at
+    /// construction.
+    /// </summary>
+    public override void OnMount(ShellContext context) => _context = context;
 
     public override void _Ready()
     {
@@ -123,13 +167,21 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// <summary>
     /// Only the vessel's material stock is taken, for the two cost readouts. Nothing else here is
     /// live: a template commands nothing, so there is nothing about the vessel for it to be out of
-    /// date with.
+    /// date with. The two recipe-bound bots are the exception, but only for their ASSEMBLE, which
+    /// reads the same snapshot to say whether its order is under way.
     /// </summary>
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
+        _snapshot = snapshot;
+
         if (_stock.Update(snapshot))
         {
             RefreshReadouts();
+        }
+        else
+        {
+            // Stock unchanged, but an order's plan can start or finish without moving a resource.
+            RefreshAssemble();
         }
     }
 
@@ -215,6 +267,7 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _strip = new LoadoutStrip(_stock)
         {
+            AssemblePressed = OnAssemblePressed,
             DetailsToggled = open =>
             {
                 _detailsOpen = open;
@@ -259,24 +312,25 @@ public sealed partial class LoadoutsFocus : PanelBase
         row.AddChild(chip);
 
         // Said in words beside the control rather than left as a greyed button to guess at, the way
-        // the programming view states its disabled ACTIVATE. There is no build task to queue and no
-        // construction unit to queue it on. The ticket's sketch leaves these three out; they stay,
+        // the programming view states its disabled ACTIVATE. For a free template there is no build
+        // task to queue and no construction unit to queue it on; the recipe-bound bots swap this
+        // caption for the locked one, because ASSEMBLE does place an order for them. The ticket's sketch leaves these three out; they stay,
         // because the mock's honesty is the one thing about it that is not presentation.
-        var reason = new Label
+        _caption = new Label
         {
-            Text = "CONCEPT — NOTHING IS BUILT FROM THIS",
+            Text = ConceptCaption,
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
             ThemeTypeVariation = ShellTheme.Caption,
         };
-        row.AddChild(reason);
+        row.AddChild(_caption);
 
-        var queue = new Button
+        _queue = new Button
         {
             Text = "QUEUE BUILD",
             Disabled = true,
             FocusMode = FocusModeEnum.None,
         };
-        row.AddChild(queue);
+        row.AddChild(_queue);
 
         return row;
     }
@@ -285,6 +339,8 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         ClosePopover();
 
+        _assembleGate.Disarm();
+        _assembleRefusal = null;
         _selected = index;
         _socket = 0;
         _undo.Clear();
@@ -310,7 +366,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         ClosePopover();
 
-        if (Current is not { } template || template.FrameId == frame.Id)
+        if (Locked || Current is not { } template || template.FrameId == frame.Id)
         {
             return;
         }
@@ -324,7 +380,8 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         ClosePopover();
 
-        if (Current is not { } template
+        if (Locked
+            || Current is not { } template
             || socket < 0
             || socket >= template.Fitted.Count
             || template.Fitted[socket] is null)
@@ -360,7 +417,9 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void RecordEdit()
     {
-        if (Current is null)
+        // A recipe-bound template is never edited, so there is nothing to record and nothing for
+        // an undo to restore: an entry here would be a step that changes nothing.
+        if (Current is null || Locked)
         {
             return;
         }
@@ -389,7 +448,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         ClosePopover();
 
-        if (from.Count == 0 || Current is null)
+        if (from.Count == 0 || Current is null || Locked)
         {
             return;
         }
@@ -424,6 +483,25 @@ public sealed partial class LoadoutsFocus : PanelBase
         _verdict.Text = VerdictText.Of(rollup.Verdict);
         _verdict.AddThemeColorOverride("font_color", VerdictText.Colour(rollup.Verdict));
 
+        var locked = template.RecipeBound;
+        var caption = locked ? LockedCaption : ConceptCaption;
+
+        if (_caption.Text != caption)
+        {
+            _caption.Text = caption;
+        }
+
+        // Disabled either way; hidden for a bot, where ASSEMBLE is the control that orders it.
+        if (_queue.Visible == locked)
+        {
+            _queue.Visible = !locked;
+        }
+
+        if (_changeFrame.Disabled != locked)
+        {
+            _changeFrame.Disabled = locked;
+        }
+
         RefreshReadouts();
     }
 
@@ -441,6 +519,70 @@ public sealed partial class LoadoutsFocus : PanelBase
         _strip.Refresh(rollup, preview);
         _rollup.Refresh(rollup);
         _cost.Refresh(rollup.Cost);
+
+        RefreshAssemble();
+    }
+
+    /// <summary>
+    /// ASSEMBLE for the selected template: hidden unless it is recipe-bound and its recipe
+    /// resolves, a reading while an order for the item is under way, otherwise the two-press
+    /// button. An order under way also disarms the gate, so a press armed before another order
+    /// started cannot confirm into a second one.
+    /// </summary>
+    private void RefreshAssemble()
+    {
+        if (_strip is null || !IsInstanceValid(_strip))
+        {
+            return;
+        }
+
+        var state = AssembleState.Hidden;
+
+        if (Current is { Recipe: { } recipe }
+            && RecipeOrder.For(ShellContent.Catalog, new ItemId(recipe)) is not null)
+        {
+            if (_snapshot is { } snapshot && RecipeOrder.UnderWay(snapshot, new ItemId(recipe)))
+            {
+                _assembleGate.Disarm();
+                state = AssembleState.Assembling;
+            }
+            else
+            {
+                state = _assembleGate.Armed ? AssembleState.Armed : AssembleState.Ready;
+            }
+        }
+
+        _strip.SetAssemble(state, _assembleRefusal);
+    }
+
+    /// <summary>
+    /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press places the recipe's order through
+    /// <see cref="ShellActions.Execute"/> and words a refusal with <see cref="Labels.Refusal"/>;
+    /// an accepted order needs no words, because the next snapshot shows the plan under way and
+    /// the button gives way to ASSEMBLING.
+    /// </summary>
+    private void OnAssemblePressed()
+    {
+        if (Current is not { Recipe: { } recipe })
+        {
+            return;
+        }
+
+        if (!_assembleGate.Press())
+        {
+            RefreshAssemble();
+            return;
+        }
+
+        if (_context is not null
+            && RecipeOrder.For(ShellContent.Catalog, new ItemId(recipe)) is { } order)
+        {
+            _assembleRefusal = _context.Actions.Execute.Invoke(order.Order) is CommandRefused refused
+                ? Labels.Refusal(refused)
+                : null;
+        }
+
+        RefreshAssemble();
     }
 
     /// <summary>
@@ -449,7 +591,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void OpenPicker(int socket)
     {
-        if (Current is not { } template)
+        if (Locked || Current is not { } template)
         {
             return;
         }
@@ -478,7 +620,7 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     private void OpenChooser()
     {
-        if (Current is not { } template)
+        if (Locked || Current is not { } template)
         {
             return;
         }
@@ -518,7 +660,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void Choose(int socket, string? fitting)
     {
-        if (Current is not { } template || socket >= template.Fitted.Count)
+        if (Locked || Current is not { } template || socket >= template.Fitted.Count)
         {
             return;
         }
@@ -539,7 +681,7 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     private void Preview(int socket, string? fitting)
     {
-        if (Current is not { } template || socket >= template.Fitted.Count)
+        if (Locked || Current is not { } template || socket >= template.Fitted.Count)
         {
             return;
         }

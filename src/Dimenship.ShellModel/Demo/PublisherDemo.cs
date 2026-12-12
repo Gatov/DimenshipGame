@@ -5,21 +5,28 @@ using Dimenship.Core.State;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The publisher demo's nine beats (publisher demo spec, section 1): the one demo-specific part
+/// The publisher demo's eleven beats (publisher demo spec, section 1): the one demo-specific part
 /// of the director (D5), which owns no story of its own. The shell runs it only from the DEMO
 /// entry (D10), never in a new campaign, so a player who starts a real game is not walked through
 /// a script.
 /// <para>
-/// Every objective reads the snapshot and nothing else, so each ticks from what the vessel did and
-/// not from a button the player presses to say so. The ids it names are carried here as strings, as
+/// Almost every objective reads the snapshot, so it ticks from what the vessel did and not from a
+/// button the player presses to say so. Two read the director's own observations instead, because
+/// the snapshot cannot say them: <c>ProgramOpen</c> (the Programs view was on screen) and
+/// <c>Debriefed</c> (a delivered trip was judged by the program it launched with). The ids it names are carried here as strings, as
 /// <c>PowerCard</c>'s sink is, because this project names no content tree: a rename in content
 /// fails the play-through test, which is where it should fail.
 /// </para>
 /// <para>
 /// The intro, the lawyer's words and the evidence fragment are the owner's to write, so each ships
-/// as a line starting <c>[PLACEHOLDER]</c> that cannot be mistaken for shipped copy. Plan 3 adds the
-/// program to <c>program</c> and the debrief to <c>archive</c>; until then <c>program</c> has no
-/// objective and opens onto the Programs view's plan by a note, not by being tracked.
+/// as a line starting <c>[PLACEHOLDER]</c> that cannot be mistaken for shipped copy.
+/// </para>
+/// <para>
+/// The path is a loop. <c>archive</c> sends the evidence bot out, <c>debrief</c> judges the trip by
+/// the program it launched with, and a trip that was not recovered goes on to <c>fix</c>, which
+/// sends the bot again and returns to <c>debrief</c>. Only a recovery reaches <c>evidence</c>, so a
+/// presenter whose first program is already right is never walked through a fix they did not need.
+/// The beat list has no way to fail a presenter out of the demo: the loop ends when the program does.
 /// </para>
 /// </summary>
 public static class PublisherDemo
@@ -43,22 +50,22 @@ public static class PublisherDemo
 
         Directive(1, "build_pad", "Build the first Launch Pad",
             "Nothing leaves this vessel without a pad to leave from. Build the first Launch Pad.",
-            new[] { new Objective("Launch Pad 1 is built", s => Built(s, Dock)) },
+            new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock)) },
             "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector."),
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
-            new[] { new Objective("An extraction bot is aboard", s => Aboard(s, ExtractionBot)) },
-            "Select Launch Pad 1 and press LOAD with the Shallow Rift chosen. The bot is built from Basic Metals."),
+            new[] { new Objective("An extraction bot is assembled", d => Aboard(d.Snapshot, ExtractionBot)) },
+            "Open Robotics, select Extraction Bot and press ASSEMBLE."),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
             "Put the bot on the pad, launch it to the Shallow Rift and bring the Matter Mix into the hold.",
             new[]
             {
-                new Objective("The bot is on Launch Pad 1", s => Stock(s, DockHold, ExtractionBot) >= 1_000),
-                new Objective("Launched to the Shallow Rift", s => s.Missions.Any(m => m.Site.Value == ShallowRift)),
-                new Objective("The craft is home", s => RiftDelivered(s)),
-                new Objective("The Matter Mix is in the hold", s => RiftDelivered(s) && Stock(s, DockHold, MatterMix) == 0),
+                new Objective("The bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, ExtractionBot) >= 1_000),
+                new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift)),
+                new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
+                new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
             },
             "Select Launch Pad 1, press LAUNCH, and when the craft is home press UNLOAD TO HOLD."),
 
@@ -69,23 +76,42 @@ public static class PublisherDemo
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
-            new[] { new Objective("An evidence bot is aboard", s => Aboard(s, EvidenceBot)) },
-            "Select Launch Pad 1, choose the Native Strata Archive and press LOAD."),
+            new[] { new Objective("An evidence bot is assembled", d => Aboard(d.Snapshot, EvidenceBot)) },
+            "Open Robotics, select Evidence Bot and press ASSEMBLE."),
 
         Directive(5, "program", "Program it",
-            "[PLAN 3] The Programs view opens on the evidence bot's plan.",
-            Array.Empty<Objective>(),
-            "Open the Programs view."),
+            new[]
+            {
+                "The evidence bot runs Archive Retrieval: walk to the archive, find the record shelf, take a sample, come home.",
+                "Read it through before the bot goes.",
+            },
+            new[] { new Objective("Archive Retrieval is open in Programs", d => d.ProgramOpen) },
+            "Programs, then Archive Retrieval in the list.",
+            opensProgram: ArchiveRetrieval.Key),
 
         Directive(6, "archive", "Recover the evidence",
             "Send the evidence bot to the Native Strata Archive and bring the craft home.",
             new[]
             {
-                new Objective("The evidence bot is on Launch Pad 1", s => Stock(s, DockHold, EvidenceBot) >= 1_000),
-                new Objective("Launched to the Native Strata Archive", s => s.Missions.Any(m => m.Site.Value == NativeArchive)),
-                new Objective("The craft is home", s => s.Missions.Any(m => m.Site.Value == NativeArchive && m.Phase == MissionPhase.Delivered)),
+                new Objective("The evidence bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, EvidenceBot) >= 1_000),
+                new Objective("Launched to the Native Strata Archive", d => Undebriefed(d).Any()),
+                new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             "Select Launch Pad 1, press LAUNCH, and wait for the craft to come home."),
+
+        new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
+            "In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before TAKE SAMPLE.", null,
+            Next: d => d.LastDebrief?.Outcome.Kind == OutcomeKind.Recovered ? "evidence" : "fix"),
+
+        Directive(7, "fix", "Fix the program",
+            "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
+            new[]
+            {
+                new Objective("Relaunched to the archive", d => Undebriefed(d).Any()),
+                new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
+            },
+            "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1 with the Native Strata Archive selected.",
+            next: _ => "debrief"),
 
         Plate("evidence", new[]
         {
@@ -96,8 +122,29 @@ public static class PublisherDemo
     private static Beat Plate(string id, string[] body, string artNote) =>
         new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, artNote);
 
-    private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint) =>
-        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, new[] { body }, objectives, hint, null);
+    private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint,
+        Func<DemoState, string?>? next = null) =>
+        Directive(number, id, title, new[] { body }, objectives, hint, next);
+
+    private static Beat Directive(int number, string id, string title, string[] body, IReadOnlyList<Objective> objectives, string hint,
+        Func<DemoState, string?>? next = null, string? opensProgram = null) =>
+        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, body, objectives, hint, null, next, opensProgram);
+
+    /// <summary>
+    /// A director for the demo: these beats, judging trips to the Native Strata Archive by the
+    /// stand-in resolver. The one place the two are put together, so the shell and the test that
+    /// plays the demo through cannot build a director that judges differently.
+    /// </summary>
+    public static DemoDirector CreateDirector() =>
+        new(Beats, new DebriefSource(new StratumId(NativeArchive), ArchiveRetrieval.Resolve));
+
+    /// <summary>
+    /// The archive trips the director has not yet judged. "Undebriefed" is what lets the fix beat
+    /// ask for a new launch: the first trip is still on the ledger and still delivered, and without
+    /// the filter it would tick every objective of the beat the instant it opened.
+    /// </summary>
+    private static IEnumerable<MissionState> Undebriefed(DemoState d) =>
+        d.Snapshot.Missions.Where(m => m.Site.Value == NativeArchive && !d.Debriefed.Contains(m.Id));
 
     private static bool Built(WorldSnapshot snapshot, string executor) =>
         snapshot.Executors.Any(e => e.Id.Value == executor && e.Built);
