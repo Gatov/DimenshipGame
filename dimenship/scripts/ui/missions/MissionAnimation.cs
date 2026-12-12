@@ -28,10 +28,19 @@ namespace Dimenship.Ui;
 /// so the header stays sharp.
 /// </para>
 /// <para>
+/// <b>The scene traces itself on as the trip opens</b> (publisher demo plan 6), as a
+/// <see cref="LaserArt"/> over <see cref="SceneTraceMs"/> of wall time, and the actors stand
+/// hidden until it is whole. That is how the panel appears, not where anyone stands: the trace
+/// never touches the pose, the meter, the header or the phase word, which keep following ticks
+/// throughout. It runs on the frame's own delta and not on ticks, so a paused trip still shows
+/// its scene drawn in, where a trace waiting on a tick would never finish.
+/// </para>
+/// <para>
 /// A scene that will not load (no sidecar, a bad one, missing artwork, artwork that will not
 /// rasterise, or a place the timeline visits that the sidecar does not place) replaces the stage
 /// with one line naming the first problem and a meter of the trip. The panel still shows: a broken file costs the art and not
-/// the trip (D11).
+/// the trip (D11). Whether the artwork rasterises is <see cref="LaserArt"/>'s to find, at its
+/// first layout, and is read here from <see cref="LaserArt.Problem"/> and never checked a second time.
 /// </para>
 /// </summary>
 public sealed partial class MissionAnimation : PanelContainer
@@ -48,18 +57,21 @@ public sealed partial class MissionAnimation : PanelContainer
 
     private const int MeterHeight = 6;
 
+    /// <summary>
+    /// How long the scene takes to trace on, in wall-clock milliseconds: quick enough that the trip
+    /// does not wait on its own opening, slow enough to be seen drawn.
+    /// </summary>
+    public const int SceneTraceMs = 600;
+
     /// <summary>Missing places already warned about, by site and place, so each is warned once per process.</summary>
     private static readonly HashSet<(StratumId Site, string Place)> WarnedPlaces = new();
-
-    /// <summary>Sites whose scene artwork would not rasterise, so each is warned once per process.</summary>
-    private static readonly HashSet<StratumId> UnrasterisedScenes = new();
 
     private readonly Label _title;
     private readonly Label _phase;
     private readonly Label _left;
 
     private readonly Control _stage;
-    private readonly TextureRect _scene;
+    private readonly LaserArt _scene;
     private readonly Actor _craft;
     private readonly Actor _bot;
     private readonly Actor _patrol;
@@ -76,7 +88,15 @@ public sealed partial class MissionAnimation : PanelContainer
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
     private SceneArt? _art;
-    private string? _svg;
+
+    /// <summary>The scene's artwork as loaded, which is how a missing file is told from one that will not draw.</summary>
+    private DemoArtEntry? _sceneEntry;
+
+    /// <summary>Wall-clock milliseconds the scene has been tracing since <see cref="Bind"/>.</summary>
+    private double _traceMs;
+
+    /// <summary>Whether the scene is whole, which is when the actors may stand on it.</summary>
+    private bool _sceneWhole;
 
     private StageFit _fit;
     private int _glyphSize;
@@ -133,8 +153,10 @@ public sealed partial class MissionAnimation : PanelContainer
         // pixels, so sharing it costs nothing, and the actors glow exactly as the drawing does.
         var glow = ProjectionGlow.Create();
 
-        _scene = Projected(glow);
-        _scene.Visible = true;
+        // Fills the stage and is sized by Layout to exactly the rect the actors' fit is worked out
+        // against, so a point of the sidecar is the same point of the drawing.
+        _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
+        _scene.ProblemFound += CheckScene;
         _stage.AddChild(_scene);
 
         _craft = new Actor("craft", Projected(glow));
@@ -189,6 +211,8 @@ public sealed partial class MissionAnimation : PanelContainer
         // actors are not left where its pose put them.
         _pose = null;
         _presented = null;
+        _traceMs = 0;
+        _sceneWhole = false;
         HideActors();
 
         _title.Text = $"MISSION · {Labels.Site(site.Id)}";
@@ -210,12 +234,59 @@ public sealed partial class MissionAnimation : PanelContainer
         }
 
         _art = entry.Art;
-        _svg = entry.Svg;
+        _sceneEntry = DemoArtLibrary.Load($"missions/scenes/{entry.Art!.Artwork}");
         _stage.Visible = true;
         _fallback.Visible = false;
         _problem.Text = "";
 
+        // Restarted here and not in Present: a trace that restarted per frame would never finish.
+        // Bound before the layout, because the layout is what gives it a size to find out whether
+        // its artwork rasterises at.
+        _scene.Bind(_sceneEntry);
+        _scene.Trace(0);
+
         Layout();
+        CheckScene();
+    }
+
+    /// <summary>
+    /// Traces the scene on by the frame's own time while the panel is shown, and lets the actors
+    /// stand on it once it is whole. Time while hidden is not counted, so a trip bound a moment
+    /// before its panel is shown still has its whole trace to watch.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (_art is null || _sceneWhole || !IsVisibleInTree())
+        {
+            return;
+        }
+
+        _traceMs += delta * 1000d;
+        _sceneWhole = _traceMs >= SceneTraceMs;
+        _scene.Trace(_sceneWhole ? 1000 : (int)(_traceMs * 1000d / SceneTraceMs));
+
+        if (_sceneWhole)
+        {
+            // A paused trip presents no new moment, so nothing else would stand the actors up.
+            Place();
+        }
+    }
+
+    /// <summary>
+    /// Falls back if the scene's art cannot be drawn: a file that is not there, or one that would
+    /// not rasterise, which <see cref="LaserArt"/> finds at its layout and so after
+    /// <see cref="Bind"/>, and says through <see cref="LaserArt.ProblemFound"/>. Worded as the
+    /// scene's other problems are, by site file and artwork name.
+    /// </summary>
+    private void CheckScene()
+    {
+        if (_art is null || _site is null || _sceneEntry is null || _scene.Problem is null)
+        {
+            return;
+        }
+
+        var what = _sceneEntry.Svg is null ? "is missing" : "would not rasterise";
+        FallBack($"{_site.Id}.json: artwork '{_art.Artwork}' {what}");
     }
 
     /// <summary>
@@ -228,7 +299,7 @@ public sealed partial class MissionAnimation : PanelContainer
     private void FallBack(string problem)
     {
         _art = null;
-        _svg = null;
+        _sceneEntry = null;
         HideActors();
 
         _stage.Visible = false;
@@ -263,7 +334,7 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>
     /// Draws <paramref name="mission"/> at <paramref name="tick"/> and <paramref name="permille"/>
     /// of the next (<see cref="TripClock.Of"/>, over the site <see cref="Bind"/> was given). Called
-    /// per frame while the panel is shown, and cheap enough for it: the textures are rasterised on
+    /// per frame while the panel is shown, and cheap enough for it: the glyph textures are rasterised on
     /// <see cref="Bind"/> and resize only, a moment already drawn is not drawn again, and a frame
     /// moves glyphs and rewrites a label only when its text changed.
     /// <para>
@@ -313,36 +384,24 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>The scene and the glyph textures at the stage's current size.</summary>
     private void Layout()
     {
-        if (_art is null || _svg is null || _site is null)
+        if (_art is null || _site is null)
         {
             return;
         }
 
         _fit = StageGeometry.Fit(_art.Canvas, ((int)_stage.Size.X, (int)_stage.Size.Y));
 
-        var scene = SvgRaster.Rasterise($"scene:{_site.Id}", _svg, _fit.ScalePermille);
+        // The scene fits its own canvas into its own rect with the same StageGeometry.Fit, so
+        // giving it the whole stage is what makes the fit the actors are placed through the one
+        // the drawing is. Artwork that will not rasterise is found by the layout this resize
+        // causes, which falls back and drops _art, so there is nothing left here to place.
+        _scene.Position = Vector2.Zero;
+        _scene.Size = _stage.Size;
 
-        // A stage of no size rasterises nothing and is not a fault; a stage with a size and no
-        // texture is artwork that will not rasterise, which left alone drew the glyphs walking on
-        // empty glass with no meter, the one failure the fallback did not cover.
-        if (scene is null && _fit.ScalePermille > 0)
+        if (_art is null)
         {
-            var problem = $"{_site.Id}.json: artwork '{_art.Artwork}' would not rasterise";
-
-            if (UnrasterisedScenes.Add(_site.Id))
-            {
-                GD.PushWarning($"Mission art: {problem}");
-            }
-
-            FallBack(problem);
             return;
         }
-
-        _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
-        _scene.Size = new Vector2(
-            StageGeometry.Scale(_art.Canvas.Width, _fit.ScalePermille),
-            StageGeometry.Scale(_art.Canvas.Height, _fit.ScalePermille));
-        _scene.Texture = scene;
 
         _glyphSize = StageGeometry.Scale(GlyphCanvas, _fit.ScalePermille);
 
@@ -365,6 +424,14 @@ public sealed partial class MissionAnimation : PanelContainer
     {
         if (_art is null || _pose is null)
         {
+            return;
+        }
+
+        // The actors wait for the scene to be drawn: a craft standing on a half-traced pad would
+        // show the panel ahead of its own picture.
+        if (!_sceneWhole)
+        {
+            HideActors();
             return;
         }
 
