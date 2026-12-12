@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "beat": "evidence",
+  "director": {
+    "visit": 11,
+    "index": 10,
+    "captured": [
+      {
+        "mission": 2,
+        "program": {
+          "rules": [
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "landing"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "archive"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "archive"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "record_shelf"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "record_shelf"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "TakeSample",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "HoldingSample",
+                "waypoint": null
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "ReturnToCraft",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            }
+          ]
+        }
+      },
+      {
+        "mission": 3,
+        "program": {
+          "rules": [
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "landing"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "archive"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "archive"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "record_shelf"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "record_shelf"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "WaitForPatrol",
+                    "waypoint": null
+                  }
+                },
+                {
+                  "action": {
+                    "kind": "TakeSample",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "HoldingSample",
+                "waypoint": null
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "ReturnToCraft",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            }
+          ]
+        }
+      }
+    ],
+    "debriefed": [
+      2,
+      3
+    ],
+    "attempts": 2,
+    "failures": 1,
+    "lastDebrief": 3
+  },
+  "program": {
+    "rules": [
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "landing"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "MoveTo",
+              "waypoint": "archive"
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "archive"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "MoveTo",
+              "waypoint": "record_shelf"
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "record_shelf"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "WaitForPatrol",
+              "waypoint": null
+            }
+          },
+          {
+            "action": {
+              "kind": "TakeSample",
+              "waypoint": null
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "HoldingSample",
+          "waypoint": null
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "ReturnToCraft",
+              "waypoint": null
+            }
+          }
+        ],
+        "priority": 0
+      }
+    ]
+  }
+}
