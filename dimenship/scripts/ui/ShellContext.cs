@@ -74,6 +74,15 @@ public sealed class ShellContext
     public required Func<int> TickPhasePermille { get; init; }
 
     /// <summary>
+    /// How many real milliseconds one tick lasts at the driver's speed: <c>1000 / Speed</c>, and 0
+    /// while paused. The featured feed paces a sortie by it (<see cref="PacedSortie"/>), because a
+    /// miner drawn by the kernel's permille alone crawls through a trip of minutes. It is 0 in a
+    /// demo shell too, which keeps its tick-locked timeline, and 0 is what tells the pacing to hand
+    /// back the kernel's own moment. Required, as every delegate here is.
+    /// </summary>
+    public required Func<int> MsPerTick { get; init; }
+
+    /// <summary>
     /// The program a trip is drawn by, for the Missions panel's feed and cards, which bind a trip's
     /// timeline (<see cref="DemoTimelines.For"/>) whenever it is featured or carded anew. In a demo
     /// shell it is the program the trip launched with (<see cref="DemoDirector.TripProgram"/>), the

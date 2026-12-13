@@ -86,7 +86,19 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private bool _snap;
 
-    private TripMoment? _shown;
+    /// <summary>The kernel's moment the readings were last written for, and the moment the scene last drew (paced, outside a demo).</summary>
+    private TripMoment? _shown, _shownScene;
+
+    /// <summary>The bound trip's timeline, which <see cref="PacedSortie"/> reads for a sortie's steps.</summary>
+    private MissionTimeline? _timeline;
+
+    /// <summary>
+    /// Real milliseconds spent in the sortie under way, summed from <see cref="FrameClock.StepMs"/>
+    /// while the clock runs, and the sortie they belong to; both start over when the sortie or the trip
+    /// changes (<see cref="PacedSortie"/>).
+    /// </summary>
+    private long _msInSortie;
+    private int _sortie = -1;
 
     public MissionFeedView(Func<MissionId, MissionProgram> program)
     {
@@ -183,8 +195,13 @@ public sealed partial class MissionFeedView : Control
     /// Draws the trip at <paramref name="tick"/> and <paramref name="subTickPermille"/> of the next
     /// and moves the camera by one frame of <paramref name="delta"/>. Called every frame while the
     /// feed is featured: the scene skips a moment it has drawn, and a camera at rest sets nothing.
+    /// <para>
+    /// A mined site's sortie is drawn in real seconds, <paramref name="msPerTick"/> a tick
+    /// (<see cref="PacedSortie"/>), while the readings stay the kernel's; a <paramref name="msPerTick"/>
+    /// of 0, which is a pause and a demo shell, draws the kernel's moment as it is.
+    /// </para>
     /// </summary>
-    public void Frame(double delta, long tick, int subTickPermille)
+    public void Frame(double delta, long tick, int subTickPermille, int msPerTick)
     {
         if (_mission is null || _site is null)
         {
@@ -198,25 +215,56 @@ public sealed partial class MissionFeedView : Control
             // counting down to a homecoming that will not happen.
             Ended(_mission, _site);
         }
-        else if (moment != _shown)
+        else
         {
-            _shown = moment;
+            var step = FrameClock.StepMs(delta);
+            var drawn = Paced(moment, _mission, step, msPerTick);
 
-            if (_hasScene)
+            if (_hasScene && drawn != _shownScene)
             {
-                _scene.Present(_mission, moment);
+                _shownScene = drawn;
+                _scene.Present(_mission, drawn);
             }
 
-            Readings(_mission, _site, moment);
+            // The readings follow the kernel's moment and not the drawn one: the sortie is the same
+            // in both, and the rest of what they say is the kernel's.
+            if (moment != _shown)
+            {
+                _shown = moment;
+                Readings(_mission, _site, moment);
+            }
         }
 
         Camera(FrameClock.StepMs(delta));
+    }
+
+    /// <summary>
+    /// The moment the scene draws for <paramref name="moment"/>: the kernel's, paced in real seconds
+    /// within a mined sortie. The sortie's clock starts over when the sortie changes, and runs only
+    /// while a tick takes time, so a pause stands the drone where the kernel has it.
+    /// </summary>
+    private TripMoment Paced(TripMoment moment, MissionState mission, long stepMs, int msPerTick)
+    {
+        var sortie = mission.Work.SortieAt(moment.PhasePermille);
+        if (sortie != _sortie)
+        {
+            (_sortie, _msInSortie) = (sortie, 0);
+        }
+        else if (msPerTick > 0)
+        {
+            _msInSortie += stepMs;
+        }
+
+        return _timeline is null ? moment : PacedSortie.Moment(moment, mission.Work, _timeline, _msInSortie, msPerTick);
     }
 
     private void Bind(MissionState mission)
     {
         _site = ShellContent.Catalog.Stratum(mission.Site);
         _shown = null;
+        _shownScene = null;
+        _msInSortie = 0;
+        _sortie = -1;
         _camera = null;
         _snap = true;
 
@@ -232,6 +280,7 @@ public sealed partial class MissionFeedView : Control
         Set(_ticker, "");
 
         var timeline = _site is null ? null : DemoTimelines.For(_site.Id, _program(mission.Id), mission.Work);
+        _timeline = timeline;
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
         // and the fallback it asks for must be the last word, not one this would then undo.

@@ -145,7 +145,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     {
         if (_last is not null && _feed.Visible)
         {
-            _feed.Frame(delta, _last.Tick, _context.TickPhasePermille());
+            _feed.Frame(delta, _last.Tick, _context.TickPhasePermille(), _context.MsPerTick());
         }
     }
 

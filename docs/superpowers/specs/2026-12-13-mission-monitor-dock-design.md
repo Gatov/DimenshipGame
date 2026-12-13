@@ -1,6 +1,6 @@
 # The Mission Monitor: a docked feed of every craft away
 
-Status: Draft. Nothing in it is built.
+Status: Built.
 
 ## Goal
 
@@ -317,3 +317,52 @@ The first three steps are this design's build. Step 4 belongs to the simulation'
 - The demo raises the console to about 40% of the window during its trips, instead of keeping a
   centre panel.
 - The demo keeps its tick-locked timeline. Real-time loops and beats are for every other trip.
+
+## Decided in building
+
+These were settled while the plan was built, each where the design left a choice open or the build
+showed the design was wrong.
+
+- **The Mission Monitor's two clock-fed values are required on `ShellContext`.** `TickPhasePermille`
+  and `MsPerTick` are `required` init members, like `TickPhase`, because every context delegate is
+  required: a panel that finds one unbound is a compile error, not a trip that quietly stops
+  gliding. The cost is that a new context has to bind both.
+- **The screenshot checks were play-harness runs, beside the rehearsal.** A rehearsal gives no
+  pictures and a refactor can misplace actors silently, so the scene tasks were checked by playing
+  and looking: a campaign route for the campaign launch (build the pad, assemble the bot, load,
+  launch) and the demo's route for the demo's.
+- **A pad card click selects the pad and opens its inspector.** Decision 6 says the click selects the
+  pad "so the inspector shows the pad", so the card calls `InspectRequested` as the base graph does,
+  and does not only change the selection. Without it the pad was featured while the inspector kept
+  showing whatever it had.
+- **The scenes are 1600 by 300, drawn wide and thin, at the owner's direction.** Part-way through the
+  build the owner asked for the animation to be redrawn to suit the bottom panel. The canvas became
+  16:3, the feed's measured shape at the console's default height, with quiet 40-unit bands above and
+  below for the overlays, and actors scaled down by named constants where needed. Decision 8 and the
+  plan's scene task were rewritten to that shape.
+- **A briefing of art wider than 2:1 lays it across the glass.** The rift and archive briefings would
+  otherwise have shown a 16:3 strip lost in the left half of a 16:9 pane. The art takes the glass's
+  full width under the title, orders stand beneath it, and the glass is still 16:9. The beats keep
+  their scene art, so the presenter shows where the craft is going.
+- **A trip is drawn by the program it launched with.** The feed and the cards bind a trip through
+  `ShellContext.TripProgram`: in a demo shell the program the director captured at launch (the one
+  the debrief judges), in a campaign the program on screen. Reading the live draft let a mid-flight
+  edit animate a walk the debrief contradicted.
+- **A rehearsal stop that did not recur is accepted as not reproduced.** One run stopped on a card
+  not on screen before any mission panel was up. The check it hit reads visibility only, and no graph
+  click happens while the console is raised, so the raised console cannot cause it. Two clean
+  rehearsals at two sizes followed.
+- **The archive stays tick-locked everywhere.** Its walk is anchored to the patrol, and pacing it in
+  real seconds would break the alarm's timing, so only a mined site's sorties are paced
+  (`PacedSortie`). The Rift's pacing is three passes in the sortie's own slot: three seconds out, a
+  four-second loop of cut and collect, and three seconds back and unloading at the slot's end. A slot
+  too short in real time to hold the out and the back (a sortie under six seconds, which is every
+  sortie at ×30) is drawn by the kernel's moment as before.
+- **The spec's beats are those spans, and none is queued.** The return and unload are the sortie's
+  beat. The departure and landing stay the kernel's Preparing, Outbound and Inbound moments, which
+  already move the craft and do not crawl, since only the craft moves. The alarm is the archive's. A
+  beat that is never queued cannot play stale, which is the property the spec wanted from dropping
+  passed beats.
+- **A pause draws the kernel's moment.** `MsPerTick` is 0 while paused, and in a demo shell, so
+  pausing draws the kernel's exact position and the demo is untouched. The sortie's milliseconds start
+  over when the sortie or the trip changes and run only while a tick takes time.
