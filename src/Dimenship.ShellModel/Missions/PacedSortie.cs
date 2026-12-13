@@ -28,8 +28,16 @@ namespace Dimenship.ShellModel.Missions;
 /// <para>
 /// <b>The archive stays tick-locked everywhere.</b> Its walk is anchored to the patrol, and pacing it
 /// would break the alarm's timing. A timed site has no sorties, so it is returned unchanged. Integers
-/// only, as everything here, and a pure function: the caller owns the milliseconds, resets them when
-/// the sortie changes and adds a frame's <c>FrameClock.StepMs</c> only while the clock runs.
+/// only, as everything here.
+/// </para>
+/// <para>
+/// <b>It is a pure function of the kernel's clock.</b> The real time spent in the sortie is the time
+/// the kernel has spent in its slot (<see cref="TripClock.PhaseMilliTicks"/>) at the speed the clock
+/// runs, so a sortie watched throughout plays out, loops and comes back, and a feed shown mid-sortie,
+/// a clock resumed after a pause and a speed change all draw the drone where the kernel has it. A
+/// caller that summed frame time of its own had to guess when that sum stopped being true (a feed
+/// hidden, a pause with single steps in it, a speed change) and re-seed it from the kernel, which is
+/// this, kept only because the permille it read was too coarse to move a drone smoothly.
 /// </para>
 /// </summary>
 public static class PacedSortie
@@ -44,13 +52,14 @@ public static class PacedSortie
     public const int WorkLoopMs = 4000;
 
     /// <summary>
-    /// The moment to draw for <paramref name="kernel"/>, with <paramref name="msInSortie"/> real
-    /// milliseconds spent in the sortie under way and a tick lasting <paramref name="msPerTick"/> (0
-    /// while paused, which draws the kernel's exact moment). The result keeps the kernel's phase and
-    /// trip share and moves only the permille within the work, and never into another sortie, so the
-    /// header's count and the drawn slot stay one number.
+    /// The moment to draw for <paramref name="kernel"/>, <paramref name="phaseMilliTicks"/> into its
+    /// phase (<see cref="TripClock.PhaseMilliTicks"/>, the reading the kernel's permille was rounded
+    /// from) with a tick lasting <paramref name="msPerTick"/> (0 while paused, which draws the
+    /// kernel's exact moment). The result keeps the kernel's phase and trip share and moves only the
+    /// permille within the work, and never into another sortie, so the header's count and the drawn
+    /// slot stay one number.
     /// </summary>
-    public static TripMoment Moment(TripMoment kernel, SiteWork work, MissionTimeline timeline, long msInSortie, int msPerTick)
+    public static TripMoment Moment(TripMoment kernel, SiteWork work, MissionTimeline timeline, long phaseMilliTicks, int msPerTick)
     {
         if (kernel.Phase != MissionPhase.Working || work.Sorties == 0 || msPerTick <= 0)
         {
@@ -61,13 +70,14 @@ public static class PacedSortie
         var slotStart = work.SlotStart(sortie);
         var slotEnd = work.SlotStart(sortie + 1);
 
-        var slotMs = (slotEnd - slotStart) * work.WorkTicks * msPerTick / 1000;
+        var slotMs = MsIntoSortie(work, slotStart, slotEnd * work.WorkTicks, msPerTick);
         if (slotMs < OutboundMs + ReturnMs)
         {
             return kernel;
         }
 
-        var remainingMs = Math.Max(0, (slotEnd - kernel.PhasePermille) * work.WorkTicks * msPerTick / 1000);
+        var msInSortie = MsIntoSortie(work, slotStart, phaseMilliTicks, msPerTick);
+        var remainingMs = Math.Max(0, slotMs - msInSortie);
 
         TimelineEvent? outbound = null, cut = null, collect = null, back = null, unload = null;
         var flights = 0;
@@ -96,10 +106,8 @@ public static class PacedSortie
         int start, end;
         long share;
 
-        // The return is tested first: the kernel's clock is the truth about how long is left, and a
-        // caller whose milliseconds are behind it (a feed first shown late in the slot, a speed
-        // change, a hitch) must still bring the drone home as the slot ends and never fly it out
-        // from the dock for seconds that belong to the way back.
+        // The return is tested first: whatever pass of the loop has been reached, the last ReturnMs of
+        // the slot are the way home, so a loop is cut short and the drone is home as the slot ends.
         if (remainingMs < ReturnMs)
         {
             (start, end) = (back.Start, unload.End);
@@ -121,4 +129,13 @@ public static class PacedSortie
         var drawn = Math.Clamp(start + ((end - start) * share / 1000), start, Math.Max(start, end - 1));
         return kernel with { PhasePermille = (int)drawn };
     }
+
+    /// <summary>
+    /// Real milliseconds from the start of the sortie whose slot begins at <paramref name="slotStart"/>
+    /// (a permille of the work) to <paramref name="phaseMilliTicks"/> into the work, at
+    /// <paramref name="msPerTick"/>: the one conversion from the kernel's clock to the drone's, for the
+    /// slot's length, the time spent in it and the time left alike.
+    /// </summary>
+    private static long MsIntoSortie(SiteWork work, int slotStart, long phaseMilliTicks, int msPerTick) =>
+        (phaseMilliTicks - (slotStart * work.WorkTicks)) * msPerTick / 1000;
 }

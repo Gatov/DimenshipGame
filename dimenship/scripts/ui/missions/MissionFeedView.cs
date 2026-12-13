@@ -92,23 +92,6 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The bound trip's timeline, which <see cref="PacedSortie"/> reads for a sortie's steps.</summary>
     private MissionTimeline? _timeline;
 
-    /// <summary>
-    /// Real milliseconds spent in the sortie under way, summed from <see cref="FrameClock.StepMs"/>
-    /// while the clock runs, and the sortie they belong to (<see cref="PacedSortie"/>). They start at 0
-    /// only for a sortie change seen while the clock ran continuously at one speed. Whenever that
-    /// continuity was lost they are re-seeded from the real time the kernel has already spent in the
-    /// slot, so the drone is neither flown out from the dock for a rock the kernel left nor left behind
-    /// it. Lost means: a new trip, the feed shown again after being hidden (no frame last frame), the
-    /// clock running again after a paused frame (a pause, with <c>.</c> steps in it, moves the kernel
-    /// and not these), or a different <c>msPerTick</c> from the last frame's (a speed change).
-    /// </summary>
-    private long _msInSortie;
-    private int _sortie = -1;
-
-    /// <summary>The last paced frame's <c>msPerTick</c> and engine frame number, for telling a continuous clock from a broken one. -1 is "no frame yet".</summary>
-    private int _lastMsPerTick = -1;
-    private ulong _lastFrame;
-
     public MissionFeedView(Func<MissionId, MissionProgram> program)
     {
         _program = program;
@@ -241,8 +224,10 @@ public sealed partial class MissionFeedView : Control
         }
         else
         {
-            var step = FrameClock.StepMs(delta);
-            var drawn = Paced(moment, _mission, step, msPerTick);
+            var drawn = _timeline is null
+                ? moment
+                : PacedSortie.Moment(moment, _mission.Work, _timeline,
+                    TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille) ?? 0, msPerTick);
 
             if (_hasScene && drawn != _shownScene)
             {
@@ -262,58 +247,11 @@ public sealed partial class MissionFeedView : Control
         Camera(FrameClock.StepMs(delta));
     }
 
-    /// <summary>
-    /// The moment the scene draws for <paramref name="moment"/>: the kernel's, paced in real seconds
-    /// within a mined sortie. The sortie's clock starts over when the sortie changes, and runs only
-    /// while a tick takes time, so a pause stands the drone where the kernel has it. The clock is
-    /// seeded from where the kernel is in the slot, never from 0, whenever its continuity was lost
-    /// (see <see cref="_msInSortie"/>), and starts at 0 only for a sortie change seen while it ran
-    /// continuously at one speed. Only a Working moment counts, because another phase's permille names
-    /// no sortie.
-    /// </summary>
-    private TripMoment Paced(TripMoment moment, MissionState mission, long stepMs, int msPerTick)
-    {
-        var frame = Engine.GetProcessFrames();
-        var continuous = msPerTick > 0 && msPerTick == _lastMsPerTick && frame == _lastFrame + 1;
-        (_lastMsPerTick, _lastFrame) = (msPerTick, frame);
-
-        if (moment.Phase != MissionPhase.Working)
-        {
-            return moment;
-        }
-
-        var work = mission.Work;
-        var sortie = work.SortieAt(moment.PhasePermille);
-        var changed = sortie != _sortie;
-        var seed = !continuous || _sortie < 0;
-        if (changed)
-        {
-            (_sortie, _msInSortie) = (sortie, 0);
-        }
-
-        if (msPerTick > 0)
-        {
-            if (seed)
-            {
-                _msInSortie = (moment.PhasePermille - work.SlotStart(sortie)) * work.WorkTicks * msPerTick / 1000;
-            }
-            else if (!changed)
-            {
-                _msInSortie += stepMs;
-            }
-        }
-
-        return _timeline is null ? moment : PacedSortie.Moment(moment, work, _timeline, _msInSortie, msPerTick);
-    }
-
     private void Bind(MissionState mission)
     {
         _site = ShellContent.Catalog.Stratum(mission.Site);
         _shown = null;
         _shownScene = null;
-        _msInSortie = 0;
-        _sortie = -1;
-        _lastMsPerTick = -1;
         _camera = null;
         _snap = true;
 

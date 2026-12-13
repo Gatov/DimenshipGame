@@ -159,7 +159,7 @@ switch's parse). A report is Markdown in the invariant culture, and carries the 
 Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
 how far through its phase and through the whole trip, both permille, from the kernel's stored phase
-end and the site's authored lengths, and never from a clock of its own. `PacedSortie.Moment` is the one exception outside the demo, and it moves the drawn sortie, not the kernel's: a mined site's sortie drawn in real seconds (3 s out, a 4 s loop, 3 s back), whatever the trip's length, from the milliseconds the feed sums (the Godot section's account of the featured feed has the rules). `TripOnScreen.Pick` is the
+end and the site's authored lengths, and never from a clock of its own. `PacedSortie.Moment` is the one exception outside the demo, and it moves the drawn sortie, not the kernel's: a mined site's sortie drawn in real seconds (3 s out, a 4 s loop, 3 s back), whatever the trip's length, from the kernel's own clock and nothing the feed keeps (the Godot section's account of the featured feed has the rules). `TripOnScreen.Pick` is the
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
@@ -726,8 +726,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   spec Decision 7): the readings stay the kernel's, but the drone is drawn three seconds flying out, then
   a four-second loop of cut and collect, then, in the last three real seconds of the kernel's slot,
   flying back and unloading. `ShellContext.MsPerTick` (`1000 / Speed`, 0 while paused) is what
-  `MissionFeedView` hands it, with the sortie's own milliseconds summed from `FrameClock.StepMs` while a
-  tick takes time and reset when the sortie or trip changes. **A demo shell, a paused clock, the archive
+  `MissionFeedView` hands it, with `TripClock.PhaseMilliTicks`, the milli-tick reading the phase
+  permille is rounded from: the real time in a sortie is the kernel's time in its slot at that speed,
+  a pure function, so a feed shown mid-sortie, a resume after a pause and a speed change all draw the
+  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, a paused clock, the archive
   (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
   out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
   tick-locked and timed for ×5. There is no beat queue: the departure and landing are the kernel's own

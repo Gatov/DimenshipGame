@@ -364,13 +364,15 @@ showed the design was wrong.
   beat that is never queued cannot play stale, which is the property the spec wanted from dropping
   passed beats.
 - **A pause draws the kernel's moment.** `MsPerTick` is 0 while paused, and in a demo shell, so
-  pausing draws the kernel's exact position and the demo is untouched. The sortie's milliseconds start
-  over only for a sortie change seen while the clock ran continuously at one speed, and run only while
-  a tick takes time. Whenever that continuity is lost they are re-seeded from the real time the kernel
-  has spent in the slot: a new trip, the feed shown again after being hidden, the clock running again
-  after a paused frame (a pause with single steps in it moves the kernel and not the sortie's clock),
-  or a different speed from the last frame's. The return pass is tested ahead of the flight out, so a
-  drone is never flown out from the dock for a rock the kernel left, and is always home as the slot ends.
+  pausing draws the kernel's exact position and the demo is untouched. The time spent in a sortie is
+  the real time the kernel has spent in its slot at the clock's speed, read from the trip clock's
+  milli-ticks (`TripClock.PhaseMilliTicks`), so the drone's place is a pure function of the kernel: a
+  sortie watched throughout plays out, loops and comes back, and a feed shown again after being
+  hidden, a clock resumed after a pause (with single steps in it or not) and a speed change all draw
+  it where the kernel has it, never flown out from the dock for a rock the kernel left. An earlier
+  build summed frame time per sortie and re-seeded it from the kernel whenever it guessed continuity
+  was lost; the sum existed only because the phase permille was too coarse to move the drone
+  smoothly. The return pass is tested first, so the drone is always home as the slot ends.
 - **Leaving a seen landing for EVENTS gives the main space back.** Decision 6's route back to the
   unchosen events feed ran only when the featured pad had nothing left to show, and a featured
   landing is kept for as long as it is featured, so a player who watched a trip land and then

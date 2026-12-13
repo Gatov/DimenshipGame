@@ -53,11 +53,24 @@ public static class TripClock
         }
 
         var length = LengthOf(mission.Phase, site, mission.Work);
-        var end = mission.PhaseEndsAtTick ?? tick;
-        var phase = Permille(tick - (end - length), subTickPermille, length);
+        var phase = (int)(Elapsed(mission, tick, subTickPermille, length) / length);
         var trip = Permille(tick - mission.DepartedAtTick, subTickPermille, TripLength(site, mission.Work));
         return new TripMoment(mission.Phase, phase, trip);
     }
+
+    /// <summary>
+    /// How far <paramref name="mission"/> is into its current timed phase at <paramref name="tick"/>
+    /// and <paramref name="subTickPermille"/> of the next, in milli-ticks, clamped to the phase; null
+    /// outside the four timed phases. It is the reading <see cref="TripMoment.PhasePermille"/> is
+    /// rounded from, a thousand steps a tick where the permille has a thousand a phase: at one tick a
+    /// second the Rift's work moves its permille once every 160 ms, which a drone paced in real
+    /// seconds (<see cref="PacedSortie"/>) would draw as a stutter. Kept off the moment, so a moment
+    /// still changes only when something a view shows of it does.
+    /// </summary>
+    public static long? PhaseMilliTicks(MissionState mission, StratumDefinition site, long tick, int subTickPermille) =>
+        mission.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound
+            ? Elapsed(mission, tick, subTickPermille, LengthOf(mission.Phase, site, mission.Work))
+            : null;
 
     /// <summary>
     /// Ticks from the launch to the landing: preparation, out, work and home. The work is the
@@ -74,6 +87,13 @@ public static class TripClock
         MissionPhase.Working => work.WorkTicks,
         _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, "Not a timed phase."),
     };
+
+    /// <summary>
+    /// Milli-ticks since the current phase began, whose start is the stored end less the phase's
+    /// <paramref name="length"/>, clamped to the phase for the reason <see cref="Permille"/> is.
+    /// </summary>
+    private static long Elapsed(MissionState mission, long tick, int subTickPermille, long length) =>
+        Math.Clamp(((tick - ((mission.PhaseEndsAtTick ?? tick) - length)) * 1000) + subTickPermille, 0, length * 1000);
 
     /// <summary>
     /// Whole ticks and the sub-tick share, scaled to a thousand and clamped. Clamping is what keeps
