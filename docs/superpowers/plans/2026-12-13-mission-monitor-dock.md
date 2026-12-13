@@ -23,6 +23,7 @@ The animation lives in the demo alone. It sits over the base graph and is timed 
 
 - Panel id `mission_monitor`, title `Missions`, `ZoneKind.Panel`. It is the console zone's new default. `event_log` stays registered and unrenamed.
 - Cards are squares whose side is the monitor's content height, **at most 180 px** and **at least 96 px**, in one row at the right edge with `ShellPalette.SpaceMd` between them. Below 96 px a card drops its still and keeps only its text.
+- The featured scene **fills its feed and follows the action; it is never letterboxed**. The console defaults to **about 250 px** tall at 1536x864.
 - The featured scene keeps **at least 80% of its area** unobscured. Its overlays are a header line across the top, at most one thin bar at the bottom left, and a one-line event ticker at the bottom right. Each sits on a scrim strip.
 - Card attention colours are `TextPrimary` (news not seen), `StateWarn` (waiting) and `StateFault` (trouble). Every colour comes from `ShellPalette`, and every type role from `ShellTheme` (CLAUDE.md).
 - Feeds are ordered by pad declaration order, with the events feed always last. A pad is a scenario facility whose archetype carries `CraftHold`.
@@ -40,36 +41,40 @@ The animation lives in the demo alone. It sits over the base graph and is timed 
 
 1. **A save loaded with old finished missions.** Missions already finished at the model's first observation count as seen, so a loaded game does not open with stale cards. The test is in Task 2.
 2. **A pad's mission finishes while the player is watching it.** The feed must not vanish under the viewer. It stays featured until the player features something else. The test is in Task 2.
-3. **The console collapsed or dragged very short.** The cards shrink to 96 px, then lose their stills, and the featured scene letterboxes without cropping and without negative sizes. A manual check at a 120 px console is in Task 4.
+3. **The console collapsed or dragged very short.** The cards shrink to 96 px, then lose their stills. The featured scene is a thin full-width slice that still holds the drone, with no negative sizes. Task 1's slice tests cover the frame, and a manual check at a 120 px console is in Task 4.
 4. **A pad selected on the base graph that has no feed.** Nothing changes, and in particular the featured feed is not cleared. The test is in Task 2.
 5. **Speed ×30 or a fast-forward across several sorties at once.** The paced drawing jumps to the newest sortie and never plays a stale one, and a slot shorter than its fly-out plus return falls back to the kernel's tick-locked moment. The test is in Task 7.
 
 ---
 
-### Task 1: `PointOfInterest`, a card's square crop of a scene
+### Task 1: `PointOfInterest`, the window of a scene a viewer shows
 
 **Files:**
 - Create: `src/Dimenship.Shell/PointOfInterest.cs`
 - Test: `tests/Dimenship.Shell.Tests/PointOfInterestTests.cs`
 
 **Interfaces:**
-- Produces: `public static (int X, int Y, int Side) PointOfInterest.Frame((int Width, int Height) canvas, (int X, int Y) focus, int side)` returns the square to crop, in canvas units.
+- Produces: `public static (int X, int Y, int Width, int Height) PointOfInterest.Frame((int Width, int Height) canvas, (int X, int Y) focus, (int Width, int Height) shape)` returns the window to show, in canvas units.
 
-Rules:
-- `side` is clamped between `canvas.Height / 2` and `min(canvas.Width, canvas.Height)`. The lower bound is the spec's "never zoomed past the scene's own detail": a card never magnifies the line art more than twice.
-- The square is then centred on `focus` and moved inside the canvas.
+Rules (spec Decisions 3 and 5):
+- The window is the largest rectangle with `shape`'s aspect that fits inside `canvas`. Use integer arithmetic: if `shape.Width * canvas.Height >= canvas.Width * shape.Height`, the width is `canvas.Width` and the height is `canvas.Width * shape.Height / shape.Width`; otherwise the height is `canvas.Height`. A zero `shape` dimension answers the whole canvas.
+- The window is then centred on `focus` and moved inside the canvas.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```csharp
-[Test] public void AFocusInTheMiddle_IsCentred() =>
-    Assert.That(PointOfInterest.Frame((1600, 400), (800, 200), 400), Is.EqualTo((600, 0, 400)));
-[Test] public void AFocusNearAnEdge_IsClampedInsideTheCanvas() =>
-    Assert.That(PointOfInterest.Frame((1600, 400), (20, 380), 300), Is.EqualTo((0, 100, 300)));
-[Test] public void ASideLargerThanTheCanvas_IsTheCanvasHeight() =>
-    Assert.That(PointOfInterest.Frame((1600, 400), (1590, 10), 900), Is.EqualTo((1200, 0, 400)));
-[Test] public void ASideSmallerThanHalfTheHeight_IsRaisedToIt() =>
-    Assert.That(PointOfInterest.Frame((1600, 400), (800, 200), 50).Side, Is.EqualTo(200));
+[Test] public void ASquare_IsTheSceneHeight_CentredOnTheFocus() =>
+    Assert.That(PointOfInterest.Frame((1600, 400), (800, 200), (180, 180)), Is.EqualTo((600, 0, 400, 400)));
+[Test] public void ASquareNearAnEdge_IsMovedInsideTheCanvas() =>
+    Assert.That(PointOfInterest.Frame((1600, 400), (1590, 10), (96, 96)), Is.EqualTo((1200, 0, 400, 400)));
+[Test] public void AShapeTallerThanTheScene_IsTheWholeHeight_AndPans() =>
+    Assert.That(PointOfInterest.Frame((1600, 400), (300, 200), (870, 250)), Is.EqualTo((0, 0, 1392, 400)));
+[Test] public void AShapeWiderThanTheScene_IsAFullWidthSlice_AroundTheFocus() =>
+    Assert.That(PointOfInterest.Frame((1600, 400), (820, 178), (870, 110)), Is.EqualTo((0, 77, 1600, 202)));
+[Test] public void ASliceNearTheBottom_IsMovedInsideTheCanvas() =>
+    Assert.That(PointOfInterest.Frame((1600, 400), (820, 390), (870, 110)), Is.EqualTo((0, 198, 1600, 202)));
+[Test] public void AnEmptyShape_IsTheWholeCanvas() =>
+    Assert.That(PointOfInterest.Frame((1600, 400), (820, 178), (0, 110)), Is.EqualTo((0, 0, 1600, 400)));
 ```
 
 - [ ] **Step 2: Run them and confirm they fail**
@@ -79,14 +84,14 @@ Expected: a compile failure, because `PointOfInterest` does not exist.
 
 - [ ] **Step 3: Implement `PointOfInterest.Frame`**
 
-Give it a doc comment saying why it is a rule here and not in the view: a camera that jumps or slides off the canvas is a bug no screenshot catches (spec Decision 5).
+Give it a doc comment saying why it is a rule here and not in the view: a camera that jumps or slides off the canvas is a bug no screenshot catches (spec Decision 5). It also says why it never letterboxes: the owner's mock showed a fitted scene using a third of the feed.
 
 - [ ] **Step 4: Run them and confirm they pass**
 
 Run: `dotnet test tests/Dimenship.Shell.Tests`
 Expected: all pass.
 
-- [ ] **Step 5: Commit** with the subject `feat: a card frames the part of a scene where the action is`.
+- [ ] **Step 5: Commit** with the subject `feat: a viewer frames the part of a scene where the action is`.
 
 ---
 
@@ -166,7 +171,7 @@ Expected: all pass.
   - `void Bind(StratumDefinition site, MissionTimeline timeline)`: unchanged in meaning, restarting the 600 ms trace.
   - `void Present(MissionState mission, TripMoment moment)`: draws the actors at `StagePose.At(moment, timeline)`. The caller computes the moment, which is what lets Task 7 pass a paced one.
   - `(int X, int Y)? Focus { get; }`: the canvas position of the bot if it is on the scene, else the craft, else the place `dock`, else `landing`.
-  - `(int X, int Y, int Side)? Crop { get; set; }`: a view window in canvas units. Null means the whole canvas, letterboxed to keep its aspect.
+  - `(int X, int Y, int Width, int Height)? Crop { get; set; }`: the window shown, in canvas units, stretched to the control's rect (its aspect matches the control's, by `PointOfInterest.Frame`). Null means the whole canvas, which is today's demo panel, sized to the scene's aspect.
   - `bool Traced { get; set; } = true`: when false, `Bind` shows the scene whole at once, for cards.
   - `string? Problem { get; }` and `event Action? ProblemFound`, forwarded from `LaserArt`.
 - `MissionAnimation.Present(mission, tick, permille)` keeps its signature. It computes `TripClock.Of(...)` and hands the moment to its scene.
@@ -194,7 +199,7 @@ Expected: exit 0 and CLEAN. The two trips show in the screenshots as before (pla
   - `dimenship/scripts/ui/missions/MissionCard.cs` (a square card)
   - their `.uid` files
 - Modify:
-  - `dimenship/scripts/ui/ShellRoot.cs`: register the panel, set `Defaults` `ConsolePanel = MissionMonitorId`, and make `SelectionChanged` also `_console.Deliver(_lastSnapshot)`.
+  - `dimenship/scripts/ui/ShellRoot.cs`: register the panel and make `SelectionChanged` also `_console.Deliver(_lastSnapshot)`. In `Defaults`, set `ConsolePanel = MissionMonitorId` and change `ConsoleSplitOffset` so the console is about 250 px tall at 1536x864 (from about 140). Measure it in the screenshot in Step 3, because the offset's meaning comes from the `VSplitContainer` and not from this plan.
   - `dimenship/scripts/ui/ShellContext.cs`: add `MissionMonitorModel? MissionMonitor { get; set; }` and `Func<int> TickPhasePermille { get; init; }`, the latter bound to the same expression as `DemoPorts`.
   - `CLAUDE.md`: the `scripts/ui/missions/` layout line, plus a bullet under *The Godot shell* describing the monitor.
 
@@ -220,7 +225,8 @@ Layout and behaviour (spec Decisions 1, 3, 4 and 6):
 
   Their combined height is at most 20% of the view.
 - Card size: `side = clamp(contentHeight, 96, 180)`. If the cards with their gaps would take more than 40% of the panel's width, `side` shrinks to fit, down to 96. Below 96 a card hides its scene and keeps its text.
-- A card is a `MissionScene` with `Traced = false` and `Crop = PointOfInterest.Frame(canvas, scene.Focus, canvas.Height)`. It is presented only when its standing (mission id, phase, sortie and attention) differs from the last it drew. Under the still sit the phase word and a thin progress bar, with the attention mark in the corner.
+- The featured scene fills the view with no letterbox. Its target is `PointOfInterest.Frame(canvas, scene.Focus, (viewWidth, viewHeight))`. The camera eases toward the target, closing 1 - 0.5^(StepMs / 120) of the gap per frame, using `FrameClock.StepMs`. It snaps on a new `Bind`.
+- A card is a `MissionScene` with `Traced = false` and `Crop = PointOfInterest.Frame(canvas, scene.Focus, (side, side))`. It is presented only when its standing (mission id, phase, sortie and attention) differs from the last it drew. Under the still sit the phase word and a thin progress bar, with the attention mark in the corner.
 - Clicking a card calls `model.Choose(key)`. For a pad it also calls `ShellActions.SelectionChanged(new GraphSelection(GraphNodeKind.Executor, pad.Value))`.
 - `OnSnapshot`:
   1. If `context.CurrentSelection` changed since the last read and names a pad, call `model.Select`.
@@ -237,12 +243,14 @@ Expected: 0 warnings.
 
 - [ ] **Step 3: Play a Free play campaign with the play harness at 1536x864.** Back up `layout.json` first. Build Launch Pad 1, then LOAD and LAUNCH.
 Expected in screenshots:
-  - the Missions panel shows the Rift scene featured, with the events feed as a card;
+  - the console is about 250 px tall on a fresh layout;
+  - the Missions panel shows the Rift scene featured, filling its width with no letterbox, with the events feed as a card;
+  - over one sortie, the camera pans with the drone;
   - clicking the card features the log, and the pad's card shows a still of the drone;
   - selecting Launch Pad 1 on the graph features it again;
   - after landing, the card marks News until featured.
 
-  Drag the console down to 120 px: the cards shrink and the scene letterboxes, with no error in the log. Then restore `layout.json`.
+  Drag the console down to 120 px: the cards shrink, and the scene becomes a full-width slice around the drone, with no error in the log. Then restore `layout.json`.
 
 - [ ] **Step 4: Run all four suites**
 

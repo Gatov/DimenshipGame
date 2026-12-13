@@ -124,8 +124,15 @@ a later design.
   welcome, pictures first.
 - **Nothing is beside the scene.** A statistics column was considered and rejected: at the
   bottom panel's height, a column of readings would take the width the picture needs.
-- At 1280x720 the monitor's default height still leaves the scene at least 3:1. If the player
-  drags the console smaller than that, the scene letterboxes and does not crop the action out.
+- **The scene fills the feed and follows the action. It is never letterboxed.** The feed shows the
+  largest window of the scene that has the feed's own shape. That window is centred on the point of
+  interest (Decision 5) and pans to keep it in view. In a tall console, the window is the whole
+  scene height, and the camera pans along it. In a short console, it is a full-width slice around
+  the action. A mock (2026-12-13) showed why: fitted whole into the default console, a 4:1 scene
+  used a third of the feed's width, and the cargo bar and ticker sat on the art.
+- **The console's default height grows to about 250 pixels** at 1536x864, from about 140. Below
+  that, a 4:1 scene's slice is too thin to read. This changes only the default. A player's saved
+  layout keeps its own height.
 
 ### 4. A card is calm: a still frame and its standing, never full-rate motion
 
@@ -153,11 +160,16 @@ side that fits, down to 96 pixels. Below that the still is dropped and the card 
 
 A card frames the actor that produced the feed's latest event. In today's stand-in, that is the bot
 or the craft, at its `StagePose`; once the simulation exists, it is the drone whose event it was.
-The frame is a square of the scene centred on that actor, clamped inside the scene's canvas, and
-**never zoomed past the scene's own detail**. If the actor is off the scene (the craft is in
-transit), the frame is the scene's dock place.
+The frame is **the largest window of the viewer's shape that fits the scene**: a square for a card,
+and the feed's own shape for the featured feed. It is centred on that actor and clamped inside the
+scene's canvas, so it is never zoomed past the scene's own detail. If the actor is off the scene
+(the craft is in transit), the frame is centred on the scene's dock place.
 
-The framing is a pure rule in `Dimenship.Shell`: `PointOfInterest.Frame(canvas, focus, side)`
+The featured feed's camera **eases** toward the frame over a few hundred milliseconds of frame time.
+That way, a focus passing from the bot to the craft is a pan and not a cut. A card's still jumps,
+because it is a still.
+
+The framing is a pure rule in `Dimenship.Shell`: `PointOfInterest.Frame(canvas, focus, shape)`
 returns a rect, tested there, because a camera that jumps or slides off the canvas is the kind of
 bug a screenshot never catches.
 
@@ -261,8 +273,9 @@ The first three steps are this design's build. Step 4 belongs to the simulation'
 1. **The dock, with today's art.**
    - `MissionMonitorModel` (feeds, featuring, seen) with its tests.
    - `PointOfInterest` with its tests.
-   - The panel, with the featured feed hosting today's scene letterboxed, the cards, and the events
-     feed hosting `EventLogPanel`.
+   - The panel, with the featured feed hosting today's scene under the follow camera, the cards,
+     and the events feed hosting `EventLogPanel`.
+   - The console's default height raised to about 250 pixels.
    - The selection link.
    - A campaign launch now shows its trip.
 2. **Wide scenes.** Redraw the Shallow Rift and the Native Strata Archive at 4:1 with their sidecars,
@@ -291,6 +304,8 @@ The first three steps are this design's build. Step 4 belongs to the simulation'
   and the event log stays as its own panel too.
 - Cards are at most 180 pixels square, and the featured scene keeps at least 80% of its area
   unobscured, with one bar and one ticker line laid over it.
+- The featured scene fills its feed and follows the action rather than letterboxing, and the
+  console defaults to about 250 pixels tall. The owner chose both after the mock.
 - A new mission takes the main space only from an events feed the player did not choose.
 - A finished mission's card stays until its result has been featured once.
 - The wide scenes are 4:1 and replace the 16:9 ones outright.
