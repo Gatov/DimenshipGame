@@ -840,7 +840,7 @@ public sealed class JsonContentSource : IContentSource
         var before = errors.Count;
         var kicker = IntroText(dto.Kicker, path, "intro.kicker", ScenarioIntro.MaxKickerLength, errors);
         var title = IntroText(dto.Title, path, "intro.title", ScenarioIntro.MaxTitleLength, errors);
-        var body = new List<string>();
+        var body = new List<IntroParagraph>();
         if (dto.Body is null || dto.Body.Count == 0)
         {
             errors.Add(new ContentError(
@@ -857,9 +857,17 @@ public sealed class JsonContentSource : IContentSource
         {
             for (var i = 0; i < dto.Body.Count; i++)
             {
-                if (IntroText(dto.Body[i], path, $"intro.body[{i}]", ScenarioIntro.MaxParagraphLength, errors) is { } paragraph)
+                var at = $"intro.body[{i}]";
+                var text = IntroText(dto.Body[i].Text, path, $"{at}.text", ScenarioIntro.MaxParagraphLength, errors);
+                var art = dto.Body[i].Art;
+                if (art is not null && !IdPattern.IsMatch(art))
                 {
-                    body.Add(paragraph);
+                    errors.Add(new ContentError(
+                        path, $"{at}.art", $"'{art}' does not match {ContentCatalog.IdPattern}; it names a drawing, not a path."));
+                }
+                else if (text is not null)
+                {
+                    body.Add(new IntroParagraph(text, art));
                 }
             }
         }
