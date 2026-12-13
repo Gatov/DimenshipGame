@@ -1,0 +1,258 @@
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+public class MissionMonitorModelTests
+{
+    private static readonly ExecutorId DockA = new("dock_a");
+    private static readonly ExecutorId DockB = new("dock_b");
+
+    private static MissionMonitorModel NewModel() =>
+        new(MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario));
+
+    /// <summary>Ticks until every craft is home, watched the way a mounted panel watches: one observation per tick.</summary>
+    private static void AdvanceUntilAllHome(Vessel vessel, MissionMonitorModel model)
+    {
+        while (vessel.Engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
+        {
+            vessel.Engine.Advance(1);
+            model.Observe(vessel.Engine.Snapshot);
+        }
+    }
+
+    private static FeedAttention AttentionOf(MissionMonitorModel model, ExecutorId pad) =>
+        model.Feeds.Single(f => f.Key == new FeedKey(pad)).Attention;
+
+    [Test]
+    public void OnANewVessel_ThereIsOnlyTheEventsFeed_AndItIsFeatured()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { FeedKey.Events }));
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+        Assert.That(model.FeaturedChosen, Is.False);
+    }
+
+    [Test]
+    public void PadsOf_TheShippedVessel_IsDockAThenDockB()
+    {
+        Assert.That(MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario), Is.EqualTo(new[] { DockA, DockB }));
+    }
+
+    [Test]
+    public void ALaunch_AddsThePadsFeed_BeforeTheEventsFeed_AndFeaturesIt()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { new FeedKey(DockA), FeedKey.Events }));
+        Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockA)));
+        Assert.That(model.FeaturedChosen, Is.False, "the monitor's own featuring is not the player's choice");
+        Assert.That(model.Feeds[0].Mission, Is.Not.Null);
+        Assert.That(model.Feeds[1].Mission, Is.Null);
+    }
+
+    [Test]
+    public void ALaunch_DoesNotTakeTheMainSpace_FromAnEventsFeedThePlayerChose()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(FeedKey.Events);
+
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+        Assert.That(model.FeaturedChosen, Is.True);
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.None), "under way and not waiting");
+    }
+
+    [Test]
+    public void ALaunch_NeverSwapsOutAWatchedMission()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(new FeedKey(DockA));
+
+        Missions.LaunchFromDockB(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockA)));
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { new FeedKey(DockA), new FeedKey(DockB), FeedKey.Events }));
+    }
+
+    [Test]
+    public void ALaunch_NeverSwapsOutAWatchedMission_EvenOneTheMonitorFeaturedItself()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Missions.LaunchFromDockB(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockA)));
+    }
+
+    [Test]
+    public void AMissionThatLandsWhileFeatured_KeepsItsFeed_UntilThePlayerMovesAway()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        AdvanceUntilAllHome(vessel, model);
+
+        Assert.That(vessel.Engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { new FeedKey(DockA), FeedKey.Events }));
+        Assert.That(model.Feeds[0].Mission!.Phase, Is.EqualTo(MissionPhase.Delivered));
+
+        model.Choose(FeedKey.Events);
+
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { FeedKey.Events }));
+    }
+
+    [Test]
+    public void AMissionThatLandsUnwatched_ShowsNews_UntilFeatured()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(FeedKey.Events);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        AdvanceUntilAllHome(vessel, model);
+
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.News));
+
+        model.Choose(new FeedKey(DockA));
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.None));
+
+        model.Choose(FeedKey.Events);
+
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { FeedKey.Events }));
+    }
+
+    [Test]
+    public void AMissionThatLandsWhileThePanelWasUnmounted_IsNewsOnTheNextMount_AndDoesNotTakeTheMainSpace()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.News));
+    }
+
+    [Test]
+    public void MissionsFinishedBeforeTheFirstObservation_AreSeen()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var model = NewModel();
+
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { FeedKey.Events }));
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+    }
+
+    [Test]
+    public void SelectingAPadWithNoFeed_ChangesNothing()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+
+        model.Select(DockB);
+
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+        Assert.That(model.FeaturedChosen, Is.False);
+    }
+
+    [Test]
+    public void SelectingAPadWithAFeed_FeaturesItAsChosen()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(FeedKey.Events);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        model.Select(DockA);
+
+        Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockA)));
+        Assert.That(model.FeaturedChosen, Is.True);
+    }
+
+    /// <summary>
+    /// A return that did not fit reads Unloading on tick after tick. The kernel does not do that on
+    /// the shipped vessel (a launch is refused unless the cargo will fit), so the snapshot is
+    /// edited: the one craft's phase is set and the tick moved on.
+    /// </summary>
+    [Test]
+    public void ACraftSeenUnloadingAtTwoTicks_ShowsWaiting_ButAtOneTickDoesNot()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(FeedKey.Events);
+        Missions.LaunchFromDockA(vessel);
+        var unloading = vessel.Engine.Snapshot with
+        {
+            Missions = vessel.Engine.Snapshot.Missions.Select(m => m with { Phase = MissionPhase.Unloading }).ToList(),
+        };
+
+        model.Observe(unloading);
+        model.Observe(unloading);
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.None), "one tick looked at twice is one look");
+
+        model.Observe(unloading with { Tick = unloading.Tick + 1 });
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.Waiting));
+    }
+
+    [Test]
+    public void ALostCraft_ShowsTrouble_UntilFeatured()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(FeedKey.Events);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        model.Observe(vessel.Engine.Snapshot with
+        {
+            Missions = vessel.Engine.Snapshot.Missions.Select(m => m with { Phase = MissionPhase.Lost }).ToList(),
+        });
+
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.Trouble));
+    }
+}

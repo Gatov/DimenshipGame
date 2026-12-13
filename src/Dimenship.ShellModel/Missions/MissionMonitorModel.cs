@@ -1,0 +1,317 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.ShellModel.Missions;
+
+/// <summary>
+/// One thing the Mission Monitor can show: a Launch Pad's feed, or the events feed
+/// (<see cref="Events"/>, whose <see cref="Pad"/> is null). A value, so it can key a card and be
+/// compared with what is featured.
+/// </summary>
+public readonly record struct FeedKey(ExecutorId? Pad)
+{
+    public static FeedKey Events => new(null);
+
+    public bool IsEvents => Pad is null;
+}
+
+/// <summary>
+/// What a card that is not featured asks of the player, in rising order of urgency. It is a mark and
+/// never a command: the monitor does not take the main space from a feed the player chose (spec
+/// Decision 6), so a card that needs a look says so instead.
+/// </summary>
+public enum FeedAttention
+{
+    None,
+
+    /// <summary>A mission finished and its result has not been seen.</summary>
+    News,
+
+    /// <summary>A craft's return did not fit its pad's hold and it is retrying each tick.</summary>
+    Waiting,
+
+    /// <summary>A craft is lost.</summary>
+    Trouble,
+}
+
+/// <summary>
+/// One feed as the gallery lists it. <see cref="Mission"/> is the one under way, else the last
+/// finished, and null for the events feed.
+/// </summary>
+public sealed record MonitorFeed(FeedKey Key, MissionState? Mission, FeedAttention Attention);
+
+/// <summary>
+/// The rules of the Mission Monitor (mission monitor dock spec, Decisions 2 and 6): which feeds
+/// exist, which one is featured and whether the player chose it, and which finished missions the
+/// player has seen. It is fed one snapshot (<see cref="Observe"/>) and one input
+/// (<see cref="Choose"/>, <see cref="Select"/>) at a time and never reads the world on its own.
+/// <para>
+/// It is session state that the panel parks on <c>ShellContext</c>, because <c>Zone.Show</c> frees
+/// the panel on every switch and a monitor that forgot its featured feed and its seen results would
+/// open on the events feed each time the player looked at another view, and call every landed
+/// mission news again. It observes only while the panel is mounted, which is enough: "new" and
+/// "seen" are judged from what it sees on its next mount, so a mission that launched and landed
+/// while the player was elsewhere comes back as news on its pad's card and not as a launch that
+/// takes the main space. It has no clock: waiting is judged from the snapshots' own ticks, so a
+/// pause cannot make a return look stuck and a replay cannot disagree with the live run.
+/// </para>
+/// <para>
+/// The one rule that protects the viewer: the monitor features a new mission on its own only when
+/// the events feed is featured and the player did not choose it, which is the state it opens in.
+/// Swapping out a feed the player is watching, or chose, for a launch they did not ask to see would
+/// be the monitor deciding what the player looks at.
+/// </para>
+/// </summary>
+public sealed class MissionMonitorModel
+{
+    private readonly IReadOnlyList<ExecutorId> _pads;
+    private readonly Dictionary<ExecutorId, PadReading> _readings = new();
+    private readonly HashSet<MissionId> _knownUnderWay = new();
+    private readonly HashSet<MissionId> _seen = new();
+    private readonly Dictionary<MissionId, long> _unloadingAt = new();
+    private readonly HashSet<MissionId> _waiting = new();
+    private bool _observed;
+
+    public MissionMonitorModel(IReadOnlyList<ExecutorId> pads)
+    {
+        _pads = pads;
+        Featured = FeedKey.Events;
+    }
+
+    /// <summary>
+    /// The scenario's Launch Pads: every facility whose archetype carries a <c>CraftHold</c>, in
+    /// declaration order, which is the order their feeds keep for good.
+    /// </summary>
+    public static IReadOnlyList<ExecutorId> PadsOf(ContentCatalog catalog, Scenario scenario)
+    {
+        var pads = new List<ExecutorId>();
+        foreach (var facility in scenario.Facilities)
+        {
+            if (catalog.Facility(facility.Archetype)?.CraftHold is not null)
+            {
+                pads.Add(facility.Id);
+            }
+        }
+
+        return pads;
+    }
+
+    /// <summary>The feed in the main space.</summary>
+    public FeedKey Featured { get; private set; }
+
+    /// <summary>
+    /// Whether the player put <see cref="Featured"/> there (a click on a card, or a pad selected
+    /// elsewhere). The monitor's own featuring of a new mission is not a choice, so the next launch
+    /// may still take the space back.
+    /// </summary>
+    public bool FeaturedChosen { get; private set; }
+
+    /// <summary>The feeds as of the last observation: the pads that have one in declaration order, then events.</summary>
+    public IReadOnlyList<MonitorFeed> Feeds
+    {
+        get
+        {
+            var feeds = new List<MonitorFeed>();
+            foreach (var pad in _pads)
+            {
+                if (_readings.TryGetValue(pad, out var reading) && Exists(pad, reading))
+                {
+                    var key = new FeedKey(pad);
+                    feeds.Add(new MonitorFeed(key, reading.UnderWay ?? reading.Finished, AttentionOf(key, reading)));
+                }
+            }
+
+            feeds.Add(new MonitorFeed(FeedKey.Events, null, FeedAttention.None));
+            return feeds;
+        }
+    }
+
+    /// <summary>
+    /// Takes one snapshot: learns each pad's mission, features a new one if it may, marks the
+    /// featured pad's finished mission seen and gives the main space back to events when the
+    /// featured pad has nothing left to show.
+    /// </summary>
+    public void Observe(WorldSnapshot snapshot)
+    {
+        var first = !_observed;
+        _observed = true;
+
+        FeedKey? newMission = null;
+        foreach (var pad in _pads)
+        {
+            var reading = Read(snapshot, pad);
+            _readings[pad] = reading;
+
+            // A mission already finished when the monitor first looks is old news, not news.
+            if (first && reading.Finished is { } finished)
+            {
+                _seen.Add(finished.Id);
+            }
+
+            if (reading.UnderWay is { } underWay && _knownUnderWay.Add(underWay.Id))
+            {
+                newMission ??= new FeedKey(pad);
+            }
+        }
+
+        TrackUnloading(snapshot);
+
+        if (newMission is { } fresh && Featured.IsEvents && !FeaturedChosen)
+        {
+            Featured = fresh;
+        }
+
+        if (Featured.Pad is { } featuredPad)
+        {
+            if (_readings.TryGetValue(featuredPad, out var featuredReading) && featuredReading.Finished is { } landed)
+            {
+                _seen.Add(landed.Id);
+            }
+
+            if (!_readings.TryGetValue(featuredPad, out var current) || !Exists(featuredPad, current))
+            {
+                Featured = FeedKey.Events;
+                FeaturedChosen = false;
+            }
+        }
+    }
+
+    /// <summary>The player featured a card. A pad with no feed cannot be featured.</summary>
+    public void Choose(FeedKey key)
+    {
+        if (key.Pad is { } pad && !HasFeed(pad))
+        {
+            return;
+        }
+
+        Featured = key;
+        FeaturedChosen = true;
+    }
+
+    /// <summary>
+    /// The player selected a pad elsewhere (the base graph, the inspector). It features that pad's
+    /// feed as chosen if the pad has one, and otherwise does nothing: a selection that took the main
+    /// space for an empty feed would blank the monitor to show nothing.
+    /// </summary>
+    public void Select(ExecutorId pad)
+    {
+        if (HasFeed(pad))
+        {
+            Featured = new FeedKey(pad);
+            FeaturedChosen = true;
+        }
+    }
+
+    private bool HasFeed(ExecutorId pad) => _readings.TryGetValue(pad, out var reading) && Exists(pad, reading);
+
+    /// <summary>
+    /// A feed exists while a mission is under way, or a finished one's result is unseen, or the pad
+    /// is featured with a finished mission to show: the landing stays on the main space until the
+    /// player moves away from it.
+    /// </summary>
+    private bool Exists(ExecutorId pad, PadReading reading)
+    {
+        if (reading.UnderWay is not null)
+        {
+            return true;
+        }
+
+        if (reading.Finished is not { } finished)
+        {
+            return false;
+        }
+
+        return !_seen.Contains(finished.Id) || Featured == new FeedKey(pad);
+    }
+
+    private FeedAttention AttentionOf(FeedKey key, PadReading reading)
+    {
+        if (key == Featured)
+        {
+            return FeedAttention.None;
+        }
+
+        if (reading.UnderWay is { } underWay)
+        {
+            return _waiting.Contains(underWay.Id) ? FeedAttention.Waiting : FeedAttention.None;
+        }
+
+        if (reading.Finished is { } finished && !_seen.Contains(finished.Id))
+        {
+            return finished.Phase == MissionPhase.Lost ? FeedAttention.Trouble : FeedAttention.News;
+        }
+
+        return FeedAttention.None;
+    }
+
+    /// <summary>
+    /// A mission seen in <see cref="MissionPhase.Unloading"/> on two consecutive observations at
+    /// different ticks is a return that did not fit. One observation proves nothing, since every
+    /// landing is Unloading for the tick it deposits in, and two at one tick are one look.
+    /// </summary>
+    private void TrackUnloading(WorldSnapshot snapshot)
+    {
+        var unloading = new HashSet<MissionId>();
+        foreach (var reading in _readings.Values)
+        {
+            if (reading.UnderWay is { Phase: MissionPhase.Unloading } mission)
+            {
+                unloading.Add(mission.Id);
+                if (!_unloadingAt.TryGetValue(mission.Id, out var since))
+                {
+                    _unloadingAt[mission.Id] = snapshot.Tick;
+                }
+                else if (since != snapshot.Tick)
+                {
+                    _waiting.Add(mission.Id);
+                }
+            }
+        }
+
+        foreach (var id in _unloadingAt.Keys.Where(id => !unloading.Contains(id)).ToList())
+        {
+            _unloadingAt.Remove(id);
+            _waiting.Remove(id);
+        }
+    }
+
+    /// <summary>
+    /// A pad's mission under way and the one it finished last. <see cref="PadMissions"/> is the
+    /// one filter for both; a lost craft is the only finish it does not list, so a later one
+    /// counts as the finished mission here and the pad's card can say Trouble. The kernel declares
+    /// <see cref="MissionPhase.Lost"/> and nothing yet reaches it.
+    /// </summary>
+    private static PadReading Read(WorldSnapshot snapshot, ExecutorId pad)
+    {
+        var missions = PadMissions.For(snapshot, pad);
+        var finished = missions.LastFinished;
+        var finishedAt = finished is null ? -1 : IndexOf(snapshot, finished);
+        for (var i = snapshot.Missions.Count - 1; i > finishedAt; i--)
+        {
+            if (snapshot.Missions[i].Dock == pad && snapshot.Missions[i].Phase == MissionPhase.Lost)
+            {
+                finished = snapshot.Missions[i];
+                break;
+            }
+        }
+
+        return new PadReading(missions.UnderWay, finished);
+    }
+
+    private static int IndexOf(WorldSnapshot snapshot, MissionState mission)
+    {
+        for (var i = 0; i < snapshot.Missions.Count; i++)
+        {
+            if (snapshot.Missions[i].Id == mission.Id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private sealed record PadReading(MissionState? UnderWay, MissionState? Finished);
+}
