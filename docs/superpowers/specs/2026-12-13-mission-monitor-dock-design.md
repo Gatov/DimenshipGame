@@ -232,8 +232,12 @@ simulation's own events.
 
 ### 8. The scenes are drawn wide
 
-Each site's scene is redrawn as a wide strip, about **4:1** (a `viewBox` of `0 0 1600 400`), seen
-side-on with the dock at the left and the work towards the right. That is the proposal's
+Each site's scene is redrawn as a **wide, thin strip shaped like the bottom panel**: a `viewBox` of
+`0 0 1600 300`, about 16:3. That is the shape of the featured feed at the console's default height
+(about 1100 by 210 pixels at 1536x864), so at the default the whole scene shows with no crop. The
+follow camera (Decision 5) pans only when the player drags the console taller. The owner asked for
+this after Task 4 (2026-12-13): the animation must suit the bottom panel, wide and thin. The
+scene is seen side-on, with the dock at the left and the work towards the right. That is the proposal's
 left-to-right reading, in which left to right is progress. The sidecar's named places keep their
 names (`dock`, `stand_1` … `stand_6`, the archive's waypoints and the patrol's posts) and move to
 the new canvas. The timelines, `StagePose` and `StageMarks` are written against places and not
@@ -278,7 +282,7 @@ The first three steps are this design's build. Step 4 belongs to the simulation'
    - The console's default height raised to about 250 pixels.
    - The selection link.
    - A campaign launch now shows its trip.
-2. **Wide scenes.** Redraw the Shallow Rift and the Native Strata Archive at 4:1 with their sidecars,
+2. **Wide scenes.** Redraw the Shallow Rift and the Native Strata Archive at 16:3 with their sidecars,
    and move the demo onto the monitor with the taller split (Decision 9). Rehearse at 1920x1080 and
    1280x720.
 3. **Real-time motion outside the demo** (Decision 7): phase loops and standing beats, with stale
@@ -308,7 +312,8 @@ The first three steps are this design's build. Step 4 belongs to the simulation'
   console defaults to about 250 pixels tall. The owner chose both after the mock.
 - A new mission takes the main space only from an events feed the player did not choose.
 - A finished mission's card stays until its result has been featured once.
-- The wide scenes are 4:1 and replace the 16:9 ones outright.
+- The wide scenes are 16:3 (1600 by 300), the feed's own shape at the default console height, and
+  replace the 16:9 ones outright.
 - The demo raises the console to about 40% of the window during its trips, instead of keeping a
   centre panel.
 - The demo keeps its tick-locked timeline. Real-time loops and beats are for every other trip.

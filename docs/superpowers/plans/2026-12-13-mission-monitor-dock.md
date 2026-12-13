@@ -28,7 +28,7 @@ The animation lives in the demo alone. It sits over the base graph and is timed 
 - Card attention colours are `TextPrimary` (news not seen), `StateWarn` (waiting) and `StateFault` (trouble). Every colour comes from `ShellPalette`, and every type role from `ShellTheme` (CLAUDE.md).
 - Feeds are ordered by pad declaration order, with the events feed always last. A pad is a scenario facility whose archetype carries `CraftHold`.
 - The monitor features a feed on its own only for a new mission, and only while the featured feed is the events feed and the player did not choose it.
-- Wide scenes use `viewBox="0 0 1600 400"` (4:1), side-on, with the dock at the left. The place names are kept. The 16:9 scenes are removed.
+- Wide scenes use `viewBox="0 0 1600 300"` (16:3, the featured feed's shape at the default console height), side-on, with the dock at the left. The place names are kept. The 16:9 scenes are removed.
 - The demo raises the console split to **about 40% of the window** while a demo trip is featured, and restores it when the trip lands.
 - Real-time pacing outside the demo: a fly-out of `OutboundMs = 3000`, a return and unload of `ReturnMs = 3000`, and a cut-and-collect loop of `WorkLoopMs = 4000`. Elapsed time is a sum of `FrameClock.StepMs` and only advances while the driver is running.
 - All monitor state lives on `ShellContext` for the session and is never saved. `Zone.Show` frees the panel on every switch.
@@ -267,12 +267,13 @@ Expected: all pass.
 - Modify:
   - `dimenship/assets/missions/scenes/shallow_rift.svg` and `.json`
   - `dimenship/assets/missions/scenes/native_archive.svg` and `.json`
-  - `tests/Dimenship.ShellModel.Tests/SceneArtTests.cs`: in `EveryShippedScene_IsOnTheSharedCanvas`, `(1200, 720)` becomes `(1600, 400)`.
+  - `tests/Dimenship.ShellModel.Tests/SceneArtTests.cs`: in `EveryShippedScene_IsOnTheSharedCanvas`, `(1200, 720)` becomes `(1600, 300)`.
 - Delete: nothing beyond the old drawings' contents. The files are redrawn in place.
 
-What to draw (spec Decision 8):
-- Each scene is side-on, with the dock at the left, `approach` above the left edge and `landing` at the craft's station.
-- **Rift:** six rocks spread to the right, each with its `stand_k` on the dock-facing side, and a straight leg from `dock` to each stand that crosses no other rock.
+What to draw (spec Decision 8). The strip is **wide and thin**, the owner's direction: everything happens in a band 300 units high, so the action reads left to right and not up and down.
+- Each scene is side-on, with the dock at the left, `approach` above the left edge and `landing` at the craft's station. Leave the top 40 units and the bottom 40 units quiet (no place, no detail that matters): the feed's header and its bar and ticker sit over them.
+- Check the actors' sizes against the thinner canvas. If the craft (`MissionScene.CraftCanvas`, 128 units) or the bot glyph would fill too much of a 300-unit height, scale them down in `MissionScene` by one named constant per actor. The glyph files stay on their squares, so `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` still holds.
+- **Rift:** six rocks spread along the strip to the right, each with its `stand_k` on the dock-facing side, and a straight leg from `dock` to each stand that crosses no other rock.
 - **Archive:** `archive`, `record_shelf`, `patrol_post` and `patrol_watch` left to right, with the corridor along the bottom.
 - Keep the place names and the root `fill="none" stroke="#ffffff"`. Stay inside the traceable subset.
 - Update each sidecar's `notes` to describe the new placement.
@@ -289,7 +290,7 @@ Expected: FAIL on `EveryShippedScene_IsOnTheSharedCanvas`.
 Run: `dotnet test tests/Dimenship.ShellModel.Tests` and `dotnet test tests/Dimenship.Shell.Tests`
 Expected: all pass. This includes `EveryPlaceATimelineNames_IsPlacedInItsScene`, `EveryShippedLineArt_TracesWithNoWarnings` and `MinerFacingTests`.
 
-- [ ] **Step 4: Import, then shoot both scenes in the monitor** (a Free play launch to the Rift, and the demo's archive beat). Confirm by eye that the actors stand on the drawing.
+- [ ] **Step 4: Import, then shoot both scenes in the monitor** (a Free play launch to the Rift, and the demo's archive beat). Confirm by eye that the actors stand on the drawing, that at the default console height the whole strip shows, uncropped, edge to edge, and that the header and the bar sit over quiet parts of it.
 
 - [ ] **Step 5: Commit** with the subject `feat: the mission scenes are drawn wide and side-on, dock at the left`.
 
