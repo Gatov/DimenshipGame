@@ -69,6 +69,13 @@ public sealed partial class BriefingPanel : PanelContainer
     /// </summary>
     private const int WideAspect = 2;
 
+    /// <summary>
+    /// How far the traced drawing sits inside its gridded frame, on every side: the anchors that place
+    /// it and the height a wide frame is given must agree, or a wide drawing is cropped by the inset
+    /// the height did not allow for.
+    /// </summary>
+    private const int ArtInset = ShellPalette.SpaceLg;
+
     private readonly VBoxContainer _column;
     private readonly HBoxContainer _columns;
     private readonly Control _artFrame;
@@ -154,7 +161,7 @@ public sealed partial class BriefingPanel : PanelContainer
         columns.AddChild(_artFrame);
 
         _art = new LaserArt();
-        _art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, ShellPalette.SpaceLg);
+        _art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, ArtInset);
         _art.ProblemFound += ShowArt;
         _artFrame.AddChild(_art);
 
@@ -245,7 +252,7 @@ public sealed partial class BriefingPanel : PanelContainer
 
         if (_wide is { } canvas)
         {
-            var inset = 2 * ShellPalette.SpaceLg;
+            var inset = 2 * ArtInset;
             var inner = width - GetThemeStylebox("panel").GetMinimumSize().X - inset;
             _artFrame.CustomMinimumSize = new Vector2(0, Mathf.Floor(inner * canvas.H / canvas.W) + inset);
         }

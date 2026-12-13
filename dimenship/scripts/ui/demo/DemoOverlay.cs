@@ -107,8 +107,8 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private MissionId? _bound;
 
-    /// <summary>The trip the console is raised for, until it is no longer under way; null while it is not raised.</summary>
-    private MissionId? _raised;
+    /// <summary>Whether the console is raised for <see cref="_bound"/>, which it is until that trip is no longer under way.</summary>
+    private bool _raised;
 
     /// <param name="frame">
     /// The control whose top-right corner the tracker sits in: the shell's centre view. The overlay
@@ -542,7 +542,7 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void FollowTrip()
     {
-        if (_raised is { } raised && _snapshot is { } now
+        if (_raised && _bound is { } raised && _snapshot is { } now
             && !now.Missions.Any(m => m.Id == raised && MissionPhases.IsUnderWay(m.Phase)))
         {
             LowerConsole();
@@ -558,7 +558,7 @@ public sealed partial class DemoOverlay : Control
         }
 
         _bound = mission.Id;
-        _raised = mission.Id;
+        _raised = true;
         _ports.FeatureTrip(mission.Dock);
         _ports.RaiseConsole(true);
         _ports.RunTrip();
@@ -567,12 +567,12 @@ public sealed partial class DemoOverlay : Control
     /// <summary>Puts the console back at the height the raise replaced, if this overlay raised it.</summary>
     private void LowerConsole()
     {
-        if (_raised is null)
+        if (!_raised)
         {
             return;
         }
 
-        _raised = null;
+        _raised = false;
         _ports.RaiseConsole(false);
     }
 
