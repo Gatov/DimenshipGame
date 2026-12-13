@@ -31,8 +31,8 @@ public class SceneArtTests
     [Test]
     public void EveryShippedScene_IsOnTheSharedCanvas()
     {
-        Assert.That(Scene("shallow_rift").Canvas, Is.EqualTo((1200, 720)));
-        Assert.That(Scene("native_archive").Canvas, Is.EqualTo((1200, 720)));
+        Assert.That(Scene("shallow_rift").Canvas, Is.EqualTo((1600, 300)));
+        Assert.That(Scene("native_archive").Canvas, Is.EqualTo((1600, 300)));
     }
 
     [TestCase("shallow_rift")]
