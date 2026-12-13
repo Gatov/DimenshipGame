@@ -1,11 +1,12 @@
 {
-  "notes": "holdCapacity is what a full-sized storage holds. A smaller storage holds a permille fraction of it, which is one number per storage instead of a table revisited every time an item is added. workpiece is required on every item: true marks an intermediate that is never in Resource Storage and is accepted only by the buffer of a facility whose type has a schematic making or consuming it (D2, K3). It is required rather than defaulted so that a new intermediate is never made storable by an author forgetting it. The revisit chain's two blanks are the only workpieces (K4).",
+  "notes": "holdCapacity is what a full-sized storage holds. A smaller storage holds a permille fraction of it, which is one number per storage instead of a table revisited every time an item is added. workpiece is required on every item: true marks an intermediate that is never in Resource Storage and is accepted only by the buffer of a facility whose type has a schematic making or consuming it (D2, K3). It is required rather than defaulted so that a new intermediate is never made storable by an author forgetting it. The revisit chain's two blanks are the only workpieces (K4). bot is required on every item too, for the same reason: true marks a bot, an item a Launch Pad's hangar holds and its main hold does not, and a flag defaulted to false would let a new bot be stored in the hold by an author forgetting it. A bot is never a workpiece, a construction unit or a site's yield, and some schematic must make it. Both bots are still false here: the hangar exists in content, and they move into it together with the launch that uses it.",
   "items": [
     {
       "id": "matter_mix",
       "label": "Matter Mix",
       "holdCapacity": 5000000,
       "workpiece": false,
+      "bot": false,
       "notes": "What missions recover: one bulk material with a composition profile, rather than a dozen ores. GDD 5.8 - it is what makes a reactor's processing mode a decision instead of a formality."
     },
     {
@@ -13,44 +14,51 @@
       "label": "Hydrogen",
       "holdCapacity": 2000000,
       "workpiece": false,
+      "bot": false,
       "notes": "What the emergency extractor gathers, and the only material the vessel can make without a mission."
     },
     {
       "id": "basic_metals",
       "label": "Basic Metals",
       "holdCapacity": 500000,
-      "workpiece": false
+      "workpiece": false,
+      "bot": false
     },
     {
       "id": "technical_materials",
       "label": "Technical Materials",
       "holdCapacity": 300000,
       "workpiece": false,
+      "bot": false,
       "notes": "The reactors' standardized outputs. Rare Metals, Chemical Feedstock and Phase Materials are named by the GDD and absent here: no schematic on this vessel consumes them, and an item nothing produces or consumes is a row of zeroes on every storage panel."
     },
     {
       "id": "component",
       "label": "Component",
       "holdCapacity": 200000,
-      "workpiece": false
+      "workpiece": false,
+      "bot": false
     },
     {
       "id": "module",
       "label": "Robot Module",
       "holdCapacity": 120000,
-      "workpiece": false
+      "workpiece": false,
+      "bot": false
     },
     {
       "id": "robot_frame",
       "label": "Robot Frame",
       "holdCapacity": 60000,
-      "workpiece": false
+      "workpiece": false,
+      "bot": false
     },
     {
       "id": "plate_blank",
       "label": "Plate Blank",
       "holdCapacity": 200000,
       "workpiece": true,
+      "bot": false,
       "notes": "Workpiece (GDD 5.8): formed from Basic Metals by a Factory, and never in Resource Storage. It lives in a factory or reactor buffer, or on a treatment line between them. Committing Basic Metals to one commits that factory's space until the bulkhead it becomes leaves."
     },
     {
@@ -58,6 +66,7 @@
       "label": "Hardened Blank",
       "holdCapacity": 200000,
       "workpiece": true,
+      "bot": false,
       "notes": "Workpiece: a Plate Blank after a Matter Reactor has treated it. It comes back to the factory over a treatment line to be finished."
     },
     {
@@ -65,6 +74,7 @@
       "label": "Bulkhead",
       "holdCapacity": 100000,
       "workpiece": false,
+      "bot": false,
       "notes": "An ordinary stored good, finished by a Factory from a Hardened Blank and Components. Structure, not equipment: it occupies no socket. Nothing aboard consumes it yet; scripted demand asks for it."
     },
     {
@@ -72,6 +82,7 @@
       "label": "Mission Dock Construction Unit",
       "holdCapacity": 80000,
       "workpiece": false,
+      "bot": false,
       "notes": "One whole unit is 1000 milli-units. Commissioning consumes exactly one from a dock's local storage. Not a fitted module and not a socket — an ordinary stored item until upgrade sockets exist. 80000 is chosen so a whole unit is half a facility buffer, not all of it: at 25 permille a buffer holds 2000, and a factory set up for assemble_dock_unit reserves one run's output against delivery, so at 40000 that reservation was the entire buffer and the factory making the unit could never be fed its next 400 basic_metals. Half leaves room for the inputs of the thing being reserved for."
     },
     {
@@ -79,6 +90,7 @@
       "label": "Matter Reactor Construction Unit",
       "holdCapacity": 80000,
       "workpiece": false,
+      "bot": false,
       "notes": "Same whole-unit and buffer-room rules as mission_dock_construction_unit. Commissions an unbuilt Matter Reactor slot."
     },
     {
@@ -86,6 +98,7 @@
       "label": "Factory Construction Unit",
       "holdCapacity": 80000,
       "workpiece": false,
+      "bot": false,
       "notes": "Same whole-unit and buffer-room rules as mission_dock_construction_unit. Commissions an unbuilt Factory slot."
     },
     {
@@ -93,6 +106,7 @@
       "label": "Extraction Bot",
       "holdCapacity": 200000,
       "workpiece": false,
+      "bot": false,
       "notes": "The publisher demo's mining bot. An ordinary stored item, not a robot: no robot exists in the kernel yet, so a bot is what a factory makes and a Launch Pad sends to a site. Not a workpiece, because it leaves and returns through a pad, which accepts none. One whole bot (1000) is 20% of a 25-permille dock buffer, leaving room for what it brings back."
     },
     {
@@ -100,6 +114,7 @@
       "label": "Evidence Bot",
       "holdCapacity": 200000,
       "workpiece": false,
+      "bot": false,
       "notes": "The publisher demo's investigation bot. Same rules as extraction_bot. What it finds is authored outside the kernel (spec D6), so its site yields no item."
     }
   ]

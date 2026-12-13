@@ -53,9 +53,10 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    public WorldBuilder Item(ItemId id, long holdCapacity = 1_000_000, bool workpiece = false)
+    public WorldBuilder Item(
+        ItemId id, long holdCapacity = 1_000_000, bool workpiece = false, bool bot = false)
     {
-        _items.Add(new ItemDefinition(id, id.Value, holdCapacity, workpiece));
+        _items.Add(new ItemDefinition(id, id.Value, holdCapacity, workpiece, bot));
         return this;
     }
 
@@ -107,7 +108,8 @@ internal sealed class WorldBuilder
         bool builtAtStart = true,
         ItemId? constructionUnit = null,
         string purpose = "Test facility.",
-        long? craftHold = null)
+        long? craftHold = null,
+        StorageId? hangar = null)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
         _facilityArchetypes.Add(new FacilityArchetype(
@@ -115,7 +117,10 @@ internal sealed class WorldBuilder
             BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold));
 
         _facilities.Add(new ScenarioFacility(
-            id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell()));
+            id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell())
+        {
+            Hangar = hangar,
+        });
 
         return this;
     }

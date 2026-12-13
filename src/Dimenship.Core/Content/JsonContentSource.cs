@@ -229,6 +229,7 @@ public sealed class JsonContentSource : IContentSource
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
         var stratumList = LinkStrata(strata, paths["strata.json"], known, errors);
         CheckWorkpieces(itemList, schematicList, facilityList, stratumList, paths, errors);
+        CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
         // The envelope is read; the language is not. Reporting a program rather than half-parsing
         // one keeps the file in place without inventing a schema the programming work has to live
@@ -273,12 +274,17 @@ public sealed class JsonContentSource : IContentSource
             // otherwise become storable without anyone deciding it should (D2 Decision 4).
             var workpiece = Flag(dto.Workpiece, path, $"{at}.workpiece", errors);
 
-            if (id is null || label is null || capacity is null || workpiece is null)
+            // Required for the same reason: a bot whose author forgot the flag would be an
+            // ordinary stored good, and nothing would say a launch could not find it.
+            var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
+
+            if (id is null || label is null || capacity is null || workpiece is null || bot is null)
             {
                 continue;
             }
 
-            result.Add(new ItemDefinition(new ItemId(id), label, capacity.Value, workpiece.Value));
+            result.Add(new ItemDefinition(
+                new ItemId(id), label, capacity.Value, workpiece.Value, bot.Value));
         }
 
         return result;
@@ -345,6 +351,69 @@ public sealed class JsonContentSource : IContentSource
                     errors.Add(new ContentError(
                         paths["strata.json"], $"strata[{s}].requires",
                         $"'{item.Id}' is a workpiece, and a mission leaves from a dock, which accepts none."));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The catalog's bot rules. A bot is made by some schematic: one nothing makes could never
+    /// exist, and a hangar waiting on it would wait for good. It is never a workpiece, because a
+    /// workpiece is refused by every storage but a working buffer and a bot must sit in the
+    /// hangar. It is never a construction unit, which commissions a slot out of a facility's own
+    /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
+    /// mission lands its yield in a pad's hold, which takes no bot. A bot is allowed in a stratum's
+    /// requirements, which is what a bot is for.
+    /// </summary>
+    private static void CheckBots(
+        IReadOnlyList<ItemDefinition> items,
+        IReadOnlyList<SchematicDefinition> schematics,
+        IReadOnlyList<FacilityArchetype> facilities,
+        IReadOnlyList<StratumDefinition> strata,
+        IReadOnlyDictionary<string, string> paths,
+        List<ContentError> errors)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (!item.Bot)
+            {
+                continue;
+            }
+
+            var at = $"items[{i}]";
+            if (item.Workpiece)
+            {
+                errors.Add(new ContentError(
+                    paths["items.json"], at,
+                    $"'{item.Id}' is both a bot and a workpiece, and a bot has to sit in the hangar, " +
+                    "which no workpiece may enter."));
+            }
+
+            if (!schematics.Any(s => s.Output.Item == item.Id))
+            {
+                errors.Add(new ContentError(
+                    paths["items.json"], at,
+                    $"'{item.Id}' is a bot and no schematic produces it, so it could never exist."));
+            }
+
+            for (var f = 0; f < facilities.Count; f++)
+            {
+                if (facilities[f].ConstructionUnit == item.Id)
+                {
+                    errors.Add(new ContentError(
+                        paths["facilities.json"], $"facilities[{f}].constructionUnit",
+                        $"'{item.Id}' is a bot, and a construction unit is built into a slot and never reaches the hangar."));
+                }
+            }
+
+            for (var s = 0; s < strata.Count; s++)
+            {
+                if (strata[s].Yields.Any(y => y.Item == item.Id))
+                {
+                    errors.Add(new ContentError(
+                        paths["strata.json"], $"strata[{s}].yields",
+                        $"'{item.Id}' is a bot, and a mission lands its yield in a pad's hold, which takes none."));
                 }
             }
         }
@@ -997,6 +1066,7 @@ public sealed class JsonContentSource : IContentSource
         var facilityArchetypes = new Dictionary<ExecutorId, FacilityArchetype>();
         var buffers = new HashSet<StorageId>();
         var seenExecutors = new HashSet<string>();
+        var hangars = new List<(string At, StorageId Storage)>();
 
         for (var i = 0; i < (file.Facilities?.Count ?? 0); i++)
         {
@@ -1020,6 +1090,29 @@ public sealed class JsonContentSource : IContentSource
                 errors.Add(new ContentError(
                     path, $"{at}.localStorage", $"no storage '{local}' in this scenario."));
                 local = null;
+            }
+
+            // A mission dock draws its bots from a hangar and no other facility has one. Required
+            // of a dock, so a pad with nobody to send is met here and not at its first launch.
+            StorageId? hangar = null;
+            if (archetype is { Type: FacilityType.MissionDock })
+            {
+                var named = Required(dto.Hangar, path, $"{at}.hangar", errors);
+                if (named is not null && !storageIds.Contains(new StorageId(named)))
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.hangar", $"no storage '{named}' in this scenario."));
+                }
+                else if (named is not null)
+                {
+                    hangar = new StorageId(named);
+                    hangars.Add((at, hangar.Value));
+                }
+            }
+            else if (dto.Hangar is not null && archetype is not null)
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.hangar", "only a mission_dock has a hangar."));
             }
 
             SchematicId? initialSchematic = null;
@@ -1061,11 +1154,26 @@ public sealed class JsonContentSource : IContentSource
 
             var facility = new ScenarioFacility(
                 new ExecutorId(facilityId), archetype.Id, dto.NameOverride, new StorageId(local),
-                initialSchematic, built.Value, placed);
+                initialSchematic, built.Value, placed)
+            {
+                Hangar = hangar,
+            };
 
             facilities.Add(facility);
             facilityArchetypes[facility.Id] = archetype;
             buffers.Add(facility.LocalStorage);
+        }
+
+        // The hangar is a storage of its own, placed, and nothing a facility works. One that is a
+        // facility's local storage would be a buffer with a crew in it.
+        foreach (var (at, storage) in hangars)
+        {
+            if (buffers.Contains(storage))
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.hangar",
+                    $"'{storage}' is a facility's local storage, and a hangar is a storage of its own."));
+            }
         }
 
         // A storage with no cell of its own must be drawn inside some facility's card. One that is
@@ -1414,6 +1522,16 @@ public sealed class JsonContentSource : IContentSource
         if (hold is not null)
         {
             var holdId = new StorageId(hold);
+            foreach (var (at, storage) in hangars)
+            {
+                if (storage == holdId)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.hangar",
+                        $"'{storage}' is the hold, and a hangar is a storage of its own: the hold takes no bot."));
+                }
+            }
+
             for (var i = 0; i < facilities.Count; i++)
             {
                 var facility = facilities[i];

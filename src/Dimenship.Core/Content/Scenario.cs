@@ -114,7 +114,16 @@ public sealed record ScenarioFacility(
     StorageId LocalStorage,
     SchematicId? InitialSchematic,
     bool BuiltAtStart,
-    NodePlacement Placement);
+    NodePlacement Placement)
+{
+    /// <summary>
+    /// The storage a mission dock draws its bots from and returns them to: the hangar. Required of
+    /// a mission dock and refused on any other facility, so a pad that cannot find its crew is a
+    /// content error and not a launch that quietly has nobody to send. It is an init property for
+    /// the reason <see cref="Scenario.Intro"/> is: a facility that is not a dock never names one.
+    /// </summary>
+    public StorageId? Hangar { get; init; }
+}
 
 /// <summary>
 /// A transport line the campaign starts with. It is an edge, so it has no placement: the graph

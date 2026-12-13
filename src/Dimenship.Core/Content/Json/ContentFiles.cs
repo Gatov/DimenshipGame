@@ -57,6 +57,8 @@ public sealed record ItemDto
 
     public bool? Workpiece { get; init; }
 
+    public bool? Bot { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -308,6 +310,8 @@ public sealed record ScenarioFacilityDto
     public string? NameOverride { get; init; }
 
     public string? LocalStorage { get; init; }
+
+    public string? Hangar { get; init; }
 
     public string? InitialSchematic { get; init; }
 

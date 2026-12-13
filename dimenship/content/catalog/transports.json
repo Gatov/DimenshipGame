@@ -84,6 +84,13 @@
       "throughputPerTick": 500,
       "standingPowerDraw": 200,
       "notes": "Docks are joined to storage and to nothing else, per the GDD. Nothing is queued on these lines, so they sit idle - the honest reading of a dock that cannot launch anything yet."
+    },
+    {
+      "id": "hangar_link",
+      "label": "Hangar Line",
+      "throughputPerTick": 500,
+      "standingPowerDraw": 200,
+      "notes": "A factory's buffer to the hangar. 500 a tick moves one whole bot (1000) in two ticks, the same figure as dock_link: a bot is a unit of work made once and carried once, so the line is sized to the bot and not to a stage's flow."
     }
   ]
 }

@@ -14,8 +14,17 @@ namespace Dimenship.Core.Content;
 /// intermediate silently storable. It is not a fitting, and it is not the shipped
 /// <c>component</c> or <c>module</c>, both of which stay ordinary stored goods.
 /// </para>
+/// <para>
+/// <paramref name="Bot"/> marks the bot tier: what a Launch Pad's hangar holds and a mission crews
+/// from, and what the main hold does not take. It is required in <c>items.json</c> for the same
+/// reason as <paramref name="Workpiece"/>, because a default of false would let an author who
+/// forgot it leave a new bot sitting in the hold where no launch could find it. A bot is none of
+/// the other tiers: never a workpiece, never a construction unit and never a site's yield, and
+/// some schematic must make it.
+/// </para>
 /// </summary>
-public sealed record ItemDefinition(ItemId Id, string Label, long HoldCapacity, bool Workpiece = false);
+public sealed record ItemDefinition(
+    ItemId Id, string Label, long HoldCapacity, bool Workpiece = false, bool Bot = false);
 
 /// <summary>
 /// Something that draws power and does nothing else, such as the stabilization field. It owns no

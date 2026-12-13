@@ -98,6 +98,10 @@ internal static class DefaultVessel
     public static readonly StorageId DockAHold = new("dock_a_hold");
     public static readonly StorageId DockBHold = new("dock_b_hold");
 
+    /// <summary>The one storage both Launch Pads draw their bots from. It has a cell of its own
+    /// under the pads and belongs to no facility's card.</summary>
+    public static readonly StorageId Hangar = new("hangar");
+
     /// <summary>The vessel's permanent energy sink. It draws and produces nothing.</summary>
     public static readonly PowerSinkId StabilizationField = new("stabilization_field");
     public static readonly SchematicId ExtractHydrogen = new("extract_hydrogen");
@@ -144,4 +148,14 @@ internal static class DefaultVessel
     public static readonly ExecutorId DockAReturn = new("dock_a_return");
     public static readonly ExecutorId DockBSupply = new("dock_b_supply");
     public static readonly ExecutorId DockBReturn = new("dock_b_return");
+
+    /// <summary>Each factory's line to the hangar. Alpha's is built; Beta's and Gamma's come with
+    /// their factories.</summary>
+    public static readonly ExecutorId FactoryAHangar = new("factory_a_hangar");
+
+    /// <inheritdoc cref="FactoryAHangar"/>
+    public static readonly ExecutorId FactoryBHangar = new("factory_b_hangar");
+
+    /// <inheritdoc cref="FactoryAHangar"/>
+    public static readonly ExecutorId FactoryCHangar = new("factory_c_hangar");
 }

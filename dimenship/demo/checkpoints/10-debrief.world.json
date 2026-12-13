@@ -48,6 +48,12 @@
           ]
         },
         {
+          "id": "hangar",
+          "archetype": "hangar",
+          "nameOverride": "Hangar",
+          "stock": []
+        },
+        {
           "id": "extractor_buffer",
           "archetype": "facility_buffer",
           "nameOverride": "Extractor Buffer",
@@ -4091,6 +4097,54 @@
           "status": "NoTasksQueued"
         },
         {
+          "id": "factory_a_hangar",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Alpha Hangar Line",
+          "from": "factory_a_buffer",
+          "to": "hangar",
+          "built": true,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 6,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 200,
+          "status": "NoTasksQueued"
+        },
+        {
+          "id": "factory_b_hangar",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Beta Hangar Line",
+          "from": "factory_b_buffer",
+          "to": "hangar",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 5,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
+          "id": "factory_c_hangar",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Gamma Hangar Line",
+          "from": "factory_c_buffer",
+          "to": "hangar",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 4,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
           "id": "dock_a_supply",
           "archetype": "dock_link",
           "nameOverride": "Dock Alpha Supply",
@@ -4160,8 +4214,8 @@
         "stabilization_field"
       ],
       "energy": {
-        "capacity": 10000,
-        "drawLastTick": 8611,
+        "capacity": 10100,
+        "drawLastTick": 8811,
         "capHits": 0,
         "starvedTicks": 0
       },

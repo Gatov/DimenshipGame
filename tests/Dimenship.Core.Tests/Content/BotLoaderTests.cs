@@ -1,0 +1,121 @@
+using Dimenship.Core.Content;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Content;
+
+/// <summary>
+/// The bot tier's loader rules. The tree is <see cref="ContentTree"/>, in which the alloy is made
+/// by a schematic, and each test makes one item a bot and breaks exactly one thing about it.
+/// </summary>
+public class BotLoaderTests
+{
+    private const string OreItem =
+        "\"holdCapacity\": 1000000, \"workpiece\": false, \"bot\": false";
+
+    private const string AlloyItem =
+        "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": false";
+
+    private const string BotAlloy =
+        "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": true";
+
+    private static string Site(string requires, string yields) => $$"""
+        {
+          "strata": [
+            {
+              "id": "shelf",
+              "label": "Shelf",
+              "kind": "mining",
+              "requires": [ {{requires}} ],
+              "yields": [ {{yields}} ],
+              "transitTicks": 5,
+              "workTicks": 10,
+              "energyCost": 0,
+              "hazardPermille": 0
+            }
+          ]
+        }
+        """;
+
+    private static string Report(ContentLoadResult result) =>
+        string.Join("\n", result.Errors.Select(e => e.ToString()));
+
+    [Test]
+    public void ABotSomeSchematicMakes_AndASiteRequires_Loads()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Write(ContentTree.Strata, Site("""{ "item": "alloy", "quantity": 100 }""", ""))
+            .Load();
+
+        Assert.That(result.Errors, Is.Empty, Report(result));
+        Assert.That(result.Catalog!.Item(new("alloy"))!.Bot, Is.True);
+        Assert.That(result.Catalog.Item(new("ore"))!.Bot, Is.False);
+    }
+
+    [Test]
+    public void AnItemWithoutABotFlag_IsRejected_RatherThanDefaultedToStorable()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"workpiece\": false")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].bot" && e.Message.Contains("is required")),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void AnItemThatIsBothABotAndAWorkpiece_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, "\"holdCapacity\": 500000, \"workpiece\": true, \"bot\": true")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[1]"
+                && e.Message.Contains("both a bot and a workpiece")),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void ABotNoSchematicMakes_IsRejected()
+    {
+        // Ore is the one item the tree's only schematic consumes and does not make.
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"workpiece\": false, \"bot\": true")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0]"
+                && e.Message.Contains("no schematic produces it")),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void ABotAsAConstructionUnit_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Edit(ContentTree.Facilities, "\"constructionUnit\": null", "\"constructionUnit\": \"alloy\"")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[0].constructionUnit"
+                && e.Message.Contains("is a bot")),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void ABotAsASiteYield_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Write(ContentTree.Strata, Site("", """{ "item": "alloy", "quantity": 100 }"""))
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].yields"
+                && e.Message.Contains("is a bot")),
+            Is.True, Report(result));
+    }
+}
