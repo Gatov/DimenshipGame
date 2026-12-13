@@ -90,4 +90,55 @@ public class RecipeOrderTests
         Assert.That(engine.Snapshot.Plans.Single(p => p.Id == plan).State, Is.EqualTo(PlanState.Complete));
         Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False, "once the plan ends");
     }
+
+    [Test]
+    public void Progress_CountsTheOrdersFinishedSteps_AndIsNullBeforeAndAfter()
+    {
+        var engine = Shipped.Engine();
+        var bot = DefaultVessel.ExtractionBot;
+
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "before any order");
+
+        engine.Execute(RecipeOrder.For(Shipped.Catalog, bot)!.Order);
+        var first = RecipeOrder.Progress(engine.Snapshot, bot);
+
+        Assert.That(first, Is.Not.Null);
+        Assert.That(first!.Done, Is.EqualTo(0));
+        Assert.That(first.Total, Is.GreaterThan(1), "an order is several steps: inputs carried, the run, the bot carried home");
+
+        var seen = new List<int> { first.Done };
+        for (var i = 0; i < 3_000 && RecipeOrder.UnderWay(engine.Snapshot, bot); i++)
+        {
+            engine.Advance(1);
+            if (RecipeOrder.Progress(engine.Snapshot, bot) is { } now && now.Done != seen[^1])
+            {
+                Assert.That(now.Total, Is.EqualTo(first.Total), "the step count holds while the order runs");
+                seen.Add(now.Done);
+            }
+        }
+
+        Assert.That(seen, Is.Ordered, "steps only go forward");
+        Assert.That(seen.Count, Is.GreaterThan(1), "the reading moves while the order runs");
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "once the plan ends");
+    }
+
+    [Test]
+    public void UnderWay_IsFalse_ForAPlanThatOnlyCarriesTheItemSomewhere_AsTheLaunchPadsLoadDoes()
+    {
+        var engine = Shipped.Engine();
+        var bot = DefaultVessel.ExtractionBot;
+        engine.Execute(RecipeOrder.For(Shipped.Catalog, bot)!.Order);
+        for (var i = 0; i < 3_000 && RecipeOrder.UnderWay(engine.Snapshot, bot); i++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Free(DefaultVessel.ResourceStorage, bot), Is.EqualTo(1_000), "the bot is made and in the hold");
+
+        var load = engine.Execute(new OrderGoal(new ItemAmount(bot, 1_000), DefaultVessel.DockAHold));
+
+        Assert.That(load, Is.InstanceOf<CommandAccepted>());
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False,
+            "loading a bot onto a pad is not assembling one, and ASSEMBLE must not read ASSEMBLING");
+    }
 }

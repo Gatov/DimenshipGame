@@ -537,12 +537,14 @@ public sealed partial class LoadoutsFocus : PanelBase
         }
 
         var state = AssembleState.Hidden;
+        AssemblyProgress? progress = null;
 
         if (Current is { Recipe: { } recipe }
             && RecipeOrder.For(ShellContent.Catalog, new ItemId(recipe)) is not null)
         {
-            if (_snapshot is { } snapshot && RecipeOrder.UnderWay(snapshot, new ItemId(recipe)))
+            if (_snapshot is { } snapshot && RecipeOrder.Progress(snapshot, new ItemId(recipe)) is { } under)
             {
+                progress = under;
                 _assembleGate.Disarm();
                 state = AssembleState.Assembling;
             }
@@ -552,7 +554,7 @@ public sealed partial class LoadoutsFocus : PanelBase
             }
         }
 
-        _strip.SetAssemble(state, _assembleRefusal);
+        _strip.SetAssemble(state, _assembleRefusal, progress);
     }
 
     /// <summary>

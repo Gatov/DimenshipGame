@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Godot;
 
@@ -162,7 +163,9 @@ public sealed partial class LoadoutStrip : PanelContainer
     /// one. Visibility and text are assigned only when they change, because this runs on every
     /// snapshot and a control rewritten per tick is one a press can land on mid-rewrite.
     /// </summary>
-    public void SetAssemble(AssembleState state, string? refusal)
+    /// <param name="progress">The order's steps while <see cref="AssembleState.Assembling"/>, read
+    /// as ASSEMBLING · STEP 3 OF 5, so the reading moves while the factory works.</param>
+    public void SetAssemble(AssembleState state, string? refusal, AssemblyProgress? progress = null)
     {
         if (!IsNodeReady())
         {
@@ -176,6 +179,13 @@ public sealed partial class LoadoutStrip : PanelContainer
             _assembleButton.Visible = state is AssembleState.Ready or AssembleState.Armed;
             _assembling.Visible = state == AssembleState.Assembling;
             _assembleButton.Text = state == AssembleState.Armed ? "CONFIRM ASSEMBLE" : "ASSEMBLE";
+        }
+
+        if (state == AssembleState.Assembling)
+        {
+            _assembling.Text = progress is { Total: > 0 } p
+                ? $"ASSEMBLING · STEP {Math.Min(p.Done + 1, p.Total)} OF {p.Total}"
+                : "ASSEMBLING";
         }
 
         var shown = state is AssembleState.Ready or AssembleState.Armed ? refusal : null;
