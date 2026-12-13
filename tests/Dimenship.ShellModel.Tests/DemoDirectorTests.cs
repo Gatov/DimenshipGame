@@ -330,8 +330,9 @@ public class DemoDirectorTests
         var mission = vessel.Engine.Snapshot.Missions.Single().Id;
 
         // The shell hands the launch to the Missions panel before the director sees it: until the
-        // capture, a trip is drawn by the program on screen, which is the one about to be captured.
-        Assert.That(director.TripProgram(mission, () => ArchiveRetrieval.Preset), Is.SameAs(ArchiveRetrieval.Preset));
+        // capture there is no program of the trip's, and the shell draws it by the program on screen,
+        // which is the one about to be captured.
+        Assert.That(director.ProgramOf(mission), Is.Null);
 
         director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
 
@@ -340,8 +341,8 @@ public class DemoDirectorTests
         var edited = Recovering();
         director.Observe(vessel.Engine.Snapshot, edited, false);
 
-        Assert.That(director.TripProgram(mission, () => edited), Is.SameAs(ArchiveRetrieval.Preset));
-        Assert.That(ArchiveRetrieval.Resolve(director.TripProgram(mission, () => edited)).Kind, Is.EqualTo(OutcomeKind.Scorched));
+        Assert.That(director.ProgramOf(mission), Is.SameAs(ArchiveRetrieval.Preset));
+        Assert.That(ArchiveRetrieval.Resolve(director.ProgramOf(mission)!).Kind, Is.EqualTo(OutcomeKind.Scorched));
         Assert.That(ArchiveRetrieval.Resolve(edited).Kind, Is.EqualTo(OutcomeKind.Recovered));
     }
 

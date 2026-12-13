@@ -373,15 +373,18 @@ public sealed partial class ShellRoot : Control
     private int MsPerTick() => _director is not null || _driver.IsPaused ? 0 : 1000 / _driver.Speed;
 
     /// <summary>
-    /// The program the Missions panel draws <paramref name="mission"/> by. Reads the field and not a
+    /// The program the Missions panel draws <paramref name="mission"/> by: the one it launched with
+    /// (<see cref="DemoDirector.ProgramOf"/>), so a presenter who edits Archive Retrieval mid-flight
+    /// and features the trip again still sees the walk the debrief judges. Reads the field and not a
     /// director captured once, because a presenter jump replaces the director (with the captured
     /// trips its checkpoint restored), and a closure over the old one would answer for a world that
-    /// is gone. Without a director (a campaign) it is the program on screen.
+    /// is gone. The program on screen answers without a director (a campaign), and for a trip the
+    /// director has not captured: the frame the console is handed the launch before the director
+    /// sees it, when it is the program about to be captured, or a trip to a site whose timeline reads
+    /// no program.
     /// </summary>
     private MissionProgram TripProgram(MissionId mission) =>
-        _director is { } director
-            ? director.TripProgram(mission, _context.ArchiveProgram)
-            : _context.ArchiveProgram();
+        _director?.ProgramOf(mission) ?? _context.ArchiveProgram();
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 

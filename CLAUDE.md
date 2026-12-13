@@ -667,8 +667,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
   bot's archive moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`);
   only the patrol and the Rift's work are authored. **The feed and the cards draw a trip by
-  `ShellContext.TripProgram`**: in a demo shell `DemoDirector.TripProgram`, the program the trip
-  launched with (`ProgramOf`), read off the current director so a jump's restored one answers; in a
+  `ShellContext.TripProgram`**: in a demo shell `DemoDirector.ProgramOf`, the program the trip
+  launched with, read off the current director so a jump's restored one answers; in a
   campaign, or for a trip not yet captured (the frame the console is handed the launch before the
   director sees it), the program on screen. So a presenter who edits Archive Retrieval mid-flight and
   features the trip again still sees the walk the debrief judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)

@@ -75,8 +75,7 @@ public class FastForwardTests
         Missions.LaunchFromDockA(vessel);
 
         var completedBefore = engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete);
-        while (engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
-            engine.Advance(1);
+        Missions.AdvanceUntilAllHome(engine);
 
         Assert.That(engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete), Is.EqualTo(completedBefore));
     }

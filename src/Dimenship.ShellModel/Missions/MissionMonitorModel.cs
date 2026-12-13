@@ -100,15 +100,16 @@ public sealed class MissionMonitorModel
     }
 
     /// <summary>
-    /// The scenario's Launch Pads: every facility whose archetype carries a <c>CraftHold</c>, in
-    /// declaration order, which is the order their feeds keep for good.
+    /// The scenario's Launch Pads: every facility whose archetype is a
+    /// <see cref="FacilityType.MissionDock"/>, as the engine tells a pad, in declaration order, which
+    /// is the order their feeds keep for good.
     /// </summary>
     public static IReadOnlyList<ExecutorId> PadsOf(ContentCatalog catalog, Scenario scenario)
     {
         var pads = new List<ExecutorId>();
         foreach (var facility in scenario.Facilities)
         {
-            if (catalog.Facility(facility.Archetype)?.CraftHold is not null)
+            if (catalog.Facility(facility.Archetype)?.Type == FacilityType.MissionDock)
             {
                 pads.Add(facility.Id);
             }
@@ -126,6 +127,14 @@ public sealed class MissionMonitorModel
     /// may still take the space back.
     /// </summary>
     public bool FeaturedChosen { get; private set; }
+
+    /// <summary>
+    /// Whether the featured feed is a pad's with a mission under way, as of the last observation: the
+    /// demo raises the console while one is on screen (Decision 9), and a landed trip featured for its
+    /// result does not count.
+    /// </summary>
+    public bool FeaturedUnderWay => Featured.Pad is { } pad
+        && _readings.TryGetValue(pad, out var reading) && reading.UnderWay is not null;
 
     /// <summary>
     /// The events emitted since the events feed was last featured, which the events card counts
@@ -254,15 +263,7 @@ public sealed class MissionMonitorModel
     /// feed as chosen if the pad has one, and otherwise does nothing: a selection that took the main
     /// space for an empty feed would blank the monitor to show nothing.
     /// </summary>
-    public void Select(ExecutorId pad)
-    {
-        if (HasFeed(pad))
-        {
-            Featured = new FeedKey(pad);
-            FeaturedChosen = true;
-            MarkFeaturedSeen();
-        }
-    }
+    public void Select(ExecutorId pad) => Choose(new FeedKey(pad));
 
     /// <summary>
     /// What the featured pad shows is seen: its trip under way is no longer an unwatched launch, and
