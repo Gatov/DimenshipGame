@@ -671,9 +671,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   never frosted (the projection design's Decision 7: the frost samples the backdrop, and behind this
   glass is the dimmed shell). The panel draws it in `_Draw`, beneath its children, over an empty
   `ShellTheme.Projector()` box; the campaign intro draws it the same way and so shares the look. The
-  overlay sizes and centres the briefing over the centre view (`BriefingPanel.Fit`, at most 960 wide):
-  title across the top, the beat's drawing in a gridded frame on the left, and the body (at plate size),
-  objectives, hint and commands on the right. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
+  overlay sizes and centres the briefing over the centre view at 16:9 (`BriefingPanel.Fit`, at most
+  1100 wide, growing taller only if its orders need it): title across the top, the beat's drawing in a
+  gridded frame on the left half, and the body (at plate size), objectives, hint and commands on the
+  right. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
+  because a 16:9 pane holding four lines of trace read as an empty screen. The campaign intro is 16:9
+  too, its drawings beside its sentences (`PlateFrame`'s `beside`), where the demo's opaque plate keeps
+  them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
   lit glass in corner brackets. It replaced a frosted strip at two fifths of the window's width along
   its foot, which a playtest found too small and not like glass. The `GlassSlab` draws the same pane
   on the trapezoid `GlassMotion.Slab` answers, swinging up from the emitter (a drop of 0) onto the

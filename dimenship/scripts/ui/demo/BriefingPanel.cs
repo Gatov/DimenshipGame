@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// the owner's sketch draws a mission directive. The kicker and sim clock and the title run across
 /// the top; beneath them the beat's line art is projected into a gridded frame on the left, and the
 /// body, the objectives, the hint and the two commands stand on the right. The overlay places and
-/// sizes it from the centre view (<see cref="Fit"/>), so it is as large as the view allows at
+/// sizes it from the centre view (<see cref="Fit"/>) at 16:9, as large as the view allows at
 /// 1280x720 and no larger than <see cref="MaxWidth"/> above it.
 /// <para>
 /// It was a strip at two fifths of the window's width along its bottom edge, with a 180-pixel art
@@ -45,19 +45,16 @@ namespace Dimenship.Ui;
 public sealed partial class BriefingPanel : PanelContainer
 {
     /// <summary>The widest the glass grows, in pixels: past it, the orders' lines run longer than reads at a glance.</summary>
-    private const float MaxWidth = 960f;
+    private const float MaxWidth = 1100f;
 
-    /// <summary>The art frame's height as a share of the centre view's, and its bounds in pixels.</summary>
-    private const float ArtHeightShare = 0.5f;
+    /// <summary>
+    /// The art frame's share of the glass's width: a drawing beside its orders, never over them. It
+    /// takes the whole height under the title, so the frame and the orders end level.
+    /// </summary>
+    private const float ArtWidthShare = 0.5f;
 
-    private const float ArtMinHeight = 180f;
-
-    private const float ArtMaxHeight = 340f;
-
-    /// <summary>The art frame's widest share of the glass, and its widest aspect: a drawing beside its orders, never over them.</summary>
-    private const float ArtWidthShare = 0.46f;
-
-    private const float ArtAspect = 4f / 3f;
+    /// <summary>The art frame's shortest, in pixels, for a glass whose orders are shorter than the drawing needs.</summary>
+    private const float ArtMinHeight = 160f;
 
     private readonly Control _artFrame;
     private readonly LaserArt _art;
@@ -72,6 +69,9 @@ public sealed partial class BriefingPanel : PanelContainer
 
     /// <summary>Whether the bound beat names any art; whether it can be shown is <see cref="HasArt"/>.</summary>
     private bool _artBound;
+
+    /// <summary>The centre view's size at the last <see cref="Fit"/>, null before the first.</summary>
+    private Vector2? _fitted;
 
     private readonly Label _kicker;
     private readonly Label _clock;
@@ -128,7 +128,7 @@ public sealed partial class BriefingPanel : PanelContainer
         column.AddChild(columns);
 
         // The drawing, projected into a gridded frame, the trace inset from its border.
-        _artFrame = new Control { Visible = false, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        _artFrame = new Control { Visible = false, SizeFlagsVertical = SizeFlags.Fill };
         _artFrame.Draw += () => ProjectorGlass.DrawGrid(_artFrame, new Rect2(Vector2.Zero, _artFrame.Size));
         columns.AddChild(_artFrame);
 
@@ -202,19 +202,22 @@ public sealed partial class BriefingPanel : PanelContainer
     }
 
     /// <summary>
-    /// Sizes the glass for a centre view of <paramref name="frame"/>: as wide as the view less its
-    /// inset, up to <see cref="MaxWidth"/>, and the art frame half the view's height within its
-    /// bounds, never wider than <see cref="ArtWidthShare"/> of the glass. The height is the content's,
-    /// which the overlay reads back to place it.
+    /// Sizes the glass for a centre view of <paramref name="frame"/>: 16:9, as wide as the view less
+    /// its inset allows, up to <see cref="MaxWidth"/>, and no taller than the view less its inset
+    /// and the emitter's reach. A beat whose orders need more height than that grows the glass
+    /// taller rather than clip them. A beat with no drawing to show (the debrief, or art that
+    /// failed) keeps the width and takes only its text's height: a 16:9 pane with four lines of
+    /// trace in it read as an empty screen. The overlay reads the size back to place it, and
+    /// places it again when a bind or a failed drawing changes the content.
     /// </summary>
     public void Fit(Vector2 frame)
     {
-        var width = Mathf.Min(frame.X - (2 * ShellPalette.Space2Xl), MaxWidth);
-        var artHeight = Mathf.Clamp(frame.Y * ArtHeightShare, ArtMinHeight, ArtMaxHeight);
-        var artWidth = Mathf.Min(width * ArtWidthShare, artHeight * ArtAspect);
+        _fitted = frame;
+        var room = frame.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
+        var width = Mathf.Min(Mathf.Min(frame.X - (2 * ShellPalette.Space2Xl), MaxWidth), room * 16f / 9f);
 
-        CustomMinimumSize = new Vector2(width, 0);
-        _artFrame.CustomMinimumSize = new Vector2(artWidth, artHeight);
+        CustomMinimumSize = new Vector2(width, HasArt ? width * 9f / 16f : 0);
+        _artFrame.CustomMinimumSize = new Vector2(width * ArtWidthShare, ArtMinHeight);
     }
 
     /// <summary>The glass beneath every child, and its emitter below the panel's own rect.</summary>
@@ -355,7 +358,18 @@ public sealed partial class BriefingPanel : PanelContainer
     /// has a size: a briefing whose art is missing or broken shows without the frame, never with an
     /// empty frame where the drawing should be.
     /// </summary>
-    private void ShowArt() => DemoOverlay.SetShown(_artFrame, HasArt);
+    private void ShowArt()
+    {
+        DemoOverlay.SetShown(_artFrame, HasArt);
+
+        // Fitted again, because the glass's height depends on whether there is a drawing, and the
+        // 16:9 minimum would otherwise hide the change from the overlay: a debrief after a directive
+        // kept the directive's height. A changed minimum is what tells the overlay to place it again.
+        if (_fitted is { } frame)
+        {
+            Fit(frame);
+        }
+    }
 
     private void ClearBody()
     {

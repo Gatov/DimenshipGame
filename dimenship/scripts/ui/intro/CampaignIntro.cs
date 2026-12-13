@@ -32,14 +32,22 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class CampaignIntro : Control
 {
-    /// <summary>The sentences' width: the story plate's reading measure.</summary>
-    private const int ColumnWidth = 560;
+    /// <summary>
+    /// The glass's widest, in pixels. The glass is 16:9 at whatever width the centre view allows up
+    /// to this: stacked, four drawings over four sentences made a portrait pane narrower than the
+    /// demo's briefing beside it, so the sentences now stand beside the drawings.
+    /// </summary>
+    private const float MaxWidth = 1100f;
 
-    /// <summary>The drawings' tallest, at 16:9. A little under the story plate's, because here the glass and the heading take room too.</summary>
-    private const int ArtMaxHeight = 315;
+    /// <summary>The sentences' column as a share of the glass's width, and its bounds: a reading measure beside the drawings.</summary>
+    private const float ColumnShare = 0.4f;
+
+    private const float ColumnMin = 300f;
+
+    private const float ColumnMax = 440f;
 
     /// <summary>The drawings' shortest: below it the intro's four quarter-canvas panels stop reading as pictures.</summary>
-    private const int ArtMinHeight = 158;
+    private const float ArtMinHeight = 158f;
 
     private readonly ScenarioIntro _intro;
     private readonly Control _frame;
@@ -114,16 +122,22 @@ public sealed partial class CampaignIntro : Control
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         _panel.AddChild(column);
 
+        // The kicker and title as a briefing's are, so the two projections read as one console.
         var kicker = ShellTheme.Text(_intro.Kicker, ShellTheme.Caption);
+        kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
+        kicker.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         column.AddChild(kicker);
 
-        var title = ShellTheme.Text(_intro.Title, ShellTheme.Heading);
+        var title = ShellTheme.Text(_intro.Title, ShellTheme.Headline);
         column.AddChild(title);
 
         var divider = ShellTheme.Divider();
         column.AddChild(divider);
 
-        _plate = new PlateFrame(new Vector2(ArtMaxHeight * 16f / 9f, ArtMaxHeight), ColumnWidth);
+        _plate = new PlateFrame(new Vector2(ArtMinHeight * 16f / 9f, ArtMinHeight), ColumnMin, beside: true)
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
         _plate.Bind(
             _intro.Body.Where(p => p.Art is not null).Select(p => StoryArt.PathOf(p.Art!)).ToList(),
             _intro.Body.Select(p => p.Text).ToList());
@@ -252,27 +266,29 @@ public sealed partial class CampaignIntro : Control
     }
 
     /// <summary>
-    /// Centres the panel on the centre view at its own size, with the drawings as tall as the view
-    /// leaves room for between <see cref="ArtMinHeight"/> and <see cref="ArtMaxHeight"/>: on a
-    /// small window the four sentences still fit beneath them rather than running off the glass.
+    /// Sizes the glass to 16:9 within the centre view, less its inset and the emitter's reach, up to
+    /// <see cref="MaxWidth"/>; gives the sentences their column and the drawings the rest of the
+    /// width, at 16:9; and centres the glass and its emitter on the view. On a small window the
+    /// sentences can need more height than 16:9 gives, and the glass then grows taller rather than
+    /// clip them.
     /// </summary>
     private void Place()
     {
         var frame = _frame.GetGlobalRect();
         var room = frame.Size.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
+        var width = Mathf.Min(Mathf.Min(frame.Size.X - (2 * ShellPalette.Space2Xl), MaxWidth), room * 16f / 9f);
+        var column = Mathf.Clamp(width * ColumnShare, ColumnMin, ColumnMax);
+        var art = Mathf.Max(width - (3 * ShellPalette.Space2Xl) - column, ArtMinHeight * 16f / 9f);
 
+        _plate.ColumnWidth = column;
+        _plate.ArtSize = new Vector2(art, art * 9f / 16f);
+        _panel.CustomMinimumSize = new Vector2(width, width * 9f / 16f);
         _panel.ResetSize();
-        var rest = _panel.Size.Y - _plate.ArtSize.Y;
-        var art = Mathf.Clamp(room - rest, ArtMinHeight, ArtMaxHeight);
-        if (!Mathf.IsEqualApprox(art, _plate.ArtSize.Y))
-        {
-            _plate.ArtSize = new Vector2(art * 16f / 9f, art);
-            _panel.ResetSize();
-        }
 
         // Centred with the emitter's reach beneath it counted in, so the glass and its emitter
-        // together stand at the centre.
-        var corner = frame.Position + ((frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach)) / 2);
+        // together stand at the centre; never above the view's own inset.
+        var free = frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach);
+        var corner = frame.Position + new Vector2(free.X / 2, Mathf.Max(ShellPalette.Space2Xl, free.Y / 2));
         _panel.Position = corner - GlobalPosition;
     }
 
