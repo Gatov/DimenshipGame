@@ -10,8 +10,8 @@ namespace Dimenship.ShellModel.Missions;
 public sealed record Facing(string Toward, string? TurningFrom, int TurnPermille, bool Burning);
 
 /// <summary>
-/// The space miner's flight between two places (the space mining bot spec): it points at its
-/// target and burns, flips end over end at the midpoint, burns again to stop, then turns to face
+/// The space miner's flight between two places (the space mining bot spec): it turns from what it
+/// last faced to its target, points at it and burns, flips end over end at the midpoint, burns again to stop, then turns to face
 /// what it came for. That is how a craft with one main thruster and nothing to push against
 /// travels, and it is what makes the bot read as flying through vacuum rather than driving.
 /// </summary>
@@ -27,6 +27,9 @@ public static class FlightProfile
     /// <summary>The window, in permille of a flight, in which the bot flips to brake.</summary>
     public const int FlipStart = 470, FlipEnd = 530;
 
+    /// <summary>Until here a flight that follows other work turns from what that work faced to its target.</summary>
+    public const int DepartTurnEnd = 60;
+
     /// <summary>From here to the end of a flight the bot, stopped, turns to face what it came for.</summary>
     public const int ArriveTurnStart = 940;
 
@@ -41,13 +44,16 @@ public static class FlightProfile
 
     /// <summary>
     /// Which way the bot faces at progress <paramref name="p"/> through <paramref name="fly"/>:
-    /// toward its destination while it accelerates, back toward where it came from while it brakes,
-    /// and toward the event's <see cref="TimelineEvent.Face"/> (its destination if none is named)
-    /// once it has stopped.
+    /// turning from <paramref name="before"/> (what the bot faced as the flight began, null for a
+    /// first flight) toward its destination, then toward its destination while it accelerates,
+    /// back toward where it came from while it brakes, and toward the event's
+    /// <see cref="TimelineEvent.Face"/> (its destination if none is named) once it has stopped.
     /// </summary>
-    public static Facing FacingAt(TimelineEvent fly, int p)
+    public static Facing FacingAt(TimelineEvent fly, int p, string? before = null)
     {
         var face = fly.Face ?? fly.To;
+        if (p < DepartTurnEnd && before is not null && before != fly.To)
+            return new Facing(fly.To, before, Turn(p, 0, DepartTurnEnd), Burning: false);
         if (p < FlipStart)
             return new Facing(fly.To, null, 0, Burning: true);
         if (p < FlipEnd)

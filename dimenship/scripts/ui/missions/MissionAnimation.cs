@@ -525,23 +525,27 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>
     /// The angle the bot's glyph is drawn at, or null to draw it upright: a walker, and a bot
     /// between events, faces nothing. A turn blends from facing <see cref="Facing.TurningFrom"/> to
-    /// facing <see cref="Facing.Toward"/>, both looked at from where the bot is now, the shorter way
-    /// (<see cref="StageMarks.Turn"/>).
+    /// facing <see cref="Facing.Toward"/>, the shorter way (<see cref="StageMarks.Turn"/>), each
+    /// looked at from the place its leg names (<see cref="Leg.Viewpoint"/>) and never from where
+    /// the bot is drawn, which is rounded and made the flip's half turn swing both ways by turns.
     /// </summary>
     private double? Heading(StagePose pose)
     {
-        if (pose.Bot is null || pose.BotFacing is not { } facing || _art is null)
+        if (pose.Bot is not { } leg || pose.BotFacing is not { } facing || _art is null)
         {
             return null;
         }
 
-        var at = BotCentre(pose);
-        var toward = StageMarks.Heading(at, _art.Places[facing.Toward]);
+        var toward = Look(leg, facing.Toward);
 
         return facing.TurningFrom is { } from
-            ? StageMarks.Turn(StageMarks.Heading(at, _art.Places[from]), toward, facing.TurnPermille)
+            ? StageMarks.Turn(Look(leg, from), toward, facing.TurnPermille)
             : toward;
     }
+
+    /// <summary>The heading toward <paramref name="place"/>, from where <paramref name="leg"/> says the bot looks.</summary>
+    private double Look(Leg leg, string place) =>
+        StageMarks.Heading(_art!.Places[leg.Viewpoint(place)], _art.Places[place]);
 
     /// <summary>Turns the bot's glyph about its centre to face where the pose says it faces.</summary>
     private void Turn(StagePose pose)

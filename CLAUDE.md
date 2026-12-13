@@ -147,8 +147,12 @@ pad card, the header and the drone never name two sorties, and in each slot the 
 `dock` → `stand_k` (`Fly`), cuts (`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads
 (`Unload`), the four kinds appended after `Return`. Sortie `k` visits rock `k mod 6 + 1`, and
 `MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive. A `Fly` is a flip and
-burn (`FlightProfile`): burn toward the target, flip between 470 and 530 permille, burn to stop,
-and turn to face what it came for from 940, eased by `Distance` and never a straight lerp.
+burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
+toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
+940, eased by `Distance` and never a straight lerp. Each place is looked at from the place
+`Leg.Viewpoint` names (a leg's end from its other end), never from the bot's rounded position,
+which made the flip swing both ways by turns; `MinerFacingTests` samples every permille of the
+shipped trip for a jump. `MissionTimeline.Places` includes the places the bot only faces.
 `StagePose.BotFacing` names the place the drone faces (and the one it is turning from) and never
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the

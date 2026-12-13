@@ -27,7 +27,28 @@ public sealed record TimelineEvent(TimelineEventKind Kind, string From, string T
 /// looking both places up in the scene's sidecar, so a place named here and missing there is a
 /// scene bug, not a pose the model could have caught.
 /// </summary>
-public sealed record Leg(string From, string To, int Permille);
+public sealed record Leg(string From, string To, int Permille)
+{
+    /// <summary>
+    /// The place the bot looks at <paramref name="place"/> from. Each end of a leg is looked at
+    /// from the other, so facing ahead and facing back are the leg's own direction and its exact
+    /// reverse, and the flip between them is a true half turn. Any other place is looked at from
+    /// the end the bot is nearer: the stand-off for the rock it turns to face, the dock for the
+    /// craft.
+    /// </summary>
+    /// <remarks>
+    /// The final review found the stage looking from where the bot is drawn, a point rounded to
+    /// whole scene units: in the flip the two places lie either side of it, so the two headings
+    /// came out a hair over and under a half turn by turns, and the drone swung one way on one
+    /// frame and the other way on the next. Places named here are fixed for a whole turn, so a turn
+    /// goes one way from its start to its end.
+    /// </remarks>
+    public string Viewpoint(string place) =>
+        From == To ? From
+        : place == To ? From
+        : place == From ? To
+        : Permille < 500 ? From : To;
+}
 
 /// <summary>
 /// What the bot and the patrol do across a trip's Working phase, as ordered, non-overlapping lists
@@ -48,12 +69,16 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     private const string Landing = SceneArtSerializer.Landing;
 
     /// <summary>
-    /// Every place an event starts or ends at, each once. The craft's approach and landing are not
+    /// Every place an event starts or ends at or faces, each once. The craft's approach and landing are not
     /// listed: a scene that lacks either is refused when its sidecar is read. Answered here, once,
     /// so the panel that refuses a scene missing one and the test that holds the shipped scenes to
     /// it read the same list.
     /// </summary>
-    public IEnumerable<string> Places => Bot.Concat(Patrol).SelectMany(e => new[] { e.From, e.To }).Distinct();
+    /// A place only faced counts: the stage looks it up as surely as a place stood on, and a
+    /// sidecar missing a rock would otherwise pass this guard and fail on every frame of a sortie.
+    public IEnumerable<string> Places => Bot.Concat(Patrol)
+        .SelectMany(e => e.Face is null ? new[] { e.From, e.To } : new[] { e.From, e.To, e.Face })
+        .Distinct();
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
     public (Leg Where, TimelineEventKind Doing) BotAt(int permille)
@@ -71,16 +96,26 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
         if (Bot.Count == 0)
             return (new Leg(Landing, Landing, 0), TimelineEventKind.Hold, null);
 
-        var (where, doing, inside, progress) = Resolve(Bot, permille);
-        var facing = inside?.Kind switch
-        {
-            TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress),
-            TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
-                new Facing(inside.Face ?? inside.To, null, 0, Burning: false),
-            _ => null,
-        };
-        return (where, doing, facing);
+        var (where, doing, inside, progress, before) = Resolve(Bot, permille);
+        return (where, doing, inside is null ? null : FacingIn(inside, progress, before));
     }
+
+    /// <summary>
+    /// Which way the bot faces <paramref name="progress"/> permille through <paramref name="inside"/>,
+    /// the event after <paramref name="before"/> (null for the first): a flight starts by turning
+    /// from whatever the last event faced, so the drone never snaps from the rock to the dock.
+    /// </summary>
+    public static Facing? FacingIn(TimelineEvent inside, int progress, TimelineEvent? before) => inside.Kind switch
+    {
+        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before is null ? null : before.Face ?? before.To),
+        TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
+            new Facing(inside.Face ?? inside.To, null, 0, Burning: false),
+        _ => null,
+    };
+
+    /// <summary>Where the bot is <paramref name="progress"/> permille through <paramref name="inside"/>.</summary>
+    public static Leg LegIn(TimelineEvent inside, int progress) => new(
+        inside.From, inside.To, inside.Kind == TimelineEventKind.Fly ? FlightProfile.Distance(progress) : progress);
 
     /// <summary>Where the patrol is at <paramref name="permille"/>, or null for a site with none.</summary>
     public Leg? PatrolAt(int permille) => Patrol.Count == 0 ? null : Resolve(Patrol, permille).Where;
@@ -94,7 +129,7 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     /// gliding; every other kind moves at one speed. The event it is inside, and how far through
     /// it in permille, come back with it, for the facing.
     /// </summary>
-    private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, int Progress) Resolve(
+    private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, int Progress, TimelineEvent? Before) Resolve(
         IReadOnlyList<TimelineEvent> events, int permille)
     {
         TimelineEvent? previous = null;
@@ -105,15 +140,14 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
             if (permille < e.End)
             {
                 var progress = (permille - e.Start) * 1000 / (e.End - e.Start);
-                var along = e.Kind == TimelineEventKind.Fly ? FlightProfile.Distance(progress) : progress;
-                return (new Leg(e.From, e.To, along), e.Kind, e, progress);
+                return (LegIn(e, progress), e.Kind, e, progress, previous);
             }
 
             previous = e;
         }
 
         var place = previous?.To ?? events[0].From;
-        return (new Leg(place, place, 0), TimelineEventKind.Hold, null, 0);
+        return (new Leg(place, place, 0), TimelineEventKind.Hold, null, 0, previous);
     }
 }
 
