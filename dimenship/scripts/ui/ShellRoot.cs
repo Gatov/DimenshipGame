@@ -105,6 +105,17 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private int? _offsetBeforeRaise;
 
+    /// <summary>
+    /// Whether the presenter dragged the console split while it was raised. Lowering then keeps the
+    /// drag instead of putting back the offset from before the raise, because a height the presenter
+    /// chose by hand during a trip is theirs, and undoing it as the craft lands would be the demo
+    /// overriding the presenter.
+    /// </summary>
+    private bool _draggedWhileRaised;
+
+    /// <summary>The split's height when the raise was last measured, so only a change of height measures again.</summary>
+    private float _raisedSplitHeight;
+
     public override void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -263,7 +274,8 @@ public sealed partial class ShellRoot : Control
         },
         RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
         TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
-        RaiseConsole: RaiseConsole);
+        RaiseConsole: RaiseConsole,
+        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad));
 
     /// <summary>
     /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
@@ -277,6 +289,12 @@ public sealed partial class ShellRoot : Control
     /// own default was measured rather than derived for the same reason. A window resized while
     /// raised measures again once the split has laid itself out (<see cref="OnConsoleSplitResized"/>).
     /// </para>
+    /// <para>
+    /// Lowering keeps a drag the presenter made while raised (<see cref="_draggedWhileRaised"/>); only a
+    /// height the raise set is put back. A window resized after such a drag measures the raise again,
+    /// which wins over the drag: the raise is a share of the window, and the drag was a share of a
+    /// window that is gone.
+    /// </para>
     /// </summary>
     private void RaiseConsole(bool raise)
     {
@@ -287,8 +305,13 @@ public sealed partial class ShellRoot : Control
 
         if (!raise)
         {
-            _consoleSplit.SplitOffsets = new[] { _offsetBeforeRaise!.Value };
+            if (!_draggedWhileRaised)
+            {
+                _consoleSplit.SplitOffsets = new[] { _offsetBeforeRaise!.Value };
+            }
+
             _offsetBeforeRaise = null;
+            _draggedWhileRaised = false;
             return;
         }
 
@@ -308,6 +331,8 @@ public sealed partial class ShellRoot : Control
             return;
         }
 
+        _raisedSplitHeight = _consoleSplit.Size.Y;
+        _draggedWhileRaised = false;
         var target = Mathf.RoundToInt(GetViewportRect().Size.Y * RaisedConsolePermille / 1000f);
         var error = Mathf.RoundToInt(_console.Size.Y) - target;
         if (error != 0)
@@ -317,13 +342,15 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// The split changed size (the window was resized) while the console is raised: measure again,
+    /// The split changed height (the window was resized) while the console is raised: measure again,
     /// deferred, because the split lays its zones out after it is resized and the console's height
-    /// read now would be the old one. A drag of the split moves no size here, so it is never undone.
+    /// read now would be the old one. A change of width alone (the inspector opened or closed) moves
+    /// no console height and measures nothing, and neither does a drag of the split, which moves no
+    /// size here, so a presenter's drag is undone only by a change of window height.
     /// </summary>
     private void OnConsoleSplitResized()
     {
-        if (_offsetBeforeRaise is not null)
+        if (_offsetBeforeRaise is not null && !Mathf.IsEqualApprox(_consoleSplit.Size.Y, _raisedSplitHeight))
         {
             Callable.From(PlaceRaisedConsole).CallDeferred();
         }
@@ -648,6 +675,7 @@ public sealed partial class ShellRoot : Control
         _consoleSplit.Dragged += offset =>
         {
             _layout = _layout with { ConsoleSplitOffset = (int)offset };
+            _draggedWhileRaised = _offsetBeforeRaise is not null;
         };
         _consoleSplit.DragEnded += Persist;
         _consoleSplit.Resized += OnConsoleSplitResized;

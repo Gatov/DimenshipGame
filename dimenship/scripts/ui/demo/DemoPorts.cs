@@ -1,4 +1,5 @@
 using System;
+using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 
@@ -7,7 +8,8 @@ namespace Dimenship.Ui;
 /// <summary>
 /// What the demo overlay may read or change outside itself: the Programs mock's current Archive
 /// Retrieval, whether that program is on screen and a way to put it there, the speed a trip runs
-/// at, whether the Missions panel is showing a trip, and how tall the console stands. The overlay
+/// at, whether the Missions panel is showing a trip, which trip it features, and how tall the
+/// console stands. The overlay
 /// takes these as delegates rather than reaching for <see cref="ShellContext"/>, the layout or the
 /// <see cref="SimulationDriver"/> itself, so it still knows nothing of how the shell is built, and every reach it makes past a
 /// snapshot goes through one seam. It changes no world: opening a view, setting the speed and
@@ -42,10 +44,19 @@ namespace Dimenship.Ui;
 /// spec, Decision 9). Saved nowhere, as nothing in a demo shell is, and a second call with the same
 /// value changes nothing, so the overlay need not count its own calls.
 /// </param>
+/// <param name="FeatureTrip">
+/// Features the given Launch Pad's feed in the Missions panel, as a selection of that pad does
+/// (<see cref="MissionMonitorPanel.Feature"/>). The overlay calls it with the raise, once per trip,
+/// so the trip the console is raised for is the one on screen whatever the presenter featured
+/// before: the monitor's own rule keeps a launch a card while the player has chosen the log, and
+/// the demo must not depend on which card the presenter last pressed. Nothing happens while the
+/// console shows another panel, because a panel not mounted has nothing to feature.
+/// </param>
 public sealed record DemoPorts(
     Func<MissionProgram> Program,
     Func<bool> ProgramOpen,
     Action<string> OpenProgram,
     Action RunTrip,
     Func<bool> TripFeatured,
-    Action<bool> RaiseConsole);
+    Action<bool> RaiseConsole,
+    Action<ExecutorId> FeatureTrip);

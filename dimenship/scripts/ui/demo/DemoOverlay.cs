@@ -39,8 +39,8 @@ namespace Dimenship.Ui;
 /// it does in any campaign, and not in a panel of the overlay's own (mission monitor spec,
 /// Decision 9): two renderings of one trip would drift, and the meeting would show a view the game
 /// does not have. What stays the demo's is the staging. On the snapshot that first picks a new trip
-/// (<see cref="TripOnScreen.Pick"/>, while tracking) the overlay raises the console for the
-/// audience and sets the vessel running at the demo speed, once per trip; it lowers the console
+/// (<see cref="TripOnScreen.Pick"/>, while tracking) the overlay features it in the Missions panel,
+/// raises the console for the audience and sets the vessel running at the demo speed, once per trip; it lowers the console
 /// again when that trip is no longer under way, and when the overlay goes (the last beat, or a
 /// presenter jump). The tracker stays up in the centre view's corner throughout, above the console,
 /// so "The craft is home" ticks in sight as the craft lands. Nothing here holds the accelerators
@@ -533,10 +533,12 @@ public sealed partial class DemoOverlay : Control
     /// <summary>
     /// Stages the demo's trips: lowers the console once the trip it was raised for is no longer
     /// under way (landed, or cancelled before it left), and on the snapshot that first picks a new
-    /// trip while tracking, raises it and sets the vessel running at the demo speed. Once per trip:
-    /// a presenter who then pauses or picks another speed keeps that choice. The
-    /// trip itself is drawn by the Missions panel, which features a launch on its own, and the
-    /// rehearsal reads whether it is on screen from there (<see cref="DemoPorts.TripFeatured"/>).
+    /// trip while tracking, features it in the Missions panel, raises the console and sets the vessel
+    /// running at the demo speed. Once per trip: a presenter who then pauses, picks another speed or
+    /// features another card keeps that choice. The trip itself is drawn by the Missions panel, which
+    /// the overlay tells which feed to feature (<see cref="DemoPorts.FeatureTrip"/>) rather than
+    /// trusting the monitor's own rule for a launch, and the rehearsal reads whether it is on screen
+    /// from there (<see cref="DemoPorts.TripFeatured"/>).
     /// </summary>
     private void FollowTrip()
     {
@@ -557,6 +559,7 @@ public sealed partial class DemoOverlay : Control
 
         _bound = mission.Id;
         _raised = mission.Id;
+        _ports.FeatureTrip(mission.Dock);
         _ports.RaiseConsole(true);
         _ports.RunTrip();
     }

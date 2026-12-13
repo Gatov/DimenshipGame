@@ -201,6 +201,21 @@ public sealed partial class MissionFeedView : Control
     }
 
     /// <summary>
+    /// Forgets the trip it shows, so the next <see cref="Show"/> binds afresh whatever mission it is
+    /// handed: the scene traced on, the camera snapped and the timeline rebuilt. The panel calls it
+    /// when the world is replaced (a demo jump), because mission ids come from the saved ledger and a
+    /// relaunch after a jump back re-mints the id it had, which <see cref="Show"/> alone would read as
+    /// the trip already bound and go on drawing the old walk. Until the next <see cref="Show"/>,
+    /// <see cref="Frame"/> draws nothing.
+    /// </summary>
+    public void Forget()
+    {
+        _mission = null;
+        _site = null;
+        _timeline = null;
+    }
+
+    /// <summary>
     /// Draws the trip at <paramref name="tick"/> and <paramref name="subTickPermille"/> of the next
     /// and moves the camera by one frame of <paramref name="delta"/>. Called every frame while the
     /// feed is featured: the scene skips a moment it has drawn, and a camera at rest sets nothing.

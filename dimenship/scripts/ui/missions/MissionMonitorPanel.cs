@@ -48,7 +48,13 @@ public sealed partial class MissionMonitorPanel : PanelBase
 
     private WorldSnapshot? _last;
     private GraphSelection? _lastSelection;
-    private FeedKey? _lastFeatured;
+
+    /// <summary>
+    /// The model this panel drew from last. A different instance means the world was replaced (a
+    /// demo jump clears the parked model and the next read makes a new one), and the panel then
+    /// forgets what it drew (<see cref="ForgetWorld"/>).
+    /// </summary>
+    private MissionMonitorModel? _drawnFrom;
 
     public override PanelId Id => ShellRoot.MissionMonitorId;
 
@@ -61,11 +67,39 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public bool FeaturedTrip { get; private set; }
 
-    /// <summary>Raised when the featured feed changes, whoever changed it.</summary>
-    public event Action<FeedKey>? FeaturedChanged;
+    private MissionMonitorModel Model
+    {
+        get
+        {
+            var model = _context.MissionMonitor ??= new MissionMonitorModel(_pads);
+            if (!ReferenceEquals(model, _drawnFrom))
+            {
+                if (_drawnFrom is not null)
+                {
+                    ForgetWorld();
+                }
 
-    private MissionMonitorModel Model =>
-        _context.MissionMonitor ??= new MissionMonitorModel(_pads);
+                _drawnFrom = model;
+            }
+
+            return model;
+        }
+    }
+
+    /// <summary>
+    /// The demo features the trip it raises the console for (spec Decision 9) through
+    /// <c>DemoPorts.FeatureTrip</c>, rather than relying on the monitor's own rule for a launch,
+    /// which keeps a launch a card whenever the presenter had chosen the log mid-trip. It is a
+    /// selection of the pad, as a click on the graph is, and is drawn at once.
+    /// </summary>
+    public void Feature(ExecutorId pad)
+    {
+        Model.Select(pad);
+        if (_last is not null)
+        {
+            Refresh(_last);
+        }
+    }
 
     public override void _Ready()
     {
@@ -193,11 +227,18 @@ public sealed partial class MissionMonitorPanel : PanelBase
             }
         }
 
-        if (_lastFeatured != mainKey)
-        {
-            _lastFeatured = mainKey;
-            FeaturedChanged?.Invoke(mainKey);
-        }
+    }
+
+    /// <summary>
+    /// The world was replaced under this panel, which a demo jump does without remounting it: the
+    /// feed forgets its trip and every card is rebuilt, so a relaunch that re-mints a mission id the
+    /// old world had is bound afresh (traced on, camera snapped, its own walk) and not drawn as the
+    /// old trip. A future in-shell load gets the same by clearing the parked model.
+    /// </summary>
+    private void ForgetWorld()
+    {
+        _feed.Forget();
+        Rebuild(new List<FeedKey>());
     }
 
     /// <summary>
