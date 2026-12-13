@@ -1,14 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The lawyer: a head-and-shoulders portrait in three-quarter view, turned to the viewer's
-       left, holding up a message tablet, inside the corner brackets of a transmission. Line art
-       only: colour and glow are the shader's. Restrained on purpose: a likeness is the owner's to
-       decide, so this is a figure, not a face. Lines stop where the tablet covers them, because
-       nothing in line art is filled to hide what is behind it. -->
-  <!-- The head: crown and back, then the face's contour from brow to jaw. -->
-  <path d="M548 168 C592 156 638 180 642 228 C646 264 634 296 612 318"/>
-  <path d="M548 168 C522 178 510 200 512 226 L500 262 L514 272 C512 282 514 292 516 300 C518 312 520 322 528 334 C544 352 574 352 596 334 L612 318"/>
+  <!-- Mara Quell, the lawyer: a head-and-shoulders portrait in three-quarter view, turned to the
+       viewer's left, holding up a message tablet, inside the corner brackets of a transmission.
+       Line art only: colour and glow are the shader's. Restrained on purpose: a likeness is the
+       owner's to decide, so this is a figure, not a face. She was first drawn as a man in a tie,
+       before the story named her, and a playtester took the plate for a different character.
+       Lines stop where the hair or the tablet covers them, because nothing in line art is filled
+       to hide what is behind it. -->
+  <!-- The hair's outline: from the parting over the crown, down the back of the head to a
+       shoulder-length end that turns in above the shoulder, then its inner edge back up behind the
+       jaw, where it covers the ear and the back of the neck. -->
+  <path d="M526 196 C530 154 584 130 630 146 C670 160 684 204 682 250 C680 300 678 336 694 366 C674 380 644 378 624 364"/>
+  <path d="M624 364 C610 346 604 324 604 300 C604 270 602 242 590 214"/>
+  <!-- The face's contour from under the fringe down to the jaw, which the hair meets. -->
+  <path d="M524 204 C514 212 510 218 512 226 L500 262 L514 272 C512 282 514 292 516 300 C518 312 520 322 528 334 C544 352 576 350 604 300"/>
   <!-- The neck, and the shoulders down to where the portrait ends. -->
-  <path d="M548 346 L552 384 M608 320 L610 380"/>
+  <path d="M548 346 L552 384 M606 336 L610 380"/>
   <path d="M552 384 C500 392 452 410 432 450 C420 478 416 520 416 590"/>
   <path d="M610 380 C640 384 676 392 700 400"/>
   <!-- The tablet, raised beside the shoulder. Its lower edge breaks where the fingers cross it. -->
@@ -19,20 +25,27 @@
   <path d="M636 590 C652 566 676 546 700 532 Q728 538 756 522 C742 546 726 568 716 590"/>
   <path d="M706 530 C706 516 710 506 716 500 V486 C716 477 730 477 730 486 C730 477 744 477 744 486 C744 477 758 477 758 486 V500 C758 510 754 518 748 526"/>
   <path d="M786 500 C794 530 798 560 798 590"/>
-  <!-- The hair: its line across the brow, the sideburn, and two strands of the sweep. -->
-  <path d="M540 172 C560 196 590 202 614 196 C608 220 604 240 600 258" stroke-width="2"/>
-  <path d="M566 176 C590 172 616 184 626 206 M584 166 C608 166 628 180 636 202" stroke-width="2"/>
-  <!-- The ear, the brow, the eye, the nostril, the mouth, the line of the cheek. -->
-  <path d="M598 262 C612 258 616 292 600 298 M602 272 C606 276 606 284 602 288" stroke-width="2"/>
-  <path d="M522 226 C532 218 546 220 554 226" stroke-width="2"/>
+  <!-- The hair's fall: a fringe swept from the side parting across the brow to the temple, and
+       strands running from the parting down the length to its turned-in end. -->
+  <path d="M600 146 C586 172 558 194 524 204" stroke-width="2"/>
+  <path d="M614 152 C604 180 590 200 566 214" stroke-width="2"/>
+  <path d="M600 146 C628 172 640 212 638 258 C636 304 642 340 656 368" stroke-width="2"/>
+  <path d="M628 154 C656 182 664 222 662 268 C660 312 666 346 680 370" stroke-width="2"/>
+  <!-- An earring below the hair's edge, the brow, the eye with its lashes, the nostril, the
+       lips, the line of the cheek. -->
+  <path d="M604 306 V318" stroke-width="2"/>
+  <circle cx="604" cy="324" r="5" stroke-width="2"/>
+  <path d="M522 226 C532 220 544 220 552 224" stroke-width="2"/>
   <path d="M528 242 C534 236 544 236 550 242 C544 246 534 246 528 242 Z" stroke-width="2"/>
+  <path d="M550 242 L557 236 M546 238 L551 232" stroke-width="2"/>
   <path d="M512 268 C516 266 520 266 522 268" stroke-width="2"/>
-  <path d="M518 304 L534 302" stroke-width="2"/>
-  <path d="M560 300 C566 312 566 324 558 334" stroke-width="2"/>
-  <!-- The shirt collar, the tie, the lapels, a button. -->
-  <path d="M556 386 L580 424 L606 382" stroke-width="2"/>
-  <path d="M572 424 H588 L584 438 H576 Z" stroke-width="2"/>
-  <path d="M576 438 L570 520 L580 532 L590 520 L584 438" stroke-width="2"/>
+  <path d="M517 302 Q524 298 528 301 Q532 298 536 302 Q526 306 517 302 Z" stroke-width="2"/>
+  <path d="M520 310 Q527 314 533 309" stroke-width="2"/>
+  <path d="M560 296 C566 308 566 320 558 332" stroke-width="2"/>
+  <!-- The blouse's open neckline, a fine chain with its pendant, the jacket's lapels, a button. -->
+  <path d="M556 388 L582 446 L606 384" stroke-width="2"/>
+  <path d="M558 392 Q570 418 582 422 Q594 418 604 390" stroke-width="2"/>
+  <circle cx="582" cy="428" r="5" stroke-width="2"/>
   <path d="M552 386 L534 442 L578 548 M610 382 L626 440 L590 548" stroke-width="2"/>
   <path d="M534 442 L548 450 M626 440 L614 450" stroke-width="2"/>
   <circle cx="584" cy="566" r="5" stroke-width="2"/>

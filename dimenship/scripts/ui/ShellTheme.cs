@@ -82,6 +82,13 @@ public static class ShellTheme
     public const string Heading = "Heading";
 
     /// <summary>
+    /// A story plate's sentence: the prose face at <see cref="ShellPalette.FontPlate"/>, bright. Its
+    /// own style and not <see cref="Prose"/> with two overrides, because a label carries one
+    /// variation, so this one sets the prose face itself.
+    /// </summary>
+    public const string Plate = "Plate";
+
+    /// <summary>
     /// A label in one of the styles above, or in <see cref="Value"/> or <see cref="Prose"/>. The
     /// one label factory: a view that needs alignment or overrun as well sets them on what this
     /// returns, or writes its own initializer with the same <c>ThemeTypeVariation</c>.
@@ -119,6 +126,7 @@ public static class ShellTheme
         if (Typeface(ShellPalette.TypefaceProse) is { } prose)
         {
             theme.SetFont("font", Prose, prose);
+            theme.SetFont("font", Plate, prose);
         }
 
         theme.SetColor("font_color", "Label", ShellPalette.TextPrimary);
@@ -129,6 +137,7 @@ public static class ShellTheme
         LabelStyle(theme, Tag, ShellPalette.TextTitle, ShellPalette.FontMicro);
         LabelStyle(theme, Strong, ShellPalette.TextTitle, ShellPalette.FontBody);
         LabelStyle(theme, Heading, ShellPalette.TextTitle, ShellPalette.FontHeading);
+        LabelStyle(theme, Plate, ShellPalette.TextTitle, ShellPalette.FontPlate);
 
         // Theme uses SetStylebox. AddThemeStyleboxOverride is the Control-level method and does
         // not exist here; SetStyleboxOverride exists on neither.
@@ -203,6 +212,19 @@ public static class ShellTheme
     /// so the button's own fills drop out and only mark state. Applied per node rather than in the
     /// theme because glass is a property of where a button sits, not of buttons in general.
     /// </summary>
+    /// <summary>
+    /// Sizes a command button, one that changes the world or moves the story on (BUILD, LOAD,
+    /// LAUNCH, CONTINUE): at least <see cref="ShellPalette.ActionButtonWidth"/> by
+    /// <see cref="ShellPalette.ActionButtonHeight"/>, at heading size. A minimum size is a
+    /// <see cref="Control"/> property and not a theme item, so it is set here, once, rather than at
+    /// each command's call site.
+    /// </summary>
+    public static void ApplyCommand(Button button)
+    {
+        button.CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight);
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+    }
+
     public static void ApplyGlass(Button button)
     {
         button.AddThemeStyleboxOverride("normal", Button(Colors.Transparent));

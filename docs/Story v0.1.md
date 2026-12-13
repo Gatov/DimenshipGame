@@ -84,8 +84,9 @@ closing "at dawn, home time"; and the fragment being a forged door log.
 ### Beat 4 — the lawyer (one sentence, about 0:30)
 
 *A message, stretched thin across the strata, from Mara Quell, my lawyer: "They close the case at
-dawn, home time. Bring me something real."* Drawing: `lawyer.svg`, a figure and not a likeness,
-because the face is the owner's to decide.
+dawn, home time. Bring me something real."* Drawing: `lawyer.svg`, Mara as a woman with
+shoulder-length hair, a jacket over an open blouse, holding the message up on a tablet. A figure
+and not a likeness, because the face is the owner's to decide.
 
 At a minute to a day, a dawn some hours off at home is months in the refuge stratum: a deadline
 the player feels, and long enough to build, send and fail.
@@ -227,3 +228,6 @@ these are the ones that would change the most if the owner answers differently:
   six decisions that would change it most.
 - v0.1, later still: the vessel's AI is Lyra, a female character with a voice of her own, at the
   owner's request (she is meant to carry a little fan service); she was Wren.
+- 2026-12-13: `lawyer.svg` is redrawn as Mara. It predated the story and showed a man in a tie, and
+  a black-box playtest read the plate as a different character from the Mara Quell the sentence
+  names.

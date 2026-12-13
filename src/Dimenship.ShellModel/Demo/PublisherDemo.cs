@@ -73,7 +73,7 @@ public static class PublisherDemo
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
                 new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
             },
-            "Select Launch Pad 1, press LAUNCH, and when the craft is home press UNLOAD TO HOLD.",
+            "Select Launch Pad 1. In the inspector, with SITE on Shallow Rift, press LOAD EXTRACTION BOT, then LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
         Plate("lawyer", new[]
@@ -99,14 +99,14 @@ public static class PublisherDemo
             opensProgram: ArchiveRetrieval.Key),
 
         Directive(6, "archive", "Recover the evidence",
-            "Send the evidence bot to the Native Strata Archive and bring the craft home.",
+            "Send the evidence bot to the Native Strata Archive and bring the craft home. The pad still points at the Shallow Rift: change its SITE first.",
             new[]
             {
                 new Objective("The evidence bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, EvidenceBot) >= 1_000),
                 new Objective("Launched to the Native Strata Archive", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Select Launch Pad 1, press LAUNCH, and wait for the craft to come home.",
+            "Select Launch Pad 1. In the inspector, set SITE to Native Strata Archive, press LOAD EVIDENCE BOT, then LAUNCH, and wait for the craft to come home.",
             "missions/scenes/native_archive.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),

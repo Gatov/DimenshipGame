@@ -38,7 +38,30 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
     /// True while any plan for <paramref name="item"/> is still active, from the snapshot an
     /// accepted order returns until the plan completes or is abandoned. It is what disables
     /// ASSEMBLE after a press, so a second press cannot order a second bot by accident.
+    /// <para>
+    /// Only a plan delivering to the main hold counts, which is what <see cref="For"/> orders. A
+    /// plan with a destination of its own carries the item somewhere, as a Launch Pad's LOAD does
+    /// with a bot already made, and counting it read as a second bot being assembled.
+    /// </para>
     /// </summary>
-    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) =>
-        snapshot.Plans.Any(plan => plan.State == PlanState.Active && plan.Goal.Item == item);
+    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => Active(snapshot, item) is not null;
+
+    /// <summary>
+    /// How far the order under way for <paramref name="item"/> has got, in its plan's steps (the
+    /// inputs carried to the factory, the run, the output carried home), or null when none is under
+    /// way. It is what ASSEMBLING reads, which once said only that: a playtester could not tell
+    /// whether anything was happening and went to the base graph to look. Steps and not a time,
+    /// because a changeover or a shortage ahead of the run would make any estimate wrong.
+    /// </summary>
+    public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item) =>
+        Active(snapshot, item) is { } plan
+            ? new AssemblyProgress(plan.CompletedTasks, plan.SpawnedTasks.Count)
+            : null;
+
+    private static CommittedPlanState? Active(WorldSnapshot snapshot, ItemId item) =>
+        snapshot.Plans.FirstOrDefault(plan => plan.State == PlanState.Active && plan.Goal.Item == item
+            && plan.Destination is null);
 }
+
+/// <summary>An order's finished steps out of its plan's whole, for <see cref="RecipeOrder.Progress"/>.</summary>
+public readonly record struct AssemblyProgress(int Done, int Total);

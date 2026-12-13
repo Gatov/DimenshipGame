@@ -45,6 +45,12 @@ public sealed partial class ShellRoot : Control
     private VSplitContainer _consoleSplit = null!;
 
     private LayoutState _layout = Defaults;
+
+    /// <summary>
+    /// True when the layout is the player's, read from and saved to <c>user://layout.json</c>.
+    /// False in a rehearsal and in the demo, which run from <see cref="Defaults"/> and save nothing.
+    /// </summary>
+    private bool _layoutIsOwn;
     private WorldSnapshot? _lastSnapshot;
     private Control? _backdropImage;
     private Control? _backdropScrim;
@@ -95,16 +101,22 @@ public sealed partial class ShellRoot : Control
 
         RegisterPanels();
 
-        // A rehearsal never reads the player's layout: every rehearsal starts from the same one, or
-        // two reports of one build would differ by whatever the last person left docked.
-        _layout = RehearsalSession.Active ? Defaults : LayoutStore.Load(_registry.Descriptors, Defaults).State;
+        // The demo is its own entry (D10): TakeRequest is true only for a shell the start screen's
+        // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
+        var demo = DemoSession.TakeRequest();
+
+        // Neither a rehearsal nor the demo reads the player's layout, and neither saves one. Every
+        // rehearsal starts from the same layout, or two reports of one build would differ by
+        // whatever the last person left docked. The demo opens on the base graph its first hint
+        // points at: read from the file, it opened on whatever view the laptop last showed, which
+        // a playtest found to be Robotics, with the hint naming a view not on screen.
+        _layoutIsOwn = !RehearsalSession.Active && !demo;
+        _layout = _layoutIsOwn ? LayoutStore.Load(_registry.Descriptors, Defaults).State : Defaults;
 
         BuildTree();
         ApplyLayout();
 
-        // The demo is its own entry (D10): TakeRequest is true only for a shell the start screen's
-        // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
-        if (DemoSession.TakeRequest())
+        if (demo)
         {
             var ports = BuildDemoPorts();
             _director = PublisherDemo.CreateDirector();
@@ -701,12 +713,12 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// Saves the layout, except in a rehearsal: it runs on the presenter's own machine, and a
-    /// rehearsal that docked a panel there would change the layout the meeting opens with.
+    /// Saves the layout, except in a rehearsal or the demo: both run on the presenter's own machine,
+    /// and one that docked a panel there would change the layout a later campaign opens with.
     /// </summary>
     private void Persist()
     {
-        if (RehearsalSession.Active)
+        if (!_layoutIsOwn)
         {
             return;
         }

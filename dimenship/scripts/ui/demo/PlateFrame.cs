@@ -120,7 +120,7 @@ public sealed partial class PlateFrame : VBoxContainer
 
         foreach (var line in body)
         {
-            var label = ShellTheme.Text(line, ShellTheme.Prose);
+            var label = ShellTheme.Text(line, ShellTheme.Plate);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _lines.AddChild(label);

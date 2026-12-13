@@ -107,6 +107,7 @@ public sealed partial class ExecutorCard : NodeCard
             : progress.Phase == ConstructionPhase.Unplanned && _buildable
                 ? "DOUBLE-CLICK TO BUILD"
                 : Phase(progress);
+        TooltipText = progress is null ? Conditions.Explain(condition) : Conditions.Explain(progress);
 
         var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(
             t => t.Executor == _id && t.State != TaskState.Complete);
@@ -166,7 +167,8 @@ public sealed partial class ExecutorCard : NodeCard
         ConstructionPhase.Queued => "QUEUED",
         ConstructionPhase.ProducingUnit => "PRODUCING",
         ConstructionPhase.InTransit => "IN TRANSIT",
-        ConstructionPhase.Blocked => $"BLOCKED — {Conditions.Describe(progress.BlockedReason)}",
+        ConstructionPhase.Blocked =>
+            $"{Conditions.Verb(progress.BlockedReason)} — {Conditions.Describe(progress.BlockedReason)}",
         ConstructionPhase.Complete => "COMMISSIONING",
 
         // Every currently-declared ConstructionPhase member is named explicitly above; this is
