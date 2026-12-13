@@ -709,7 +709,11 @@ public class ContentLoaderTests
         Assert.That(result.Catalog, Is.Null);
         Assert.That(result.Scenarios, Is.Empty);
     }
-    private const string OreRequired = """[ { "item": "ore", "quantity": 1000 } ]""";
+    /// <summary>
+    /// A site crewed by nobody: the tree has no bot, and a site's one requirement must be a whole
+    /// bot (launch holoscreen spec Decision 7), so a test about anything else asks for nothing.
+    /// </summary>
+    private const string NoCrew = "[]";
 
     /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
     private static string Site(
@@ -737,19 +741,26 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_LoadsItsKind_AndWhatItRequires()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired)).Load();
+        // Alloy made a bot, so the site may ask for one; it yields ore, because a bot is no yield.
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items,
+                "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": false",
+                "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": true")
+            .Write(ContentTree.Strata, Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""",
+                yields: """[ { "item": "ore", "quantity": 500 } ]"""))
+            .Load();
 
         Assert.That(Messages(result), Is.Empty);
         var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
         Assert.That(site.Kind, Is.EqualTo(MissionKind.Mining));
-        Assert.That(site.Requires, Is.EqualTo(new[] { new ItemAmount(new ItemId("ore"), 1000) }));
+        Assert.That(site.Requires, Is.EqualTo(new[] { new ItemAmount(new ItemId("alloy"), 1000) }));
         Assert.That(result.Catalog.Stratum(new StratumId("elsewhere")), Is.Null);
     }
 
     [Test]
     public void AStratumWithoutAKind_IsRejected()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site(null, OreRequired)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site(null, NoCrew)).Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].kind"), Is.True,
             string.Join("\n", Messages(result)));
@@ -758,7 +769,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratumKindThatIsNotAMissionKind_IsRejected_NamingTheKnownOnes()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("raid", OreRequired)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("raid", NoCrew)).Load();
 
         Assert.That(
             result.Errors.Any(e => e.Path == "strata[0].kind" && e.Message.Contains("mining, scavenging, investigation")),
@@ -786,7 +797,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_LoadsItsTransitTime_AndItsWorkTime()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, 5, 10)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, 5, 10)).Load();
 
         Assert.That(Messages(result), Is.Empty);
         var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
@@ -797,7 +808,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_WithoutTransitTicks_IsRejected()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, transit: null)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, transit: null)).Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].transitTicks"), Is.True,
             string.Join("\n", Messages(result)));
@@ -806,7 +817,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_WithoutWorkTicks_IsRejected()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, work: null)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, work: null)).Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].workTicks"), Is.True,
             string.Join("\n", Messages(result)));
@@ -815,7 +826,7 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_WithZeroWorkTicks_IsRejected()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, work: 0)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, work: 0)).Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].workTicks"), Is.True,
             string.Join("\n", Messages(result)));
@@ -825,7 +836,7 @@ public class ContentLoaderTests
     public void ASortieSite_LoadsItsLoadAndTicks_AndHasNoWorkTicks()
     {
         var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", OreRequired, work: null, sortie: """{ "load": 100, "ticks": 40 }"""))
+            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "load": 100, "ticks": 40 }"""))
             .Load();
 
         Assert.That(Messages(result), Is.Empty);
@@ -838,7 +849,7 @@ public class ContentLoaderTests
     public void ASiteWithBothWorkTicksAndSortie_IsRejected()
     {
         var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", OreRequired, work: 10, sortie: """{ "load": 100, "ticks": 40 }"""))
+            .Write(ContentTree.Strata, Site("mining", NoCrew, work: 10, sortie: """{ "load": 100, "ticks": 40 }"""))
             .Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].sortie"), Is.True,
@@ -848,7 +859,7 @@ public class ContentLoaderTests
     [Test]
     public void ASiteWithNeitherWorkTicksNorSortie_IsRejected_NamingBoth()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", OreRequired, work: null)).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, work: null)).Load();
 
         Assert.That(
             result.Errors.Any(e => e.Path == "strata[0].workTicks" && e.Message.Contains("sortie")),
@@ -859,7 +870,7 @@ public class ContentLoaderTests
     public void ASortieWithoutALoad_OrWithZeroTicks_IsRejected()
     {
         var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", OreRequired, work: null, sortie: """{ "ticks": 0 }"""))
+            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "ticks": 0 }"""))
             .Load();
 
         Assert.That(result.Errors.Any(e => e.Path == "strata[0].sortie.load"), Is.True, string.Join("\n", Messages(result)));
@@ -870,7 +881,7 @@ public class ContentLoaderTests
     public void ASortieSiteYieldingTwoItems_IsRejected()
     {
         var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", OreRequired, work: null, sortie: """{ "load": 100, "ticks": 40 }""",
+            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "load": 100, "ticks": 40 }""",
                 yields: """[ { "item": "alloy", "quantity": 500 }, { "item": "ore", "quantity": 500 } ]"""))
             .Load();
 
@@ -881,7 +892,7 @@ public class ContentLoaderTests
     public void ASortieSiteOfMoreThanEightSorties_IsRejected()
     {
         var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", OreRequired, work: null, sortie: """{ "load": 20, "ticks": 40 }"""))
+            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "load": 20, "ticks": 40 }"""))
             .Load();
 
         Assert.That(
@@ -926,7 +937,7 @@ public class ContentLoaderTests
     public void AStratum_StillNamingTravelTicks_IsRejectedAsAnUnknownField()
     {
         var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", OreRequired, extra: "\"travelTicks\": 10,")).Load();
+            .Write(ContentTree.Strata, Site("mining", NoCrew, extra: "\"travelTicks\": 10,")).Load();
 
         Assert.That(result.Succeeded, Is.False, "a file still naming the round trip must not load");
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Message.Contains("travelTicks")), Is.True,

@@ -8,11 +8,12 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
-/// The publisher demo's expeditions (spec D7): a launch takes what a site requires out of a pad's
-/// hold, and the return puts back what went out plus what the site yields. Between them the craft
-/// prepares, flies out, works and flies home (spec D13), each phase ending on its own tick, and
-/// waits in <see cref="MissionPhase.Unloading"/> while the hold has no room for it. A refusal
-/// changes nothing, down to the snapshot's reference.
+/// The publisher demo's expeditions (spec D7), crewed from the hangar (launch holoscreen spec
+/// Decision 7): a launch takes the site's bot out of the pad's hangar, and the return puts the bot
+/// back in the hangar and what the site yields in the pad's hold, both parts or neither. Between
+/// them the craft prepares, flies out, works and flies home (spec D13), each phase ending on its
+/// own tick, and waits in <see cref="MissionPhase.Unloading"/> while either destination has no
+/// room for its part. A refusal changes nothing, down to the snapshot's reference.
 /// </summary>
 public class ExpeditionTests
 {
@@ -20,6 +21,7 @@ public class ExpeditionTests
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly StorageId PadHold = new("pad_hold");
+    private static readonly StorageId Hangar = new("hangar");
     private static readonly ExecutorId Pad = new("pad");
     private static readonly ExecutorId Smelter = new("smelter");
     private static readonly StratumId Rift = new("rift");
@@ -33,14 +35,22 @@ public class ExpeditionTests
     /// <summary>Bulky filler: 999 of it leaves a thousandth of a full-hold storage free.</summary>
     private static readonly ItemId Slag = new("Slag");
 
-    private static WorldBuilder Vessel(bool built = true, long bots = 1_000) =>
+    /// <summary>
+    /// A pad crewed from a hangar that starts with <paramref name="bots"/>, and a site that needs
+    /// one bot and yields 500 ore. <paramref name="botCapacity"/> is how much bot a full-hold
+    /// storage holds, so 1000 makes a hangar with room for one bot and no more.
+    /// </summary>
+    private static WorldBuilder Vessel(
+        bool built = true, long bots = 1_000, long botCapacity = 1_000_000, bool withHangar = true) =>
         new WorldBuilder()
-            .Item(Bot, holdCapacity: 1_000_000)
+            .Item(Bot, holdCapacity: botCapacity, bot: true)
             .Item(Ore)
             .Item(Slag, holdCapacity: 1_000)
             .Storage(Hold)
-            .Storage(PadHold, StorageArchetype.FullHold, bots > 0 ? new[] { new ItemAmount(Bot, bots) } : Array.Empty<ItemAmount>())
-            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, builtAtStart: built)
+            .Storage(PadHold)
+            .Storage(Hangar, StorageArchetype.FullHold, bots > 0 ? new[] { new ItemAmount(Bot, bots) } : Array.Empty<ItemAmount>())
+            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, builtAtStart: built,
+                hangar: withHangar ? Hangar : null)
             .Producer(Smelter, FacilityType.MatterReactor, null)
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
                 new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work);
@@ -56,13 +66,14 @@ public class ExpeditionTests
     /// </summary>
     private static WorldBuilder BeltVessel(long? craftHold, long slag = 0) =>
         new WorldBuilder()
-            .Item(Bot, holdCapacity: 1_000_000)
+            .Item(Bot, holdCapacity: 1_000_000, bot: true)
             .Item(Rock, holdCapacity: 1_000)
             .Item(Slag, holdCapacity: 1_000)
             .Storage(Hold)
             .Storage(PadHold, StorageArchetype.FullHold,
-                slag > 0 ? new[] { new ItemAmount(Bot, 1_000), new ItemAmount(Slag, slag) } : new[] { new ItemAmount(Bot, 1_000) })
-            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold)
+                slag > 0 ? new[] { new ItemAmount(Slag, slag) } : Array.Empty<ItemAmount>())
+            .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
+            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold, hangar: Hangar)
             .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
                 new ItemAmount(Rock, 500), transitTicks: Transit, new SortiePlan(Load: 200, Ticks: 7));
 
@@ -98,7 +109,7 @@ public class ExpeditionTests
     [Test]
     public void ACraftHoldBelowTheAmount_IsWhatTheLaunchChecksRoomFor()
     {
-        // 600 slag leaves under 40% of the pad's hold: room for the hold's 300 rock (30%), not the
+        // 600 slag leaves 40% of the pad's hold: room for the craft hold's 300 rock (30%), not the
         // site's 500 (50%).
         var engine = BeltVessel(craftHold: 300, slag: 600).Engine();
 
@@ -117,16 +128,18 @@ public class ExpeditionTests
     }
 
     [Test]
-    public void ALaunch_TakesTheSitesRequirementsFromThePadsHold_AndRecordsAMission()
+    public void ALaunch_TakesTheBotFromThePadsHangar_AndRecordsAMission()
     {
-        var engine = Vessel().Engine();
+        var engine = Vessel(bots: 3_000).Engine();
         engine.Advance(3);
         var tick = engine.State.Clock.Tick;
 
         var result = engine.Execute(new LaunchExpedition(Pad, Rift));
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>());
-        Assert.That(engine.Available(PadHold, Bot), Is.Zero);
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000), "one bot left the hangar");
+        Assert.That(engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock, Is.Empty,
+            "the pad's hold is untouched: no bot was ever there");
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Target, Is.EqualTo(Rift));
         Assert.That(mission.Kind, Is.EqualTo(MissionKind.Mining));
@@ -156,7 +169,7 @@ public class ExpeditionTests
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Preparing));
         Assert.That(mission.ArrivesAtTick, Is.EqualTo(tick + SimulationEngine.LaunchPreparationTicks));
-        Assert.That(engine.Available(PadHold, Bot), Is.Zero, "the bots are aboard the craft while it prepares");
+        Assert.That(engine.Available(Hangar, Bot), Is.Zero, "the bots are aboard the craft while it prepares");
     }
 
     [Test]
@@ -188,7 +201,7 @@ public class ExpeditionTests
 
         engine.Advance(1);
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered), "a craft home with room lands the tick it docks");
-        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000));
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
         Assert.That(engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.ExpeditionLaunched), Is.EqualTo(1));
         Assert.That(engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.ExpeditionReturned), Is.EqualTo(1),
@@ -235,11 +248,19 @@ public class ExpeditionTests
     }
 
     [Test]
-    public void ALaunch_IsRefused_WhenThePadHoldsTooLittle_NamingTheShortage()
+    public void ALaunch_IsRefused_WhenTheHangarHoldsTooFewFreeBots_NamingTheHangar()
     {
         AssertRefused(
             Vessel(bots: 400).Engine(), new LaunchExpedition(Pad, Rift),
-            $"'pad' has {Units.Format(400)} bot free to send; the site needs {Units.Format(1_000)}.");
+            $"'hangar' has {Units.Format(400)} bot free to send; the site needs {Units.Format(1_000)}.");
+    }
+
+    [Test]
+    public void ALaunch_IsRefused_ForAPadWithNoHangar()
+    {
+        AssertRefused(
+            Vessel(withHangar: false).Engine(), new LaunchExpedition(Pad, Rift),
+            "'pad' has no hangar to launch from.");
     }
 
     [Test]
@@ -255,15 +276,15 @@ public class ExpeditionTests
     public void ALaunch_TakesFreeStockOnly_SoStockHeldForAPlanIsRefused()
     {
         var engine = Vessel().Engine();
-        engine.State.Claims.Change(new PlanId(7), PadHold, Bot, 1_000);
+        engine.State.Claims.Change(new PlanId(7), Hangar, Bot, 1_000);
 
         AssertRefused(
             engine, new LaunchExpedition(Pad, Rift),
-            $"'pad' has {Units.Format(0)} bot free to send; the site needs {Units.Format(1_000)}.");
+            $"'hangar' has {Units.Format(0)} bot free to send; the site needs {Units.Format(1_000)}.");
     }
 
     [Test]
-    public void AnExpedition_Returns_OnItsArrivalTick_WithWhatItTookAndWhatTheSiteYields()
+    public void AReturn_PutsTheBotInTheHangar_AndTheYieldInThePadsHold_OnItsTick()
     {
         var engine = Vessel().Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
@@ -273,14 +294,16 @@ public class ExpeditionTests
 
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
         Assert.That(engine.Available(PadHold, Ore), Is.Zero);
-        Assert.That(engine.Available(PadHold, Bot), Is.Zero);
+        Assert.That(engine.Available(Hangar, Bot), Is.Zero);
 
         engine.Advance(1);
 
         Assert.That(engine.State.Clock.Tick, Is.EqualTo(mission.ArrivesAtTick));
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
-        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000), "the bot is back in the hangar");
+        Assert.That(engine.Available(PadHold, Bot), Is.Zero, "and never in the pad's hold");
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500), "the yield lands in the pad's hold");
+        Assert.That(engine.Available(Hangar, Ore), Is.Zero);
         Assert.That(
             engine.Snapshot.RecentEvents.Count(e =>
                 e.Code == EventCode.ExpeditionReturned && e.Category == EventCategory.Logistics
@@ -291,19 +314,19 @@ public class ExpeditionTests
     [Test]
     public void AReturnWithNoRoom_WaitsInUnloading_NotInbound()
     {
-        // 999 slag fills all but a thousandth of the pad's hold. A thousand bot or five hundred ore
-        // would fit there alone; the two together do not, so the return must wait whole.
+        // A full hold of slag, written past the room the return holds back: the ore cannot land,
+        // and the bot, which has room in the hangar, must not land without it.
         var engine = Vessel().Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
         var padHold = engine.State.Vessel.Storages.Single(s => s.Id == PadHold);
-        padHold.Stock.Add(new StoredItem(Slag, 999));
+        padHold.Stock.Add(new StoredItem(Slag, 1_000));
 
         engine.Advance(Trip);
 
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Unloading), "the craft is home; only the hold is not ready");
         Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null, "unloading lasts until it fits, not to a tick");
-        Assert.That(engine.Available(PadHold, Bot), Is.Zero, "nothing of the cargo was deposited");
+        Assert.That(engine.Available(Hangar, Bot), Is.Zero, "nothing of the cargo was deposited");
         Assert.That(engine.Available(PadHold, Ore), Is.Zero, "nothing of the cargo was deposited");
         Assert.That(engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.ExpeditionReturned), Is.False);
 
@@ -315,9 +338,70 @@ public class ExpeditionTests
         engine.Advance(1);
 
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000));
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
         Assert.That(engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.ExpeditionReturned), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AReturnWhoseBotCannotFitTheHangar_WaitsInUnloading_AndLandsNeitherPart()
+    {
+        // A hangar with room for one bot, filled behind the launch's back past the room the return
+        // holds there: the ore has room in the pad's hold, and must not land without the bot.
+        var engine = Vessel(botCapacity: 1_000).Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        var hangar = engine.State.Vessel.Storages.Single(s => s.Id == Hangar);
+        hangar.Stock[hangar.Stock.FindIndex(x => x.Item == Bot)] = new StoredItem(Bot, 1_000);
+
+        engine.Advance(Trip + 3);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Unloading), "the craft is home; only the hangar is not ready");
+        Assert.That(engine.Available(PadHold, Ore), Is.Zero, "the yield waits aboard with the bot");
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000), "the hangar holds only what was written there");
+        Assert.That(engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.ExpeditionReturned), Is.False);
+
+        hangar.Stock[hangar.Stock.FindIndex(x => x.Item == Bot)] = new StoredItem(Bot, 0);
+        engine.Advance(1);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+    }
+
+    [Test]
+    public void ABotAssembledWhileAnotherIsAway_WaitsAtTheBeltHead_AndTheReturnLands()
+    {
+        // A hangar with room for one bot, that bot away, and a second bot already made in the
+        // factory's buffer and sent up the factory's line to the hangar. Without the room held back
+        // for the return, the new bot takes it and the returning one waits for good; with it, the
+        // new bot freezes at the belt head, where a card can show it.
+        var factory = new ExecutorId("factory");
+        var factoryBuffer = new StorageId("factory_buffer");
+        var line = new ExecutorId("hangar_link");
+        var assemble = new SchematicId("assemble_bot");
+        var engine = Vessel(botCapacity: 1_000)
+            .Schematic(assemble, new ItemAmount(Bot, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(Ore, 10) })
+            .Storage(factoryBuffer, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
+            .Producer(factory, FacilityType.Factory, null, storage: factoryBuffer)
+            .Transport(line, factoryBuffer, Hangar, throughputPerTick: 1_000, lengthTicks: 2)
+            .Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Bot, 1_000, factoryBuffer, Hangar)), line);
+
+        engine.Advance(Trip - 1);
+
+        var hauler = engine.Snapshot.Transports.Single(t => t.Id == line);
+        Assert.That(hauler.Status, Is.EqualTo(ExecutorStatus.AllQueuedTasksBlocked), "the new bot waits at the head");
+        Assert.That(hauler.BlockReason, Is.EqualTo(PostponeReason.DestinationFull));
+        Assert.That(engine.Available(Hangar, Bot), Is.Zero, "the returning bot's room was never taken");
+
+        engine.Advance(1);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered), "the return lands on its tick");
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000), "one bot: the one that came home");
+        Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
     }
 
     [Test]
@@ -374,18 +458,18 @@ public class ExpeditionTests
         Assert.That(again, Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Select(m => m.Phase),
             Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Preparing }));
-        Assert.That(engine.Available(PadHold, Bot), Is.Zero);
+        Assert.That(engine.Available(Hangar, Bot), Is.Zero, "the bot that came home went out again");
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500), "the first trip's ore stays");
     }
 
     [Test]
     public void ALaunch_IsRefused_WhenThePadsHoldCouldNotTakeWhatTheSiteSendsBack()
     {
-        // 999 slag and the bot fill the pad's hold. The bot coming back fits where it left from;
-        // the ore beside it never would, so the launch is refused rather than sent on a trip whose
-        // return could only wait.
+        // Slag fills the pad's hold. The bot coming back has room in the hangar; the ore never
+        // would in the hold, so the launch is refused rather than sent on a trip whose return
+        // could only wait.
         var engine = Vessel().Engine();
-        engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock.Add(new StoredItem(Slag, 999));
+        engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock.Add(new StoredItem(Slag, 1_000));
         engine.Advance(1);
 
         AssertRefused(engine, new LaunchExpedition(Pad, Rift), "'pad' has no room in its hold for what rift sends back.");
@@ -395,24 +479,25 @@ public class ExpeditionTests
     public void AFeedIntoThePad_LeavesRoomForAnExpeditionAway_SoTheReturnLandsOnItsTick()
     {
         // Without the room held back, the feed fills the pad's hold with slag while the bot is
-        // away, and the return waits for room nobody will make. With it, the slag the return
+        // away, and the return waits for room nobody will make. With it, the slag the yield
         // needs room for waits on the belt, frozen where the player can see it.
         var feed = new ExecutorId("pad_in");
         var engine = Vessel()
-            .Storage(new StorageId("slag_heap"), StorageArchetype.FullHold, new ItemAmount(Slag, 999))
+            .Storage(new StorageId("slag_heap"), StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Transport(feed, new StorageId("slag_heap"), PadHold, throughputPerTick: 1_000)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 999, new StorageId("slag_heap"), PadHold)), feed);
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 1_000, new StorageId("slag_heap"), PadHold)), feed);
 
         engine.Advance(Trip);
 
         Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
+        Assert.That(engine.Available(PadHold, Slag), Is.LessThan(1_000), "the last of the slag waits on the belt");
     }
 
     [Test]
-    public void ACancel_WhilePreparing_PutsTheBotsBackInThePadsHold_AndFreesThePad()
+    public void ACancel_WhilePreparing_PutsTheBotBackInTheHangar()
     {
         var engine = Vessel().Engine();
         engine.Advance(3);
@@ -424,8 +509,9 @@ public class ExpeditionTests
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>());
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Cancelled));
-        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000), "the whole manifest is back");
-        Assert.That(engine.Free(PadHold, Bot), Is.EqualTo(1_000), "and free to be sent or planned again");
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000), "the whole manifest is back in the hangar");
+        Assert.That(engine.Free(Hangar, Bot), Is.EqualTo(1_000), "and free to be sent or planned again");
+        Assert.That(engine.Available(PadHold, Bot), Is.Zero, "and never in the pad's hold");
         Assert.That(engine.Available(PadHold, Ore), Is.Zero, "the site was never reached, so it yielded nothing");
         Assert.That(engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Cancelled));
         Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null);
@@ -496,59 +582,65 @@ public class ExpeditionTests
     [Test]
     public void ACancelledMission_IsKept_AndHoldsNoRoom()
     {
-        // 999 slag and the bot fill the pad's hold. While the mission is under way its return's room
-        // is held back, so a feed of slag cannot take it; once cancelled, the bot is back and the
-        // ore it would have brought is not coming, so that room is free to a delivery again.
+        // A full hold's worth of slag on its way to the pad. While the mission is under way the
+        // yield's room is held back, so the feed cannot take it; once cancelled, the ore is not
+        // coming, so that room is free to a delivery again.
         var feed = new ExecutorId("pad_in");
         var heap = new StorageId("slag_heap");
         var engine = Vessel()
-            .Storage(heap, StorageArchetype.FullHold, new ItemAmount(Slag, 999))
+            .Storage(heap, StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Transport(feed, heap, PadHold, throughputPerTick: 1_000)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 999, heap, PadHold)), feed);
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 1_000, heap, PadHold)), feed);
 
         engine.Advance(3);
-        Assert.That(engine.Available(PadHold, Slag), Is.LessThan(999), "the reserved room keeps some of the slag out while the mission is under way");
+        Assert.That(engine.Available(PadHold, Slag), Is.LessThan(1_000), "the reserved room keeps some of the slag out while the mission is under way");
 
         engine.Execute(new CancelExpedition(mission.Id));
         engine.Advance(5);
 
         Assert.That(engine.State.Missions.Missions, Has.Count.EqualTo(1), "a cancelled mission stays in the ledger");
-        Assert.That(engine.Available(PadHold, Slag), Is.EqualTo(999), "and holds no room: the slag lands now");
-        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(1_000));
+        Assert.That(engine.Available(PadHold, Slag), Is.EqualTo(1_000), "and holds no room: the slag lands now");
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000));
     }
 
     [Test]
     public void ACancel_OffersTheBotsToOutstandingClaims()
     {
-        // A plan that will haul bots out of the pad's hold: its need there has nothing inbound while
-        // the bots are aboard, so the bots a cancel puts back must be held for it that tick.
-        var padOut = new ExecutorId("pad_out");
+        // A plan that will haul bots out of the hangar to a second pad's hangar: its need there has
+        // nothing inbound while the bots are aboard, so the bots a cancel puts back must be held for
+        // it that tick.
+        var otherHangar = new StorageId("other_hangar");
+        var hangarOut = new ExecutorId("hangar_out");
         var engine = Vessel()
-            .Transport(padOut, PadHold, Hold, throughputPerTick: 100, lengthTicks: 3)
+            .Storage(new StorageId("other_pad_hold"))
+            .Storage(otherHangar)
+            .Producer(new ExecutorId("other_pad"), FacilityType.MissionDock, null,
+                storage: new StorageId("other_pad_hold"), hangar: otherHangar)
+            .Transport(hangarOut, Hangar, otherHangar, throughputPerTick: 100, lengthTicks: 3)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
         var plan = engine.Commit(new ProductionPlan(
             new ItemAmount(Bot, 1_000),
-            Hold,
-            new[] { new PlannedTask(new TaskScript(Array.Empty<Condition>(), new Transfer(Bot, 1_000, PadHold, Hold)), padOut, 0) },
+            otherHangar,
+            new[] { new PlannedTask(new TaskScript(Array.Empty<Condition>(), new Transfer(Bot, 1_000, Hangar, otherHangar)), hangarOut, 0) },
             Array.Empty<Unplannable>(),
             0));
-        Assert.That(engine.State.Claims.Held(plan.Plan, PadHold, Bot), Is.Zero, "the bots are away, so nothing is held yet");
+        Assert.That(engine.State.Claims.Held(plan.Plan, Hangar, Bot), Is.Zero, "the bots are away, so nothing is held yet");
 
         engine.Execute(new CancelExpedition(mission.Id));
 
-        Assert.That(engine.State.Claims.Held(plan.Plan, PadHold, Bot), Is.EqualTo(1_000), "the plan receives the returned bots");
-        Assert.That(engine.Free(PadHold, Bot), Is.Zero);
+        Assert.That(engine.State.Claims.Held(plan.Plan, Hangar, Bot), Is.EqualTo(1_000), "the plan receives the returned bots");
+        Assert.That(engine.Free(Hangar, Bot), Is.Zero);
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     private static void AssertRefused(SimulationEngine engine, Command command, string sentence)
     {
-        var stock = engine.Available(PadHold, Bot);
+        var stock = engine.Available(Hangar, Bot);
         var missions = engine.State.Missions.Missions.Count;
         var before = engine.Snapshot;
 
@@ -557,7 +649,7 @@ public class ExpeditionTests
         Assert.That(result, Is.InstanceOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo(sentence));
         Assert.That(engine.State.Missions.Missions, Has.Count.EqualTo(missions));
-        Assert.That(engine.Available(PadHold, Bot), Is.EqualTo(stock));
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(stock));
         Assert.That(engine.Snapshot, Is.SameAs(before));
     }
 }

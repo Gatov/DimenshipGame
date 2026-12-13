@@ -1,5 +1,5 @@
 {
-  "notes": "holdCapacity is what a full-sized storage holds. A smaller storage holds a permille fraction of it, which is one number per storage instead of a table revisited every time an item is added. workpiece is required on every item: true marks an intermediate that is never in Resource Storage and is accepted only by the buffer of a facility whose type has a schematic making or consuming it (D2, K3). It is required rather than defaulted so that a new intermediate is never made storable by an author forgetting it. The revisit chain's two blanks are the only workpieces (K4). bot is required on every item too, for the same reason: true marks a bot, an item a Launch Pad's hangar holds and its main hold does not, and a flag defaulted to false would let a new bot be stored in the hold by an author forgetting it. A bot is never a workpiece, a construction unit or a site's yield, and some schematic must make it. Both bots are still false here: the hangar exists in content, and they move into it together with the launch that uses it.",
+  "notes": "holdCapacity is what a full-sized storage holds. A smaller storage holds a permille fraction of it, which is one number per storage instead of a table revisited every time an item is added. workpiece is required on every item: true marks an intermediate that is never in Resource Storage and is accepted only by the buffer of a facility whose type has a schematic making or consuming it (D2, K3). It is required rather than defaulted so that a new intermediate is never made storable by an author forgetting it. The revisit chain's two blanks are the only workpieces (K4). bot is required on every item too, for the same reason: true marks a bot, an item a Launch Pad's hangar holds and its main hold does not, and a flag defaulted to false would let a new bot be stored in the hold by an author forgetting it. A bot is never a workpiece, a construction unit or a site's yield, and some schematic must make it. Both shipped bots are bots: ASSEMBLE delivers them to the hangar, a launch takes its bot from there, and the return brings it back there.",
   "items": [
     {
       "id": "matter_mix",
@@ -106,15 +106,15 @@
       "label": "Extraction Bot",
       "holdCapacity": 200000,
       "workpiece": false,
-      "bot": false,
-      "notes": "The publisher demo's mining bot. An ordinary stored item, not a robot: no robot exists in the kernel yet, so a bot is what a factory makes and a Launch Pad sends to a site. Not a workpiece, because it leaves and returns through a pad, which accepts none. One whole bot (1000) is 20% of a 25-permille dock buffer, leaving room for what it brings back."
+      "bot": true,
+      "notes": "The publisher demo's mining bot. An ordinary stored item, not a robot: no robot exists in the kernel yet, so a bot is what a factory makes and a Launch Pad sends to a site. A bot, so it is accepted only by the hangar and by the buffer of a factory that assembles it, never by the main hold or a pad's hold: it is made in a factory, carried up the factory's line to the hangar, launched from the hangar and lands back in the hangar, while what it brings back lands in the pad's hold. One whole bot (1000) is a sixth of the 30-permille hangar, so the hangar holds six."
     },
     {
       "id": "evidence_bot",
       "label": "Evidence Bot",
       "holdCapacity": 200000,
       "workpiece": false,
-      "bot": false,
+      "bot": true,
       "notes": "The publisher demo's investigation bot. Same rules as extraction_bot. What it finds is authored outside the kernel (spec D6), so its site yields no item."
     }
   ]

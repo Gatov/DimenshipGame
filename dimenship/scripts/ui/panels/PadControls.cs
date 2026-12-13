@@ -12,9 +12,10 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// A built Launch Pad's controls in the inspector: the mission under way and the last one home,
-/// a site picker, and the four orders a pad is run by (load, launch, call back, unload). The
-/// publisher demo is played through these, and before them a launch existed only as a command
-/// the replay harness could send.
+/// a site picker, and the three orders a pad is run by (launch, call back, unload). The publisher
+/// demo is played through these, and before them a launch existed only as a command the replay
+/// harness could send. There is no LOAD: a launch crews the craft from the hangar (launch
+/// holoscreen spec Decision 12), so there is nothing to carry onto the pad first.
 /// <para>
 /// Built once, when the inspector mounts, and refreshed per snapshot, never rebuilt: a picker
 /// rebuilt every tick would close itself under the player's cursor and forget the site they chose,
@@ -24,12 +25,12 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// Which orders show is read from the pad's missions (<see cref="PadMissions"/>) and its cargo
-/// (<see cref="PadCargo"/>), the projections the demo director reads too, so the inspector never
-/// offers what the director would not. Whether an order is allowed is not decided here: every one
-/// goes through <see cref="ShellActions.Execute"/>, and a refusal is shown as the kernel worded it
-/// (<see cref="Labels.Refusal(CommandRefused)"/>). A LAUNCH on an empty pad is offered and refused
-/// with the kernel's reason, rather than greyed out by a second copy of the launch rules that
-/// would drift from the first.
+/// (<see cref="PadCargo"/>), the projections the demo's playthrough reads too, so the inspector
+/// never offers what the demo would not press. Whether an order is allowed is not decided here:
+/// every one goes through <see cref="ShellActions.Execute"/>, and a refusal is shown as the kernel
+/// worded it (<see cref="Labels.Refusal(CommandRefused)"/>). A LAUNCH with no bot free in the
+/// hangar is offered and refused with the kernel's reason, rather than greyed out by a second copy
+/// of the launch rules that would drift from the first.
 /// </para>
 /// </summary>
 public sealed partial class PadControls : VBoxContainer
@@ -43,7 +44,6 @@ public sealed partial class PadControls : VBoxContainer
     private readonly Control _lastRow;
     private readonly Label _last;
     private readonly OptionButton _site;
-    private readonly Button _load;
     private readonly Button _launch;
     private readonly Button _cancel;
     private readonly Button _unload;
@@ -53,7 +53,6 @@ public sealed partial class PadControls : VBoxContainer
     private ExecutorId _dock;
     private StorageId _padHold;
     private MissionState? _underWay;
-    private IReadOnlyList<OrderGoal> _loadOrders = Array.Empty<OrderGoal>();
     private IReadOnlyList<QueueTask> _unloadTasks = Array.Empty<QueueTask>();
 
     /// <summary>
@@ -89,8 +88,8 @@ public sealed partial class PadControls : VBoxContainer
             _site.Select(0);
         }
 
-        // A different site is a different question: what the pad lacks and what an unload keeps
-        // both depend on it, and a refusal of a launch to the old site no longer applies.
+        // A different site is a different question: a refusal of a launch to the old site no longer
+        // applies.
         _site.ItemSelected += _ =>
         {
             ClearFeedback();
@@ -105,9 +104,6 @@ public sealed partial class PadControls : VBoxContainer
         buttons.AddThemeConstantOverride("h_separation", ShellPalette.SpaceSm);
         buttons.AddThemeConstantOverride("v_separation", ShellPalette.SpaceSm);
         AddChild(buttons);
-
-        _load = ControlButton(buttons, "LOAD");
-        _load.Pressed += () => IssueAll(_loadOrders);
 
         _launch = ControlButton(buttons, "LAUNCH");
         _launch.Pressed += () =>
@@ -173,20 +169,9 @@ public sealed partial class PadControls : VBoxContainer
         var site = Selected;
         var idle = _underWay is null;
 
-        _loadOrders = idle && site is not null
-            ? PadCargo.Load(snapshot, site, padHold)
-            : Array.Empty<OrderGoal>();
         _unloadTasks = idle
-            ? PadCargo.Unload(snapshot, ShellContent.DefaultVessel, padHold, site)
+            ? PadCargo.Unload(snapshot, ShellContent.DefaultVessel, padHold)
             : Array.Empty<QueueTask>();
-
-        // LOAD names what it orders, so the press says what the pad lacks without a row for it:
-        // LOAD EXTRACTION BOT on the shipped mining site.
-        _load.Visible = _loadOrders.Count > 0;
-        if (_load.Visible)
-        {
-            _load.Text = "LOAD " + string.Join(" + ", _loadOrders.Select(o => Labels.Item(o.Goal.Item)));
-        }
 
         _launch.Visible = idle && site is not null;
         _cancel.Visible = _underWay?.Phase == MissionPhase.Preparing;
@@ -213,8 +198,8 @@ public sealed partial class PadControls : VBoxContainer
     }
 
     /// <summary>
-    /// Sends each command in turn and shows the first refusal. The rest are still sent: a load of
-    /// two items where one cannot be planned should still order the other, as two presses would.
+    /// Sends each command in turn and shows the first refusal. The rest are still sent: an unload
+    /// of two items where one is refused should still move the other, as two presses would.
     /// </summary>
     private void IssueAll<T>(IReadOnlyList<T> commands) where T : Command
     {

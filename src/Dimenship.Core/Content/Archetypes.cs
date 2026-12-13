@@ -136,8 +136,8 @@ public sealed record ReactorArchetype(
 /// <summary>
 /// A mission target stratum: where an expedition goes, what it must be sent, and what it brings
 /// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes
-/// <see cref="Requires"/> out of the pad's hold, and the return puts back what went out plus
-/// <see cref="Yields"/>. A site is a pure function of what was sent (the game design review's P6),
+/// <see cref="Requires"/>, one whole bot or nothing, out of the pad's hangar, and the return puts
+/// the bot back in the hangar and <see cref="Yields"/> in the pad's hold. A site is a pure function of what was sent (the game design review's P6),
 /// so the same launch always brings the same cargo home.
 /// <para>
 /// A trip has two times the site authors. <see cref="TransitTicks"/> is <b>one leg</b>, flown out

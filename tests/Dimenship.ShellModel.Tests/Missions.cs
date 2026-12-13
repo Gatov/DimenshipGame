@@ -19,8 +19,9 @@ internal static class Missions
 
     /// <summary>
     /// The vessel's engine with the director tracking the rift beat, as a presenter finds it after
-    /// acknowledging the briefing: Launch Pad 1 built and the extraction bot made, nothing yet
-    /// loaded. It is reached by playing the demo and stopping the play-through there.
+    /// acknowledging the briefing: Launch Pad 1 built and the extraction bot made and in the
+    /// hangar, nothing yet launched. It is reached by playing the demo and stopping the
+    /// play-through there.
     /// </summary>
     public static DemoDirector OnTheRiftBeat(Vessel vessel)
     {
@@ -44,21 +45,17 @@ internal static class Missions
     }
 
     /// <summary>
-    /// LOAD, F8, LAUNCH on the rift beat, as the presenter does it: the craft is away from Launch Pad 1
-    /// at its first tick, Preparing. The director is returned for the caller that goes on to press F8.
+    /// LAUNCH on the rift beat, as the presenter does it: the extraction bot the demo assembled is
+    /// in the hangar, so there is nothing to load or wait for, and the craft is away from Launch
+    /// Pad 1 at its first tick, Preparing. The director is returned for the caller that goes on to
+    /// press F8.
     /// </summary>
     public static DemoDirector LaunchFromDockA(Vessel vessel)
     {
         var director = OnTheRiftBeat(vessel);
         var engine = vessel.Engine;
-        var rift = Vessel.Catalog.Stratum(Rift)!;
-
-        foreach (var load in PadCargo.Load(engine.Snapshot, rift, new StorageId("dock_a_hold")))
-            Assert.That(engine.Execute(load), Is.Not.InstanceOf<CommandRefused>());
-        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
-        FastForward.Run(() => engine.Snapshot, () => engine.Advance(1),
-            snapshot => director.WouldTick(snapshot, ArchiveRetrieval.Preset, programOpen: false));
-        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
+        Assert.That(engine.Free(Vessel.Hangar, new ItemId("extraction_bot")), Is.EqualTo(1_000),
+            "the demo's ASSEMBLE put the bot in the hangar");
 
         var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Rift));
         Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
@@ -66,18 +63,17 @@ internal static class Missions
     }
 
     /// <summary>
-    /// A second craft from Launch Pad 2, which is built and stocked with a bot directly as
-    /// <see cref="Vessel.LaunchToTheArchive"/> does for Launch Pad 1: the demo's own path builds one
-    /// pad, and playing it through again for a second would test the demo and not the monitor.
+    /// A second craft from Launch Pad 2, which is built directly and crewed with a bot put in the
+    /// hangar (<see cref="Vessel.PutInHangar"/>) as <see cref="Vessel.LaunchToTheArchive"/> does for
+    /// Launch Pad 1: the demo's own path builds one pad, and playing it through again for a second
+    /// would test the demo and not the monitor.
     /// </summary>
     public static void LaunchFromDockB(Vessel vessel)
     {
         var pad = new ExecutorId("dock_b");
-        var bot = new ItemId("extraction_bot");
 
         vessel.Commission(pad);
-        vessel.Engine.State.Vessel.Storages.Single(s => s.Id == new StorageId("dock_b_hold"))
-            .Stock.Add(new StoredItem(bot, 1_000));
+        vessel.PutInHangar(new ItemId("extraction_bot"));
 
         var launch = vessel.Engine.Execute(new LaunchExpedition(pad, Rift));
         Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);

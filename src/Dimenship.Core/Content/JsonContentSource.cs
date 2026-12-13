@@ -227,7 +227,8 @@ public sealed class JsonContentSource : IContentSource
         var storageList = LinkStorages(storages, paths["storages.json"], errors);
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, errors);
+        var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, errors);
         CheckWorkpieces(itemList, schematicList, facilityList, stratumList, paths, errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
@@ -650,7 +651,7 @@ public sealed class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
-        StrataFile file, string path, HashSet<ItemId> items, List<ContentError> errors)
+        StrataFile file, string path, HashSet<ItemId> items, HashSet<ItemId> bots, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
@@ -683,6 +684,8 @@ public sealed class JsonContentSource : IContentSource
                     requires.Add(value);
                 }
             }
+
+            CheckCrew(dto.Requires, requires, bots, path, at, errors);
 
             var yields = new List<ItemAmount>();
             for (var j = 0; j < (dto.Yields?.Count ?? 0); j++)
@@ -722,6 +725,47 @@ public sealed class JsonContentSource : IContentSource
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A site is crewed by one whole bot or by nobody (launch holoscreen spec Decision 7): its
+    /// <c>requires</c> holds at most one entry, and that entry is a bot at
+    /// <see cref="Units.MilliPerUnit"/>. A launch withdraws the requirement from the pad's hangar,
+    /// which holds bots only, and lands it back there; anything else named would be refused at
+    /// every launch, or, if it once left, could never land. Part of a bot, or two entries, would
+    /// be a crew the step's one-bot launch cannot send. An empty <c>requires</c> still loads.
+    /// </summary>
+    private static void CheckCrew(
+        IReadOnlyList<ItemAmountDto>? authored, IReadOnlyList<ItemAmount> requires, HashSet<ItemId> bots,
+        string path, string at, List<ContentError> errors)
+    {
+        if (authored is not { Count: > 0 })
+        {
+            return;
+        }
+
+        if (authored.Count > 1)
+        {
+            errors.Add(new ContentError(path, $"{at}.requires",
+                $"names {authored.Count} entries; a site is crewed by one bot, or by nobody."));
+            return;
+        }
+
+        if (requires is not [var crew])
+        {
+            return;
+        }
+
+        if (!bots.Contains(crew.Item))
+        {
+            errors.Add(new ContentError(path, $"{at}.requires[0]",
+                $"'{crew.Item}' is not a bot; a site is crewed from the hangar, which holds bots only."));
+        }
+        else if (crew.Quantity != Units.MilliPerUnit)
+        {
+            errors.Add(new ContentError(path, $"{at}.requires[0]",
+                $"asks for {crew.Quantity} milli-units of '{crew.Item}'; a site takes one whole bot ({Units.MilliPerUnit})."));
+        }
     }
 
     /// <summary>

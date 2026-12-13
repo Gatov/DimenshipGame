@@ -15,11 +15,11 @@ public class PadMissionsTests
 {
     private const long FullTrip = SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360;
 
-    private static SimulationEngine PadWithABot(ExecutorId dock, StorageId hold, ItemId bot)
+    private static SimulationEngine PadWithABot(ExecutorId dock, ItemId bot)
     {
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, dock);
-        ShippedPads.BringBot(engine, hold, bot);
+        ShippedPads.AssembleBot(engine, bot);
         return engine;
     }
 
@@ -41,7 +41,7 @@ public class PadMissionsTests
     [Test]
     public void APadsMissionUnderWay_IsListed_AndAFinishedOneIsLast()
     {
-        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.DockAHold, DefaultVessel.ExtractionBot);
+        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.ExtractionBot);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
 
         var first = PadMissions.For(engine.Snapshot, DefaultVessel.DockA);
@@ -56,7 +56,7 @@ public class PadMissionsTests
         Assert.That(delivered.LastFinished.Id, Is.EqualTo(first.UnderWay.Id));
 
         // The delivered matter mix fills the hold, so the relaunch waits on the unload, as in play.
-        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold, Shipped.Catalog.Stratum(DefaultVessel.ShallowRift)))
+        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold))
         {
             Assert.That(engine.Execute(task), Is.InstanceOf<CommandAccepted>());
         }
@@ -71,7 +71,7 @@ public class PadMissionsTests
     [Test]
     public void ACancelledMission_CountsAsFinished()
     {
-        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.DockAHold, DefaultVessel.ExtractionBot);
+        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.ExtractionBot);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
         var id = PadMissions.For(engine.Snapshot, DefaultVessel.DockA).UnderWay!.Id;
 
@@ -89,7 +89,7 @@ public class PadMissionsTests
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
         ShippedPads.Build(engine, DefaultVessel.DockB);
-        ShippedPads.BringBot(engine, DefaultVessel.DockAHold, DefaultVessel.ExtractionBot);
+        ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
 
         var other = PadMissions.For(engine.Snapshot, DefaultVessel.DockB);

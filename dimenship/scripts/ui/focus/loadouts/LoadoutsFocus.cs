@@ -540,7 +540,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         AssemblyProgress? progress = null;
 
         if (Current is { Recipe: { } recipe }
-            && RecipeOrder.For(ShellContent.Catalog, new ItemId(recipe)) is not null)
+            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is not null)
         {
             if (_snapshot is { } snapshot && RecipeOrder.Progress(snapshot, new ItemId(recipe)) is { } under)
             {
@@ -577,7 +577,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         }
 
         if (_context is not null
-            && RecipeOrder.For(ShellContent.Catalog, new ItemId(recipe)) is { } order)
+            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
         {
             _assembleRefusal = _context.Actions.Execute.Invoke(order.Order) is CommandRefused refused
                 ? Labels.Refusal(refused)

@@ -142,7 +142,8 @@ public enum MissionKind
 
 /// <summary>
 /// Where a mission stands: the publisher demo spec's Decision 13. A craft launched from a pad
-/// prepares, flies out, works at the site, flies home, unloads into the pad's hold, and is
+/// prepares, flies out, works at the site, flies home, unloads (the bots into the pad's hangar and
+/// the yield into the pad's hold), and is
 /// delivered (<c>SimulationEngine.AdvanceExpeditions</c>). The first four phases are timed and end
 /// on <see cref="Mission.ArrivesAtTick"/>; <see cref="Unloading"/> lasts until the cargo fits.
 /// <para>
@@ -158,7 +159,7 @@ public enum MissionPhase
 {
     /// <summary>
     /// Charging and loading, for <c>SimulationEngine.LaunchPreparationTicks</c>. The bots have
-    /// left the pad's hold and are aboard the craft. The one phase the spec lets a launch be
+    /// left the pad's hangar and are aboard the craft. The one phase the spec lets a launch be
     /// called back in, because nothing has left the pad yet.
     /// </summary>
     Preparing,
@@ -172,21 +173,21 @@ public enum MissionPhase
     /// <summary>The craft in transit home, for the site's transit ticks again: the trip is symmetric.</summary>
     Inbound,
 
-    /// <summary>The cargo has landed in the pad's hold and the bots are home.</summary>
+    /// <summary>The cargo has landed: the bots in the pad's hangar and the yield in its hold.</summary>
     Delivered,
 
     /// <summary>Declared and unreachable: P6 forbids a per-attempt loss roll.</summary>
     Lost,
 
     /// <summary>
-    /// Docked, with the cargo waiting to land whole in the pad's hold. A craft home with room
-    /// passes through it within the tick it docks; one without room waits here, holding its room,
-    /// until the hold has space for all of it. Untimed, because it ends on room, not on a tick.
+    /// Docked, with the cargo waiting to land whole: the bots in the pad's hangar and the yield in
+    /// its hold, both or neither. A craft home with room passes through it within the tick it
+    /// docks; one without room waits here, holding its room, until both have space for their part. Untimed, because it ends on room, not on a tick.
     /// </summary>
     Unloading,
 
     /// <summary>
-    /// Called back while preparing: the bots went back into the pad's hold and the craft never
+    /// Called back while preparing: the bots went back into the pad's hangar and the craft never
     /// left. A finished state, kept in the ledger like <see cref="Delivered"/>, and not under way,
     /// so the pad is free to launch again and no room is held back for a return that will not
     /// come. Appended after <see cref="Unloading"/>, as the house rule for enums requires.

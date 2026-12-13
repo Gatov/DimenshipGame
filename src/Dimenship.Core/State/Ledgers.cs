@@ -336,8 +336,13 @@ public sealed class Mission
     /// </summary>
     public long ArrivesAtTick { get; set; }
 
+    /// <summary>The bots that went out, which come home to the pad's hangar.</summary>
     public List<ItemAmount> Manifest { get; } = new();
 
+    /// <summary>
+    /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
+    /// the dock and not stored here, because the dock already saves its hangar.
+    /// </summary>
     public required StorageId Destination { get; init; }
 
     /// <summary>The shortage this was mounted to fix.</summary>

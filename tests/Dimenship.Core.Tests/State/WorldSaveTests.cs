@@ -415,15 +415,15 @@ public class WorldSaveTests
     }
 
     /// <summary>
-    /// The shipped vessel with Launch Pad 1 built, an Extraction Bot on it, and that bot sent to
-    /// the Shallow Rift. Seeded in state rather than built and ordered, which takes 421 ticks and
-    /// proves nothing a save test needs.
+    /// The shipped vessel with Launch Pad 1 built, an Extraction Bot in the hangar, and that bot
+    /// sent to the Shallow Rift. Seeded in state rather than built and ordered, which takes 421
+    /// ticks and proves nothing a save test needs.
     /// </summary>
     private static SimulationEngine Launched()
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.DockAHold).Stock
+        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
             .Add(new StoredItem(DefaultVessel.ExtractionBot, 1_000));
         var engine = new SimulationEngine(Shipped.Catalog, state);
         engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift);
@@ -456,6 +456,39 @@ public class WorldSaveTests
             WorldSave.Write(catalog, resumed.State),
             Is.EqualTo(WorldSave.Write(catalog, straight.State)),
             "the two worlds differ somewhere the snapshot does not show");
+    }
+
+    [Test]
+    public void ASaveMadeWithACraftAway_LandsTheBotInTheHangar_AfterLoading()
+    {
+        // The return's two destinations are found from the dock's saved hangar and the mission's
+        // saved destination, and the room held for each is rebuilt from the ledger on load. A
+        // world that lost either across the save would land the bot somewhere else, or not at all.
+        var catalog = Shipped.Catalog;
+        var original = Launched();
+        var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
+        while (original.State.Missions.Missions.Single().Phase != MissionPhase.Working)
+        {
+            original.Advance(1);
+        }
+
+        var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
+
+        foreach (var engine in new[] { original, loaded })
+        {
+            while (engine.State.Missions.Missions.Single().Phase != MissionPhase.Delivered)
+            {
+                Assert.That(engine.State.Clock.Tick, Is.LessThan(1_000), "the craft never came home");
+                engine.Advance(1);
+            }
+        }
+
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
+        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
+            "the bot is home in the hangar");
+        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+            "and the yield in the pad's hold");
+        Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
     }
 
     [Test]

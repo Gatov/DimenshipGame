@@ -112,9 +112,8 @@ public class FastForwardTests
     public void FastForward_RunsAnUnloadQueuedByHand_ToItsEnd()
     {
         var (engine, _) = WithTheRiftCraftHome();
-        var rift = Vessel.Catalog.Stratum(Rift)!;
         var padHold = new StorageId("dock_a_hold");
-        var unloads = PadCargo.Unload(engine.Snapshot, Vessel.Scenario, padHold, rift);
+        var unloads = PadCargo.Unload(engine.Snapshot, Vessel.Scenario, padHold);
         Assert.That(unloads, Is.Not.Empty);
         foreach (var unload in unloads)
             Assert.That(engine.Execute(unload), Is.Not.InstanceOf<CommandRefused>());
@@ -137,9 +136,8 @@ public class FastForwardTests
     public void AfterUnloadToHold_F8_StopsWhereTheRiftBeatsLastObjectiveTicks()
     {
         var (engine, director) = WithTheRiftCraftHome();
-        var rift = Vessel.Catalog.Stratum(Rift)!;
         director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
-        foreach (var unload in PadCargo.Unload(engine.Snapshot, Vessel.Scenario, new StorageId("dock_a_hold"), rift))
+        foreach (var unload in PadCargo.Unload(engine.Snapshot, Vessel.Scenario, new StorageId("dock_a_hold")))
             engine.Execute(unload);
 
         var ticks = PressF8(engine, director);
@@ -167,7 +165,7 @@ public class FastForwardTests
     public void FastForward_StopsTheTickAnAssemblyPlanCompletes()
     {
         var engine = new Vessel().Engine;
-        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order), Is.Not.InstanceOf<CommandRefused>());
         Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
@@ -178,7 +176,7 @@ public class FastForwardTests
 
         // One tick earlier, the same world still had the plan active.
         var replay = new Vessel().Engine;
-        replay.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+        replay.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
         replay.Advance(ticks - 1);
         Assert.That(RecipeOrder.UnderWay(replay.Snapshot, ExtractionBot), Is.True);
     }
@@ -238,7 +236,7 @@ public class FastForwardTests
     public void FastForward_StopsWhenTheDirectorWouldTickAnObjective()
     {
         var engine = new Vessel().Engine;
-        engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+        engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
         var start = engine.Snapshot.Tick;
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), s => s.Tick - start >= 5);
@@ -250,7 +248,7 @@ public class FastForwardTests
     public void FastForward_StopsAtOnce_WhenTimeCannotMove()
     {
         var engine = new Vessel().Engine;
-        engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+        engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => { }, _ => false);
 
@@ -261,7 +259,7 @@ public class FastForwardTests
     public void FastForward_NeverRunsPastTheCap()
     {
         var engine = new Vessel().Engine;
-        engine.Execute(RecipeOrder.For(Vessel.Catalog, ExtractionBot)!.Order);
+        engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false, cap: 3);
 

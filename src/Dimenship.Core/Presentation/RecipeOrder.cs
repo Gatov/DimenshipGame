@@ -17,6 +17,11 @@ namespace Dimenship.Core.Presentation;
 /// stall on a shortage no one can see.
 /// </para>
 /// <para>
+/// A bot's order delivers to the hangar (launch holoscreen spec Decision 2): a bot is accepted
+/// nowhere else but a factory that works it, and the hangar is where a launch finds it. Anything
+/// else is delivered to the main hold, as before.
+/// </para>
+/// <para>
 /// There is deliberately no answer when two schematics make the item. A button that silently
 /// picked one of two recipes would show one cost and spend another, and which one it picked would
 /// be an accident of declaration order. Those items are ordered from Operations, where the player
@@ -26,22 +31,41 @@ namespace Dimenship.Core.Presentation;
 public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
 {
     /// <summary>
-    /// The order for <paramref name="item"/>: one run's output, delivered to the main hold (no
-    /// destination). Null when no schematic makes it, or more than one does.
+    /// The order for <paramref name="item"/>: one run's output, delivered to the hangar of the
+    /// scenario's first mission dock in declaration order when the item is a bot, and to the main
+    /// hold (no destination) otherwise. Null when no schematic makes it, or more than one does.
+    /// <para>
+    /// The scenario and not the snapshot, because the hangar is authored on the dock and a pad
+    /// not yet built still names it: ASSEMBLE on a new campaign, before any pad stands, has the
+    /// same place to put the bot. A bot on a vessel with no dock, or a dock with no hangar, is
+    /// ordered to the main hold, where the kernel refuses it and says why.
+    /// </para>
     /// </summary>
-    public static RecipeOrder? For(ContentCatalog catalog, ItemId item) =>
-        catalog.Schematics.ForOutput(item) is [var recipe]
-            ? new RecipeOrder(recipe, new OrderGoal(recipe.Output))
+    public static RecipeOrder? For(ContentCatalog catalog, Scenario scenario, ItemId item)
+    {
+        if (catalog.Schematics.ForOutput(item) is not [var recipe])
+        {
+            return null;
+        }
+
+        var destination = catalog.Item(item) is { Bot: true }
+            ? scenario.Facilities
+                .FirstOrDefault(f => catalog.Facility(f.Archetype)?.Type == FacilityType.MissionDock)?.Hangar
             : null;
+        return new RecipeOrder(recipe, new OrderGoal(recipe.Output, destination));
+    }
 
     /// <summary>
     /// True while any plan for <paramref name="item"/> is still active, from the snapshot an
     /// accepted order returns until the plan completes or is abandoned. It is what disables
     /// ASSEMBLE after a press, so a second press cannot order a second bot by accident.
     /// <para>
-    /// Only a plan delivering to the main hold counts, which is what <see cref="For"/> orders. A
-    /// plan with a destination of its own carries the item somewhere, as a Launch Pad's LOAD does
-    /// with a bot already made, and counting it read as a second bot being assembled.
+    /// Only a plan delivering where <see cref="For"/> orders counts: to the main hold, or to a
+    /// storage some executor names as its hangar. A hangar counts only because bots are the only
+    /// goods a hangar accepts, so a plan delivering there is a bot's, and it is ASSEMBLE's
+    /// destination for every bot. A plan with any other destination carries the item somewhere
+    /// (a bot to a factory that works it), and counting it would read as a second bot being
+    /// assembled; the Launch Pad's LOAD once did exactly that.
     /// </para>
     /// </summary>
     public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => Active(snapshot, item) is not null;
@@ -60,7 +84,7 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
 
     private static CommittedPlanState? Active(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Plans.FirstOrDefault(plan => plan.State == PlanState.Active && plan.Goal.Item == item
-            && plan.Destination is null);
+            && (plan.Destination is null || snapshot.Executors.Any(e => e.Hangar == plan.Destination)));
 }
 
 /// <summary>An order's finished steps out of its plan's whole, for <see cref="RecipeOrder.Progress"/>.</summary>

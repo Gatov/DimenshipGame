@@ -23,8 +23,8 @@ public sealed record BeatEntered(int Visit, string BeatId, SimulationEngine Engi
 /// run resumed from a checkpoint has no memory of what the earlier run pressed, so a flag
 /// ("the pad is built", "the bot was ordered") would be false on resume and press the same order
 /// twice. The snapshot already says whether a pad is built, an order is under way or a trip has
-/// flown, and the kernel's own projections (<see cref="PadCargo"/>, <see cref="RecipeOrder"/>,
-/// <see cref="ConstructionProgress"/>) net orders already placed.
+/// flown, a bot is free in the hangar, and the kernel's own projections (<see cref="PadCargo"/>,
+/// <see cref="RecipeOrder"/>, <see cref="ConstructionProgress"/>) net orders already placed.
 /// </para>
 /// </summary>
 public static class DemoPlaythrough
@@ -167,7 +167,16 @@ public static class DemoPlaythrough
             Settle();
         }
 
-        bool Ready(StratumDefinition site) => PadCargo.Shortfall(engine.Snapshot, site, PadHold).Count == 0;
+        // The site's bot is free in the pad's hangar, which is all a launch takes. A bot still held
+        // for the plan that made it is not, and the kernel would refuse it.
+        bool BotFree(StratumDefinition site)
+        {
+            var snapshot = engine.Snapshot;
+            var hangar = snapshot.Executors.FirstOrDefault(e => e.Id == Pad)?.Hangar;
+            var stock = snapshot.Storages.FirstOrDefault(s => s.Id == hangar)?.Items;
+            return site.Requires.All(need =>
+                stock?.FirstOrDefault(i => i.Id == need.Item) is { } held && held.Amount - held.Held >= need.Quantity);
+        }
 
         int IndexOf(string id)
         {
@@ -180,19 +189,12 @@ public static class DemoPlaythrough
             throw new InvalidOperationException($"The demo has no beat '{id}'.");
         }
 
-        // Loading and launching the pad, shared by the rift, the archive and the fix: load what
-        // the pad lacks (netted against what is on its way), then launch once nothing is lacking.
-        // A tick may press every load it needs, or the launch, or nothing while the pad is not ready.
-        void LoadOrLaunch(StratumDefinition site, bool load)
+        // Launching the pad, shared by the rift, the archive and the fix: there is nothing to
+        // load, because a launch crews from the hangar, so the press waits only for the site's
+        // bot to be free there.
+        void Launch(StratumDefinition site)
         {
-            if (load && PadCargo.Load(engine.Snapshot, site, PadHold) is { Count: > 0 } loads)
-            {
-                foreach (var order in loads)
-                    Press(order);
-                return;
-            }
-
-            if (Ready(site))
+            if (BotFree(site))
                 Press(new LaunchExpedition(Pad, site.Id));
         }
 
@@ -214,30 +216,30 @@ public static class DemoPlaythrough
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, ExtractionBot):
-                        Press(RecipeOrder.For(catalog, ExtractionBot)!.Order);
+                        Press(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Order);
                         break;
 
                     case "evidence_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
-                        Press(RecipeOrder.For(catalog, EvidenceBot)!.Order);
+                        Press(RecipeOrder.For(catalog, scenario, EvidenceBot)!.Order);
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
-                        LoadOrLaunch(rift, load: true);
+                        Launch(rift);
                         break;
 
-                    // The craft is home: what it brought goes to the hold, and the bot stays on the pad.
+                    // The craft is home: the bot is back in the hangar, and what it brought goes to the hold.
                     case "rift" when snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered):
-                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold, rift))
+                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold))
                             Press(unload);
                         break;
 
                     case "archive" when Undebriefed(Archive).Count == 0:
-                        LoadOrLaunch(archive, load: true);
+                        Launch(archive);
                         break;
 
-                    // The bot is still on the pad: the fix relaunches without an unload.
+                    // The bot came home to the hangar: the fix relaunches it.
                     case "fix" when Undebriefed(Archive).Count == 0:
-                        LoadOrLaunch(archive, load: false);
+                        Launch(archive);
                         break;
                 }
             }

@@ -64,21 +64,39 @@ internal sealed class Vessel
     public void Commission(ExecutorId slot) =>
         Engine.State.Vessel.Facilities.Single(f => f.Id == slot).Built = true;
 
+    /// <summary>The hangar both Launch Pads crew from, the one place a launch takes a bot.</summary>
+    public static readonly StorageId Hangar = new("hangar");
+
     /// <summary>
-    /// Sends an evidence bot to the archive from a pad built and stocked directly, as a presenter's
-    /// first launch would be once the bot exists. The two files that fly trips share it, so a trip
-    /// is launched one way and a clock and a director read the same craft.
+    /// Puts one whole <paramref name="bot"/> in the hangar, written into state as a test seeds a
+    /// crew rather than assembled, which takes hundreds of ticks and proves nothing a launch test
+    /// needs. The hangar is where a launch takes its bot from (launch holoscreen spec Decision 7):
+    /// a bot seeded anywhere else is one no pad can send, and a pad's hold refuses it.
+    /// </summary>
+    public void PutInHangar(ItemId bot)
+    {
+        var hangar = Engine.State.Vessel.Storages.Single(s => s.Id == Hangar);
+        var at = hangar.Stock.FindIndex(i => i.Item == bot);
+        if (at < 0)
+            hangar.Stock.Add(new StoredItem(bot, 1_000));
+        else
+            hangar.Stock[at] = hangar.Stock[at] with { Amount = hangar.Stock[at].Amount + 1_000 };
+    }
+
+    /// <summary>
+    /// Sends an evidence bot to the archive from a pad built directly, with a bot put in the
+    /// hangar unless one is already there, as a presenter's first launch would be once the bot
+    /// exists. The two files that fly trips share it, so a trip is launched one way and a clock and
+    /// a director read the same craft.
     /// </summary>
     public void LaunchToTheArchive()
     {
         var pad = new ExecutorId("dock_a");
-        var padHold = new StorageId("dock_a_hold");
         var evidenceBot = new ItemId("evidence_bot");
 
         Commission(pad);
-        var hold = Engine.State.Vessel.Storages.Single(s => s.Id == padHold);
-        if (hold.Stock.All(i => i.Item != evidenceBot))
-            hold.Stock.Add(new StoredItem(evidenceBot, 1_000));
+        if (Engine.Available(Hangar, evidenceBot) < 1_000)
+            PutInHangar(evidenceBot);
 
         var result = Engine.Execute(new LaunchExpedition(pad, new StratumId("native_archive")));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);

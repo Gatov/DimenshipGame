@@ -5,16 +5,23 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// Expeditions: a launch pad sends what a site requires and, once the craft has prepared, flown
-/// out, worked and flown home (spec D13), gets it back with what the site yields (the publisher
-/// demo, spec D7). This is the near side of a mission and all of it the kernel owns. The far side,
-/// what happens at the site, is authored outside the kernel on purpose (spec D6): the demo's site
-/// plays an animation the player cannot change, and the game design review's P6 makes a mission a
-/// pure function of the site and what was sent, so nothing that happens there can change the
-/// cargo.
+/// Expeditions: a launch pad crews its craft with the bot a site requires, taken from the pad's
+/// hangar, and, once the craft has prepared, flown out, worked and flown home (spec D13), gets the
+/// bot back in the hangar and what the site yields in the pad's hold (the publisher demo, spec D7;
+/// launch holoscreen spec Decision 7). This is the near side of a mission and all of it the
+/// kernel owns. The far side, what happens at the site, is authored outside the kernel on purpose
+/// (spec D6): the demo's site plays an animation the player cannot change, and the game design
+/// review's P6 makes a mission a pure function of the site and what was sent, so nothing that
+/// happens there can change the cargo.
+/// <para>
+/// The return splits because a pad's hold accepts no bot (spec Decision 2): the hangar is the one
+/// place a launch crews from. Each part's room is held at its own destination from the launch on
+/// (<c>StorageMath.ReturningVolume</c>), so a bot assembled while its brother is away cannot take
+/// the room the returning one needs, and the factory's belt freezes at its head instead.
+/// </para>
 /// <para>
 /// Everything here is ordinary storage and the existing <see cref="Mission"/> ledger, which save
-/// version 4 already carries. No robot is created: a bot is an item until robots are designed, so
+/// version 4 already carried. No robot is created: a bot is an item until robots are designed, so
 /// <see cref="Mission.Group"/> stays empty, and a mission draws no random number, so
 /// <see cref="Mission.RngStream"/> stays 0.
 /// </para>
@@ -31,12 +38,14 @@ public sealed partial class SimulationEngine
     public const long LaunchPreparationTicks = 10;
 
     /// <summary>
-    /// Sends an expedition from <paramref name="dock"/> to <paramref name="site"/>: the site's
-    /// requirements are withdrawn from the pad's hold and a mission is recorded,
+    /// Sends an expedition from <paramref name="dock"/> to <paramref name="site"/>: the site's bot
+    /// is withdrawn from the pad's hangar and a mission is recorded,
     /// <see cref="MissionPhase.Preparing"/> until <see cref="LaunchPreparationTicks"/> from now.
-    /// The bots leave the hold at the launch and not at departure, because they are aboard the
-    /// craft while it prepares: stock left in the hold for ten seconds could be taken by a
-    /// delivery or a plan, and the craft would leave without them. Public, like the other command
+    /// <see cref="Mission.Destination"/> stays the pad's hold, where the yield lands; the bot comes
+    /// home to the hangar it left, found from the pad (<c>StorageMath.HangarOf</c>). The bots
+    /// leave the hangar at the launch and not at departure, because they are aboard the craft
+    /// while it prepares: a bot left in the hangar for ten seconds could be taken by another pad's
+    /// launch or a plan, and the craft would leave without it. Public, like the other command
     /// methods, for the kernel suite; everything else goes through <see cref="Execute"/>.
     /// <para>
     /// It takes <b>free stock only</b>, as commissioning does. A bot held for the plan that made it
@@ -46,12 +55,12 @@ public sealed partial class SimulationEngine
     /// </summary>
     public MissionId Launch(ExecutorId dock, StratumId site)
     {
-        var (pad, stratum) = RequireLaunchable(dock, site);
+        var (pad, hangar, stratum) = RequireLaunchable(dock, site);
         var now = State.Clock.Tick;
 
         foreach (var required in stratum.Requires)
         {
-            _storage.Withdraw(pad.LocalStorage, required.Item, required.Quantity);
+            _storage.Withdraw(hangar, required.Item, required.Quantity);
         }
 
         var mission = new Mission
@@ -83,7 +92,7 @@ public sealed partial class SimulationEngine
     /// twice is refused for the total rather than launched with half of it withdrawn.
     /// </para>
     /// </summary>
-    private (FacilityInstance Pad, StratumDefinition Site) RequireLaunchable(ExecutorId dock, StratumId site)
+    private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site) RequireLaunchable(ExecutorId dock, StratumId site)
     {
         if (!_facilitiesById.TryGetValue(dock, out var pad))
         {
@@ -113,42 +122,50 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{name}' already has an expedition away.");
         }
 
+        // Reachable only from test content: the loader requires a hangar on every mission dock.
+        if (pad.Hangar is not { } hangar)
+        {
+            throw new ArgumentException($"'{name}' has no hangar to launch from.");
+        }
+
         // GroupBy keeps first-seen order, so the shortage named is still the first one listed.
         var needs = stratum.Requires.GroupBy(
             r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity)));
 
         foreach (var need in needs)
         {
-            var free = Free(pad.LocalStorage, need.Item);
+            var free = Free(hangar, need.Item);
             if (free < need.Quantity)
             {
                 var label = Catalog.Item(need.Item)?.Label ?? need.Item.Value;
+                var hangarName = _storage.Find(hangar) is { } storage ? WorldState.NameOf(Catalog, storage) : hangar.Value;
                 throw new ArgumentException(
-                    $"'{name}' has {Units.Format(free)} {label} free to send; the site needs {Units.Format(need.Quantity)}.");
+                    $"'{hangarName}' has {Units.Format(free)} {label} free to send; the site needs {Units.Format(need.Quantity)}.");
             }
         }
 
-        // The return brings back what goes out plus the yields, so against the hold as it stands
-        // now, with what goes out still in it, the yields alone are the difference. Room the hold
-        // already holds back counts as taken. A trip whose return could never land is refused
-        // here, where the player can be told, rather than left waiting at the far end of the trip.
+        // Only the yield is asked about, at the pad's hold where it lands. The bots come back to
+        // the hangar they leave, into room their leaving frees and the return then holds, so they
+        // always fit. Room the hold already holds back counts as taken. A trip whose return could
+        // never land is refused here, where the player can be told, rather than left waiting at
+        // the far end of the trip.
         if (!_storage.Fits(pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold), besideReservations: true))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
 
-        return (pad, stratum);
+        return (pad, hangar, stratum);
     }
 
     /// <summary>
-    /// Calls a launch back: the bots go back into the pad's hold, the mission becomes
+    /// Calls a launch back: the bots go back into the pad's hangar, the mission becomes
     /// <see cref="MissionPhase.Cancelled"/> and stays in the ledger. Only while the craft is still
     /// <see cref="MissionPhase.Preparing"/>, because that is the one phase in which nothing has left
     /// the pad (spec D13); once it has flown, the bots are away and a call-back would have to
     /// invent a flight home. Public, like the other command methods, for the kernel suite.
     /// <para>
-    /// The hold always has room: <see cref="Mission.IsUnderWay"/> kept the room for the whole
-    /// return, the manifest included, from the launch on. The room check is still made, as the net
+    /// The hangar always has room: <see cref="Mission.IsUnderWay"/> kept the room for the bots
+    /// there from the launch on. The room check is still made, as the net
     /// under that reservation, because a bot deposited past capacity would be material from
     /// nowhere. A cancel is an arrival, so each item put back is offered to outstanding claims
     /// (<see cref="AllocateFree"/>); free stock left beside a plan that needs it would break the
@@ -157,11 +174,11 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void CancelExpedition(MissionId mission)
     {
-        var cancelled = RequireCancellable(mission);
+        var (cancelled, hangar) = RequireCancellable(mission);
 
         foreach (var amount in cancelled.Manifest)
         {
-            _storage.Deposit(cancelled.Destination, amount.Item, amount.Quantity);
+            _storage.Deposit(hangar, amount.Item, amount.Quantity);
         }
 
         cancelled.Phase = MissionPhase.Cancelled;
@@ -170,7 +187,7 @@ public sealed partial class SimulationEngine
 
         foreach (var amount in cancelled.Manifest)
         {
-            AllocateFree(cancelled.Destination, amount.Item);
+            AllocateFree(hangar, amount.Item);
         }
 
         Snapshot = BuildSnapshot();
@@ -181,7 +198,7 @@ public sealed partial class SimulationEngine
     /// "nothing happened". A mission past preparing is refused whether it is away or finished: the
     /// player's question in both cases is "can I still call it back", and the answer is the same.
     /// </summary>
-    private Mission RequireCancellable(MissionId id)
+    private (Mission Mission, StorageId Hangar) RequireCancellable(MissionId id)
     {
         var mission = State.Missions.Missions.FirstOrDefault(m => m.Id == id)
             ?? throw new ArgumentException($"No mission {id}.");
@@ -193,13 +210,15 @@ public sealed partial class SimulationEngine
                 $"The craft to {site} has left; only a craft still preparing can be called back.");
         }
 
-        if (!_storage.Fits(mission.Destination, mission.Manifest))
+        // A launch is refused without a hangar, so a mission preparing always has one; the check is
+        // the net under that, and under the room the hangar held for the bots since the launch.
+        if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, _storage.ReturnedBots(mission)))
         {
             var pad = _facilitiesById[mission.Dock];
             throw new ArgumentException($"'{WorldState.NameOf(Catalog, pad)}' has no room to take the bots back.");
         }
 
-        return mission;
+        return (mission, hangar);
     }
 
     /// <summary>
@@ -255,28 +274,46 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Lands a docked craft's cargo in the pad's hold: what went out
-    /// (<see cref="Mission.Manifest"/>) followed by what the site yields, <b>whole or not at
-    /// all</b> (<see cref="StorageMath.Fits"/>). Cargo that does not fit stays aboard, the mission
-    /// stays <see cref="MissionPhase.Unloading"/>, nothing is deposited or emitted, and the landing
-    /// is tried again every tick until the hold has room. Depositing what fits would drop the
-    /// rest: material destroyed, which GDD §5.10 forbids, and there is no other place in the
-    /// kernel to keep it. Waiting is honest because the cargo still exists, docked at the pad.
+    /// Lands a docked craft's cargo, each part at its own destination: the bots that went out
+    /// (<see cref="StorageMath.ReturnedBots"/>) in the pad's hangar, and what the site yields
+    /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
+    /// part is checked whole (<see cref="StorageMath.Fits"/>) without its own reservation, which is
+    /// the room held back for it. Cargo that does not fit stays aboard, the mission stays
+    /// <see cref="MissionPhase.Unloading"/>, nothing is deposited or emitted, and the landing is
+    /// tried again every tick until both have room. Depositing what fits would drop the rest:
+    /// material destroyed, which GDD §5.10 forbids, and there is no other place in the kernel to
+    /// keep it. Waiting is honest because the cargo still exists, docked at the pad.
     /// <para>
-    /// Each item landed is offered to outstanding claims (<see cref="AllocateFree"/>): a return is
-    /// an arrival, and free stock left beside a plan that needs it breaks the claims invariant.
+    /// The split is what keeps a return from waiting for ever: a pad's hold accepts no bot, so a
+    /// bot landed there could never fit, and the craft would sit in
+    /// <see cref="MissionPhase.Unloading"/> with nothing to free it. A return deposits past
+    /// <c>Enqueue</c>, so <see cref="StorageMath.Fits"/>'s acceptance check is the one guard, and
+    /// the hangar is the one place it lets a bot land.
+    /// </para>
+    /// <para>
+    /// Each item landed is offered to outstanding claims at its own storage
+    /// (<see cref="AllocateFree"/>): a return is an arrival, and free stock left beside a plan that
+    /// needs it breaks the claims invariant.
     /// </para>
     /// </summary>
     private void Unload(Mission mission)
     {
-        var cargo = _storage.ReturnCargo(mission);
+        var bots = _storage.ReturnedBots(mission);
+        var yield = _storage.ReturnedYield(mission);
+        var hangar = _storage.HangarOf(mission);
 
-        if (!_storage.Fits(mission.Destination, cargo))
+        var botsFit = bots.Count == 0 || (hangar is { } h && _storage.Fits(h, bots));
+        if (!botsFit || !_storage.Fits(mission.Destination, yield))
         {
             return;
         }
 
-        foreach (var landed in cargo)
+        foreach (var landed in bots)
+        {
+            _storage.Deposit(hangar!.Value, landed.Item, landed.Quantity);
+        }
+
+        foreach (var landed in yield)
         {
             _storage.Deposit(mission.Destination, landed.Item, landed.Quantity);
         }
@@ -285,7 +322,12 @@ public sealed partial class SimulationEngine
         Emit(EventCategory.Logistics, EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
 
-        foreach (var landed in cargo)
+        foreach (var landed in bots)
+        {
+            AllocateFree(hangar!.Value, landed.Item);
+        }
+
+        foreach (var landed in yield)
         {
             AllocateFree(mission.Destination, landed.Item);
         }

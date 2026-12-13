@@ -55,8 +55,10 @@ public class PublisherDemoTests
 
         Assert.That(Beat("archive").Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
-            "The evidence bot is on Launch Pad 1", "Launched to the Native Strata Archive", "The craft is home",
+            "The evidence bot is in the hangar", "Launched to the Native Strata Archive", "The craft is home",
         }));
+        Assert.That(Beat("archive").Hint, Is.EqualTo(
+            "Select Launch Pad 1. In the inspector, set SITE to Native Strata Archive, press LAUNCH, and wait for the craft to come home."));
 
         var debrief = Beat("debrief");
         Assert.That(debrief.Title, Is.EqualTo("Debrief"));
@@ -72,6 +74,33 @@ public class PublisherDemoTests
         Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the archive", "The craft is home" }));
         Assert.That(fix.Hint, Is.EqualTo("Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1 with the Native Strata Archive selected."));
         Assert.That(fix.Next!(StateOf(null!, null)), Is.EqualTo("debrief"));
+    }
+
+    [Test]
+    public void TheRiftBeat_LaunchesTheBotFromTheHangar_AndSaysSo()
+    {
+        var rift = PublisherDemo.Beats.Single(b => b.Id == "rift");
+
+        Assert.That(rift.Body, Is.EqualTo(new[] { "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold." }));
+        Assert.That(rift.Objectives.Select(o => o.Text), Is.EqualTo(new[]
+        {
+            "The bot is in the hangar", "Launched to the Shallow Rift", "The craft is home", "The Matter Mix is in the hold",
+        }));
+        Assert.That(rift.Hint, Is.EqualTo(
+            "Select Launch Pad 1. In the inspector, with SITE on Shallow Rift, press LAUNCH. When the craft is home press UNLOAD TO HOLD."));
+    }
+
+    [Test]
+    public void TheBotInTheHangar_TicksTheRiftBeatsFirstObjective()
+    {
+        var vessel = new Vessel();
+        var objective = PublisherDemo.Beats.Single(b => b.Id == "rift").Objectives[0];
+        Assert.That(objective.Done(StateOf(vessel.Engine.Snapshot, null)), Is.False, "no bot yet");
+
+        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.Engine.Advance(1);
+
+        Assert.That(objective.Done(StateOf(vessel.Engine.Snapshot, null)), Is.True);
     }
 
     private static DemoState StateOf(WorldSnapshot snapshot, DebriefRecord? last) =>
@@ -230,7 +259,7 @@ public class PublisherDemoTests
         bool Done() => objective.Done(new DemoState(engine.Snapshot, ArchiveRetrieval.Preset, false,
             new HashSet<MissionId>(), null));
 
-        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, new ItemId(bot))!.Order), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, new ItemId(bot))!.Order), Is.Not.InstanceOf<CommandRefused>());
         var start = engine.Snapshot.Tick;
         while (!Done())
         {

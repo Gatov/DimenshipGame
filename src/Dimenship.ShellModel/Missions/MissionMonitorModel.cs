@@ -32,7 +32,7 @@ public enum FeedAttention
     /// </summary>
     News,
 
-    /// <summary>A craft's return did not fit its pad's hold and it is retrying each tick.</summary>
+    /// <summary>A craft's return did not fit its pad's hangar or hold and it is retrying each tick.</summary>
     Waiting,
 
     /// <summary>A craft is lost.</summary>

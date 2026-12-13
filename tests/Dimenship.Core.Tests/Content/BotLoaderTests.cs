@@ -44,7 +44,7 @@ public class BotLoaderTests
     {
         var result = ContentTree.Valid()
             .Edit(ContentTree.Items, AlloyItem, BotAlloy)
-            .Write(ContentTree.Strata, Site("""{ "item": "alloy", "quantity": 100 }""", ""))
+            .Write(ContentTree.Strata, Site("""{ "item": "alloy", "quantity": 1000 }""", ""))
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
@@ -116,6 +116,24 @@ public class BotLoaderTests
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].yields"
                 && e.Message.Contains("is a bot")),
+            Is.True, Report(result));
+    }
+
+    [TestCase("""{ "item": "alloy", "quantity": 1000 }, { "item": "alloy", "quantity": 1000 }""",
+        "strata[0].requires", "one bot")]
+    [TestCase("""{ "item": "ore", "quantity": 1000 }""",
+        "strata[0].requires[0]", "is not a bot")]
+    [TestCase("""{ "item": "alloy", "quantity": 500 }""",
+        "strata[0].requires[0]", "one whole bot")]
+    public void ASiteThatRequiresTwoEntries_OrANonBot_OrAPartBot_IsRejected(string requires, string path, string says)
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Write(ContentTree.Strata, Site(requires, ""))
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == path && e.Message.Contains(says)),
             Is.True, Report(result));
     }
 }

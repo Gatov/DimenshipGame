@@ -36,11 +36,21 @@ internal sealed class StorageMath
     private readonly Dictionary<StorageId, List<FacilityInstance>> _facilitiesByStorage = new();
 
     /// <summary>
-    /// Launch Pads' own holds: the only storages an expedition lands in, since a launch records
-    /// its pad's local storage as the destination. Lets <see cref="ReturningVolume"/> answer every
-    /// other storage without reading the mission ledger, on the per-line, per-tick delivery path.
+    /// Launch Pads' own holds: where an expedition's yield lands, since a launch records its pad's
+    /// local storage as the destination. With <see cref="_hangars"/>, lets
+    /// <see cref="ReturningVolume"/> answer every other storage without reading the mission
+    /// ledger, on the per-line, per-tick delivery path.
     /// </summary>
     private readonly HashSet<StorageId> _padHolds = new();
+
+    /// <summary>
+    /// The storages some Launch Pad names as its hangar: where an expedition's bots land. Rebuilt
+    /// from state like <see cref="_padHolds"/>, and never saved.
+    /// </summary>
+    private readonly HashSet<StorageId> _hangars = new();
+
+    /// <summary>The Launch Pads by id, so a mission's hangar is found from its dock.</summary>
+    private readonly Dictionary<ExecutorId, FacilityInstance> _docks = new();
 
     public StorageMath(ContentCatalog catalog, WorldState state, Resolver resolve, ItemAcceptance acceptance)
     {
@@ -72,6 +82,11 @@ internal sealed class StorageMath
             if (_resolve.Archetype(facility).Type == FacilityType.MissionDock)
             {
                 _padHolds.Add(facility.LocalStorage);
+                _docks[facility.Id] = facility;
+                if (facility.Hangar is { } hangar)
+                {
+                    _hangars.Add(hangar);
+                }
             }
         }
     }
@@ -215,12 +230,16 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// The volume a storage is holding back for expeditions away that will land in it: what went
-    /// out plus what the site yields. A launch is refused unless that cargo fits the hold as it
-    /// stood (<c>SimulationEngine.Launch</c>); this is what keeps it fitting while the expedition
-    /// is away. Without it a feed into the pad fills the hold during the trip and the return waits
-    /// for room nobody will make, with nothing on any card to say so. With it, the feed's cargo
-    /// waits at its belt head instead, frozen and visible, and the return lands on its tick.
+    /// The volume a storage is holding back for expeditions away that will land in it, each part
+    /// at its own destination (launch holoscreen spec Decision 7): at a pad's hold, the yield of
+    /// every mission bound for it; at a hangar, the bots of every mission whose pad names it. A
+    /// launch is refused unless the yield fits the pad's hold as it stood
+    /// (<c>SimulationEngine.Launch</c>), and the bots leave the hangar at the launch and free the
+    /// room they come back to; this is what keeps both fitting while the expedition is away.
+    /// Without it a feed into the pad fills the hold during the trip, or a bot assembled while its
+    /// brother is away takes the hangar's last room, and the return waits for room nobody will
+    /// make, with nothing on any card to say so. With it, the feed's cargo or the new bot waits at
+    /// its belt head instead, frozen and visible, and the return lands on its tick.
     /// <para>
     /// The room is held for the whole of <see cref="Mission.IsUnderWay"/>, from the launch to the
     /// landing. A return that is already waiting (<see cref="MissionPhase.Unloading"/>) keeps its
@@ -229,7 +248,9 @@ internal sealed class StorageMath
     /// </summary>
     private long ReturningVolume(StorageInstance storage)
     {
-        if (!_padHolds.Contains(storage.Id))
+        var padHold = _padHolds.Contains(storage.Id);
+        var hangar = _hangars.Contains(storage.Id);
+        if (!padHold && !hangar)
         {
             return 0;
         }
@@ -237,9 +258,19 @@ internal sealed class StorageMath
         var reserved = 0L;
         foreach (var mission in _state.Missions.Missions)
         {
-            if (mission.IsUnderWay && mission.Destination == storage.Id)
+            if (!mission.IsUnderWay)
             {
-                reserved += VolumeOf(storage, ReturnCargo(mission));
+                continue;
+            }
+
+            if (padHold && mission.Destination == storage.Id)
+            {
+                reserved += VolumeOf(storage, ReturnedYield(mission));
+            }
+
+            if (hangar && HangarOf(mission) == storage.Id)
+            {
+                reserved += VolumeOf(storage, ReturnedBots(mission));
             }
         }
 
@@ -247,18 +278,30 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// What an expedition brings home: what went out (<see cref="Mission.Manifest"/>) followed by
-    /// what its site yields, as <see cref="SiteWork.YieldsOf"/> caps it by the craft's hold on the
-    /// pad it launched from. The one definition, read both by the room held back for the return
-    /// and by the return that lands, so the two can never disagree about the cargo. A site the
-    /// catalog has lost yields nothing here; a load reports it as drift before it gets this far.
+    /// The bots an expedition brings home to its pad's hangar: what went out
+    /// (<see cref="Mission.Manifest"/>), whole. The one definition, read both by the room held back
+    /// for the return and by the return that lands, so the two can never disagree about it.
     /// </summary>
-    public IReadOnlyList<ItemAmount> ReturnCargo(Mission mission)
-    {
-        var cargo = new List<ItemAmount>(mission.Manifest);
-        cargo.AddRange(_resolve.YieldsOf(mission));
-        return cargo;
-    }
+    public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) => mission.Manifest;
+
+    /// <summary>
+    /// What an expedition brings home to its pad's hold: what its site yields, as
+    /// <see cref="SiteWork.YieldsOf"/> caps it by the craft's hold on the pad it launched from. The
+    /// bots are not in it: they land in the hangar (<see cref="ReturnedBots"/>), because a pad's
+    /// hold accepts no bot, and a return that tried to land one there would wait in
+    /// <see cref="MissionPhase.Unloading"/> for ever. A site the catalog has lost yields nothing
+    /// here; a load reports it as drift before it gets this far.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> ReturnedYield(Mission mission) => _resolve.YieldsOf(mission);
+
+    /// <summary>
+    /// The hangar of the pad an expedition launched from, where its bots land: read from the pad
+    /// and not stored on the mission, because the dock's hangar is already saved on the dock and a
+    /// second copy could disagree with it. Null for a pad with no hangar, which only test content
+    /// can author, and for a dock the vessel does not have, which a load reports as drift.
+    /// </summary>
+    public StorageId? HangarOf(Mission mission) =>
+        _docks.TryGetValue(mission.Dock, out var dock) ? dock.Hangar : null;
 
     /// <summary>What one run of a facility's loaded schematic would produce, if it has one.</summary>
     private ItemAmount? OutputOf(FacilityInstance facility)
@@ -339,9 +382,10 @@ internal sealed class StorageMath
 
     /// <summary>
     /// Whether several amounts fit in a storage <b>together</b>, as one arrival. An expedition's
-    /// return is the caller: it deposits its whole cargo or none of it, because depositing the
-    /// part that fits and losing the rest destroys material (GDD §5.10), and holding the rest
-    /// somewhere else would invent a place the kernel does not have.
+    /// return is the caller, once for its bots at the hangar and once for its yield at the pad's
+    /// hold: it deposits its whole cargo or none of it, because depositing the part that fits and
+    /// losing the rest destroys material (GDD §5.10), and holding the rest somewhere else would
+    /// invent a place the kernel does not have.
     /// <para>
     /// <see cref="Room"/> asked once per item cannot answer this: each item is told about the same
     /// free volume, so two amounts can each have room alone and come out over full together.
@@ -356,8 +400,10 @@ internal sealed class StorageMath
     /// back is its own.
     /// </para>
     /// <para>
-    /// False for a storage the vessel does not have, an item the catalog does not know, and a
-    /// workpiece the storage does not accept (K3), as <see cref="Room"/> answers 0 for each.
+    /// False for a storage the vessel does not have, an item the catalog does not know, and an
+    /// item the storage does not accept (a workpiece, K3, or a bot outside a hangar), as
+    /// <see cref="Room"/> answers 0 for each. A return depositing past <c>Enqueue</c> relies on
+    /// that: it is the one check between a bot and a pad's hold.
     /// </para>
     /// </summary>
     public bool Fits(StorageId storage, IReadOnlyList<ItemAmount> amounts, bool besideReservations = false)
