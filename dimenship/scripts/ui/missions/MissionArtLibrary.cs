@@ -9,7 +9,7 @@ namespace Dimenship.Ui;
 /// <summary>
 /// One mission scene as loaded: its placement when it and its artwork file are good, or the warnings
 /// saying why not. <see cref="Art"/> is null exactly when there are warnings. The artwork itself is
-/// read by <see cref="DemoArtLibrary"/>, which <see cref="MissionAnimation"/> hands to a <see cref="LaserArt"/>.
+/// read by <see cref="DemoArtLibrary"/>, which <see cref="MissionScene"/> hands to a <see cref="LaserArt"/>.
 /// </summary>
 public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings);
 

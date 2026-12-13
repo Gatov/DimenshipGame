@@ -78,7 +78,7 @@ fallback then runs and the build does not go down; a second call site would be o
 lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
 outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
 handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
-overlay's reveal, `MissionAnimation`'s scene trace and `LaserArt`'s crossfade all use it and nothing
+overlay's reveal, `MissionScene`'s scene trace and `LaserArt`'s crossfade all use it and nothing
 else; `Time.GetTicksMsec` appears nowhere in `scripts/ui`.** They once kept three clocks, one
 capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
 `--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
@@ -208,8 +208,7 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
                              DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/intro/            CampaignIntro: a scenario's intro, a story plate on the demo's rising glass
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
-                             drawn whole or as a window), MissionAnimation (the glass panel a demo trip plays in),
-                             MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed),
+                             drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed),
                              MissionCard (a feed as a square card), MissionArtLibrary (a site's scene and the glyphs)
                              and SvgRaster
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
@@ -636,33 +635,37 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
   `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
   from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
-  because a cached one would be the same object after the player edited the draft. `DemoPorts` also
-  carries `TickPhasePermille` and `RunTrip`, for the mission animation (Plan 5): a
-  `MissionAnimation` panel at the centre view's bottom centre, a layer beside the tracker and not a
-  view, so "The craft is home" ticks in sight. **It is shown only while the director is tracking and
-  a trip is under way at a site with a scene** (`TripOnScreen.Pick` over `DemoTimelines.Sites`), and
-  hidden by anything else: a briefing, a plate, a landing, a cancel, a jump. **It follows ticks**:
-  each frame it presents `TripClock.Of` over the delivered tick and the driver's fraction of the
-  next, so a pause stands it still, a speed change or F8 keeps it in step, and the craft lands as it
-  ends. **The driver runs first in every frame** (`ProcessPriority = -1`), so the shell delivers
-  the tick the driver has just advanced to before any view reads `TickPhase`; in tree order the
-  shell delivered first, and on every frame a tick landed the trip and the belt cargo were drawn
-  most of a tick back. **The overlay sets ×5 once per trip**
-  (`RunTrip`, on the snapshot delivery that first picks a new mission id, which also unpauses), and never
-  again, so a presenter's pause or speed is kept. It never holds the accelerators. The bot's archive
-  moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`, under the
-  program `DemoDirector.ProgramOf` captured at launch); only the patrol and the Rift's work are
-  authored. A campaign launch shows no animation *here*, because this panel lives in the demo
-  overlay; every launch, in any campaign, shows in the console's Missions panel (below). A
-  scene that will not load costs the art and not the trip: the panel shrinks to its header, one line
-  naming the problem and a meter. **The scene is traced on as a trip opens** (Plan 6): it is a
-  `LaserArt` over the whole stage, drawn in over `SceneTraceMs` (600 ms) of the frame's own delta
-  and not of ticks, so a paused trip still shows its scene drawn in where a trace that waited on a
-  tick would never finish. The craft, bot and patrol stay hidden until it is whole, and the frame
-  that finishes it stands them up. It restarts on each `Bind`, which is a new trip at a site, and
-  never on `Present`, which would restart it every frame; the meter, header and phase word follow
-  ticks throughout. The scene's problem is found in one place, `LaserArt`'s first layout, and the
-  panel falls back as above. The recipe
+  because a cached one would be the same object after the player edited the draft. **A demo trip
+  plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
+  spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
+  renderings of one trip would drift and the meeting would show a view the game does not have.
+  What stays the demo's is the staging, through three more ports. On the snapshot delivery that
+  first picks a new mission id (`TripOnScreen.Pick` over `DemoTimelines.Sites`, while tracking) the
+  overlay calls **`RaiseConsole(true)`**, which sets the console split so the console is
+  `ShellRoot.RaisedConsolePermille` (40%) of the window, and **`RunTrip`**, which sets ×5 and
+  unpauses; both once per trip, so a presenter's pause, speed or drag is kept. It calls
+  `RaiseConsole(false)`, which puts back the offset the raise replaced, when that mission is no
+  longer under way (landed, or cancelled while preparing), when the overlay goes after the last
+  beat, and on a jump (the old overlay's `_ExitTree`). The offset is found by measuring (the
+  console's height moves one pixel against each pixel of offset) and measured again after a window
+  resize while raised; it is never written to the layout, and a collapsed console is not raised.
+  **`TripFeatured`** is `MissionMonitorPanel.FeaturedTrip` on the mounted console panel (false
+  while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
+  reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
+  The tracker stays in the centre view's top-right corner, above the raised console, so "The craft
+  is home" ticks in sight. The base graph keeps its camera while the console is raised, so its
+  lowest cards (the Launch Pads) may stand under the console until the trip lands; the pad's
+  inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
+  so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
+  in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
+  cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
+  bot's archive moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`);
+  only the patrol and the Rift's work are authored. The feed binds the program as the trip first
+  reaches it, which is the snapshot after launch, the one on which `DemoDirector` captures the
+  program it judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
+  of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
+  craft, bot and patrol stay hidden until it is whole. A scene that will not load costs the art and
+  not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
   presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
@@ -704,11 +707,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
   would feed their size back as the row's minimum and the console could not be dragged shorter. The
   featured trip is presented every frame with `TripClock.Of` over the delivered tick and
-  `ShellContext.TickPhasePermille`, the one expression the demo's ports use too.
-  `MissionMonitorPanel.FeaturedTrip` and `FeaturedChanged` are for the demo. The default layout opens the
-  console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on screen); a saved layout
-  keeps its own. Until the demo moves onto the monitor, a demo trip shows both here and in the demo's
-  centre panel.
+  `ShellContext.TickPhasePermille`, the one place the driver's float becomes the trip clock's integer.
+  `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
+  layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
+  screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
+  plays.
 - **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
   (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
   draws a mission directive** (`docs/Dimenship Projection Panel Sketch.jpg`): `ProjectorGlass` draws a
@@ -720,7 +723,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   overlay sizes and centres the briefing over the centre view at 16:9 (`BriefingPanel.Fit`, at most
   1100 wide, growing taller only if its orders need it): title across the top, the beat's drawing in a
   gridded frame on the left half, and the body (at plate size), objectives, hint and commands on the
-  right. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
+  right. **A drawing wider than 2:1 lies across the glass instead** (`BriefingPanel.WideAspect`, read
+  off the drawing's traced canvas): the frame takes the glass's full width under the title's rule,
+  as tall as the drawing at that width, and the orders stand beneath it, so the rift and archive
+  beats' 16:3 mission scenes are not a sliver in the left half; the glass is 16:9 either way, and
+  every other drawing stays beside its orders. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
   because a 16:9 pane holding four lines of trace read as an empty screen. The campaign intro is 16:9
   too, its drawings beside its sentences (`PlateFrame`'s `beside`), where the demo's opaque plate keeps
   them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,

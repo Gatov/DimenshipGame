@@ -48,6 +48,15 @@ public sealed partial class ShellRoot : Control
     private static readonly LayoutState Defaults =
         new(OverviewId, EnergyBudgetId, MissionMonitorId, 900, 196, false, false);
 
+    /// <summary>
+    /// How much of the window's height the console stands at while the demo shows a trip, in
+    /// permille (mission monitor spec, Decision 9): a wide scene at the console's everyday 250 pixels
+    /// is a strip an audience across a meeting room cannot read. The base graph above it keeps its
+    /// camera, so the lowest cards (the Launch Pads) may stand under the raised console until the
+    /// trip lands; the pad's inspector stays up beside it, which is where a presenter acts.
+    /// </summary>
+    public const int RaisedConsolePermille = 400;
+
     private readonly PanelRegistry _registry = new();
     private ShellActions _actions = null!;
 
@@ -88,6 +97,13 @@ public sealed partial class ShellRoot : Control
     private DemoDirector? _director;
 
     private PresenterKit? _presenter;
+
+    /// <summary>
+    /// The console split's offset before the demo raised it, which <see cref="RaiseConsole"/> puts
+    /// back; null while the console is not raised. Held here and not in <see cref="_layout"/>, so a
+    /// raise is never what the layout records, even in a shell that saves one.
+    /// </summary>
+    private int? _offsetBeforeRaise;
 
     public override void _Ready()
     {
@@ -243,8 +259,73 @@ public sealed partial class ShellRoot : Control
             _context.PendingProgramKey = key;
             _actions.FocusRequested(DoctrineId);
         },
-        TickPhasePermille: TickPhasePermille,
-        RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed));
+        RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
+        TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
+        RaiseConsole: RaiseConsole);
+
+    /// <summary>
+    /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
+    /// offset the raise replaced. A collapsed console is left alone: raising a zone nobody can see
+    /// would only move the split the player finds when they open it again.
+    /// <para>
+    /// The offset is found by measuring and not worked out: the console's height moves one pixel
+    /// against each pixel of offset, so the offset that gives the target is the current one plus
+    /// the console's height less the target. Working it out from the split container's own rule
+    /// would tie this to how Godot shares a split between two expanding zones, which the layout's
+    /// own default was measured rather than derived for the same reason. A window resized while
+    /// raised measures again once the split has laid itself out (<see cref="OnConsoleSplitResized"/>).
+    /// </para>
+    /// </summary>
+    private void RaiseConsole(bool raise)
+    {
+        if (raise == _offsetBeforeRaise.HasValue)
+        {
+            return;
+        }
+
+        if (!raise)
+        {
+            _consoleSplit.SplitOffsets = new[] { _offsetBeforeRaise!.Value };
+            _offsetBeforeRaise = null;
+            return;
+        }
+
+        if (!_console.Visible)
+        {
+            return;
+        }
+
+        _offsetBeforeRaise = _consoleSplit.SplitOffsets[0];
+        PlaceRaisedConsole();
+    }
+
+    private void PlaceRaisedConsole()
+    {
+        if (_offsetBeforeRaise is null || !_console.Visible)
+        {
+            return;
+        }
+
+        var target = Mathf.RoundToInt(GetViewportRect().Size.Y * RaisedConsolePermille / 1000f);
+        var error = Mathf.RoundToInt(_console.Size.Y) - target;
+        if (error != 0)
+        {
+            _consoleSplit.SplitOffsets = new[] { _consoleSplit.SplitOffsets[0] + error };
+        }
+    }
+
+    /// <summary>
+    /// The split changed size (the window was resized) while the console is raised: measure again,
+    /// deferred, because the split lays its zones out after it is resized and the console's height
+    /// read now would be the old one. A drag of the split moves no size here, so it is never undone.
+    /// </summary>
+    private void OnConsoleSplitResized()
+    {
+        if (_offsetBeforeRaise is not null)
+        {
+            Callable.From(PlaceRaisedConsole).CallDeferred();
+        }
+    }
 
     /// <summary>
     /// The driver's fraction of a tick in permille, the one place a float of the clock becomes the
@@ -548,6 +629,7 @@ public sealed partial class ShellRoot : Control
             _layout = _layout with { ConsoleSplitOffset = (int)offset };
         };
         _consoleSplit.DragEnded += Persist;
+        _consoleSplit.Resized += OnConsoleSplitResized;
     }
 
     /// <summary>
