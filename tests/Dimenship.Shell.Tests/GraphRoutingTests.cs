@@ -11,10 +11,10 @@ public class GraphRoutingTests
 
     /// <summary>
     /// The shipped vessel's cards, by cell: power, the extractor, Resource Storage, both reactors,
-    /// the three factories and both pads.
+    /// the three factories, both pads and the hangar under them.
     /// </summary>
     private static readonly (int X, int Y, int W, int H)[] Cards =
-        new[] { (4, 0), (2, 0), (2, 2), (0, 2), (0, 3), (4, 1), (4, 2), (4, 3), (1, 4), (3, 4) }
+        new[] { (4, 0), (2, 0), (2, 2), (0, 2), (0, 3), (4, 1), (4, 2), (4, 3), (1, 4), (3, 4), (2, 5) }
             .Select(cell => Cell(cell.Item1, cell.Item2))
             .ToArray();
 
@@ -23,10 +23,14 @@ public class GraphRoutingTests
     private static readonly (int X, int Y, int W, int H) FactoryAlpha = Cell(4, 1);
     private static readonly (int X, int Y, int W, int H) FactoryBeta = Cell(4, 2);
     private static readonly (int X, int Y, int W, int H) FactoryGamma = Cell(4, 3);
+    private static readonly (int X, int Y, int W, int H) PadOne = Cell(1, 4);
+    private static readonly (int X, int Y, int W, int H) PadTwo = Cell(3, 4);
+    private static readonly (int X, int Y, int W, int H) Hangar = Cell(2, 5);
 
     /// <summary>
     /// The shipped vessel's drawn edges, as the base graph merges them: one per route, except an
-    /// opposing pair, in route declaration order.
+    /// opposing pair, in route declaration order, then the two docking clamps, which are drawn
+    /// edges with no route behind them and are routed with the belts so neither crosses the other.
     /// </summary>
     private static readonly ((int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)[] Edges =
     {
@@ -41,8 +45,13 @@ public class GraphRoutingTests
         (Storage, FactoryBeta),         // factory beta component feed
         (FactoryAlpha, ReactorAlpha),   // reactor alpha treatment pair
         (FactoryAlpha, Cell(0, 3)),     // reactor beta treatment pair
-        (Storage, Cell(1, 4)),          // launch pad 1
-        (Storage, Cell(3, 4)),          // launch pad 2
+        (FactoryAlpha, Hangar),         // factory alpha to the hangar
+        (FactoryBeta, Hangar),          // factory beta to the hangar
+        (FactoryGamma, Hangar),         // factory gamma to the hangar
+        (Storage, PadOne),              // launch pad 1
+        (Storage, PadTwo),              // launch pad 2
+        (PadOne, Hangar),               // pad 1's docking clamp
+        (PadTwo, Hangar),               // pad 2's docking clamp
     };
 
     private static IReadOnlyList<IReadOnlyList<(int X, int Y)>> Vessel() => GraphRouting.Route(Edges, Cards);
@@ -211,6 +220,68 @@ public class GraphRoutingTests
     }
 
     private const int MaxCrossings = 5;
+
+    /// <summary>
+    /// The vessel before the hangar, routed by the router before the detour existed. Nothing on it
+    /// has a reason to go round, so every polyline must come out byte for byte as it did: the
+    /// detour is offered, never imposed, and taken only where it strictly lowers the crossings.
+    /// </summary>
+    [Test]
+    public void ALayoutWithNoReasonToGoRound_RoutesExactlyAsBeforeTheDetour()
+    {
+        var cards = new[] { (4, 0), (2, 0), (2, 2), (0, 2), (0, 3), (4, 1), (4, 2), (4, 3), (1, 4), (3, 4) }
+            .Select(cell => Cell(cell.Item1, cell.Item2))
+            .ToArray();
+        var reactorBeta = Cell(0, 3);
+        var edges = new[]
+        {
+            (Cell(2, 0), Storage), (Storage, ReactorAlpha), (Storage, reactorBeta), (Storage, FactoryAlpha),
+            (Storage, FactoryBeta), (FactoryAlpha, FactoryBeta), (FactoryBeta, FactoryGamma), (FactoryGamma, Storage),
+            (Storage, FactoryBeta), (FactoryAlpha, ReactorAlpha), (FactoryAlpha, reactorBeta), (Storage, PadOne),
+            (Storage, PadTwo),
+        };
+
+        var before = new[]
+        {
+            new[] { (646, 128), (646, 232), (646, 336) },
+            new[] { (536, 400), (378, 400), (220, 400) },
+            new[] { (536, 410), (497, 410), (497, 563), (220, 563) },
+            new[] { (756, 385), (909, 385), (909, 242), (1072, 242) },
+            new[] { (756, 395), (914, 395), (1072, 395) },
+            new[] { (1182, 296), (1182, 316), (1182, 336) },
+            new[] { (1182, 464), (1182, 484), (1182, 504) },
+            new[] { (1072, 568), (919, 568), (919, 415), (756, 415) },
+            new[] { (756, 405), (914, 405), (1072, 405) },
+            new[] { (1072, 222), (507, 222), (507, 390), (220, 390) },
+            new[] { (1072, 232), (517, 232), (517, 573), (220, 573) },
+            new[] { (536, 420), (527, 420), (527, 736), (488, 736) },
+            new[] { (756, 425), (780, 425), (780, 736), (804, 736) },
+        };
+
+        Assert.That(GraphRouting.Route(edges, cards), Is.EqualTo(before));
+    }
+
+    /// <summary>
+    /// A short wall between two cards stands in the only gutter a facing-side elbow from the top
+    /// card to the bottom-left one can use. Going round the source's far side crosses nothing, so
+    /// the router takes it.
+    /// </summary>
+    [Test]
+    public void WhereOnlyTheWayRoundIsClear_TheEdgeLeavesByTheFarSide_AndCrossesNothing()
+    {
+        var wallFrom = Cell(0, 1);
+        var wallTo = Cell(1, 1);
+        var source = Cell(1, 0);
+        var target = Cell(0, 2);
+        var cards = new[] { wallFrom, wallTo, source, target };
+
+        var routes = GraphRouting.Route(new[] { (wallFrom, wallTo), (source, target) }, cards);
+
+        Assert.That(GraphRouting.Crossings(routes[0], routes[1]), Is.Zero);
+        Assert.That(routes[1][0], Is.EqualTo((source.X + source.W, source.Y + (source.H / 2))), "it leaves by the far side");
+        Assert.That(routes[1][^1].X, Is.EqualTo(target.X + target.W), "and arrives at the target's facing side");
+        Assert.That(cards.Where(card => GraphGeometry.Crosses(routes[1], card)), Is.Empty);
+    }
 
     [Test]
     public void TheRoute_IsTheSameEveryTime()

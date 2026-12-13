@@ -144,11 +144,11 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
-        if (!_built)
+        var first = !_built;
+        if (first)
         {
             Build(snapshot);
             _built = true;
-            FrameOnce();
         }
 
         _snapshot = snapshot;
@@ -160,6 +160,26 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         _canvas.SetEdges(BuildEdges(snapshot));
+        ApplySelection();
+
+        // After the edges, not after the cards: a route that goes round the outermost column
+        // widens the content (see Routes), and the first frame must hold it.
+        if (first)
+        {
+            FrameOnce();
+        }
+    }
+
+    /// <summary>
+    /// The halo follows a selection made anywhere: a Missions card, a briefing's command or the
+    /// attention summary as well as this graph (launch holoscreen spec, Decision 3). The shell
+    /// calls this on the centre view for every selection, this graph's own clicks included, which
+    /// is harmless: the card already wears it, and <see cref="NodeCard.SetSelected"/> pulses only
+    /// on a change.
+    /// </summary>
+    public override void OnSelectionChanged(GraphSelection? selection)
+    {
+        _selection = selection;
         ApplySelection();
     }
 
@@ -345,8 +365,12 @@ public sealed partial class BaseGraphFocus : PanelBase
             pending.Add((line, back, from, to));
         }
 
-        var routes = Routes(pending.Select(edge => (edge.Line.Id.Value, edge.From, edge.To)).ToList());
-        var edges = new List<GraphCanvas.Edge>(pending.Count);
+        var clamps = Clamps(snapshot);
+        var routes = Routes(
+            pending.Select(edge => (edge.Line.Id.Value, edge.From, edge.To))
+                .Concat(clamps.Select(clamp => (clamp.Id, clamp.From, clamp.To)))
+                .ToList());
+        var edges = new List<GraphCanvas.Edge>(pending.Count + clamps.Count);
 
         foreach (var (line, back, _, _) in pending)
         {
@@ -379,7 +403,57 @@ public sealed partial class BaseGraphFocus : PanelBase
                 back is null ? null : BeltOf(back)));
         }
 
+        foreach (var (id, _, _, built) in clamps)
+        {
+            edges.Add(new GraphCanvas.Edge(
+                id,
+                null,
+                routes[id],
+                FlowBand.Idle,
+                FlowBand.Idle,
+                null,
+                0,
+                0,
+                string.Empty,
+                Built: true,
+                EndsBuilt: built,
+                NoBelt,
+                null,
+                Clamp: true));
+        }
+
         return edges;
+    }
+
+    private static readonly GraphCanvas.Belt NoBelt = new(System.Array.Empty<BeltParcel>(), 0, false);
+
+    /// <summary>
+    /// One docking clamp per facility that names a hangar, from its card to the hangar's, after
+    /// every line and in executor declaration order, so the routes they are laid out with are the
+    /// same every session. Routed with the belts by <see cref="GraphRouting"/>, because a clamp
+    /// drawn over them would be a crossing the router never counted. The id cannot collide with a
+    /// line's: a catalog id never holds a colon. <c>Built</c> is the pad's, so the clamp to an
+    /// empty slot dims with it.
+    /// </summary>
+    private List<(string Id, (int Column, int Row) From, (int Column, int Row) To, bool Built)> Clamps(
+        WorldSnapshot snapshot)
+    {
+        var clamps = new List<(string, (int, int), (int, int), bool)>();
+
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.Hangar is not { } hangar ||
+                !_storageCells.TryGetValue(executor.LocalStorage, out var from) ||
+                !_storageCells.TryGetValue(hangar, out var to) ||
+                from == to)
+            {
+                continue;
+            }
+
+            clamps.Add(($"clamp:{executor.Id.Value}", from, to, executor.Built));
+        }
+
+        return clamps;
     }
 
     private static GraphCanvas.Belt BeltOf(TransportExecutorState line) =>
@@ -410,6 +484,20 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         _routes = edges.Select((edge, i) => (edge.Id, Route: polylines[i]))
             .ToDictionary(pair => pair.Id, pair => pair.Route);
+
+        // A route that goes round the outermost column runs in the gutter beyond it, which the
+        // cards alone do not reach. The content grows to hold it, or the fit would frame the graph
+        // with that route cut off at its edge.
+        var points = polylines.SelectMany(route => route).ToList();
+        if (points.Count > 0)
+        {
+            _content = new Vector2(
+                Mathf.Max(_content.X, points.Max(point => point.X) + (GraphGeometry.GutterX / 2)),
+                Mathf.Max(_content.Y, points.Max(point => point.Y) + (GraphGeometry.GutterY / 2)));
+            _canvas.CustomMinimumSize = _content;
+            _canvas.Size = _content;
+        }
+
         return _routes;
     }
 
@@ -561,7 +649,8 @@ public sealed partial class BaseGraphFocus : PanelBase
         GraphCanvas.Edge? nearest = null;
         var nearestDistance = int.MaxValue;
 
-        foreach (var edge in _canvas.Edges)
+        // A clamp is not a line: a click on one selects nothing, as a click on empty space does.
+        foreach (var edge in _canvas.Edges.Where(edge => !edge.Clamp))
         {
             var distance = GraphGeometry.HitDistanceSquared(edge.Points, x, y);
             if (distance < nearestDistance)

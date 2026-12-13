@@ -59,9 +59,9 @@ public abstract partial class PanelBase : PanelContainer
 
     /// <summary>
     /// The player selected something (the base graph, a card, the status bar), or cleared the
-    /// selection. Called on the console's panel when the selection changes, so a panel that follows
-    /// the selection can act on the click itself rather than inferring it from a snapshot delivered
-    /// again unchanged. Does nothing by default.
+    /// selection. Called on the console's panel and the centre view's when the selection changes,
+    /// so a panel that follows the selection can act on the click itself rather than inferring it
+    /// from a snapshot delivered again unchanged. Does nothing by default.
     /// </summary>
     public virtual void OnSelectionChanged(GraphSelection? selection)
     {

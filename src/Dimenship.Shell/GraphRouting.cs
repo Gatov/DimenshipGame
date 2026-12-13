@@ -25,6 +25,14 @@ namespace Dimenship.Shell;
 /// whichever order crosses least.
 /// </para>
 /// <para>
+/// Then a <b>detour</b>: each elbow in turn is offered the way round its source, leaving by the
+/// side facing away from the target and turning in a gutter beyond it, and keeps it only where the
+/// whole layout then crosses strictly less and runs through no more cards. The facing sides alone
+/// could not reach the hangar under the Launch Pads from the factory column without cutting across
+/// the storage's whole fan into Factory Beta and Factory Gamma: 16 crossings where the vessel had 5.
+/// Offered and never imposed, so a graph with no reason to go round routes as it did before.
+/// </para>
+/// <para>
 /// Deterministic, integer, and dependent only on the edges in the order given and the cards. It
 /// knows nothing about what the edges carry, so it is worked out once per layout, never per tick.
 /// </para>
@@ -52,6 +60,12 @@ public static class GraphRouting
     /// <summary>How many times every elbow is offered its best leg against the others' current ones.</summary>
     private const int LegPasses = 2;
 
+    /// <summary>
+    /// The most times every edge is offered the other way round. Each change taken strictly lowers
+    /// the crossings, so the passes end on their own; the cap only bounds the cost of a large graph.
+    /// </summary>
+    private const int DetourPasses = 4;
+
     /// <summary>An overlap runs two lines into one, which is worse than any single crossing.</summary>
     private const int OverlapWeight = 2;
 
@@ -72,15 +86,68 @@ public static class GraphRouting
         IReadOnlyList<(Rect From, Rect To)> edges,
         IReadOnlyCollection<Rect>? cards = null)
     {
+        var walls = cards ?? Array.Empty<Rect>();
+        var detours = new bool[edges.Count];
+        var best = Lay(edges, walls, detours)!;
+        var (bestHits, bestCrossings) = Score(edges, walls, best);
+
+        // Each edge in turn is offered the other way, round its source or back to the facing
+        // sides, against the whole layout as it stands, and takes it only if that strictly lowers
+        // the crossings and runs through no more cards. Strictly, so a graph that has no reason to
+        // go round routes exactly as it did before the detour existed, and so the passes end.
+        // Again until a pass changes nothing, because an edge sent round early, while a later one
+        // still cut across everything, can be worse off once that later one has gone round too.
+        for (var pass = 0; pass < DetourPasses; pass++)
+        {
+            var changed = false;
+
+            for (var i = 0; i < edges.Count; i++)
+            {
+                if (edges[i].From.X == edges[i].To.X)
+                {
+                    continue;
+                }
+
+                detours[i] = !detours[i];
+                if (Lay(edges, walls, detours) is { } trial &&
+                    Score(edges, walls, trial) is var (hits, crossings) &&
+                    hits <= bestHits && crossings < bestCrossings)
+                {
+                    (best, bestHits, bestCrossings) = (trial, hits, crossings);
+                    changed = true;
+                }
+                else
+                {
+                    detours[i] = !detours[i];
+                }
+            }
+
+            if (!changed)
+            {
+                break;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// The whole layout for one choice of which edges go round: ports, legs and lanes. Null when an
+    /// edge sent round has no gutter beyond its source clear of every card, so that choice is not
+    /// a layout at all.
+    /// </summary>
+    private static (int X, int Y)[][]? Lay(
+        IReadOnlyList<(Rect From, Rect To)> edges, IReadOnlyCollection<Rect> cards, bool[] detours)
+    {
         var count = edges.Count;
-        var ports = Ports(edges);
+        var ports = Ports(edges, detours);
         var routes = new (int X, int Y)[count][];
         var elbows = new Elbow?[count];
 
         for (var i = 0; i < count; i++)
         {
             var (from, to) = edges[i];
-            var obstacles = (cards ?? Array.Empty<Rect>()).Append(from).Append(to).ToList();
+            var obstacles = cards.Append(from).Append(to).ToList();
 
             if (from == to)
             {
@@ -90,6 +157,16 @@ public static class GraphRouting
             else if (from.X == to.X)
             {
                 routes[i] = Vertical(from, to, ports[i]);
+            }
+            else if (detours[i])
+            {
+                if (Detour(from, to, ports[i], obstacles) is not { } detour)
+                {
+                    return null;
+                }
+
+                elbows[i] = detour;
+                routes[i] = detour.At(detour.Candidates[0]);
             }
             else if (Horizontal(from, to, ports[i], obstacles) is { } elbow)
             {
@@ -103,9 +180,33 @@ public static class GraphRouting
         }
 
         ChooseLegs(elbows, routes);
-        SpreadLanes(elbows, routes, cards ?? Array.Empty<Rect>());
+        SpreadLanes(elbows, routes, cards);
 
         return routes;
+    }
+
+    /// <summary>
+    /// How many routes run through a card, the two each joins included, and how many times the
+    /// routes cross one another: the two numbers a detour is judged by, in that order.
+    /// </summary>
+    private static (int Hits, int Crossings) Score(
+        IReadOnlyList<(Rect From, Rect To)> edges, IReadOnlyCollection<Rect> cards, (int X, int Y)[][] routes)
+    {
+        var hits = 0;
+        var crossings = 0;
+
+        for (var i = 0; i < routes.Length; i++)
+        {
+            hits += cards.Append(edges[i].From).Append(edges[i].To).Distinct()
+                .Count(card => GraphGeometry.Crosses(routes[i], card));
+
+            for (var j = i + 1; j < routes.Length; j++)
+            {
+                crossings += Crossings(routes[i], routes[j]);
+            }
+        }
+
+        return (hits, crossings);
     }
 
     /// <summary>
@@ -132,7 +233,7 @@ public static class GraphRouting
     /// The offset along its side of each edge's two endpoints, from that side's midpoint, centred
     /// on the endpoints whose far end is level with this card, or on the whole group if none is.
     /// </summary>
-    private static (int From, int To)[] Ports(IReadOnlyList<(Rect From, Rect To)> edges)
+    private static (int From, int To)[] Ports(IReadOnlyList<(Rect From, Rect To)> edges, bool[] detours)
     {
         var result = new (int From, int To)[edges.Count];
         var groups = new Dictionary<(Rect Card, Side Side), List<(int Edge, bool AtFrom, int Far, int Reach)>>();
@@ -158,9 +259,21 @@ public static class GraphRouting
                 continue;
             }
 
-            // How far apart the two facing sides are: where an elbow can turn at the farthest.
-            var reach = from.X == to.X ? 0 : Math.Abs(HorizontalSides(from, to).Arrive - HorizontalSides(from, to).Leave);
+            // How far apart the two facing sides are: where an elbow can turn at the farthest. An
+            // edge going round leaves by the source's far side, and reaches the whole way round.
             var (leave, arrive) = Sides(from, to);
+            int reach;
+            if (detours[i])
+            {
+                leave = leave == Side.Left ? Side.Right : Side.Left;
+                reach = Math.Abs(DetourSides(from, to).Arrive - DetourSides(from, to).Leave) +
+                        Math.Abs(Along(arrive, from) - Along(arrive, to));
+            }
+            else
+            {
+                reach = from.X == to.X ? 0 : Math.Abs(HorizontalSides(from, to).Arrive - HorizontalSides(from, to).Leave);
+            }
+
             Add(from, leave, i, atFrom: true, to, reach);
             Add(to, arrive, i, atFrom: false, from, reach);
         }
@@ -274,6 +387,41 @@ public static class GraphRouting
 
         var candidates = clear.Length > 0 ? clear : new[] { midX };
         return elbow with { Candidates = candidates, Leg = candidates[0] };
+    }
+
+    /// <summary>
+    /// The way round: leave by the source's side facing away from the target, turn in a gutter
+    /// beyond it, and come back past the source to the target's facing side. For the edge a
+    /// facing-side elbow cannot reach without cutting across a fan of other routes: the shipped
+    /// hangar under the pads, fed from the factory column, whose routes in from the storage stand
+    /// between every factory and the hangar on the near side and nowhere on the far one.
+    /// <para>
+    /// The candidate legs are the gutters beyond the source, nearest first, as far as one gutter
+    /// past the outermost card, keeping only those that cross no card. With none clear there is no
+    /// way round, and this answers null. It is offered, never imposed: <see cref="Route"/> keeps it
+    /// only where it strictly lowers the crossings.
+    /// </para>
+    /// </summary>
+    private static Elbow? Detour(Rect from, Rect to, (int From, int To) ports, IReadOnlyList<Rect> obstacles)
+    {
+        var (leaveX, arriveX) = DetourSides(from, to);
+        var y1 = from.Y + (from.H / 2) + ports.From;
+        var y2 = to.Y + (to.H / 2) + ports.To;
+        var right = leaveX > arriveX;
+        var outermost = obstacles.Max(card => card.X + card.W) + (GraphGeometry.GutterX / 2);
+        var stride = GraphGeometry.CellWidth + GraphGeometry.GutterX;
+
+        var gutters = Enumerable.Range(0, (outermost / stride) + 1)
+            .Select(column => (column * stride) + GraphGeometry.CellWidth + (GraphGeometry.GutterX / 2))
+            .Where(x => right ? x > leaveX && x <= outermost : x < leaveX)
+            .OrderBy(x => Math.Abs(x - leaveX));
+
+        var elbow = new Elbow(leaveX, y1, arriveX, y2, Array.Empty<int>());
+        var clear = gutters
+            .Where(x => !obstacles.Any(card => GraphGeometry.Crosses(elbow.At(x), card)))
+            .ToArray();
+
+        return clear.Length == 0 ? null : elbow with { Candidates = clear, Leg = clear[0] };
     }
 
     /// <summary>
@@ -477,6 +625,10 @@ public static class GraphRouting
 
     private static (int Leave, int Arrive) HorizontalSides(Rect from, Rect to) =>
         to.X > from.X ? (from.X + from.W, to.X) : (from.X, to.X + to.W);
+
+    /// <summary>A detour's x at each end: the source's side facing away, the target's facing side.</summary>
+    private static (int Leave, int Arrive) DetourSides(Rect from, Rect to) =>
+        to.X > from.X ? (from.X, to.X) : (from.X + from.W, to.X + to.W);
 
     /// <summary>An elbow between two ports, and the legs it may turn at.</summary>
     private sealed record Elbow(int LeaveX, int Y1, int ArriveX, int Y2, int[] Candidates)

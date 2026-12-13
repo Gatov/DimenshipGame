@@ -572,6 +572,10 @@ public sealed partial class ShellRoot : Control
             // The Missions panel features the pad just selected, on the same click and not a tick
             // later: a graph and a monitor describing two things for a tick read as lag.
             _console.Current?.OnSelectionChanged(selection);
+
+            // And the base graph moves its halo onto it, wherever the selection was made: a
+            // Missions card, a briefing's command or the attention summary, not only the graph.
+            _centre.Current?.OnSelectionChanged(selection);
         },
 
         IntroRequested = () => OpenIntro(GlassPace.Later),

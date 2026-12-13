@@ -199,6 +199,17 @@ public static class ShellPalette
     public static readonly Color FlowBlocked = StateFault;
 
     /// <summary>
+    /// A docking clamp on the base graph: the short solid link between a Launch Pad and the hangar
+    /// it draws its crew from (launch holoscreen spec, Decision 1). Not a flow colour, because a
+    /// clamp is not a line and carries nothing: a bot leaves the hangar and is aboard the craft on
+    /// the same tick, and a clamp drawn in a band colour would read as a belt that had failed to
+    /// show it moving. Brighter than <see cref="FlowIdle"/> and drawn wider, so it reads as
+    /// structure joining two cards rather than as one more quiet route. It aliases
+    /// <see cref="TextFaint"/> and must stay below it, or it initialises to transparent black.
+    /// </summary>
+    public static readonly Color ClampLine = TextFaint;
+
+    /// <summary>
     /// The modulate an unbuilt node draws under: a slot the base graph has authored but nothing
     /// has commissioned yet, such as a Mission Dock before its construction unit arrives. Alpha
     /// only — the RGB channels stay white — so it dims a card or a line as a whole, icon, text,
@@ -274,6 +285,20 @@ public static class ShellPalette
 
     /// <summary>The gap between marks. See <see cref="DashLength"/> for why it is its own value.</summary>
     public const int DashGap = 4;
+
+    /// <summary>
+    /// A docking clamp's stroke (<see cref="ClampLine"/>). Twice a working route's, because a clamp
+    /// is short and has no arrowhead, band or word to be told apart by: its width is what says it
+    /// is a fixed joint and not a line.
+    /// </summary>
+    public const int ClampWidth = 4;
+
+    /// <summary>
+    /// The selection halo's core stroke around a node card, in <see cref="Projection"/>. A soft
+    /// pass three times as wide goes beneath it in <see cref="ProjectionHalo"/>, as under a laser
+    /// trace, so the halo reads as light around the card and not as a second border.
+    /// </summary>
+    public const int HaloWidth = 2;
 
     public const int SpaceXs = 2;
     public const int SpaceSm = 4;

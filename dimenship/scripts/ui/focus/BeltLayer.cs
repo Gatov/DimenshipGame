@@ -22,6 +22,10 @@ namespace Dimenship.Ui;
 /// eye. A line's item icons appear only once the player is looking closely: on the selected edge,
 /// or at the closer zoom steps (<see cref="GraphCanvas.SetDetailed"/>).
 /// </para>
+/// <para>
+/// A docking clamp (<see cref="GraphCanvas.Edge.Clamp"/>) is never handed to it as a run: a pad
+/// reads its hangar directly, so a pip on a clamp would be cargo that is not there.
+/// </para>
 /// </summary>
 public sealed partial class BeltLayer : Control
 {
