@@ -283,6 +283,34 @@ public class GraphRoutingTests
         Assert.That(cards.Where(card => GraphGeometry.Crosses(routes[1], card)), Is.Empty);
     }
 
+    /// <summary>
+    /// The base graph is freed on every view change and routes again on every mount, and a route
+    /// with the detour costs a few hundred milliseconds. The remembered route answers an equal
+    /// layout, built afresh from new arrays as a remount builds it, from the last call.
+    /// </summary>
+    [Test]
+    public void AnEqualLayout_IsRoutedOnce_AndAnsweredFromMemoryAfter()
+    {
+        var first = GraphRouting.Remembered(Edges.ToArray(), Cards.ToArray());
+        var again = GraphRouting.Remembered(Edges.ToArray(), Cards.ToList());
+
+        Assert.That(again, Is.SameAs(first), "an equal layout is not routed twice");
+        Assert.That(first, Is.EqualTo(Vessel()), "and what it remembers is what Route answers");
+    }
+
+    [Test]
+    public void ADifferentLayout_IsRoutedAfresh_NeverAnsweredFromAnother()
+    {
+        var vessel = GraphRouting.Remembered(Edges, Cards);
+        var shorter = GraphRouting.Remembered(Edges.Take(Edges.Length - 2).ToArray(), Cards);
+        var moved = GraphRouting.Remembered(Edges, Cards.Take(Cards.Length - 1).Append(Cell(2, 6)).ToArray());
+
+        Assert.That(shorter, Is.Not.SameAs(vessel));
+        Assert.That(shorter, Has.Count.EqualTo(Edges.Length - 2));
+        Assert.That(moved, Is.Not.SameAs(vessel));
+        Assert.That(moved, Is.EqualTo(GraphRouting.Route(Edges, Cards.Take(Cards.Length - 1).Append(Cell(2, 6)).ToArray())));
+    }
+
     [Test]
     public void TheRoute_IsTheSameEveryTime()
     {

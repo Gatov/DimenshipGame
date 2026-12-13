@@ -131,6 +131,49 @@ public static class GraphRouting
         return best;
     }
 
+    private static readonly object MemoryLock = new();
+    private static ((Rect From, Rect To)[] Edges, Rect[] Cards, IReadOnlyList<IReadOnlyList<(int X, int Y)>> Routes)? _remembered;
+
+    /// <summary>
+    /// <see cref="Route"/>, answered from memory when the layout is the same as the last one
+    /// routed. The base graph is freed on every view change and routes again on every mount, and
+    /// with the detour a route costs a few hundred milliseconds where it cost a few, so every
+    /// Ctrl+1, every VIEW PLAN round trip and every presenter jump stalled for it. Route is a pure
+    /// function of the edges and the cards, so remembering it changes no answer.
+    /// <para>
+    /// Compared by value, edge by edge and card by card in the order given, never by reference: a
+    /// remount builds its lists afresh, and a reference test would miss every time. One layout is
+    /// remembered, because a process shows one vessel; a different one is routed afresh and
+    /// replaces it. Shared by every caller, so a caller must not write into what it is handed.
+    /// </para>
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<(int X, int Y)>> Remembered(
+        IReadOnlyList<(Rect From, Rect To)> edges,
+        IReadOnlyCollection<Rect>? cards = null)
+    {
+        var edgeKey = edges.ToArray();
+        var cardKey = (cards ?? Array.Empty<Rect>()).ToArray();
+
+        lock (MemoryLock)
+        {
+            if (_remembered is { } memory &&
+                memory.Edges.SequenceEqual(edgeKey) &&
+                memory.Cards.SequenceEqual(cardKey))
+            {
+                return memory.Routes;
+            }
+        }
+
+        var routes = Route(edgeKey, cardKey);
+
+        lock (MemoryLock)
+        {
+            _remembered = (edgeKey, cardKey, routes);
+        }
+
+        return routes;
+    }
+
     /// <summary>
     /// The whole layout for one choice of which edges go round: ports, legs and lanes. Null when an
     /// edge sent round has no gutter beyond its source clear of every card, so that choice is not
@@ -396,9 +439,13 @@ public static class GraphRouting
     /// hangar under the pads, fed from the factory column, whose routes in from the storage stand
     /// between every factory and the hangar on the near side and nowhere on the far one.
     /// <para>
-    /// The candidate legs are the gutters beyond the source, nearest first, as far as one gutter
-    /// past the outermost card, keeping only those that cross no card. With none clear there is no
-    /// way round, and this answers null. It is offered, never imposed: <see cref="Route"/> keeps it
+    /// The candidate legs are the gutters beyond the source, nearest first, keeping only those that
+    /// cross no card. The two ways are not alike. Rightward, they reach one gutter past the
+    /// outermost card, which is the gutter a route round the last column runs in. Leftward, they
+    /// stop at the gutter after column 0, because the gutters are counted from the origin and
+    /// nothing is drawn left of it: a detour can never pass left of column 0, and one leaving
+    /// column 0 leftward has no way round at all. With none clear there is no way round, and this
+    /// answers null. It is offered, never imposed: <see cref="Route"/> keeps it
     /// only where it strictly lowers the crossings.
     /// </para>
     /// </summary>

@@ -147,8 +147,11 @@ public abstract partial class NodeCard : Control
     /// processes frames only until the pulse settles, so a steady halo costs nothing per frame.
     /// Under <see cref="GraphicsSettings.ReduceMotion"/> it starts settled, as the campaign intro
     /// opens whole: the halo is still the selection's signal, only without the motion.
+    /// <paramref name="pulse"/> false draws it settled at once, for a selection the card is told of
+    /// rather than one just made: a remount of the base graph builds fresh cards for a selection
+    /// that has already pulsed, and pulsing it again on every view change says "selected" twice.
     /// </summary>
-    public void SetSelected(bool selected)
+    public void SetSelected(bool selected, bool pulse = true)
     {
         if (_selected == selected)
         {
@@ -156,7 +159,7 @@ public abstract partial class NodeCard : Control
         }
 
         _selected = selected;
-        _sinceSelectedMs = selected && !Settings.Current.Graphics.ReduceMotion ? 0 : SelectionHalo.PulseMs;
+        _sinceSelectedMs = selected && pulse && !Settings.Current.Graphics.ReduceMotion ? 0 : SelectionHalo.PulseMs;
         SetProcess(_selected && _sinceSelectedMs < SelectionHalo.PulseMs);
         ApplyChrome();
     }

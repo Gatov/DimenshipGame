@@ -160,7 +160,11 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         _canvas.SetEdges(BuildEdges(snapshot));
-        ApplySelection();
+
+        // The first snapshot after a mount builds the cards, and the selection it finds is the one
+        // parked on the context from before the view change: it pulsed when it was made, so it is
+        // drawn settled. Every selection after that pulses.
+        ApplySelection(pulse: !first);
 
         // After the edges, not after the cards: a route that goes round the outermost column
         // widens the content (see Routes), and the first frame must hold it.
@@ -464,7 +468,9 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// <see cref="GraphRouting"/> so they spread along each card's sides and cross as little as
     /// they can. Worked out on the first snapshot and kept: the routes depend on the layout and the
     /// order of the lines, never on what they carry, and a router that tries orderings of shared
-    /// gutters has no business running every tick. A set of edges that differs from the one
+    /// gutters has no business running every tick. Kept across mounts too, by
+    /// <see cref="GraphRouting.Remembered"/>: this panel is freed on every view change, and routing
+    /// the vessel afresh on each return stalled every Ctrl+1 for a few hundred milliseconds. A set of edges that differs from the one
     /// routed, which nothing in a running session does, is routed afresh rather than drawn with
     /// a gap.
     /// </summary>
@@ -476,7 +482,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             return _routes;
         }
 
-        var polylines = GraphRouting.Route(
+        var polylines = GraphRouting.Remembered(
             edges.Select(edge => (
                 GraphGeometry.CellRect(edge.From.Column, edge.From.Row),
                 GraphGeometry.CellRect(edge.To.Column, edge.To.Row))).ToList(),
@@ -726,11 +732,11 @@ public sealed partial class BaseGraphFocus : PanelBase
         _context?.Actions.OperationsRequested.Invoke(target);
     }
 
-    private void ApplySelection()
+    private void ApplySelection(bool pulse = true)
     {
         foreach (var card in _cards)
         {
-            card.SetSelected(_selection == card.Selection);
+            card.SetSelected(_selection == card.Selection, pulse);
         }
 
         _canvas.SetSelected(
