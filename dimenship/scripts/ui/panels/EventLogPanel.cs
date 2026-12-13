@@ -186,6 +186,33 @@ public sealed partial class EventLogPanel : PanelBase
     {
         var faint = ShellPalette.TextFaint.ToHtml(false);
         var dim = ShellPalette.TextDim.ToHtml(false);
+        var (code, color) = Tag(e);
+
+        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
+               $"[color=#{color.ToHtml(false)}]{code}[/color] " +
+               $"{e.Subject.ToUpperInvariant()}[color=#{dim}]{Data(e)}[/color]";
+    }
+
+    /// <summary>
+    /// One event as the log words it, without the markup: for a single line drawn in one colour
+    /// (<see cref="Tag"/>'s), the Missions panel's ticker and its events card. Worded here so a
+    /// change to the log's wording reaches both and they never read differently from the log.
+    /// </summary>
+    public static string Plain(SimEvent e) =>
+        $"{Units.FormatSimTime(e.Tick)} {Tag(e).Code.TrimEnd()} {e.Subject.ToUpperInvariant()}{Data(e)}";
+
+    private static string Data(SimEvent e) => e.Data.Count == 0
+        ? string.Empty
+        : " " + string.Join(" ", e.Data.Select(kv => $"{kv.Key}={Units.Format(kv.Value)}"));
+
+    /// <summary>
+    /// An event's five-character code and the colour of its standing: the one table for a log
+    /// line, shared with the Missions panel's events card and ticker so the same event never reads
+    /// in two colours on one screen. A postponement takes <see cref="Conditions.Colour"/> of its
+    /// reason.
+    /// </summary>
+    public static (string Code, Color Colour) Tag(SimEvent e)
+    {
         // Every code has a case. A code that fell through to the default would render as a
         // colourless EVENT, which reads as "nothing happened" for something that did.
         //
@@ -195,7 +222,7 @@ public sealed partial class EventLogPanel : PanelBase
         // postponement used to be red, so a healthy chain briefly short of ore scrolled past as an
         // emergency. A postponement takes the colour Conditions.Colour gives its reason, the one
         // the card and the inspector show for the same condition.
-        var (code, color) = e.Code switch
+        return e.Code switch
         {
             EventCode.RunStarted => ("RUN  ", ShellPalette.StateOk),
             EventCode.RunCompleted => ("DONE ", ShellPalette.StateOk),
@@ -235,14 +262,6 @@ public sealed partial class EventLogPanel : PanelBase
             _ when PostponeReasons.FromEventCode(e.Code) is { } reason => (PostponeTag(reason), Conditions.Colour(reason)),
             _ => ("EVENT", ShellPalette.TextPrimary),
         };
-
-        var data = e.Data.Count == 0
-            ? string.Empty
-            : " " + string.Join(" ", e.Data.Select(kv => $"{kv.Key}={Units.Format(kv.Value)}"));
-
-        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
-               $"[color=#{color.ToHtml(false)}]{code}[/color] " +
-               $"{e.Subject.ToUpperInvariant()}[color=#{dim}]{data}[/color]";
     }
 
     private void UpdateFilterButtons()

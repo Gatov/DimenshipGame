@@ -215,6 +215,12 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
+    /// The bound scene's canvas in its own units, which a viewer frames a window of
+    /// (<see cref="PointOfInterest.Frame"/>); null with no scene, or one that fell back.
+    /// </summary>
+    public (int Width, int Height)? Canvas => _art?.Canvas;
+
+    /// <summary>
     /// Where the action is, in canvas units, for a viewer to frame: the bot if it is on the scene,
     /// else the craft, else the place <c>dock</c>, else <c>landing</c>; null if the scene has none
     /// of the four (or no scene). A bot aboard the craft has no leg, so the craft is the focus then,

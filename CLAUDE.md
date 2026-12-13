@@ -207,8 +207,11 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
                              (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
                              DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/intro/            CampaignIntro: a scenario's intro, a story plate on the demo's rising glass
-scripts/ui/missions/         The mission animation: MissionAnimation (the glass panel a demo trip plays in),
-                             MissionArtLibrary (a site's scene and the glyphs) and SvgRaster
+scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
+                             drawn whole or as a window), MissionAnimation (the glass panel a demo trip plays in),
+                             MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed),
+                             MissionCard (a feed as a square card), MissionArtLibrary (a site's scene and the glyphs)
+                             and SvgRaster
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
                              Present in every build, started only by `--rehearse`.
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
@@ -649,7 +652,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   again, so a presenter's pause or speed is kept. It never holds the accelerators. The bot's archive
   moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`, under the
   program `DemoDirector.ProgramOf` captured at launch); only the patrol and the Rift's work are
-  authored. **A campaign launch shows no animation**, because the panel lives in the demo overlay. A
+  authored. A campaign launch shows no animation *here*, because this panel lives in the demo
+  overlay; every launch, in any campaign, shows in the console's Missions panel (below). A
   scene that will not load costs the art and not the trip: the panel shrinks to its header, one line
   naming the problem and a meter. **The scene is traced on as a trip opens** (Plan 6): it is a
   `LaserArt` over the whole stage, drawn in over `SceneTraceMs` (600 ms) of the frame's own delta
@@ -663,6 +667,43 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign, through `ShellActions.Execute`.
+- **The console's default panel is the Mission Monitor, titled Missions** (`mission_monitor`,
+  `docs/superpowers/specs/2026-12-13-mission-monitor-dock-design.md`), and it shows every craft away
+  in any campaign. `MissionMonitorPanel` is a row: the featured feed takes the width, and every other
+  feed is a square `MissionCard` at the right edge. There is a feed per Launch Pad with something to
+  show, in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
+  always last. What is featured, whether the player chose it and which landings were seen are
+  `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
+  it). The model features a new launch on its own only over an events feed the player did not
+  choose. **A click on a card features it**, and a pad's card also selects the pad through
+  `ShellActions.SelectionChanged`. **Selecting a pad elsewhere features its feed**, because
+  `ShellRoot`'s `SelectionChanged` redelivers the snapshot to the console as well as the inspector,
+  and the panel reads a redelivered snapshot as a selection even when the value is unchanged (the
+  graph reports a click on the pad already selected). The events feed in the main space is an
+  `EventLogPanel` hosted with `PanelBase.Embed()`, which drops its own frost and chrome. As a card
+  it shows the count since the log was last featured and the latest line, worded by
+  `EventLogPanel.Plain` and coloured by `EventLogPanel.Tag`, the log's own table. `event_log` stays
+  registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
+  its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
+  own shape around `MissionScene.Focus`, and the camera eases toward it by
+  `1 - 0.5^(StepMs / 120)` of the gap per frame, snapping on a new trip. On a resize the window takes
+  the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
+  HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
+  a timed site) and a ticker of the latest event whose subject is the pad. Together they take at most
+  20% of the view's height; the bottom strip is dropped first, then the header. **A card is calm**: a
+  `MissionScene` with `Traced = false`, cropped to its own square around the focus, presented only
+  when its standing (mission, phase, sortie, attention) changes, with the phase word, a thin trip
+  bar and an attention dot (News `TextPrimary`, Waiting `StateWarn`, Trouble `StateFault`). Its side is
+  the row's height, at most 180, shrinking to fit 40% of the width down to 96; below 96 it keeps its
+  words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
+  would feed their size back as the row's minimum and the console could not be dragged shorter. The
+  featured trip is presented every frame with `TripClock.Of` over the delivered tick and
+  `ShellContext.TickPhasePermille`, the one expression the demo's ports use too.
+  `MissionMonitorPanel.FeaturedTrip` and `FeaturedChanged` are for the demo. The default layout opens the
+  console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on screen); a saved layout
+  keeps its own. Until the demo moves onto the monitor, a demo trip shows both here and in the demo's
+  centre panel.
 - **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
   (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
   draws a mission directive** (`docs/Dimenship Projection Panel Sketch.jpg`): `ProjectorGlass` draws a
@@ -1049,7 +1090,9 @@ Design work lands in `docs/` before the code does:
   task execution). These are the cited copies; duplicates at the `docs/` root are superseded.
 - `docs/Dimenship Programming v0.1.md` — programs as first-class objects.
 - `docs/Dimenship Mission Visualization Proposal.md` — the Mission Monitor: a docked, watch-only
-  left-to-right rendering of a mission the simulation is already resolving. Nothing of it is built.
+  left-to-right rendering of a mission the simulation is already resolving. Its dock is being built
+  as the console's Missions panel (`2026-12-13-mission-monitor-dock-design.md`); the wide scenes
+  and the real-time motion are not yet.
 - `docs/superpowers/specs/` — dated design specs (`YYYY-MM-DD-topic-design.md`), each with a Goal,
   Source material, and the decisions with their reasoning.
 - `docs/superpowers/plans/` — dated implementation plans (`YYYY-MM-DD-topic.md`) with a `Status:`

@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -60,6 +63,26 @@ public sealed class ShellContext
     /// carries it: two frames of one tick share a snapshot and differ only in this.
     /// </summary>
     public required Func<float> TickPhase { get; init; }
+
+    /// <summary>
+    /// <see cref="TickPhase"/> as the integer the trip clock reads (<see cref="TripClock.Of"/>):
+    /// permille, capped at 999 so a full accumulator never reads as the next tick. Bound to the one
+    /// expression the demo's ports hand the mission animation, so the Missions panel and the demo's
+    /// panel cannot draw one trip at two moments. Required, as every delegate here is, so a panel
+    /// never finds it unbound.
+    /// </summary>
+    public required Func<int> TickPhasePermille { get; init; }
+
+    /// <summary>
+    /// The Mission Monitor's rules and memory (<see cref="MissionMonitorModel"/>): which feed is
+    /// featured, whether the player chose it, and which landed missions have been seen. Parked here
+    /// because <see cref="Zone.Show"/> frees the panel on every switch, and a monitor that forgot
+    /// what it featured would reopen on the events feed and call every landing news again. Created
+    /// by the panel on first mount and never saved (mission monitor spec, Decision 6); a demo jump
+    /// clears it with the rest of the parked session, because its mission ids belong to the world it
+    /// observed.
+    /// </summary>
+    public MissionMonitorModel? MissionMonitor { get; set; }
 
     /// <summary>
     /// Set by <see cref="ShellRoot"/> when the inspector's construction button fires
@@ -130,4 +153,17 @@ public sealed class ShellContext
     /// program is open, and what the view reopens when no other is asked for.
     /// </summary>
     public string? SelectedProgramKey { get; set; }
+
+    /// <summary>
+    /// The program the evidence bot flies to the archive, as the Programs view has it: Archive
+    /// Retrieval's draft converted afresh (<see cref="MissionDraftBridge.ToMission"/>), else the
+    /// preset while the view has never been opened. One rule for the demo's director and the
+    /// Missions panel, so the archive walk a feed draws is the one the debrief judges. Converted on
+    /// each call and never cached: a cached record would be the same object after the player edited
+    /// the draft.
+    /// </summary>
+    public MissionProgram ArchiveProgram() =>
+        Programs?.FirstOrDefault(one => one.Key == ArchiveRetrieval.Key) is { } draft
+            ? MissionDraftBridge.ToMission(draft)
+            : ArchiveRetrieval.Preset;
 }

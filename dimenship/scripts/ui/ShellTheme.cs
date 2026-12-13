@@ -450,6 +450,33 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A strip laid over a mission scene so a reading on it can be read (the Missions panel's header,
+    /// cargo bar and ticker, and a card's words): the deep glass, square and borderless, with the
+    /// least inset a micro line needs. Just dark enough and no larger, because the spec keeps 80% of
+    /// a featured scene unobscured and every pixel of padding is picture hidden.
+    /// </summary>
+    public static StyleBoxFlat Scrim()
+    {
+        var box = new StyleBoxFlat { BgColor = ShellPalette.BgGlassDeep };
+        box.SetContentMarginAll(ShellPalette.SpaceXs);
+        box.ContentMarginLeft = ShellPalette.SpaceSm;
+        box.ContentMarginRight = ShellPalette.SpaceSm;
+        return box;
+    }
+
+    /// <summary>
+    /// A Missions panel card's frame: a recessed slot with the card's hairline, inset by that
+    /// hairline only, so the still inside fills the square and the frame does not crop it a second
+    /// time. Selection is not shown here: what a card stands for is shown in the main space.
+    /// </summary>
+    public static StyleBoxFlat MonitorCard()
+    {
+        var box = Surface(ShellPalette.BgSlot, ShellPalette.RadiusLg, ShellPalette.BorderCard);
+        box.SetContentMarginAll(1);
+        return box;
+    }
+
+    /// <summary>
     /// The projector glass's own box (<see cref="ProjectorGlass"/>): no fill and no border, only the
     /// pane's inset. The glass is drawn by the panel itself, beneath its children, because a
     /// stylebox has no gradient, no lit rim and nothing outside its rect, where the emitter sits.

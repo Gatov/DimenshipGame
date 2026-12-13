@@ -29,8 +29,24 @@ public sealed partial class ShellRoot : Control
     public static readonly PanelId EventLogId = new("event_log");
     public static readonly PanelId FacilityInspectorId = new("facility_inspector");
 
+    /// <summary>
+    /// The Mission Monitor, titled Missions: every craft away, one featured and the rest as cards,
+    /// with the event log as one of its feeds. Persisted in layouts like every panel id, so it is
+    /// never renamed.
+    /// </summary>
+    public static readonly PanelId MissionMonitorId = new("mission_monitor");
+
+    /// <summary>
+    /// The layout a player without a saved one opens on, and the one the demo and a rehearsal always
+    /// use. The console opens on the Missions panel, about 250 pixels tall at 1536x864 (an offset of
+    /// 320 gave about 125): a wide scene's slice any thinner is too thin to read (mission monitor
+    /// spec, Decision 3).
+    /// The offset is the split container's own measure (from the middle, both zones expanding), so it
+    /// was set by measuring the console on screen and not by working it out. A saved layout keeps its
+    /// own height and panel.
+    /// </summary>
     private static readonly LayoutState Defaults =
-        new(OverviewId, EnergyBudgetId, EventLogId, 900, 320, false, false);
+        new(OverviewId, EnergyBudgetId, MissionMonitorId, 900, 196, false, false);
 
     private readonly PanelRegistry _registry = new();
     private ShellActions _actions = null!;
@@ -97,6 +113,7 @@ public sealed partial class ShellRoot : Control
             ComposeDraft = _driver.Draft,
             AdjustDraft = _driver.Adjust,
             TickPhase = () => _driver.TickPhase,
+            TickPhasePermille = TickPhasePermille,
         };
 
         RegisterPanels();
@@ -208,6 +225,7 @@ public sealed partial class ShellRoot : Control
         _context.OperationsComposer = null;
         _context.PendingOperationsTarget = null;
         _context.PendingProgramKey = null;
+        _context.MissionMonitor = null;
         _actions.SelectionChanged(null);
     }
 
@@ -218,9 +236,7 @@ public sealed partial class ShellRoot : Control
     /// every selection: a program selected and then left behind another view is not on screen.
     /// </summary>
     private DemoPorts BuildDemoPorts() => new(
-        Program: () => _context.Programs?.FirstOrDefault(one => one.Key == ArchiveRetrieval.Key) is { } draft
-            ? MissionDraftBridge.ToMission(draft)
-            : ArchiveRetrieval.Preset,
+        Program: _context.ArchiveProgram,
         ProgramOpen: () => _layout.ActiveFocus == DoctrineId && _context.SelectedProgramKey == ArchiveRetrieval.Key,
         OpenProgram: key =>
         {
@@ -317,6 +333,12 @@ public sealed partial class ShellRoot : Control
             new PanelDescriptor(FacilityInspectorId, "Facility Inspector", ZoneKind.Panel),
             () => new FacilityInspectorPanel());
 
+        // The console's default (mission monitor spec, Decision 1). The event log stays registered
+        // beside it, so a saved layout that chose the log keeps it and nothing rewrites that file.
+        _registry.Register(
+            new PanelDescriptor(MissionMonitorId, "Missions", ZoneKind.Panel),
+            () => new MissionMonitorPanel());
+
         _actions.FocusOrder = _registry.OfKind(ZoneKind.Focus)
             .OrderBy(d => d.Title)
             .Select(d => d.Id)
@@ -400,6 +422,10 @@ public sealed partial class ShellRoot : Control
             if (_lastSnapshot is not null)
             {
                 _inspector.Deliver(_lastSnapshot);
+
+                // The Missions panel features the pad just selected, on the same click and not a
+                // tick later: a graph and a monitor describing two things for a tick read as lag.
+                _console.Deliver(_lastSnapshot);
             }
         },
 

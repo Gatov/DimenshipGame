@@ -28,6 +28,24 @@ public abstract partial class PanelBase : PanelContainer
         }
     }
 
+    /// <summary>
+    /// Takes this panel's own glass away, for a panel hosted inside another rather than in a zone
+    /// (the event log as the Missions panel's events feed). The host is already a frosted pane: a
+    /// second frost samples the same backdrop for no depth, and a second chrome insets the log by a
+    /// margin and darkens it by a fill the console's own log does not have. Called before the panel
+    /// enters the tree.
+    /// </summary>
+    public void Embed()
+    {
+        if (GetNodeOrNull("FrostPane") is { } frost)
+        {
+            RemoveChild(frost);
+            frost.QueueFree();
+        }
+
+        AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+    }
+
     public abstract PanelId Id { get; }
 
     public abstract string Title { get; }
