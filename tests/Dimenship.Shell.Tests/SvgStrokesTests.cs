@@ -487,7 +487,7 @@ public class SvgStrokesTests
 
     /// <summary>
     /// A glyph is rasterised at its own size and stood in a square of its actor's size
-    /// (<c>MissionAnimation</c>'s <c>CraftCanvas</c> and <c>GlyphCanvas</c>), so a drawing on any other
+    /// (<c>MissionScene</c>'s <c>CraftCanvas</c> and <c>GlyphCanvas</c>), so a drawing on any other
     /// square would be stretched soft or drawn off its place. The craft is drawn twice a bot's size
     /// because it carries them.
     /// </summary>

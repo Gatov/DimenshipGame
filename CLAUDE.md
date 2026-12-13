@@ -186,7 +186,7 @@ an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` tu
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
 moment alone. `TripHeader` words the panel's reading, `ON SITE · SORTIE 2/4 · 20/80`.
 The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
-nose or tail, never rotated, on a 128-unit canvas (`MissionAnimation.CraftCanvas`, twice a bot's,
+nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,
 which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
 open starboard cradle.
 
