@@ -24,7 +24,8 @@ namespace Dimenship.Ui;
 /// <para>
 /// What is featured, whether the player chose it, and which landings were seen are the
 /// <see cref="MissionMonitorModel"/>'s, parked on <see cref="ShellContext.MissionMonitor"/> because
-/// <see cref="Zone.Show"/> frees this panel on every switch. The panel holds only what it draws.
+/// <see cref="Zone.Show"/> frees this panel on every switch; the events card's unseen count is the
+/// model's for the same reason. The panel holds only what it draws.
 /// It runs in any campaign: a launch shows its trip here whether or not a demo is running (Decision 10).
 /// </para>
 /// </summary>
@@ -48,13 +49,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
     private WorldSnapshot? _last;
     private GraphSelection? _lastSelection;
     private FeedKey? _lastFeatured;
-
-    /// <summary>
-    /// <see cref="WorldSnapshot.TotalEventsEmitted"/> when the log was last featured, which is what
-    /// the events card counts from. -1 until the first snapshot. Kept by the panel, so a monitor
-    /// remounted with the events feed as a card counts from its mount.
-    /// </summary>
-    private long _eventsSeen = -1;
 
     public override PanelId Id => ShellRoot.MissionMonitorId;
 
@@ -157,11 +151,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
 
     private void Refresh(WorldSnapshot snapshot)
     {
-        if (_eventsSeen < 0)
-        {
-            _eventsSeen = snapshot.TotalEventsEmitted;
-        }
-
         var model = Model;
         var feeds = model.Feeds;
         var featured = feeds.FirstOrDefault(feed => feed.Key == model.Featured);
@@ -188,7 +177,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _feed.Visible = false;
             _log.Visible = true;
             _log.OnSnapshot(snapshot);
-            _eventsSeen = snapshot.TotalEventsEmitted;
             FeaturedTrip = false;
         }
 
@@ -197,7 +185,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             if (card.Key.IsEvents)
             {
-                card.ShowEvents(snapshot.TotalEventsEmitted - _eventsSeen, latest);
+                card.ShowEvents(model.UnseenEvents, latest);
             }
             else if (feeds.FirstOrDefault(feed => feed.Key == card.Key) is { } feed)
             {
@@ -283,8 +271,12 @@ public sealed partial class MissionMonitorPanel : PanelBase
 
         if (key.Pad is { } pad)
         {
-            // The shell redelivers the snapshot to this panel on a selection, which refreshes it.
+            // The shell redelivers the snapshot to this panel on a selection, which refreshes it. The
+            // inspector is then asked for, as the base graph and the status bar ask after a selection:
+            // a selection alone leaves the inspector zone on whatever panel it showed, and the spec's
+            // point is that the inspector shows the pad whose craft is on screen (Decision 6).
             _context.Actions.SelectionChanged(new GraphSelection(GraphNodeKind.Executor, pad.Value));
+            _context.Actions.InspectRequested();
         }
 
         if (_last is not null)

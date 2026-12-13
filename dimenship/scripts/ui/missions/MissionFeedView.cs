@@ -162,13 +162,14 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     public void Show(string padWord, MissionState mission, SimEvent? latest)
     {
+        _padWord = padWord;
+
         if (_mission?.Id != mission.Id)
         {
             Bind(mission);
         }
 
         _mission = mission;
-        _padWord = padWord;
 
         var ticker = latest is null ? "" : EventLogPanel.Plain(latest);
         if (_ticker.Text != ticker)
@@ -190,7 +191,14 @@ public sealed partial class MissionFeedView : Control
             return;
         }
 
-        if (TripClock.Of(_mission, _site, tick, subTickPermille) is { } moment && moment != _shown)
+        if (TripClock.Of(_mission, _site, tick, subTickPermille) is not { } moment)
+        {
+            // A trip with no moment (cancelled before it left, or lost) has no clock to read: the
+            // scene keeps the last frame it drew, and the readings say how it ended rather than go on
+            // counting down to a homecoming that will not happen.
+            Ended(_mission, _site);
+        }
+        else if (moment != _shown)
         {
             _shown = moment;
 
@@ -211,6 +219,17 @@ public sealed partial class MissionFeedView : Control
         _shown = null;
         _camera = null;
         _snap = true;
+
+        // Every reading is the new trip's from here, or nothing: a header, bar or ticker left over
+        // from the last trip (perhaps another pad's) would describe a craft that is not on screen.
+        // The first frame writes the header and bar, and Show writes the ticker straight after this.
+        Set(_title, $"{_padWord} · {Labels.Site(mission.Site)} · {Labels.Phase(mission.Phase)}");
+        Set(_homeCaption, "");
+        Set(_home, "");
+        Set(_barCaption, "");
+        Set(_barValue, "");
+        _bar.Value = 0;
+        Set(_ticker, "");
 
         var timeline = _site is null ? null : DemoTimelines.For(_site.Id, _program(), mission.Work);
 
@@ -280,6 +299,21 @@ public sealed partial class MissionFeedView : Control
             Set(_barValue, Units.FormatPermille(moment.TripPermille));
             _bar.Value = moment.TripPermille;
         }
+    }
+
+    /// <summary>
+    /// The readings of a trip that ended without landing: its phase word in the header (CANCELLED,
+    /// LOST), no time until home and an empty bar, because nothing came back.
+    /// </summary>
+    private void Ended(MissionState mission, StratumDefinition site)
+    {
+        Set(_title, $"{_padWord} · {Labels.Site(site.Id)} · {Labels.Phase(mission.Phase)}");
+        Set(_homeCaption, "");
+        Set(_home, "");
+        Set(_barCaption, "");
+        Set(_barValue, "");
+        _bar.Value = 0;
+        _shown = null;
     }
 
     /// <summary>

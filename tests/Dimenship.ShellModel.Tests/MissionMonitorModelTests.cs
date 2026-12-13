@@ -40,6 +40,52 @@ public class MissionMonitorModelTests
     }
 
     [Test]
+    public void UnseenEvents_CountFromTheLastLookAtTheLog_AndClearWhenTheLogIsChosen()
+    {
+        var vessel = new Vessel();
+        vessel.Engine.Advance(5);
+        var model = NewModel();
+
+        model.Observe(vessel.Engine.Snapshot);
+        Assert.That(model.UnseenEvents, Is.Zero, "history from before the monitor looked is not news");
+        var lastSeen = vessel.Engine.Snapshot.TotalEventsEmitted;
+
+        // The launch takes the main space from the log, so from here on the log is a card and counts.
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+        Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockA)));
+        Assert.That(model.UnseenEvents, Is.EqualTo(vessel.Engine.Snapshot.TotalEventsEmitted - lastSeen));
+        Assert.That(model.UnseenEvents, Is.Positive);
+
+        model.Choose(FeedKey.Events);
+        Assert.That(model.UnseenEvents, Is.Zero, "featuring the log is seeing it");
+        lastSeen = vessel.Engine.Snapshot.TotalEventsEmitted;
+
+        model.Choose(new FeedKey(DockA));
+        AdvanceUntilAllHome(vessel, model);
+        Assert.That(model.UnseenEvents, Is.EqualTo(vessel.Engine.Snapshot.TotalEventsEmitted - lastSeen));
+        Assert.That(model.UnseenEvents, Is.Positive, "a landing is an event, counted while the log is a card");
+    }
+
+    [Test]
+    public void UnseenEvents_LiveWithTheModel_SoASecondReaderSeesTheSameCount()
+    {
+        // The panel is freed on every switch and reads the parked model on its next mount: what it
+        // shows then must be the model's count, not a count restarted by the remount.
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+        var before = model.UnseenEvents;
+
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(before, Is.Positive);
+        Assert.That(model.UnseenEvents, Is.EqualTo(before), "observing the same snapshot again changes nothing");
+    }
+
+    [Test]
     public void PadsOf_TheShippedVessel_IsDockAThenDockB()
     {
         Assert.That(MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario), Is.EqualTo(new[] { DockA, DockB }));

@@ -74,6 +74,12 @@ public sealed class MissionMonitorModel
     private readonly HashSet<MissionId> _waiting = new();
     private bool _observed;
 
+    /// <summary><see cref="WorldSnapshot.TotalEventsEmitted"/> as of the last observation.</summary>
+    private long _eventsTotal;
+
+    /// <summary>The total as of the last observation with the events feed featured.</summary>
+    private long _eventsSeen;
+
     public MissionMonitorModel(IReadOnlyList<ExecutorId> pads)
     {
         _pads = pads;
@@ -107,6 +113,16 @@ public sealed class MissionMonitorModel
     /// may still take the space back.
     /// </summary>
     public bool FeaturedChosen { get; private set; }
+
+    /// <summary>
+    /// The events emitted since the events feed was last featured, which the events card counts
+    /// (spec Decision 4: the count of events not yet seen). Kept here and not by the panel, because the
+    /// panel is freed on every switch and a count it kept would restart at zero each time the player
+    /// looked at another console panel; a demo jump, which clears the model, clears it with the rest.
+    /// Zero before the first observation, and counted from the first one, so a monitor opened on a
+    /// vessel that has already run does not call its whole history new.
+    /// </summary>
+    public long UnseenEvents => _eventsTotal - _eventsSeen;
 
     /// <summary>The feeds as of the last observation: the pads that have one in declaration order, then events.</summary>
     public IReadOnlyList<MonitorFeed> Feeds
@@ -176,6 +192,14 @@ public sealed class MissionMonitorModel
                 FeaturedChosen = false;
             }
         }
+
+        // After the featured feed is settled, so a pad that gave the main space back this tick has its
+        // events counted as seen: the log is what the player is looking at now.
+        _eventsTotal = snapshot.TotalEventsEmitted;
+        if (first || Featured.IsEvents)
+        {
+            _eventsSeen = _eventsTotal;
+        }
     }
 
     /// <summary>The player featured a card. A pad with no feed cannot be featured.</summary>
@@ -188,6 +212,11 @@ public sealed class MissionMonitorModel
 
         Featured = key;
         FeaturedChosen = true;
+
+        if (key.IsEvents)
+        {
+            _eventsSeen = _eventsTotal;
+        }
     }
 
     /// <summary>

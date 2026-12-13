@@ -672,16 +672,18 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   in any campaign. `MissionMonitorPanel` is a row: the featured feed takes the width, and every other
   feed is a square `MissionCard` at the right edge. There is a feed per Launch Pad with something to
   show, in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
-  always last. What is featured, whether the player chose it and which landings were seen are
-  `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
+  always last. What is featured, whether the player chose it, which landings were seen and how many
+  events are unseen are `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
   it). The model features a new launch on its own only over an events feed the player did not
   choose. **A click on a card features it**, and a pad's card also selects the pad through
-  `ShellActions.SelectionChanged`. **Selecting a pad elsewhere features its feed**, because
+  `ShellActions.SelectionChanged` and asks for the inspector through `InspectRequested`, as the graph
+  does, so the inspector shows the pad whose craft is on screen. **Selecting a pad elsewhere features its feed**, because
   `ShellRoot`'s `SelectionChanged` redelivers the snapshot to the console as well as the inspector,
   and the panel reads a redelivered snapshot as a selection even when the value is unchanged (the
   graph reports a click on the pad already selected). The events feed in the main space is an
   `EventLogPanel` hosted with `PanelBase.Embed()`, which drops its own frost and chrome. As a card
-  it shows the count since the log was last featured and the latest line, worded by
+  it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
+  model so a console panel switch does not restart it) and the latest line, worded by
   `EventLogPanel.Plain` and coloured by `EventLogPanel.Tag`, the log's own table. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
@@ -690,7 +692,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
   HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
-  a timed site) and a ticker of the latest event whose subject is the pad. Together they take at most
+  a timed site) and a ticker of the latest event whose subject is the pad. A trip with no
+  `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
+  HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
+  no header or ticker outlives its trip. Together they take at most
   20% of the view's height; the bottom strip is dropped first, then the header. **A card is calm**: a
   `MissionScene` with `Traced = false`, cropped to its own square around the focus, presented only
   when its standing (mission, phase, sortie, attention) changes, with the phase word, a thin trip
