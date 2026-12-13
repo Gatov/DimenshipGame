@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <!-- The Shallow Rift: a cluster of small asteroids, in plan view. Line art only: colour and
-       glow are the shader's. The craft comes down the corridor from the top edge (approach),
-       engines first as it brakes, and holds station inside the dashed ring (landing, which here
+       glow are the shader's. The craft shifts in down the corridor from the top edge
+       (approach); it has no nose and no engines, so it reads the same whichever way it moves, and
+       it holds station inside the dashed ring (landing, which here
        means a station and not a pad). The miner leaves and returns at the craft's starboard
-       hatch (dock), flies to a stand-off before
+       cradle (dock), flies to a stand-off before
        one rock (stand_1 to stand_6), cuts it and gathers the spall, and flies back. rock_k is the
        centre of the k-th asteroid, numbered in the order the sorties visit them. Place centres
        must match shallow_rift.json; every flight from the dock to a stand-off is clear of the

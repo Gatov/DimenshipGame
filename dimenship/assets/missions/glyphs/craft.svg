@@ -1,35 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke="#ffffff" stroke-width="2.67" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The craft: the bot tender seen from above, nose up, which is how it comes down to a pad
-       or a station, engines first as it brakes. It is drawn on a 128-unit square, larger than the
-       bots' 64, because it carries them. Line art only: colour and glow are the shader's. Drawn
-       about the centre (64, 64), which is where a scene places it. Nose to tail: the windscreen,
-       the deck with its bot bay doors, the starboard hatch the bot leaves and docks at, the two
-       engine nacelles with their radiator fins, and three engines. -->
-  <!-- The hull: a long chined wedge whose aft half steps out into two engine nacelles. -->
-  <path d="M64 4 L70 14.67 L74.67 30.67 L77.33 50.67 L78.67 60 L88 68 L92 82.67 L92 100 L86.67 106.67 L77.33 106.67 L76 113.33 L64 113.33 L52 113.33 L50.67 106.67 L41.33 106.67 L36 100 L36 82.67 L40 68 L49.33 60 L50.67 50.67 L53.33 30.67 L58 14.67 Z" stroke-width="3.33"/>
-  <!-- The deck: the chine line inset from the hull, and the keel ridge down its middle. -->
-  <path d="M64 12 L68.67 20 L72 33.33 L74 50.67 L74 102.67 L64 102.67 L54 102.67 L54 50.67 L56 33.33 L59.33 20 Z" stroke-width="1.67"/>
-  <path d="M64 66.67 V102.67" stroke-width="1.33"/>
-  <!-- The windscreen, a slim chevron in three panes behind the nose. -->
-  <path d="M60 26.67 L64 20.67 L68 26.67 L67.33 30.67 H60.67 Z" stroke-width="2"/>
-  <path d="M62.67 24.27 V30.67 M65.33 24.27 V30.67" stroke-width="1.33"/>
-  <!-- The bot bay on the deck: two doors on a centre seam, with their hinge strips. -->
-  <rect x="56" y="37.33" width="16" height="26.67" rx="1.33" stroke-width="2.33"/>
-  <path d="M64 37.33 V64 M56 41.33 H72 M56 60 H72" stroke-width="1.33"/>
-  <!-- Plating seams across the deck and the nacelles. -->
-  <path d="M58.67 72 H69.33 M58.67 82.67 H69.33 M58.67 93.33 H69.33" stroke-width="1.33"/>
-  <!-- The nacelles: each an inset panel with an intake, three cooling slots and a seam. -->
-  <path d="M78.67 65.33 L85.33 70.67 L88 82.67 L88 97.33 L78.67 97.33 Z M49.33 65.33 L42.67 70.67 L40 82.67 L40 97.33 L49.33 97.33 Z" stroke-width="1.67"/>
-  <path d="M80 74.67 H85.33 M80 80 H86.67 M80 85.33 H87.33 M48 74.67 H42.67 M48 80 H41.33 M48 85.33 H40.67" stroke-width="1.33"/>
-  <!-- The starboard dock hatch, where the bot leaves and comes back. -->
-  <rect x="74" y="38.67" width="3.33" height="16" rx="1.33" stroke-width="2"/>
-  <path d="M75.67 42 V51.33" stroke-width="1.33"/>
-  <!-- Two radiator fins swept back off the nacelles, each in cells. -->
-  <path d="M92 84 L109.33 100 L109.33 108 L92 98.67 Z M36 84 L18.67 100 L18.67 108 L36 98.67 Z" stroke-width="2"/>
-  <path d="M97.72 89.28 V101.75 M30.28 89.28 V101.75 M103.44 94.56 V104.83 M24.56 94.56 V104.83" stroke-width="1.33"/>
-  <!-- Reaction thruster quads at the nose shoulders and the nacelle tips. -->
-  <path d="M72.67 22.67 H76.67 M55.33 22.67 H51.33 M88.67 69.33 L92 66 M39.33 69.33 L36 66" stroke-width="2"/>
-  <!-- The engines: a nozzle under each nacelle and the main bell under the keel. -->
-  <path d="M79.33 106.67 C78.67 110.67 78.67 113.33 76.67 116 H88.67 C86.67 113.33 86.67 110.67 86 106.67 M42 106.67 C41.33 110.67 41.33 113.33 39.33 116 H51.33 C49.33 113.33 49.33 110.67 48.67 106.67 M59.33 113.33 C58.67 117.33 57.33 121.33 55.33 124 H72.67 C70.67 121.33 69.33 117.33 68.67 113.33" stroke-width="2.67"/>
-  <path d="M78 112.67 H87.33 M40.67 112.67 H50 M57.33 120.67 H70.67" stroke-width="1.33"/>
+  <!-- The craft: the bot tender seen from above. It moves by dimensional shift and not by thrust,
+       so it has no nose and no tail and looks the same whichever way it goes: a hexagonal hull
+       about the shift drive, which is the rings and the iris at its heart, with an emitter on each
+       corner. It is
+       drawn on a 128-unit square, twice a bot's, because it carries them. Line art only: colour
+       and glow are the shader's. Drawn about the centre (64, 64), which is where a scene places
+       it. Six bays sit one on each face; the starboard one (+x) stands open with its cradle out,
+       and that is where the bot leaves and docks. -->
+  <!-- The hull, its inset deck, and the plating ring inside it. -->
+  <path d="M64 11.8 L109.21 37.9 L109.21 90.1 L64 116.2 L18.79 90.1 L18.79 37.9 Z" stroke-width="3.33"/>
+  <path d="M64 19 L102.97 41.5 L102.97 86.5 L64 109 L25.03 86.5 L25.03 41.5 Z" stroke-width="1.67"/>
+  <path d="M64 31.6 L92.06 47.8 L92.06 80.2 L64 96.4 L35.94 80.2 L35.94 47.8 Z" stroke-width="1"/>
+  <!-- A shift emitter on each corner, on a short neck. -->
+  <path d="M64 11.8 L64 10 M109.21 37.9 L110.77 37 M109.21 90.1 L110.77 91 M64 116.2 L64 118 M18.79 90.1 L17.23 91 M18.79 37.9 L17.23 37" stroke-width="2"/>
+  <circle cx="64" cy="6.85" r="3.15" stroke-width="2"/>
+  <circle cx="113.49" cy="35.43" r="3.15" stroke-width="2"/>
+  <circle cx="113.49" cy="92.57" r="3.15" stroke-width="2"/>
+  <circle cx="64" cy="121.15" r="3.15" stroke-width="2"/>
+  <circle cx="14.51" cy="92.57" r="3.15" stroke-width="2"/>
+  <circle cx="14.51" cy="35.42" r="3.15" stroke-width="2"/>
+  <!-- The struts from the drive out to the corners. -->
+  <path d="M64 43.3 L64 19 M81.93 53.65 L102.97 41.5 M81.93 74.35 L102.97 86.5 M64 84.7 L64 109 M46.07 74.35 L25.03 86.5 M46.07 53.65 L25.03 41.5" stroke-width="1.33"/>
+  <!-- The shift drive: two rings, the iris of six vanes, its hexagonal core, and the heart. -->
+  <circle cx="64" cy="64" r="20.7" stroke-width="3"/>
+  <circle cx="64" cy="64" r="15.75" stroke-width="1.33" stroke-dasharray="4 3"/>
+  <path d="M68.05 56.99 L71.88 50.36 M72.1 64 L79.75 64 M68.05 71.01 L71.88 77.64 M59.95 71.01 L56.12 77.64 M55.9 64 L48.25 64 M59.95 56.99 L56.12 50.36" stroke-width="1.67"/>
+  <path d="M68.05 56.99 L72.1 64 L68.05 71.01 L59.95 71.01 L55.9 64 L59.95 56.99 Z" stroke-width="2"/>
+  <circle cx="64" cy="64" r="3.15" stroke-width="1.67"/>
+  <!-- Six bays, one on each face between the deck and the hull; five closed. -->
+  <path d="M75.11 26.76 L90.69 35.76 L92.94 31.87 L77.36 22.87 Z M90.69 92.24 L75.11 101.24 L77.36 105.13 L92.94 96.13 Z M52.89 101.24 L37.31 92.24 L35.06 96.13 L50.64 105.13 Z M26.2 73 L26.2 55 L21.7 55 L21.7 73 Z M37.31 35.76 L52.89 26.76 L50.64 22.87 L35.06 31.87 Z" stroke-width="1.67"/>
+  <!-- The starboard bay, open: its door drawn dashed, and the cradle's two jaws out past the hull. -->
+  <path d="M101.8 55 L101.8 73 L106.3 73 L106.3 55 Z" stroke-width="1.67" stroke-dasharray="3 2.5"/>
+  <path d="M109.21 55.5 H114.51 L117.51 58.5 M109.21 72.5 H114.51 L117.51 69.5" stroke-width="2.33"/>
 </svg>
