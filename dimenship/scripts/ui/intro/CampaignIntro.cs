@@ -103,13 +103,11 @@ public sealed partial class CampaignIntro : Control
         _slab = new GlassSlab();
         AddChild(_slab);
 
+        // The demo briefing's projector glass, drawn beneath the panel's children on its draw signal,
+        // which Godot emits after the (empty) stylebox and before any child.
         _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        if (ShellBackdrop.CreateFrostMaterial() is { } frost)
-        {
-            _panel.AddChild(new FrostPane(_panel) { Name = "FrostPane", Material = frost });
-        }
-
-        _panel.AddThemeStyleboxOverride("panel", ShellTheme.Briefing());
+        _panel.AddThemeStyleboxOverride("panel", ShellTheme.Projector());
+        _panel.Draw += () => ProjectorGlass.Draw(_panel, new Rect2(Vector2.Zero, _panel.Size));
         AddChild(_panel);
 
         var column = new VBoxContainer();
@@ -141,7 +139,7 @@ public sealed partial class CampaignIntro : Control
         footer.AddChild(note);
 
         _begin = new Button { Text = "BEGIN" };
-        ShellTheme.ApplyGlass(_begin);
+        ShellTheme.ApplyProjected(_begin);
         _begin.Pressed += Close;
         footer.AddChild(_begin);
 
@@ -230,7 +228,7 @@ public sealed partial class CampaignIntro : Control
 
         var target = _panel.GetGlobalRect();
         target.Position -= GlobalPosition;
-        _slab.Place(target, target.Size.Y + ShellPalette.Space2Xl, glass.RisePermille);
+        _slab.Place(target, 0, glass.RisePermille);
 
         for (var row = 0; row < _rows.Length; row++)
         {
@@ -261,7 +259,7 @@ public sealed partial class CampaignIntro : Control
     private void Place()
     {
         var frame = _frame.GetGlobalRect();
-        var room = frame.Size.Y - (2 * ShellPalette.Space2Xl);
+        var room = frame.Size.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
 
         _panel.ResetSize();
         var rest = _panel.Size.Y - _plate.ArtSize.Y;
@@ -272,7 +270,9 @@ public sealed partial class CampaignIntro : Control
             _panel.ResetSize();
         }
 
-        var corner = frame.Position + ((frame.Size - _panel.Size) / 2);
+        // Centred with the emitter's reach beneath it counted in, so the glass and its emitter
+        // together stand at the centre.
+        var corner = frame.Position + ((frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach)) / 2);
         _panel.Position = corner - GlobalPosition;
     }
 

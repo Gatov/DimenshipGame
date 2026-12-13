@@ -138,6 +138,47 @@ public static class ShellPalette
     public static readonly Color ProjectionGuide = Color.FromHtml("2E5A66");
 
     /// <summary>
+    /// The projector glass's fill at its top edge (<see cref="ProjectorGlass"/>): a dark teal that
+    /// lets the dimmed shell show faintly through, which is what makes it read as glass and not as
+    /// a box. Lighter and more opaque toward the bottom (<see cref="GlassFillLit"/>), where the
+    /// emitter's light enters it.
+    /// </summary>
+    public static readonly Color GlassFill = Color.FromHtml("0F2633A8");
+
+    /// <summary>The glass's fill at its bottom edge, nearest the emitter; see <see cref="GlassFill"/>.</summary>
+    public static readonly Color GlassFillLit = Color.FromHtml("16364AD0");
+
+    /// <summary>
+    /// The glass's lit edge, a wide soft pass under a hairline in <see cref="Projection"/>. Declared
+    /// below <see cref="Projection"/>, as every alias of it must be.
+    /// </summary>
+    public static readonly Color GlassGlow = new(Projection, 0.16f);
+
+    /// <summary>The faint scanlines across the glass and the grid behind a briefing's drawing.</summary>
+    public static readonly Color GlassLine = new(Projection, 0.05f);
+
+    /// <summary>The diagonal sheen across the glass: a reflection, so barely there.</summary>
+    public static readonly Color GlassSheen = new(Projection, 0.04f);
+
+    /// <summary>The glass's top rim, where the projected light leaves it: the brightest edge.</summary>
+    public static readonly Color GlassRim = Color.FromHtml("DCFAFF");
+
+    /// <summary>The light cone from the emitter up into the glass, fading to nothing at the top.</summary>
+    public static readonly Color GlassCone = new(Projection, 0.10f);
+
+    /// <summary>The emitter's housing under the glass: a dark bar with a <see cref="ProjectionGuide"/> outline.</summary>
+    public static readonly Color EmitterHousing = Color.FromHtml("0E1820F2");
+
+    /// <summary>
+    /// A command on the glass (<see cref="ShellTheme.ApplyProjected"/>): the projection colour at a
+    /// low mix, so the button is lit glass with a lit border rather than an opaque block on it.
+    /// </summary>
+    public static readonly Color GlassCommand = new(Projection, 0.14f);
+
+    /// <summary>A command on the glass under the pointer or keyboard; see <see cref="GlassCommand"/>.</summary>
+    public static readonly Color GlassCommandHover = new(Projection, 0.26f);
+
+    /// <summary>
     /// How hard a transport line is working, reading grey → green → blue → orange → red: idle,
     /// plenty of headroom, working, near capacity, stopped. Every one aliases another token and
     /// they are named separately anyway — an edge asking for <see cref="StateWarn"/> when it means
@@ -279,6 +320,16 @@ public static class ShellPalette
     /// read, under the brightest art in it, which a playtest named first.
     /// </summary>
     public const int FontPlate = 20;
+
+    /// <summary>
+    /// A briefing's hint, objectives and debrief trace on the projector glass: between body and
+    /// <see cref="FontPlate"/>, because they sit beside the body at plate size and at body size they
+    /// read as footnotes to it, which a hint the presenter has just asked for is not.
+    /// </summary>
+    public const int FontBriefing = 16;
+
+    /// <summary>A briefing's title on the projector glass: the one line read from across a meeting room.</summary>
+    public const int FontHeadline = 24;
     public const int FontNumeric = 22;
 
     /// <summary>The operational-time readout in the top bar. One instance, deliberately.</summary>

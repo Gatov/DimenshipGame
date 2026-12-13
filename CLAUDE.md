@@ -202,7 +202,7 @@ scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
-                             (the rising pane), PlateFrame (a plate's drawings and sentences, which the
+                             (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's drawings and sentences, which the
                              campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
                              (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
                              DemoPorts, and PresenterKit (the presenter's four keys)
@@ -609,7 +609,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `ShellContent.NewGame(ShellLaunch.Scenario)`, and `ShellLaunch.TakeIntro()` answers true once
   per new game, so nothing records that the intro was seen. Demo records the default vessel, which
   has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
-  scrim with its frost, a `GlassSlab`, the `Briefing` stylebox, and a `PlateFrame` timed by
+  scrim with its frost, a `GlassSlab`, `ProjectorGlass` under an empty `Projector` box, and a `PlateFrame` timed by
   `GlassPlateMotion`, with `GlassPace.First` on a new game and `Later` from the Vessel menu's
   *Introduction* (present only while the running scenario has one). It pauses the vessel and
   suspends the accelerators, and closing resumes neither the clock nor anything else; the settings
@@ -664,13 +664,24 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign, through `ShellActions.Execute`.
 - **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
-  (publisher demo spec D3 and D12, Plan 6). A `GlassSlab`, which the overlay draws beneath the panel
-  (`BgPanel` fill, the frost over it, a 2 px `ProjectionGuide` edge), rises off the bottom edge as a
-  pane tilted back and swings upright onto the panel's rect by `GlassMotion.Slab`; the panel is
-  transparent meanwhile. The slab is a drawn stand-in and not the panel rendered into a viewport
-  and tilted, because only glass moves until it settles and a second viewport would starve the
-  frost of the screen it samples. Once it settles the panel's art strip (a `LaserArt`) traces
-  itself, and then the five rows flicker on top to bottom. **The first briefing gets the full rise
+  (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
+  draws a mission directive** (`docs/Dimenship Projection Panel Sketch.jpg`): `ProjectorGlass` draws a
+  transparent pane lit from an emitter at its foot (a fill brighter toward the bottom, a cone of light,
+  scanlines, a sheen, a glowing edge, a bright top rim) and the emitter housing below the panel's rect,
+  never frosted (the projection design's Decision 7: the frost samples the backdrop, and behind this
+  glass is the dimmed shell). The panel draws it in `_Draw`, beneath its children, over an empty
+  `ShellTheme.Projector()` box; the campaign intro draws it the same way and so shares the look. The
+  overlay sizes and centres the briefing over the centre view (`BriefingPanel.Fit`, at most 960 wide):
+  title across the top, the beat's drawing in a gridded frame on the left, and the body (at plate size),
+  objectives, hint and commands on the right. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
+  lit glass in corner brackets. It replaced a frosted strip at two fifths of the window's width along
+  its foot, which a playtest found too small and not like glass. The `GlassSlab` draws the same pane
+  on the trapezoid `GlassMotion.Slab` answers, swinging up from the emitter (a drop of 0) onto the
+  panel's rect, with the emitter under the rect throughout; the panel is transparent meanwhile, so the
+  glass that rises is the glass that settles. The slab is a drawn stand-in and not the panel rendered
+  into a viewport and tilted, because only glass moves until it settles and a Control cannot take a
+  perspective transform. Once it settles the panel's art frame (a `LaserArt`) traces itself, and then
+  the five rows flicker on top to bottom. **The first briefing gets the full rise
   (`GlassPace.First`, about a second) and every later one about half (`GlassPace.Later`)**: the
   presenter sees six or more in ten minutes and it must never feel slow. The overlay sums
   `FrameClock.StepMs` per frame and drives the reveal from it, a frame's step capped at 100 ms so a load
