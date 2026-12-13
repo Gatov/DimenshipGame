@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cciiwfn85qxmk"
-path="res://.godot/imported/mining_head_mk1.svg-a4b7ab6bf1fe43366d08313657206dfa.ctex"
+uid="uid://c6vctsjgunqsj"
+path="res://.godot/imported/mining_laser_mk1.svg-717ad53639c697edde5c821f7365ba4e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/loadouts/fittings/mining_head_mk1.svg"
-dest_files=["res://.godot/imported/mining_head_mk1.svg-a4b7ab6bf1fe43366d08313657206dfa.ctex"]
+source_file="res://assets/loadouts/fittings/mining_laser_mk1.svg"
+dest_files=["res://.godot/imported/mining_laser_mk1.svg-717ad53639c697edde5c821f7365ba4e.ctex"]
 
 [params]
 

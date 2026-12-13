@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Electrostatic Collector: a cone flaring from its boss to the mouth, two electrode bands
+       charged to draw spall in, and three field lines converging on the throat. Line art only:
+       colour and glow are the shader's. -->
+  <rect x="12" y="42" width="11" height="12" rx="2"/>
+  <path d="M26 40 L74 18 M26 56 L74 78"/>
+  <ellipse cx="26" cy="48" rx="3" ry="8" stroke-width="1.5"/>
+  <ellipse cx="42" cy="48" rx="3.5" ry="15.3" stroke-width="1.5"/>
+  <ellipse cx="58" cy="48" rx="4.5" ry="22.7" stroke-width="1.5"/>
+  <ellipse cx="74" cy="48" rx="6" ry="30"/>
+  <path d="M68 33 L34 45 M70 48 H36 M68 63 L34 51" stroke-width="1" stroke-dasharray="4 4"/>
+</svg>

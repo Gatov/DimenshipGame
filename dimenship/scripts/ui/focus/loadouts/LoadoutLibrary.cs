@@ -11,9 +11,9 @@ namespace Dimenship.Ui;
 /// a cost read from the factory recipe that makes them and an ASSEMBLE that orders it
 /// (<see cref="LoadoutDraft.Recipe"/>). Their fittings are chosen so each reads <c>COMPLETE</c>,
 /// because a bot that stood <c>INCOMPLETE</c> or over budget beside a button that builds it would
-/// contradict itself. The Extraction Bot is a Hauler frame with the Mining Head Mk1, Standard
-/// Cargo Pod, Power Core Mk1, Ablative Plating and Basic Sensor Array: −220 and −90 against +600,
-/// every socket filled. The Evidence Bot is a Surveyor frame with the Precision Manipulator, Basic
+/// contradict itself. The Extraction Bot is a Hauler frame with the Mining Laser Mk1,
+/// Electrostatic Collector, Power Core Mk1, Ablative Plating and Basic Sensor Array: −220, −120
+/// and −90 against +600, every socket filled. The Evidence Bot is a Surveyor frame with the Precision Manipulator, Basic
 /// Sensor Array, Power Core Mk1 and Evidence Collector: −120, −90 and −120 against +600. The
 /// fittings shape the stats only; the stock they would cost in a composed template is not charged.
 /// </para>
@@ -53,8 +53,9 @@ public static class LoadoutLibrary
     }
 
     /// <summary>
-    /// The mining bot: the shipped <c>extraction_bot</c> on the Hauler frame. Every socket filled
-    /// and +290 in the budget, so its verdict is <c>COMPLETE</c>.
+    /// The mining bot: the shipped <c>extraction_bot</c> on the Hauler frame, a space miner that cuts
+    /// rock with its laser and draws the spall in with its collector. Every socket filled and +170
+    /// in the budget, so its verdict is <c>COMPLETE</c>.
     /// </summary>
     private static LoadoutDraft ExtractionBot() => new()
     {
@@ -64,8 +65,8 @@ public static class LoadoutLibrary
         Recipe = "extraction_bot",
         Fitted = new List<string?>
         {
-            "mining_head_mk1",
-            "standard_cargo_pod",
+            "mining_laser_mk1",
+            "electrostatic_collector",
             "power_core_mk1",
             "ablative_plating",
             "basic_sensor_array",
@@ -117,7 +118,7 @@ public static class LoadoutLibrary
         FrameId = LoadoutCatalog.Surveyor,
         Fitted = new List<string?>
         {
-            "mining_head_mk1",
+            "mining_laser_mk1",
             "phase_resonance_probe",
             "power_core_mk1",
             "forensic_sampler",

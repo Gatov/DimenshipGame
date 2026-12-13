@@ -65,13 +65,13 @@ public static class LoadoutCatalog
     /// </summary>
     public static readonly IReadOnlyList<FittingDef> Fittings = new[]
     {
-        Define("mining_head_mk1", "Mining Head Mk1", SocketKind.Tool,
+        Define("mining_laser_mk1", "Mining Laser Mk1", SocketKind.Tool,
             new StatBlock(180, -220, 0, 0, 0, 400),
-            "The blunt option: the most work rate per unit of mass, and it eats the budget.",
+            "Cuts rock apart from a stand-off: the most work rate per unit of mass, and it eats the budget.",
             new ItemCost(Items.BasicMetals, 6000), new ItemCost(Items.Component, 2000)),
         Define("salvage_cutter", "Salvage Cutter", SocketKind.Tool,
             new StatBlock(140, -260, 40, 0, 0, 300),
-            "Slower than the mining head and hardier, for pulling wrecks apart.",
+            "Slower than the mining laser and hardier, for pulling wrecks apart.",
             new ItemCost(Items.BasicMetals, 4000), new ItemCost(Items.Component, 3000)),
         Define("precision_manipulator", "Precision Manipulator", SocketKind.Tool,
             new StatBlock(90, -120, 0, 0, 40, 180),
@@ -102,6 +102,10 @@ public static class LoadoutCatalog
             new StatBlock(260, -40, 0, 1400, 0, 0),
             "More than twice the hold for more than twice the mass, and a pump to run.",
             new ItemCost(Items.BasicMetals, 14000), new ItemCost(Items.Component, 3000)),
+        Define("electrostatic_collector", "Electrostatic Collector", SocketKind.Cargo,
+            new StatBlock(180, -120, 0, 1000, 0, 0),
+            "A charged cone that draws the laser's spall in, so nothing has to be grabbed. The field is the draw.",
+            new ItemCost(Items.BasicMetals, 10000), new ItemCost(Items.Component, 2000)),
 
         Define("power_core_mk1", "Power Core Mk1", SocketKind.Power,
             new StatBlock(150, 600, 0, 0, 0, 0),
