@@ -1,6 +1,7 @@
 # The space mining bot: sorties, the Funnel frame and the asteroid trip
 
-Status: Draft, for the owner's approval.
+Status: Built (plan `docs/superpowers/plans/2026-12-12-space-mining-bot.md`). What building decided
+is under *Decided in building*, at the end; where it differs from the design above, it wins.
 
 ## Goal
 
@@ -51,7 +52,7 @@ work takes, and the animation plays what the kernel decided.
 - **The evidence bot and the archive.** The Surveyor Frame, the archive scene, the patrol and the
   evidence bot's walking glyph are unchanged. So is `intro_4.svg`, which lowers the evidence bot.
 - **The craft glyph.** It stays as drawn. It now holds station rather than landing; the owner may
-  ask for a redraw separately.
+  ask for a redraw separately. (The owner did, during building: see *Decided in building*.)
 - **A robot.** The bot stays an item (`extraction_bot`); no robot, socket storage or refit exists.
 - **Renaming the site's id.** `shallow_rift` is in the checkpoints and the demo's beats; only its
   label may change (see Open items).
@@ -304,7 +305,8 @@ whole, as the glyphs are today.
 - **The site's label.** "Shallow Rift" still suggests ground. A label such as *Shallow Belt* or
   *Rift Belt* would match the new scene; the id stays `shallow_rift` either way. Unchanged unless
   the owner names one.
-- **The craft glyph** holds station in a scene that no longer has a pad. It may want a redraw.
+- ~~**The craft glyph** holds station in a scene that no longer has a pad. It may want a redraw.~~
+  Redrawn at the owner's request; see *Decided in building*.
 
 ## Verification
 
@@ -318,3 +320,31 @@ whole, as the glyphs are today.
 - The two art guards, the scene-canvas guard, the trip-length guard, and the checkpoint guard,
   unchanged and passing.
 - In the game: the Loadouts view on the Extraction Bot, and a Rift trip in the demo at ×5.
+
+## Decided in building
+
+- **The bot's own place, `dock`.** The bot leaves from and unloads at a `dock` beside the craft's
+  starboard cradle, not at `landing`, which is the craft's centre: flights are `dock` → `stand_k` →
+  `dock`, and the arrival turn faces `landing`.
+- **Six rocks**, numbered in visiting order; sortie `k` visits rock `k mod 6 + 1`. Every straight
+  flight from the dock to a stand-off was checked clear of the other rocks.
+- **`MissionSorties` reads a working permille, not a tick**: the same permille `TripClock` hands the
+  animation, so the pad card, the panel's header and the drone read one number and never name two
+  sorties.
+- **The sortie helper** is `Content/SiteWork`, and the miner's glyph is named on the timeline
+  (`MissionTimeline.BotGlyph`).
+- **The craft glyph was redrawn**, twice, at the owner's request. A first redraw as a bot tender
+  drawn nose up flew backwards down the corridor, and the craft does not fly: it moves by
+  dimensional shift. It is now a hexagonal hull about the shift drive (rings and an iris at its
+  heart, an emitter on each corner) with no nose and no tail, so it reads the same whichever way it
+  moves and is never rotated. Six bays sit one on each face, and the starboard one stands open with
+  its cradle out: the bot's `dock` is just outside it. It is on a 128-unit canvas, twice a bot's,
+  because at a bot's size it read smaller than the miner; the stage sizes each actor from its own
+  canvas. The Rift's approach corridor comes down from the top edge, as the archive's does.
+- **The stage's geometry is tested** in `Dimenship.Shell` (`StageMarks`): headings, the turn (a half
+  turn always counter-clockwise), the laser's end and the spall dots. ShellModel holds no float, so
+  the timeline names places and never angles. The laser ends at the rock's face, found as the
+  sidecar's 50-unit stand-off from the stand toward the rock.
+- **The header** reads `ON SITE · SORTIE 2/4 · 20/80` (`TripHeader`), counting what the finished
+  sorties have mined, with quantities in `Units.FormatCompact`.
+- **Left open:** rocks showing wear, and the site's label (still *Shallow Rift*).
