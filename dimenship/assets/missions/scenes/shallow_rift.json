@@ -1,11 +1,71 @@
 {
-  "notes": "Placement for the Shallow Rift's artwork (shallow_rift.svg). Coordinates are SVG user units in the artwork's own 1200x720 viewBox, and each must match the drawing: approach is on the corridor's centreline at the left edge, landing the pad's centre, and seam the centre of the bracketed diamond on the chasm's near lip. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place approach and landing.",
+  "notes": "Placement for the Shallow Rift's artwork (shallow_rift.svg), an asteroid cluster in plan view. Coordinates are SVG user units in the artwork's own 1200x720 viewBox, and each must match the drawing: approach is on the corridor's centreline at the top edge; landing is the centre of the dashed ring where the craft holds station (the name is the scene contract's, and here it means a station, not a pad); dock is beside the craft's starboard hatch, where the miner leaves and unloads; rock_k is the centre of the k-th asteroid, numbered in the order the sorties visit them; stand_k is the miner's stand-off before rock_k, 50 units off its outline on the side facing the dock. Every flight from the dock to a stand-off is clear of the other rocks, so a straight leg never crosses one. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place approach and landing.",
   "scene": "shallow_rift",
   "artwork": "shallow_rift.svg",
-  "canvas": { "width": 1200, "height": 720 },
+  "canvas": {
+    "width": 1200,
+    "height": 720
+  },
   "places": {
-    "approach": { "x": 40, "y": 420 },
-    "landing": { "x": 260, "y": 420 },
-    "seam": { "x": 628, "y": 340 }
+    "approach": {
+      "x": 250,
+      "y": 0
+    },
+    "landing": {
+      "x": 250,
+      "y": 360
+    },
+    "dock": {
+      "x": 314,
+      "y": 343
+    },
+    "rock_1": {
+      "x": 519,
+      "y": 181
+    },
+    "rock_2": {
+      "x": 522,
+      "y": 535
+    },
+    "rock_3": {
+      "x": 1050,
+      "y": 333
+    },
+    "rock_4": {
+      "x": 841,
+      "y": 508
+    },
+    "rock_5": {
+      "x": 816,
+      "y": 168
+    },
+    "rock_6": {
+      "x": 415,
+      "y": 559
+    },
+    "stand_1": {
+      "x": 443,
+      "y": 240
+    },
+    "stand_2": {
+      "x": 441,
+      "y": 474
+    },
+    "stand_3": {
+      "x": 900,
+      "y": 338
+    },
+    "stand_4": {
+      "x": 734,
+      "y": 479
+    },
+    "stand_5": {
+      "x": 703,
+      "y": 209
+    },
+    "stand_6": {
+      "x": 370,
+      "y": 488
+    }
   }
 }

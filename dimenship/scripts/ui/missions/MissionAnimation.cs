@@ -47,11 +47,17 @@ namespace Dimenship.Ui;
 public sealed partial class MissionAnimation : PanelContainer
 {
     /// <summary>
-    /// The glyphs' authored size: each is drawn on a 64-unit square viewBox about its centre, in
-    /// the scene's own units, so it scales with the drawing it walks and a craft never outgrows the
-    /// pad it lands on.
+    /// The bots' and the patrol's authored size: each is drawn on a 64-unit square viewBox about
+    /// its centre, in the scene's own units, so it scales with the drawing it walks.
     /// </summary>
     private const int GlyphCanvas = 64;
+
+    /// <summary>
+    /// The craft's authored size, a 128-unit square, twice a bot's because it carries them: drawn
+    /// at a bot's size it read as smaller than the miner beside it, whose strokes are heavier. It
+    /// still fits inside the archive's pad brackets and the rift's station ring.
+    /// </summary>
+    private const int CraftCanvas = 128;
 
     /// <summary>The alarm ring's diameter as a share of a glyph's size, in permille: clear of the bot's legs.</summary>
     private const int RingPermille = 1500;
@@ -100,7 +106,6 @@ public sealed partial class MissionAnimation : PanelContainer
     private bool _sceneWhole;
 
     private StageFit _fit;
-    private int _glyphSize;
     private StagePose? _pose;
 
     /// <summary>The moment last drawn, so a paused trip is not drawn again sixty times a second.</summary>
@@ -160,9 +165,9 @@ public sealed partial class MissionAnimation : PanelContainer
         _scene.ProblemFound += CheckScene;
         _stage.AddChild(_scene);
 
-        _craft = new Actor("craft", Projected(glow));
-        _bot = new Actor("bot", Projected(glow));
-        _patrol = new Actor("patrol", Projected(glow));
+        _craft = new Actor("craft", Projected(glow), CraftCanvas);
+        _bot = new Actor("bot", Projected(glow), GlyphCanvas);
+        _patrol = new Actor("patrol", Projected(glow), GlyphCanvas);
         _actors = new[] { _patrol, _craft, _bot };
 
         foreach (var actor in _actors)
@@ -409,17 +414,17 @@ public sealed partial class MissionAnimation : PanelContainer
             return;
         }
 
-        _glyphSize = StageGeometry.Scale(GlyphCanvas, _fit.ScalePermille);
-
         foreach (var actor in _actors)
         {
-            actor.Rect.Size = new Vector2(_glyphSize, _glyphSize);
+            var size = StageGeometry.Scale(actor.Canvas, _fit.ScalePermille);
+            actor.Rect.Size = new Vector2(size, size);
             actor.Rect.Texture = MissionArtLibrary.Glyph(actor.Name) is { } svg
                 ? SvgRaster.Rasterise($"glyph:{actor.Name}", svg, _fit.ScalePermille)
                 : null;
         }
 
-        var ring = StageGeometry.Scale(_glyphSize, RingPermille);
+        // The ring circles the bot, so it is a bot's size and not the craft's.
+        var ring = StageGeometry.Scale(StageGeometry.Scale(GlyphCanvas, _fit.ScalePermille), RingPermille);
         _ring.Size = new Vector2(ring, ring);
 
         Place();
@@ -470,7 +475,7 @@ public sealed partial class MissionAnimation : PanelContainer
         // Bind has checked that the sidecar places every place the timeline names.
         var point = ScenePoint.Lerp(_art.Places[leg.From], _art.Places[leg.To], leg.Permille);
         var (x, y) = StageGeometry.ToStage(_fit, point);
-        actor.Rect.Position = new Vector2(x - (_glyphSize / 2), y - (_glyphSize / 2));
+        actor.Rect.Position = new Vector2(x, y) - (actor.Rect.Size / 2);
     }
 
     /// <summary>
@@ -523,8 +528,12 @@ public sealed partial class MissionAnimation : PanelContainer
         return rect;
     }
 
-    /// <summary>A glyph's name, which is both its file and its cache key, and the rect it is drawn in.</summary>
-    private sealed record Actor(string Name, TextureRect Rect);
+    /// <summary>
+    /// A glyph's name, which is both its file and its cache key, the rect it is drawn in, and its
+    /// authored square in scene units, which must equal the size of its SVG's viewBox: the SVG is
+    /// rasterised at its own size, so a rect larger than the drawing would stretch it soft.
+    /// </summary>
+    private sealed record Actor(string Name, TextureRect Rect, int Canvas);
 
     /// <summary>
     /// The ring around a bot that set the alarm off, in the fault colour. Drawn rather than

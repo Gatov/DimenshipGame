@@ -1,40 +1,165 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The Shallow Rift, in plan view. Line art only: colour and glow are the shader's. The craft
-       flies in along the corridor from the left edge (approach) and sets down on the pad (landing);
-       the bot walks to the bracketed seam on the chasm's near lip (seam) and back. Place centres
-       must match shallow_rift.json. -->
-  <!-- The chasm: its two lips, hachures falling into it, and the floor line far below. -->
-  <path d="M600 0 L632 80 L612 160 L652 240 L642 320 L682 400 L668 480 L712 560 L700 640 L732 720"/>
-  <path d="M772 0 L806 90 L786 170 L834 250 L816 330 L856 410 L842 490 L884 570 L866 650 L904 720"/>
-  <path d="M605 12 L620 6 M614 36 L629 30 M624 60 L639 54 M629 93 L644 96 M623 118 L638 122 M616 143 L632 147 M618 172 L632 164 M629 195 L644 188 M641 218 L655 211 M650 253 L666 255 M647 279 L663 281 M644 304 L660 306 M648 332 L662 324 M659 355 L674 348 M671 378 L685 371 M680 413 L696 416 M675 438 L691 441 M671 464 L687 467 M674 491 L688 484 M687 514 L701 506 M699 537 L713 529 M712 560 L726 552 M710 573 L726 575 M706 599 L722 601 M702 624 L718 627 M705 652 L720 646 M714 676 L729 670 M724 700 L739 694" stroke-width="1"/>
-  <path d="M777 12 L762 18 M786 36 L771 42 M795 61 L780 66 M804 85 L789 91 M803 103 L787 99 M797 128 L781 124 M790 153 L775 149 M793 181 L779 189 M806 203 L792 212 M819 226 L806 234 M833 248 L819 256 M831 263 L816 259 M825 288 L810 285 M820 313 L804 310 M822 342 L808 349 M833 365 L819 372 M845 388 L831 395 M854 423 L838 420 M849 448 L834 446 M845 474 L829 471 M848 502 L834 509 M860 525 L846 532 M872 548 L858 555 M881 583 L866 579 M875 608 L860 605 M870 633 L854 630 M872 661 L858 669 M885 684 L871 692 M897 707 L883 715" stroke-width="1"/>
-  <path d="M686 0 L719 80 L699 160 L743 240 L729 320 L769 400 L755 480 L798 560 L783 640 L818 720" stroke-width="1" stroke-dasharray="6 10"/>
-  <!-- Strata contours, stepping down to each lip. -->
-  <path d="M582 0 C586 13 604 53 606 80 C608 107 588 133 591 160 C594 187 617 213 621 240 C625 267 609 293 613 320 C617 347 640 373 643 400 C646 427 629 453 633 480 C637 507 662 533 666 560 C670 587 654 613 657 640 C660 667 677 707 681 720" stroke-width="1"/>
-  <path d="M554 0 C557 13 571 53 572 80 C573 107 559 133 561 160 C563 187 580 213 583 240 C586 267 575 293 578 320 C581 347 598 373 600 400 C602 427 589 453 592 480 C595 507 613 533 616 560 C619 587 607 613 609 640 C611 667 624 707 627 720" stroke-width="1"/>
-  <path d="M515 0 C517 13 526 53 527 80 C528 107 519 133 520 160 C521 187 533 213 535 240 C537 267 529 293 531 320 C533 347 544 373 546 400 C548 427 539 453 541 480 C543 507 556 533 558 560 C560 587 552 613 553 640 C554 667 563 707 565 720" stroke-width="1"/>
-  <path d="M458 0 C459 13 466 53 466 80 C466 107 460 133 461 160 C462 187 470 213 471 240 C472 267 467 293 468 320 C469 347 477 373 478 400 C479 427 473 453 474 480 C475 507 484 533 485 560 C486 587 481 613 482 640 C483 667 489 707 490 720" stroke-width="1"/>
-  <path d="M384 0 C385 13 389 53 389 80 C389 107 386 133 386 160 C386 187 391 213 392 240 C393 267 389 293 390 320 C391 347 395 373 396 400 C397 427 393 453 394 480 C395 507 399 533 400 560 C401 587 398 613 398 640 C398 667 402 707 403 720" stroke-width="1"/>
-  <path d="M822 0 C826 15 846 62 848 90 C850 118 830 143 833 170 C836 197 865 223 869 250 C873 277 852 303 855 330 C858 357 882 383 885 410 C888 437 872 463 875 490 C878 517 903 543 906 570 C909 597 890 625 893 650 C896 675 916 708 921 720" stroke-width="1"/>
-  <path d="M875 0 C878 15 893 62 894 90 C895 118 880 143 883 170 C886 197 906 223 909 250 C912 277 897 303 899 330 C901 357 918 383 921 410 C924 437 911 463 914 490 C917 517 935 543 937 570 C939 597 925 625 927 650 C929 675 944 708 948 720" stroke-width="1"/>
-  <path d="M936 0 C938 15 948 62 949 90 C950 118 939 143 941 170 C943 197 958 223 960 250 C962 277 952 303 953 330 C954 357 966 383 968 410 C970 437 961 463 963 490 C965 517 978 543 979 570 C980 597 971 625 972 650 C973 675 984 708 986 720" stroke-width="1"/>
-  <path d="M1011 0 C1012 15 1018 62 1019 90 C1020 118 1013 143 1014 170 C1015 197 1025 223 1026 250 C1027 277 1021 303 1022 330 C1023 357 1030 383 1031 410 C1032 437 1027 463 1028 490 C1029 517 1037 543 1038 570 C1039 597 1033 625 1034 650 C1035 675 1042 708 1043 720" stroke-width="1"/>
-  <path d="M1098 0 C1099 15 1102 62 1102 90 C1102 118 1099 143 1100 170 C1101 197 1105 223 1106 250 C1107 277 1104 303 1104 330 C1104 357 1108 383 1109 410 C1110 437 1106 463 1107 490 C1108 517 1112 543 1113 570 C1114 597 1110 625 1111 650 C1112 675 1115 708 1116 720" stroke-width="1"/>
-  <!-- The seam: an exposed band between the lip and the first contour, hatched, and bracketed
-       at its centre (seam). -->
-  <path d="M618 276 L642 260 M617 288 L641 272 M616 300 L640 284 M614 312 L638 296 M612 324 L636 308 M616 336 L640 320 M622 348 L646 332 M628 360 L652 344 M634 372 L658 356 M640 384 L664 368 M646 396 L670 380 M652 408 L676 392 M650 420 L674 404" stroke-width="1"/>
-  <path d="M602 326 V314 H614 M642 314 H654 V326 M654 354 V366 H642 M614 366 H602 V354"/>
-  <path d="M628 330 L638 340 L628 350 L618 340 Z"/>
-  <!-- The approach corridor from the left edge, its chevrons pointing in towards the pad. -->
-  <path d="M0 380 H168 M0 460 H168"/>
-  <path d="M24 404 L38 420 L24 436 M64 404 L78 420 L64 436 M104 404 L118 420 L104 436 M144 404 L158 420 L144 436" stroke-width="1"/>
-  <!-- The landing pad (landing): two rings, a cross, and corner ticks. -->
-  <circle cx="260" cy="420" r="64"/>
-  <circle cx="260" cy="420" r="50" stroke-width="1"/>
-  <path d="M238 420 H282 M260 398 V442" stroke-width="1"/>
-  <path d="M176 350 V336 H190 M330 336 H344 V350 M344 490 V504 H330 M190 504 H176 V490" stroke-width="1"/>
-  <!-- A survey line staked out from the pad towards the seam. -->
-  <path d="M330 406 L592 346" stroke-width="1" stroke-dasharray="2 12"/>
-  <!-- Loose rock on the flats. -->
-  <path d="M138 164 L146 151 L160 154 L163 166 L152 170 Z M288 224 L296 211 L310 214 L313 226 L302 230 Z M318 624 L326 611 L340 614 L343 626 L332 630 Z M98 614 L106 601 L120 604 L123 616 L112 620 Z M1148 124 L1156 111 L1170 114 L1173 126 L1162 130 Z M1154 444 L1162 431 L1176 434 L1179 446 L1168 450 Z M1142 664 L1150 651 L1164 654 L1167 666 L1156 670 Z M248 54 L256 41 L270 44 L273 56 L262 60 Z" stroke-width="1"/>
+  <!-- The Shallow Rift: a cluster of small asteroids, in plan view. Line art only: colour and
+       glow are the shader's. The craft comes down the corridor from the top edge (approach),
+       engines first as it brakes, and holds station inside the dashed ring (landing, which here
+       means a station and not a pad). The miner leaves and returns at the craft's starboard
+       hatch (dock), flies to a stand-off before
+       one rock (stand_1 to stand_6), cuts it and gathers the spall, and flies back. rock_k is the
+       centre of the k-th asteroid, numbered in the order the sorties visit them. Place centres
+       must match shallow_rift.json; every flight from the dock to a stand-off is clear of the
+       other rocks. -->
+  <!-- The dust field: specks and short streaks, clear of the rocks and the corridor. -->
+  <circle cx="565" cy="323" r="1" stroke-width="1"/>
+  <circle cx="39" cy="97" r="1.5" stroke-width="1"/>
+  <circle cx="615" cy="609" r="1" stroke-width="1"/>
+  <circle cx="558" cy="352" r="1.5" stroke-width="1"/>
+  <circle cx="1157" cy="680" r="1" stroke-width="1"/>
+  <circle cx="714" cy="397" r="1.5" stroke-width="1"/>
+  <circle cx="501" cy="18" r="1" stroke-width="1"/>
+  <circle cx="342" cy="428" r="1" stroke-width="1"/>
+  <circle cx="521" cy="287" r="1.5" stroke-width="1"/>
+  <circle cx="1056" cy="543" r="1.5" stroke-width="1"/>
+  <circle cx="668" cy="509" r="1.5" stroke-width="1"/>
+  <circle cx="650" cy="228" r="1.5" stroke-width="1"/>
+  <circle cx="496" cy="707" r="1" stroke-width="1"/>
+  <circle cx="633" cy="335" r="1" stroke-width="1"/>
+  <circle cx="862" cy="378" r="1" stroke-width="1"/>
+  <circle cx="90" cy="604" r="1.5" stroke-width="1"/>
+  <circle cx="394" cy="36" r="1" stroke-width="1"/>
+  <circle cx="761" cy="330" r="1.5" stroke-width="1"/>
+  <circle cx="459" cy="344" r="1" stroke-width="1"/>
+  <circle cx="193" cy="565" r="1.5" stroke-width="1"/>
+  <circle cx="333" cy="228" r="1.5" stroke-width="1"/>
+  <circle cx="1001" cy="629" r="1" stroke-width="1"/>
+  <circle cx="621" cy="47" r="1.5" stroke-width="1"/>
+  <circle cx="52" cy="634" r="1" stroke-width="1"/>
+  <circle cx="1012" cy="599" r="1" stroke-width="1"/>
+  <circle cx="474" cy="612" r="1.5" stroke-width="1"/>
+  <circle cx="326" cy="266" r="1" stroke-width="1"/>
+  <circle cx="75" cy="396" r="1.5" stroke-width="1"/>
+  <circle cx="753" cy="69" r="1" stroke-width="1"/>
+  <circle cx="496" cy="297" r="1" stroke-width="1"/>
+  <circle cx="295" cy="491" r="1" stroke-width="1"/>
+  <circle cx="311" cy="581" r="1" stroke-width="1"/>
+  <circle cx="396" cy="152" r="1" stroke-width="1"/>
+  <circle cx="606" cy="494" r="1.5" stroke-width="1"/>
+  <circle cx="661" cy="86" r="1" stroke-width="1"/>
+  <circle cx="130" cy="497" r="1.5" stroke-width="1"/>
+  <circle cx="1097" cy="471" r="1" stroke-width="1"/>
+  <circle cx="179" cy="654" r="1" stroke-width="1"/>
+  <circle cx="641" cy="541" r="1.5" stroke-width="1"/>
+  <circle cx="789" cy="617" r="1" stroke-width="1"/>
+  <circle cx="60" cy="297" r="1" stroke-width="1"/>
+  <circle cx="1112" cy="569" r="1" stroke-width="1"/>
+  <circle cx="1162" cy="209" r="1" stroke-width="1"/>
+  <circle cx="86" cy="637" r="1.5" stroke-width="1"/>
+  <circle cx="138" cy="403" r="1.5" stroke-width="1"/>
+  <circle cx="320" cy="454" r="1" stroke-width="1"/>
+  <circle cx="695" cy="14" r="1" stroke-width="1"/>
+  <circle cx="361" cy="298" r="1" stroke-width="1"/>
+  <circle cx="488" cy="660" r="1.5" stroke-width="1"/>
+  <circle cx="1064" cy="26" r="1" stroke-width="1"/>
+  <circle cx="105" cy="291" r="1" stroke-width="1"/>
+  <circle cx="667" cy="193" r="1" stroke-width="1"/>
+  <circle cx="117" cy="249" r="1" stroke-width="1"/>
+  <circle cx="93" cy="54" r="1.5" stroke-width="1"/>
+  <circle cx="841" cy="405" r="1.5" stroke-width="1"/>
+  <circle cx="579" cy="35" r="1.5" stroke-width="1"/>
+  <circle cx="365" cy="645" r="1" stroke-width="1"/>
+  <circle cx="482" cy="271" r="1" stroke-width="1"/>
+  <circle cx="22" cy="575" r="1" stroke-width="1"/>
+  <circle cx="647" cy="685" r="1" stroke-width="1"/>
+  <circle cx="425" cy="49" r="1" stroke-width="1"/>
+  <circle cx="1086" cy="173" r="1.5" stroke-width="1"/>
+  <circle cx="732" cy="42" r="1.5" stroke-width="1"/>
+  <circle cx="681" cy="374" r="1" stroke-width="1"/>
+  <circle cx="1156" cy="53" r="1" stroke-width="1"/>
+  <circle cx="594" cy="265" r="1" stroke-width="1"/>
+  <circle cx="1013" cy="35" r="1.5" stroke-width="1"/>
+  <circle cx="732" cy="455" r="1" stroke-width="1"/>
+  <circle cx="1163" cy="544" r="1" stroke-width="1"/>
+  <circle cx="967" cy="491" r="1.5" stroke-width="1"/>
+  <circle cx="12" cy="253" r="1" stroke-width="1"/>
+  <circle cx="402" cy="81" r="1.5" stroke-width="1"/>
+  <circle cx="49" cy="264" r="1" stroke-width="1"/>
+  <circle cx="1034" cy="629" r="1" stroke-width="1"/>
+  <circle cx="492" cy="396" r="1" stroke-width="1"/>
+  <circle cx="174" cy="541" r="1" stroke-width="1"/>
+  <circle cx="719" cy="113" r="1.5" stroke-width="1"/>
+  <circle cx="547" cy="403" r="1" stroke-width="1"/>
+  <circle cx="576" cy="297" r="1" stroke-width="1"/>
+  <circle cx="92" cy="15" r="1.5" stroke-width="1"/>
+  <circle cx="688" cy="67" r="1" stroke-width="1"/>
+  <circle cx="34" cy="124" r="1" stroke-width="1"/>
+  <circle cx="181" cy="147" r="1" stroke-width="1"/>
+  <circle cx="66" cy="175" r="1" stroke-width="1"/>
+  <circle cx="212" cy="493" r="1" stroke-width="1"/>
+  <circle cx="44" cy="668" r="1.5" stroke-width="1"/>
+  <path d="M334 674 L331 681 M1080 682 L1079 688 M925 688 L928 690 M935 193 L934 197 M804 406 L801 414 M18 308 L22 312 M607 226 L607 233 M1022 547 L1016 551 M956 166 L954 171 M514 424 L510 426 M354 68 L347 72 M995 662 L1003 664 M641 389 L649 390 M360 199 L365 205 M125 345 L131 346 M1096 117 L1089 118 M561 16 L566 20 M397 460 L399 468 M466 37 L463 40 M1119 609 L1120 614 M1188 75 L1181 78 M596 152 L601 153 M111 656 L107 663 M1178 161 L1184 163 M912 404 L917 408 M157 122 L154 124 M955 575 L962 580 M254 661 L248 662 M443 413 L449 414 M769 32 L763 35 M62 518 L55 521 M781 301 L775 302 M962 22 L968 26 M613 444 L607 444" stroke-width="1"/>
+  <!-- rock_1, the first: outline, ridge and facets, shadow hatching, craters. -->
+  <path d="M488 147 L505 144 L525 134 L547 149 L562 166 L564 182 L562 212 L546 223 L519 223 L502 215 L482 212 L472 187 L479 164 Z"/>
+  <path d="M518 210 L517 189 L521 178 L534 164" stroke-width="1.5"/>
+  <path d="M517 189 L502 215 M521 178 L505 144" stroke-width="1"/>
+  <path d="M562 180 L557 175 M561 195 L554 188 M559 210 L551 202 M552 216 L542 206 M544 221 L536 213 M530 221 L524 214 M516 220 L512 216" stroke-width="1"/>
+  <ellipse cx="503" cy="178" rx="9" ry="6" stroke-width="1"/>
+  <path d="M497 177 Q502 184 509 182" stroke-width="1"/>
+  <ellipse cx="534" cy="189" rx="3" ry="2" stroke-width="1"/>
+  <path d="M531 189 Q533 191 535 191" stroke-width="1"/>
+  <path d="M582 150 L576 153 L576 146 Z M566 131 L562 125 L569 124 Z M561 136 L563 128 L569 135 Z" stroke-width="1"/>
+  <!-- rock_2, the second: outline, ridge and facets, shadow hatching, craters. -->
+  <path d="M470 551 L471 527 L476 510 L495 497 L513 488 L528 483 L554 486 L567 497 L573 525 L567 539 L557 558 L554 572 L539 586 L515 589 L498 573 L477 566 Z"/>
+  <path d="M506 553 L525 549 L539 542 L552 529" stroke-width="1.5"/>
+  <path d="M525 549 L498 573 M539 542 L573 525" stroke-width="1"/>
+  <path d="M568 530 L563 525 M565 537 L559 531 M560 546 L552 539 M555 556 L545 546 M553 563 L543 552 M552 569 L541 559 M545 577 L535 568 M537 584 L530 576 M525 586 L519 580 M513 587 L509 583" stroke-width="1"/>
+  <ellipse cx="528" cy="526" rx="9" ry="7" stroke-width="1"/>
+  <path d="M521 525 Q526 532 533 530" stroke-width="1"/>
+  <ellipse cx="502" cy="543" rx="4" ry="3" stroke-width="1"/>
+  <path d="M498 543 Q501 546 504 545" stroke-width="1"/>
+  <path d="M538 614 L544 610 L545 617 Z M526 610 L528 605 L531 610 Z M572 594 L566 597 L566 591 Z" stroke-width="1"/>
+  <!-- rock_3, the third, the largest: outline, ridge and facets, shadow hatching, craters. -->
+  <path d="M1157 368 L1135 394 L1097 418 L1055 417 L1024 414 L1005 395 L952 383 L940 351 L949 303 L971 275 L1002 243 L1037 234 L1079 244 L1102 261 L1138 290 L1145 320 Z"/>
+  <path d="M1031 388 L1046 354 L1059 321 L1084 304" stroke-width="1.5"/>
+  <path d="M1046 354 L1005 395 M1059 321 L1102 261" stroke-width="1"/>
+  <path d="M1155 366 L1140 352 M1144 379 L1127 362 M1132 392 L1113 373 M1113 404 L1093 384 M1095 416 L1077 399 M1074 415 L1060 401 M1053 415 L1042 404 M1038 414 L1029 405 M1139 303 L1134 297 M1143 318 L1135 310" stroke-width="1"/>
+  <ellipse cx="1030" cy="318" rx="18" ry="13" stroke-width="1"/>
+  <path d="M1017 316 Q1026 330 1040 326" stroke-width="1"/>
+  <ellipse cx="1080" cy="355" rx="8" ry="6" stroke-width="1"/>
+  <path d="M1074 354 Q1078 361 1084 359" stroke-width="1"/>
+  <ellipse cx="1014" cy="336" rx="6" ry="5" stroke-width="1"/>
+  <path d="M1009 335 Q1013 340 1018 339" stroke-width="1"/>
+  <path d="M1177 371 L1172 366 L1179 364 Z M1155 420 L1158 414 L1162 420 Z M1155 422 L1159 418 L1161 423 Z" stroke-width="1"/>
+  <!-- rock_4, the fourth: outline, ridge and facets, shadow hatching, craters. -->
+  <path d="M896 534 L878 556 L862 565 L834 571 L812 569 L783 547 L777 522 L791 498 L794 479 L800 457 L822 442 L849 438 L873 448 L886 469 L892 494 L902 513 Z"/>
+  <path d="M831 542 L838 519 L847 505 L863 486" stroke-width="1.5"/>
+  <path d="M838 519 L791 498 M847 505 L794 479" stroke-width="1"/>
+  <path d="M894 532 L884 522 M885 543 L872 531 M876 554 L864 542 M868 558 L857 547 M860 563 L850 553 M846 566 L838 558 M832 569 L827 563 M895 501 L889 496 M900 511 L893 504" stroke-width="1"/>
+  <ellipse cx="817" cy="503" rx="10" ry="8" stroke-width="1"/>
+  <path d="M809 502 Q815 510 823 507" stroke-width="1"/>
+  <ellipse cx="851" cy="521" rx="5" ry="4" stroke-width="1"/>
+  <path d="M847 520 Q850 524 854 523" stroke-width="1"/>
+  <path d="M924 529 L926 524 L929 529 Z M923 468 L923 462 L928 465 Z M930 482 L923 477 L931 474 Z" stroke-width="1"/>
+  <!-- rock_5, the fifth: outline, ridge and facets, shadow hatching, craters. -->
+  <path d="M879 151 L875 175 L872 202 L862 225 L844 245 L809 248 L782 229 L766 202 L755 181 L752 158 L754 131 L773 120 L793 100 L825 94 L844 110 L870 125 Z"/>
+  <path d="M798 201 L809 181 L824 166 L855 152" stroke-width="1.5"/>
+  <path d="M809 181 L766 202 M824 166 L844 110" stroke-width="1"/>
+  <path d="M877 149 L873 145 M875 161 L869 155 M873 172 L865 164 M871 186 L861 176 M870 200 L857 187 M865 211 L850 197 M859 223 L846 209 M851 233 L838 221 M842 243 L831 233 M824 245 L816 236 M807 246 L801 240" stroke-width="1"/>
+  <ellipse cx="796" cy="152" rx="13" ry="10" stroke-width="1"/>
+  <path d="M786 151 Q793 161 804 158" stroke-width="1"/>
+  <ellipse cx="814" cy="194" rx="5" ry="3" stroke-width="1"/>
+  <path d="M810 194 Q813 197 816 196" stroke-width="1"/>
+  <path d="M891 101 L884 102 L887 96 Z M824 74 L826 68 L830 73 Z M855 78 L848 78 L852 72 Z" stroke-width="1"/>
+  <!-- rock_6, the sixth, the smallest: outline, ridge and facets, shadow hatching, craters. -->
+  <path d="M441 542 L447 554 L447 571 L435 585 L425 595 L404 597 L393 587 L388 570 L387 557 L386 537 L396 523 L417 523 L428 537 Z"/>
+  <path d="M404 573 L411 564 L417 558 L431 555" stroke-width="1.5"/>
+  <path d="M411 564 L388 570 M417 558 L387 557" stroke-width="1"/>
+  <path d="M445 569 L440 564 M439 576 L432 570 M433 583 L427 576 M428 588 L422 582 M423 592 L418 588" stroke-width="1"/>
+  <ellipse cx="422" cy="569" rx="6" ry="4" stroke-width="1"/>
+  <path d="M418 568 Q421 573 425 572" stroke-width="1"/>
+  <path d="M455 590 L455 585 L460 587 Z M407 623 L406 618 L411 620 Z" stroke-width="1"/>
+  <!-- The approach corridor from the top edge, its chevrons pointing down towards the station. -->
+  <path d="M210 0 V234 M290 0 V234"/>
+  <path d="M234 24 L250 38 L266 24 M234 84 L250 98 L266 84 M234 144 L250 158 L266 144 M234 204 L250 218 L266 204" stroke-width="1"/>
+  <!-- The station (landing): a dashed ring the craft holds inside, with four ticks. -->
+  <circle cx="250" cy="360" r="76" stroke-width="1" stroke-dasharray="6 8"/>
+  <path d="M250 274 V280 M250 440 V446 M164 360 H170 M330 360 H336" stroke-width="1"/>
 </svg>

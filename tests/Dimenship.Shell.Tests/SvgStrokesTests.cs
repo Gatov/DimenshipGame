@@ -482,6 +482,23 @@ public class SvgStrokesTests
         Assert.That(result.Drawing!.Strokes, Is.Not.Empty, file);
     }
 
+    private static IEnumerable<string> ShippedGlyphs() =>
+        ShippedLineArt().Where(file => file.Replace('\\', '/').Contains("missions/glyphs/"));
+
+    /// <summary>
+    /// A glyph is rasterised at its own size and stood in a square of its actor's size
+    /// (<c>MissionAnimation</c>'s <c>CraftCanvas</c> and <c>GlyphCanvas</c>), so a drawing on any other
+    /// square would be stretched soft or drawn off its place. The craft is drawn twice a bot's size
+    /// because it carries them.
+    /// </summary>
+    [TestCaseSource(nameof(ShippedGlyphs))]
+    public void EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn(string file)
+    {
+        var side = Path.GetFileNameWithoutExtension(file) == "craft" ? 128 : 64;
+        var result = SvgStrokes.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)));
+        Assert.That(result.Drawing!.Canvas, Is.EqualTo((side, side)), file);
+    }
+
     [Test]
     public void TheShippedLineArt_IncludesTheFramesTheScenesAndTheGlyphs()
     {

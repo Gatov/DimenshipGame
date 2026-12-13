@@ -1,8 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The craft: a wedge, nose up, over its engine bar. Line art only: colour and glow are the
-       shader's. Drawn about the centre (32, 32), which is where a scene places it. -->
-  <path d="M32 6 L52 46 L32 38 L12 46 Z"/>
-  <path d="M32 16 V32" stroke-width="2"/>
-  <path d="M18 56 H46"/>
-  <path d="M24 42 V56 M40 42 V56" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke="#ffffff" stroke-width="2.67" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The craft: the bot tender seen from above, nose up, which is how it comes down to a pad
+       or a station, engines first as it brakes. It is drawn on a 128-unit square, larger than the
+       bots' 64, because it carries them. Line art only: colour and glow are the shader's. Drawn
+       about the centre (64, 64), which is where a scene places it. Nose to tail: the windscreen,
+       the deck with its bot bay doors, the starboard hatch the bot leaves and docks at, the two
+       engine nacelles with their radiator fins, and three engines. -->
+  <!-- The hull: a long chined wedge whose aft half steps out into two engine nacelles. -->
+  <path d="M64 4 L70 14.67 L74.67 30.67 L77.33 50.67 L78.67 60 L88 68 L92 82.67 L92 100 L86.67 106.67 L77.33 106.67 L76 113.33 L64 113.33 L52 113.33 L50.67 106.67 L41.33 106.67 L36 100 L36 82.67 L40 68 L49.33 60 L50.67 50.67 L53.33 30.67 L58 14.67 Z" stroke-width="3.33"/>
+  <!-- The deck: the chine line inset from the hull, and the keel ridge down its middle. -->
+  <path d="M64 12 L68.67 20 L72 33.33 L74 50.67 L74 102.67 L64 102.67 L54 102.67 L54 50.67 L56 33.33 L59.33 20 Z" stroke-width="1.67"/>
+  <path d="M64 66.67 V102.67" stroke-width="1.33"/>
+  <!-- The windscreen, a slim chevron in three panes behind the nose. -->
+  <path d="M60 26.67 L64 20.67 L68 26.67 L67.33 30.67 H60.67 Z" stroke-width="2"/>
+  <path d="M62.67 24.27 V30.67 M65.33 24.27 V30.67" stroke-width="1.33"/>
+  <!-- The bot bay on the deck: two doors on a centre seam, with their hinge strips. -->
+  <rect x="56" y="37.33" width="16" height="26.67" rx="1.33" stroke-width="2.33"/>
+  <path d="M64 37.33 V64 M56 41.33 H72 M56 60 H72" stroke-width="1.33"/>
+  <!-- Plating seams across the deck and the nacelles. -->
+  <path d="M58.67 72 H69.33 M58.67 82.67 H69.33 M58.67 93.33 H69.33" stroke-width="1.33"/>
+  <!-- The nacelles: each an inset panel with an intake, three cooling slots and a seam. -->
+  <path d="M78.67 65.33 L85.33 70.67 L88 82.67 L88 97.33 L78.67 97.33 Z M49.33 65.33 L42.67 70.67 L40 82.67 L40 97.33 L49.33 97.33 Z" stroke-width="1.67"/>
+  <path d="M80 74.67 H85.33 M80 80 H86.67 M80 85.33 H87.33 M48 74.67 H42.67 M48 80 H41.33 M48 85.33 H40.67" stroke-width="1.33"/>
+  <!-- The starboard dock hatch, where the bot leaves and comes back. -->
+  <rect x="74" y="38.67" width="3.33" height="16" rx="1.33" stroke-width="2"/>
+  <path d="M75.67 42 V51.33" stroke-width="1.33"/>
+  <!-- Two radiator fins swept back off the nacelles, each in cells. -->
+  <path d="M92 84 L109.33 100 L109.33 108 L92 98.67 Z M36 84 L18.67 100 L18.67 108 L36 98.67 Z" stroke-width="2"/>
+  <path d="M97.72 89.28 V101.75 M30.28 89.28 V101.75 M103.44 94.56 V104.83 M24.56 94.56 V104.83" stroke-width="1.33"/>
+  <!-- Reaction thruster quads at the nose shoulders and the nacelle tips. -->
+  <path d="M72.67 22.67 H76.67 M55.33 22.67 H51.33 M88.67 69.33 L92 66 M39.33 69.33 L36 66" stroke-width="2"/>
+  <!-- The engines: a nozzle under each nacelle and the main bell under the keel. -->
+  <path d="M79.33 106.67 C78.67 110.67 78.67 113.33 76.67 116 H88.67 C86.67 113.33 86.67 110.67 86 106.67 M42 106.67 C41.33 110.67 41.33 113.33 39.33 116 H51.33 C49.33 113.33 49.33 110.67 48.67 106.67 M59.33 113.33 C58.67 117.33 57.33 121.33 55.33 124 H72.67 C70.67 121.33 69.33 117.33 68.67 113.33" stroke-width="2.67"/>
+  <path d="M78 112.67 H87.33 M40.67 112.67 H50 M57.33 120.67 H70.67" stroke-width="1.33"/>
 </svg>
