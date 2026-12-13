@@ -55,9 +55,9 @@ public class SceneArtTests
         var archive = new StratumId("native_archive");
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
-            ("shallow_rift", "rift", DemoTimelines.Rift()),
-            ("native_archive", "preset", DemoTimelines.For(archive, ArchiveRetrieval.Preset)!),
-            ("native_archive", "fix", DemoTimelines.For(archive, DemoPlaythrough.AuthoredFix)!),
+            ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
+            ("native_archive", "preset", DemoTimelines.For(archive, ArchiveRetrieval.Preset, WorkAt("native_archive"))!),
+            ("native_archive", "fix", DemoTimelines.For(archive, DemoPlaythrough.AuthoredFix, WorkAt("native_archive"))!),
         };
 
         foreach (var (scene, trip, timeline) in cases)
@@ -71,4 +71,9 @@ public class SceneArtTests
             }
         }
     }
+
+    /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
+    private static SiteWork WorkAt(string site) => SiteWork.Of(
+        Vessel.Catalog.Stratum(new StratumId(site))!,
+        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold);
 }

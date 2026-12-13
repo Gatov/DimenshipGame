@@ -45,6 +45,77 @@ public class ExpeditionTests
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
                 new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work);
 
+    private static readonly StratumId Belt = new("belt");
+
+    /// <summary>Bulky rock: 1000 of it fills a full-hold storage, so a fill is a share anyone can read.</summary>
+    private static readonly ItemId Rock = new("rock");
+
+    /// <summary>
+    /// A vessel with a sortie site: 500 rock in loads of 200, seven ticks a sortie, from a pad whose
+    /// craft holds <paramref name="craftHold"/> and whose hold starts with <paramref name="slag"/>.
+    /// </summary>
+    private static WorldBuilder BeltVessel(long? craftHold, long slag = 0) =>
+        new WorldBuilder()
+            .Item(Bot, holdCapacity: 1_000_000)
+            .Item(Rock, holdCapacity: 1_000)
+            .Item(Slag, holdCapacity: 1_000)
+            .Storage(Hold)
+            .Storage(PadHold, StorageArchetype.FullHold,
+                slag > 0 ? new[] { new ItemAmount(Bot, 1_000), new ItemAmount(Slag, slag) } : new[] { new ItemAmount(Bot, 1_000) })
+            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold)
+            .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+                new ItemAmount(Rock, 500), transitTicks: Transit, new SortiePlan(Load: 200, Ticks: 7));
+
+    [Test]
+    public void ASortieSite_WorksForItsSortiesTimesTheirTicks()
+    {
+        var engine = BeltVessel(craftHold: 1_000).Engine();
+        engine.Execute(new LaunchExpedition(Pad, Belt));
+        var mission = engine.State.Missions.Missions.Single();
+
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + Transit);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Working));
+
+        engine.Advance(3 * 7 - 1);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Working), "three sorties of seven ticks");
+        engine.Advance(1);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
+    }
+
+    [Test]
+    public void ACraftHoldBelowTheAmount_LandsOnlyTheHold()
+    {
+        var engine = BeltVessel(craftHold: 300).Engine();
+        engine.Execute(new LaunchExpedition(Pad, Belt));
+
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * Transit + 2 * 7);
+
+        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered),
+            "two sorties carry the hold's 300, so the trip is two sorties long");
+        Assert.That(engine.Available(PadHold, Rock), Is.EqualTo(300));
+    }
+
+    [Test]
+    public void ACraftHoldBelowTheAmount_IsWhatTheLaunchChecksRoomFor()
+    {
+        // 600 slag leaves under 40% of the pad's hold: room for the hold's 300 rock (30%), not the
+        // site's 500 (50%).
+        var engine = BeltVessel(craftHold: 300, slag: 600).Engine();
+
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Belt)), Is.InstanceOf<CommandAccepted>());
+    }
+
+    [Test]
+    public void ADockWithNoCraftHold_LandsTheWholeYield()
+    {
+        var engine = BeltVessel(craftHold: null).Engine();
+        engine.Execute(new LaunchExpedition(Pad, Belt));
+
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * Transit + 3 * 7);
+
+        Assert.That(engine.Available(PadHold, Rock), Is.EqualTo(500));
+    }
+
     [Test]
     public void ALaunch_TakesTheSitesRequirementsFromThePadsHold_AndRecordsAMission()
     {

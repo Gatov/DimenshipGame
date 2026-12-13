@@ -220,7 +220,7 @@ internal sealed class SnapshotBuilder
                         or MissionPhase.Inbound
                         ? m.ArrivesAtTick
                         : null,
-                    m.Manifest.ToList(), m.Destination))
+                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m)))
                 .ToList());
     }
 

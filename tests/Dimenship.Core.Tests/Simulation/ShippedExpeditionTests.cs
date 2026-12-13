@@ -49,7 +49,8 @@ public class ShippedExpeditionTests
         Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 1_000) }));
         Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 80_000) }));
         Assert.That(rift.TransitTicks, Is.EqualTo(20));
-        Assert.That(rift.WorkTicks, Is.EqualTo(160));
+        Assert.That(rift.Sortie, Is.EqualTo(new SortiePlan(Load: 20_000, Ticks: 40)), "the work is authored as sorties");
+        Assert.That(rift.WorkTicks, Is.Null);
     }
 
     [Test]
@@ -70,9 +71,25 @@ public class ShippedExpeditionTests
     {
         foreach (var site in Shipped.Catalog.Strata)
         {
-            Assert.That(site.WorkTicks, Is.GreaterThan(site.TransitTicks), $"{site.Id}: the demo reads as a trip to somewhere worth the visit");
+            Assert.That(SiteWork.Of(site, DockCraftHold).WorkTicks, Is.GreaterThan(site.TransitTicks),
+                $"{site.Id}: the demo reads as a trip to somewhere worth the visit");
         }
     }
+
+    [Test]
+    public void TheShippedRift_IsFourSorties_AndStillTwoHundredTenTicks()
+    {
+        var rift = Shipped.Catalog.Stratum(DefaultVessel.ShallowRift)!;
+        var work = SiteWork.Of(rift, DockCraftHold);
+
+        Assert.That(work.Sorties, Is.EqualTo(4));
+        Assert.That(work.WorkTicks, Is.EqualTo(160));
+        Assert.That(work.Amount, Is.EqualTo(80_000));
+        Assert.That(SimulationEngine.LaunchPreparationTicks + 2 * rift.TransitTicks + work.WorkTicks, Is.EqualTo(210),
+            "the trip the demo's checkpoints were recorded against");
+    }
+
+    private static long? DockCraftHold => Shipped.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
 
     [Test]
     public void BothBots_AreOneFactoryRunFromBasicMetals_AndUnlockedOnANewCampaign()

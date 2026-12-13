@@ -159,12 +159,32 @@ end and the site's authored lengths, and never from a clock of its own. `TripOnS
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
-`DemoTimelines.For` is the demo's two: the Rift's authored mining trip, and the archive's bot laid
+`DemoTimelines.For` is the demo's two: the Rift's mining trip, and the archive's bot laid
 out from `ArchiveRetrieval.Walk` beside one authored patrol that is the same for every program
 (D2). The bot's first wait ends as the patrol leaves and its alarm sounds while the patrol is at its
 watch, with the steps around them compressed to fit and never the anchor moved, because the patrol
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
 so a stall holding the sample never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
+The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:
+`DemoTimelines.Rift(work)` lays sortie `k` in the kernel's own slot (`SiteWork.SlotStart`), so the
+pad card, the header and the drone never name two sorties, and in each slot the drone flies
+`dock` → `stand_k` (`Fly`), cuts (`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads
+(`Unload`), the four kinds appended after `Return`. Sortie `k` visits rock `k mod 6 + 1`, and
+`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive. A `Fly` is a flip and
+burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
+toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
+940, eased by `Distance` and never a straight lerp. Each place is looked at from the place
+`Leg.Viewpoint` names (a leg's end from its other end), never from the bot's rounded position,
+which made the flip swing both ways by turns; `MinerFacingTests` samples every permille of the
+shipped trip for a jump. `MissionTimeline.Places` includes the places the bot only faces.
+`StagePose.BotFacing` names the place the drone faces (and the one it is turning from) and never
+an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
+a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
+moment alone. `TripHeader` words the panel's reading, `ON SITE · SORTIE 2/4 · 20/80`.
+The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
+nose or tail, never rotated, on a 128-unit canvas (`MissionAnimation.CraftCanvas`, twice a bot's,
+which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
+open starboard cradle.
 
 ### `dimenship/` — the Godot project
 
@@ -334,9 +354,13 @@ site can forget the archetype fallback.
   is meeting a programmer.
 - A content load failure in the game is **fatal and says so** (`ShellContent`), never limped along.
 - `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
-  Rift (mining) and the Native Strata Archive (investigation). A site's `kind`, `requires`,
-  `transitTicks` and `workTicks` are required (`travelTicks` is gone, and the loader refuses it);
-  `requires` may be an empty array but never omitted.
+  Rift (mining) and the Native Strata Archive (investigation). A site's `kind`, `requires` and
+  `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
+  **exactly one of** `workTicks` (a timed site, the archive) and `sortie` (`{ load, ticks }`, a
+  mining site, the Rift); `requires` may be an empty array but never omitted. A sortie site has
+  exactly one yield and at most `SiteWork.MaxSorties` (8) sorties. A `mission_dock` archetype
+  requires a positive `craftHold` (the most its craft brings back) and no other archetype may carry
+  one.
 - `catalog/programs.json` is required to be **empty** until the program language exists. Do not
   invent a schema for it.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
@@ -530,7 +554,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   **concept mock**, on the same terms: it composes loadout templates, nothing persists, and no
   robot, socket storage or refit task exists anywhere in the kernel. Nothing builds a template
   except for two presets, which are **recipe-bound** (Extraction Bot on the Hauler frame, Evidence
-  Bot on the Surveyor): their `LoadoutDraft.Recipe` names the schematic that makes the bot, they
+  Bot on the Surveyor). The Hauler is a space hull, the **Funnel**: a pressure body with an aft ion
+  engine and two outrigger pods, and forward the Electrostatic Collector's cone with the Mining
+  Laser Mk1 on its axis. The Extraction Bot fits both (the laser has the old mining head's stats
+  and cost; the collector draws 120 for its field), at +170 and COMPLETE. In both, `LoadoutDraft.Recipe` names the schematic that makes the bot, they
   are locked against every edit, and their cost is the recipe's inputs rather than a roll-up of
   frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
   command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) place the
@@ -649,7 +676,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   scene's sidecar `canvas` must equal its SVG's `viewBox` (the stage fits the viewBox, the actors
   fit the sidecar), which `EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` holds. It is enforced in two places and not by
   discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
-  except the icons (31 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
+  except the icons (33 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
   beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
   refuses fails the build and does not draw an empty frame in front of an audience. Art outside the
   subset that reaches `LaserArt` anyway keeps its source and fades in rather than being traced.
@@ -1207,7 +1234,7 @@ central decisions are ones an implementer would otherwise make differently and w
     with `Unloading` and then `Cancelled` appended after `Lost` (enums are appended, never
     inserted). A launch prepares for `SimulationEngine.LaunchPreparationTicks` (10, a constant of
     the pad and not per site); a site then authors `transitTicks` (one leg, and the trip home takes
-    as long) and `workTicks`. `AdvanceExpeditions` (renamed from `ReturnExpeditions`, in the same
+    as long) and its work. `AdvanceExpeditions` (renamed from `ReturnExpeditions`, in the same
     place in the tick, so a landing is still picked up by a line leaving the pad that tick) steps
     each mission one timed phase per tick. A landing moves `Inbound` to `Unloading` and deposits in
     the same tick.
@@ -1230,6 +1257,18 @@ central decisions are ones an implementer would otherwise make differently and w
     than taking the return's room. One that still does not fit reads `Unloading`, deposits nothing,
     keeps its room held and retries each tick. It calls `AllocateFree` per item, because a return
     is an arrival.
+  - **A mining site's work is a whole number of sorties, derived and never saved**
+    (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold)`
+    is the one answer: the amount is the least of the site's one yield and the pad's `craftHold`,
+    the sorties are that amount over the sortie's `load`, rounded up, and the work is sorties times
+    the sortie's `ticks`. A timed site answers its `workTicks` and no sorties. The engine, the return
+    cargo (`StorageMath.ReturnCargo`), the launch's room check, `MissionState.Work` on the snapshot
+    and `TripClock` all read it, and a mission's pad is found for it in one place,
+    `Resolver.WorkOf`, so nothing new is stored and save version 4 stands. The Rift is
+    four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick
+    trip, so the checkpoints did not move. `Presentation/MissionSorties` reads the sortie under way
+    off the working permille, which is the number the animation reads, so the pad card
+    (`WORKING · SORTIE 2/4`) and the mission panel never disagree.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.

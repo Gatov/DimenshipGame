@@ -51,6 +51,13 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// every other archetype field is: a missing sentence must be a collected loader error, not a blank
 /// row the player is left to wonder about.
 /// </para>
+/// <para>
+/// <see cref="CraftHold"/> is a mission dock's, and only a dock's: the most its craft brings back
+/// from a sortie site, in milli-units (the space mining bot spec). It is the pad's rather than the
+/// site's because the craft is the pad's, as its preparation time is. The loader requires it on a
+/// dock and refuses it elsewhere; a test-built dock may leave it null, which
+/// <see cref="SiteWork"/> reads as uncapped.
+/// </para>
 /// </summary>
 public sealed record FacilityArchetype(
     FacilityArchetypeId Id,
@@ -62,7 +69,8 @@ public sealed record FacilityArchetype(
     long BufferPermille,
     bool Commandable,
     ItemId? ConstructionUnit,
-    string Purpose);
+    string Purpose,
+    long? CraftHold = null);
 
 /// <summary>
 /// What a class of transport line is. It has no configuration and so no switch-over: a line is
@@ -143,6 +151,15 @@ public sealed record ReactorArchetype(
 /// in every view that branches on it, and an investigation silently shown as a dig is the kind of
 /// wrong a demo cannot recover from on stage.
 /// </para>
+/// <para>
+/// A site authors its work one of two ways, and exactly one (the space mining bot spec). A
+/// <b>timed</b> site authors <see cref="WorkTicks"/>. A <b>sortie</b> site authors
+/// <see cref="Sortie"/> instead: its bot flies out, mines one load and flies back, again and again
+/// until the amount is mined or the craft's hold is full, and the work is that many sorties long.
+/// <see cref="WorkTicks"/> is null exactly when <see cref="Sortie"/> is set, and it is nullable on
+/// purpose: a reader that took it as the work would be wrong for every sortie site, so every reader
+/// goes through <see cref="SiteWork"/> instead, which the compiler now insists on.
+/// </para>
 /// </summary>
 public sealed record StratumDefinition(
     StratumId Id,
@@ -151,6 +168,14 @@ public sealed record StratumDefinition(
     IReadOnlyList<ItemAmount> Requires,
     IReadOnlyList<ItemAmount> Yields,
     long TransitTicks,
-    long WorkTicks,
+    long? WorkTicks,
     long EnergyCost,
-    long HazardPermille);
+    long HazardPermille,
+    SortiePlan? Sortie = null);
+
+/// <summary>
+/// One sortie of a sortie site: the <see cref="Load"/> a bot carries home from one rock, in
+/// milli-units of the site's one yielded item, and the <see cref="Ticks"/> one round trip from the
+/// craft to a rock and back takes, cutting and collecting included.
+/// </summary>
+public sealed record SortiePlan(long Load, long Ticks);

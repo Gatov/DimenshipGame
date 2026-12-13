@@ -39,7 +39,7 @@ public sealed partial class LaserArt : Control
     public const int CrossfadeMs = 150;
 
     /// <summary>The glow pass is this many times the width of the line it glows under.</summary>
-    private const float HaloWidths = 3f;
+    internal const float HaloWidths = 3f;
 
     /// <summary>The laser's head is a dot this many times the line's width across.</summary>
     private const float HeadWidths = 2f;

@@ -254,6 +254,13 @@ public sealed record WorldSnapshot(
 /// a finished one has nothing left to end; a countdown read off a stale tick would show a craft
 /// waiting for room as overdue, or a delivered one as about to arrive.
 /// </para>
+/// <para>
+/// <paramref name="Work"/> is what the trip does at its site (<see cref="SiteWork"/>): the work's
+/// length, its sorties and what they carry, derived from the site and the craft's hold on the pad
+/// it launched from. It is on the snapshot, and not left for the shell to work out, because the
+/// shell cannot see a pad's archetype and must not work the numbers a second way; it is not saved,
+/// because the catalog answers it.
+/// </para>
 /// </summary>
 public sealed record MissionState(
     MissionId Id,
@@ -264,7 +271,8 @@ public sealed record MissionState(
     long DepartedAtTick,
     long? PhaseEndsAtTick,
     IReadOnlyList<ItemAmount> Manifest,
-    StorageId Destination);
+    StorageId Destination,
+    SiteWork Work);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

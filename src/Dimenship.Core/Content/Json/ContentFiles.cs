@@ -127,6 +127,12 @@ public sealed record FacilityDto
     [JsonRequired]
     public string? Purpose { get; init; }
 
+    /// <summary>
+    /// Required on a <c>mission_dock</c> and refused on any other type: the most a craft launched
+    /// from this pad brings back from a sortie site, in milli-units.
+    /// </summary>
+    public long? CraftHold { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -256,6 +262,9 @@ public sealed record StratumDto
     public long? TransitTicks { get; init; }
 
     public long? WorkTicks { get; init; }
+
+    /// <summary>A sortie site's one sortie, authored instead of <see cref="WorkTicks"/>.</summary>
+    public SortieDto? Sortie { get; init; }
 
     public long? EnergyCost { get; init; }
 
@@ -395,4 +404,13 @@ public sealed record ScenarioFile
     public IReadOnlyList<ScenarioTransferDto>? InitialTransfers { get; init; }
 
     public string? Notes { get; init; }
+}
+
+/// <summary>One sortie of a sortie site: the load a bot carries home and the ticks a round trip takes.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SortieDto
+{
+    public long? Load { get; init; }
+
+    public long? Ticks { get; init; }
 }

@@ -48,7 +48,7 @@ public class TripClockTests
         Assert.That(launched.DepartedAtTick, Is.EqualTo(vessel.Engine.Snapshot.Tick));
         Assert.That(launched.Phase, Is.EqualTo(MissionPhase.Preparing));
 
-        var length = TripClock.TripLength(site);
+        var length = TripClock.TripLength(site, launched.Work);
         for (var i = 0; i < 1_000; i++)
         {
             var snapshot = vessel.Engine.Snapshot;
@@ -129,7 +129,8 @@ public class TripClockTests
     {
         var vessel = new Vessel();
         var template = new MissionState(new MissionId(3), Archive, new ExecutorId("dock_a"), MissionKind.Investigation,
-            MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new StorageId("dock_a_hold"));
+            MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new StorageId("dock_a_hold"),
+            SiteWork.Of(Site("native_archive"), DockCraftHold));
         var rift = new StratumId("shallow_rift");
         var snapshot = vessel.Engine.Snapshot with
         {
@@ -152,8 +153,20 @@ public class TripClockTests
     {
         foreach (var site in Vessel.Catalog.Strata)
         {
-            var seconds = (double)TripClock.TripLength(site) / MissionPace.DemoSpeed;
+            var seconds = (double)TripClock.TripLength(site, SiteWork.Of(site, DockCraftHold)) / MissionPace.DemoSpeed;
             Assert.That(seconds, Is.InRange(35, 55), $"{site.Id}");
         }
     }
+
+    [Test]
+    public void TheTripLength_OfASortieSite_CountsItsSorties()
+    {
+        var rift = Site("shallow_rift");
+
+        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, DockCraftHold)), Is.EqualTo(210));
+        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, craftHold: 40_000)), Is.EqualTo(10 + 40 + 2 * 40),
+            "a smaller hold is fewer sorties and a shorter trip");
+    }
+
+    private static long? DockCraftHold => Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
 }

@@ -52,22 +52,26 @@ public static class TripClock
                 return new TripMoment(mission.Phase, 1000, 1000);
         }
 
-        var length = LengthOf(mission.Phase, site);
+        var length = LengthOf(mission.Phase, site, mission.Work);
         var end = mission.PhaseEndsAtTick ?? tick;
         var phase = Permille(tick - (end - length), subTickPermille, length);
-        var trip = Permille(tick - mission.DepartedAtTick, subTickPermille, TripLength(site));
+        var trip = Permille(tick - mission.DepartedAtTick, subTickPermille, TripLength(site, mission.Work));
         return new TripMoment(mission.Phase, phase, trip);
     }
 
-    /// <summary>Ticks from the launch to the landing: preparation, out, work and home.</summary>
-    public static long TripLength(StratumDefinition site) =>
-        SimulationEngine.LaunchPreparationTicks + 2 * site.TransitTicks + site.WorkTicks;
+    /// <summary>
+    /// Ticks from the launch to the landing: preparation, out, work and home. The work is the
+    /// kernel's (<see cref="SiteWork"/>, as the snapshot carries it on the mission), never the
+    /// site's authored ticks, which a sortie site does not have.
+    /// </summary>
+    public static long TripLength(StratumDefinition site, SiteWork work) =>
+        SimulationEngine.LaunchPreparationTicks + 2 * site.TransitTicks + work.WorkTicks;
 
-    private static long LengthOf(MissionPhase phase, StratumDefinition site) => phase switch
+    private static long LengthOf(MissionPhase phase, StratumDefinition site, SiteWork work) => phase switch
     {
         MissionPhase.Preparing => SimulationEngine.LaunchPreparationTicks,
         MissionPhase.Outbound or MissionPhase.Inbound => site.TransitTicks,
-        MissionPhase.Working => site.WorkTicks,
+        MissionPhase.Working => work.WorkTicks,
         _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, "Not a timed phase."),
     };
 

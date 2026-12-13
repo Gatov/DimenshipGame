@@ -4,10 +4,10 @@
   "artwork": "hauler_frame.svg",
   "canvas": { "width": 1200, "height": 720 },
   "sockets": [
-    { "id": "tool", "anchor": { "x": 320, "y": 175 }, "box": { "x": 170, "y": 120 } },
-    { "id": "cargo", "anchor": { "x": 700, "y": 252 }, "box": { "x": 1030, "y": 160 } },
-    { "id": "power", "anchor": { "x": 555, "y": 393 }, "box": { "x": 170, "y": 600 } },
-    { "id": "defense", "anchor": { "x": 862, "y": 400 }, "box": { "x": 1030, "y": 480 } },
-    { "id": "sensor", "anchor": { "x": 487, "y": 222 }, "box": { "x": 170, "y": 360 } }
+    { "id": "tool", "anchor": { "x": 884, "y": 370 }, "box": { "x": 1060, "y": 470 } },
+    { "id": "cargo", "anchor": { "x": 830, "y": 252 }, "box": { "x": 1030, "y": 140 } },
+    { "id": "power", "anchor": { "x": 553, "y": 377 }, "box": { "x": 170, "y": 600 } },
+    { "id": "defense", "anchor": { "x": 585, "y": 470 }, "box": { "x": 760, "y": 620 } },
+    { "id": "sensor", "anchor": { "x": 684, "y": 208 }, "box": { "x": 170, "y": 140 } }
   ]
 }

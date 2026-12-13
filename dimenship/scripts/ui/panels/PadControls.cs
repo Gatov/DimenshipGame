@@ -200,7 +200,7 @@ public sealed partial class PadControls : VBoxContainer
     /// </summary>
     private static string UnderWay(MissionState mission, long tick)
     {
-        var text = $"{Labels.Site(mission.Site)} · {Labels.Phase(mission.Phase)}";
+        var text = $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, tick)}";
         if (mission.PhaseEndsAtTick is not { } ends)
         {
             return text;

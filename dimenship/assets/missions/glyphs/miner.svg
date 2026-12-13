@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The miner: the Hauler Frame's funnel drone seen small, from above, its collector's mouth
+       along +x, which is the way the stage turns it to face. Hull, aft ion engine, two outrigger
+       pods on struts, the collector cone with one electrode band, and the laser on its axis. Line
+       art only: colour and glow are the shader's. Drawn about the centre (32, 32), which is where a
+       scene places it. -->
+  <path d="M15 24 H33 L37 28 V36 L33 40 H15 L12 36 V28 Z"/>
+  <path d="M12 27 H7 V37 H12" stroke-width="3"/>
+  <path d="M37 28 L55 15 M37 36 L55 49" stroke-width="3"/>
+  <ellipse cx="55" cy="32" rx="4" ry="17" stroke-width="3"/>
+  <ellipse cx="46" cy="32" rx="2" ry="10" stroke-width="2"/>
+  <path d="M37 32 H50" stroke-width="2"/>
+  <path d="M19 24 L17 15 M25 24 L23 15 M19 40 L17 49 M25 40 L23 49" stroke-width="2"/>
+  <rect x="9" y="9" width="17" height="6" rx="3" stroke-width="2.5"/>
+  <rect x="9" y="49" width="17" height="6" rx="3" stroke-width="2.5"/>
+</svg>

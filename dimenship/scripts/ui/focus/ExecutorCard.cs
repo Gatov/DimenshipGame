@@ -102,7 +102,7 @@ public sealed partial class ExecutorCard : NodeCard
             : null;
         _detail.Text = progress is null
             ? mission is not null
-                ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission.Phase)}"
+                ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"
                 : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}"
             : progress.Phase == ConstructionPhase.Unplanned && _buildable
                 ? "DOUBLE-CLICK TO BUILD"
