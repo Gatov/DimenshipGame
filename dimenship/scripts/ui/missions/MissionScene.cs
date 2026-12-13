@@ -193,10 +193,11 @@ public sealed partial class MissionScene : Control
     public event Action? ProblemFound;
 
     /// <summary>
-    /// The window of the canvas shown, in canvas units, stretched to fill this control; its aspect
-    /// is the control's, which is what <see cref="PointOfInterest.Frame"/> answers. Null shows the
-    /// whole canvas sized to the scene's aspect, which is the demo panel. A window with no area is
-    /// null as well: a division by it would put every actor at infinity.
+    /// The window of the canvas shown, in canvas units, fitted uniformly to this control (one scale
+    /// for both axes, through <see cref="StageGeometry.Fit"/>), so a window of the control's aspect,
+    /// which is what <see cref="PointOfInterest.Frame"/> answers, fills it exactly. Null fits the
+    /// whole canvas into the control. A window with no area is null as well: a division by it would
+    /// put every actor at infinity.
     /// </summary>
     public (int X, int Y, int Width, int Height)? Crop
     {
@@ -318,22 +319,6 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The height that keeps the bound scene's shape (the crop's, or the canvas's) across a control
-    /// <paramref name="width"/> wide, so a host sizes to its minimum and the scene fills it with no
-    /// letterbox bars. Zero when there is no scene, so a scene that fell back asks for nothing.
-    /// </summary>
-    public float HeightFor(float width)
-    {
-        if (_art is null || width <= 0f)
-        {
-            return 0f;
-        }
-
-        var shape = _crop is { } crop ? (crop.Width, crop.Height) : _art.Canvas;
-        return width * shape.Item2 / shape.Item1;
-    }
-
-    /// <summary>
     /// Traces the scene on by the frame's own time while it is shown, and lets the actors stand on
     /// it once it is whole. Time while hidden is not counted, so a trip bound a moment before its
     /// scene is shown still has its whole trace to watch.
@@ -406,9 +391,8 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// Drops the scene and names <paramref name="problem"/>. Dropping the art is what keeps it
-    /// dropped: <see cref="Layout"/>, <see cref="Place"/> and <see cref="HeightFor"/> all read a null
-    /// scene as nothing to draw, so the next resize neither retries the art nor asks for the scene's
-    /// height again.
+    /// dropped: <see cref="Layout"/> and <see cref="Place"/> both read a null scene as nothing
+    /// to draw, so the next resize does not retry the art.
     /// </summary>
     private void FallBack(string problem)
     {

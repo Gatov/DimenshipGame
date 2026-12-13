@@ -640,16 +640,21 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
   spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
   renderings of one trip would drift and the meeting would show a view the game does not have.
-  What stays the demo's is the staging, through three more ports. On the snapshot delivery that
+  What stays the demo's is the staging, through four more ports. On the snapshot delivery that
   first picks a new mission id (`TripOnScreen.Pick` over `DemoTimelines.Sites`, while tracking) the
-  overlay calls **`RaiseConsole(true)`**, which sets the console split so the console is
-  `ShellRoot.RaisedConsolePermille` (40%) of the window, and **`RunTrip`**, which sets ×5 and
-  unpauses; both once per trip, so a presenter's pause, speed or drag is kept. It calls
-  `RaiseConsole(false)`, which puts back the offset the raise replaced, when that mission is no
-  longer under way (landed, or cancelled while preparing), when the overlay goes after the last
-  beat, and on a jump (the old overlay's `_ExitTree`). The offset is found by measuring (the
-  console's height moves one pixel against each pixel of offset) and measured again after a window
-  resize while raised; it is never written to the layout, and a collapsed console is not raised.
+  overlay calls **`FeatureTrip`** with the trip's pad, which features that pad's feed on the mounted
+  Missions panel as selecting the pad does (`MissionMonitorPanel.Feature`), so the demo never relies
+  on the monitor's own rule for a launch; **`RaiseConsole(true)`**, which sets the console split so
+  the console is `ShellRoot.RaisedConsolePermille` (40%) of the window; and **`RunTrip`**, which sets
+  ×5 and unpauses. All three once per trip, so a pause, speed or card the presenter picks during the
+  trip is kept. It calls `RaiseConsole(false)` when that mission is no longer under way (landed, or
+  cancelled while preparing), when the overlay goes after the last beat, and on a jump (the old
+  overlay's `_ExitTree`); it puts back the offset the raise replaced, unless the presenter dragged
+  the split while raised, and then the drag stays. The offset is found by measuring (the console's
+  height moves one pixel against each pixel of offset) and measured again when the split's height
+  changes while raised (a window resize, which also overrides a drag made before it), never on a
+  change of width alone such as the inspector opening; it is never written to the layout, and a
+  collapsed console is not raised.
   **`TripFeatured`** is `MissionMonitorPanel.FeaturedTrip` on the mounted console panel (false
   while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
@@ -682,7 +687,12 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   always last. What is featured, whether the player chose it, which landings were seen and how many
   events are unseen are `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
   it). The model features a new launch on its own only over an events feed the player did not
-  choose. **A click on a card features it**, and a pad's card also selects the pad through
+  choose, and a launch it keeps as a card is marked News until featured. Leaving a pad's feed for
+  EVENTS after its trip has landed is not a choice, so the next launch takes the main space again;
+  leaving a trip still under way is. **A demo jump replaces the world without remounting the
+  panel**, so the panel forgets what it drew (the feed's trip and every card) whenever the parked
+  model is a different instance from the one it last read: mission ids come from the saved ledger,
+  and a relaunch after a jump back re-mints the old id. **A click on a card features it**, and a pad's card also selects the pad through
   `ShellActions.SelectionChanged` and asks for the inspector through `InspectRequested`, as the graph
   does, so the inspector shows the pad whose craft is on screen. **Selecting a pad elsewhere features its feed**, because
   `ShellRoot`'s `SelectionChanged` redelivers the snapshot to the console as well as the inspector,

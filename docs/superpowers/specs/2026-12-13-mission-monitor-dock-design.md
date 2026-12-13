@@ -371,3 +371,23 @@ showed the design was wrong.
   after a paused frame (a pause with single steps in it moves the kernel and not the sortie's clock),
   or a different speed from the last frame's. The return pass is tested ahead of the flight out, so a
   drone is never flown out from the dock for a rock the kernel left, and is always home as the slot ends.
+- **Leaving a seen landing for EVENTS gives the main space back.** Decision 6's route back to the
+  unchosen events feed ran only when the featured pad had nothing left to show, and a featured
+  landing is kept for as long as it is featured, so a player who watched a trip land and then
+  pressed EVENTS had chosen the log for good and no launch was ever featured again. Pressing EVENTS
+  over a pad whose trip has landed is therefore the unchosen events feed, and the next launch takes
+  the main space. Pressing it while the featured trip is still under way stays a choice.
+- **A launch kept as a card is marked News.** Decision 6 says a card asks with its attention mark
+  instead of taking the main space, and the plan had left such a launch unmarked. It is News until
+  it is featured, as a landing nobody has looked at is.
+- **The demo features the trip it raises the console for.** The overlay calls a fifth port,
+  `FeatureTrip`, with the trip's pad, which selects that pad's feed on the mounted panel, so the demo
+  never depends on the monitor's own rule for a launch, or on which card the presenter pressed last.
+- **A world replaced under the panel is drawn afresh.** A demo jump does not remount the console
+  panel, and mission ids come from the saved ledger, so a relaunch after a jump back re-mints the id
+  the old world had and the feed went on drawing the old walk. The panel now forgets its feed's trip
+  and rebuilds its cards whenever the parked model is a new instance, which a jump makes.
+- **The campaign archive's outcome line is not built here.** Decision 6 gives a landed archive feed
+  the debrief's headline. The demo's debrief shows that headline, and in a campaign the archive's
+  program is a mock that nothing executes, so a landed archive feed in a campaign shows its last frame
+  and the cargo line only.

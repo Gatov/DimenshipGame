@@ -92,12 +92,12 @@ public sealed partial class EventLogPanel : PanelBase
     {
         _lastSnapshot = snapshot;
 
-        // In the shipped world every tick emits at least one event per facility, so this guard
-        // does not skip normal play — TotalEventsEmitted changes on nearly every delivery. What
-        // keeps this cheap is that Rebuild's own cost is bounded by MaxRenderedEvents rather than
-        // by how many events the kernel is holding. The guard still earns its keep for deliveries
-        // that carry nothing new: a redundant re-delivery of the same totals, or a filter that
-        // was already applied.
+        // The kernel emits an event for a change (a run started or finished, a transfer, a
+        // postponement first seen, a launch), not per tick: the shipped vessel left alone emits
+        // about 240 an hour, and a busy one more. What keeps a rebuild cheap when the total does
+        // move is that its cost is bounded by MaxRenderedEvents rather than by how many events the
+        // kernel is holding. The guard skips deliveries that carry nothing new: a tick with no
+        // event, a redundant re-delivery of the same totals, or a filter already applied.
         if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter)
         {
             return;
