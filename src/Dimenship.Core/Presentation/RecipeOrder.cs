@@ -64,4 +64,4 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
 }
 
 /// <summary>An order's finished steps out of its plan's whole, for <see cref="RecipeOrder.Progress"/>.</summary>
-public sealed record AssemblyProgress(int Done, int Total);
+public readonly record struct AssemblyProgress(int Done, int Total);

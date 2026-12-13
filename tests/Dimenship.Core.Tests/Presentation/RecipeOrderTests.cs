@@ -100,10 +100,11 @@ public class RecipeOrderTests
         Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "before any order");
 
         engine.Execute(RecipeOrder.For(Shipped.Catalog, bot)!.Order);
-        var first = RecipeOrder.Progress(engine.Snapshot, bot);
+        var progress = RecipeOrder.Progress(engine.Snapshot, bot);
 
-        Assert.That(first, Is.Not.Null);
-        Assert.That(first!.Done, Is.EqualTo(0));
+        Assert.That(progress, Is.Not.Null);
+        var first = progress!.Value;
+        Assert.That(first.Done, Is.EqualTo(0));
         Assert.That(first.Total, Is.GreaterThan(1), "an order is several steps: inputs carried, the run, the bot carried home");
 
         var seen = new List<int> { first.Done };

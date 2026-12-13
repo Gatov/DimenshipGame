@@ -49,7 +49,7 @@ public static class Conditions
     public static Color Colour(PostponeReason? reason) =>
         reason is null
             ? ShellPalette.TextPrimary
-            : UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason) switch
+            : Category(reason) switch
             {
                 UtilizationCategory.WaitingOutput => ShellPalette.StateFault,
                 UtilizationCategory.WaitingInput or UtilizationCategory.Throttled => ShellPalette.StateWarn,
@@ -63,13 +63,17 @@ public static class Conditions
     /// The line once said BLOCKED for every postponement, so a Launch Pad whose unit was simply not
     /// made yet read BLOCKED — MISSING INPUT, and a playtester took it for a mistake of theirs.
     /// </summary>
-    public static string Verb(PostponeReason? reason) =>
-        UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason) switch
-        {
-            UtilizationCategory.WaitingOutput => "BLOCKED",
-            UtilizationCategory.Held => "HELD",
-            _ => "WAITING",
-        };
+    public static string Verb(PostponeReason? reason) => Category(reason) switch
+    {
+        UtilizationCategory.WaitingOutput => "BLOCKED",
+        UtilizationCategory.Held => "HELD",
+        _ => "WAITING",
+    };
+
+    /// <summary>The standing a postponement with this reason puts work in, read once for
+    /// <see cref="Colour"/>, <see cref="Verb"/> and <see cref="Explain(ConstructionProgress)"/>.</summary>
+    private static UtilizationCategory Category(PostponeReason? reason) =>
+        UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason);
 
     /// <summary>
     /// A sentence saying what a facility's standing means and whether the player need do anything,
@@ -109,10 +113,11 @@ public static class Conditions
         ConstructionPhase.Queued or ConstructionPhase.ProducingUnit =>
             "Its construction unit is being made in a factory. The slot builds itself once the unit arrives.",
         ConstructionPhase.InTransit => "Its construction unit is on its way here.",
-        ConstructionPhase.Blocked => Verb(progress.BlockedReason) == "WAITING"
-            ? $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "
-              + "the unit is still being made or carried, and the slot builds itself when it arrives."
-            : $"{Verb(progress.BlockedReason)}: {Describe(progress.BlockedReason).ToLowerInvariant()}.",
+        ConstructionPhase.Blocked => Category(progress.BlockedReason)
+            is UtilizationCategory.WaitingOutput or UtilizationCategory.Held
+            ? $"{Verb(progress.BlockedReason)}: {Describe(progress.BlockedReason).ToLowerInvariant()}."
+            : $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "
+              + "the unit is still being made or carried, and the slot builds itself when it arrives.",
         ConstructionPhase.Complete => "The unit has arrived; the slot is being commissioned.",
         _ => string.Empty,
     };

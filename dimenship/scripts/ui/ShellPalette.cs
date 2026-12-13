@@ -264,13 +264,13 @@ public static class ShellPalette
     public const int FontHeading = 14;
 
     /// <summary>
-    /// The height of an inspector's command (BUILD, LOAD, LAUNCH, UNLOAD TO HOLD), the buttons that
-    /// change the world from the side panel. At a row's height BUILD was a small box a playtester
+    /// A command button's least height (<see cref="ShellTheme.ApplyCommand"/>): BUILD, LOAD, LAUNCH,
+    /// UNLOAD TO HOLD and a plate's CONTINUE. At a row's height BUILD was a small box a playtester
     /// had to hunt for under the readings above it.
     /// </summary>
     public const int ActionButtonHeight = 34;
 
-    /// <inheritdoc cref="ActionButtonHeight"/>
+    /// <summary>A command button's least width; see <see cref="ActionButtonHeight"/>.</summary>
     public const int ActionButtonWidth = 150;
 
     /// <summary>

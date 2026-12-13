@@ -65,6 +65,7 @@ public sealed partial class LoadoutStrip : PanelContainer
     private Label _assembleRefusal = null!;
     private AssembleState _assembleState = AssembleState.Hidden;
     private string? _assembleRefusalText;
+    private AssemblyProgress? _assemblingProgress;
 
     public LoadoutStrip(VesselStock stock)
     {
@@ -181,8 +182,9 @@ public sealed partial class LoadoutStrip : PanelContainer
             _assembleButton.Text = state == AssembleState.Armed ? "CONFIRM ASSEMBLE" : "ASSEMBLE";
         }
 
-        if (state == AssembleState.Assembling)
+        if (state == AssembleState.Assembling && progress != _assemblingProgress)
         {
+            _assemblingProgress = progress;
             _assembling.Text = progress is { Total: > 0 } p
                 ? $"ASSEMBLING · STEP {Math.Min(p.Done + 1, p.Total)} OF {p.Total}"
                 : "ASSEMBLING";

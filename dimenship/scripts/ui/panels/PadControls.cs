@@ -287,14 +287,8 @@ public sealed partial class PadControls : VBoxContainer
 
     private static Button ControlButton(Control parent, string text)
     {
-        var button = new Button
-        {
-            Text = text,
-            FocusMode = FocusModeEnum.None,
-            Visible = false,
-            CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight),
-        };
-        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None, Visible = false };
+        ShellTheme.ApplyCommand(button);
         ShellTheme.ApplyGlass(button);
         parent.AddChild(button);
         return button;

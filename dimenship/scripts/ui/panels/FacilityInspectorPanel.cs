@@ -138,9 +138,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Visible = false,
             FocusMode = FocusModeEnum.None,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight),
         };
-        _actionButton.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+        ShellTheme.ApplyCommand(_actionButton);
         ShellTheme.ApplyGlass(_actionButton);
         _actionButton.Pressed += () => _pendingActionCommand?.Invoke();
         actionArea.AddChild(_actionButton);
