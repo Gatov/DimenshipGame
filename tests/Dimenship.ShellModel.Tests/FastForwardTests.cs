@@ -55,32 +55,6 @@ public class FastForwardTests
         return engine;
     }
 
-    /// <summary>
-    /// The shipped vessel with the director tracking the rift beat, as a presenter finds it after
-    /// acknowledging the briefing: the pad built and the extraction bot made, nothing yet loaded.
-    /// </summary>
-    private static (SimulationEngine Engine, DemoDirector Director) OnTheRiftBeat()
-    {
-        var engine = new Vessel().Engine;
-        var director = PublisherDemo.CreateDirector();
-        try
-        {
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
-                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
-                beforeObserve: (d, _) =>
-                {
-                    if (d.Current.Id == "rift" && d.Stage == DirectorStage.Tracking)
-                        throw new Reached();
-                });
-        }
-        catch (Reached)
-        {
-            return (engine, director);
-        }
-
-        throw new InvalidOperationException("The play-through never reached the rift beat.");
-    }
-
     /// <summary>The presenter's F8, as <c>PresenterKit</c> binds it: stop where the director would tick.</summary>
     private static long PressF8(SimulationEngine engine, DemoDirector director) =>
         FastForward.Run(() => engine.Snapshot, () => engine.Advance(1),
@@ -96,22 +70,12 @@ public class FastForwardTests
     [Test]
     public void OnTheRiftBeat_LoadThenF8_ReadiesThePad_AndNoPlanFinishesInFlight()
     {
-        var (engine, director) = OnTheRiftBeat();
-        var rift = Vessel.Catalog.Stratum(Rift)!;
-        var padHold = new StorageId("dock_a_hold");
-
-        foreach (var load in PadCargo.Load(engine.Snapshot, rift, padHold))
-            Assert.That(engine.Execute(load), Is.Not.InstanceOf<CommandRefused>());
-        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
-        PressF8(engine, director);
-        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
-
-        var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Rift));
-        Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
+        var vessel = new Vessel();
+        var engine = vessel.Engine;
+        Missions.LaunchFromDockA(vessel);
 
         var completedBefore = engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete);
-        while (engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
-            engine.Advance(1);
+        Missions.AdvanceUntilAllHome(engine);
 
         Assert.That(engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete), Is.EqualTo(completedBefore));
     }

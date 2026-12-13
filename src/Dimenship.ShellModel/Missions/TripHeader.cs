@@ -1,22 +1,15 @@
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Simulation;
 
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
-/// The mission panel's phase reading: the phase word, and on a sortie site the sortie under way
-/// and how much is mined of the amount (<c>ON SITE · SORTIE 2/4 · 40/80</c>), from
-/// <see cref="MissionSorties"/> as the pad's card reads it, so the panel and the pad never name two
-/// sorties for one craft. Quantities are <see cref="Units.FormatCompact"/>: a header read in
-/// passing at five times speed has no room for three zeros a number, and nothing that is not zero
-/// is dropped. The alarm is the caller's to put first; this never sees it.
+/// The sortie under way as words, <c>SORTIE 2/4</c>, from <see cref="MissionSorties"/>: one wording
+/// for the pad's card (<c>WORKING · SORTIE 2/4</c>) and the Missions feed's header, so the two never
+/// name a sortie differently for one craft. What is mined is not here: the feed shows it on its
+/// cargo bar. The phase word and the alarm are the caller's.
 /// </summary>
 public static class TripHeader
 {
-    public static string Word(string phase, SortieReading? reading) => reading is null
-        ? phase
-        : $"{phase} · {Sortie(reading)} · {Units.FormatCompact(reading.Mined)}/{Units.FormatCompact(reading.Amount)}";
-
-    /// <summary>The sortie under way, <c>SORTIE 2/4</c>: the words the pad's card and the panel share.</summary>
+    /// <summary>The sortie under way, <c>SORTIE 2/4</c>.</summary>
     public static string Sortie(SortieReading reading) => $"SORTIE {reading.Current}/{reading.Count}";
 }

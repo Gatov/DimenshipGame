@@ -42,6 +42,20 @@ public sealed partial class EventLogPanel : PanelBase
 
     public override string Title => "Event Log";
 
+    public EventLogPanel()
+        : this(embedded: false)
+    {
+    }
+
+    /// <param name="embedded">
+    /// True for the log hosted as the Missions panel's events feed, which has no glass of its own
+    /// (<see cref="PanelBase(Color?, bool)"/>).
+    /// </param>
+    public EventLogPanel(bool embedded)
+        : base(embedded: embedded)
+    {
+    }
+
     public override void _Ready()
     {
         var column = new VBoxContainer();
@@ -92,12 +106,12 @@ public sealed partial class EventLogPanel : PanelBase
     {
         _lastSnapshot = snapshot;
 
-        // In the shipped world every tick emits at least one event per facility, so this guard
-        // does not skip normal play — TotalEventsEmitted changes on nearly every delivery. What
-        // keeps this cheap is that Rebuild's own cost is bounded by MaxRenderedEvents rather than
-        // by how many events the kernel is holding. The guard still earns its keep for deliveries
-        // that carry nothing new: a redundant re-delivery of the same totals, or a filter that
-        // was already applied.
+        // The kernel emits an event for a change (a run started or finished, a transfer, a
+        // postponement first seen, a launch), not per tick: the shipped vessel left alone emits
+        // about 240 an hour, and a busy one more. What keeps a rebuild cheap when the total does
+        // move is that its cost is bounded by MaxRenderedEvents rather than by how many events the
+        // kernel is holding. The guard skips deliveries that carry nothing new: a tick with no
+        // event, a redundant re-delivery of the same totals, or a filter already applied.
         if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter)
         {
             return;
@@ -186,6 +200,49 @@ public sealed partial class EventLogPanel : PanelBase
     {
         var faint = ShellPalette.TextFaint.ToHtml(false);
         var dim = ShellPalette.TextDim.ToHtml(false);
+        var (code, color) = Tag(e);
+
+        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
+               $"[color=#{color.ToHtml(false)}]{code}[/color] " +
+               $"{e.Subject.ToUpperInvariant()}[color=#{dim}]{Data(e)}[/color]";
+    }
+
+    /// <summary>
+    /// Words <paramref name="latest"/> on <paramref name="label"/> as <see cref="Plain"/> does, in
+    /// its <see cref="Tag"/> colour, or empties it in <see cref="ShellPalette.TextPrimary"/> when there
+    /// is none: the Missions panel's ticker and its events card, written once so the two never word or
+    /// colour one event differently. A label already showing the line is left alone.
+    /// </summary>
+    public static void ShowLatest(Label label, SimEvent? latest)
+    {
+        var text = latest is null ? "" : Plain(latest);
+        if (label.Text != text)
+        {
+            label.Text = text;
+            label.AddThemeColorOverride("font_color", latest is null ? ShellPalette.TextPrimary : Tag(latest).Colour);
+        }
+    }
+
+    /// <summary>
+    /// One event as the log words it, without the markup: for a single line drawn in one colour
+    /// (<see cref="Tag"/>'s), the Missions panel's ticker and its events card. Worded here so a
+    /// change to the log's wording reaches both and they never read differently from the log.
+    /// </summary>
+    public static string Plain(SimEvent e) =>
+        $"{Units.FormatSimTime(e.Tick)} {Tag(e).Code.TrimEnd()} {e.Subject.ToUpperInvariant()}{Data(e)}";
+
+    private static string Data(SimEvent e) => e.Data.Count == 0
+        ? string.Empty
+        : " " + string.Join(" ", e.Data.Select(kv => $"{kv.Key}={Units.Format(kv.Value)}"));
+
+    /// <summary>
+    /// An event's five-character code and the colour of its standing: the one table for a log
+    /// line, shared with the Missions panel's events card and ticker so the same event never reads
+    /// in two colours on one screen. A postponement takes <see cref="Conditions.Colour"/> of its
+    /// reason.
+    /// </summary>
+    public static (string Code, Color Colour) Tag(SimEvent e)
+    {
         // Every code has a case. A code that fell through to the default would render as a
         // colourless EVENT, which reads as "nothing happened" for something that did.
         //
@@ -195,7 +252,7 @@ public sealed partial class EventLogPanel : PanelBase
         // postponement used to be red, so a healthy chain briefly short of ore scrolled past as an
         // emergency. A postponement takes the colour Conditions.Colour gives its reason, the one
         // the card and the inspector show for the same condition.
-        var (code, color) = e.Code switch
+        return e.Code switch
         {
             EventCode.RunStarted => ("RUN  ", ShellPalette.StateOk),
             EventCode.RunCompleted => ("DONE ", ShellPalette.StateOk),
@@ -235,14 +292,6 @@ public sealed partial class EventLogPanel : PanelBase
             _ when PostponeReasons.FromEventCode(e.Code) is { } reason => (PostponeTag(reason), Conditions.Colour(reason)),
             _ => ("EVENT", ShellPalette.TextPrimary),
         };
-
-        var data = e.Data.Count == 0
-            ? string.Empty
-            : " " + string.Join(" ", e.Data.Select(kv => $"{kv.Key}={Units.Format(kv.Value)}"));
-
-        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
-               $"[color=#{color.ToHtml(false)}]{code}[/color] " +
-               $"{e.Subject.ToUpperInvariant()}[color=#{dim}]{data}[/color]";
     }
 
     private void UpdateFilterButtons()

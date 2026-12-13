@@ -15,6 +15,12 @@ namespace Dimenship.Ui;
 /// sizes it from the centre view (<see cref="Fit"/>) at 16:9, as large as the view allows at
 /// 1280x720 and no larger than <see cref="MaxWidth"/> above it.
 /// <para>
+/// <b>A drawing wider than <see cref="WideAspect"/> to one lies across the glass instead</b>, the
+/// whole width under the title's rule, with the orders beneath it: the mission scenes are strips
+/// of 16:3, shaped for the console's feed, and in the left half of a 16:9 pane such a strip drew a
+/// sliver with half the glass empty above and below it. The glass keeps its 16:9 size either way.
+/// </para>
+/// <para>
 /// It was a strip at two fifths of the window's width along its bottom edge, with a 180-pixel art
 /// strip and the body at body size: a playtest found it too small and not like glass in either its
 /// shape or its look. The sketch's shape, a drawing beside its orders, gives the drawing room and
@@ -56,6 +62,22 @@ public sealed partial class BriefingPanel : PanelContainer
     /// <summary>The art frame's shortest, in pixels, for a glass whose orders are shorter than the drawing needs.</summary>
     private const float ArtMinHeight = 160f;
 
+    /// <summary>
+    /// The width-to-height ratio past which a drawing lies across the glass under the title rather
+    /// than beside the orders. Two to one: every frame and story drawing is near 16:9 or squarer and
+    /// stays beside its orders, and the 16:3 mission scenes are well past it.
+    /// </summary>
+    private const int WideAspect = 2;
+
+    /// <summary>
+    /// How far the traced drawing sits inside its gridded frame, on every side: the anchors that place
+    /// it and the height a wide frame is given must agree, or a wide drawing is cropped by the inset
+    /// the height did not allow for.
+    /// </summary>
+    private const int ArtInset = ShellPalette.SpaceLg;
+
+    private readonly VBoxContainer _column;
+    private readonly HBoxContainer _columns;
     private readonly Control _artFrame;
     private readonly LaserArt _art;
 
@@ -69,6 +91,12 @@ public sealed partial class BriefingPanel : PanelContainer
 
     /// <summary>Whether the bound beat names any art; whether it can be shown is <see cref="HasArt"/>.</summary>
     private bool _artBound;
+
+    /// <summary>
+    /// The bound drawing's canvas when it is wider than <see cref="WideAspect"/> to one, which lays
+    /// it across the glass; null for a drawing beside the orders, or none.
+    /// </summary>
+    private (int W, int H)? _wide;
 
     /// <summary>The centre view's size at the last <see cref="Fit"/>, null before the first.</summary>
     private Vector2? _fitted;
@@ -89,7 +117,7 @@ public sealed partial class BriefingPanel : PanelContainer
     {
         AddThemeStyleboxOverride("panel", ShellTheme.Projector());
 
-        var column = new VBoxContainer();
+        var column = _column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(column);
 
@@ -123,7 +151,7 @@ public sealed partial class BriefingPanel : PanelContainer
         };
         column.AddChild(rule);
 
-        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        var columns = _columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
         column.AddChild(columns);
 
@@ -133,7 +161,7 @@ public sealed partial class BriefingPanel : PanelContainer
         columns.AddChild(_artFrame);
 
         _art = new LaserArt();
-        _art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, ShellPalette.SpaceLg);
+        _art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, ArtInset);
         _art.ProblemFound += ShowArt;
         _artFrame.AddChild(_art);
 
@@ -209,6 +237,10 @@ public sealed partial class BriefingPanel : PanelContainer
     /// failed) keeps the width and takes only its text's height: a 16:9 pane with four lines of
     /// trace in it read as an empty screen. The overlay reads the size back to place it, and
     /// places it again when a bind or a failed drawing changes the content.
+    /// <para>
+    /// A wide drawing's frame is the glass's inner width and as tall as the drawing at that width
+    /// plus the trace's inset, so the strip fills it edge to edge and the orders take what is left.
+    /// </para>
     /// </summary>
     public void Fit(Vector2 frame)
     {
@@ -217,7 +249,17 @@ public sealed partial class BriefingPanel : PanelContainer
         var width = Mathf.Min(Mathf.Min(frame.X - (2 * ShellPalette.Space2Xl), MaxWidth), room * 16f / 9f);
 
         CustomMinimumSize = new Vector2(width, HasArt ? width * 9f / 16f : 0);
-        _artFrame.CustomMinimumSize = new Vector2(width * ArtWidthShare, ArtMinHeight);
+
+        if (_wide is { } canvas)
+        {
+            var inset = 2 * ArtInset;
+            var inner = width - GetThemeStylebox("panel").GetMinimumSize().X - inset;
+            _artFrame.CustomMinimumSize = new Vector2(0, Mathf.Floor(inner * canvas.H / canvas.W) + inset);
+        }
+        else
+        {
+            _artFrame.CustomMinimumSize = new Vector2(width * ArtWidthShare, ArtMinHeight);
+        }
     }
 
     /// <summary>The glass beneath every child, and its emitter below the panel's own rect.</summary>
@@ -338,18 +380,46 @@ public sealed partial class BriefingPanel : PanelContainer
     /// <summary>
     /// Binds the frame to the beat's first drawing, at a trace of nothing, or hides it when the beat
     /// names none (the debrief). A briefing has one frame, and every briefing beat names one drawing
-    /// for it; a plate is where several are drawn in sequence.
+    /// for it; a plate is where several are drawn in sequence. The frame moves to where the
+    /// drawing's shape puts it: across the glass under the title for a wide one, beside the orders
+    /// otherwise. A drawing outside the traceable subset has no canvas read here and stays beside
+    /// the orders, which is where every such drawing was before.
     /// </summary>
     private void BindArt(IReadOnlyList<string> art)
     {
         _artBound = art.Count > 0;
+        _wide = null;
 
         if (_artBound)
         {
-            _art.Bind(DemoArtLibrary.Load(art[0]));
+            var entry = DemoArtLibrary.Load(art[0]);
+            if (entry.Drawing?.Canvas is { Width: > 0, Height: > 0 } canvas && canvas.Width > WideAspect * canvas.Height)
+            {
+                _wide = canvas;
+            }
+
+            _art.Bind(entry);
         }
 
+        PlaceArtFrame();
         ShowArt();
+    }
+
+    /// <summary>
+    /// Moves the art frame across the glass (into the column, just above the orders) or back beside
+    /// the orders (first in their row). It is the same frame in either place, so the reveal's rows
+    /// and the trace are unchanged by where it stands.
+    /// </summary>
+    private void PlaceArtFrame()
+    {
+        var parent = _wide is null ? (Container)_columns : _column;
+        if (_artFrame.GetParent() != parent)
+        {
+            _artFrame.GetParent().RemoveChild(_artFrame);
+            parent.AddChild(_artFrame);
+        }
+
+        parent.MoveChild(_artFrame, _wide is null ? 0 : _columns.GetIndex());
     }
 
     /// <summary>

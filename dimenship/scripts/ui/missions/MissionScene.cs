@@ -1,8 +1,7 @@
+using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -12,40 +11,47 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One trip drawn as projected line art on glass: a header with the site, the phase and the trip
-/// time left, over the site's scene with the craft, the bot and the patrol standing where
-/// <see cref="StagePose"/> puts them (publisher demo, Plan 5).
+/// One site's scene with the craft, the bot and the patrol standing on it where
+/// <see cref="StagePose"/> puts them: the stage of a mission animation, lifted out of the demo's
+/// old centre panel so the same drawing can be made in the Missions feed and in a square card
+/// without two copies of how an actor is placed (mission monitor, Task 3). The centre panel itself
+/// is gone (Decision 9): the demo plays its trips in the feed too.
 /// <para>
-/// It draws and decides nothing. Where an actor stands is the pose's, which is the timeline's,
-/// which for the archive is the walk the debrief judges; when a moment is drawn is the caller's,
-/// from <see cref="TripClock"/> and so from the kernel's ticks. A panel with a clock of its own
-/// would drift from the mission the first time the presenter paused, and a panel that placed an
-/// actor itself would be a second answer to where the bot was when the alarm went off.
+/// It draws and decides nothing, as the panel it came from did. Where an actor stands is the
+/// pose's, which is the timeline's; when a moment is drawn is the caller's, who computes the
+/// <see cref="TripMoment"/> (<see cref="TripClock"/>) and hands it to <see cref="Present"/>. A scene
+/// that read the tick itself would be a second clock, and the feed's paced moment would then not be
+/// the one its scene drew.
 /// </para>
 /// <para>
 /// The scene is a <see cref="LaserArt"/> with its own projection material, and the glyphs share one
 /// <see cref="ProjectionGlow"/> material between them, so the colour and glow of both are the
 /// palette's and nothing here names a colour but the alarm ring's
-/// <see cref="ShellPalette.StateFault"/>. Text is never drawn through those materials, so the
-/// header stays sharp.
+/// <see cref="ShellPalette.StateFault"/>.
 /// </para>
 /// <para>
-/// <b>The scene traces itself on as the trip opens</b> (publisher demo plan 6), as a
-/// <see cref="LaserArt"/> over <see cref="SceneTraceMs"/> of frame time, and the actors stand
-/// hidden until it is whole. That is how the panel appears, not where anyone stands: the trace
-/// never touches the pose, the meter, the header or the phase word, which keep following ticks
-/// throughout. It runs on the frame's own delta and not on ticks, so a paused trip still shows
-/// its scene drawn in, where a trace waiting on a tick would never finish.
+/// <b>The scene traces itself on as it is bound</b> (publisher demo plan 6), over
+/// <see cref="SceneTraceMs"/> of frame time, and the actors stand hidden until it is whole. It runs on
+/// the frame's own delta and not on ticks, so a paused trip still shows its scene drawn in, where a
+/// trace waiting on a tick would never finish. A card has no use for the flourish and sets
+/// <see cref="Traced"/> false, which shows the scene whole at once.
+/// </para>
+/// <para>
+/// <b>A window of the scene can be shown</b> (<see cref="Crop"/>): the part of the canvas where the
+/// action is, drawn to fill the control, scene and actors alike. A crop is a different fit of one
+/// canvas and never a different canvas, so a point of the sidecar is the same point of the drawing at
+/// every size and window, which is what keeps a bot standing on its rock.
 /// </para>
 /// <para>
 /// A scene that will not load (no sidecar, a bad one, missing artwork, artwork that will not
-/// rasterise, or a place the timeline visits that the sidecar does not place) replaces the stage
-/// with one line naming the first problem and a meter of the trip. The panel still shows: a broken file costs the art and not
-/// the trip (D11). Whether the artwork rasterises is <see cref="LaserArt"/>'s to find, at its
-/// first layout, and is read here from <see cref="LaserArt.Problem"/> and never checked a second time.
+/// rasterise, or a place the timeline visits that the sidecar does not place) draws nothing and
+/// names the first problem in <see cref="Problem"/>, raising <see cref="ProblemFound"/>; what
+/// replaces it is the host's to decide, because a panel falls back to a line of text and a card to
+/// its own empty frame. Whether the artwork rasterises is <see cref="LaserArt"/>'s to find, at its
+/// first layout, and is read here and never checked a second time.
 /// </para>
 /// </summary>
-public sealed partial class MissionAnimation : PanelContainer
+public sealed partial class MissionScene : Control
 {
     /// <summary>
     /// The bots' and the patrol's authored size: each is drawn on a 64-unit square viewBox about
@@ -62,8 +68,6 @@ public sealed partial class MissionAnimation : PanelContainer
 
     /// <summary>The alarm ring's diameter as a share of a glyph's size, in permille: clear of the bot's legs.</summary>
     private const int RingPermille = 1500;
-
-    private const int MeterHeight = 6;
 
     /// <summary>
     /// How far ahead of its centre the miner's collector mouth is, in scene units: the mouth's
@@ -89,11 +93,6 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>Missing places already warned about, by site and place, so each is warned once per process.</summary>
     private static readonly HashSet<(StratumId Site, string Place)> WarnedPlaces = new();
 
-    private readonly Label _title;
-    private readonly Label _phase;
-    private readonly Label _left;
-
-    private readonly Control _stage;
     private readonly LaserArt _scene;
     private readonly Actor _craft;
     private readonly Actor _patrol;
@@ -108,10 +107,6 @@ public sealed partial class MissionAnimation : PanelContainer
     private readonly Marks _marks;
 
     private readonly AlarmRing _ring;
-
-    private readonly VBoxContainer _fallback;
-    private readonly Label _problem;
-    private readonly ProgressBar _meter;
 
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
@@ -130,69 +125,50 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>Whether the scene is whole, which is when the actors may stand on it.</summary>
     private bool _sceneWhole;
 
+    /// <summary>
+    /// How canvas points land in this control's pixels, with the crop's origin already folded into
+    /// the offsets, so <see cref="StageGeometry.ToStage"/> serves a window and the whole canvas
+    /// alike and nothing downstream knows which it is drawing.
+    /// </summary>
     private StageFit _fit;
-    private StagePose? _pose;
 
-    /// <summary>The moment last drawn, so a paused trip is not drawn again sixty times a second.</summary>
+    private StagePose? _pose;
+    private (int X, int Y, int Width, int Height)? _crop;
+
+    /// <summary>
+    /// The moment last drawn, so a paused trip is not drawn again sixty times a second. Cleared by
+    /// <see cref="Bind"/>, so a second trip that arrives at an identical moment is still drawn.
+    /// </summary>
     private TripMoment? _presented;
 
-    private string? _shownWord;
-    private long _shownLeft = -1;
+    /// <summary>Set while <see cref="SetShape"/> resizes the control, which lays out once itself.</summary>
+    private bool _shaping;
 
-    public MissionAnimation()
+    public MissionScene()
     {
-        // Child zero, so the frost draws beneath everything added after it, as BriefingPanel does.
-        if (ShellBackdrop.CreateFrostMaterial() is { } frost)
+        ClipContents = true;
+        MouseFilter = MouseFilterEnum.Ignore;
+        Resized += () =>
         {
-            AddChild(new FrostPane(this) { Name = "FrostPane", Material = frost });
-        }
-
-        AddThemeStyleboxOverride("panel", ShellTheme.Briefing());
-
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        AddChild(column);
-
-        var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        column.AddChild(header);
-
-        _title = ShellTheme.Text("", ShellTheme.Caption);
-        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _title.VerticalAlignment = VerticalAlignment.Center;
-        header.AddChild(_title);
-
-        _phase = ShellTheme.Text("", ShellTheme.Value);
-        _phase.VerticalAlignment = VerticalAlignment.Center;
-        header.AddChild(_phase);
-
-        _left = ShellTheme.Text("", ShellTheme.Value);
-        _left.VerticalAlignment = VerticalAlignment.Center;
-        header.AddChild(_left);
-
-        _stage = new Control
-        {
-            ClipContents = true,
-            MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
+            if (!_shaping)
+            {
+                Layout();
+            }
         };
-        _stage.Resized += Layout;
-        column.AddChild(_stage);
 
         // One material for every glyph (the scene's LaserArt makes its own): the halo is measured in
         // each texture's own pixels, so sharing it costs nothing, and the actors glow as the drawing does.
         var glow = ProjectionGlow.Create();
 
-        // Fills the stage and is sized by Layout to exactly the rect the actors' fit is worked out
-        // against, so a point of the sidecar is the same point of the drawing.
+        // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
+        // the sidecar is the same point of the drawing.
         _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
         _scene.ProblemFound += CheckScene;
-        _stage.AddChild(_scene);
+        AddChild(_scene);
 
         // Over the scene and under every actor, so a plume trails behind the glyph it leaves.
         _marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _stage.AddChild(_marks);
+        AddChild(_marks);
 
         _craft = new Actor("craft", Projected(glow), CraftCanvas);
         _bot = new Actor("bot", Projected(glow), GlyphCanvas);
@@ -201,36 +177,146 @@ public sealed partial class MissionAnimation : PanelContainer
 
         foreach (var actor in _actors)
         {
-            _stage.AddChild(actor.Rect);
+            AddChild(actor.Rect);
         }
 
-        // Last, so the ring draws over the scene's strokes rather than under them.
+        // Last, so the ring draws over the scene's strokes rather than under it.
         _ring = new AlarmRing { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _stage.AddChild(_ring);
-
-        _fallback = new VBoxContainer { Visible = false, SizeFlagsVertical = SizeFlags.ExpandFill };
-        _fallback.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        column.AddChild(_fallback);
-
-        _problem = ShellTheme.Text("", ShellTheme.Note);
-        _problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _fallback.AddChild(_problem);
-
-        _meter = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1000,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(0, MeterHeight),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        _meter.AddThemeStyleboxOverride("fill", ShellTheme.MeterFill(ShellPalette.Projection, MeterHeight));
-        _meter.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(MeterHeight));
-        _fallback.AddChild(_meter);
+        AddChild(_ring);
     }
 
     /// <summary>
-    /// Lays the panel out for one trip to <paramref name="site"/>, acted out by
+    /// Whether <see cref="Bind"/> traces the scene on over <see cref="SceneTraceMs"/> (the demo's
+    /// panel) or shows it whole at once with the actors standing (a card, which opens on a trip
+    /// already under way and has no beat to flourish on). Read at <see cref="Bind"/>, so it is set
+    /// before one: flipping it mid-trace would leave a half-drawn scene with no one to finish it.
+    /// </summary>
+    public bool Traced { get; set; } = true;
+
+    /// <summary>
+    /// Why the scene cannot be drawn, worded by site file and artwork name, or null while it can.
+    /// Set once per <see cref="Bind"/>: by the bind itself (a sidecar that will not load, a place
+    /// the timeline visits that it does not place) or, a layout later, by <see cref="LaserArt"/>
+    /// (artwork that is missing or will not rasterise).
+    /// </summary>
+    public string? Problem { get; private set; }
+
+    /// <summary>Raised when <see cref="Problem"/> is set, whether inside <see cref="Bind"/> or after it.</summary>
+    public event Action? ProblemFound;
+
+    /// <summary>
+    /// The window of the canvas shown, in canvas units, fitted uniformly to this control (one scale
+    /// for both axes, through <see cref="StageGeometry.Fit"/>), so a window of the control's aspect,
+    /// which is what <see cref="PointOfInterest.Frame"/> answers, fills it exactly. Null fits the
+    /// whole canvas into the control. A window with no area is null as well: a division by it would
+    /// put every actor at infinity.
+    /// <para>
+    /// A window that only moves its corner (the feed's eased camera) slides the scene and stands the
+    /// actors again, and lays nothing out: the scale is the same, so the glyphs and the ring are too.
+    /// </para>
+    /// </summary>
+    public (int X, int Y, int Width, int Height)? Crop
+    {
+        get => _crop;
+        set
+        {
+            var next = Usable(value);
+
+            if (next == _crop)
+            {
+                return;
+            }
+
+            var slides = _crop is { } was && next is { } now && was.Width == now.Width && was.Height == now.Height;
+            _crop = next;
+
+            if (slides)
+            {
+                Slide();
+            }
+            else
+            {
+                Layout();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sizes the control to <paramref name="size"/> and shows <paramref name="crop"/> of it, laid out
+    /// once: set one after the other, a resize lays the scene out for the old window and the crop
+    /// then lays it out again for the new one.
+    /// </summary>
+    public void SetShape(Vector2 size, (int X, int Y, int Width, int Height)? crop)
+    {
+        _shaping = true;
+        Size = size;
+        _shaping = false;
+
+        _crop = Usable(crop);
+        Layout();
+    }
+
+    /// <summary>
+    /// The window of <paramref name="size"/>'s shape around <see cref="Focus"/>, or around the
+    /// canvas's centre if the scene places nothing to focus on (<see cref="PointOfInterest.Frame"/>);
+    /// null with no scene, or a size with no area. What a host frames, eased (the feed) or whole (a card).
+    /// </summary>
+    public (int X, int Y, int Width, int Height)? WindowFor(Vector2 size)
+    {
+        var shape = ((int)size.X, (int)size.Y);
+        if (Canvas is not { } canvas || shape.Item1 <= 0 || shape.Item2 <= 0)
+        {
+            return null;
+        }
+
+        return PointOfInterest.Frame(canvas, Focus ?? (canvas.Width / 2, canvas.Height / 2), shape);
+    }
+
+    private static (int X, int Y, int Width, int Height)? Usable((int X, int Y, int Width, int Height)? crop) =>
+        crop is { Width: > 0, Height: > 0 } ? crop : null;
+
+    /// <summary>
+    /// The bound scene's canvas in its own units, which a viewer frames a window of
+    /// (<see cref="PointOfInterest.Frame"/>); null with no scene, or one that fell back.
+    /// </summary>
+    public (int Width, int Height)? Canvas => _art?.Canvas;
+
+    /// <summary>
+    /// Where the action is, in canvas units, for a viewer to frame: the bot if it is on the scene,
+    /// else the craft, else the place <c>dock</c>, else <c>landing</c>; null if the scene has none
+    /// of the four (or no scene). A bot aboard the craft has no leg, so the craft is the focus then,
+    /// and a trip not yet presented rests on the dock where its craft will first stand.
+    /// </summary>
+    public (int X, int Y)? Focus
+    {
+        get
+        {
+            if (_art is null)
+            {
+                return null;
+            }
+
+            if (_pose?.Bot is { } bot)
+            {
+                return At(bot);
+            }
+
+            if (_pose?.Craft is { } craft)
+            {
+                return At(craft);
+            }
+
+            if (_art.Places.TryGetValue("dock", out var dock))
+            {
+                return dock;
+            }
+
+            return _art.Places.TryGetValue("landing", out var landing) ? landing : null;
+        }
+    }
+
+    /// <summary>
+    /// Lays the scene out for one trip to <paramref name="site"/>, acted out by
     /// <paramref name="timeline"/>. Called once per trip and never per frame, because only here
     /// does the scene change, and checking a scene's places against a timeline every frame would
     /// be the same answer sixty times a second.
@@ -239,13 +325,12 @@ public sealed partial class MissionAnimation : PanelContainer
     {
         _site = site;
         _timeline = timeline;
-        _shownWord = null;
+        Problem = null;
 
         // The glyph is the timeline's (a walker at the archive, the funnel drone at the rift), and
         // Layout below rasterises it under its own name, which is its cache key.
         _bot = _bot with { Name = timeline.BotGlyph };
         _actors = new[] { _patrol, _craft, _bot };
-        _shownLeft = -1;
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
         // actors are not left where its pose put them.
@@ -255,8 +340,6 @@ public sealed partial class MissionAnimation : PanelContainer
         _sceneWhole = false;
         HideActors();
 
-        _title.Text = $"MISSION · {Labels.Site(site.Id)}";
-
         var entry = MissionArtLibrary.Scene(site.Id);
         var problem = entry.Warnings.Count > 0 ? entry.Warnings[0] : null;
 
@@ -264,8 +347,6 @@ public sealed partial class MissionAnimation : PanelContainer
         {
             problem = missing;
         }
-
-        _meter.Value = 0;
 
         if (problem is not null)
         {
@@ -275,24 +356,31 @@ public sealed partial class MissionAnimation : PanelContainer
 
         _art = entry.Art;
         _sceneEntry = DemoArtLibrary.Load(MissionArtLibrary.ScenePath(entry.Art!.Artwork));
-        _stage.Visible = true;
-        _fallback.Visible = false;
-        _problem.Text = "";
 
         // Restarted here and not in Present: a trace that restarted per frame would never finish.
         // Bound before the layout, because the layout is what gives it a size to find out whether
         // its artwork rasterises at.
         _scene.Bind(_sceneEntry);
-        SetProcess(true);
+
+        if (Traced)
+        {
+            SetProcess(true);
+        }
+        else
+        {
+            _sceneWhole = true;
+            _scene.Trace(1000);
+            SetProcess(false);
+        }
 
         Layout();
         CheckScene();
     }
 
     /// <summary>
-    /// Traces the scene on by the frame's own time while the panel is shown, and lets the actors
-    /// stand on it once it is whole. Time while hidden is not counted, so a trip bound a moment
-    /// before its panel is shown still has its whole trace to watch.
+    /// Traces the scene on by the frame's own time while it is shown, and lets the actors stand on
+    /// it once it is whole. Time while hidden is not counted, so a trip bound a moment before its
+    /// scene is shown still has its whole trace to watch.
     /// </summary>
     public override void _Process(double delta)
     {
@@ -315,6 +403,34 @@ public sealed partial class MissionAnimation : PanelContainer
     }
 
     /// <summary>
+    /// Draws the actors where <paramref name="moment"/> puts them (<see cref="StagePose.At"/>, over
+    /// the timeline <see cref="Bind"/> was given). Called per frame while the scene is shown, and
+    /// cheap enough for it: the glyph textures are rasterised on <see cref="Bind"/> and resize
+    /// only, and a moment already drawn is not drawn again.
+    /// <para>
+    /// The moment is the caller's: the demo hands the kernel's, and the feed can hand a paced one,
+    /// which is the whole reason the scene does not work it out from a tick.
+    /// </para>
+    /// </summary>
+    public void Present(TripMoment moment)
+    {
+        if (_timeline is null || moment == _presented)
+        {
+            return;
+        }
+
+        _presented = moment;
+        _pose = StagePose.At(moment, _timeline);
+        Place();
+    }
+
+    /// <summary>
+    /// The pose last presented, so a host can word what the scene shows (the panel's ALARM) from the
+    /// pose it is drawing and not from a second walk of the timeline.
+    /// </summary>
+    public StagePose? Pose => _pose;
+
+    /// <summary>
     /// Falls back if the scene's art cannot be drawn: a file that is not there, or one that would
     /// not rasterise, which <see cref="LaserArt"/> finds at its layout and so after
     /// <see cref="Bind"/>, and says through <see cref="LaserArt.ProblemFound"/>. Worded as the
@@ -332,11 +448,9 @@ public sealed partial class MissionAnimation : PanelContainer
     }
 
     /// <summary>
-    /// Replaces the stage with one line naming <paramref name="problem"/> and the meter. Dropping
-    /// the art is what keeps it replaced: <see cref="Layout"/>, <see cref="Place"/> and
-    /// <see cref="FitWidth"/> all read a null scene as nothing to draw, so the next resize neither
-    /// retries the art nor asks for the scene's height again. Hiding the stage changes the panel's
-    /// minimum, which is what tells the overlay to place it again at the short height.
+    /// Drops the scene and names <paramref name="problem"/>. Dropping the art is what keeps it
+    /// dropped: <see cref="Layout"/> and <see cref="Place"/> both read a null scene as nothing
+    /// to draw, so the next resize does not retry the art.
     /// </summary>
     private void FallBack(string problem)
     {
@@ -344,23 +458,8 @@ public sealed partial class MissionAnimation : PanelContainer
         _sceneEntry = null;
         HideActors();
 
-        _stage.Visible = false;
-        _fallback.Visible = true;
-        _problem.Text = $"SCENE UNAVAILABLE — {problem}";
-    }
-
-    /// <summary>
-    /// Asks for the stage height that keeps the bound scene's canvas aspect across a panel
-    /// <paramref name="width"/> wide, inside the glass's own margins, so the caller sizes the panel
-    /// to its minimum and the scene fills it without letterbox bars. In fallback the stage is
-    /// hidden and asks for nothing, so the panel shrinks to the header, the problem line and the
-    /// meter: kept at the scene's height, it was a slab of empty glass with one line at its top.
-    /// </summary>
-    public void FitWidth(float width)
-    {
-        var inner = width - GetThemeStylebox("panel").GetMinimumSize().X;
-        var height = _art is { } art && inner > 0f ? inner * art.Canvas.Height / art.Canvas.Width : 0f;
-        _stage.CustomMinimumSize = new Vector2(0, Mathf.Floor(height));
+        Problem = problem;
+        ProblemFound?.Invoke();
     }
 
     private void HideActors()
@@ -374,59 +473,7 @@ public sealed partial class MissionAnimation : PanelContainer
         _marks.Visible = false;
     }
 
-    /// <summary>
-    /// Draws <paramref name="mission"/> at <paramref name="tick"/> and <paramref name="permille"/>
-    /// of the next (<see cref="TripClock.Of"/>, over the site <see cref="Bind"/> was given). Called
-    /// per frame while the panel is shown, and cheap enough for it: the glyph textures are rasterised on
-    /// <see cref="Bind"/> and resize only, a moment already drawn is not drawn again, and a frame
-    /// moves glyphs and rewrites a label only when its text changed.
-    /// <para>
-    /// The time left is derived from the moment rather than handed in as a tick: the trip's
-    /// length less <see cref="TripMoment.TripPermille"/> of it. A permille is finer than a tick on
-    /// every trip under a thousand ticks long, and where it is not the floor makes the reading
-    /// round up, so <c>00:00</c> shows on the landing and not a tick before it. Taking the tick
-    /// as well would be a second clock the caller could hand in out of step with the first.
-    /// </para>
-    /// <para>
-    /// A cancelled or lost trip has no moment (<see cref="TripClock.Of"/> answers null for both),
-    /// and draws nothing; <see cref="TripOnScreen.Pick"/> never answers one.
-    /// </para>
-    /// </summary>
-    public void Present(MissionState mission, long tick, int permille)
-    {
-        if (_site is null || _timeline is null
-            || TripClock.Of(mission, _site, tick, permille) is not { } moment
-            || moment == _presented)
-        {
-            return;
-        }
-
-        _presented = moment;
-        _pose = StagePose.At(moment, _timeline);
-
-        var word = _pose.Alarm
-            ? "ALARM"
-            : TripHeader.Word(PhaseWord(moment.Phase), MissionSorties.Of(mission.Work, moment.Phase, moment.PhasePermille));
-        if (word != _shownWord)
-        {
-            _shownWord = word;
-            _phase.Text = word;
-        }
-
-        var length = TripClock.TripLength(_site, mission.Work);
-        var left = length - (moment.TripPermille * length / 1000);
-        if (left != _shownLeft)
-        {
-            _shownLeft = left;
-            _left.Text = Clock(left);
-        }
-
-        _meter.Value = moment.TripPermille;
-
-        Place();
-    }
-
-    /// <summary>The scene and the glyph textures at the stage's current size.</summary>
+    /// <summary>The scene and the glyph textures at the control's current size and crop.</summary>
     private void Layout()
     {
         if (_art is null || _site is null)
@@ -434,19 +481,35 @@ public sealed partial class MissionAnimation : PanelContainer
             return;
         }
 
-        _fit = StageGeometry.Fit(_art.Canvas, ((int)_stage.Size.X, (int)_stage.Size.Y));
+        var size = ((int)Size.X, (int)Size.Y);
 
         // The scene fits its SVG's viewBox into its own rect with the same StageGeometry.Fit, so
-        // giving it the whole stage makes the fit the actors are placed through (the sidecar's
+        // giving it the whole control makes the fit the actors are placed through (the sidecar's
         // canvas) the one the drawing has, provided the two canvases are equal: a scene whose
         // sidecar canvas differs from its viewBox draws one place and stands the bot on another,
         // which EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox holds. Artwork that will not
         // rasterise is found by the layout this resize causes, which falls back and drops _art, so
         // there is nothing left here to place.
-        _scene.Position = Vector2.Zero;
-        _scene.Size = _stage.Size;
+        if (_crop is { } crop)
+        {
+            // The whole canvas at the window's scale, slid so the window's corner is the control's:
+            // the clip does the cropping, and the actors and marks go through the same fit. The
+            // rect is rounded up so the art's own fit is never a permille under the actors'.
+            _fit = WindowFit(crop, size);
+            _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+            _scene.Size = new Vector2(
+                Ceil(_art.Canvas.Width, _fit.ScalePermille),
+                Ceil(_art.Canvas.Height, _fit.ScalePermille));
+        }
+        else
+        {
+            _fit = StageGeometry.Fit(_art.Canvas, size);
+            _scene.Position = Vector2.Zero;
+            _scene.Size = Size;
+        }
+
         _marks.Position = Vector2.Zero;
-        _marks.Size = _stage.Size;
+        _marks.Size = Size;
 
         if (_art is null)
         {
@@ -455,8 +518,8 @@ public sealed partial class MissionAnimation : PanelContainer
 
         foreach (var actor in _actors)
         {
-            var size = StageGeometry.Scale(actor.Canvas, _fit.ScalePermille);
-            actor.Rect.Size = new Vector2(size, size);
+            var actorSize = StageGeometry.Scale(actor.Canvas, _fit.ScalePermille);
+            actor.Rect.Size = new Vector2(actorSize, actorSize);
             actor.Rect.Texture = MissionArtLibrary.Glyph(actor.Name) is { } svg
                 ? SvgRaster.Rasterise($"glyph:{actor.Name}", svg, _fit.ScalePermille)
                 : null;
@@ -468,6 +531,34 @@ public sealed partial class MissionAnimation : PanelContainer
 
         Place();
     }
+
+    /// <summary>
+    /// The corner of a window of the same size moved: the fit's offsets and the scene's position follow
+    /// it and the actors are stood again, and the sizes <see cref="Layout"/> worked out stay.
+    /// </summary>
+    private void Slide()
+    {
+        if (_art is null || _site is null || _crop is not { } crop)
+        {
+            return;
+        }
+
+        _fit = WindowFit(crop, ((int)Size.X, (int)Size.Y));
+        _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+        Place();
+    }
+
+    /// <summary>The fit that shows <paramref name="crop"/> of the canvas filling a control of <paramref name="size"/>.</summary>
+    private static StageFit WindowFit((int X, int Y, int Width, int Height) crop, (int Width, int Height) size)
+    {
+        var window = StageGeometry.Fit((crop.Width, crop.Height), size);
+        return new StageFit(
+            window.ScalePermille,
+            window.OffsetX - StageGeometry.Scale(crop.X, window.ScalePermille),
+            window.OffsetY - StageGeometry.Scale(crop.Y, window.ScalePermille));
+    }
+
+    private static int Ceil(int value, int permille) => (int)(((long)value * permille) + 999) / 1000;
 
     /// <summary>The glyphs and the ring at the last presented pose.</summary>
     private void Place()
@@ -502,6 +593,10 @@ public sealed partial class MissionAnimation : PanelContainer
         }
     }
 
+    /// <summary>A leg's point in canvas units: the leg's two places blended by how far along it is.</summary>
+    private (int X, int Y) At(Leg leg) =>
+        ScenePoint.Lerp(_art!.Places[leg.From], _art.Places[leg.To], leg.Permille);
+
     /// <summary>
     /// Stands <paramref name="actor"/> on <paramref name="leg"/>, centred on its point, or hides
     /// it: an actor with no leg is not on the ground (a bot aboard, a site with no patrol), and one
@@ -517,8 +612,7 @@ public sealed partial class MissionAnimation : PanelContainer
         }
 
         // Bind has checked that the sidecar places every place the timeline names.
-        var point = ScenePoint.Lerp(_art.Places[leg.From], _art.Places[leg.To], leg.Permille);
-        var (x, y) = StageGeometry.ToStage(_fit, point);
+        var (x, y) = StageGeometry.ToStage(_fit, At(leg));
         actor.Rect.Position = new Vector2(x, y) - (actor.Rect.Size / 2);
     }
 
@@ -535,7 +629,7 @@ public sealed partial class MissionAnimation : PanelContainer
             : null;
 
     /// <summary>
-    /// Hands the marks layer what the bot is doing at <paramref name="pose"/>, in stage pixels: a
+    /// Hands the marks layer what the bot is doing at <paramref name="pose"/>, in control pixels: a
     /// plume while it burns, the laser while it cuts and the spall while it gathers. Every mark is
     /// worked out from the pose and the scene's places, so it is the moment's and never a frame's.
     /// </summary>
@@ -549,7 +643,7 @@ public sealed partial class MissionAnimation : PanelContainer
         }
 
         var heading = facingAngle!.Value;
-        var at = ScenePoint.Lerp(_art.Places[leg.From], _art.Places[leg.To], leg.Permille);
+        var at = At(leg);
         var scale = _fit.ScalePermille / 1000f;
         var direction = new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading));
         var centre = Stage(at.X, at.Y);
@@ -563,7 +657,7 @@ public sealed partial class MissionAnimation : PanelContainer
         _marks.Beam = null;
         _marks.Spall.Clear();
 
-        if (pose.Doing == TimelineEventKind.Cut && _presented is { } moment && StageMarks.BeamOn(moment.PhasePermille))
+        if (pose.Doing == TimelineEventKind.Cut && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
         {
             var (x, y) = StageMarks.Toward(at, _art.Places[facing.Toward], StandOff);
             _marks.Beam = (nose, Stage(x, y));
@@ -584,7 +678,7 @@ public sealed partial class MissionAnimation : PanelContainer
         _marks.QueueRedraw();
     }
 
-    /// <summary>A point in scene units, in stage pixels: the fit's scale and offset, unrounded.</summary>
+    /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
     private Vector2 Stage(float x, float y) =>
         new(_fit.OffsetX + (x * _fit.ScalePermille / 1000f), _fit.OffsetY + (y * _fit.ScalePermille / 1000f));
 
@@ -611,18 +705,6 @@ public sealed partial class MissionAnimation : PanelContainer
 
         return problem;
     }
-
-    /// <summary>
-    /// The pad's own phase words (<see cref="Labels.Phase"/>), but for the time on site: the panel
-    /// is showing what the bot does there, so it reads <c>ON SITE</c> where the pad reads <c>WORKING</c>.
-    /// </summary>
-    private static string PhaseWord(MissionPhase phase) =>
-        phase == MissionPhase.Working ? "ON SITE" : Labels.Phase(phase);
-
-    /// <summary>Simulated time as <c>mm:ss</c>. A trip is minutes long, so it never needs the hour.</summary>
-    private static string Clock(long ticks) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{ticks / Units.TicksPerMinute:00}:{ticks % Units.TicksPerMinute:00}");
 
     private static TextureRect Projected(ShaderMaterial? glow)
     {

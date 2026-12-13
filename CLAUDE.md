@@ -78,7 +78,7 @@ fallback then runs and the build does not go down; a second call site would be o
 lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
 outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
 handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
-overlay's reveal, `MissionAnimation`'s scene trace and `LaserArt`'s crossfade all use it and nothing
+overlay's reveal, `MissionScene`'s scene trace and `LaserArt`'s crossfade all use it and nothing
 else; `Time.GetTicksMsec` appears nowhere in `scripts/ui`.** They once kept three clocks, one
 capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
 `--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
@@ -159,7 +159,7 @@ switch's parse). A report is Markdown in the invariant culture, and carries the 
 Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
 how far through its phase and through the whole trip, both permille, from the kernel's stored phase
-end and the site's authored lengths, and never from a clock of its own. `TripOnScreen.Pick` is the
+end and the site's authored lengths, and never from a clock of its own. `PacedSortie.Moment` is the one exception outside the demo, and it moves the drawn sortie, not the kernel's: a mined site's sortie drawn in real seconds (3 s out, a 4 s loop, 3 s back), whatever the trip's length, from the kernel's own clock and nothing the feed keeps (the Godot section's account of the featured feed has the rules). `TripOnScreen.Pick` is the
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
@@ -184,9 +184,10 @@ shipped trip for a jump. `MissionTimeline.Places` includes the places the bot on
 `StagePose.BotFacing` names the place the drone faces (and the one it is turning from) and never
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
-moment alone. `TripHeader` words the panel's reading, `ON SITE · SORTIE 2/4 · 20/80`.
+moment alone. `TripHeader.Sortie` words the sortie under way, `SORTIE 2/4`, for the pad's card and
+the Missions feed's header alike (`WORKING · SORTIE 2/4`), and the feed's cargo bar shows what is mined.
 The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
-nose or tail, never rotated, on a 128-unit canvas (`MissionAnimation.CraftCanvas`, twice a bot's,
+nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,
 which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
 open starboard cradle.
 
@@ -207,8 +208,10 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
                              (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
                              DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/intro/            CampaignIntro: a scenario's intro, a story plate on the demo's rising glass
-scripts/ui/missions/         The mission animation: MissionAnimation (the glass panel a demo trip plays in),
-                             MissionArtLibrary (a site's scene and the glyphs) and SvgRaster
+scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
+                             drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed),
+                             MissionCard (a feed as a square card), MissionArtLibrary (a site's scene and the glyphs)
+                             and SvgRaster
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
                              Present in every build, started only by `--rehearse`.
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
@@ -633,36 +636,109 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
   `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
   from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
-  because a cached one would be the same object after the player edited the draft. `DemoPorts` also
-  carries `TickPhasePermille` and `RunTrip`, for the mission animation (Plan 5): a
-  `MissionAnimation` panel at the centre view's bottom centre, a layer beside the tracker and not a
-  view, so "The craft is home" ticks in sight. **It is shown only while the director is tracking and
-  a trip is under way at a site with a scene** (`TripOnScreen.Pick` over `DemoTimelines.Sites`), and
-  hidden by anything else: a briefing, a plate, a landing, a cancel, a jump. **It follows ticks**:
-  each frame it presents `TripClock.Of` over the delivered tick and the driver's fraction of the
-  next, so a pause stands it still, a speed change or F8 keeps it in step, and the craft lands as it
-  ends. **The driver runs first in every frame** (`ProcessPriority = -1`), so the shell delivers
-  the tick the driver has just advanced to before any view reads `TickPhase`; in tree order the
-  shell delivered first, and on every frame a tick landed the trip and the belt cargo were drawn
-  most of a tick back. **The overlay sets ×5 once per trip**
-  (`RunTrip`, on the snapshot delivery that first picks a new mission id, which also unpauses), and never
-  again, so a presenter's pause or speed is kept. It never holds the accelerators. The bot's archive
-  moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`, under the
-  program `DemoDirector.ProgramOf` captured at launch); only the patrol and the Rift's work are
-  authored. **A campaign launch shows no animation**, because the panel lives in the demo overlay. A
-  scene that will not load costs the art and not the trip: the panel shrinks to its header, one line
-  naming the problem and a meter. **The scene is traced on as a trip opens** (Plan 6): it is a
-  `LaserArt` over the whole stage, drawn in over `SceneTraceMs` (600 ms) of the frame's own delta
-  and not of ticks, so a paused trip still shows its scene drawn in where a trace that waited on a
-  tick would never finish. The craft, bot and patrol stay hidden until it is whole, and the frame
-  that finishes it stands them up. It restarts on each `Bind`, which is a new trip at a site, and
-  never on `Present`, which would restart it every frame; the meter, header and phase word follow
-  ticks throughout. The scene's problem is found in one place, `LaserArt`'s first layout, and the
-  panel falls back as above. The recipe
+  because a cached one would be the same object after the player edited the draft. **A demo trip
+  plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
+  spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
+  renderings of one trip would drift and the meeting would show a view the game does not have.
+  What stays the demo's is the staging, through four more ports. On the snapshot delivery that
+  first picks a new mission id (`TripOnScreen.Pick` over `DemoTimelines.Sites`, while tracking) the
+  overlay calls **`FeatureTrip`** with the trip's pad, which features that pad's feed on the mounted
+  Missions panel as selecting the pad does (`MissionMonitorPanel.Feature`), so the demo never relies
+  on the monitor's own rule for a launch; **`RaiseConsole(true)`**, which sets the console split so
+  the console is `ShellRoot.RaisedConsolePermille` (40%) of the window; and **`RunTrip`**, which sets
+  ×5 and unpauses. All three once per trip, so a pause, speed or card the presenter picks during the
+  trip is kept. It calls `RaiseConsole(false)` when that mission is no longer under way (landed, or
+  cancelled while preparing), when the overlay goes after the last beat, and on a jump (the old
+  overlay's `_ExitTree`); it puts back the offset the raise replaced, unless the presenter dragged
+  the split while raised, and then the drag stays. The offset is found by measuring (the console's
+  height moves one pixel against each pixel of offset) and measured again when the split's height
+  changes while raised (a window resize, which also overrides a drag made before it), never on a
+  change of width alone such as the inspector opening; it is never written to the layout, and a
+  collapsed console is not raised.
+  **`TripFeatured`** is `MissionMonitorPanel.FeaturedTrip` on the mounted console panel (false
+  while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
+  reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
+  The tracker stays in the centre view's top-right corner, above the raised console, so "The craft
+  is home" ticks in sight. The base graph keeps its camera while the console is raised, so its
+  lowest cards (the Launch Pads) may stand under the console until the trip lands; the pad's
+  inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
+  so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
+  in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
+  cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
+  bot's archive moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`);
+  only the patrol and the Rift's work are authored. **The feed and the cards draw a trip by
+  `ShellContext.TripProgram`**: in a demo shell `DemoDirector.ProgramOf`, the program the trip
+  launched with, read off the current director so a jump's restored one answers; in a
+  campaign, or for a trip not yet captured (the frame the console is handed the launch before the
+  director sees it), the program on screen. So a presenter who edits Archive Retrieval mid-flight and
+  features the trip again still sees the walk the debrief judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
+  of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
+  craft, bot and patrol stay hidden until it is whole. A scene that will not load costs the art and
+  not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
   presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign, through `ShellActions.Execute`.
+- **The console's default panel is the Mission Monitor, titled Missions** (`mission_monitor`,
+  `docs/superpowers/specs/2026-12-13-mission-monitor-dock-design.md`), and it shows every craft away
+  in any campaign. `MissionMonitorPanel` is a row: the featured feed takes the width, and every other
+  feed is a square `MissionCard` at the right edge. There is a feed per Launch Pad with something to
+  show, in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
+  always last. What is featured, whether the player chose it, which landings were seen and how many
+  events are unseen are `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
+  it). The model features a new launch on its own only over an events feed the player did not
+  choose, and a launch it keeps as a card is marked News until featured. Leaving a pad's feed for
+  EVENTS after its trip has landed is not a choice, so the next launch takes the main space again;
+  leaving a trip still under way is. **A demo jump mounts the console's panel afresh**
+  (`ShellRoot.ClearParkedSession`, after clearing the model), so the panel never tells one world from
+  another: mission ids come from the saved ledger, and a relaunch after a jump back re-mints the old
+  id, which a panel kept across the jump would draw as the old trip. **A click on a card features it**, and a pad's card also selects the pad through
+  `ShellActions.SelectionChanged` and asks for the inspector through `InspectRequested`, as the graph
+  does, so the inspector shows the pad whose craft is on screen. **Selecting a pad elsewhere features its feed**, because
+  `ShellRoot`'s `SelectionChanged` calls `PanelBase.OnSelectionChanged` on the console's panel
+  (a no-op by default), which the Missions panel answers even when the value is unchanged (the
+  graph reports a click on the pad already selected). The events feed in the main space is an
+  `EventLogPanel` built `embedded`, which gives it no frost or chrome of its own. As a card
+  it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
+  model so a console panel switch does not restart it) and the latest line, worded by
+  `EventLogPanel.Plain` and coloured by `EventLogPanel.Tag`, the log's own table. `event_log` stays
+  registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
+  its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
+  own shape around `MissionScene.Focus`, and the camera eases toward it by
+  `1 - 0.5^(StepMs / 120)` of the gap per frame, snapping on a new trip. On a resize the window takes
+  the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
+  HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
+  a timed site) and a ticker of the latest event whose subject is the pad. A trip with no
+  `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
+  HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
+  no header or ticker outlives its trip. Together they take at most
+  20% of the view's height; the bottom strip is dropped first, then the header. **A card is calm**: a
+  `MissionScene` with `Traced = false`, cropped to its own square around the focus, presented only
+  when its standing (mission, phase, sortie, attention) changes, with the phase word, a thin trip
+  bar and an attention dot (News `TextPrimary`, Waiting `StateWarn`, Trouble `StateFault`). Its side is
+  the row's height, at most 180, shrinking to fit 40% of the width down to 96; below 96 it keeps its
+  words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
+  would feed their size back as the row's minimum and the console could not be dragged shorter. The
+  featured trip is presented every frame with `TripClock.Of` over the delivered tick and
+  `ShellContext.TickPhasePermille`, the one place the driver's float becomes the trip clock's integer.
+  **Outside a demo a mined sortie moves in real seconds, whatever the trip's length** (`PacedSortie`,
+  spec Decision 7): the readings stay the kernel's, but the drone is drawn three seconds flying out, then
+  a four-second loop of cut and collect, then, in the last three real seconds of the kernel's slot,
+  flying back and unloading. `ShellContext.MsPerTick` (`1000 / Speed`, 0 while paused) is what
+  `MissionFeedView` hands it, with `TripClock.PhaseMilliTicks`, the milli-tick reading the phase
+  permille is rounded from: the real time in a sortie is the kernel's time in its slot at that speed,
+  a pure function, so a feed shown mid-sortie, a resume after a pause and a speed change all draw the
+  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, a paused clock, the archive
+  (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
+  out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
+  tick-locked and timed for ×5. There is no beat queue: the departure and landing are the kernel's own
+  moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
+  the kernel's moment and is never paced.
+  `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
+  layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
+  screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
+  plays.
 - **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
   (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
   draws a mission directive** (`docs/Dimenship Projection Panel Sketch.jpg`): `ProjectorGlass` draws a
@@ -674,7 +750,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   overlay sizes and centres the briefing over the centre view at 16:9 (`BriefingPanel.Fit`, at most
   1100 wide, growing taller only if its orders need it): title across the top, the beat's drawing in a
   gridded frame on the left half, and the body (at plate size), objectives, hint and commands on the
-  right. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
+  right. **A drawing wider than 2:1 lies across the glass instead** (`BriefingPanel.WideAspect`, read
+  off the drawing's traced canvas): the frame takes the glass's full width under the title's rule,
+  as tall as the drawing at that width, and the orders stand beneath it, so the rift and archive
+  beats' 16:3 mission scenes are not a sliver in the left half; the glass is 16:9 either way, and
+  every other drawing stays beside its orders. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
   because a 16:9 pane holding four lines of trace read as an empty screen. The campaign intro is 16:9
   too, its drawings beside its sentences (`PlateFrame`'s `beside`), where the demo's opaque plate keeps
   them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
@@ -1049,7 +1129,9 @@ Design work lands in `docs/` before the code does:
   task execution). These are the cited copies; duplicates at the `docs/` root are superseded.
 - `docs/Dimenship Programming v0.1.md` — programs as first-class objects.
 - `docs/Dimenship Mission Visualization Proposal.md` — the Mission Monitor: a docked, watch-only
-  left-to-right rendering of a mission the simulation is already resolving. Nothing of it is built.
+  left-to-right rendering of a mission the simulation is already resolving. Its dock is being built
+  as the console's Missions panel (`2026-12-13-mission-monitor-dock-design.md`); the wide scenes
+  and the real-time motion are not yet.
 - `docs/superpowers/specs/` — dated design specs (`YYYY-MM-DD-topic-design.md`), each with a Goal,
   Source material, and the decisions with their reasoning.
 - `docs/superpowers/plans/` — dated implementation plans (`YYYY-MM-DD-topic.md`) with a `Status:`
@@ -1322,7 +1404,7 @@ central decisions are ones an implementer would otherwise make differently and w
     four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick
     trip, so the checkpoints did not move. `Presentation/MissionSorties` reads the sortie under way
     off the working permille, which is the number the animation reads, so the pad card
-    (`WORKING · SORTIE 2/4`) and the mission panel never disagree.
+    (`WORKING · SORTIE 2/4`) and the Missions feed never disagree.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.

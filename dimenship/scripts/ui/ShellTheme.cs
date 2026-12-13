@@ -450,6 +450,44 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A strip laid over a mission scene so a reading on it can be read (the Missions panel's header,
+    /// cargo bar and ticker, and a card's words): the deep glass, square and borderless, with the
+    /// least inset a micro line needs. Just dark enough and no larger, because the spec keeps 80% of
+    /// a featured scene unobscured and every pixel of padding is picture hidden.
+    /// </summary>
+    public static StyleBoxFlat Scrim()
+    {
+        var box = new StyleBoxFlat { BgColor = ShellPalette.BgGlassDeep };
+        box.SetContentMarginAll(ShellPalette.SpaceXs);
+        box.ContentMarginLeft = ShellPalette.SpaceSm;
+        box.ContentMarginRight = ShellPalette.SpaceSm;
+        return box;
+    }
+
+    /// <summary>
+    /// A container on a <see cref="Scrim"/> that lets clicks through to what it lies over: the strip a
+    /// reading over a mission scene sits in, the feed's header and foot and a card's.
+    /// </summary>
+    public static PanelContainer ScrimStrip()
+    {
+        var strip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        strip.AddThemeStyleboxOverride("panel", Scrim());
+        return strip;
+    }
+
+    /// <summary>
+    /// A Missions panel card's frame: a recessed slot with the card's hairline, inset by that
+    /// hairline only, so the still inside fills the square and the frame does not crop it a second
+    /// time. Selection is not shown here: what a card stands for is shown in the main space.
+    /// </summary>
+    public static StyleBoxFlat MonitorCard()
+    {
+        var box = Surface(ShellPalette.BgSlot, ShellPalette.RadiusLg, ShellPalette.BorderCard);
+        box.SetContentMarginAll(1);
+        return box;
+    }
+
+    /// <summary>
     /// The projector glass's own box (<see cref="ProjectorGlass"/>): no fill and no border, only the
     /// pane's inset. The glass is drawn by the panel itself, beneath its children, because a
     /// stylebox has no gradient, no lit rim and nothing outside its rect, where the emitter sits.
@@ -498,6 +536,27 @@ public static class ShellTheme
     /// <summary>A bar's fill, in a single flat state colour. Flat, never a gradient.</summary>
     public static StyleBoxFlat MeterFill(Color color, int height) =>
         Surface(color, BarRadius(height));
+
+    /// <summary>
+    /// A thin bar of a permille reading (0 to 1000, as every ratio from the kernel is), filled in
+    /// <paramref name="fill"/> over a <see cref="MeterTrough"/>, with no percentage and no mouse: the
+    /// Missions feed's cargo bar and a card's trip bar. <paramref name="width"/> of 0 takes the width
+    /// its container gives it.
+    /// </summary>
+    public static ProgressBar PermilleMeter(Color fill, int height, int width = 0)
+    {
+        var bar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1000,
+            ShowPercentage = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(width, height),
+        };
+        bar.AddThemeStyleboxOverride("fill", MeterFill(fill, height));
+        bar.AddThemeStyleboxOverride("background", MeterTrough(height));
+        return bar;
+    }
 
     /// <summary>
     /// A 1px rule, square because a 1px rule has no corner to round. It carries no margin of its

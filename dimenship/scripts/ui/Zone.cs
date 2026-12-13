@@ -35,6 +35,13 @@ public sealed partial class Zone : VBoxContainer
 
     public PanelId? CurrentId => _current?.Id;
 
+    /// <summary>
+    /// The panel mounted now, for a caller that reads one of its readings (the demo asks the Missions
+    /// panel whether a trip is featured). Read afresh each time and never held: <see cref="Show"/>
+    /// frees the panel it replaces, and a held one would be a freed node after the next switch.
+    /// </summary>
+    public PanelBase? Current => _current;
+
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 0);

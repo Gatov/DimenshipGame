@@ -321,6 +321,32 @@ public class DemoDirectorTests
     }
 
     [Test]
+    public void ATripIsDrawnByTheProgramItLaunchedWith_NotAnEditMadeWhileItIsAway()
+    {
+        var vessel = new Vessel();
+        var director = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("end") }, Source);
+        director.Acknowledge();
+        vessel.LaunchToTheArchive();
+        var mission = vessel.Engine.Snapshot.Missions.Single().Id;
+
+        // The shell hands the launch to the Missions panel before the director sees it: until the
+        // capture there is no program of the trip's, and the shell draws it by the program on screen,
+        // which is the one about to be captured.
+        Assert.That(director.ProgramOf(mission), Is.Null);
+
+        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+
+        // The presenter adds the fix mid-flight and features the trip again: the feed rebinds, and
+        // must still walk the preset the debrief will judge.
+        var edited = Recovering();
+        director.Observe(vessel.Engine.Snapshot, edited, false);
+
+        Assert.That(director.ProgramOf(mission), Is.SameAs(ArchiveRetrieval.Preset));
+        Assert.That(ArchiveRetrieval.Resolve(director.ProgramOf(mission)!).Kind, Is.EqualTo(OutcomeKind.Scorched));
+        Assert.That(ArchiveRetrieval.Resolve(edited).Kind, Is.EqualTo(OutcomeKind.Recovered));
+    }
+
+    [Test]
     public void ADebrief_TakesTheLatestDeliveredTrip_AndRetiresTheEarlierOnes()
     {
         var vessel = new Vessel();

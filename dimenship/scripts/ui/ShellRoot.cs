@@ -29,8 +29,33 @@ public sealed partial class ShellRoot : Control
     public static readonly PanelId EventLogId = new("event_log");
     public static readonly PanelId FacilityInspectorId = new("facility_inspector");
 
+    /// <summary>
+    /// The Mission Monitor, titled Missions: every craft away, one featured and the rest as cards,
+    /// with the event log as one of its feeds. Persisted in layouts like every panel id, so it is
+    /// never renamed.
+    /// </summary>
+    public static readonly PanelId MissionMonitorId = new("mission_monitor");
+
+    /// <summary>
+    /// The layout a player without a saved one opens on, and the one the demo and a rehearsal always
+    /// use. The console opens on the Missions panel, about 250 pixels tall at 1536x864 (an offset of
+    /// 320 gave about 125): a wide scene's slice any thinner is too thin to read (mission monitor
+    /// spec, Decision 3).
+    /// The offset is the split container's own measure (from the middle, both zones expanding), so it
+    /// was set by measuring the console on screen and not by working it out. A saved layout keeps its
+    /// own height and panel.
+    /// </summary>
     private static readonly LayoutState Defaults =
-        new(OverviewId, EnergyBudgetId, EventLogId, 900, 320, false, false);
+        new(OverviewId, EnergyBudgetId, MissionMonitorId, 900, 196, false, false);
+
+    /// <summary>
+    /// How much of the window's height the console stands at while the demo shows a trip, in
+    /// permille (mission monitor spec, Decision 9): a wide scene at the console's everyday 250 pixels
+    /// is a strip an audience across a meeting room cannot read. The base graph above it keeps its
+    /// camera, so the lowest cards (the Launch Pads) may stand under the raised console until the
+    /// trip lands; the pad's inspector stays up beside it, which is where a presenter acts.
+    /// </summary>
+    public const int RaisedConsolePermille = 400;
 
     private readonly PanelRegistry _registry = new();
     private ShellActions _actions = null!;
@@ -73,6 +98,24 @@ public sealed partial class ShellRoot : Control
 
     private PresenterKit? _presenter;
 
+    /// <summary>
+    /// The console split's offset before the demo raised it, which <see cref="RaiseConsole"/> puts
+    /// back; null while the console is not raised. Held here and not in <see cref="_layout"/>, so a
+    /// raise is never what the layout records, even in a shell that saves one.
+    /// </summary>
+    private int? _offsetBeforeRaise;
+
+    /// <summary>
+    /// Whether the presenter dragged the console split while it was raised. Lowering then keeps the
+    /// drag instead of putting back the offset from before the raise, because a height the presenter
+    /// chose by hand during a trip is theirs, and undoing it as the craft lands would be the demo
+    /// overriding the presenter.
+    /// </summary>
+    private bool _draggedWhileRaised;
+
+    /// <summary>The split's height when the raise was last measured, so only a change of height measures again.</summary>
+    private float _raisedSplitHeight;
+
     public override void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -97,6 +140,9 @@ public sealed partial class ShellRoot : Control
             ComposeDraft = _driver.Draft,
             AdjustDraft = _driver.Adjust,
             TickPhase = () => _driver.TickPhase,
+            TickPhasePermille = TickPhasePermille,
+            MsPerTick = MsPerTick,
+            TripProgram = TripProgram,
         };
 
         RegisterPanels();
@@ -201,13 +247,27 @@ public sealed partial class ShellRoot : Control
 
     /// <summary>
     /// What the shell parked for views that no longer describe the world: the Operations composer,
-    /// the selection (and the inspector that showed it) and the targets a view was about to consume.
+    /// the selection (and the inspector that showed it), the targets a view was about to consume and
+    /// the Mission Monitor's model.
+    /// <para>
+    /// The console's panel is then mounted afresh, which frees the one showing and builds it again
+    /// over the zone's last snapshot, the new world's. The Missions panel drew the old world's trips,
+    /// and mission ids come from the saved ledger, so a relaunch after a jump back re-mints an id
+    /// the old world had: a panel kept across the jump would read it as the trip already bound and go
+    /// on drawing the old walk. Remounting is the one way back to nothing drawn, for any panel.
+    /// </para>
     /// </summary>
     private void ClearParkedSession()
     {
         _context.OperationsComposer = null;
         _context.PendingOperationsTarget = null;
         _context.PendingProgramKey = null;
+        _context.MissionMonitor = null;
+        if (_console.CurrentId is { } console)
+        {
+            _console.Show(console);
+        }
+
         _actions.SelectionChanged(null);
     }
 
@@ -218,17 +278,96 @@ public sealed partial class ShellRoot : Control
     /// every selection: a program selected and then left behind another view is not on screen.
     /// </summary>
     private DemoPorts BuildDemoPorts() => new(
-        Program: () => _context.Programs?.FirstOrDefault(one => one.Key == ArchiveRetrieval.Key) is { } draft
-            ? MissionDraftBridge.ToMission(draft)
-            : ArchiveRetrieval.Preset,
+        Program: _context.ArchiveProgram,
         ProgramOpen: () => _layout.ActiveFocus == DoctrineId && _context.SelectedProgramKey == ArchiveRetrieval.Key,
         OpenProgram: key =>
         {
             _context.PendingProgramKey = key;
             _actions.FocusRequested(DoctrineId);
         },
-        TickPhasePermille: TickPhasePermille,
-        RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed));
+        RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
+        TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
+        RaiseConsole: RaiseConsole,
+        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad));
+
+    /// <summary>
+    /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
+    /// offset the raise replaced. A collapsed console is left alone: raising a zone nobody can see
+    /// would only move the split the player finds when they open it again.
+    /// <para>
+    /// The offset is found by measuring and not worked out: the console's height moves one pixel
+    /// against each pixel of offset, so the offset that gives the target is the current one plus
+    /// the console's height less the target. Working it out from the split container's own rule
+    /// would tie this to how Godot shares a split between two expanding zones, which the layout's
+    /// own default was measured rather than derived for the same reason. A window resized while
+    /// raised measures again once the split has laid itself out (<see cref="OnConsoleSplitResized"/>).
+    /// </para>
+    /// <para>
+    /// Lowering keeps a drag the presenter made while raised (<see cref="_draggedWhileRaised"/>); only a
+    /// height the raise set is put back. A window resized after such a drag measures the raise again,
+    /// which wins over the drag: the raise is a share of the window, and the drag was a share of a
+    /// window that is gone.
+    /// </para>
+    /// </summary>
+    private void RaiseConsole(bool raise)
+    {
+        if (raise == _offsetBeforeRaise.HasValue)
+        {
+            return;
+        }
+
+        if (!raise)
+        {
+            if (!_draggedWhileRaised)
+            {
+                _consoleSplit.SplitOffsets = new[] { _offsetBeforeRaise!.Value };
+            }
+
+            _offsetBeforeRaise = null;
+            _draggedWhileRaised = false;
+            return;
+        }
+
+        if (!_console.Visible)
+        {
+            return;
+        }
+
+        _offsetBeforeRaise = _consoleSplit.SplitOffsets[0];
+        PlaceRaisedConsole();
+    }
+
+    private void PlaceRaisedConsole()
+    {
+        if (_offsetBeforeRaise is null || !_console.Visible)
+        {
+            return;
+        }
+
+        _raisedSplitHeight = _consoleSplit.Size.Y;
+        _draggedWhileRaised = false;
+        var target = Mathf.RoundToInt(GetViewportRect().Size.Y * RaisedConsolePermille / 1000f);
+        var error = Mathf.RoundToInt(_console.Size.Y) - target;
+        if (error != 0)
+        {
+            _consoleSplit.SplitOffsets = new[] { _consoleSplit.SplitOffsets[0] + error };
+        }
+    }
+
+    /// <summary>
+    /// The split changed height (the window was resized) while the console is raised: measure again,
+    /// deferred, because the split lays its zones out after it is resized and the console's height
+    /// read now would be the old one. A change of width alone (the inspector opened or closed) moves
+    /// no console height and measures nothing, and neither does a drag of the split, which moves no
+    /// size here, so a presenter's drag is undone only by a change of window height.
+    /// </summary>
+    private void OnConsoleSplitResized()
+    {
+        if (_offsetBeforeRaise is not null && !Mathf.IsEqualApprox(_consoleSplit.Size.Y, _raisedSplitHeight))
+        {
+            Callable.From(PlaceRaisedConsole).CallDeferred();
+        }
+    }
 
     /// <summary>
     /// The driver's fraction of a tick in permille, the one place a float of the clock becomes the
@@ -237,6 +376,28 @@ public sealed partial class ShellRoot : Control
     /// full accumulator never reads as the next tick.
     /// </summary>
     private int TickPhasePermille() => Mathf.Min((int)(_driver.TickPhase * 1000), 999);
+
+    /// <summary>
+    /// Real milliseconds per tick at the driver's speed, for pacing a sortie in real seconds
+    /// (<c>PacedSortie</c>): 0 while paused, and 0 in a demo shell, whose trips stay tick-locked and
+    /// timed for ×5 (mission monitor spec, Decision 7). A demo shell is one that has a director, which
+    /// outlives its overlay, so the trip after the last beat is not suddenly paced.
+    /// </summary>
+    private int MsPerTick() => _director is not null || _driver.IsPaused ? 0 : 1000 / _driver.Speed;
+
+    /// <summary>
+    /// The program the Missions panel draws <paramref name="mission"/> by: the one it launched with
+    /// (<see cref="DemoDirector.ProgramOf"/>), so a presenter who edits Archive Retrieval mid-flight
+    /// and features the trip again still sees the walk the debrief judges. Reads the field and not a
+    /// director captured once, because a presenter jump replaces the director (with the captured
+    /// trips its checkpoint restored), and a closure over the old one would answer for a world that
+    /// is gone. The program on screen answers without a director (a campaign), and for a trip the
+    /// director has not captured: the frame the console is handed the launch before the director
+    /// sees it, when it is the program about to be captured, or a trip to a site whose timeline reads
+    /// no program.
+    /// </summary>
+    private MissionProgram TripProgram(MissionId mission) =>
+        _director?.ProgramOf(mission) ?? _context.ArchiveProgram();
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 
@@ -316,6 +477,12 @@ public sealed partial class ShellRoot : Control
         _registry.Register(
             new PanelDescriptor(FacilityInspectorId, "Facility Inspector", ZoneKind.Panel),
             () => new FacilityInspectorPanel());
+
+        // The console's default (mission monitor spec, Decision 1). The event log stays registered
+        // beside it, so a saved layout that chose the log keeps it and nothing rewrites that file.
+        _registry.Register(
+            new PanelDescriptor(MissionMonitorId, "Missions", ZoneKind.Panel),
+            () => new MissionMonitorPanel());
 
         _actions.FocusOrder = _registry.OfKind(ZoneKind.Focus)
             .OrderBy(d => d.Title)
@@ -401,6 +568,10 @@ public sealed partial class ShellRoot : Control
             {
                 _inspector.Deliver(_lastSnapshot);
             }
+
+            // The Missions panel features the pad just selected, on the same click and not a tick
+            // later: a graph and a monitor describing two things for a tick read as lag.
+            _console.Current?.OnSelectionChanged(selection);
         },
 
         IntroRequested = () => OpenIntro(GlassPace.Later),
@@ -520,8 +691,10 @@ public sealed partial class ShellRoot : Control
         _consoleSplit.Dragged += offset =>
         {
             _layout = _layout with { ConsoleSplitOffset = (int)offset };
+            _draggedWhileRaised = _offsetBeforeRaise is not null;
         };
         _consoleSplit.DragEnded += Persist;
+        _consoleSplit.Resized += OnConsoleSplitResized;
     }
 
     /// <summary>

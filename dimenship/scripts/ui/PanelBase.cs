@@ -16,8 +16,21 @@ public abstract partial class PanelBase : PanelContainer
     /// rather than a virtual property, because the pane is built here and a virtual read from a
     /// base constructor runs before the subclass has initialised anything.
     /// </param>
-    protected PanelBase(Color? glass = null)
+    /// <param name="embedded">
+    /// Whether the panel is hosted inside another rather than in a zone (the event log as the Missions
+    /// panel's events feed), and so has no glass of its own. The host is already a frosted pane: a
+    /// second frost samples the same backdrop for no depth, and a second chrome insets the panel by a
+    /// margin and darkens it by a fill the zone's own panel does not have. Decided here, so an
+    /// embedded panel never builds a frost only to take it away again.
+    /// </param>
+    protected PanelBase(Color? glass = null, bool embedded = false)
     {
+        if (embedded)
+        {
+            AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+            return;
+        }
+
         // Constructed here, not in _Ready: every subclass overrides _Ready to build its contents
         // and none call base, and the pane has to be child zero so it draws beneath everything
         // they add. Null material means the backdrop asset is missing — the panel then just shows
@@ -41,6 +54,16 @@ public abstract partial class PanelBase : PanelContainer
     public abstract void OnSnapshot(WorldSnapshot snapshot);
 
     public virtual void OnUnmount()
+    {
+    }
+
+    /// <summary>
+    /// The player selected something (the base graph, a card, the status bar), or cleared the
+    /// selection. Called on the console's panel when the selection changes, so a panel that follows
+    /// the selection can act on the click itself rather than inferring it from a snapshot delivered
+    /// again unchanged. Does nothing by default.
+    /// </summary>
+    public virtual void OnSelectionChanged(GraphSelection? selection)
     {
     }
 }

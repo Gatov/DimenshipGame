@@ -36,7 +36,7 @@ public static class StageMarks
     /// to it from facing <paramref name="turningFrom"/>. Each place is looked at from the place
     /// <paramref name="viewpoint"/> names for it and never from where the glyph is drawn, because a
     /// drawn point is rounded and a half turn measured from it swings both ways by turns. The
-    /// mission panel and its tests both call this, so the tests hold the panel's own sum.
+    /// mission scene and its tests both call this, so the tests hold the scene's own sum.
     /// </summary>
     public static double FacingAngle(
         IReadOnlyDictionary<string, (int X, int Y)> places, Func<string, string> viewpoint,

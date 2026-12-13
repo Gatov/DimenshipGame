@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -34,12 +35,16 @@ namespace Dimenship.Ui;
 /// catch clicks, and only while they are shown.
 /// </para>
 /// <para>
-/// A trip under way plays in a <see cref="MissionAnimation"/> at the centre view's foot (publisher
-/// demo, Plan 5). It is a layer beside the tracker and not a <see cref="View"/>: the tracker stays
-/// up through the trip, so "The craft is home" ticks in sight as the panel closes. It is shown
-/// exactly while the director is tracking and <see cref="TripOnScreen.Pick"/> finds a trip at a site
-/// with a scene, and hidden in the same <see cref="Present"/> as anything else comes up. It never
-/// holds the accelerators: Space, the speed keys and F8 are what a presenter reaches for mid-trip.
+/// A trip under way plays in the console's Missions panel (<see cref="MissionMonitorPanel"/>), as
+/// it does in any campaign, and not in a panel of the overlay's own (mission monitor spec,
+/// Decision 9): two renderings of one trip would drift, and the meeting would show a view the game
+/// does not have. What stays the demo's is the staging. On the snapshot that first picks a new trip
+/// (<see cref="TripOnScreen.Pick"/>, while tracking) the overlay features it in the Missions panel,
+/// raises the console for the audience and sets the vessel running at the demo speed, once per trip; it lowers the console
+/// again when that trip is no longer under way, and when the overlay goes (the last beat, or a
+/// presenter jump). The tracker stays up in the centre view's corner throughout, above the console,
+/// so "The craft is home" ticks in sight as the craft lands. Nothing here holds the accelerators
+/// during a trip: Space, the speed keys and F8 are what a presenter reaches for mid-trip.
 /// </para>
 /// <para>
 /// A briefing or a plate is revealed rather than shown (publisher demo D3): a briefing's glass
@@ -55,12 +60,6 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class DemoOverlay : Control
 {
-    /// <summary>The mission panel's widest, in pixels: past it a 1200x720 scene is wider than the eye takes in at once.</summary>
-    private const float TripMaxWidth = 960f;
-
-    /// <summary>The mission panel's share of the centre view's width, in permille, below <see cref="TripMaxWidth"/>.</summary>
-    private const int TripWidthPermille = 600;
-
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
     private readonly Control _frame;
@@ -71,7 +70,6 @@ public sealed partial class DemoOverlay : Control
     private BriefingPanel _panel = null!;
     private StoryPlate _plate = null!;
     private ObjectiveTracker _tracker = null!;
-    private MissionAnimation _animation = null!;
 
     private View _view = View.None;
     private int _beat = -1;
@@ -102,15 +100,15 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private bool _scrimHeld;
 
-    /// <summary>The trip on screen as of the last snapshot; null while the panel is hidden.</summary>
-    private MissionState? _mission;
-
     /// <summary>
-    /// The last trip the panel was bound to and the speed set for. Kept while the panel is hidden,
-    /// so a briefing that comes up mid-trip and goes again neither rebinds the trip nor sets the
-    /// speed a second time over the presenter's own choice.
+    /// The last trip the speed was set for and the console raised for. Kept after the trip lands,
+    /// so a briefing that comes up mid-trip and goes again neither sets the speed a second time
+    /// over the presenter's own choice nor raises the console again.
     /// </summary>
     private MissionId? _bound;
+
+    /// <summary>Whether the console is raised for <see cref="_bound"/>, which it is until that trip is no longer under way.</summary>
+    private bool _raised;
 
     /// <param name="frame">
     /// The control whose top-right corner the tracker sits in: the shell's centre view. The overlay
@@ -144,7 +142,7 @@ public sealed partial class DemoOverlay : Control
         _view == View.Briefing,
         _view == View.Plate,
         _revealing,
-        _animation.Visible);
+        _ports.TripFeatured());
 
     private enum View
     {
@@ -200,19 +198,12 @@ public sealed partial class DemoOverlay : Control
         _tracker = new ObjectiveTracker { Visible = false };
         AddChild(_tracker);
 
-        // Stop: the panel covers the lower middle of the base graph, and a click on the glass that
-        // fell through would select a node the presenter cannot see under it.
-        _animation = new MissionAnimation { Visible = false, MouseFilter = MouseFilterEnum.Stop };
-        AddChild(_animation);
-
-        // The frame moves whenever a split is dragged or the window resized, and the briefing's and
-        // the tracker's minimums change with the rows a beat gives them, so each is placed again on
-        // either rather than once. The mission panel likewise, and its minimum changes when a trip binds a scene
-        // or falls back to its one line.
+        // The frame moves whenever a split is dragged or the window resized (and when the console
+        // is raised for a trip), and the briefing's and the tracker's minimums change with the rows
+        // a beat gives them, so each is placed again on either rather than once.
         _frame.ItemRectChanged += PlaceLayers;
         _panel.MinimumSizeChanged += PlaceBriefing;
         _tracker.MinimumSizeChanged += PlaceTracker;
-        _animation.MinimumSizeChanged += PlaceTrip;
         PlaceLayers();
 
         // Beat zero is on screen before the first snapshot arrives: the intro plate is the first
@@ -321,18 +312,18 @@ public sealed partial class DemoOverlay : Control
     {
         Suspend(false);
 
+        // A jump replaces this overlay and the last beat frees it: either way the trip it raised
+        // the console for is no longer its to stage, and a console left raised would stay so for
+        // the rest of the session.
+        LowerConsole();
+
         // The centre view outlives the overlay, which frees itself after the last beat and is
         // replaced on every presenter jump; a handler left on it would be called on a freed node
         // the next time a split moved.
         _frame.ItemRectChanged -= PlaceLayers;
     }
 
-    /// <summary>
-    /// Draws the trip on screen at this frame's moment. Per frame rather than per snapshot, because
-    /// at ×5 a tick lasts twelve frames and the bot would step rather than walk; the moment is still
-    /// the kernel's, from the delivered tick and the driver's fraction of the next, so pausing,
-    /// a speed change or F8 cannot put the picture out of step with the mission.
-    /// </summary>
+    /// <summary>Drives a reveal while one plays, by frame time (<see cref="FrameClock"/>).</summary>
     public override void _Process(double delta)
     {
         if (_finished)
@@ -344,11 +335,6 @@ public sealed partial class DemoOverlay : Control
         {
             _revealMs += FrameClock.StepMs(delta);
             DriveReveal();
-        }
-
-        if (_mission is not null && _snapshot is not null)
-        {
-            _animation.Present(_mission, _snapshot.Tick, _ports.TickPhasePermille());
         }
     }
 
@@ -424,12 +410,11 @@ public sealed partial class DemoOverlay : Control
         DriveReveal();
     }
 
-    /// <summary>The glass and both layers over the centre view, placed again whenever it moves.</summary>
+    /// <summary>The glass and the tracker over the centre view, placed again whenever it moves.</summary>
     private void PlaceLayers()
     {
         PlaceBriefing();
         PlaceTracker();
-        PlaceTrip();
     }
 
     /// <summary>
@@ -468,27 +453,6 @@ public sealed partial class DemoOverlay : Control
             frame.End.X - _tracker.Size.X - ShellPalette.Space2Xl,
             frame.Position.Y + ShellPalette.Space2Xl);
         _tracker.Position = corner - GlobalPosition;
-    }
-
-    /// <summary>
-    /// Puts the mission panel at the centre view's bottom centre, inset as the tracker is from its
-    /// corner: the smaller of 60% of the view's width and <see cref="TripMaxWidth"/>, and as tall as
-    /// the scene's aspect at that width plus the header (<see cref="MissionAnimation.FitWidth"/>).
-    /// </summary>
-    private void PlaceTrip()
-    {
-        var frame = _frame.GetGlobalRect();
-        var width = Mathf.Min(frame.Size.X * TripWidthPermille / 1000f, TripMaxWidth);
-
-        // A height of zero is raised to the panel's minimum, which FitWidth has just set, so the
-        // panel is never left at a taller height an earlier scene or a wider frame gave it.
-        _animation.FitWidth(width);
-        _animation.Size = new Vector2(width, 0);
-
-        var corner = new Vector2(
-            frame.Position.X + ((frame.Size.X - _animation.Size.X) / 2),
-            frame.End.Y - _animation.Size.Y - ShellPalette.Space2Xl);
-        _animation.Position = corner - GlobalPosition;
     }
 
     /// <summary>
@@ -563,41 +527,53 @@ public sealed partial class DemoOverlay : Control
         }
 
         Refresh(beat);
-        ShowTrip();
+        FollowTrip();
     }
 
     /// <summary>
-    /// Shows the trip under way, or hides the panel. A trip first on screen is bound to the timeline
-    /// of the program it launched with, as the debrief judges it, and the vessel is set running at
-    /// the demo speed, once per trip: a presenter who then pauses or picks another speed keeps that
-    /// choice, and the animation follows the ticks either way.
+    /// Stages the demo's trips: lowers the console once the trip it was raised for is no longer
+    /// under way (landed, or cancelled before it left), and on the snapshot that first picks a new
+    /// trip while tracking, features it in the Missions panel, raises the console and sets the vessel
+    /// running at the demo speed. Once per trip: a presenter who then pauses, picks another speed or
+    /// features another card keeps that choice. The trip itself is drawn by the Missions panel, which
+    /// the overlay tells which feed to feature (<see cref="DemoPorts.FeatureTrip"/>) rather than
+    /// trusting the monitor's own rule for a launch, and the rehearsal reads whether it is on screen
+    /// from there (<see cref="DemoPorts.TripFeatured"/>).
     /// </summary>
-    private void ShowTrip()
+    private void FollowTrip()
     {
+        if (_raised && _bound is { } raised && _snapshot is { } now
+            && !now.Missions.Any(m => m.Id == raised && MissionPhases.IsUnderWay(m.Phase)))
+        {
+            LowerConsole();
+        }
+
         var mission = _director.Stage == DirectorStage.Tracking && _snapshot is { } snapshot
             ? TripOnScreen.Pick(snapshot, DemoTimelines.Sites)
             : null;
-        var site = mission is null ? null : ShellContent.Catalog.Stratum(mission.Site);
 
-        if (mission is null || site is null)
+        if (mission is null || mission.Id == _bound)
         {
-            _mission = null;
-            SetShown(_animation, false);
             return;
         }
 
-        if (mission.Id != _bound)
+        _bound = mission.Id;
+        _raised = true;
+        _ports.FeatureTrip(mission.Dock);
+        _ports.RaiseConsole(true);
+        _ports.RunTrip();
+    }
+
+    /// <summary>Puts the console back at the height the raise replaced, if this overlay raised it.</summary>
+    private void LowerConsole()
+    {
+        if (!_raised)
         {
-            // Pick only answers sites DemoTimelines has a scene for, so For is never null here.
-            var timeline = DemoTimelines.For(site.Id, _director.ProgramOf(mission.Id) ?? _ports.Program(), mission.Work)!;
-            _animation.Bind(site, timeline);
-            _bound = mission.Id;
-            PlaceTrip();
-            _ports.RunTrip();
+            return;
         }
 
-        _mission = mission;
-        SetShown(_animation, true);
+        _raised = false;
+        _ports.RaiseConsole(false);
     }
 
     /// <summary>
@@ -671,7 +647,7 @@ public sealed partial class DemoOverlay : Control
         _revealing = false;
         Suspend(false);
         SetShown(_slab, false);
-        SetShown(_animation, false);
+        LowerConsole();
         QueueFree();
     }
 

@@ -1,55 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The Native Strata Archive, a ruined hall in plan view. Line art only: colour and glow are
-       the shader's. The craft flies down the corridor from the top edge (approach) onto the pad
-       (landing); the bot crosses the causeway to the hall's doorway (archive) and on to the
-       bracketed slot in the record shelf (record_shelf). The patrol walks from its guard post
-       (patrol_post) to its watch beside the shelf (patrol_watch), whose dashed arc is its
-       sightline. Place centres must match native_archive.json. -->
-  <!-- The approach corridor from the top edge, chevrons pointing down towards the pad. -->
-  <path d="M160 0 V436 M240 0 V436"/>
-  <path d="M184 36 L200 50 L216 36 M184 96 L200 110 L216 96 M184 156 L200 170 L216 156 M184 216 L200 230 L216 216 M184 276 L200 290 L216 276 M184 336 L200 350 L216 336 M184 396 L200 410 L216 396" stroke-width="1"/>
-  <!-- The landing pad (landing). -->
-  <circle cx="200" cy="520" r="64"/>
-  <circle cx="200" cy="520" r="50" stroke-width="1"/>
-  <path d="M178 520 H222 M200 498 V542" stroke-width="1"/>
-  <path d="M116 450 V436 H130 M270 436 H284 V450 M284 590 V604 H270 M130 604 H116 V590" stroke-width="1"/>
-  <!-- The causeway from the pad to the hall, its steps, and the doorway (archive). -->
-  <path d="M264 498 H440 M264 542 H440" stroke-width="1"/>
-  <path d="M444 488 V552 M456 484 V556 M468 480 V560" stroke-width="1"/>
-  <path d="M466 480 H494 M466 560 H494"/>
-  <!-- The hall's walls, breached at the top and the bottom. -->
-  <path d="M480 100 H760 L748 112 M806 100 H1140 V660 H694 L704 648 M632 660 H480 V560 M480 480 V100"/>
-  <path d="M492 112 H748 M818 112 H1128 V648 H704 M622 648 H492 V560 M492 480 V112" stroke-width="1"/>
-  <path d="M632 660 L622 648 M806 100 L818 112"/>
-  <path d="M763 95 L768 86 L777 88 L778 96 L771 99 Z M785 127 L790 118 L799 120 L800 128 L793 131 Z M775 83 L780 74 L789 76 L790 84 L783 87 Z M643 679 L648 670 L657 672 L658 680 L651 683 Z M665 655 L670 646 L679 648 L680 656 L673 659 Z M677 693 L682 684 L691 686 L692 694 L685 697 Z M605 697 L610 688 L619 690 L620 698 L613 701 Z" stroke-width="1"/>
-  <!-- Columns, one of them fallen to pieces. -->
-  <path d="M590 190 h20 v20 h-20 Z M1030 190 h20 v20 h-20 Z M1030 390 h20 v20 h-20 Z"/>
-  <path d="M590 590 h12 l-4 8 l12 4 v8 h-20 Z M616 584 l8 -2 l2 8 l-8 2 Z M582 616 l6 -3 l3 6 l-6 3 Z" stroke-width="1"/>
-  <!-- Cracks across the floor. -->
-  <path d="M520 260 L560 284 L586 276 L624 314 M900 612 L936 584 L978 600 L1010 586 M1092 150 L1070 196 L1084 236" stroke-width="1"/>
-  <!-- The back shelves, unmarked, and one toppled with its records spilt. -->
-  <rect x="690" y="136" width="160" height="40" rx="2" stroke-width="1"/>
-  <path d="M710 142 V170 M730 142 V170 M750 142 V170 M770 142 V170 M790 142 V170 M810 142 V170 M830 142 V170" stroke-width="1"/>
-  <g transform="rotate(18 780 560)">
-    <rect x="710" y="540" width="140" height="40" rx="2" stroke-width="1"/>
-    <path d="M730 546 V574 M750 546 V574 M770 546 V574 M790 546 V574 M810 546 V574 M830 546 V574" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The Native Strata Archive, a ruined hall seen side-on in a wide, thin strip, cut away so its
+       inside shows. Line art only: colour and glow are the shader's. The craft comes down the
+       corridor from the top edge (approach) into the pad's well (landing). The bot walks out along
+       the walkway, through the doorway in the hall's near wall (archive), to the floor before the
+       bracketed slot low on the record shelf (record_shelf). The patrol walks its beat from its
+       booth (patrol_post) to its watch before the shelf (patrol_watch, the small ring), whose
+       dashed arc is its sightline. Every walker's place is 22 units above the walkway, which is
+       where a bot's and a patrol's feet stand. The top and bottom 40 units hold nothing that
+       matters: the feed's header and its bar and ticker sit over them. Place centres must match
+       native_archive.json. -->
+  <!-- The ground: the walkway's slab along the bottom, from the pad through the hall, and the
+       native strata under it, dashed. -->
+  <path d="M0 224 L92 224 M238 224 L1600 224"/>
+  <path d="M0 230 L92 230 M238 230 L1600 230" stroke-width="1"/>
+  <path d="M250 240 L290 240 L330 239 L370 239 L410 239 L450 238 L490 240 L530 241 L570 242 L610 242 L650 239 L690 239 L730 242 L770 242 L810 238 L850 240 L890 238 L930 241 L970 239 L1010 239 L1050 242 L1090 241 L1130 239 L1170 240 L1210 240 L1250 238 L1290 238 L1330 242 L1370 240 L1410 242 L1450 241 L1490 239 L1530 239 L1570 239 M0 250 L50 250 L100 252 L150 255 L200 254 L250 255 L300 255 L350 250 L400 250 L450 252 L500 253 L550 250 L600 250 L650 255 L700 254 L750 250 L800 255 L850 250 L900 253 L950 254 L1000 255 L1050 250 L1100 253 L1150 255 L1200 250 L1250 254 L1300 255 L1350 255 L1400 255 L1450 252 L1500 252 L1550 255 L1600 254" stroke-width="1" stroke-dasharray="18 8 4 8"/>
+  <!-- The approach corridor, down from the top edge onto the pad, its chevrons pointing down. -->
+  <path d="M103 0 L103 118 M227 0 L227 118"/>
+  <path d="M149 46 L165 58 L181 46 M149 78 L165 90 L181 78" stroke-width="1"/>
+  <!-- The landing pad (landing): a well sunk in the ground with its deck, its centre mark and its
+       corner brackets; the craft rests in it. -->
+  <path d="M92 224 L92 252 L238 252 L238 224"/>
+  <path d="M100 246 L230 246" stroke-width="1"/>
+  <path d="M143 249 L187 249" stroke-width="1"/>
+  <path d="M80 150 L80 136 L94 136 M236 136 L250 136 L250 150 M80 212 L80 218 M250 212 L250 218" stroke-width="1"/>
+  <!-- Outside the hall: boulders and rubble on the ground either side of the pad. -->
+  <path d="M18 224 L22 210 L34 204 L48 207 L56 224 M262 224 L266 214 L276 211 L284 224" stroke-width="1.5"/>
+  <path d="M30 212 L40 216 M270 218 L278 216" stroke-width="1"/>
+  <path d="M64 222 L69 218 L73 222 Z M296 222 L300 217 L305 222 Z M6 222 L10 219 L13 222 Z" stroke-width="1"/>
+  <!-- The hall, cut away so its inside shows: the near wall with the doorway (archive) the bot
+       walks through, its jambs dashed and its threshold under them, the roof breached in two
+       places, and the far wall breached low. -->
+  <path d="M326 136 L326 54 M348 60 L348 136"/>
+  <path d="M320 150 L354 150 M320 136 L354 136 M320 136 L320 150 M354 136 L354 150" stroke-width="1.5"/>
+  <path d="M322 224 L322 220 L352 220 L352 224" stroke-width="1"/>
+  <path d="M326 150 L326 220 M348 150 L348 220" stroke-width="1" stroke-dasharray="3 5"/>
+  <path d="M310 54 L690 54 L697 58 L692 63 M742 62 L748 56 L756 54 L1180 54 L1186 59 L1182 64 M1238 63 L1244 54 L1520 54"/>
+  <path d="M348 60 L686 60 M760 60 L1176 60 M1250 60 L1500 60" stroke-width="1"/>
+  <path d="M700 68 L706 76 L712 70 M1192 70 L1197 79 L1203 72" stroke-width="1"/>
+  <path d="M1500 60 L1500 172 L1494 180 M1520 54 L1520 166 L1527 176"/>
+  <path d="M1500 224 L1500 212 L1506 206 M1520 224 L1520 208"/>
+  <path d="M1503 196 L1510 190 L1517 196 L1510 200 Z M1530 220 L1536 213 L1543 218 Z M1548 222 L1552 217 L1557 222 Z" stroke-width="1"/>
+  <path d="M1540 224 L1548 214 L1566 210 L1580 216 L1588 224" stroke-width="1.5"/>
+  <!-- Columns: two standing under the roof, one broken off at the stump with its drums fallen on
+       the floor. -->
+  <path d="M511 68 L511 216 M529 68 L529 216"/>
+  <rect x="505" y="60" width="30" height="8" stroke-width="1.5"/>
+  <rect x="505" y="216" width="30" height="8" stroke-width="1.5"/>
+  <path d="M1291 68 L1291 216 M1309 68 L1309 216"/>
+  <rect x="1285" y="60" width="30" height="8" stroke-width="1.5"/>
+  <rect x="1285" y="216" width="30" height="8" stroke-width="1.5"/>
+  <rect x="705" y="216" width="30" height="8" stroke-width="1.5"/>
+  <path d="M711 216 L711 176 L716 170 L722 178 L729 168 L729 216"/>
+  <path d="M744 224 h28 v-15 h-28 Z M780 224 l5 -14 l15 5 l-5 14 Z" stroke-width="1"/>
+  <path d="M758 209 L758 224" stroke-width="1"/>
+  <!-- The back wall's shelves, unmarked, and cracks across the wall. -->
+  <rect x="560" y="88" width="150" height="34" rx="2" stroke-width="1"/>
+  <path d="M578 93 L578 117 M596 93 L596 117 M614 93 L614 117 M632 93 L632 117 M650 93 L650 117 M668 93 L668 117 M686 93 L686 117" stroke-width="1"/>
+  <rect x="1340" y="92" width="130" height="30" rx="2" stroke-width="1"/>
+  <path d="M1356 97 L1356 117 M1372 97 L1372 117 M1388 97 L1388 117 M1404 97 L1404 117 M1420 97 L1420 117 M1436 97 L1436 117 M1452 97 L1452 117" stroke-width="1"/>
+  <path d="M420 90 L436 112 L430 128 L446 152 M1060 80 L1072 100 L1066 118 M620 150 L646 166 L640 184 L664 200 M1210 120 L1226 140 L1218 160 L1236 176" stroke-width="1"/>
+  <!-- A shelf toppled across the floor against the far column, its records spilt. -->
+  <g transform="rotate(-9 1236 206)">
+    <rect x="1170" y="184" width="130" height="30" rx="2" stroke-width="1"/>
+    <path d="M1188 189 V209 M1206 189 V209 M1224 189 V209 M1242 189 V209 M1260 189 V209 M1278 189 V209 M1296 189 V209" stroke-width="1"/>
   </g>
-  <path d="M690 600 h10 v8 h-10 Z M712 618 l9 -3 l3 8 l-9 3 Z M868 590 h10 v8 h-10 Z" stroke-width="1"/>
-  <!-- The record shelf: two rows of record slots, the one the bot is sent for bracketed, and
-       the place it stands to take it (record_shelf). -->
-  <rect x="690" y="216" width="160" height="60" rx="2"/>
-  <path d="M690 246 H850" stroke-width="1"/>
-  <path d="M710 222 V240 M710 252 V270 M730 222 V240 M730 252 V270 M750 222 V240 M750 252 V270 M770 222 V240 M770 252 V270 M790 222 V240 M790 252 V270 M810 222 V240 M810 252 V270 M830 222 V240 M830 252 V270" stroke-width="1"/>
-  <path d="M754 249 V242 H761 M779 242 H786 V249 M786 275 V282 H779 M761 282 H754 V275"/>
-  <circle cx="770" cy="292" r="4" stroke-width="1"/>
-  <!-- The guard post (patrol_post): an octagonal booth. -->
-  <path d="M1050 552 L1032 570 L1008 570 L990 552 L990 528 L1008 510 L1032 510 L1050 528 Z"/>
-  <circle cx="1020" cy="540" r="14" stroke-width="1"/>
-  <path d="M1020 500 V494 M1020 580 V586 M980 540 H974 M1060 540 H1066" stroke-width="1"/>
-  <!-- The patrol's beat, and its watch beside the shelf (patrol_watch) with the dashed arc of
-       its sightline turned on the bracketed slot. -->
-  <path d="M992 503 L881 354" stroke-width="1" stroke-dasharray="2 10"/>
-  <circle cx="870" cy="340" r="10" stroke-width="1"/>
-  <path d="M817 359 A56 56 0 0 1 851 287" stroke-dasharray="10 8"/>
-  <path d="M857 345 L817 359 M865 327 L851 287" stroke-width="1" stroke-dasharray="3 7"/>
+  <path d="M1176 222 L1186 222 L1186 214 L1176 214 Z M1150 222 L1158 218 L1162 224 Z M1262 222 L1272 222 L1272 216 L1262 216 Z" stroke-width="1"/>
+  <!-- The record shelf: a freestanding rack of four rows of record slots; the slot the bot is sent
+       for is bracketed, low on the near end, and the bot stands on the floor before it
+       (record_shelf), over the floor mark. -->
+  <path d="M880 224 L880 90 M1040 90 L1040 224"/>
+  <path d="M874 90 L1046 90"/>
+  <path d="M880 128 L1040 128 M880 160 L1040 160 M880 192 L1040 192 M880 222 L1040 222" stroke-width="1"/>
+  <path d="M896 102 L896 122 M912 102 L912 122 M928 102 L928 122 M944 102 L944 122 M960 102 L960 122 M976 102 L976 122 M992 102 L992 122 M1008 102 L1008 122 M1024 102 L1024 122 M896 134 L896 154 M912 134 L912 154 M928 134 L928 154 M944 134 L944 154 M960 134 L960 154 M976 134 L976 154 M992 134 L992 154 M1008 134 L1008 154 M1024 134 L1024 154 M896 166 L896 186 M912 166 L912 186 M928 166 L928 186 M944 166 L944 186 M960 166 L960 186 M976 166 L976 186 M992 166 L992 186 M1008 166 L1008 186 M1024 166 L1024 186 M896 198 L896 218 M912 198 L912 218 M928 198 L928 218 M944 198 L944 218 M960 198 L960 218 M976 198 L976 218 M992 198 L992 218 M1008 198 L1008 218 M1024 198 L1024 218" stroke-width="1"/>
+  <path d="M887 169 L887 162 L894 162 M898 162 L905 162 L905 169 M905 183 L905 190 L898 190 M894 190 L887 190 L887 183"/>
+  <path d="M850 227 L858 221 L866 227" stroke-width="1"/>
+  <!-- The guard post (patrol_post): a booth with its roof, its posts and an octagonal port; the
+       patrol stands in it. -->
+  <path d="M1374 142 L1466 142 M1382 142 L1382 224 M1458 142 L1458 224"/>
+  <path d="M1378 136 L1462 136 M1378 136 L1374 142 M1462 136 L1466 142" stroke-width="1.5"/>
+  <path d="M1428.3 161.4 L1423.4 166.3 L1416.6 166.3 L1411.7 161.4 L1411.7 154.6 L1416.6 149.7 L1423.4 149.7 L1428.3 154.6 Z" stroke-width="1"/>
+  <!-- The patrol's beat along the floor, from the post to its watch before the shelf
+       (patrol_watch), marked by the small ring; the dashed arc is its sightline, turned on the
+       bracketed slot. -->
+  <path d="M1372 220 L1142 220" stroke-width="1" stroke-dasharray="2 10"/>
+  <circle cx="1126" cy="202" r="10" stroke-width="1"/>
+  <path d="M1060 206.7 A66 66 0 0 1 1073.6 165.9" stroke-dasharray="10 8"/>
+  <path d="M1110 206.2 L1060 206.7 M1113.3 196.3 L1073.6 165.9" stroke-width="1" stroke-dasharray="3 7"/>
+  <!-- Cracks across the walkway. -->
+  <path d="M470 224 L476 232 L490 236 M1080 224 L1088 233 L1100 235 M1370 224 L1366 234" stroke-width="1"/>
 </svg>
