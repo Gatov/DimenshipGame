@@ -40,13 +40,23 @@ public readonly record struct ScreenSize(int Width, int Height)
 /// as separate fields anyway, so that turning the backdrop off and on again restores the frost
 /// choice the player actually made instead of silently resetting it.
 /// </para>
+/// <para>
+/// <see cref="ReduceMotion"/> turns decorative motion off: the campaign intro then appears whole,
+/// its glass already up and its drawings already drawn, instead of rising, tracing and flickering
+/// on (<c>docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md</c>,
+/// Decision 9). The demo's glass does not read it, because a presenter shows that motion on
+/// purpose and runs the demo on a machine they set up. It is a graphics setting rather than a gameplay one because it is about how things
+/// are drawn. It does not reach the belt pips' glide, which is information rather than decoration:
+/// a player who turns motion down still needs to see which lines are carrying.
+/// </para>
 /// </summary>
 public sealed record GraphicsSettings(
     WindowMode Mode,
     ScreenSize Resolution,
     int UiScalePermille,
     bool Backdrop,
-    bool FrostedPanels);
+    bool FrostedPanels,
+    bool ReduceMotion);
 
 /// <summary>
 /// What the player chose about volume. Levels are permille of linear amplitude, converted to
@@ -86,7 +96,8 @@ public sealed record SettingsState(GraphicsSettings Graphics, SoundSettings Soun
             new ScreenSize(1920, 1080),
             UiScalePermille: 1000,
             Backdrop: true,
-            FrostedPanels: true),
+            FrostedPanels: true,
+            ReduceMotion: false),
         new SoundSettings(
             MasterVolumePermille: 800,
             MusicVolumePermille: 800,

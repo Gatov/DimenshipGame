@@ -60,7 +60,9 @@ The demo's intro shows the opening and the shift, and nothing later.
 These are the six sentences the demo shows. The plate shows drawing *i* with sentence *i*.
 
 The sentences are copied into `PublisherDemo.cs` (`Beats`), and a change starts here and is
-copied there. `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` fails the build if a
+copied there. The intro's four are copied a second time, with their drawings, into
+`dimenship/content/scenarios/introduction.json`, whose campaign intro tells the same opening;
+`IntroductionStoryTests` fails until the two copies agree. `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` fails the build if a
 placeholder comes back. The checkpoints do not hold the text, so a change to it needs no
 re-recording.
 

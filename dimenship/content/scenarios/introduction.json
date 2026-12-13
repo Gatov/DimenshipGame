@@ -1,0 +1,28 @@
+{
+  "id": "introduction",
+  "label": "Introduction",
+  "basedOn": "default_vessel",
+  "intro": {
+    "kicker": "REFUGE STRATUM",
+    "title": "Four minutes",
+    "body": [
+      {
+        "art": "intro_1",
+        "text": "I was tuning the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him."
+      },
+      {
+        "art": "intro_2",
+        "text": "Enforcement was already on its way. It gave me four minutes."
+      },
+      {
+        "art": "intro_3",
+        "text": "I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day."
+      },
+      {
+        "art": "intro_4",
+        "text": "Here I can think. I can plan. I can't go back — but my machines can."
+      }
+    ]
+  },
+  "notes": "The guided start: the shipped vessel, opened with the campaign intro, and later with the briefing's first steps. basedOn takes default_vessel's vessel whole, so a layout edit there reaches this scenario too; beside it only id, label, notes and intro may be given, and one level only (the base must have a vessel of its own). The intro is plain text: a kicker of at most 48 characters, a title of at most 72, and one to four paragraphs of at most 280 each, with no line breaks or markup, because the panel that shows it is a fixed size. Its four sentences and drawings are the story's intro, from docs/Story v0.1.md section 2, the same ones the demo's intro plate shows: a change to them starts in that document and is copied both here and into PublisherDemo.cs, and TheIntroduction_TellsTheStorysIntro fails until both agree. A paragraph's art names one of the story's drawings without folder or extension (intro_1 is dimenship/assets/demo/intro_1.svg). The title is not the story's; it is this panel's. See docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md."
+}

@@ -37,7 +37,52 @@ public sealed record Scenario(
     IReadOnlyList<PowerSinkId> Sinks,
     IReadOnlyList<SchematicId> UnlockedSchematics,
     IReadOnlyList<ScenarioTask> InitialTasks,
-    IReadOnlyList<ScenarioTransfer> InitialTransfers);
+    IReadOnlyList<ScenarioTransfer> InitialTransfers)
+{
+    /// <summary>
+    /// The text a new game of this scenario opens with, or null for none. The kernel never reads
+    /// it; it is carried for the shell's campaign intro
+    /// (<c>docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md</c>).
+    /// <para>
+    /// It sits here rather than in the shell because it belongs to a campaign, and a campaign is
+    /// content: an edited intro reaches every game of the scenario, including ones in progress,
+    /// because the scenario is retained in content and never written to a save. An init property
+    /// rather than a positional one, because no rule of the vessel depends on it, and every
+    /// scenario built in a test would otherwise have to name a value nothing reads.
+    /// </para>
+    /// </summary>
+    public ScenarioIntro? Intro { get; init; }
+}
+
+/// <summary>
+/// A scenario's opening text: a kicker line, a title and one to four paragraphs, each with an
+/// optional picture. Four because the story's own intro is four sentences, each under its drawing
+/// (<c>docs/Story v0.1.md</c>, section 2).
+/// <para>
+/// Lengths are content rules, checked by the loader with the field named
+/// (<see cref="MaxKickerLength"/> and the rest). The panel that shows it is a fixed size, and copy
+/// that did not fit would otherwise be clipped on screen, where nobody reports it.
+/// </para>
+/// </summary>
+public sealed record ScenarioIntro(string Kicker, string Title, IReadOnlyList<IntroParagraph> Body)
+{
+    public const int MaxKickerLength = 48;
+    public const int MaxTitleLength = 72;
+    public const int MaxParagraphLength = 280;
+    public const int MaxParagraphs = 4;
+}
+
+/// <summary>
+/// One paragraph of an intro and the picture beside it.
+/// <para>
+/// <see cref="Art"/> is a name, not a path: the shell finds the drawing by convention among the
+/// story's line art (<c>Dimenship.ShellModel.StoryArt.PathOf</c>), the way the loadout composer
+/// finds a fitting's image, and leaves the drawing out with a warning when there is none. The loader
+/// cannot check it, because the art is outside the content tree, and content that named a path would
+/// be naming the shell's folders.
+/// </para>
+/// </summary>
+public sealed record IntroParagraph(string Text, string? Art);
 
 /// <summary>
 /// A storage this campaign starts with.

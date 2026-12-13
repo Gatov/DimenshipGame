@@ -37,6 +37,12 @@ public sealed class ShellActions
     public required Action SettingsRequested { get; init; }
 
     /// <summary>
+    /// Show the running scenario's intro again, at the quicker pace. The Vessel menu's
+    /// <i>Introduction</i>, present only while the scenario has one.
+    /// </summary>
+    public required Action IntroRequested { get; init; }
+
+    /// <summary>
     /// A node or edge was selected in the focus view, or the selection was cleared. Routed
     /// through here rather than the focus view reaching for the inspector zone directly, so that
     /// what a selection does to the layout stays one decision in one place.

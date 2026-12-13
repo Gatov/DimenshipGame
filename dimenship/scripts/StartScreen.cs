@@ -14,7 +14,7 @@ public partial class StartScreen : Control
 
     private Label _titleLabel = null!;
     private Label _versionLabel = null!;
-    private Button _playButton = null!;
+    private Button? _firstScenario;
     private Button _settingsButton = null!;
     private Button _quitButton = null!;
     private SettingsOverlay? _settings;
@@ -43,30 +43,20 @@ public partial class StartScreen : Control
 
         _titleLabel = GetNode<Label>("CenterContainer/VBoxContainer/TitleLabel");
         _versionLabel = GetNode<Label>("CenterContainer/VBoxContainer/VersionLabel");
-        _playButton = GetNode<Button>("CenterContainer/VBoxContainer/PlayButton");
         _settingsButton = GetNode<Button>("CenterContainer/VBoxContainer/SettingsButton");
         _quitButton = GetNode<Button>("CenterContainer/VBoxContainer/QuitButton");
 
         _titleLabel.Text = GameInfo.Title;
         _versionLabel.Text = GameInfo.DisplayVersion;
 
-        _playButton.Pressed += OnPlayPressed;
+        AddScenarioButtons();
 
         // Built here and not in the scene: it is the demo's one door, and keeping it beside the
         // code that reads it means the entry cannot be left in the scene with nothing behind it.
-        // It copies Play's size flags and minimum size so the column reads as one stack of equals,
-        // and sits after Play so keyboard focus still starts there.
-        var demoButton = new Button
-        {
-            Name = "DemoButton",
-            Text = "Demo",
-            CustomMinimumSize = _playButton.CustomMinimumSize,
-            SizeFlagsHorizontal = _playButton.SizeFlagsHorizontal,
-            SizeFlagsVertical = _playButton.SizeFlagsVertical,
-            ThemeTypeVariation = _playButton.ThemeTypeVariation,
-        };
-        _playButton.GetParent().AddChild(demoButton);
-        _playButton.GetParent().MoveChild(demoButton, _playButton.GetIndex() + 1);
+        // It sits after the scenarios, so keyboard focus still starts on the Introduction.
+        var demoButton = LikeSettings("Demo");
+        demoButton.Name = "DemoButton";
+        InsertBeforeSettings(demoButton);
         demoButton.Pressed += OnDemoPressed;
 
         _settingsButton.Pressed += OnSettingsPressed;
@@ -75,7 +65,7 @@ public partial class StartScreen : Control
         // Platforms where the OS owns app lifetime have no business showing a Quit button.
         _quitButton.Visible = OS.GetName() is not ("Android" or "iOS" or "Web");
 
-        _playButton.GrabFocus();
+        (_firstScenario ?? _settingsButton).GrabFocus();
 
         // Last, so the Demo button the autopilot presses exists. The autopilot is added to the root
         // and not to this scene, because the scene change to the shell frees this screen and the
@@ -105,14 +95,56 @@ public partial class StartScreen : Control
         GetTree().Quit(allOk ? 0 : 1);
     }
 
-    private void OnPlayPressed()
+    /// <summary>
+    /// One button per scenario, in manifest order, where Play was: the Introduction first, then
+    /// Free play (<c>2026-12-12-projection-panel-and-campaign-intro-design.md</c>, Decision 17).
+    /// The first takes focus, so a new player pressing Enter lands in the Introduction. A separate
+    /// scenario-selection screen was rejected: two entries do not need a screen, and a step between
+    /// the title and the game is one every player pays for.
+    /// </summary>
+    private void AddScenarioButtons()
     {
+        foreach (var scenario in ShellContent.Scenarios)
+        {
+            var button = LikeSettings(scenario.Label);
+            button.Pressed += () => OnScenarioPressed(scenario);
+            InsertBeforeSettings(button);
+            _firstScenario ??= button;
+        }
+    }
+
+    /// <summary>A button sized and themed as the scene's own, so the column reads as one stack of equals.</summary>
+    private Button LikeSettings(string text) => new()
+    {
+        Text = text,
+        CustomMinimumSize = _settingsButton.CustomMinimumSize,
+        SizeFlagsHorizontal = _settingsButton.SizeFlagsHorizontal,
+        SizeFlagsVertical = _settingsButton.SizeFlagsVertical,
+        ThemeTypeVariation = _settingsButton.ThemeTypeVariation,
+    };
+
+    private void InsertBeforeSettings(Button button)
+    {
+        var column = _settingsButton.GetParent();
+        column.AddChild(button);
+        column.MoveChild(button, _settingsButton.GetIndex());
+    }
+
+    private void OnScenarioPressed(Dimenship.Core.Content.Scenario scenario)
+    {
+        ShellLaunch.NewGame(scenario);
         OpenShell();
     }
 
-    /// <summary>The same scene as Play. The only difference is the note the shell reads on opening.</summary>
+    /// <summary>
+    /// The shipped vessel, as Free play opens it. The only difference is the note the shell reads on
+    /// opening. It records the default vessel as the game to start, so a demo opened after an
+    /// Introduction, by way of the Vessel menu's return to this screen, runs on Free play's vessel
+    /// with no intro of its own over the demo's intro plate.
+    /// </summary>
     private void OnDemoPressed()
     {
+        ShellLaunch.NewGame(ShellContent.DefaultVessel);
         DemoSession.Request();
         OpenShell();
     }
@@ -125,7 +157,7 @@ public partial class StartScreen : Control
             GD.PushError($"Failed to load {GameScenePath}: {error}");
 
             // A refused change leaves this screen up with a request nobody will read, and the next
-            // PLAY would take it and open a demo.
+            // scenario press would take it and open a demo.
             DemoSession.TakeRequest();
         }
     }
@@ -145,7 +177,7 @@ public partial class StartScreen : Control
         _settings.Closed += () =>
         {
             _settings = null;
-            // Focus returns to the button the player left, not to Play: a menu that moves the
+            // Focus returns to the button the player left, not to the first scenario: a menu that moves the
             // keyboard somewhere else on the way out loses whoever was navigating by keyboard.
             _settingsButton.GrabFocus();
         };

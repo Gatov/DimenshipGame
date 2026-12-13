@@ -15,7 +15,8 @@ public class SettingsSerializerTests
                 new ScreenSize(2560, 1440),
                 UiScalePermille: 1250,
                 Backdrop: false,
-                FrostedPanels: false),
+                FrostedPanels: false,
+                ReduceMotion: true),
             new SoundSettings(
                 MasterVolumePermille: 640,
                 MusicVolumePermille: 0,
@@ -70,7 +71,7 @@ public class SettingsSerializerTests
                 "Mode": "Holographic",
                 "Width": 1600, "Height": 900,
                 "UiScalePermille": 1100,
-                "Backdrop": true, "FrostedPanels": false
+                "Backdrop": true, "FrostedPanels": false, "ReduceMotion": false
               },
               "Sound": {
                 "MasterVolumePermille": 500, "MusicVolumePermille": 500, "MusicEnabled": true,
@@ -159,7 +160,8 @@ public class SettingsSerializerTests
     {
         const string json = """
             { "Graphics": { "Mode": "Windowed", "Width": 1280, "Height": 720,
-              "UiScalePermille": 1000, "Backdrop": true, "FrostedPanels": true } }
+              "UiScalePermille": 1000, "Backdrop": true, "FrostedPanels": true,
+              "ReduceMotion": false } }
             """;
 
         var result = SettingsSerializer.Load(json, Defaults);
@@ -192,7 +194,7 @@ public class SettingsSerializerTests
         const string json = """
             { "Graphics": { "Mode": "Windowed", "Width": 1920, "Height": 1080,
               "UiScalePermille": 1000, "Backdrop": true, "FrostedPanels": true,
-              "Bloom": true },
+              "ReduceMotion": false, "Bloom": true },
               "Sound": { "MasterVolumePermille": 800, "MusicVolumePermille": 800, "MusicEnabled": true,
               "EffectsVolumePermille": 800, "EffectsEnabled": true } }
             """;
@@ -204,5 +206,22 @@ public class SettingsSerializerTests
             result.UsedDefault,
             Is.False,
             "a settings file from a newer build must still open on an older one");
+    }
+
+    [Test]
+    public void Load_AFileFromBeforeReduceMotion_KeepsMotionOn_AndSaysTheFieldWasMissing()
+    {
+        const string json = """
+            { "Graphics": { "Mode": "Windowed", "Width": 1920, "Height": 1080,
+              "UiScalePermille": 1000, "Backdrop": true, "FrostedPanels": false },
+              "Sound": { "MasterVolumePermille": 800, "MusicVolumePermille": 800, "MusicEnabled": true,
+              "EffectsVolumePermille": 800, "EffectsEnabled": true } }
+            """;
+
+        var result = SettingsSerializer.Load(json, Defaults);
+
+        Assert.That(result.State.Graphics.ReduceMotion, Is.False, "motion is on unless a player turned it off");
+        Assert.That(result.State.Graphics.FrostedPanels, Is.False, "the fields the file has must survive");
+        Assert.That(result.Warnings.Count(w => w.Contains("ReduceMotion")), Is.EqualTo(1));
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -49,6 +50,14 @@ public sealed partial class ShellRoot : Control
     private Control? _backdropScrim;
     private SettingsOverlay? _settings;
     private DemoOverlay? _demo;
+    private CampaignIntro? _intro;
+
+    /// <summary>
+    /// Set when this shell was opened on a new game of a scenario with an intro, and cleared when
+    /// the intro opens. The intro waits for the first frame on which the centre zone has a size,
+    /// because it is placed on that zone and <c>_Ready</c> runs before any layout.
+    /// </summary>
+    private bool _introPending;
 
     /// <summary>
     /// The demo's director, kept beside the overlay and outliving it: the overlay frees itself after
@@ -107,6 +116,8 @@ public sealed partial class ShellRoot : Control
                 () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
                 RestartDemo);
         }
+
+        _introPending = ShellLaunch.TakeIntro();
     }
 
     private void AddDemoOverlay(DemoDirector director, DemoPorts ports)
@@ -221,6 +232,12 @@ public sealed partial class ShellRoot : Control
 
     public override void _Process(double delta)
     {
+        if (_introPending && _centre.Size.X > 0)
+        {
+            _introPending = false;
+            OpenIntro(GlassPace.First);
+        }
+
         // Snapshots are replaced wholesale rather than mutated, so reference inequality is an
         // exact change test — no dirty flags, no per-field comparison.
         var snapshot = _driver.Snapshot;
@@ -374,6 +391,8 @@ public sealed partial class ShellRoot : Control
             }
         },
 
+        IntroRequested = () => OpenIntro(GlassPace.Later),
+
         // The menu is modal, so the accelerators are suspended for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
         SettingsRequested = () =>
@@ -392,7 +411,7 @@ public sealed partial class ShellRoot : Control
                 // Not simply false: the demo overlay is the other writer of this flag. If a beat
                 // completed under the menu, its briefing is up now and must keep the keys off.
                 // IsInstanceValid covers an overlay queued for free but not yet gone.
-                _actions.Suspended = _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput;
+                _actions.Suspended = (_demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput) || _intro is not null;
             };
         },
 
@@ -555,6 +574,45 @@ public sealed partial class ShellRoot : Control
         }
     }
 
+    /// <summary>
+    /// The intro of the scenario this shell is running, or null when it has none. Read from the
+    /// scenario the start screen launched, since the shell has no load of a save yet; once it has,
+    /// this must read the world's scenario id, or a loaded Introduction would lose its menu entry.
+    /// </summary>
+    private static ScenarioIntro? RunningIntro => (ShellLaunch.Scenario ?? ShellContent.DefaultVessel).Intro;
+
+    /// <summary>
+    /// Opens the running scenario's intro over the base graph
+    /// (<c>2026-12-12-projection-panel-and-campaign-intro-design.md</c>, Decision 14). The overview
+    /// is shown first, because the story ends on the vessel behind the glass. Time is paused, and
+    /// not resumed on close, and the accelerators are held until it goes. Under reduce motion it
+    /// opens whole, at either pace.
+    /// </summary>
+    private void OpenIntro(GlassPace pace)
+    {
+        if (_intro is not null || _settings is not null || RunningIntro is not { } intro)
+        {
+            return;
+        }
+
+        if (_layout.ActiveFocus != OverviewId)
+        {
+            _actions.FocusRequested(OverviewId);
+        }
+
+        _driver.Pause();
+        _actions.Suspended = true;
+
+        var overlay = new CampaignIntro(intro, _centre, pace, Settings.Current.Graphics.ReduceMotion);
+        overlay.Closed += () =>
+        {
+            _intro = null;
+            _actions.Suspended = _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput;
+        };
+        _intro = overlay;
+        AddChild(overlay);
+    }
+
     private Control BuildMenuBar()
     {
         var bar = new HBoxContainer();
@@ -574,6 +632,14 @@ public sealed partial class ShellRoot : Control
             Icon = IconSlot.Load("control", "chevron_down"),
         };
         vessel.GetPopup().AddItem("Settings…", 0);
+
+        // Only while the running scenario has an intro: an entry that opened nothing would read as
+        // broken, and Free play has none.
+        if (RunningIntro is not null)
+        {
+            vessel.GetPopup().AddItem("Introduction", 3);
+        }
+
         vessel.GetPopup().AddSeparator();
         vessel.GetPopup().AddItem("Return to start screen", 1);
         vessel.GetPopup().AddItem("Quit", 2);
@@ -586,6 +652,9 @@ public sealed partial class ShellRoot : Control
                     break;
                 case 1:
                     GetTree().ChangeSceneToFile("res://scenes/StartScreen.tscn");
+                    break;
+                case 3:
+                    _actions.IntroRequested();
                     break;
                 default:
                     GetTree().Quit();

@@ -30,7 +30,9 @@ public static class ShellContent
         Scenarios.FirstOrDefault(s => s.Id == "default_vessel")
         ?? Scenarios[0];
 
-    public static SimulationEngine NewGame() => SimulationEngine.NewGame(Catalog, DefaultVessel);
+    /// <summary>A new game of <paramref name="scenario"/>, or of the default vessel when none is named.</summary>
+    public static SimulationEngine NewGame(Scenario? scenario = null) =>
+        SimulationEngine.NewGame(Catalog, scenario ?? DefaultVessel);
 
     private static ContentLoadResult Load()
     {
