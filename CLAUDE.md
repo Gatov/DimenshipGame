@@ -620,7 +620,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile`
   frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads
   and clears it, so a spent request can never make a later NEW CAMPAIGN play the beats over a
-  player's own vessel. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
+  player's own vessel. **A demo shell neither reads nor saves `user://layout.json`**, as a rehearsal
+  does not: it opens on `ShellRoot`'s Defaults (the base graph, which the first hint names), because
+  a demo that read the file opened on whatever view the laptop last showed, and one that saved it
+  would change the layout a later campaign opens with. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
