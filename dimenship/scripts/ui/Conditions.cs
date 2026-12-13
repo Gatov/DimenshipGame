@@ -57,6 +57,67 @@ public static class Conditions
             };
 
     /// <summary>
+    /// The word for a postponement shown as a state, on an unbuilt slot's construction line: BLOCKED
+    /// only for output that cannot be put down, HELD for an order on hold, and WAITING for anything
+    /// else, by the same <see cref="UtilizationWindow.CategoryOf"/> reading as <see cref="Colour"/>.
+    /// The line once said BLOCKED for every postponement, so a Launch Pad whose unit was simply not
+    /// made yet read BLOCKED — MISSING INPUT, and a playtester took it for a mistake of theirs.
+    /// </summary>
+    public static string Verb(PostponeReason? reason) =>
+        UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason) switch
+        {
+            UtilizationCategory.WaitingOutput => "BLOCKED",
+            UtilizationCategory.Held => "HELD",
+            _ => "WAITING",
+        };
+
+    /// <summary>
+    /// A sentence saying what a facility's standing means and whether the player need do anything,
+    /// for the card's tooltip. The headline is one or two words, and two of them (Changeover,
+    /// Throttled) are words a newcomer has no way to learn from the screen alone; a playtest found
+    /// Changeover read as an unexplained delay. Empty for a standing that explains itself.
+    /// <para>
+    /// No live reading goes in it. Godot does not redraw a tooltip already showing when its text
+    /// changes, so a count put here stood frozen on screen while the headline under it counted down,
+    /// and stayed up after the changeover had ended. The headline carries the count.
+    /// </para>
+    /// </summary>
+    public static string Explain(ExecutorCondition condition) => condition.Standing switch
+    {
+        ExecutorStanding.ChangingOver =>
+            "Changeover: re-tooling for a different schematic; the headline counts the ticks left. "
+            + "Nothing is made meanwhile, and every switch between schematics costs this time again.",
+        ExecutorStanding.Waiting =>
+            $"Waiting: it has work, but {Describe(condition.Reason).ToLowerInvariant()}. "
+            + "Not a fault: it carries on by itself when that changes.",
+        ExecutorStanding.Throttled =>
+            "Throttled: the vessel has not enough power for it to run at full rate.",
+        ExecutorStanding.Held =>
+            "Held: its order is on hold. Release the plan in Operations to carry on.",
+        ExecutorStanding.Blocked =>
+            "Blocked: it has finished output it cannot put down. Make room where the output goes.",
+        _ => string.Empty,
+    };
+
+    /// <summary>
+    /// The tooltip for an unbuilt slot's construction line, which names a phase only: building is
+    /// one order whose unit is made elsewhere and carried here, and nothing on the card says so.
+    /// </summary>
+    public static string Explain(ConstructionProgress progress) => progress.Phase switch
+    {
+        ConstructionPhase.Unplanned => "Not built. Double-click, or select it and press BUILD in the inspector.",
+        ConstructionPhase.Queued or ConstructionPhase.ProducingUnit =>
+            "Its construction unit is being made in a factory. The slot builds itself once the unit arrives.",
+        ConstructionPhase.InTransit => "Its construction unit is on its way here.",
+        ConstructionPhase.Blocked => Verb(progress.BlockedReason) == "WAITING"
+            ? $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "
+              + "the unit is still being made or carried, and the slot builds itself when it arrives."
+            : $"{Verb(progress.BlockedReason)}: {Describe(progress.BlockedReason).ToLowerInvariant()}.",
+        ConstructionPhase.Complete => "The unit has arrived; the slot is being commissioned.",
+        _ => string.Empty,
+    };
+
+    /// <summary>
     /// A production facility's standing (U3) as a word, a colour and a status glyph. Only
     /// <see cref="ExecutorStanding.Blocked"/> takes the fault colour: a factory waiting for input
     /// it has asked for is not broken, and painting it the colour of one that is teaches the player
