@@ -102,6 +102,23 @@ public static class GraphCamera
             MathF.Floor(ay + ((ty - ay) / remaining)));
     }
 
+    /// <summary>
+    /// The same step, panned so the middle of <paramref name="card"/> (a rectangle in content
+    /// coordinates) is the middle of the view, on whole pixels. The step is kept because a command
+    /// that points at a card has no business changing how much of the scheme the player chose to
+    /// see; it only moves the view to where the card is. No clamp to the scheme's edges: a card
+    /// at the border centres anyway, and the empty margin beside it is the honest picture.
+    /// </summary>
+    public static View Centre(View view, (int X, int Y, int W, int H) card, float viewW, float viewH)
+    {
+        var scale = view.Scale;
+        return view with
+        {
+            PanX = MathF.Floor((viewW / 2f) - ((card.X + (card.W / 2f)) * scale)),
+            PanY = MathF.Floor((viewH / 2f) - ((card.Y + (card.H / 2f)) * scale)),
+        };
+    }
+
     /// <summary>The pan that keeps the content point under the cursor there at another step.</summary>
     private static (float X, float Y) Anchored(View view, int step, float cursorX, float cursorY)
     {

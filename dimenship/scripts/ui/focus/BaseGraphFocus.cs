@@ -56,6 +56,12 @@ public sealed partial class BaseGraphFocus : PanelBase
     private bool _panned;
     private Vector2 _pressedAt;
     private GraphSelection? _selection;
+
+    // Whether a deferred application of the pending frame is already waiting for the next frame.
+    private bool _frameRequested;
+
+    // The selection this mount found parked on the context, which has already pulsed.
+    private GraphSelection? _mountedSelection;
     private Vector2 _content;
     private bool _built;
 
@@ -84,6 +90,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     {
         _context = context;
         _selection = context.CurrentSelection;
+        _mountedSelection = _selection;
 
         // Clamped rather than trusted, for the reason every reading off a shared surface is: the
         // step is an index into GraphCamera.Steps, and a value from outside that range would not misdraw —
@@ -103,6 +110,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         // On a remount the layout and the viewport may both be ready already, and no resize or
         // first snapshot will come along to frame a session that has not been framed.
         FrameOnce();
+        RequestPendingFrame();
     }
 
     public override void _Ready()
@@ -122,7 +130,11 @@ public sealed partial class BaseGraphFocus : PanelBase
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         _viewport.GuiInput += OnViewportInput;
-        _viewport.Resized += FrameOnce;
+        _viewport.Resized += () =>
+        {
+            FrameOnce();
+            RequestPendingFrame();
+        };
         column.AddChild(_viewport);
 
         _canvas = new GraphCanvas();
@@ -163,8 +175,10 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         // The first snapshot after a mount builds the cards, and the selection it finds is the one
         // parked on the context from before the view change: it pulsed when it was made, so it is
-        // drawn settled. Every selection after that pulses.
-        ApplySelection(pulse: !first);
+        // drawn settled. A selection made since the mount, which is what a command that switches
+        // here and selects in one breath leaves, has not pulsed and does. Every selection after
+        // the first snapshot pulses.
+        ApplySelection(pulse: !first || _selection != _mountedSelection);
 
         // After the edges, not after the cards: a route that goes round the outermost column
         // widens the content (see Routes), and the first frame must hold it.
@@ -172,6 +186,8 @@ public sealed partial class BaseGraphFocus : PanelBase
         {
             FrameOnce();
         }
+
+        RequestPendingFrame();
     }
 
     /// <summary>
@@ -185,6 +201,39 @@ public sealed partial class BaseGraphFocus : PanelBase
     {
         _selection = selection;
         ApplySelection();
+
+        RequestPendingFrame();
+    }
+
+    /// <summary>
+    /// Asks for <see cref="ShellContext.PendingGraphFrame"/> to be applied, one frame from now. Not
+    /// at once, from any of the places that can supply what it waits for (a mount, a snapshot, a
+    /// resize, a selection): the command that parks it also opens the inspector, which narrows this
+    /// viewport on the layout pass that follows, and a resize signal can arrive mid-pass with the
+    /// size from before it. Centring then centres the card in a view that is about to be a fifth
+    /// smaller and leaves it off to one side of the one the player sees. A frame later the
+    /// containers have all sorted. One request is in flight at a time, so a burst of resizes is
+    /// one frame's work.
+    /// </summary>
+    private void RequestPendingFrame()
+    {
+        if (_frameRequested || _context?.PendingGraphFrame is null)
+        {
+            return;
+        }
+
+        _frameRequested = true;
+        _ = ApplyPendingFrameNextFrame();
+    }
+
+    private async System.Threading.Tasks.Task ApplyPendingFrameNextFrame()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        _frameRequested = false;
+        if (IsInstanceValid(this) && IsInsideTree())
+        {
+            ApplyPendingFrame();
+        }
     }
 
     /// <summary>
@@ -612,6 +661,35 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         context.GraphFramed = true;
         Fit();
+    }
+
+    /// <summary>
+    /// Centres the card <see cref="ShellContext.PendingGraphFrame"/> names, once, keeping the zoom
+    /// step. It waits for what it needs, a built layout and a measured viewport, which arrive in
+    /// either order, so every place that can supply the second one asks through
+    /// <see cref="RequestPendingFrame"/> and only the application that finds both does anything;
+    /// the target is cleared then, even when no card answers to it.
+    /// </summary>
+    private void ApplyPendingFrame()
+    {
+        if (_context is not { PendingGraphFrame: { } target } context
+            || !_built || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+        {
+            return;
+        }
+
+        context.PendingGraphFrame = null;
+        var card = _cards.FirstOrDefault(c => c.Selection == target);
+        if (card is null)
+        {
+            return;
+        }
+
+        Look(GraphCamera.Centre(
+            Camera,
+            ((int)card.Position.X, (int)card.Position.Y, (int)card.Size.X, (int)card.Size.Y),
+            _viewport.Size.X,
+            _viewport.Size.Y));
     }
 
     /// <summary>Takes a camera <see cref="GraphCamera"/> worked out, and shows it.</summary>

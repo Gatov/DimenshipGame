@@ -83,6 +83,14 @@ public sealed class ShellActions
     /// </summary>
     public required Action<PresenterCommand> PresenterRequested { get; init; }
 
+    /// <summary>
+    /// Take the player to the Launch Pad to use: the base graph focused, the pad selected with its
+    /// halo and framed, and the inspector open on it. It never opens the holoscreen. Which pad is
+    /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s answer, so the Debug menu now and
+    /// a briefing's <see cref="Labels.GoToLaunchPad"/> later reach one implementation.
+    /// </summary>
+    public required Action GoToLaunchPadRequested { get; init; }
+
     /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 

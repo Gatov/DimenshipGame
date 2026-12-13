@@ -22,6 +22,13 @@ namespace Dimenship.Ui;
 /// </summary>
 public static class Labels
 {
+    /// <summary>
+    /// The command that takes the player to the Launch Pad to use (<see cref="ShellActions.GoToLaunchPadRequested"/>).
+    /// Its words are fixed here because the campaign's lawyer plate will carry them as a button, and
+    /// the Debug menu's entry is the same command.
+    /// </summary>
+    public const string GoToLaunchPad = "GO TO LAUNCH PAD";
+
     public static string Item(ItemId id) =>
         (ShellContent.Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
 

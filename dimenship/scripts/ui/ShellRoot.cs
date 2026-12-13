@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -580,6 +581,37 @@ public sealed partial class ShellRoot : Control
 
         IntroRequested = () => OpenIntro(GlassPace.Later),
 
+        // The order matters, and each step is the one a Missions card's click already takes. The
+        // frame is parked first so a graph mounted by the focus change finds it. The selection is
+        // made after the focus change, when a mounted graph has built its cards from the snapshot
+        // Zone.Show hands it, so the halo pulses: a selection made before then would be drawn
+        // settled, as a restored one is. Selecting the pad that is already selected is cleared
+        // first, because a card pulses only on a change and the player was just pointed here.
+        GoToLaunchPadRequested = () =>
+        {
+            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+            if (_lastSnapshot is null || LaunchPadChoice.For(_lastSnapshot, pads) is not { } pad)
+            {
+                return;
+            }
+
+            var selection = new GraphSelection(GraphNodeKind.Executor, pad.Value);
+            _context.PendingGraphFrame = selection;
+
+            if (_layout.ActiveFocus != OverviewId)
+            {
+                _actions.FocusRequested(OverviewId);
+            }
+
+            if (_context.CurrentSelection == selection)
+            {
+                _actions.SelectionChanged(null);
+            }
+
+            _actions.SelectionChanged(selection);
+            _actions.InspectRequested();
+        },
+
         // The menu is modal, so the accelerators are suspended for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
         SettingsRequested = () =>
@@ -860,10 +892,21 @@ public sealed partial class ShellRoot : Control
                 Icon = IconSlot.Load("control", "chevron_down"),
             };
             debug.GetPopup().AddItem("Advance 1 hour", 0);
+            debug.GetPopup().AddItem("Go to launch pad", 1);
 
             // One tick is one simulated second, so an hour is Units.TicksPerHour — not 60, which
             // is a minute, and not a Step() loop, which no-ops unless the sim is paused.
-            debug.GetPopup().IdPressed += _ => _driver.AdvanceTicks(Units.TicksPerHour);
+            debug.GetPopup().IdPressed += id =>
+            {
+                if (id == 1)
+                {
+                    _actions.GoToLaunchPadRequested();
+                }
+                else
+                {
+                    _driver.AdvanceTicks(Units.TicksPerHour);
+                }
+            };
             bar.AddChild(debug);
         }
 
