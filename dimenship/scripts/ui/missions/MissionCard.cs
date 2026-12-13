@@ -46,6 +46,14 @@ public sealed partial class MissionCard : PanelContainer
     private const long CountCap = 999;
 
     private readonly Func<MissionId, MissionProgram> _program;
+
+    /// <summary>
+    /// The square the card's frame leaves, which the still is laid out in. The scene is not a child of
+    /// the card itself, because the card would size it and the crop for the new size would then lay it
+    /// out a second time; sized from here, it takes its size and its window in one layout.
+    /// </summary>
+    private readonly Control? _stage;
+
     private readonly MissionScene? _scene;
     private readonly Label _title;
     private readonly Label _word;
@@ -53,10 +61,16 @@ public sealed partial class MissionCard : PanelContainer
     private readonly ProgressBar? _bar;
     private readonly Mark _mark;
 
-    /// <summary>The standing the still was last presented for; null until the first.</summary>
-    private (MissionId Mission, MissionPhase Phase, int Sortie, FeedAttention Attention)? _standing;
+    /// <summary>
+    /// The standing the still was last presented for; null until the first. The attention is not part
+    /// of it: the mark follows the attention on its own, and the attention changes neither the words
+    /// nor the scene.
+    /// </summary>
+    private (MissionId Mission, MissionPhase Phase, int Sortie)? _standing;
 
-    private MissionId? _bound;
+    /// <summary>The latest event the events card last worded, so an unchanged one is not worded again.</summary>
+    private SimEvent? _lastEvent;
+
     private bool _hasScene;
     private int _side;
 
@@ -71,17 +85,20 @@ public sealed partial class MissionCard : PanelContainer
 
         if (!key.IsEvents)
         {
+            _stage = new Control { MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(_stage);
+
             _scene = new MissionScene { Traced = false };
             _scene.ProblemFound += FallBack;
-            _scene.Resized += Recrop;
-            AddChild(_scene);
+            _stage.AddChild(_scene);
+            _stage.Resized += () => _scene.SetShape(_stage.Size, _scene.WindowFor(_stage.Size));
         }
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", 0);
         AddChild(column);
 
-        var top = Strip();
+        var top = ShellTheme.ScrimStrip();
         column.AddChild(top);
 
         var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -128,7 +145,7 @@ public sealed partial class MissionCard : PanelContainer
 
         column.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill });
 
-        var foot = Strip();
+        var foot = ShellTheme.ScrimStrip();
         column.AddChild(foot);
 
         var footColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -138,16 +155,7 @@ public sealed partial class MissionCard : PanelContainer
         _word = Line("", ShellTheme.Micro);
         footColumn.AddChild(_word);
 
-        _bar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1000,
-            ShowPercentage = false,
-            MouseFilter = MouseFilterEnum.Ignore,
-            CustomMinimumSize = new Vector2(0, BarHeight),
-        };
-        _bar.AddThemeStyleboxOverride("fill", ShellTheme.MeterFill(ShellPalette.Projection, BarHeight));
-        _bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(BarHeight));
+        _bar = ShellTheme.PermilleMeter(ShellPalette.Projection, BarHeight);
         footColumn.AddChild(_bar);
     }
 
@@ -189,24 +197,24 @@ public sealed partial class MissionCard : PanelContainer
             _bar.Value = moment?.TripPermille ?? 0;
         }
 
-        var standing = (mission.Id, mission.Phase, sortie, feed.Attention);
+        var standing = (mission.Id, mission.Phase, sortie);
         if (standing == _standing)
         {
             return;
         }
 
+        var rebind = _standing?.Mission != mission.Id;
         _standing = standing;
         _word.Text = Labels.Phase(mission, tick);
 
-        if (_bound != mission.Id)
+        if (rebind)
         {
-            _bound = mission.Id;
             Bind(mission, site);
         }
 
         if (_hasScene && moment is not null)
         {
-            _scene!.Present(mission, moment);
+            _scene!.Present(moment);
             Recrop();
         }
     }
@@ -219,17 +227,13 @@ public sealed partial class MissionCard : PanelContainer
     {
         _word.Text = unseen > CountCap ? $"{CountCap}+ NEW" : $"{unseen} NEW";
 
-        if (_line is null)
+        if (_line is null || ReferenceEquals(latest, _lastEvent))
         {
             return;
         }
 
-        var text = latest is null ? "" : EventLogPanel.Plain(latest);
-        if (_line.Text != text)
-        {
-            _line.Text = text;
-            _line.AddThemeColorOverride("font_color", latest is null ? ShellPalette.TextPrimary : EventLogPanel.Tag(latest).Colour);
-        }
+        _lastEvent = latest;
+        EventLogPanel.ShowLatest(_line, latest);
     }
 
     public override void _GuiInput(InputEvent @event)
@@ -272,23 +276,10 @@ public sealed partial class MissionCard : PanelContainer
     /// <summary>The window of the card's own square around where the action is, taken whole: a still does not ease.</summary>
     private void Recrop()
     {
-        if (_scene is null || !_hasScene || _scene.Canvas is not { } canvas || _scene.Focus is not { } focus)
+        if (_scene is not null && _hasScene && _scene.WindowFor(_scene.Size) is { } window)
         {
-            return;
+            _scene.Crop = window;
         }
-
-        var shape = ((int)_scene.Size.X, (int)_scene.Size.Y);
-        if (shape.Item1 > 0 && shape.Item2 > 0)
-        {
-            _scene.Crop = PointOfInterest.Frame(canvas, focus, shape);
-        }
-    }
-
-    private static PanelContainer Strip()
-    {
-        var strip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        strip.AddThemeStyleboxOverride("panel", ShellTheme.Scrim());
-        return strip;
     }
 
     private static Label Line(string text, string style)

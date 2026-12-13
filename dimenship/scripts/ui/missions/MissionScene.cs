@@ -135,14 +135,26 @@ public sealed partial class MissionScene : Control
     private StagePose? _pose;
     private (int X, int Y, int Width, int Height)? _crop;
 
-    /// <summary>The moment last drawn, so a paused trip is not drawn again sixty times a second.</summary>
-    private (MissionId Mission, TripMoment Moment)? _presented;
+    /// <summary>
+    /// The moment last drawn, so a paused trip is not drawn again sixty times a second. Cleared by
+    /// <see cref="Bind"/>, so a second trip that arrives at an identical moment is still drawn.
+    /// </summary>
+    private TripMoment? _presented;
+
+    /// <summary>Set while <see cref="SetShape"/> resizes the control, which lays out once itself.</summary>
+    private bool _shaping;
 
     public MissionScene()
     {
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Ignore;
-        Resized += Layout;
+        Resized += () =>
+        {
+            if (!_shaping)
+            {
+                Layout();
+            }
+        };
 
         // One material for every glyph (the scene's LaserArt makes its own): the halo is measured in
         // each texture's own pixels, so sharing it costs nothing, and the actors glow as the drawing does.
@@ -198,23 +210,70 @@ public sealed partial class MissionScene : Control
     /// which is what <see cref="PointOfInterest.Frame"/> answers, fills it exactly. Null fits the
     /// whole canvas into the control. A window with no area is null as well: a division by it would
     /// put every actor at infinity.
+    /// <para>
+    /// A window that only moves its corner (the feed's eased camera) slides the scene and stands the
+    /// actors again, and lays nothing out: the scale is the same, so the glyphs and the ring are too.
+    /// </para>
     /// </summary>
     public (int X, int Y, int Width, int Height)? Crop
     {
         get => _crop;
         set
         {
-            var next = value is { Width: > 0, Height: > 0 } ? value : null;
+            var next = Usable(value);
 
             if (next == _crop)
             {
                 return;
             }
 
+            var slides = _crop is { } was && next is { } now && was.Width == now.Width && was.Height == now.Height;
             _crop = next;
-            Layout();
+
+            if (slides)
+            {
+                Slide();
+            }
+            else
+            {
+                Layout();
+            }
         }
     }
+
+    /// <summary>
+    /// Sizes the control to <paramref name="size"/> and shows <paramref name="crop"/> of it, laid out
+    /// once: set one after the other, a resize lays the scene out for the old window and the crop
+    /// then lays it out again for the new one.
+    /// </summary>
+    public void SetShape(Vector2 size, (int X, int Y, int Width, int Height)? crop)
+    {
+        _shaping = true;
+        Size = size;
+        _shaping = false;
+
+        _crop = Usable(crop);
+        Layout();
+    }
+
+    /// <summary>
+    /// The window of <paramref name="size"/>'s shape around <see cref="Focus"/>, or around the
+    /// canvas's centre if the scene places nothing to focus on (<see cref="PointOfInterest.Frame"/>);
+    /// null with no scene, or a size with no area. What a host frames, eased (the feed) or whole (a card).
+    /// </summary>
+    public (int X, int Y, int Width, int Height)? WindowFor(Vector2 size)
+    {
+        var shape = ((int)size.X, (int)size.Y);
+        if (Canvas is not { } canvas || shape.Item1 <= 0 || shape.Item2 <= 0)
+        {
+            return null;
+        }
+
+        return PointOfInterest.Frame(canvas, Focus ?? (canvas.Width / 2, canvas.Height / 2), shape);
+    }
+
+    private static (int X, int Y, int Width, int Height)? Usable((int X, int Y, int Width, int Height)? crop) =>
+        crop is { Width: > 0, Height: > 0 } ? crop : null;
 
     /// <summary>
     /// The bound scene's canvas in its own units, which a viewer frames a window of
@@ -347,21 +406,20 @@ public sealed partial class MissionScene : Control
     /// Draws the actors where <paramref name="moment"/> puts them (<see cref="StagePose.At"/>, over
     /// the timeline <see cref="Bind"/> was given). Called per frame while the scene is shown, and
     /// cheap enough for it: the glyph textures are rasterised on <see cref="Bind"/> and resize
-    /// only, and a moment already drawn is not drawn again. The mission is what the moment belongs
-    /// to, so a second trip that arrives at an identical moment is still drawn.
+    /// only, and a moment already drawn is not drawn again.
     /// <para>
     /// The moment is the caller's: the demo hands the kernel's, and the feed can hand a paced one,
     /// which is the whole reason the scene does not work it out from a tick.
     /// </para>
     /// </summary>
-    public void Present(MissionState mission, TripMoment moment)
+    public void Present(TripMoment moment)
     {
-        if (_timeline is null || (mission.Id, moment) == _presented)
+        if (_timeline is null || moment == _presented)
         {
             return;
         }
 
-        _presented = (mission.Id, moment);
+        _presented = moment;
         _pose = StagePose.At(moment, _timeline);
         Place();
     }
@@ -437,12 +495,7 @@ public sealed partial class MissionScene : Control
             // The whole canvas at the window's scale, slid so the window's corner is the control's:
             // the clip does the cropping, and the actors and marks go through the same fit. The
             // rect is rounded up so the art's own fit is never a permille under the actors'.
-            var window = StageGeometry.Fit((crop.Width, crop.Height), size);
-            _fit = new StageFit(
-                window.ScalePermille,
-                window.OffsetX - StageGeometry.Scale(crop.X, window.ScalePermille),
-                window.OffsetY - StageGeometry.Scale(crop.Y, window.ScalePermille));
-
+            _fit = WindowFit(crop, size);
             _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
             _scene.Size = new Vector2(
                 Ceil(_art.Canvas.Width, _fit.ScalePermille),
@@ -477,6 +530,32 @@ public sealed partial class MissionScene : Control
         _ring.Size = new Vector2(ring, ring);
 
         Place();
+    }
+
+    /// <summary>
+    /// The corner of a window of the same size moved: the fit's offsets and the scene's position follow
+    /// it and the actors are stood again, and the sizes <see cref="Layout"/> worked out stay.
+    /// </summary>
+    private void Slide()
+    {
+        if (_art is null || _site is null || _crop is not { } crop)
+        {
+            return;
+        }
+
+        _fit = WindowFit(crop, ((int)Size.X, (int)Size.Y));
+        _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+        Place();
+    }
+
+    /// <summary>The fit that shows <paramref name="crop"/> of the canvas filling a control of <paramref name="size"/>.</summary>
+    private static StageFit WindowFit((int X, int Y, int Width, int Height) crop, (int Width, int Height) size)
+    {
+        var window = StageGeometry.Fit((crop.Width, crop.Height), size);
+        return new StageFit(
+            window.ScalePermille,
+            window.OffsetX - StageGeometry.Scale(crop.X, window.ScalePermille),
+            window.OffsetY - StageGeometry.Scale(crop.Y, window.ScalePermille));
     }
 
     private static int Ceil(int value, int permille) => (int)(((long)value * permille) + 999) / 1000;
@@ -578,7 +657,7 @@ public sealed partial class MissionScene : Control
         _marks.Beam = null;
         _marks.Spall.Clear();
 
-        if (pose.Doing == TimelineEventKind.Cut && _presented is { } shown && StageMarks.BeamOn(shown.Moment.PhasePermille))
+        if (pose.Doing == TimelineEventKind.Cut && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
         {
             var (x, y) = StageMarks.Toward(at, _art.Places[facing.Toward], StandOff);
             _marks.Beam = (nose, Stage(x, y));

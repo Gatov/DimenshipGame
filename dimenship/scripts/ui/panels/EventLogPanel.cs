@@ -42,6 +42,20 @@ public sealed partial class EventLogPanel : PanelBase
 
     public override string Title => "Event Log";
 
+    public EventLogPanel()
+        : this(embedded: false)
+    {
+    }
+
+    /// <param name="embedded">
+    /// True for the log hosted as the Missions panel's events feed, which has no glass of its own
+    /// (<see cref="PanelBase(Color?, bool)"/>).
+    /// </param>
+    public EventLogPanel(bool embedded)
+        : base(embedded: embedded)
+    {
+    }
+
     public override void _Ready()
     {
         var column = new VBoxContainer();
@@ -191,6 +205,22 @@ public sealed partial class EventLogPanel : PanelBase
         return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
                $"[color=#{color.ToHtml(false)}]{code}[/color] " +
                $"{e.Subject.ToUpperInvariant()}[color=#{dim}]{Data(e)}[/color]";
+    }
+
+    /// <summary>
+    /// Words <paramref name="latest"/> on <paramref name="label"/> as <see cref="Plain"/> does, in
+    /// its <see cref="Tag"/> colour, or empties it in <see cref="ShellPalette.TextPrimary"/> when there
+    /// is none: the Missions panel's ticker and its events card, written once so the two never word or
+    /// colour one event differently. A label already showing the line is left alone.
+    /// </summary>
+    public static void ShowLatest(Label label, SimEvent? latest)
+    {
+        var text = latest is null ? "" : Plain(latest);
+        if (label.Text != text)
+        {
+            label.Text = text;
+            label.AddThemeColorOverride("font_color", latest is null ? ShellPalette.TextPrimary : Tag(latest).Colour);
+        }
     }
 
     /// <summary>

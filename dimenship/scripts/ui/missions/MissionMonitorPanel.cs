@@ -25,7 +25,9 @@ namespace Dimenship.Ui;
 /// What is featured, whether the player chose it, and which landings were seen are the
 /// <see cref="MissionMonitorModel"/>'s, parked on <see cref="ShellContext.MissionMonitor"/> because
 /// <see cref="Zone.Show"/> frees this panel on every switch; the events card's unseen count is the
-/// model's for the same reason. The panel holds only what it draws.
+/// model's for the same reason. The panel holds only what it draws, so a world replaced under it (a
+/// demo jump) is met by mounting it afresh (<c>ShellRoot.ClearParkedSession</c>) and not by this
+/// panel telling one world from another.
 /// It runs in any campaign: a launch shows its trip here whether or not a demo is running (Decision 10).
 /// </para>
 /// </summary>
@@ -35,7 +37,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
     private const int GalleryPermille = 400;
 
     private readonly List<MissionCard> _cards = new();
-    private List<FeedKey> _cardKeys = new();
 
     private ShellContext _context = null!;
     private IReadOnlyList<ExecutorId> _pads = Array.Empty<ExecutorId>();
@@ -47,44 +48,19 @@ public sealed partial class MissionMonitorPanel : PanelBase
     private Control _gallery = null!;
 
     private WorldSnapshot? _last;
-    private GraphSelection? _lastSelection;
-
-    /// <summary>
-    /// The model this panel drew from last. A different instance means the world was replaced (a
-    /// demo jump clears the parked model and the next read makes a new one), and the panel then
-    /// forgets what it drew (<see cref="ForgetWorld"/>).
-    /// </summary>
-    private MissionMonitorModel? _drawnFrom;
 
     public override PanelId Id => ShellRoot.MissionMonitorId;
 
     public override string Title => "Missions";
 
     /// <summary>
-    /// Whether a pad's feed with a mission under way is in the main space: the demo reads it to raise
-    /// the console while a trip is on screen (Decision 9), and a landed trip featured for its result
-    /// does not count.
+    /// Whether a pad's feed with a mission under way is in the main space
+    /// (<see cref="MissionMonitorModel.FeaturedUnderWay"/>): the demo reads it to raise the console
+    /// while a trip is on screen (Decision 9), and a landed trip featured for its result does not count.
     /// </summary>
-    public bool FeaturedTrip { get; private set; }
+    public bool FeaturedTrip => _context.MissionMonitor?.FeaturedUnderWay == true;
 
-    private MissionMonitorModel Model
-    {
-        get
-        {
-            var model = _context.MissionMonitor ??= new MissionMonitorModel(_pads);
-            if (!ReferenceEquals(model, _drawnFrom))
-            {
-                if (_drawnFrom is not null)
-                {
-                    ForgetWorld();
-                }
-
-                _drawnFrom = model;
-            }
-
-            return model;
-        }
-    }
+    private MissionMonitorModel Model => _context.MissionMonitor ??= new MissionMonitorModel(_pads);
 
     /// <summary>
     /// The demo features the trip it raises the console for (spec Decision 9) through
@@ -126,13 +102,11 @@ public sealed partial class MissionMonitorPanel : PanelBase
     {
         _context = context;
         _pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
-        _lastSelection = context.CurrentSelection;
 
         _feed = new MissionFeedView(context.TripProgram) { Visible = false };
         _main.AddChild(_feed);
 
-        _log = new EventLogPanel();
-        _log.Embed();
+        _log = new EventLogPanel(embedded: true);
         _main.AddChild(_log);
         _log.OnMount(context);
     }
@@ -140,44 +114,44 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public override void OnUnmount() => _log.OnUnmount();
 
     /// <summary>
-    /// Takes one snapshot: a pad selected since the last one is featured, the model observes the
-    /// world, and the main space and the cards are drawn from what it decided. Also called with the
-    /// same snapshot when the selection changes, so a pad picked on the graph is featured on that
-    /// click and not a tick later.
-    /// <para>
-    /// A selection counts when it differs from the last one read, or when the snapshot comes again
-    /// unchanged, which is the shell redelivering it for a selection: the graph reports a click on the
-    /// pad already selected as a selection too. Without the second, a player who featured the log from
-    /// its card and then clicked Launch Pad 1 on the graph, still selected from before, would see
-    /// nothing happen.
-    /// </para>
+    /// Takes one snapshot: the model observes the world, and the main space and the cards are drawn
+    /// from what it decided.
     /// </summary>
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
-        var redelivered = ReferenceEquals(snapshot, _last);
         _last = snapshot;
-
-        var selection = _context.CurrentSelection;
-        if (selection != _lastSelection || redelivered)
-        {
-            _lastSelection = selection;
-            if (selection is { Kind: GraphNodeKind.Executor } picked && _pads.Contains(new ExecutorId(picked.Id)))
-            {
-                Model.Select(new ExecutorId(picked.Id));
-            }
-        }
-
         Model.Observe(snapshot);
         Refresh(snapshot);
     }
 
     /// <summary>
+    /// A pad selected anywhere (the base graph, the inspector, a card here) is featured on that click
+    /// and not a tick later: a graph and a monitor describing two things for a tick read as lag. A
+    /// click on the pad already selected counts too, because the shell reports it as a selection: a
+    /// player who featured the log from its card and then clicked Launch Pad 1 on the graph, still
+    /// selected from before, would otherwise see nothing happen.
+    /// </summary>
+    public override void OnSelectionChanged(GraphSelection? selection)
+    {
+        if (selection is { Kind: GraphNodeKind.Executor } picked && _pads.Contains(new ExecutorId(picked.Id)))
+        {
+            Model.Select(new ExecutorId(picked.Id));
+            if (_last is not null)
+            {
+                Refresh(_last);
+            }
+        }
+    }
+
+    /// <summary>
     /// Presents the featured trip at the driver's share of the next tick, every frame, so the scene
     /// glides between ticks and stands still while paused (<see cref="ShellContext.TickPhasePermille"/>).
+    /// Only while the feed can be seen: everything it draws is read off the kernel, so a feed hidden
+    /// (the console collapsed or the log featured) has nothing to keep up to date.
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_last is not null && _feed.Visible)
+        if (_last is not null && _feed.IsVisibleInTree())
         {
             _feed.Frame(delta, _last.Tick, _context.TickPhasePermille(), _context.MsPerTick());
         }
@@ -194,7 +168,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         var mainKey = featured?.Key ?? FeedKey.Events;
 
         var cardKeys = feeds.Where(feed => feed.Key != mainKey).Select(feed => feed.Key).ToList();
-        if (!cardKeys.SequenceEqual(_cardKeys))
+        if (!cardKeys.SequenceEqual(_cards.Select(card => card.Key)))
         {
             Rebuild(cardKeys);
         }
@@ -204,14 +178,12 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _log.Visible = false;
             _feed.Visible = true;
             _feed.Show(PadWord(pad), mission, LatestNaming(snapshot, pad));
-            FeaturedTrip = MissionPhases.IsUnderWay(mission.Phase);
         }
         else
         {
             _feed.Visible = false;
             _log.Visible = true;
             _log.OnSnapshot(snapshot);
-            FeaturedTrip = false;
         }
 
         var latest = snapshot.RecentEvents.Count > 0 ? snapshot.RecentEvents[^1] : null;
@@ -226,43 +198,37 @@ public sealed partial class MissionMonitorPanel : PanelBase
                 card.Show(feed, snapshot.Tick);
             }
         }
-
     }
 
     /// <summary>
-    /// The world was replaced under this panel, which a demo jump does without remounting it: the
-    /// feed forgets its trip and every card is rebuilt, so a relaunch that re-mints a mission id the
-    /// old world had is bound afresh (traced on, camera snapped, its own walk) and not drawn as the
-    /// old trip. A future in-shell load gets the same by clearing the parked model.
-    /// </summary>
-    private void ForgetWorld()
-    {
-        _feed.Forget();
-        Rebuild(new List<FeedKey>());
-    }
-
-    /// <summary>
-    /// Replaces the cards, only when the set of feeds shown as cards changes: a card rebuilt per
-    /// snapshot would rebind its scene and lose the still it holds. Freed by queue, because a card's
-    /// own click can be what changes the set.
+    /// Brings the cards to <paramref name="keys"/>, only when the set of feeds shown as cards changes:
+    /// a card that stays keeps its scene and the still it holds, a feed new to the gallery gets a card,
+    /// and one that left it is freed, by queue, because a card's own click can be what changes the set.
+    /// A card rebuilt per change would rebind its scene and draw its still again for a neighbour's sake.
     /// </summary>
     private void Rebuild(List<FeedKey> keys)
     {
-        foreach (var card in _cards)
-        {
-            _gallery.RemoveChild(card);
-            card.QueueFree();
-        }
-
+        var kept = _cards.ToDictionary(card => card.Key);
         _cards.Clear();
-        _cardKeys = keys;
 
         foreach (var key in keys)
         {
-            var card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS", _context.TripProgram);
+            if (kept.Remove(key, out var card))
+            {
+                _cards.Add(card);
+                continue;
+            }
+
+            card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS", _context.TripProgram);
             card.Pressed += OnCardPressed;
             _cards.Add(card);
             _gallery.AddChild(card);
+        }
+
+        foreach (var departed in kept.Values)
+        {
+            _gallery.RemoveChild(departed);
+            departed.QueueFree();
         }
 
         Arrange();
@@ -312,10 +278,11 @@ public sealed partial class MissionMonitorPanel : PanelBase
 
         if (key.Pad is { } pad)
         {
-            // The shell redelivers the snapshot to this panel on a selection, which refreshes it. The
-            // inspector is then asked for, as the base graph and the status bar ask after a selection:
-            // a selection alone leaves the inspector zone on whatever panel it showed, and the spec's
-            // point is that the inspector shows the pad whose craft is on screen (Decision 6).
+            // The shell hands the selection back to this panel (OnSelectionChanged), which features
+            // the pad already chosen here. The inspector is then asked for, as the base graph and the
+            // status bar ask after a selection: a selection alone leaves the inspector zone on whatever
+            // panel it showed, and the spec's point is that the inspector shows the pad whose craft is
+            // on screen (Decision 6).
             _context.Actions.SelectionChanged(new GraphSelection(GraphNodeKind.Executor, pad.Value));
             _context.Actions.InspectRequested();
         }

@@ -50,6 +50,9 @@ public sealed partial class MissionFeedView : Control
     private const int BarWidth = 96;
     private const int BarHeight = 4;
 
+    /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
+    private readonly record struct Shown(MissionPhase Phase, int? Sortie, bool Alarm, long Remaining, long Bar);
+
     private readonly Func<MissionId, MissionProgram> _program;
 
     private readonly MissionScene _scene;
@@ -86,8 +89,17 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private bool _snap;
 
-    /// <summary>The kernel's moment the readings were last written for, and the moment the scene last drew (paced, outside a demo).</summary>
+    /// <summary>The kernel's moment the readings were last worked out for, and the moment the scene last drew (paced, outside a demo).</summary>
     private TripMoment? _shown, _shownScene;
+
+    /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
+    private Shown? _readings;
+
+    /// <summary>The mission and phase the readings of an ending were written for, so a cancelled trip's are written once.</summary>
+    private (MissionId Mission, MissionPhase Phase)? _ended;
+
+    /// <summary>The latest event the ticker last worded, so an unchanged one is not worded again.</summary>
+    private SimEvent? _lastEvent;
 
     /// <summary>The bound trip's timeline, which <see cref="PacedSortie"/> reads for a sortie's steps.</summary>
     private MissionTimeline? _timeline;
@@ -110,7 +122,7 @@ public sealed partial class MissionFeedView : Control
         _problem.Visible = false;
         AddChild(_problem);
 
-        _header = Strip();
+        _header = ShellTheme.ScrimStrip();
         var top = Row();
         _header.AddChild(top);
 
@@ -125,7 +137,7 @@ public sealed partial class MissionFeedView : Control
         _home = Reading();
         top.AddChild(_home);
 
-        _footer = Strip();
+        _footer = ShellTheme.ScrimStrip();
         var bottom = Row();
         _footer.AddChild(bottom);
 
@@ -136,17 +148,8 @@ public sealed partial class MissionFeedView : Control
         _barValue = Reading();
         bottom.AddChild(_barValue);
 
-        _bar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1000,
-            ShowPercentage = false,
-            MouseFilter = MouseFilterEnum.Ignore,
-            CustomMinimumSize = new Vector2(BarWidth, BarHeight),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
-        _bar.AddThemeStyleboxOverride("fill", ShellTheme.MeterFill(ShellPalette.Projection, BarHeight));
-        _bar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(BarHeight));
+        _bar = ShellTheme.PermilleMeter(ShellPalette.Projection, BarHeight, BarWidth);
+        _bar.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         bottom.AddChild(_bar);
 
         _ticker = Line(ShellTheme.Micro);
@@ -175,27 +178,11 @@ public sealed partial class MissionFeedView : Control
 
         _mission = mission;
 
-        var ticker = latest is null ? "" : EventLogPanel.Plain(latest);
-        if (_ticker.Text != ticker)
+        if (!ReferenceEquals(latest, _lastEvent))
         {
-            _ticker.Text = ticker;
-            _ticker.AddThemeColorOverride("font_color", latest is null ? ShellPalette.TextPrimary : EventLogPanel.Tag(latest).Colour);
+            _lastEvent = latest;
+            EventLogPanel.ShowLatest(_ticker, latest);
         }
-    }
-
-    /// <summary>
-    /// Forgets the trip it shows, so the next <see cref="Show"/> binds afresh whatever mission it is
-    /// handed: the scene traced on, the camera snapped and the timeline rebuilt. The panel calls it
-    /// when the world is replaced (a demo jump), because mission ids come from the saved ledger and a
-    /// relaunch after a jump back re-mints the id it had, which <see cref="Show"/> alone would read as
-    /// the trip already bound and go on drawing the old walk. Until the next <see cref="Show"/>,
-    /// <see cref="Frame"/> draws nothing.
-    /// </summary>
-    public void Forget()
-    {
-        _mission = null;
-        _site = null;
-        _timeline = null;
     }
 
     /// <summary>
@@ -232,7 +219,7 @@ public sealed partial class MissionFeedView : Control
             if (_hasScene && drawn != _shownScene)
             {
                 _shownScene = drawn;
-                _scene.Present(_mission, drawn);
+                _scene.Present(drawn);
             }
 
             // The readings follow the kernel's moment and not the drawn one: the sortie is the same
@@ -252,19 +239,17 @@ public sealed partial class MissionFeedView : Control
         _site = ShellContent.Catalog.Stratum(mission.Site);
         _shown = null;
         _shownScene = null;
+        _ended = null;
         _camera = null;
         _snap = true;
 
         // Every reading is the new trip's from here, or nothing: a header, bar or ticker left over
         // from the last trip (perhaps another pad's) would describe a craft that is not on screen.
         // The first frame writes the header and bar, and Show writes the ticker straight after this.
-        Set(_title, $"{_padWord} · {Labels.Site(mission.Site)} · {Labels.Phase(mission.Phase)}");
-        Set(_homeCaption, "");
-        Set(_home, "");
-        Set(_barCaption, "");
-        Set(_barValue, "");
-        _bar.Value = 0;
+        Set(_title, Title(mission.Site, Labels.Phase(mission.Phase)));
+        ClearReadings();
         Set(_ticker, "");
+        _lastEvent = null;
 
         var timeline = _site is null ? null : DemoTimelines.For(_site.Id, _program(mission.Id), mission.Work);
         _timeline = timeline;
@@ -306,9 +291,23 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
     {
-        var word = _hasScene && _scene.Pose is { Alarm: true } ? "ALARM" : Labels.Phase(moment.Phase);
+        var alarm = _hasScene && _scene.Pose is { Alarm: true };
         var sorties = MissionSorties.Of(mission.Work, moment.Phase, moment.PhasePermille);
-        var title = $"{_padWord} · {Labels.Site(site.Id)} · {word}";
+        var length = TripClock.TripLength(site, mission.Work);
+        var remaining = length - (moment.TripPermille * length / 1000);
+
+        // The cargo landed in the craft of the site's amount, where the site is mined by sorties;
+        // a timed site (the archive) carries no amount, so its one bar is the trip's progress.
+        var cargo = sorties is not null && sorties.Amount > 0;
+        var key = new Shown(moment.Phase, sorties?.Current, alarm, remaining, cargo ? sorties!.Mined : moment.TripPermille);
+        if (key == _readings)
+        {
+            return;
+        }
+
+        _readings = key;
+
+        var title = Title(site.Id, alarm ? "ALARM" : Labels.Phase(moment.Phase));
         if (moment.Phase == MissionPhase.Working && sorties is not null)
         {
             title += $" · {TripHeader.Sortie(sorties)}";
@@ -317,17 +316,14 @@ public sealed partial class MissionFeedView : Control
         Set(_title, title);
 
         var landed = moment.Phase is MissionPhase.Unloading or MissionPhase.Delivered;
-        var length = TripClock.TripLength(site, mission.Work);
         Set(_homeCaption, landed ? "LANDED" : "HOME IN");
-        Set(_home, landed ? "" : Clock(length - (moment.TripPermille * length / 1000)));
+        Set(_home, landed ? "" : Clock(remaining));
 
-        // The cargo landed in the craft of the site's amount, where the site is mined by sorties;
-        // a timed site (the archive) carries no amount, so its one bar is the trip's progress.
-        if (sorties is not null && sorties.Amount > 0)
+        if (cargo)
         {
             Set(_barCaption, "CARGO");
-            Set(_barValue, $"{Units.FormatCompact(sorties.Mined)}/{Units.FormatCompact(sorties.Amount)}");
-            _bar.Value = sorties.Mined * 1000 / sorties.Amount;
+            Set(_barValue, $"{Units.FormatCompact(sorties!.Mined)}/{Units.FormatCompact(sorties.Amount)}");
+            _bar.Value = ShellMath.Permille(sorties.Mined, sorties.Amount);
         }
         else
         {
@@ -339,18 +335,35 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// The readings of a trip that ended without landing: its phase word in the header (CANCELLED,
-    /// LOST), no time until home and an empty bar, because nothing came back.
+    /// LOST), no time until home and an empty bar, because nothing came back. Written once per
+    /// mission and phase: the frame calls it every frame such a trip stays featured.
     /// </summary>
     private void Ended(MissionState mission, StratumDefinition site)
     {
-        Set(_title, $"{_padWord} · {Labels.Site(site.Id)} · {Labels.Phase(mission.Phase)}");
+        if (_ended == (mission.Id, mission.Phase))
+        {
+            return;
+        }
+
+        _ended = (mission.Id, mission.Phase);
+        Set(_title, Title(site.Id, Labels.Phase(mission.Phase)));
+        ClearReadings();
+        _shown = null;
+    }
+
+    /// <summary>Empties the time until home and the bar, which only a moment of a trip under way writes again.</summary>
+    private void ClearReadings()
+    {
         Set(_homeCaption, "");
         Set(_home, "");
         Set(_barCaption, "");
         Set(_barValue, "");
         _bar.Value = 0;
-        _shown = null;
+        _readings = null;
     }
+
+    /// <summary>The header's words: the pad, the site and <paramref name="word"/> (a phase, or ALARM).</summary>
+    private string Title(StratumId site, string word) => $"{_padWord} · {Labels.Site(site)} · {word}";
 
     /// <summary>
     /// Moves the window one frame of <paramref name="stepMs"/> toward the frame around the focus.
@@ -360,22 +373,25 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private void Camera(long stepMs)
     {
-        if (!_hasScene || _scene.Canvas is not { } canvas)
+        if (Window(stepMs) is { } window)
         {
-            return;
+            _scene.Crop = window;
         }
+    }
 
-        var shape = ((int)Size.X, (int)Size.Y);
-        if (shape.Item1 <= 0 || shape.Item2 <= 0)
+    /// <summary>
+    /// The window <see cref="Camera"/> shows after one frame of <paramref name="stepMs"/>, with the
+    /// camera moved to it; null with no scene or a view with no area, which leaves the camera alone.
+    /// </summary>
+    private (int X, int Y, int Width, int Height)? Window(long stepMs)
+    {
+        if (!_hasScene || _scene.Canvas is not { } canvas || _scene.WindowFor(Size) is not { } target)
         {
-            return;
+            return null;
         }
-
-        var focus = _scene.Focus ?? (canvas.Width / 2, canvas.Height / 2);
-        var target = PointOfInterest.Frame(canvas, focus, shape);
 
         double x = target.X, y = target.Y;
-        if (_camera is null || _snap)
+        if (_snap)
         {
             _snap = _shown is null;
         }
@@ -386,7 +402,7 @@ public sealed partial class MissionFeedView : Control
             y = at.Y + ((target.Y - at.Y) * share);
 
             // Settled within half a unit is settled: an ease is asymptotic, and a window creeping a
-            // fraction it can never show would ask the scene to lay itself out every frame for good.
+            // fraction it can never show would ask the scene to move every frame for good.
             if (Math.Abs(target.X - x) < 0.5d && Math.Abs(target.Y - y) < 0.5d)
             {
                 (x, y) = (target.X, target.Y);
@@ -401,7 +417,7 @@ public sealed partial class MissionFeedView : Control
         }
 
         _camera = (x, y);
-        _scene.Crop = ((int)Math.Round(x), (int)Math.Round(y), target.Width, target.Height);
+        return ((int)Math.Round(x), (int)Math.Round(y), target.Width, target.Height);
     }
 
     /// <summary>
@@ -412,10 +428,9 @@ public sealed partial class MissionFeedView : Control
     private void Relayout()
     {
         _scene.Position = Vector2.Zero;
-        _scene.Size = Size;
+        _scene.SetShape(Size, Window(0) ?? _scene.Crop);
         _problem.Position = Vector2.Zero;
         _problem.Size = Size;
-        Camera(0);
 
         var allowed = Size.Y * OverlayPermille / 1000f;
         var header = _header.GetCombinedMinimumSize().Y;
@@ -436,13 +451,6 @@ public sealed partial class MissionFeedView : Control
         {
             label.Text = text;
         }
-    }
-
-    private static PanelContainer Strip()
-    {
-        var strip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        strip.AddThemeStyleboxOverride("panel", ShellTheme.Scrim());
-        return strip;
     }
 
     private static HBoxContainer Row()

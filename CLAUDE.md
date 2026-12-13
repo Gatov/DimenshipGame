@@ -689,16 +689,16 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   it). The model features a new launch on its own only over an events feed the player did not
   choose, and a launch it keeps as a card is marked News until featured. Leaving a pad's feed for
   EVENTS after its trip has landed is not a choice, so the next launch takes the main space again;
-  leaving a trip still under way is. **A demo jump replaces the world without remounting the
-  panel**, so the panel forgets what it drew (the feed's trip and every card) whenever the parked
-  model is a different instance from the one it last read: mission ids come from the saved ledger,
-  and a relaunch after a jump back re-mints the old id. **A click on a card features it**, and a pad's card also selects the pad through
+  leaving a trip still under way is. **A demo jump mounts the console's panel afresh**
+  (`ShellRoot.ClearParkedSession`, after clearing the model), so the panel never tells one world from
+  another: mission ids come from the saved ledger, and a relaunch after a jump back re-mints the old
+  id, which a panel kept across the jump would draw as the old trip. **A click on a card features it**, and a pad's card also selects the pad through
   `ShellActions.SelectionChanged` and asks for the inspector through `InspectRequested`, as the graph
   does, so the inspector shows the pad whose craft is on screen. **Selecting a pad elsewhere features its feed**, because
-  `ShellRoot`'s `SelectionChanged` redelivers the snapshot to the console as well as the inspector,
-  and the panel reads a redelivered snapshot as a selection even when the value is unchanged (the
+  `ShellRoot`'s `SelectionChanged` calls `PanelBase.OnSelectionChanged` on the console's panel
+  (a no-op by default), which the Missions panel answers even when the value is unchanged (the
   graph reports a click on the pad already selected). The events feed in the main space is an
-  `EventLogPanel` hosted with `PanelBase.Embed()`, which drops its own frost and chrome. As a card
+  `EventLogPanel` built `embedded`, which gives it no frost or chrome of its own. As a card
   it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
   model so a console panel switch does not restart it) and the latest line, worded by
   `EventLogPanel.Plain` and coloured by `EventLogPanel.Tag`, the log's own table. `event_log` stays

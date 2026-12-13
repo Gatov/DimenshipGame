@@ -385,10 +385,11 @@ showed the design was wrong.
 - **The demo features the trip it raises the console for.** The overlay calls a fifth port,
   `FeatureTrip`, with the trip's pad, which selects that pad's feed on the mounted panel, so the demo
   never depends on the monitor's own rule for a launch, or on which card the presenter pressed last.
-- **A world replaced under the panel is drawn afresh.** A demo jump does not remount the console
-  panel, and mission ids come from the saved ledger, so a relaunch after a jump back re-mints the id
-  the old world had and the feed went on drawing the old walk. The panel now forgets its feed's trip
-  and rebuilds its cards whenever the parked model is a new instance, which a jump makes.
+- **A world replaced under the panel is drawn afresh.** Mission ids come from the saved ledger, so a
+  relaunch after a jump back re-mints the id the old world had, and a panel kept across the jump went
+  on drawing the old walk. A jump now mounts the console's panel afresh once it has cleared the parked
+  model, so the panel never has to tell one world from another. An earlier build kept the panel and
+  had it forget its trip and cards whenever the parked model was a new instance.
 - **The campaign archive's outcome line is not built here.** Decision 6 gives a landed archive feed
   the debrief's headline. The demo's debrief shows that headline, and in a campaign the archive's
   program is a mock that nothing executes, so a landed archive feed in a campaign shows its last frame
