@@ -10,15 +10,15 @@ namespace Dimenship.Core.Tests.Simulation;
 /// catalog and the state alone, and a test that needed an engine to get one would not show it.
 /// </summary>
 internal sealed record Collaborators(
-    ContentCatalog Catalog, WorldState State, Resolver Resolve, WorkpieceAcceptance Acceptance, StorageMath Storage)
+    ContentCatalog Catalog, WorldState State, Resolver Resolve, ItemAcceptance Acceptance, StorageMath Storage)
 {
     public static Collaborators Over(WorldBuilder world)
     {
         var catalog = world.Catalog();
         var state = ScenarioSeeder.Seed(catalog, world.Scenario());
         var resolve = new Resolver(catalog, state);
-        var acceptance = new WorkpieceAcceptance(
-            catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, resolve.Archetype(f).Type)));
+        var acceptance = ItemAcceptance.For(
+            catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, resolve.Archetype(f).Type, f.Hangar)));
         return new Collaborators(catalog, state, resolve, acceptance, new StorageMath(catalog, state, resolve, acceptance));
     }
 

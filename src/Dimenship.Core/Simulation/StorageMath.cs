@@ -24,7 +24,7 @@ internal sealed class StorageMath
     private readonly ContentCatalog _catalog;
     private readonly WorldState _state;
     private readonly Resolver _resolve;
-    private readonly WorkpieceAcceptance _acceptance;
+    private readonly ItemAcceptance _acceptance;
     private readonly Dictionary<StorageId, StorageInstance> _storages = new();
     private readonly Dictionary<ItemId, ItemDefinition> _items = new();
 
@@ -42,7 +42,7 @@ internal sealed class StorageMath
     /// </summary>
     private readonly HashSet<StorageId> _padHolds = new();
 
-    public StorageMath(ContentCatalog catalog, WorldState state, Resolver resolve, WorkpieceAcceptance acceptance)
+    public StorageMath(ContentCatalog catalog, WorldState state, Resolver resolve, ItemAcceptance acceptance)
     {
         _catalog = catalog;
         _state = state;

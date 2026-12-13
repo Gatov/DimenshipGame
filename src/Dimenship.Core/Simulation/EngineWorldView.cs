@@ -7,7 +7,7 @@ namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// The live world as the planner sees it: built facilities and lines with their load, the free
-/// stock in the main hold, the unlock set and workpiece acceptance. Split out of the engine (R2.2),
+/// stock in the main hold, the unlock set and item acceptance. Split out of the engine (R2.2),
 /// which still implements <see cref="IWorldView"/> by forwarding here, so every caller that drafts
 /// against an engine is unchanged.
 /// <para>
@@ -28,7 +28,7 @@ internal sealed class EngineWorldView(
     WorldState state,
     Resolver resolve,
     StorageMath storages,
-    WorkpieceAcceptance acceptance,
+    ItemAcceptance acceptance,
     IReadOnlyDictionary<TaskId, Produce>? cut = null)
     : IWorldView
 {
@@ -39,6 +39,8 @@ internal sealed class EngineWorldView(
     public SchematicCatalog Schematics => catalog.Schematics;
 
     public bool Accepts(StorageId storage, ItemId item) => acceptance.Accepts(storage, item);
+
+    public bool IsBot(ItemId item) => acceptance.IsBot(item);
 
     public StorageId Hold => state.Vessel.Hold;
 
@@ -189,4 +191,6 @@ internal sealed class AmendView(IWorldView inner, ClaimLedger claims, PlanId pla
     public bool IsUnlocked(SchematicId schematic) => inner.IsUnlocked(schematic);
 
     public bool Accepts(StorageId storage, ItemId item) => inner.Accepts(storage, item);
+
+    public bool IsBot(ItemId item) => inner.IsBot(item);
 }

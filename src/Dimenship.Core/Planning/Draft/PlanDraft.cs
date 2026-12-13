@@ -92,6 +92,14 @@ public enum DraftIssueKind
     /// no existing kind changes value.
     /// </summary>
     WorkpieceNotAccepted,
+
+    /// <summary>
+    /// A move would put a bot down anywhere but a hangar or a buffer that works it, or the goal
+    /// would leave one in the hold (launch holoscreen Decision 2). Structural for the reason
+    /// <see cref="WorkpieceNotAccepted"/> is, and a kind of its own because its cure differs: a
+    /// bot goes to the hangar, which is what the shell tells the player. Appended last.
+    /// </summary>
+    BotNotAccepted,
 }
 
 /// <summary>
@@ -118,6 +126,7 @@ public static class DraftIssueKinds
         DraftIssueKind.UnbuiltExecutor => true,
         DraftIssueKind.NotCommandable => true,
         DraftIssueKind.WorkpieceNotAccepted => true,
+        DraftIssueKind.BotNotAccepted => true,
         DraftIssueKind.MaterialShortage => false,
         DraftIssueKind.GoalShortfall => false,
         DraftIssueKind.LockedSchematic => false,

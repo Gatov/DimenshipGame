@@ -169,7 +169,7 @@ public static class WorldSave
         CheckLayout(state, scenario!, errors);
         if (errors.Count == 0)
         {
-            CheckWorkpieces(state, catalog, errors);
+            CheckAcceptance(state, catalog, errors);
         }
 
         if (errors.Count == 0)
@@ -1346,17 +1346,21 @@ public static class WorldSave
     }
 
     /// <summary>
-    /// A workpiece somewhere it is not accepted is content drift (K3, D2 Decision 4): stock in such
-    /// a storage, cargo on a belt bound for one, or a transfer task naming one. This is what a
-    /// catalog edit that turns an existing item into a workpiece looks like to a campaign already
-    /// holding it in Resource Storage. Every reference is listed, and nothing is moved or dropped,
-    /// because either would be the vessel silently changing what material it owns across a load.
-    /// Run after <see cref="CheckDrift"/> has passed, so every archetype it reads exists.
+    /// An item somewhere it is not accepted is content drift (K3, D2 Decision 4; launch holoscreen
+    /// Decision 2): stock in such a storage, cargo on a belt bound for one, or a transfer task
+    /// naming one. This is what a catalog edit that turns an existing item into a workpiece or a
+    /// bot looks like to a campaign already holding it in Resource Storage. Every reference is
+    /// listed, and nothing is moved or dropped, because either would be the vessel silently
+    /// changing what material it owns across a load. It asks <see cref="ItemAcceptance"/>, the
+    /// engine's own question, so no tier is checked at load that the engine does not enforce, or
+    /// the other way round. Run after <see cref="CheckDrift"/> has passed, so every archetype it
+    /// reads exists.
     /// </summary>
-    private static void CheckWorkpieces(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    private static void CheckAcceptance(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        var acceptance = new WorkpieceAcceptance(
-            catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type)));
+        var acceptance = ItemAcceptance.For(
+            catalog,
+            state.Vessel.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type, f.Hangar)));
 
         for (var i = 0; i < state.Vessel.Storages.Count; i++)
         {
@@ -1366,7 +1370,7 @@ public static class WorldSave
                 if (stock.Amount > 0 && !acceptance.Accepts(storage.Id, stock.Item))
                 {
                     errors.Add(new SaveError(
-                        $"vessel.storages[{i}].stock", WorkpieceAcceptance.Refusal(stock.Item, storage.Id)));
+                        $"vessel.storages[{i}].stock", acceptance.Refusal(stock.Item, storage.Id)));
                 }
             }
         }
@@ -1379,7 +1383,7 @@ public static class WorldSave
                 if (line.Belt[j] is { } slot && !acceptance.Accepts(line.To, slot.Item))
                 {
                     errors.Add(new SaveError(
-                        $"vessel.transports[{i}].belt[{j}].item", WorkpieceAcceptance.Refusal(slot.Item, line.To)));
+                        $"vessel.transports[{i}].belt[{j}].item", acceptance.Refusal(slot.Item, line.To)));
                 }
             }
         }
@@ -1389,7 +1393,7 @@ public static class WorldSave
             if (state.Tasks.All[i].Script.Action is Transfer transfer && !acceptance.Accepts(transfer.To, transfer.Item))
             {
                 errors.Add(new SaveError(
-                    $"tasks.tasks[{i}].action", WorkpieceAcceptance.Refusal(transfer.Item, transfer.To)));
+                    $"tasks.tasks[{i}].action", acceptance.Refusal(transfer.Item, transfer.To)));
             }
         }
     }

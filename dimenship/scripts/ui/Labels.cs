@@ -51,6 +51,7 @@ public static class Labels
         DraftIssueKind.NoExecutorOrLine => Unplannable(UnplannableReason.NoExecutorOrLine),
         DraftIssueKind.CyclicSchematic => Unplannable(UnplannableReason.CyclicSchematic),
         DraftIssueKind.WorkpieceNotAccepted => "WORKPIECE NOT ACCEPTED THERE",
+        DraftIssueKind.BotNotAccepted => "BOTS GO TO THE HANGAR",
         _ => $"UNWORDED ISSUE ({kind.ToString().ToUpperInvariant()})",
     };
 

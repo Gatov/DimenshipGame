@@ -113,7 +113,7 @@ public sealed partial class SimulationEngine
         // never accept its cargo freezes the belt for good, and everything else on it with it.
         if (!Acceptance.Accepts(transfer.To, transfer.Item))
         {
-            throw new ArgumentException(WorkpieceAcceptance.Refusal(transfer.Item, transfer.To), nameof(script));
+            throw new ArgumentException(Acceptance.Refusal(transfer.Item, transfer.To), nameof(script));
         }
 
         // A line runs a fixed route. Queueing a transfer it could never make would leave a task

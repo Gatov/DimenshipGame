@@ -1579,10 +1579,11 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
-        // A scenario may not open with a workpiece somewhere that will never accept it, or queue
-        // one there (D2 Decision 4). Checked by the same derived rule the engine enforces.
-        var acceptance = new WorkpieceAcceptance(
-            catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type)));
+        // A scenario may not open with a workpiece or a bot somewhere that will never accept it,
+        // or queue one there (D2 Decision 4; launch holoscreen Decision 2). Checked by the same
+        // derived rule the engine enforces, so a hangar stocked with ore is met here.
+        var acceptance = ItemAcceptance.For(
+            catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type, f.Hangar)));
         for (var i = 0; i < storages.Count; i++)
         {
             foreach (var stock in storages[i].Initial)
@@ -1590,7 +1591,7 @@ public sealed class JsonContentSource : IContentSource
                 if (!acceptance.Accepts(storages[i].Id, stock.Item))
                 {
                     errors.Add(new ContentError(
-                        path, $"storages[{i}].initial", WorkpieceAcceptance.Refusal(stock.Item, storages[i].Id)));
+                        path, $"storages[{i}].initial", acceptance.Refusal(stock.Item, storages[i].Id)));
                 }
             }
         }
@@ -1600,7 +1601,7 @@ public sealed class JsonContentSource : IContentSource
             if (!acceptance.Accepts(transfers[i].To, transfers[i].Item))
             {
                 errors.Add(new ContentError(
-                    path, $"initialTransfers[{i}]", WorkpieceAcceptance.Refusal(transfers[i].Item, transfers[i].To)));
+                    path, $"initialTransfers[{i}]", acceptance.Refusal(transfers[i].Item, transfers[i].To)));
             }
         }
 

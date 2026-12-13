@@ -117,9 +117,18 @@ public interface IWorldView
     bool IsUnlocked(SchematicId schematic);
 
     /// <summary>
-    /// Whether <paramref name="item"/> may be put down in <paramref name="storage"/>: always for an
-    /// ordinary item, and for a workpiece only in a buffer whose facility type works it (K3). The
-    /// draft asks this so a move the engine would refuse is refused before approval.
+    /// Whether <paramref name="item"/> may be put down in <paramref name="storage"/>: an ordinary
+    /// item anywhere but a hangar, a workpiece only in a buffer whose facility type works it (K3),
+    /// and a bot only in a hangar or such a buffer (launch holoscreen Decision 2). The draft asks
+    /// this so a move the engine would refuse is refused before approval.
     /// </summary>
     bool Accepts(StorageId storage, ItemId item);
+
+    /// <summary>
+    /// Whether <paramref name="item"/> is a bot. The draft asks it of the goal: a bot goal with a
+    /// destination is delivered straight there and never through the hold, which refuses it. It
+    /// is asked rather than inferred from <see cref="Accepts"/> because the hold refuses a
+    /// workpiece too, and a workpiece goal with a destination must stay the draft it always was.
+    /// </summary>
+    bool IsBot(ItemId item);
 }
