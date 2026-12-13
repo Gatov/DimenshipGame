@@ -45,7 +45,7 @@ public sealed partial class MissionCard : PanelContainer
     /// <summary>The most a count reads before it stops counting: at speed a vessel emits thousands.</summary>
     private const long CountCap = 999;
 
-    private readonly Func<MissionProgram> _program;
+    private readonly Func<MissionId, MissionProgram> _program;
     private readonly MissionScene? _scene;
     private readonly Label _title;
     private readonly Label _word;
@@ -60,7 +60,7 @@ public sealed partial class MissionCard : PanelContainer
     private bool _hasScene;
     private int _side;
 
-    public MissionCard(FeedKey key, string title, Func<MissionProgram> program)
+    public MissionCard(FeedKey key, string title, Func<MissionId, MissionProgram> program)
     {
         Key = key;
         _program = program;
@@ -243,7 +243,7 @@ public sealed partial class MissionCard : PanelContainer
 
     private void Bind(MissionState mission, StratumDefinition? site)
     {
-        var timeline = site is null ? null : DemoTimelines.For(site.Id, _program(), mission.Work);
+        var timeline = site is null ? null : DemoTimelines.For(site.Id, _program(mission.Id), mission.Work);
         _hasScene = _scene is not null && site is not null && timeline is not null;
 
         if (_hasScene)

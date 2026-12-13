@@ -6,7 +6,7 @@ namespace Dimenship.Core.Presentation;
 
 /// <summary>
 /// Which sortie a craft's bot is on, of how many, and how much it has mined of how much: the
-/// reading the mission panel's header and a pad's card both show (the space mining bot spec).
+/// reading the Missions feed's header and a pad's card both show (the space mining bot spec).
 /// <see cref="Current"/> is 1-based, and 0 before the work begins.
 /// </summary>
 public sealed record SortieReading(int Current, int Count, long Mined, long Amount);

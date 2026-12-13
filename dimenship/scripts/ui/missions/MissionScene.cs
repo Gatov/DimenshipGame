@@ -13,9 +13,9 @@ namespace Dimenship.Ui;
 /// <summary>
 /// One site's scene with the craft, the bot and the patrol standing on it where
 /// <see cref="StagePose"/> puts them: the stage of a mission animation, lifted out of the demo's
-/// old centre panel so the same drawing can be made in a docked feed and in a square card without
-/// two copies of how an actor is placed (mission monitor, Task 3). The centre panel itself is gone
-/// (Decision 9): the demo plays its trips in the docked feed too.
+/// old centre panel so the same drawing can be made in the Missions feed and in a square card
+/// without two copies of how an actor is placed (mission monitor, Task 3). The centre panel itself
+/// is gone (Decision 9): the demo plays its trips in the feed too.
 /// <para>
 /// It draws and decides nothing, as the panel it came from did. Where an actor stands is the
 /// pose's, which is the timeline's; when a moment is drawn is the caller's, who computes the

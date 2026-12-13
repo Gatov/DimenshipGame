@@ -101,9 +101,9 @@ public static class Labels
 
     /// <summary>
     /// A mission's phase word, followed while its bot works a sortie site by the sortie it is on
-    /// (<c>WORKING · SORTIE 2/4</c>). The sortie is read off the same working permille the mission
-    /// panel's animation reads (<see cref="TripClock"/>, then <see cref="MissionSorties"/>), so a
-    /// pad's card and the panel never name two different sorties for one craft.
+    /// (<c>WORKING · SORTIE 2/4</c>). The sortie is read off the same working permille the Missions
+    /// feed's scene reads (<see cref="TripClock"/>, then <see cref="MissionSorties"/>), so a pad's
+    /// card and the feed never name two different sorties for one craft.
     /// </summary>
     public static string Phase(MissionState mission, long tick)
     {

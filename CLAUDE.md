@@ -184,7 +184,8 @@ shipped trip for a jump. `MissionTimeline.Places` includes the places the bot on
 `StagePose.BotFacing` names the place the drone faces (and the one it is turning from) and never
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
-moment alone. `TripHeader` words the panel's reading, `ON SITE · SORTIE 2/4 · 20/80`.
+moment alone. `TripHeader.Sortie` words the sortie under way, `SORTIE 2/4`, for the pad's card and
+the Missions feed's header alike (`WORKING · SORTIE 2/4`), and the feed's cargo bar shows what is mined.
 The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
 nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,
 which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
@@ -660,9 +661,12 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
   bot's archive moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`);
-  only the patrol and the Rift's work are authored. The feed binds the program as the trip first
-  reaches it, which is the snapshot after launch, the one on which `DemoDirector` captures the
-  program it judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
+  only the patrol and the Rift's work are authored. **The feed and the cards draw a trip by
+  `ShellContext.TripProgram`**: in a demo shell `DemoDirector.TripProgram`, the program the trip
+  launched with (`ProgramOf`), read off the current director so a jump's restored one answers; in a
+  campaign, or for a trip not yet captured (the frame the console is handed the launch before the
+  director sees it), the program on screen. So a presenter who edits Archive Retrieval mid-flight and
+  features the trip again still sees the walk the debrief judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
   craft, bot and patrol stay hidden until it is whole. A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
@@ -1377,7 +1381,7 @@ central decisions are ones an implementer would otherwise make differently and w
     four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick
     trip, so the checkpoints did not move. `Presentation/MissionSorties` reads the sortie under way
     off the working permille, which is the number the animation reads, so the pad card
-    (`WORKING · SORTIE 2/4`) and the mission panel never disagree.
+    (`WORKING · SORTIE 2/4`) and the Missions feed never disagree.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.

@@ -233,6 +233,19 @@ public sealed class DemoDirector
     public MissionProgram? ProgramOf(MissionId mission) =>
         _captured.TryGetValue(mission.Value, out var trip) ? trip.Program : null;
 
+    /// <summary>
+    /// The program to draw <paramref name="mission"/> by: the one it launched with
+    /// (<see cref="ProgramOf"/>), or <paramref name="onScreen"/>'s for a trip the director has not
+    /// captured. For a trip to the debrief's site the fallback is reached only before the capture, on
+    /// the frame the shell delivers the launch to the Missions panel ahead of the director, and then
+    /// it is the program the director is about to capture from the same draft; a trip anywhere else
+    /// is never captured, and its timeline does not read a program. A trip drawn from the program on screen alone would walk
+    /// the player's mid-flight edit while the debrief judged the program it flew, the first time the
+    /// feed was bound again (featured anew, or its panel remounted).
+    /// </summary>
+    public MissionProgram TripProgram(MissionId mission, Func<MissionProgram> onScreen) =>
+        ProgramOf(mission) ?? onScreen();
+
     private void MoveOn()
     {
         // Checked before anything is touched. A beat that chooses its successor reads the world,

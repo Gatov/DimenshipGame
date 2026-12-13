@@ -21,8 +21,8 @@ public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings
 /// The Godot half of the scene's validation, as <see cref="FrameArtLibrary"/> is for a frame:
 /// <see cref="SceneArtSerializer"/> checks what the file can get wrong on its own, and this adds
 /// what needs the file system and the site, whether the artwork exists and whether the sidecar is
-/// the site's. Any warning means no scene; the mission panel falls back to a line and a meter and
-/// the trip goes on (publisher demo spec D11). Files are read through <see cref="FileAccess"/>,
+/// the site's. Any warning means no scene; the Missions feed names the problem over its readings,
+/// a card keeps its words, and the trip goes on (publisher demo spec D11). Files are read through <see cref="FileAccess"/>,
 /// never <c>System.IO</c>, because an export packs <c>res://</c> and a path on disk would find
 /// nothing on the presenter's laptop. The SVGs import as Keep File so that their source is there
 /// to read.

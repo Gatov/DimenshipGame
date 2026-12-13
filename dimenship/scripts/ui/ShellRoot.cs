@@ -130,6 +130,7 @@ public sealed partial class ShellRoot : Control
             AdjustDraft = _driver.Adjust,
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
+            TripProgram = TripProgram,
         };
 
         RegisterPanels();
@@ -334,6 +335,17 @@ public sealed partial class ShellRoot : Control
     /// full accumulator never reads as the next tick.
     /// </summary>
     private int TickPhasePermille() => Mathf.Min((int)(_driver.TickPhase * 1000), 999);
+
+    /// <summary>
+    /// The program the Missions panel draws <paramref name="mission"/> by. Reads the field and not a
+    /// director captured once, because a presenter jump replaces the director (with the captured
+    /// trips its checkpoint restored), and a closure over the old one would answer for a world that
+    /// is gone. Without a director (a campaign) it is the program on screen.
+    /// </summary>
+    private MissionProgram TripProgram(MissionId mission) =>
+        _director is { } director
+            ? director.TripProgram(mission, _context.ArchiveProgram)
+            : _context.ArchiveProgram();
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 

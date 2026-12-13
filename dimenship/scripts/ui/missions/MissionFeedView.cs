@@ -50,7 +50,7 @@ public sealed partial class MissionFeedView : Control
     private const int BarWidth = 96;
     private const int BarHeight = 4;
 
-    private readonly Func<MissionProgram> _program;
+    private readonly Func<MissionId, MissionProgram> _program;
 
     private readonly MissionScene _scene;
     private readonly Label _problem;
@@ -88,7 +88,7 @@ public sealed partial class MissionFeedView : Control
 
     private TripMoment? _shown;
 
-    public MissionFeedView(Func<MissionProgram> program)
+    public MissionFeedView(Func<MissionId, MissionProgram> program)
     {
         _program = program;
         ClipContents = true;
@@ -231,7 +231,7 @@ public sealed partial class MissionFeedView : Control
         _bar.Value = 0;
         Set(_ticker, "");
 
-        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, _program(), mission.Work);
+        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, _program(mission.Id), mission.Work);
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
         // and the fallback it asks for must be the last word, not one this would then undo.
@@ -264,8 +264,8 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// The header, the bar and the ticker's caption for one moment. The phase word is the pad's own
-    /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, as the
-    /// demo's panel says; the sortie is <see cref="MissionSorties"/>' reading of the same working
+    /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, so a
+    /// presenter reads the alarm in the header as the ring goes up on the scene; the sortie is <see cref="MissionSorties"/>' reading of the same working
     /// permille the drone flies by, so the header never names a sortie the scene is not showing.
     /// </summary>
     private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
@@ -442,7 +442,7 @@ public sealed partial class MissionFeedView : Control
         return label;
     }
 
-    /// <summary>Simulated time as <c>mm:ss</c>, as the demo's panel words it.</summary>
+    /// <summary>Simulated time as <c>mm:ss</c>. A trip is minutes long, so it never needs the hour.</summary>
     private static string Clock(long ticks) => string.Create(
         CultureInfo.InvariantCulture,
         $"{ticks / Units.TicksPerMinute:00}:{ticks % Units.TicksPerMinute:00}");

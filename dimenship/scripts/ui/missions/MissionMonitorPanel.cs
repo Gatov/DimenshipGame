@@ -94,7 +94,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         _pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
         _lastSelection = context.CurrentSelection;
 
-        _feed = new MissionFeedView(context.ArchiveProgram) { Visible = false };
+        _feed = new MissionFeedView(context.TripProgram) { Visible = false };
         _main.AddChild(_feed);
 
         _log = new EventLogPanel();
@@ -218,7 +218,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
 
         foreach (var key in keys)
         {
-            var card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS", _context.ArchiveProgram);
+            var card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS", _context.TripProgram);
             card.Pressed += OnCardPressed;
             _cards.Add(card);
             _gallery.AddChild(card);

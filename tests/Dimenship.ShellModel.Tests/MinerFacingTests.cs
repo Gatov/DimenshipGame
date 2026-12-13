@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The miner's heading on the shipped Rift, worked out by the call the mission panel makes
+/// The miner's heading on the shipped Rift, worked out by the call the mission scene makes
 /// (<see cref="StageMarks.FacingAngle"/> over <see cref="Leg.Viewpoint"/>). The final review found the panel measuring both from the bot's
 /// rounded position, which put the flip's two headings a hair either side of a half turn, so the
 /// drone swung one way on one frame and the other way on the next. These sample every permille of
