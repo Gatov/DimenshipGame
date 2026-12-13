@@ -95,15 +95,20 @@ public static class PacedSortie
 
         int start, end;
         long share;
-        if (msInSortie < OutboundMs)
-        {
-            (start, end) = (outbound.Start, outbound.End);
-            share = Math.Max(0, msInSortie) * 1000 / OutboundMs;
-        }
-        else if (remainingMs < ReturnMs)
+
+        // The return is tested first: the kernel's clock is the truth about how long is left, and a
+        // caller whose milliseconds are behind it (a feed first shown late in the slot, a speed
+        // change, a hitch) must still bring the drone home as the slot ends and never fly it out
+        // from the dock for seconds that belong to the way back.
+        if (remainingMs < ReturnMs)
         {
             (start, end) = (back.Start, unload.End);
             share = 1000 - (remainingMs * 1000 / ReturnMs);
+        }
+        else if (msInSortie < OutboundMs)
+        {
+            (start, end) = (outbound.Start, outbound.End);
+            share = Math.Max(0, msInSortie) * 1000 / OutboundMs;
         }
         else
         {

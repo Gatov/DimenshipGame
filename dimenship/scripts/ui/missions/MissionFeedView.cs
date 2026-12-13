@@ -94,11 +94,15 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// Real milliseconds spent in the sortie under way, summed from <see cref="FrameClock.StepMs"/>
-    /// while the clock runs, and the sortie they belong to; both start over when the sortie or the trip
-    /// changes (<see cref="PacedSortie"/>).
+    /// while the clock runs, and the sortie they belong to (<see cref="PacedSortie"/>). A sortie that
+    /// changes while the feed is watched starts at 0. A trip's first sight of a sortie
+    /// (<see cref="_unseeded"/>: a new trip, a card click, a re-featured feed) starts instead at the
+    /// real time the kernel has already spent in the slot, so the drone is not flown out from the
+    /// dock for a rock the kernel left long ago.
     /// </summary>
     private long _msInSortie;
     private int _sortie = -1;
+    private bool _unseeded = true;
 
     public MissionFeedView(Func<MissionId, MissionProgram> program)
     {
@@ -241,21 +245,40 @@ public sealed partial class MissionFeedView : Control
     /// <summary>
     /// The moment the scene draws for <paramref name="moment"/>: the kernel's, paced in real seconds
     /// within a mined sortie. The sortie's clock starts over when the sortie changes, and runs only
-    /// while a tick takes time, so a pause stands the drone where the kernel has it.
+    /// while a tick takes time, so a pause stands the drone where the kernel has it. The first
+    /// frame that can pace a sortie seeds the clock from where the kernel is in the slot, never from 0
+    /// (a feed shown mid-sortie must not replay the sortie from the dock), and only a Working moment
+    /// counts, because another phase's permille names no sortie.
     /// </summary>
     private TripMoment Paced(TripMoment moment, MissionState mission, long stepMs, int msPerTick)
     {
-        var sortie = mission.Work.SortieAt(moment.PhasePermille);
-        if (sortie != _sortie)
+        if (moment.Phase != MissionPhase.Working)
+        {
+            return moment;
+        }
+
+        var work = mission.Work;
+        var sortie = work.SortieAt(moment.PhasePermille);
+        var changed = sortie != _sortie;
+        if (changed)
         {
             (_sortie, _msInSortie) = (sortie, 0);
         }
-        else if (msPerTick > 0)
+
+        if (msPerTick > 0)
         {
-            _msInSortie += stepMs;
+            if (_unseeded)
+            {
+                _unseeded = false;
+                _msInSortie = (moment.PhasePermille - work.SlotStart(sortie)) * work.WorkTicks * msPerTick / 1000;
+            }
+            else if (!changed)
+            {
+                _msInSortie += stepMs;
+            }
         }
 
-        return _timeline is null ? moment : PacedSortie.Moment(moment, mission.Work, _timeline, _msInSortie, msPerTick);
+        return _timeline is null ? moment : PacedSortie.Moment(moment, work, _timeline, _msInSortie, msPerTick);
     }
 
     private void Bind(MissionState mission)
@@ -265,6 +288,7 @@ public sealed partial class MissionFeedView : Control
         _shownScene = null;
         _msInSortie = 0;
         _sortie = -1;
+        _unseeded = true;
         _camera = null;
         _snap = true;
 

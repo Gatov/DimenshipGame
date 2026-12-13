@@ -105,6 +105,20 @@ public class PacedSortieTests
     }
 
     [Test]
+    public void AFeedShownInTheLastSecondsOfASortie_ReturnsAtOnce_AndNeverFliesOutFromTheDock()
+    {
+        var work = RiftWork;
+        var timeline = DemoTimelines.Rift(work);
+        var back = Sortie0(timeline, TimelineEventKind.Fly, nth: 1);
+        var unload = Sortie0(timeline, TimelineEventKind.Unload);
+
+        // The caller's milliseconds are zero (first sight of the sortie) with 1440 ms left in the slot.
+        var drawn = PacedSortie.Moment(Working(work.SlotStart(1) - 9), work, DemoTimelines.Rift(work), msInSortie: 0, AtOne);
+
+        AssertInside(drawn, back.Start, unload.End);
+    }
+
+    [Test]
     public void AtThirtyTimes_ASortieTooShortToPace_IsTheKernelsMoment()
     {
         var work = RiftWork;
