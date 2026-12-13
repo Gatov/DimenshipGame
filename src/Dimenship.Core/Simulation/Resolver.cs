@@ -13,12 +13,33 @@ namespace Dimenship.Core.Simulation;
 /// A type of its own because the engine, <see cref="StorageMath"/>, <see cref="SnapshotBuilder"/>
 /// and <see cref="EngineWorldView"/> all read these, and the last three must not reach the engine
 /// to do it: a collaborator handed the engine can read its per-tick scratch, which is the accident
-/// splitting them out exists to rule out. It holds the catalog and the state and nothing else, so
-/// it cannot answer from anything a save does not carry.
+/// splitting them out exists to rule out. It holds the catalog and the state, and an index of the
+/// state's facilities by id rebuilt from it, and nothing else, so it cannot answer from anything a
+/// save does not carry.
 /// </para>
 /// </summary>
 internal sealed class Resolver(ContentCatalog catalog, WorldState state)
 {
+    private readonly Dictionary<ExecutorId, FacilityInstance> _facilitiesById =
+        state.Vessel.Facilities.ToDictionary(f => f.Id);
+
+    /// <summary>
+    /// What <paramref name="mission"/> does at its site, from the craft's hold on the pad it
+    /// launched from (<see cref="SiteWork"/>). The one place a mission's pad is found for it, so the
+    /// phase that starts the work, the return's cargo and the snapshot cannot find it three ways.
+    /// A site the catalog has lost is no work; a pad it has lost is an uncapped hold. A load reports
+    /// either as drift before this is read.
+    /// </summary>
+    public SiteWork WorkOf(Mission mission) =>
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, CraftHoldOf(mission)) : SiteWork.None;
+
+    /// <summary>What lands from <paramref name="mission"/>'s site, as <see cref="SiteWork.YieldsOf"/> caps it.</summary>
+    public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.YieldsOf(site, CraftHoldOf(mission)) : Array.Empty<ItemAmount>();
+
+    private long? CraftHoldOf(Mission mission) =>
+        _facilitiesById.TryGetValue(mission.Dock, out var pad) ? Archetype(pad).CraftHold : null;
+
     public FacilityArchetype Archetype(FacilityInstance facility) =>
         catalog.Facility(facility.Archetype)
         ?? throw new KeyNotFoundException($"No facility archetype '{facility.Archetype}'.");

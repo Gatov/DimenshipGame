@@ -32,6 +32,26 @@ public static class StageMarks
         Math.Atan2(to.Y - from.Y, to.X - from.X);
 
     /// <summary>
+    /// The angle a glyph is drawn at to face <paramref name="toward"/>, or part way through a turn
+    /// to it from facing <paramref name="turningFrom"/>. Each place is looked at from the place
+    /// <paramref name="viewpoint"/> names for it and never from where the glyph is drawn, because a
+    /// drawn point is rounded and a half turn measured from it swings both ways by turns. The
+    /// mission panel and its tests both call this, so the tests hold the panel's own sum.
+    /// </summary>
+    public static double FacingAngle(
+        IReadOnlyDictionary<string, (int X, int Y)> places, Func<string, string> viewpoint,
+        string toward, string? turningFrom, int turnPermille)
+    {
+        double Look(string place) => Heading(places[viewpoint(place)], places[place]);
+
+        return turningFrom is null ? Look(toward) : Turn(Look(turningFrom), Look(toward), turnPermille);
+    }
+
+    /// <summary>The distance between two points, in their units.</summary>
+    public static float Distance((int X, int Y) a, (int X, int Y) b) =>
+        MathF.Sqrt(((float)(b.X - a.X) * (b.X - a.X)) + ((float)(b.Y - a.Y) * (b.Y - a.Y)));
+
+    /// <summary>
     /// <paramref name="permille"/> of the turn from facing <paramref name="from"/> to facing
     /// <paramref name="to"/>, the shorter way round. A half turn has no shorter way, and goes
     /// counter-clockwise on the screen (a falling angle), so the miner's mid-flight flip always

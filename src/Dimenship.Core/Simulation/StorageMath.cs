@@ -256,24 +256,9 @@ internal sealed class StorageMath
     public IReadOnlyList<ItemAmount> ReturnCargo(Mission mission)
     {
         var cargo = new List<ItemAmount>(mission.Manifest);
-        if (_catalog.Stratum(mission.Target) is { } site)
-        {
-            cargo.AddRange(SiteWork.YieldsOf(site, CraftHoldOf(mission)));
-        }
-
+        cargo.AddRange(_resolve.YieldsOf(mission));
         return cargo;
     }
-
-    /// <summary>
-    /// The craft's hold on the pad <paramref name="mission"/> launched from. The pad is found among
-    /// the facilities working the mission's destination, which is that pad's own hold, so the
-    /// per-line delivery path never scans the vessel for it.
-    /// </summary>
-    private long? CraftHoldOf(Mission mission) =>
-        _facilitiesByStorage.TryGetValue(mission.Destination, out var facilities)
-            && facilities.FirstOrDefault(f => f.Id == mission.Dock) is { } pad
-            ? _resolve.Archetype(pad).CraftHold
-            : null;
 
     /// <summary>What one run of a facility's loaded schematic would produce, if it has one.</summary>
     private ItemAmount? OutputOf(FacilityInstance facility)

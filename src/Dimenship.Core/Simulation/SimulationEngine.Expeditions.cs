@@ -240,7 +240,7 @@ public sealed partial class SimulationEngine
                 (mission.Phase, mission.ArrivesAtTick) = mission.Phase switch
                 {
                     MissionPhase.Preparing => (MissionPhase.Outbound, mission.ArrivesAtTick + stratum.TransitTicks),
-                    MissionPhase.Outbound => (MissionPhase.Working, mission.ArrivesAtTick + WorkOf(mission, stratum).WorkTicks),
+                    MissionPhase.Outbound => (MissionPhase.Working, mission.ArrivesAtTick + _resolve.WorkOf(mission).WorkTicks),
                     MissionPhase.Working => (MissionPhase.Inbound, mission.ArrivesAtTick + stratum.TransitTicks),
                     MissionPhase.Inbound => (MissionPhase.Unloading, mission.ArrivesAtTick),
                     _ => throw new InvalidOperationException($"Mission {mission.Id} is under way in an untimed phase {mission.Phase}."),
@@ -253,14 +253,6 @@ public sealed partial class SimulationEngine
             }
         }
     }
-
-    /// <summary>
-    /// The work of <paramref name="mission"/> at <paramref name="stratum"/>, from the craft's hold on
-    /// the pad it launched from (<see cref="SiteWork"/>). Read at the transition into Working only,
-    /// like every other length the site authors.
-    /// </summary>
-    private SiteWork WorkOf(Mission mission, StratumDefinition stratum) =>
-        SiteWork.Of(stratum, Archetype(_facilitiesById[mission.Dock]).CraftHold);
 
     /// <summary>
     /// Lands a docked craft's cargo in the pad's hold: what went out

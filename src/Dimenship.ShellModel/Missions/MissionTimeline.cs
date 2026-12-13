@@ -20,7 +20,11 @@ public enum TimelineEventKind { Move, Hold, Wait, Sample, Alarm, Mine, Return, F
 /// walking bot faces nothing, and leaves it null.
 /// </para>
 /// </summary>
-public sealed record TimelineEvent(TimelineEventKind Kind, string From, string To, int Start, int End, string? Face = null);
+public sealed record TimelineEvent(TimelineEventKind Kind, string From, string To, int Start, int End, string? Face = null)
+{
+    /// <summary>What the bot faces through this event: its <see cref="Face"/>, or else where it goes.</summary>
+    public string Faces => Face ?? To;
+}
 
 /// <summary>
 /// A point <see cref="Permille"/> of the way from one place to another. The stage draws it by
@@ -77,7 +81,7 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     /// A place only faced counts: the stage looks it up as surely as a place stood on, and a
     /// sidecar missing a rock would otherwise pass this guard and fail on every frame of a sortie.
     public IEnumerable<string> Places => Bot.Concat(Patrol)
-        .SelectMany(e => e.Face is null ? new[] { e.From, e.To } : new[] { e.From, e.To, e.Face })
+        .SelectMany(e => new[] { e.From, e.To, e.Face }.OfType<string>())
         .Distinct();
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
@@ -107,9 +111,9 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     /// </summary>
     public static Facing? FacingIn(TimelineEvent inside, int progress, TimelineEvent? before) => inside.Kind switch
     {
-        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before is null ? null : before.Face ?? before.To),
+        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before?.Faces),
         TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
-            new Facing(inside.Face ?? inside.To, null, 0, Burning: false),
+            new Facing(inside.Faces, null, 0, Burning: false),
         _ => null,
     };
 
@@ -139,7 +143,7 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
                 break;
             if (permille < e.End)
             {
-                var progress = (permille - e.Start) * 1000 / (e.End - e.Start);
+                var progress = ShellMath.Permille(permille - e.Start, e.End - e.Start);
                 return (LegIn(e, progress), e.Kind, e, progress, previous);
             }
 

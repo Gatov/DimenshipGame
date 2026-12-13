@@ -640,7 +640,7 @@ public sealed class JsonContentSource : IContentSource
             }
             else if (sortie is not null && yields.Count == 1)
             {
-                var sorties = (yields[0].Quantity + sortie.Load - 1) / sortie.Load;
+                var sorties = SiteWork.SortiesFor(yields[0].Quantity, sortie.Load);
                 if (sorties > SiteWork.MaxSorties)
                 {
                     errors.Add(new ContentError(path, $"{at}.sortie.load",

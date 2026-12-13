@@ -485,8 +485,10 @@ public sealed partial class MissionAnimation : PanelContainer
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
 
-        Turn(_pose);
-        Mark(_pose);
+        var heading = Heading(_pose);
+        _bot.Rect.PivotOffset = _bot.Rect.Size / 2;
+        _bot.Rect.Rotation = (float)(heading ?? 0d);
+        Mark(_pose, heading);
 
         _ring.Visible = _pose.Alarm && _bot.Rect.Visible;
 
@@ -517,63 +519,38 @@ public sealed partial class MissionAnimation : PanelContainer
     }
 
     /// <summary>
-    /// The bot's centre in scene units at <paramref name="pose"/>, where <see cref="Put"/> stands it.
-    /// </summary>
-    private (int X, int Y) BotCentre(StagePose pose) =>
-        ScenePoint.Lerp(_art!.Places[pose.Bot!.From], _art.Places[pose.Bot.To], pose.Bot.Permille);
-
-    /// <summary>
     /// The angle the bot's glyph is drawn at, or null to draw it upright: a walker, and a bot
     /// between events, faces nothing. A turn blends from facing <see cref="Facing.TurningFrom"/> to
     /// facing <see cref="Facing.Toward"/>, the shorter way (<see cref="StageMarks.Turn"/>), each
     /// looked at from the place its leg names (<see cref="Leg.Viewpoint"/>) and never from where
     /// the bot is drawn, which is rounded and made the flip's half turn swing both ways by turns.
     /// </summary>
-    private double? Heading(StagePose pose)
-    {
-        if (pose.Bot is not { } leg || pose.BotFacing is not { } facing || _art is null)
-        {
-            return null;
-        }
-
-        var toward = Look(leg, facing.Toward);
-
-        return facing.TurningFrom is { } from
-            ? StageMarks.Turn(Look(leg, from), toward, facing.TurnPermille)
-            : toward;
-    }
-
-    /// <summary>The heading toward <paramref name="place"/>, from where <paramref name="leg"/> says the bot looks.</summary>
-    private double Look(Leg leg, string place) =>
-        StageMarks.Heading(_art!.Places[leg.Viewpoint(place)], _art.Places[place]);
-
-    /// <summary>Turns the bot's glyph about its centre to face where the pose says it faces.</summary>
-    private void Turn(StagePose pose)
-    {
-        _bot.Rect.PivotOffset = _bot.Rect.Size / 2;
-        _bot.Rect.Rotation = (float)(Heading(pose) ?? 0d);
-    }
+    private double? Heading(StagePose pose) =>
+        pose.Bot is { } leg && pose.BotFacing is { } facing && _art is not null
+            ? StageMarks.FacingAngle(_art.Places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille)
+            : null;
 
     /// <summary>
     /// Hands the marks layer what the bot is doing at <paramref name="pose"/>, in stage pixels: a
     /// plume while it burns, the laser while it cuts and the spall while it gathers. Every mark is
     /// worked out from the pose and the scene's places, so it is the moment's and never a frame's.
     /// </summary>
-    private void Mark(StagePose pose)
+    private void Mark(StagePose pose, double? facingAngle)
     {
-        _marks.Visible = _bot.Rect.Visible && pose.Bot is not null && Heading(pose) is not null;
+        _marks.Visible = _bot.Rect.Visible && facingAngle is not null;
 
-        if (!_marks.Visible || _art is null || pose.BotFacing is not { } facing)
+        if (!_marks.Visible || _art is null || pose.Bot is not { } leg || pose.BotFacing is not { } facing)
         {
             return;
         }
 
-        var heading = Heading(pose)!.Value;
-        var at = BotCentre(pose);
+        var heading = facingAngle!.Value;
+        var at = ScenePoint.Lerp(_art.Places[leg.From], _art.Places[leg.To], leg.Permille);
         var scale = _fit.ScalePermille / 1000f;
         var direction = new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading));
         var centre = Stage(at.X, at.Y);
-        var nose = centre + (direction * NoseReach * scale);
+        var mouth = (X: at.X + (direction.X * NoseReach), Y: at.Y + (direction.Y * NoseReach));
+        var nose = Stage(mouth.X, mouth.Y);
 
         _marks.PixelScale = scale;
         _marks.Centre = centre;
@@ -582,22 +559,20 @@ public sealed partial class MissionAnimation : PanelContainer
         _marks.Beam = null;
         _marks.Spall.Clear();
 
-        var rock = _art.Places[facing.Toward];
-        var reach = Distance(at, rock) - StandOff;
-
         if (pose.Doing == TimelineEventKind.Cut && _presented is { } moment && StageMarks.BeamOn(moment.PhasePermille))
         {
-            var (x, y) = StageMarks.Toward(at, rock, StandOff);
+            var (x, y) = StageMarks.Toward(at, _art.Places[facing.Toward], StandOff);
             _marks.Beam = (nose, Stage(x, y));
         }
-        else if (pose.Doing == TimelineEventKind.Collect && reach > 0f)
+        else if (pose.Doing == TimelineEventKind.Collect
+            && _art.Places[facing.Toward] is var rock
+            && StageMarks.Distance(at, rock) - StandOff is var reach and > 0f)
         {
             var sources = StageMarks.SpallSources(rock, at, reach);
-            var mouth = (X: at.X + (direction.X * NoseReach), Y: at.Y + (direction.Y * NoseReach));
 
             for (var i = 0; i < SpallDots; i++)
             {
-                var (x, y) = StageMarks.SpallDot(sources[i % sources.Count], mouth, i, pose.Bot!.Permille);
+                var (x, y) = StageMarks.SpallDot(sources[i % sources.Count], mouth, i, leg.Permille);
                 _marks.Spall.Add(Stage(x, y));
             }
         }
@@ -608,9 +583,6 @@ public sealed partial class MissionAnimation : PanelContainer
     /// <summary>A point in scene units, in stage pixels: the fit's scale and offset, unrounded.</summary>
     private Vector2 Stage(float x, float y) =>
         new(_fit.OffsetX + (x * _fit.ScalePermille / 1000f), _fit.OffsetY + (y * _fit.ScalePermille / 1000f));
-
-    private static float Distance((int X, int Y) a, (int X, int Y) b) =>
-        new Vector2(b.X - a.X, b.Y - a.Y).Length();
 
     /// <summary>
     /// The first place <paramref name="timeline"/> sends an actor that <paramref name="art"/> does
@@ -706,6 +678,9 @@ public sealed partial class MissionAnimation : PanelContainer
 
         public List<Vector2> Spall { get; } = new();
 
+        /// <summary>One plume stroke's two points, reused: the plume redraws every frame it burns.</summary>
+        private readonly Vector2[] _stroke = new Vector2[2];
+
         public override void _Draw()
         {
             var width = Mathf.Max(1f, 2f * PixelScale);
@@ -714,14 +689,15 @@ public sealed partial class MissionAnimation : PanelContainer
             {
                 foreach (var (from, to) in Plume)
                 {
-                    var points = new[] { Centre + (from * PixelScale).Rotated(Heading), Centre + (to * PixelScale).Rotated(Heading) };
-                    ShellTheme.DrawDashedPolyline(this, points, PlumeColour, width);
+                    _stroke[0] = Centre + (from * PixelScale).Rotated(Heading);
+                    _stroke[1] = Centre + (to * PixelScale).Rotated(Heading);
+                    ShellTheme.DrawDashedPolyline(this, _stroke, PlumeColour, width);
                 }
             }
 
             if (Beam is { } beam)
             {
-                DrawLine(beam.From, beam.To, ShellPalette.ProjectionHalo, width * 3f, antialiased: true);
+                DrawLine(beam.From, beam.To, ShellPalette.ProjectionHalo, width * LaserArt.HaloWidths, antialiased: true);
                 DrawLine(beam.From, beam.To, ShellPalette.Projection, width, antialiased: true);
             }
 

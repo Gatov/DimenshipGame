@@ -22,8 +22,11 @@ namespace Dimenship.Core.Content;
 /// Every member is a scalar, so two works compare by value, which the snapshot's equality relies on.
 /// </para>
 /// </summary>
-public sealed record SiteWork(long WorkTicks, int Sorties, long SortieTicks, long Load, ItemId? Item, long Amount)
+public sealed record SiteWork(long WorkTicks, int Sorties, long Load, ItemId? Item, long Amount)
 {
+    /// <summary>No work at all: what a mission whose site the catalog has lost does there.</summary>
+    public static SiteWork None { get; } = Timed(0);
+
     /// <summary>
     /// The most sorties a trip may be. The loader refuses a site past it, so a slip of three zeros in
     /// a load is an error naming the site and not a trip of four thousand sorties.
@@ -39,14 +42,23 @@ public sealed record SiteWork(long WorkTicks, int Sorties, long SortieTicks, lon
     {
         if (site.Sortie is not { } sortie)
         {
-            return new SiteWork(site.WorkTicks ?? 0, 0, 0, 0, null, 0);
+            return Timed(site.WorkTicks ?? 0);
         }
 
         var yield = site.Yields[0];
         var amount = craftHold is { } hold ? Math.Min(yield.Quantity, hold) : yield.Quantity;
-        var sorties = (int)((amount + sortie.Load - 1) / sortie.Load);
-        return new SiteWork(sorties * sortie.Ticks, sorties, sortie.Ticks, sortie.Load, yield.Item, amount);
+        var sorties = SortiesFor(amount, sortie.Load);
+        return new SiteWork(sorties * sortie.Ticks, sorties, sortie.Load, yield.Item, amount);
     }
+
+    /// <summary>
+    /// How many sorties of <paramref name="load"/> carry <paramref name="amount"/>, the last carrying
+    /// the remainder. The loader checks a site against <see cref="MaxSorties"/> by this same rule, so
+    /// the count it refuses is the count a trip would fly.
+    /// </summary>
+    public static int SortiesFor(long amount, long load) => (int)IntMath.CeilDiv(amount, load);
+
+    private static SiteWork Timed(long workTicks) => new(workTicks, 0, 0, null, 0);
 
     /// <summary>
     /// What lands from a trip to <paramref name="site"/>, beside what went out: a timed site's
@@ -77,5 +89,5 @@ public sealed record SiteWork(long WorkTicks, int Sorties, long SortieTicks, lon
     /// out as <c>1000 / n</c> rounded per slot would put the animation's loop a frame away from the
     /// header's count whenever n does not divide 1000. <c>SlotStart(Sorties)</c> is 1000.
     /// </summary>
-    public int SlotStart(int sortie) => Sorties == 0 ? 0 : (sortie * 1000 + Sorties - 1) / Sorties;
+    public int SlotStart(int sortie) => Sorties == 0 ? 0 : (int)IntMath.CeilDiv(sortie * 1000L, Sorties);
 }

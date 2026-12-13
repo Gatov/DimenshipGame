@@ -7,10 +7,8 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The miner's heading on the shipped Rift, worked out the way the mission panel works it out:
-/// each place it faces is looked at from the place its leg names for it
-/// (<see cref="Leg.Viewpoint"/>), and a turn blends two of those headings by
-/// <see cref="StageMarks.Turn"/>. The final review found the panel measuring both from the bot's
+/// The miner's heading on the shipped Rift, worked out by the call the mission panel makes
+/// (<see cref="StageMarks.FacingAngle"/> over <see cref="Leg.Viewpoint"/>). The final review found the panel measuring both from the bot's
 /// rounded position, which put the flip's two headings a hair either side of a half turn, so the
 /// drone swung one way on one frame and the other way on the next. These sample every permille of
 /// every event, which the trip's own permille is far too coarse to do.
@@ -27,12 +25,8 @@ public class MinerFacingTests
         Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
         Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold));
 
-    private static double Look(Leg leg, string place) =>
-        StageMarks.Heading(Places[leg.Viewpoint(place)], Places[place]);
-
-    private static double Angle(Leg leg, Facing facing) => facing.TurningFrom is { } from
-        ? StageMarks.Turn(Look(leg, from), Look(leg, facing.Toward), facing.TurnPermille)
-        : Look(leg, facing.Toward);
+    private static double Angle(Leg leg, Facing facing) =>
+        StageMarks.FacingAngle(Places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille);
 
     private static double Apart(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 2d * Math.PI));
 

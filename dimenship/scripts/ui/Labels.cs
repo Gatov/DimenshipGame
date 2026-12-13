@@ -116,7 +116,7 @@ public static class Labels
             return word;
         }
 
-        return $"{word} · SORTIE {sorties.Current}/{sorties.Count}";
+        return $"{word} · {TripHeader.Sortie(sorties)}";
     }
 
     /// <summary>

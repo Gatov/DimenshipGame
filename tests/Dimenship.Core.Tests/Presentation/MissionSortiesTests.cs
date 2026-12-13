@@ -14,10 +14,10 @@ namespace Dimenship.Core.Tests.Presentation;
 public class MissionSortiesTests
 {
     /// <summary>The Rift: four sorties of 20 units, 80 in all.</summary>
-    private static readonly SiteWork Rift = new(160, 4, 40, 20000, new ItemId("matter_mix"), 80000);
+    private static readonly SiteWork Rift = new(160, 4, 20000, new ItemId("matter_mix"), 80000);
 
     /// <summary>The Rift under a 50-unit hold: three sorties, the last carrying 10.</summary>
-    private static readonly SiteWork Capped = new(120, 3, 40, 20000, new ItemId("matter_mix"), 50000);
+    private static readonly SiteWork Capped = new(120, 3, 20000, new ItemId("matter_mix"), 50000);
 
     [TestCase(MissionPhase.Preparing)]
     [TestCase(MissionPhase.Outbound)]
@@ -66,7 +66,7 @@ public class MissionSortiesTests
     [Test]
     public void ATimedSite_OrACancelledTrip_HasNoSortieReading()
     {
-        Assert.That(MissionSorties.Of(new SiteWork(200, 0, 0, 0, null, 0), MissionPhase.Working, 500), Is.Null);
+        Assert.That(MissionSorties.Of(new SiteWork(200, 0, 0, null, 0), MissionPhase.Working, 500), Is.Null);
         Assert.That(MissionSorties.Of(Rift, MissionPhase.Cancelled, 0), Is.Null);
     }
 }

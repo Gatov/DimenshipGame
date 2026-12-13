@@ -15,5 +15,8 @@ public static class TripHeader
 {
     public static string Word(string phase, SortieReading? reading) => reading is null
         ? phase
-        : $"{phase} · SORTIE {reading.Current}/{reading.Count} · {Units.FormatCompact(reading.Mined)}/{Units.FormatCompact(reading.Amount)}";
+        : $"{phase} · {Sortie(reading)} · {Units.FormatCompact(reading.Mined)}/{Units.FormatCompact(reading.Amount)}";
+
+    /// <summary>The sortie under way, <c>SORTIE 2/4</c>: the words the pad's card and the panel share.</summary>
+    public static string Sortie(SortieReading reading) => $"SORTIE {reading.Current}/{reading.Count}";
 }

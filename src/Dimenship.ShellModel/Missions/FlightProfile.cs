@@ -1,3 +1,5 @@
+using Dimenship.Shell;
+
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
@@ -51,7 +53,6 @@ public static class FlightProfile
     /// </summary>
     public static Facing FacingAt(TimelineEvent fly, int p, string? before = null)
     {
-        var face = fly.Face ?? fly.To;
         if (p < DepartTurnEnd && before is not null && before != fly.To)
             return new Facing(fly.To, before, Turn(p, 0, DepartTurnEnd), Burning: false);
         if (p < FlipStart)
@@ -60,8 +61,8 @@ public static class FlightProfile
             return new Facing(fly.From, fly.To, Turn(p, FlipStart, FlipEnd), Burning: false);
         if (p < ArriveTurnStart)
             return new Facing(fly.From, null, 0, Burning: true);
-        return new Facing(face, fly.From, Turn(p, ArriveTurnStart, 1000), Burning: false);
+        return new Facing(fly.Faces, fly.From, Turn(p, ArriveTurnStart, 1000), Burning: false);
     }
 
-    private static int Turn(int p, int start, int end) => Math.Min(1000, (p - start) * 1000 / (end - start));
+    private static int Turn(int p, int start, int end) => Math.Min(1000, ShellMath.Permille(p - start, end - start));
 }

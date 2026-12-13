@@ -220,20 +220,8 @@ internal sealed class SnapshotBuilder
                         or MissionPhase.Inbound
                         ? m.ArrivesAtTick
                         : null,
-                    m.Manifest.ToList(), m.Destination, WorkOf(m)))
+                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m)))
                 .ToList());
-    }
-
-    /// <summary>
-    /// What <paramref name="mission"/> does at its site, from the craft's hold on its pad. A site or
-    /// pad the catalog has lost is no work at all; a load reports either as drift before this.
-    /// </summary>
-    private SiteWork WorkOf(Mission mission)
-    {
-        var pad = _state.Vessel.Facilities.FirstOrDefault(f => f.Id == mission.Dock);
-        return _catalog.Stratum(mission.Target) is { } site
-            ? SiteWork.Of(site, pad is null ? null : _resolve.Archetype(pad).CraftHold)
-            : new SiteWork(0, 0, 0, 0, null, 0);
     }
 
     private static UtilizationReading Reading(UtilizationWindow window) =>

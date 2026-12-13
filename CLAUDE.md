@@ -1191,7 +1191,8 @@ central decisions are ones an implementer would otherwise make differently and w
     the sorties are that amount over the sortie's `load`, rounded up, and the work is sorties times
     the sortie's `ticks`. A timed site answers its `workTicks` and no sorties. The engine, the return
     cargo (`StorageMath.ReturnCargo`), the launch's room check, `MissionState.Work` on the snapshot
-    and `TripClock` all read it, so nothing new is stored and save version 4 stands. The Rift is
+    and `TripClock` all read it, and a mission's pad is found for it in one place,
+    `Resolver.WorkOf`, so nothing new is stored and save version 4 stands. The Rift is
     four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick
     trip, so the checkpoints did not move. `Presentation/MissionSorties` reads the sortie under way
     off the working permille, which is the number the animation reads, so the pad card

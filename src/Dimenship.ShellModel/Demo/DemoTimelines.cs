@@ -99,7 +99,7 @@ public static class DemoTimelines
             var at = start;
             foreach (var (kind, until) in SortieShares)
             {
-                var end = until == 1000 ? start + length : start + length * until / 1000;
+                var end = start + (length * until / 1000);
                 var (from, to, face) = kind switch
                 {
                     TimelineEventKind.Fly when at == start => (Dock, stand, rock),

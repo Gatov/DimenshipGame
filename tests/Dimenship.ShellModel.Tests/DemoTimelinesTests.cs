@@ -260,7 +260,7 @@ public class DemoTimelinesTests
     private static SiteWork ArchiveWork => SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_archive"))!, craftHold: null);
 
     /// <summary>A Rift-shaped work of <paramref name="sorties"/> sorties.</summary>
-    private static SiteWork Sorties(int sorties) => new(sorties * 40L, sorties, 40, 20000, new ItemId("matter_mix"), sorties * 20000L);
+    private static SiteWork Sorties(int sorties) => new(sorties * 40L, sorties, 20000, new ItemId("matter_mix"), sorties * 20000L);
 
     [Test]
     public void TheRift_TilesTheWork_WithOneSlotPerSortie()
