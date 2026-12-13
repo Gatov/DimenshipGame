@@ -94,15 +94,20 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// Real milliseconds spent in the sortie under way, summed from <see cref="FrameClock.StepMs"/>
-    /// while the clock runs, and the sortie they belong to (<see cref="PacedSortie"/>). A sortie that
-    /// changes while the feed is watched starts at 0. A trip's first sight of a sortie
-    /// (<see cref="_unseeded"/>: a new trip, a card click, a re-featured feed) starts instead at the
-    /// real time the kernel has already spent in the slot, so the drone is not flown out from the
-    /// dock for a rock the kernel left long ago.
+    /// while the clock runs, and the sortie they belong to (<see cref="PacedSortie"/>). They start at 0
+    /// only for a sortie change seen while the clock ran continuously at one speed. Whenever that
+    /// continuity was lost they are re-seeded from the real time the kernel has already spent in the
+    /// slot, so the drone is neither flown out from the dock for a rock the kernel left nor left behind
+    /// it. Lost means: a new trip, the feed shown again after being hidden (no frame last frame), the
+    /// clock running again after a paused frame (a pause, with <c>.</c> steps in it, moves the kernel
+    /// and not these), or a different <c>msPerTick</c> from the last frame's (a speed change).
     /// </summary>
     private long _msInSortie;
     private int _sortie = -1;
-    private bool _unseeded = true;
+
+    /// <summary>The last paced frame's <c>msPerTick</c> and engine frame number, for telling a continuous clock from a broken one. -1 is "no frame yet".</summary>
+    private int _lastMsPerTick = -1;
+    private ulong _lastFrame;
 
     public MissionFeedView(Func<MissionId, MissionProgram> program)
     {
@@ -245,13 +250,18 @@ public sealed partial class MissionFeedView : Control
     /// <summary>
     /// The moment the scene draws for <paramref name="moment"/>: the kernel's, paced in real seconds
     /// within a mined sortie. The sortie's clock starts over when the sortie changes, and runs only
-    /// while a tick takes time, so a pause stands the drone where the kernel has it. The first
-    /// frame that can pace a sortie seeds the clock from where the kernel is in the slot, never from 0
-    /// (a feed shown mid-sortie must not replay the sortie from the dock), and only a Working moment
-    /// counts, because another phase's permille names no sortie.
+    /// while a tick takes time, so a pause stands the drone where the kernel has it. The clock is
+    /// seeded from where the kernel is in the slot, never from 0, whenever its continuity was lost
+    /// (see <see cref="_msInSortie"/>), and starts at 0 only for a sortie change seen while it ran
+    /// continuously at one speed. Only a Working moment counts, because another phase's permille names
+    /// no sortie.
     /// </summary>
     private TripMoment Paced(TripMoment moment, MissionState mission, long stepMs, int msPerTick)
     {
+        var frame = Engine.GetProcessFrames();
+        var continuous = msPerTick > 0 && msPerTick == _lastMsPerTick && frame == _lastFrame + 1;
+        (_lastMsPerTick, _lastFrame) = (msPerTick, frame);
+
         if (moment.Phase != MissionPhase.Working)
         {
             return moment;
@@ -260,6 +270,7 @@ public sealed partial class MissionFeedView : Control
         var work = mission.Work;
         var sortie = work.SortieAt(moment.PhasePermille);
         var changed = sortie != _sortie;
+        var seed = !continuous || _sortie < 0;
         if (changed)
         {
             (_sortie, _msInSortie) = (sortie, 0);
@@ -267,9 +278,8 @@ public sealed partial class MissionFeedView : Control
 
         if (msPerTick > 0)
         {
-            if (_unseeded)
+            if (seed)
             {
-                _unseeded = false;
                 _msInSortie = (moment.PhasePermille - work.SlotStart(sortie)) * work.WorkTicks * msPerTick / 1000;
             }
             else if (!changed)
@@ -288,7 +298,7 @@ public sealed partial class MissionFeedView : Control
         _shownScene = null;
         _msInSortie = 0;
         _sortie = -1;
-        _unseeded = true;
+        _lastMsPerTick = -1;
         _camera = null;
         _snap = true;
 

@@ -365,7 +365,9 @@ showed the design was wrong.
   passed beats.
 - **A pause draws the kernel's moment.** `MsPerTick` is 0 while paused, and in a demo shell, so
   pausing draws the kernel's exact position and the demo is untouched. The sortie's milliseconds start
-  over when the sortie changes while the feed is watched and run only while a tick takes time. A feed
-  first shown mid-sortie (a card click, a re-featured trip) seeds them from the real time the kernel
-  has spent in the slot, and the return pass is tested ahead of the flight out, so a drone is never
-  flown out from the dock for a rock the kernel left, and is always home as the slot ends.
+  over only for a sortie change seen while the clock ran continuously at one speed, and run only while
+  a tick takes time. Whenever that continuity is lost they are re-seeded from the real time the kernel
+  has spent in the slot: a new trip, the feed shown again after being hidden, the clock running again
+  after a paused frame (a pause with single steps in it moves the kernel and not the sortie's clock),
+  or a different speed from the last frame's. The return pass is tested ahead of the flight out, so a
+  drone is never flown out from the dock for a rock the kernel left, and is always home as the slot ends.
