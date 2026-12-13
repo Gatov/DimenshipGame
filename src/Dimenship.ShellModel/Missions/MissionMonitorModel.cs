@@ -26,7 +26,10 @@ public enum FeedAttention
 {
     None,
 
-    /// <summary>A mission finished and its result has not been seen.</summary>
+    /// <summary>
+    /// A mission finished and its result has not been seen, or a launch kept as a card because the
+    /// player had chosen what is featured and has not looked at it yet.
+    /// </summary>
     News,
 
     /// <summary>A craft's return did not fit its pad's hold and it is retrying each tick.</summary>
@@ -61,7 +64,14 @@ public sealed record MonitorFeed(FeedKey Key, MissionState? Mission, FeedAttenti
 /// The one rule that protects the viewer: the monitor features a new mission on its own only when
 /// the events feed is featured and the player did not choose it, which is the state it opens in.
 /// Swapping out a feed the player is watching, or chose, for a launch they did not ask to see would
-/// be the monitor deciding what the player looks at.
+/// be the monitor deciding what the player looks at. A launch kept as a card is marked
+/// <see cref="FeedAttention.News"/> until it is featured, so it asks instead (Decision 6).
+/// </para>
+/// <para>
+/// The events feed goes back to "not chosen" when the player leaves a pad's feed for it once that
+/// pad's trip has landed and been seen: that is the player done with the trip, not choosing the log
+/// over trips to come, and a monitor that read it as a choice would never feature a launch again
+/// for the rest of the session. Leaving a trip still under way for the log stays a choice.
 /// </para>
 /// </summary>
 public sealed class MissionMonitorModel
@@ -72,6 +82,9 @@ public sealed class MissionMonitorModel
     private readonly HashSet<MissionId> _seen = new();
     private readonly Dictionary<MissionId, long> _unloadingAt = new();
     private readonly HashSet<MissionId> _waiting = new();
+
+    /// <summary>Missions under way that launched while something else was featured and have not been featured since.</summary>
+    private readonly HashSet<MissionId> _unwatched = new();
     private bool _observed;
 
     /// <summary><see cref="WorldSnapshot.TotalEventsEmitted"/> as of the last observation.</summary>
@@ -154,7 +167,7 @@ public sealed class MissionMonitorModel
         var first = !_observed;
         _observed = true;
 
-        FeedKey? newMission = null;
+        var launched = new List<(FeedKey Key, MissionId Id)>();
         foreach (var pad in _pads)
         {
             var reading = Read(snapshot, pad);
@@ -168,23 +181,32 @@ public sealed class MissionMonitorModel
 
             if (reading.UnderWay is { } underWay && _knownUnderWay.Add(underWay.Id))
             {
-                newMission ??= new FeedKey(pad);
+                launched.Add((new FeedKey(pad), underWay.Id));
             }
         }
 
         TrackUnloading(snapshot);
 
-        if (newMission is { } fresh && Featured.IsEvents && !FeaturedChosen)
+        // The first launch may take the main space; every launch that did not is a card asking for a look.
+        if (launched.Count > 0 && Featured.IsEvents && !FeaturedChosen)
         {
-            Featured = fresh;
+            Featured = launched[0].Key;
         }
+
+        foreach (var (key, id) in launched)
+        {
+            if (key != Featured)
+            {
+                _unwatched.Add(id);
+            }
+        }
+
+        // A landed trip is news by the seen rule from here on, so it is dropped from this one.
+        _unwatched.RemoveWhere(id => !_readings.Values.Any(r => r.UnderWay?.Id == id));
 
         if (Featured.Pad is { } featuredPad)
         {
-            if (_readings.TryGetValue(featuredPad, out var featuredReading) && featuredReading.Finished is { } landed)
-            {
-                _seen.Add(landed.Id);
-            }
+            MarkFeaturedSeen();
 
             if (!_readings.TryGetValue(featuredPad, out var current) || !Exists(featuredPad, current))
             {
@@ -202,7 +224,11 @@ public sealed class MissionMonitorModel
         }
     }
 
-    /// <summary>The player featured a card. A pad with no feed cannot be featured.</summary>
+    /// <summary>
+    /// The player featured a card. A pad with no feed cannot be featured. Choosing the events feed
+    /// over a pad whose trip has landed is not a choice (see the class remarks), so the next launch
+    /// may take the main space again; over a trip still under way it is.
+    /// </summary>
     public void Choose(FeedKey key)
     {
         if (key.Pad is { } pad && !HasFeed(pad))
@@ -210,8 +236,12 @@ public sealed class MissionMonitorModel
             return;
         }
 
+        var leftLanding = key.IsEvents && Featured.Pad is { } left
+            && _readings.TryGetValue(left, out var reading) && reading.UnderWay is null;
+
         Featured = key;
-        FeaturedChosen = true;
+        FeaturedChosen = !leftLanding;
+        MarkFeaturedSeen();
 
         if (key.IsEvents)
         {
@@ -230,6 +260,29 @@ public sealed class MissionMonitorModel
         {
             Featured = new FeedKey(pad);
             FeaturedChosen = true;
+            MarkFeaturedSeen();
+        }
+    }
+
+    /// <summary>
+    /// What the featured pad shows is seen: its trip under way is no longer an unwatched launch, and
+    /// its finished mission is no longer news.
+    /// </summary>
+    private void MarkFeaturedSeen()
+    {
+        if (Featured.Pad is not { } pad || !_readings.TryGetValue(pad, out var reading))
+        {
+            return;
+        }
+
+        if (reading.UnderWay is { } underWay)
+        {
+            _unwatched.Remove(underWay.Id);
+        }
+
+        if (reading.Finished is { } finished)
+        {
+            _seen.Add(finished.Id);
         }
     }
 
@@ -264,7 +317,9 @@ public sealed class MissionMonitorModel
 
         if (reading.UnderWay is { } underWay)
         {
-            return _waiting.Contains(underWay.Id) ? FeedAttention.Waiting : FeedAttention.None;
+            return _waiting.Contains(underWay.Id) ? FeedAttention.Waiting
+                : _unwatched.Contains(underWay.Id) ? FeedAttention.News
+                : FeedAttention.None;
         }
 
         if (reading.Finished is { } finished && !_seen.Contains(finished.Id))

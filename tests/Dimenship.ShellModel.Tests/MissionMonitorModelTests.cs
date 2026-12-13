@@ -121,7 +121,64 @@ public class MissionMonitorModelTests
 
         Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
         Assert.That(model.FeaturedChosen, Is.True);
-        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.None), "under way and not waiting");
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.News),
+            "a launch kept as a card asks with its mark instead (spec Decision 6)");
+    }
+
+    [Test]
+    public void ALaunchKeptAsACard_StopsBeingNews_OnceFeatured()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        model.Choose(FeedKey.Events);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        model.Choose(new FeedKey(DockA));
+        model.Choose(FeedKey.Events);
+
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.None), "seen once, it is no longer news");
+    }
+
+    [Test]
+    public void AfterWatchingATripLand_ChoosingEvents_LetsTheNextLaunchTakeTheMainSpace()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+        AdvanceUntilAllHome(vessel, model);
+
+        model.Choose(FeedKey.Events);
+        Assert.That(model.FeaturedChosen, Is.False, "leaving a landing already seen is giving the space back");
+
+        Missions.LaunchFromDockB(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockB)));
+    }
+
+    [Test]
+    public void ChoosingEventsMidTrip_KeepsTheNextLaunchACard_MarkedNews()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+        vessel.Engine.Advance(1);
+        model.Observe(vessel.Engine.Snapshot);
+
+        model.Choose(FeedKey.Events);
+        Assert.That(model.FeaturedChosen, Is.True, "leaving a trip still under way is a choice");
+
+        Missions.LaunchFromDockB(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+        Assert.That(AttentionOf(model, DockB), Is.EqualTo(FeedAttention.News));
     }
 
     [Test]
@@ -278,7 +335,8 @@ public class MissionMonitorModelTests
 
         model.Observe(unloading);
         model.Observe(unloading);
-        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.None), "one tick looked at twice is one look");
+        Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.News),
+            "one tick looked at twice is one look, so the card is still only the unwatched launch");
 
         model.Observe(unloading with { Tick = unloading.Tick + 1 });
         Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.Waiting));
