@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -65,6 +66,21 @@ public sealed partial class MissionAnimation : PanelContainer
     private const int MeterHeight = 6;
 
     /// <summary>
+    /// How far ahead of its centre the miner's collector mouth is, in scene units: the mouth's
+    /// ellipse in <c>miner.svg</c>, which is where the laser leaves and the spall goes in.
+    /// </summary>
+    private const int NoseReach = 23;
+
+    /// <summary>
+    /// How far a stand-off is from its rock's outline, in scene units: the rift's sidecar places
+    /// each <c>stand_k</c> this far off, so the laser stops here and the spall streams from here.
+    /// </summary>
+    private const int StandOff = 50;
+
+    /// <summary>How many spall dots stream into the collector while it gathers.</summary>
+    private const int SpallDots = 12;
+
+    /// <summary>
     /// How long the scene takes to trace on, in wall-clock milliseconds: quick enough that the trip
     /// does not wait on its own opening, slow enough to be seen drawn.
     /// </summary>
@@ -80,11 +96,16 @@ public sealed partial class MissionAnimation : PanelContainer
     private readonly Control _stage;
     private readonly LaserArt _scene;
     private readonly Actor _craft;
-    private readonly Actor _bot;
     private readonly Actor _patrol;
 
+    /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
+    private Actor _bot;
+
     /// <summary>The three actors in drawing order, patrol under craft under bot.</summary>
-    private readonly Actor[] _actors;
+    private Actor[] _actors;
+
+    /// <summary>The plume, the laser and the spall, under the actors.</summary>
+    private readonly Marks _marks;
 
     private readonly AlarmRing _ring;
 
@@ -165,6 +186,10 @@ public sealed partial class MissionAnimation : PanelContainer
         _scene.ProblemFound += CheckScene;
         _stage.AddChild(_scene);
 
+        // Over the scene and under every actor, so a plume trails behind the glyph it leaves.
+        _marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _stage.AddChild(_marks);
+
         _craft = new Actor("craft", Projected(glow), CraftCanvas);
         _bot = new Actor("bot", Projected(glow), GlyphCanvas);
         _patrol = new Actor("patrol", Projected(glow), GlyphCanvas);
@@ -211,6 +236,11 @@ public sealed partial class MissionAnimation : PanelContainer
         _site = site;
         _timeline = timeline;
         _shownWord = null;
+
+        // The glyph is the timeline's (a walker at the archive, the funnel drone at the rift), and
+        // Layout below rasterises it under its own name, which is its cache key.
+        _bot = _bot with { Name = timeline.BotGlyph };
+        _actors = new[] { _patrol, _craft, _bot };
         _shownLeft = -1;
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
@@ -337,6 +367,7 @@ public sealed partial class MissionAnimation : PanelContainer
         }
 
         _ring.Visible = false;
+        _marks.Visible = false;
     }
 
     /// <summary>
@@ -369,7 +400,9 @@ public sealed partial class MissionAnimation : PanelContainer
         _presented = moment;
         _pose = StagePose.At(moment, _timeline);
 
-        var word = _pose.Alarm ? "ALARM" : PhaseWord(moment.Phase);
+        var word = _pose.Alarm
+            ? "ALARM"
+            : TripHeader.Word(PhaseWord(moment.Phase), MissionSorties.Of(mission.Work, moment.Phase, moment.PhasePermille));
         if (word != _shownWord)
         {
             _shownWord = word;
@@ -408,6 +441,8 @@ public sealed partial class MissionAnimation : PanelContainer
         // there is nothing left here to place.
         _scene.Position = Vector2.Zero;
         _scene.Size = _stage.Size;
+        _marks.Position = Vector2.Zero;
+        _marks.Size = _stage.Size;
 
         if (_art is null)
         {
@@ -450,6 +485,9 @@ public sealed partial class MissionAnimation : PanelContainer
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
 
+        Turn(_pose);
+        Mark(_pose);
+
         _ring.Visible = _pose.Alarm && _bot.Rect.Visible;
 
         if (_ring.Visible)
@@ -477,6 +515,98 @@ public sealed partial class MissionAnimation : PanelContainer
         var (x, y) = StageGeometry.ToStage(_fit, point);
         actor.Rect.Position = new Vector2(x, y) - (actor.Rect.Size / 2);
     }
+
+    /// <summary>
+    /// The bot's centre in scene units at <paramref name="pose"/>, where <see cref="Put"/> stands it.
+    /// </summary>
+    private (int X, int Y) BotCentre(StagePose pose) =>
+        ScenePoint.Lerp(_art!.Places[pose.Bot!.From], _art.Places[pose.Bot.To], pose.Bot.Permille);
+
+    /// <summary>
+    /// The angle the bot's glyph is drawn at, or null to draw it upright: a walker, and a bot
+    /// between events, faces nothing. A turn blends from facing <see cref="Facing.TurningFrom"/> to
+    /// facing <see cref="Facing.Toward"/>, both looked at from where the bot is now, the shorter way
+    /// (<see cref="StageMarks.Turn"/>).
+    /// </summary>
+    private double? Heading(StagePose pose)
+    {
+        if (pose.Bot is null || pose.BotFacing is not { } facing || _art is null)
+        {
+            return null;
+        }
+
+        var at = BotCentre(pose);
+        var toward = StageMarks.Heading(at, _art.Places[facing.Toward]);
+
+        return facing.TurningFrom is { } from
+            ? StageMarks.Turn(StageMarks.Heading(at, _art.Places[from]), toward, facing.TurnPermille)
+            : toward;
+    }
+
+    /// <summary>Turns the bot's glyph about its centre to face where the pose says it faces.</summary>
+    private void Turn(StagePose pose)
+    {
+        _bot.Rect.PivotOffset = _bot.Rect.Size / 2;
+        _bot.Rect.Rotation = (float)(Heading(pose) ?? 0d);
+    }
+
+    /// <summary>
+    /// Hands the marks layer what the bot is doing at <paramref name="pose"/>, in stage pixels: a
+    /// plume while it burns, the laser while it cuts and the spall while it gathers. Every mark is
+    /// worked out from the pose and the scene's places, so it is the moment's and never a frame's.
+    /// </summary>
+    private void Mark(StagePose pose)
+    {
+        _marks.Visible = _bot.Rect.Visible && pose.Bot is not null && Heading(pose) is not null;
+
+        if (!_marks.Visible || _art is null || pose.BotFacing is not { } facing)
+        {
+            return;
+        }
+
+        var heading = Heading(pose)!.Value;
+        var at = BotCentre(pose);
+        var scale = _fit.ScalePermille / 1000f;
+        var direction = new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading));
+        var centre = Stage(at.X, at.Y);
+        var nose = centre + (direction * NoseReach * scale);
+
+        _marks.PixelScale = scale;
+        _marks.Centre = centre;
+        _marks.Heading = (float)heading;
+        _marks.Burning = facing.Burning;
+        _marks.Beam = null;
+        _marks.Spall.Clear();
+
+        var rock = _art.Places[facing.Toward];
+        var reach = Distance(at, rock) - StandOff;
+
+        if (pose.Doing == TimelineEventKind.Cut && _presented is { } moment && StageMarks.BeamOn(moment.PhasePermille))
+        {
+            var (x, y) = StageMarks.Toward(at, rock, StandOff);
+            _marks.Beam = (nose, Stage(x, y));
+        }
+        else if (pose.Doing == TimelineEventKind.Collect && reach > 0f)
+        {
+            var sources = StageMarks.SpallSources(rock, at, reach);
+            var mouth = (X: at.X + (direction.X * NoseReach), Y: at.Y + (direction.Y * NoseReach));
+
+            for (var i = 0; i < SpallDots; i++)
+            {
+                var (x, y) = StageMarks.SpallDot(sources[i % sources.Count], mouth, i, pose.Bot!.Permille);
+                _marks.Spall.Add(Stage(x, y));
+            }
+        }
+
+        _marks.QueueRedraw();
+    }
+
+    /// <summary>A point in scene units, in stage pixels: the fit's scale and offset, unrounded.</summary>
+    private Vector2 Stage(float x, float y) =>
+        new(_fit.OffsetX + (x * _fit.ScalePermille / 1000f), _fit.OffsetY + (y * _fit.ScalePermille / 1000f));
+
+    private static float Distance((int X, int Y) a, (int X, int Y) b) =>
+        new Vector2(b.X - a.X, b.Y - a.Y).Length();
 
     /// <summary>
     /// The first place <paramref name="timeline"/> sends an actor that <paramref name="art"/> does
@@ -534,6 +664,69 @@ public sealed partial class MissionAnimation : PanelContainer
     /// rasterised at its own size, so a rect larger than the drawing would stretch it soft.
     /// </summary>
     private sealed record Actor(string Name, TextureRect Rect, int Canvas);
+
+    /// <summary>
+    /// What the miner does that is not the glyph: the plume of its burns, the laser it cuts with
+    /// and the spall it draws in, in the palette's projection colours. Drawn rather than authored,
+    /// because each is a state of the sortie at a moment and not of the drawing, and drawn under
+    /// the actors so a plume trails behind the glyph that leaves it.
+    /// </summary>
+    private sealed partial class Marks : Control
+    {
+        /// <summary>
+        /// The plume's strokes in the miner's own frame (scene units about its centre, nose along
+        /// +x): three from the aft engine and one from each outrigger pod, about a glyph long.
+        /// </summary>
+        private static readonly (Vector2 From, Vector2 To)[] Plume =
+        {
+            (new Vector2(-25, -3), new Vector2(-89, -9)),
+            (new Vector2(-25, 0), new Vector2(-93, 0)),
+            (new Vector2(-25, 3), new Vector2(-89, 9)),
+            (new Vector2(-23, -20), new Vector2(-63, -22)),
+            (new Vector2(-23, 20), new Vector2(-63, 22)),
+        };
+
+        /// <summary>The plume's colour: the projection, faint, so it reads as exhaust and not as hull.</summary>
+        private static readonly Color PlumeColour = new(ShellPalette.Projection, 0.55f);
+
+        /// <summary>Stage pixels per scene unit.</summary>
+        public float PixelScale { get; set; }
+
+        public Vector2 Centre { get; set; }
+
+        public float Heading { get; set; }
+
+        public bool Burning { get; set; }
+
+        public (Vector2 From, Vector2 To)? Beam { get; set; }
+
+        public List<Vector2> Spall { get; } = new();
+
+        public override void _Draw()
+        {
+            var width = Mathf.Max(1f, 2f * PixelScale);
+
+            if (Burning)
+            {
+                foreach (var (from, to) in Plume)
+                {
+                    var points = new[] { Centre + (from * PixelScale).Rotated(Heading), Centre + (to * PixelScale).Rotated(Heading) };
+                    ShellTheme.DrawDashedPolyline(this, points, PlumeColour, width);
+                }
+            }
+
+            if (Beam is { } beam)
+            {
+                DrawLine(beam.From, beam.To, ShellPalette.ProjectionHalo, width * 3f, antialiased: true);
+                DrawLine(beam.From, beam.To, ShellPalette.Projection, width, antialiased: true);
+            }
+
+            foreach (var dot in Spall)
+            {
+                DrawCircle(dot, Mathf.Max(1.5f, 3f * PixelScale), ShellPalette.Projection);
+            }
+        }
+    }
 
     /// <summary>
     /// The ring around a bot that set the alarm off, in the fault colour. Drawn rather than
