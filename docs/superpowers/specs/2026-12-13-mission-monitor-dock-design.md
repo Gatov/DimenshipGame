@@ -1,0 +1,299 @@
+# The Mission Monitor: a docked feed of every craft away
+
+Status: Draft. Nothing in it is built.
+
+## Goal
+
+A craft on a mission should be something the player can glance down at while running the vessel,
+and enjoy watching when they have a moment: *somewhat informative entertainment*. Today the mission
+animation is a 16:9 top-down panel over the middle of the base graph. It exists only in the demo, it
+is timed for a 42–50 second trip at ×5, and it lays its moves out as a share of the trip, so a
+mission lasting minutes would play the same moves slowly.
+
+This design moves it into the bottom panel as the **Mission Monitor**, the docked, watch-only panel
+that `docs/Dimenship Mission Visualization Proposal.md` asked for. There is one feed per Launch Pad
+and one for the event log. The featured feed takes the main space, and the others wait beside it as
+square cards, each showing its point of interest. **Animation and pictures take most of the
+space**; readings are thin and laid over them.
+
+Today's animation is a stand-in. A future simulation will put several drones in the scene flying,
+mining and returning, with cargo bars filling and energy bars draining. This design builds the dock
+and the feed around today's stand-in so that the simulation can replace what is drawn without
+changing where it is drawn or how the player moves between feeds.
+
+## Source material
+
+- **The owner's direction in conversation (2026-12-13):**
+  - The mission view belongs in the bottom panel, beside or instead of the event log.
+  - Some missions last minutes or more.
+  - What exists now is a stub for a future simulation, and it should become horizontal, which may
+    also look better.
+  - Several missions at once are shown as a main feed plus a narrow gallery of square cards on the
+    right, each showing the point of interest of its animation. A click on a card gives it the
+    main space, and the event log becomes a card.
+  - There are two or three missions at most, limited by the number of Launch Pads, because the
+    craft keeps its link to its pad through the dimensional shift.
+  - Statistics are welcome, but animation and images take most of the space.
+- **`docs/Dimenship Mission Visualization Proposal.md`**:
+  - a watch-only panel and not the main view;
+  - a flat left-to-right presentation;
+  - stable systems look stable, and movement draws attention only when something meaningful
+    changes;
+  - a compact event log of what mattered.
+- **`2026-12-11-publisher-demo-design.md`** (D6, D7, D13): expeditions and their phases, and the
+  rule that views show the trips under way plus the last one finished per pad (`PadMissions`).
+- **`2026-12-12-space-mining-bot-design.md`**: sorties are real and come from the kernel
+  (`SiteWork`, `MissionSorties`), and the stand-in animation plays what the kernel decided.
+- CLAUDE.md, *The Godot shell*, which applies here without being restated:
+  - panel ids are persisted in `user://layout.json`;
+  - `Zone.Show` frees the panel on every switch, so state that outlives it is parked on
+    `ShellContext`;
+  - every colour comes from `ShellPalette`;
+  - reveal time is `FrameClock`'s;
+  - commands go through `ShellActions`.
+
+## Vocabulary
+
+- **Mission Monitor**: the bottom panel this design adds, which is the proposal's own name for it.
+- **Feed**: one thing the monitor can show. There is a pad feed per Launch Pad with something to
+  show, and the events feed.
+- **Featured feed**: the one feed in the main space.
+- **Card**: a feed that is not featured, drawn as a square in the gallery.
+- **Point of interest**: the part of a scene a card shows, which is where the action is.
+- **Scene**: the site's line art and the actors on it, as today, but drawn wide.
+
+## Decisions
+
+### 1. A new console panel, the Mission Monitor, with the event log inside it
+
+The monitor is a `ZoneKind.Panel` registered as **`mission_monitor`**, titled *Missions*. It is
+offered in the console zone (the bottom panel) beside the existing panels, and it is the console
+zone's new default.
+
+The event log stays registered as its own panel (`event_log`), so a player whose saved layout chose
+it keeps it. Inside the monitor, the events feed is the same `EventLogPanel` hosted as a feed and
+not a second log.
+
+- **Rejected: replacing the event log panel.** Its id is in every saved layout, and renaming or
+  removing it resets those layouts for nothing (CLAUDE.md).
+- **Rejected: plain tabs.** A tab hides every feed but one. A craft in trouble on the other pad
+  would be invisible until the player thought to look.
+- **Rejected: one lane per mission, stacked.** Lanes share the height equally, so no scene gets
+  enough of it to be worth watching. The owner chose a featured feed with cards.
+
+A saved layout that already names `event_log` for the console opens on the event log. The monitor
+is one choice away in the zone's selector. No upgrade rewrites the layout file.
+
+### 2. One feed per Launch Pad, in a fixed place
+
+A pad has a feed while `PadMissions.For(snapshot, pad)` holds a mission under way, or a finished
+mission whose result the player has not seen (Decision 6). Feeds are ordered by the pad's
+declaration order, and the events feed always comes last. A pad's card therefore keeps its place:
+a new mission from Launch Pad 1 appears in Launch Pad 1's square, and the gallery never reshuffles.
+
+The number of feeds is bounded by the pads, which is two today and at most three or four by the
+owner's direction. Nothing here pages or scrolls the gallery. If a vessel ever has more pads than
+fit, the extra cards shrink before anything else does (Decision 4). Paging is deliberately left for
+a later design.
+
+### 3. Layout: the featured feed takes most of the width, and cards are squares on the right
+
+```
+┌─ Missions ───────────────────────────────────────────────────────┬────────┬────────┐
+│ PAD 1 · SHALLOW RIFT · WORKING · SORTIE 2/4            ↩ 01:40   │ PAD 2  │ EVENTS │
+│                                                                  │        │        │
+│   ⬡══>      ✦          ◇      ◇          ◇     ✦      ◇          │ ▒▒▒▒▒▒ │  3 new │
+│                    ✦        ◇                         ◇          │ ▒▒▒▒▒▒ │ ▸ WAIT │
+│                                                                  │INBOUND │        │
+│ ▮▮▮▮▮▮▯▯▯▯ cargo                    Sortie 1 done · +20 Matter Mix│ ▬▬▬▭▭  │        │
+└──────────────────────────────────────────────────────────────────┴────────┴────────┘
+```
+
+- **Cards** are squares whose side is the monitor's content height, at most 180 pixels, standing
+  in one row at the right edge with `SpaceMd` between them. With the events card and two pads,
+  that is about 3 × 160 pixels at 1080p.
+- **The featured feed** takes every pixel left, and the scene fills it edge to edge. The feed's
+  readings sit **on** the scene and not beside it:
+  - a header line across the top (pad, site, phase word, sortie, and the time until the craft is
+    home), in `ShellTheme.Value` for the readings and `Caption` for the words;
+  - at most one thin bar at the bottom left;
+  - a one-line ticker of the latest event at the bottom right.
+
+  Each sits over a scrim strip just dark enough to read against. The scene keeps at least
+  **80% of the feed's area** unobscured. This is the owner's direction made a number: statistics
+  welcome, pictures first.
+- **Nothing is beside the scene.** A statistics column was considered and rejected: at the
+  bottom panel's height, a column of readings would take the width the picture needs.
+- At 1280x720 the monitor's default height still leaves the scene at least 3:1. If the player
+  drags the console smaller than that, the scene letterboxes and does not crop the action out.
+
+### 4. A card is calm: a still frame and its standing, never full-rate motion
+
+A card shows its scene **cropped to the point of interest** (Decision 5) as a **still frame**. It is
+redrawn only when its feed's standing changes: a phase, a sortie, a landing or an alert. Under the
+frame are the phase word and a progress bar, and an attention mark sits in a corner:
+- `TextPrimary` for news the player has not seen;
+- `StateWarn` for waiting;
+- `StateFault` for trouble.
+
+Only the featured feed animates at full rate. This is the proposal's rule that stable things look
+stable: three thumbnails moving at full rate in the corner of the eye are three distractions with
+nothing to say.
+
+A card's still is drawn by the same code that draws the featured scene, from the same scene texture
+and actor glyphs, cropped and at the card's size. It is **not** a capture of the featured feed
+through a second viewport, because a viewport starves the frost shader of the screen it samples
+(CLAUDE.md) and costs a render target per card. The events card shows the count of events not yet
+seen and the latest event's line, coloured by `Conditions.Colour`.
+
+If cards do not fit (more pads than the width allows), each card drops to a square of the largest
+side that fits, down to 96 pixels. Below that the still is dropped and the card keeps only its text.
+
+### 5. The point of interest follows the action
+
+A card frames the actor that produced the feed's latest event. In today's stand-in, that is the bot
+or the craft, at its `StagePose`; once the simulation exists, it is the drone whose event it was.
+The frame is a square of the scene centred on that actor, clamped inside the scene's canvas, and
+**never zoomed past the scene's own detail**. If the actor is off the scene (the craft is in
+transit), the frame is the scene's dock place.
+
+The framing is a pure rule in `Dimenship.Shell`: `PointOfInterest.Frame(canvas, focus, side)`
+returns a rect, tested there, because a camera that jumps or slides off the canvas is the kind of
+bug a screenshot never catches.
+
+### 6. The player chooses what is featured; the monitor only asks
+
+- **A click on a card features it.** A pad card's click also selects that pad through
+  `ShellActions.SelectionChanged`, the path the base graph already uses, so the inspector shows the
+  pad whose craft is on screen.
+- **Selecting a pad elsewhere features its feed**, whether on the base graph or by its row in the
+  inspector. The graph, the inspector and the monitor then describe one thing.
+- **The monitor never takes the main space away from a feed the player chose.** The only feed the
+  monitor features on its own is a new mission. It does so only when what is featured is the events
+  feed **and** the player did not choose it, which is the state the monitor opens in. A watched
+  mission is never swapped out from under the viewer. A card asks with its attention mark instead.
+- **When the featured feed's pad has nothing left to show**, the monitor features the events feed,
+  not as a choice, so the next launch takes the main space again. That happens when the result has
+  been seen and the player moves away.
+- **A finished mission's feed stays until its result has been seen**, meaning it was featured at
+  least once after landing. Its main view then shows the landing's last frame and its outcome line
+  (cargo landed and how much; the debrief's headline at the archive).
+
+All of this is session state on `ShellContext`: what is featured, whether it was chosen, and which
+results have been seen. `Zone.Show` frees the panel on every switch. None of it is saved, which
+matches the composer and the camera (session-lifetime, CLAUDE.md). The rules themselves are a
+pure model, **`MissionMonitorModel`** in `Dimenship.ShellModel`, holding the feeds, the featured
+feed and the seen set, and fed one snapshot and one input at a time. It is tested there against
+the shipped vessel the way `ComposerModel` is.
+
+### 7. Time: phases from the kernel, motion in real seconds
+
+This decision is what makes a mission of minutes or hours watchable.
+
+- **What is shown is the kernel's**: the phase, the sortie, the cargo landed and the time left, read
+  from the snapshot every delivery, as today.
+- **How it moves is real time.** Within a phase, the scene plays a short loop at a fixed real-time
+  pace, whatever the phase's length in ticks:
+  - the craft holding at the dock;
+  - the drone cutting;
+  - the drone in flight between rock and craft.
+- **When the kernel's standing changes**, the scene plays a short **beat** of 2 to 4 real seconds:
+  - a sortie's unloading;
+  - the craft's departure or landing;
+  - the alarm at the archive.
+- **At high speed, beats the clock has already passed are dropped and not queued.** The scene
+  shows the newest standing. It is never behind the kernel and never replays history.
+
+The demo's trips are the one place that keeps today's tick-locked timeline: `DemoTimelines` and
+`TripClock` lay the archive walk and the Rift's sorties out in permille, timed for ×5. A demo trip
+still plays exactly as it does today, now drawn wide. Outside the demo, a trip uses the real-time
+loops and beats.
+
+- **Rejected: stretching the permille timeline to any trip's length.** A 20-minute trip would
+  crawl.
+- **Rejected: dropping the tick-locked timeline from the demo.** The demo's craft lands as the trip
+  ends, which the rehearsal and the presenter rely on.
+
+This means two clocks under one scene: the demo's permille timeline and everyone else's real-time
+loops. That is accepted until the simulation exists, at which point both are replaced by the
+simulation's own events.
+
+### 8. The scenes are drawn wide
+
+Each site's scene is redrawn as a wide strip, about **4:1** (a `viewBox` of `0 0 1600 400`), seen
+side-on with the dock at the left and the work towards the right. That is the proposal's
+left-to-right reading, in which left to right is progress. The sidecar's named places keep their
+names (`dock`, `stand_1` … `stand_6`, the archive's waypoints and the patrol's posts) and move to
+the new canvas. The timelines, `StagePose` and `StageMarks` are written against places and not
+coordinates, so they carry over unchanged.
+
+The 16:9 scenes are retired, not kept beside the wide ones. Two drawings of one site drift.
+`EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` and the traceable-subset tests hold the
+new files as they held the old.
+
+### 9. The demo shows its trips in the monitor, made taller
+
+The demo's centre panel (`MissionAnimation` placed by `DemoOverlay.PlaceTrip`) is removed. The
+demo shell opens with the console zone showing the Missions panel. While a demo trip is featured,
+the overlay raises the console split to about **40% of the window**, so the audience sees the scene
+large. When the trip lands, it puts the split back. A demo shell never saves the layout (already
+true), so this costs the player's layout nothing.
+
+- The overlay's other duties stand: it sets ×5 once per trip, and the scene is traced on as a trip
+  opens.
+- **Rejected: keeping the centre panel for the demo only.** Two renderings of one trip would drift,
+  and the meeting would show a view the game does not have.
+
+The rehearsal's autopilot never touches the mission panel, so it needs no new moves. Its timing
+report may shift slightly, because the scene is traced on at a new size. That is checked, not
+assumed.
+
+### 10. The campaign gets it too
+
+The animation has been demo-only (*"a campaign launch shows no animation"*). With the monitor
+docked, every launch in any campaign has a feed. The demo-only parts remain the director, the
+beats, the story text and the ×5 and split changes.
+
+## Build order
+
+The first three steps are this design's build. Step 4 belongs to the simulation's own design.
+
+1. **The dock, with today's art.**
+   - `MissionMonitorModel` (feeds, featuring, seen) with its tests.
+   - `PointOfInterest` with its tests.
+   - The panel, with the featured feed hosting today's scene letterboxed, the cards, and the events
+     feed hosting `EventLogPanel`.
+   - The selection link.
+   - A campaign launch now shows its trip.
+2. **Wide scenes.** Redraw the Shallow Rift and the Native Strata Archive at 4:1 with their sidecars,
+   and move the demo onto the monitor with the taller split (Decision 9). Rehearse at 1920x1080 and
+   1280x720.
+3. **Real-time motion outside the demo** (Decision 7): phase loops and standing beats, with stale
+   beats dropped at speed.
+4. **Later, with the mining simulation:** several drones, cargo and energy bars from the
+   simulation's own state, beats from its events, and a point of interest on the drone that made
+   the latest event.
+
+## Not built, and not designed here
+
+- The mining simulation itself: drones as entities, energy, hazards.
+- A pop-out or full-screen monitor. The proposal allows "a larger temporary view" only if it proves
+  useful, and the demo's taller split is the experiment that will show whether it does.
+- Paging the gallery past four cards.
+- Sound.
+- Any control from the monitor. It is watch-only, as the proposal requires. A card or the featured
+  feed selects a pad and does nothing else, and LOAD, LAUNCH and the rest stay in the pad's
+  inspector.
+
+## Calls made in writing this, for the owner to check
+
+- The panel's id is `mission_monitor` and its title *Missions*. It becomes the console's default,
+  and the event log stays as its own panel too.
+- Cards are at most 180 pixels square, and the featured scene keeps at least 80% of its area
+  unobscured, with one bar and one ticker line laid over it.
+- A new mission takes the main space only from an events feed the player did not choose.
+- A finished mission's card stays until its result has been featured once.
+- The wide scenes are 4:1 and replace the 16:9 ones outright.
+- The demo raises the console to about 40% of the window during its trips, instead of keeping a
+  centre panel.
+- The demo keeps its tick-locked timeline. Real-time loops and beats are for every other trip.
