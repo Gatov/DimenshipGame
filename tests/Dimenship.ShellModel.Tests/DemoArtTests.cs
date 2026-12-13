@@ -55,16 +55,6 @@ public class DemoArtTests
     }
 
     [Test]
-    public void EveryNewIntroLine_IsStillMarkedPlaceholder()
-    {
-        var intro = PublisherDemo.Beats.Single(b => b.Id == "intro");
-        foreach (var line in intro.Body)
-        {
-            Assert.That(line, Does.StartWith("[PLACEHOLDER]"));
-        }
-    }
-
-    [Test]
     public void EachBeat_NamesTheDrawingsTheDemoSpecAssigns()
     {
         string[] Art(string id) => PublisherDemo.Beats.Single(b => b.Id == id).Art.ToArray();

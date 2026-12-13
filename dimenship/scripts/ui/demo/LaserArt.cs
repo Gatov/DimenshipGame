@@ -35,7 +35,7 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class LaserArt : Control
 {
-    /// <summary>How long the finished trace's vectors take to fade off the raster, in wall-clock milliseconds.</summary>
+    /// <summary>How long the finished trace's vectors take to fade off the raster, in frame milliseconds.</summary>
     public const int CrossfadeMs = 150;
 
     /// <summary>The glow pass is this many times the width of the line it glows under.</summary>
@@ -53,8 +53,13 @@ public sealed partial class LaserArt : Control
     private (int W, int H) _canvas;
     private TraceFrame? _frame;
 
-    /// <summary>Wall-clock milliseconds at which the vectors began to fade off the raster, or null when not fading.</summary>
-    private ulong? _fadeFrom;
+    /// <summary>
+    /// Frame milliseconds the vectors have been fading off the raster, summed in <see cref="_Process"/>
+    /// from <see cref="FrameClock.StepMs"/>, or null when not fading. It is a sum and not a start
+    /// tick read off the wall clock: a fixed-step or recorded run renders slower than real time, and
+    /// a fade timed by the wall ended in a frame or two of the video.
+    /// </summary>
+    private long? _fadeMs;
 
     public LaserArt()
     {
@@ -83,7 +88,7 @@ public sealed partial class LaserArt : Control
     /// <c>SetProcess(false)</c> never held and every new drawing ran one <c>_Process</c> it had no
     /// fade for.
     /// </summary>
-    public override void _Ready() => SetProcess(_fadeFrom is not null);
+    public override void _Ready() => SetProcess(_fadeMs is not null);
 
     /// <summary>
     /// Raised when <see cref="Problem"/> is first set by a layout, which is after
@@ -105,7 +110,7 @@ public sealed partial class LaserArt : Control
         Problem = entry.Problem;
         _permille = 0;
         _frame = null;
-        _fadeFrom = null;
+        _fadeMs = null;
         _canvas = entry.Drawing?.Canvas ?? (0, 0);
         _raster.Texture = null;
         _raster.Visible = false;
@@ -133,12 +138,12 @@ public sealed partial class LaserArt : Control
 
         if (_entry.Drawing is not null && permille == 1000 && was > 0)
         {
-            _fadeFrom = Time.GetTicksMsec();
+            _fadeMs = 0;
             SetProcess(true);
         }
         else if (permille < 1000)
         {
-            _fadeFrom = null;
+            _fadeMs = null;
             SetProcess(false);
         }
 
@@ -151,16 +156,18 @@ public sealed partial class LaserArt : Control
         // nothing about it changes until the next Trace. With no fade running there is nothing to
         // do and, above all, nothing to clear: the vectors of a trace in progress live in _frame,
         // and a stray call that dropped them would blank a drawing halfway through its trace.
-        if (_fadeFrom is null)
+        if (_fadeMs is not { } faded)
         {
             SetProcess(false);
             return;
         }
 
+        _fadeMs = faded + FrameClock.StepMs(delta);
+
         // Only a fade that has actually ended lets go of the vectors it was fading.
         if (Fade() <= 0f)
         {
-            _fadeFrom = null;
+            _fadeMs = null;
             _frame = null;
             SetProcess(false);
         }
@@ -230,7 +237,7 @@ public sealed partial class LaserArt : Control
 
         if (_entry.Drawing is { } drawing)
         {
-            _frame = _permille >= 1000 && _fadeFrom is null ? null : StrokeTrace.At(drawing, _permille);
+            _frame = _permille >= 1000 && _fadeMs is null ? null : StrokeTrace.At(drawing, _permille);
             _raster.Visible = _permille >= 1000 && _raster.Texture is not null;
             RasterAlpha(1f);
         }
@@ -333,12 +340,11 @@ public sealed partial class LaserArt : Control
     /// <summary>How much of the vectors is left over the finished raster: 1 at the start of the crossfade, 0 at its end and after.</summary>
     private float Fade()
     {
-        if (_fadeFrom is not { } from)
+        if (_fadeMs is not { } elapsed)
         {
             return 0f;
         }
 
-        var elapsed = Time.GetTicksMsec() - from;
         return elapsed >= CrossfadeMs ? 0f : 1f - (elapsed / (float)CrossfadeMs);
     }
 

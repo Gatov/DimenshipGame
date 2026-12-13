@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -18,8 +19,9 @@ namespace Dimenship.ShellModel.Demo;
 /// fails the play-through test, which is where it should fail.
 /// </para>
 /// <para>
-/// The intro, the lawyer's words and the evidence fragment are the owner's to write, so each ships
-/// as a line starting <c>[PLACEHOLDER]</c> that cannot be mistaken for shipped copy.
+/// The intro, the lawyer's words and the evidence fragment are the story's, and
+/// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
+/// of one there, so the story cannot drift into code that nobody reads as a story.
 /// </para>
 /// <para>
 /// The path is a loop. <c>archive</c> sends the evidence bot out, <c>debrief</c> judges the trip by
@@ -44,10 +46,10 @@ public static class PublisherDemo
     {
         Plate("intro", new[]
         {
-            "[PLACEHOLDER] Intro: a courtroom, and I am the one in the frame, accused of a murder I did not commit.",
-            "[PLACEHOLDER] Intro: I fled, through a seam torn open between one world and the next.",
-            "[PLACEHOLDER] Intro: now the vessel drifts with nothing around it; the owner writes the rest of the premise here.",
-            "[PLACEHOLDER] Intro: I cannot go back, but my machines can.",
+            "I was tuning the Dimenship when my AI cut in: Elias Varn was dead \u2014 a rival's engineer, once a friend \u2014 and every record said I killed him.",
+            "Enforcement was already on its way. It gave me four minutes.",
+            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.",
+            "Here I can think. I can plan. I can't go back \u2014 but my machines can.",
         }, "demo/intro_1.svg", "demo/intro_2.svg", "demo/intro_3.svg", "demo/intro_4.svg"),
 
         Directive(1, "build_pad", "Build the first Launch Pad",
@@ -58,7 +60,7 @@ public static class PublisherDemo
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
-            new[] { new Objective("An extraction bot is assembled", d => Aboard(d.Snapshot, ExtractionBot)) },
+            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, ExtractionBot)) },
             "Open Robotics, select Extraction Bot and press ASSEMBLE.",
             "loadouts/frames/hauler_frame.svg"),
 
@@ -76,12 +78,12 @@ public static class PublisherDemo
 
         Plate("lawyer", new[]
         {
-            "[PLACEHOLDER] The lawyer: a message arrives from the one person who still believes me.",
+            "A message, stretched thin across the strata, from Mara Quell, my lawyer: \u201cThey close the case at dawn, home time. Bring me something real.\u201d",
         }, "demo/lawyer.svg"),
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
-            new[] { new Objective("An evidence bot is assembled", d => Aboard(d.Snapshot, EvidenceBot)) },
+            new[] { new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)) },
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
@@ -124,7 +126,7 @@ public static class PublisherDemo
 
         Plate("evidence", new[]
         {
-            "[PLACEHOLDER] The evidence: one sentence from the fragment the bot brought home.",
+            "The archive kept the original: the door log that put me in Varn's lab was written three hours after he died.",
         }, "demo/evidence.svg"),
     };
 
@@ -169,6 +171,27 @@ public static class PublisherDemo
     private static bool Aboard(WorldSnapshot snapshot, string bot) =>
         snapshot.Storages.Any(s => s.Items.Any(i => i.Id.Value == bot && i.Amount >= 1_000))
         || snapshot.Missions.Any(m => m.Manifest.Any(a => a.Item.Value == bot));
+
+    /// <summary>
+    /// A bot is assembled when one is aboard and no order for it is still under way
+    /// (<see cref="RecipeOrder.UnderWay"/>), which is to say when ASSEMBLE's plan has carried it to
+    /// the hold and let it go. Aboard alone ticked while the bot still sat in the factory's buffer
+    /// or on the line to the hold, held for the plan that made it. The next beat then opened on a
+    /// bot the hold could not count as free stock, so its LOAD planned a second bot behind the
+    /// first; F8 stopped where the first order finished, with the bot part-way onto the pad, and
+    /// LAUNCH was refused; and the second order finished mid-flight, which pauses the driver and
+    /// stood the trip still under the presenter.
+    /// <para>
+    /// It also lasts, which Aboard alone did not: the finished bot was whole in the buffer for one
+    /// tick, and the next put half a unit of it on the line. F8 stops on the tick an objective first
+    /// holds, and a running clock can advance once more before the shell hands the director a
+    /// snapshot, so the director missed that tick and the beat stood still until the whole bot
+    /// reached the hold. A bot the finished order has let go stays where it is until the presenter
+    /// moves it.
+    /// </para>
+    /// </summary>
+    private static bool Assembled(WorldSnapshot snapshot, string bot) =>
+        Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);

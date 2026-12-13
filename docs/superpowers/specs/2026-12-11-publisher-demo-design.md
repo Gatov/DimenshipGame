@@ -50,7 +50,7 @@ the "tune a plan" beat was cut to make room.
 | | | | **≈ 9:45** |
 
 The intro, the lawyer's words and the fragment's sentence are the owner's to write. The builder
-uses placeholders.
+used placeholders; since 2026-12-12 the sentences are the story's, from `docs/Story v0.1.md`.
 
 ### 2. The second run is the same world
 
@@ -282,6 +282,8 @@ roughly 8.5 available, plus perhaps half a week for the line art now that Claude
 | Intro, lawyer and evidence plates (art and text in parallel) | 0.5 |
 | Pace tuning, rehearsal, a recorded fallback video of a full run | 1.0 |
 
+Built in Plan 7: `--rehearse`, `tools/rehearse.sh`, the record in `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`
+
 **Sequence:** an ugly but complete end-to-end run (every beat present, placeholder art, flat
 panels) by about week 4, then polish. A complete rough demo is worth more than a polished half.
 
@@ -299,7 +301,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
   two bot frames if the hauler and surveyor frames do not suit. Art is therefore work in the plan,
   not a parallel input: each drawing lands in the workstream that uses it, placeholder first, final
   before the polish phase. The owner reviews the drawings and may redraw any of them.
-  **Drawn in Plans 3, 5 and 6.** The two frames were not needed (the existing Hauler and Surveyor frames fit), the two mission scenes and their craft, bot and patrol glyphs came with Plan 5, and Plan 6 drew the rest under `dimenship/assets/demo/`: four intro silhouettes (the courtroom, the flight toward a torn seam, the vessel adrift, a craft lowering a bot), the lawyer, the evidence, the launch pad and the program card. The lawyer is a figure and not a likeness, because the face is the owner's to decide, and the intro's sentences and the lawyer's words remain `[PLACEHOLDER]`. The owner may still redraw any of them: a redrawn file only has to stay inside the traceable subset, which a test enforces.
+  **Drawn in Plans 3, 5 and 6.** The two frames were not needed (the existing Hauler and Surveyor frames fit), the two mission scenes and their craft, bot and patrol glyphs came with Plan 5, and Plan 6 drew the rest under `dimenship/assets/demo/`: four intro panels, redrawn on 2026-12-12 to the owner's opening in `docs/Story v0.1.md` (the control room as the AI breaks in; drones closing on the lab with the countdown; the Dimenship, a ring vessel, shifting off its cradle; the ring in the void of a distant stratum, its craft leaving for the strata), the lawyer, the evidence, the launch pad and the program card. The lawyer is a figure and not a likeness, because the face is the owner's to decide. The owner may still redraw any of them: a redrawn file only has to stay inside the traceable subset, which a test enforces.
 - **The meeting runs an exported Windows build on the owner's laptop.** Consequences:
   - Checkpoints ship inside the export as read-only files and are loaded through a load path the
     shell does not have yet (it is part of the presenter-kit workstream). Nothing in the demo
@@ -308,6 +310,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
     the glow and the perspective rise are tuned on that GPU at that screen's resolution rather
     than discovered at the rehearsal.
   - The recorded fallback video is captured from that build on that laptop.
+  - **The fallback video has its command** (Plan 7): on the laptop, from the build folder, `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal`, or `tools/rehearse.sh OUT_DIR --movie` from the repository. It records the autopilot's run of the whole demo, so the video is a clean full pass and a presenter's hands are not in it; the rehearsal's own times are frame time, so a movie run reports what a live one does.
   - **The export preset exists** (Plan 4): `dimenship/export_presets.cfg` and `tools/export-demo.sh` make `build/windows/Dimenship.exe`, and `Dimenship.console.exe --headless -- --verify-checkpoints` says whether the checkpoints inside it load (the console exe, which the preset ships beside the game: the GUI exe returns at once in PowerShell or cmd with no output and no exit code). The run on the laptop, and the tuning on that GPU, are the owner's.
 
 ### 13. The mission lifecycle (the owner's answers, 2026-12-11)

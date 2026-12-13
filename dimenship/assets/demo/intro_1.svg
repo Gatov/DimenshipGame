@@ -1,38 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Intro, first of four: the courtroom. A judge behind the bench raises the gavel over an
-       accused figure who stands with cuffed hands. Line art only: colour and glow are the
-       shader's. Drawn only inside x 0-320, the first quarter, so the four intro drawings overlay
-       as one strip and none crosses another's strokes. Every panel stands on a floor at y 600. -->
-  <!-- The floor. -->
-  <path d="M24 600 H296" stroke-width="2"/>
-  <!-- The bench: its top slab, its front, and two recessed panels. -->
-  <rect x="112" y="336" width="192" height="16" rx="3"/>
-  <path d="M128 352 V600 M288 352 V600"/>
-  <rect x="148" y="380" width="56" height="196" rx="4" stroke-width="2"/>
-  <rect x="212" y="380" width="56" height="196" rx="4" stroke-width="2"/>
-  <!-- The judge: shoulders above the bench, the head, the robe's collar. -->
-  <path d="M164 336 C164 302 184 288 214 288 C244 288 264 302 264 336"/>
-  <circle cx="214" cy="254" r="26"/>
-  <path d="M200 292 L214 314 L228 292" stroke-width="2"/>
-  <!-- The raised arm, the hand, and the gavel over the sounding block. -->
-  <path d="M165 322 L140 262 M178 298 L158 254"/>
-  <circle cx="148" cy="252" r="9"/>
-  <path d="M146 242 L120 208"/>
-  <rect x="-26" y="-11" width="52" height="22" rx="4" transform="translate(112 198) rotate(-37)"/>
-  <rect x="118" y="324" width="34" height="12" rx="2" stroke-width="2"/>
-  <path d="M94 220 C82 254 90 290 112 316" stroke-width="2" stroke-dasharray="6 10"/>
-  <!-- The court's seal on the wall: a ring and the scales. -->
-  <circle cx="214" cy="150" r="40" stroke-width="2"/>
-  <path d="M214 126 V172 M204 172 H224 M190 136 H238" stroke-width="2"/>
-  <path d="M190 136 L180 154 M190 136 L200 154 M180 154 C184 162 196 162 200 154" stroke-width="2"/>
-  <path d="M238 136 L228 154 M238 136 L248 154 M228 154 C232 162 244 162 248 154" stroke-width="2"/>
-  <!-- The accused, in profile under a light, head bowed toward the bench, hands cuffed in front:
-       head, body, legs, the arms reaching forward to the cuffs. -->
-  <path d="M70 330 L26 596 M70 330 L114 596" stroke-width="2" stroke-dasharray="4 12"/>
-  <circle cx="76" cy="444" r="18"/>
-  <path d="M66 468 L68 534" stroke-width="6"/>
-  <path d="M68 534 L60 596 M68 534 L78 596" stroke-width="6"/>
-  <path d="M66 480 L80 508 L98 504" stroke-width="6"/>
-  <circle cx="102" cy="498" r="5" stroke-width="2"/>
-  <circle cx="102" cy="512" r="5" stroke-width="2"/>
+  <!-- Intro, first of four: the Dimenship's control room, the moment the local AI breaks in. The
+       researcher stands at the console in silhouette, one hand on it, turned to the screen, where
+       the AI's eye and voice show beside a warning and a countdown, and the alarm lamp flashes
+       overhead. Through the viewport behind him, the strata the vessel was built to reach. Line art
+       only: colour and glow are the shader's. Drawn only inside x 0-320, the first quarter, so the
+       four intro drawings overlay as one strip and none crosses another's strokes. Every panel
+       stands on a floor at y 600. Drawn room first and figure last, so the trace ends on him. -->
+  <!-- The floor and the ceiling. -->
+  <path d="M24 600 H300" stroke-width="2"/>
+  <path d="M20 104 H300" stroke-width="2"/>
+  <!-- The viewport: a chamfered frame set in the hull, its inner rim and struts, and through it the
+       stars and a folded stratum. -->
+  <path d="M30 196 L64 140 H132 L166 196 V318 L132 368 H64 L30 318 Z"/>
+  <path d="M40 200 L70 152 H126 L156 200 V314 L126 358 H70 L40 314 Z" stroke-width="2"/>
+  <path d="M98 152 V358 M40 258 H156" stroke-width="2"/>
+  <path d="M60 196 h1 M84 172 h1 M120 180 h1 M142 220 h1 M58 236 h1 M116 226 h1 M136 248 h1" stroke-width="3"/>
+  <path d="M40 330 C70 312 96 324 124 310 C138 302 148 304 156 300" stroke-width="2" stroke-dasharray="6 6"/>
+  <!-- The pilot's seat, empty: its back, its seat, its post and base. -->
+  <path d="M30 452 L36 518 H60 M48 518 V590 M34 594 H62"/>
+  <!-- The console: its sloped desk edge, its body to the floor, the controls on the slope, the
+       keys on the desk, and the recessed front panel with its vents. -->
+  <path d="M136 488 L168 460 H306"/>
+  <path d="M146 492 V598 M298 460 V598"/>
+  <path d="M152 471 l5 5 M160 464 l5 5" stroke-width="2"/>
+  <path d="M176 454 H222" stroke-width="3" stroke-dasharray="4 4"/>
+  <rect x="166" y="506" width="120" height="76" rx="4" stroke-width="2"/>
+  <path d="M180 522 H272 M180 536 H272 M180 550 H272" stroke-width="2" stroke-dasharray="10 4"/>
+  <!-- The screen on its stand. -->
+  <rect x="180" y="296" width="120" height="116" rx="6"/>
+  <rect x="186" y="302" width="108" height="104" rx="3" stroke-width="2"/>
+  <path d="M232 412 V460 M248 412 V460" stroke-width="2"/>
+  <!-- On it, the local AI: its eye, the line of its voice, a warning, and the minutes counting down. -->
+  <circle cx="212" cy="334" r="16" stroke-width="2"/>
+  <circle cx="212" cy="334" r="6"/>
+  <path d="M236 334 L242 324 L248 344 L254 318 L260 350 L266 326 L272 340 L278 334 H288" stroke-width="2"/>
+  <path d="M200 398 L214 374 L228 398 Z" stroke-width="2"/>
+  <path d="M214 383 V390 M214 394.5 V395" stroke-width="2"/>
+  <path d="M240 390 H290" stroke-width="6" stroke-dasharray="4 10"/>
+  <!-- The alarm lamp under the ceiling, and its flash. -->
+  <path d="M228 104 V110 C228 122 252 122 252 110 V104"/>
+  <path d="M226 130 L204 158 M240 132 V164 M254 130 L276 158" stroke-width="2" stroke-dasharray="4 8"/>
+  <!-- The researcher, in profile, facing the screen: the head, then the body's outline from the
+       back of the neck down the back, round the rear leg and the front leg, and up the front, then
+       the arm reaching to the console's edge. -->
+  <path d="M90 414 C90 402 97 396 105 396 C113 396 118 403 117 410 L120 416 L116 418 C115 424 110 428 103 428 C96 428 90 422 90 414 Z"/>
+  <path d="M97 428 C88 430 80 438 80 452 C80 470 82 486 84 500 C82 510 82 516 84 524 L78 594 L74 598 H94 L94 590 L96 548 L108 594 L106 598 H130 C130 594 126 592 120 590 L114 548 C112 534 110 520 108 506 C110 486 114 466 114 452 C114 440 110 431 105 428"/>
+  <path d="M108 440 C114 454 118 466 122 472 L140 480" stroke-width="8"/>
 </svg>

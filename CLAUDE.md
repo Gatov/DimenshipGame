@@ -28,7 +28,9 @@ tools/Dimenship.Replay/      Headless replay harness: a script of demands in, a 
 tests/Dimenship.Replay.Tests/ NUnit tests for the harness.
 tools/Dimenship.DemoCheckpoints/ Plays the demo through and writes its checkpoints into dimenship/demo/checkpoints/.
 tools/export-demo.sh         Exports the Windows build of the demo to build/windows/ (gitignored).
-docs/                        GDD, transcribed specs, design specs, plans, reviews.
+tools/rehearse.sh            Rehearses the exported build on its own (and, with --movie, records the fallback video).
+docs/                        GDD, transcribed specs, design specs, plans, reviews, and the presenter's
+                             one-page rehearsal sheet (publisher-demo-rehearsal-sheet.md).
 .claude/skills/              Repo-local skills: svg-icon-maker, and yolo (the /yolo autonomous driver).
 ```
 
@@ -59,7 +61,7 @@ under the DEMO bullet below). `StrokeTrace.At` answers how much of a drawing is 
 of its total length, and where the laser's head is: one constant speed through the strokes in
 document order, so a long outline takes longer than a short one, never equal time per stroke, which
 wipes a drawing on rather than tracing it. `GlassMotion` answers, for a pace (`GlassPace.First`,
-`GlassPace.Later`) and elapsed wall-clock time, which stage a briefing is in (rise, trace,
+`GlassPace.Later`) and elapsed time, which stage a briefing is in (rise, trace,
 flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
 `FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
 them, each tracing a drawing and flickering its sentence. All four are functions of elapsed time,
@@ -72,7 +74,14 @@ error, so nothing calls `LoadSvgFromString` except `SvgRaster.Rasterise`**, whic
 `SvgSource.IsWellFormed` first and caches a refusal as a failed rasterise. The drawing's own
 fallback then runs and the build does not go down; a second call site would be one more way to
 lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
-outside the traceable subset is well-formed and still shows.
+outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
+handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
+overlay's reveal, `MissionAnimation`'s scene trace and `LaserArt`'s crossfade all use it and nothing
+else; `Time.GetTicksMsec` appears nowhere in `scripts/ui`.** They once kept three clocks, one
+capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
+`--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
+fade finish in a frame or two of the video because the wall had moved on while the frames had not.
+A recording therefore draws what a live run draws.
 
 ### `src/Dimenship.ShellModel` — the shell's interaction models
 
@@ -110,14 +119,22 @@ answering Recovered, Scorched or Stalled with a rule trace; a rule fires at most
 (rule, waypoint), so it terminates whatever the program is. `ArchiveRetrieval.Walk` is that walk
 with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the debrief and the
 animation read one walk. An objective latches, so a
-checklist never un-ticks work the player did, and the director observes only; it changes the world
+checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
+rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
+more before the shell hands the director a snapshot, so a condition true for a single tick is one the
+director misses and the beat then stands still. **The two bot beats' objective is a bot aboard with no
+order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's plan holds
+the bot until it reaches the hold, a beat that opened sooner made the next LOAD plan a second bot by
+the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
+objective F8 could stop on and the director then miss. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
-path. The intro, lawyer and evidence plates carry `[PLACEHOLDER]` sentences for the owner to
-replace (their drawings are real, from Plan 6); the directive bodies, hints, trace lines and
-outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
+path. The intro, lawyer and evidence plates carry the story's sentences, copied from
+`docs/Story v0.1.md`, which is where a change to them starts; no placeholder ships, and
+`EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies, hints,
+trace lines and outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
 Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the director's visit, index,
@@ -128,6 +145,13 @@ real engine by the commands the shell issues, deriving each move from the snapsh
 (records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
 to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
 checkpoint a jump lands on, by beat and recovered state, never by visit alone).
+Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
+read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
+presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
+spec's eight beat-time rows summing to 9:45, under `RehearsalLimits.Spec`: under ten minutes, no still
+screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
+hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses) and `RehearsalArguments` (the
+switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
 Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
 how far through its phase and through the whole trip, both permille, from the kernel's stored phase
@@ -179,6 +203,8 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
                              DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/missions/         The mission animation: MissionAnimation (the glass panel a demo trip plays in),
                              MissionArtLibrary (a site's scene and the glyphs) and SvgRaster
+scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
+                             Present in every build, started only by `--rehearse`.
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
 export_presets.cfg           The Windows Desktop export preset (Dimenship.sln beside it is what the C# export requires)
 content/                     The JSON content tree: manifest.json, catalog/, scenarios/
@@ -186,7 +212,7 @@ assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
 assets/missions/glyphs/      The craft, bot and patrol glyphs the mission animation stands on a scene
-assets/demo/                 The demo's own line art (Plan 6): the intro's four silhouettes, the lawyer, the evidence,
+assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer, the evidence,
                              the launch pad and the program card, each with a Keep File sidecar
 ```
 
@@ -562,8 +588,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
-  `DemoOverlay.HoldsInput` before it releases the flag. Only the three story plates' sentences (intro,
-  lawyer, evidence) are `[PLACEHOLDER]` text for the owner, and their drawings are real; the
+  `DemoOverlay.HoldsInput` before it releases the flag. The three story plates' sentences (intro,
+  lawyer, evidence) are the story's, from `docs/Story v0.1.md`; the
   directives, hints, trace lines and outcome headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
   `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
@@ -607,8 +633,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   frost of the screen it samples. Once it settles the panel's art strip (a `LaserArt`) traces
   itself, and then the five rows flicker on top to bottom. **The first briefing gets the full rise
   (`GlassPace.First`, about a second) and every later one about half (`GlassPace.Later`)**: the
-  presenter sees six or more in ten minutes and it must never feel slow. The overlay accumulates
-  wall time per frame and drives the reveal from it, a frame's step capped at 100 ms so a load
+  presenter sees six or more in ten minutes and it must never feel slow. The overlay sums
+  `FrameClock.StepMs` per frame and drives the reveal from it, a frame's step capped at 100 ms so a load
   hitch cannot spend the intro's first drawing unseen, and re-reads the panel's rect every frame
   so a resize mid-rise lands the glass where the panel is. A swap starts the new view's reveal from
   zero and draws it in the same frame, so a panel is never on screen at full strength before it
@@ -677,9 +703,15 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   program, which discards the player's edits to it**: a jump back to before the fix opens the
   preset, and a jump to the fix beat opens the fix.
   Fast-forward runs the wait to its end and no further: it stops when a craft under way is
-  Delivered or Cancelled, when a plan leaves Active while no craft is away, or when the director
-  would tick an objective, does nothing when nothing is under way, is ignored while a briefing or
-  plate is up, and is capped at one hour of ticks. The checkpoints are **recorded by playing the
+  Delivered or Cancelled, when a plan leaves Active while no craft is away, when work queued by hand
+  finishes (the same rule as a plan, behind the same "no craft away"), or when the director would tick
+  an objective, does nothing when nothing is under way, is ignored while a briefing or
+  plate is up, and is capped at one hour of ticks. **Work queued by hand counts only if it has an end**:
+  a transfer of a stated quantity, or a production of a stated number of runs, which is what UNLOAD TO
+  HOLD queues, with no plan. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
+  and the Matter Mix then went down the line at the clock's speed. Open-ended standing orders (the
+  Hydrogen extractor's run and the line out of its buffer) are never a wait, or every press between
+  beats would run the full hour of `FastForward.Cap`. The checkpoints are **recorded by playing the
   demo through** (`tools/Dimenship.DemoCheckpoints`), never hand-edited, and
   `TheShippedCheckpoints_AreWhatRecordingGivesToday` fails the build when they go stale. After a
   content or beat change, regenerate them:
@@ -696,6 +728,40 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the whole of a jump: a jump also restores the director and builds an engine, which the switch
   does not, so an `ok` line says the files read and agree with the content, not that F7 has been
   tried.
+- **`--rehearse` is the only way the autopilot runs** (Plan 7, `docs/superpowers/plans/2026-12-12-publisher-demo-7-rehearsal-kit.md`).
+  The start screen's `RehearsalArguments.Parse` over the user args (after the bare `--`) calls
+  `RehearsalSession.Begin`, a static flag never cleared, because it is the life of the process and a
+  spent one would let the shell's second read find the presenter's own layout and save over it. An
+  `Autopilot` node on the tree's root then presses DEMO and plays beats 0 to 8 the way a presenter does,
+  and without the switch no such node exists. **It never reads or writes `layout.json`**: `ShellRoot` uses
+  its Defaults while `RehearsalSession.Active`, so a rehearsal on the meeting laptop moves nobody's
+  panels and two reports of one build start from one layout. **All its time is frame time**, the sum of
+  process deltas and never a wall clock, so a `--fixed-fps` or `--write-movie` run reports what a live
+  one does. It judges the run against D1 through `RehearsalReport` and writes `report.md` into
+  `--rehearse-out`; **its exit codes are 0 clean, 1 findings, 2 incomplete**, with a 120 s wait timeout
+  and a 20-minute cap. **A step it cannot take stops the run and names itself** (`could not press
+  CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
+  and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
+  motion, press and release, or with keys, so a button a card covers is not reached past the cover;
+  **two moves are made through handlers and not input, each for its own reason**. `DropBefore` calls
+  the palette entry's `_GetDragData` and the block's `_CanDropData` and `_DropData`, because a pushed
+  mouse drag is not a reliable Godot drag gesture and a move that sometimes failed would make a
+  report that cannot be believed either way; it costs one harmless engine `gui_is_dragging` error
+  line per run. `PickSite` calls the site list's `Select` and emits its `ItemSelected`, because an
+  `OptionButton`'s popup is a window of its own, which a pushed click would first have to find open.
+  A move answers its own reason when it fails (`LAUNCH refused six times`), never a caller's guess. Two
+  workarounds remain, and each prints a `rehearsal:` line when it acts, so a regression shows on the
+  console and is not absorbed: it presses Space when the clock reads PAUSED, and retries LAUNCH after F8
+  when the inspector says REFUSED. It reads a demo overlay that has freed itself as the demo finishing
+  only when the last beat was on screen, and one gone earlier stops the run (`the demo overlay closed
+  in rift`), and it honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
+  because the settings applier overwrites the window size at startup. `tools/rehearse.sh OUT_DIR
+  [--movie]` runs the exported build at 1920x1080 and prints the report's path, and `--movie` records
+  the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
+  record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo rehearses
+  clean in 4:28 at 1920x1080 and at 1280x720, and it lists what is open for the owner, among it that a plan finishing during a demo
+  trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
+  page is `docs/publisher-demo-rehearsal-sheet.md`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
   unlike `ProgramsFocus` and `LoadoutsFocus` beside it: it is the first surface in `dimenship/` that
   calls into the kernel rather than only reading a snapshot. Its composer state and rules are
@@ -807,6 +873,12 @@ tools/replay-diff.sh master
 # and ask it whether its checkpoints load (twelve `ok` lines, exit 0).
 dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints
 GODOT=<console exe> tools/export-demo.sh && build/windows/Dimenship.console.exe --headless -- --verify-checkpoints
+
+# The rehearsal: the exported build plays the demo by itself and writes OUT_DIR/report.md (exit 0 clean,
+# 1 findings, 2 could not finish). --movie also records OUT_DIR/dimenship-demo.avi, the fallback video.
+tools/rehearse.sh build/rehearsal/run [--movie]
+# On the meeting laptop, in PowerShell, from the build folder (the console exe, never Dimenship.exe):
+#   .\Dimenship.console.exe -- --rehearse --rehearse-out C:\rehearsal
 ```
 
 Notes:
