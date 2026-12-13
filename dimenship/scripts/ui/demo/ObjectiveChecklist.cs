@@ -29,8 +29,17 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     private readonly List<Label> _marks = new();
     private readonly List<bool> _shown = new();
 
-    public ObjectiveChecklist()
+    /// <summary>The rows' size, or null for the theme's own: the tracker's corner rows are body size, a briefing's are larger.</summary>
+    private readonly int? _fontSize;
+
+    /// <param name="fontSize">
+    /// The rows' font size, or null to keep the theme's. A briefing on the projector glass sets
+    /// <see cref="ShellPalette.FontBriefing"/>, so its objectives sit beside a body at plate size
+    /// without reading as its footnotes.
+    /// </param>
+    public ObjectiveChecklist(int? fontSize = null)
     {
+        _fontSize = fontSize;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -59,12 +68,19 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
 
             // Unstyled: the theme's own label, primary at body size, which is the plain caption
             // the rest of the console is made of.
-            row.AddChild(new Label
+            var text = new Label
             {
                 Text = objective.Text,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            });
+            };
+            row.AddChild(text);
+
+            if (_fontSize is { } size)
+            {
+                mark.AddThemeFontSizeOverride("font_size", size);
+                text.AddThemeFontSizeOverride("font_size", size);
+            }
 
             _marks.Add(mark);
             _shown.Add(false);

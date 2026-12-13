@@ -7,7 +7,8 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The body of a story plate: its drawings stacked in one frame, each a <see cref="LaserArt"/>, and
-/// its sentences centred beneath them, drawn at one <see cref="PlateMoment"/>. The demo's
+/// its sentences centred beneath them, or beside them and left-aligned (<see cref="Beside"/>), drawn
+/// at one <see cref="PlateMoment"/>. The demo's
 /// <see cref="StoryPlate"/> shows one on an opaque page between beats, and the campaign intro shows
 /// one on glass over the paused vessel; both draw it from here, so a story told in both places is
 /// drawn the same way in both.
@@ -24,7 +25,7 @@ namespace Dimenship.Ui;
 /// which file to look at.
 /// </para>
 /// </summary>
-public sealed partial class PlateFrame : VBoxContainer
+public sealed partial class PlateFrame : BoxContainer
 {
     private readonly Control _frame;
     private readonly Label _unavailable;
@@ -33,13 +34,24 @@ public sealed partial class PlateFrame : VBoxContainer
     private readonly List<LaserArt> _arts = new();
     private readonly List<Label> _sentences = new();
 
+    /// <summary>Whether the sentences stand beside the drawings rather than beneath them.</summary>
+    private readonly bool _beside;
+
     /// <param name="art">The frame's size: the plate art is drawn at 16:9, so keep that shape.</param>
     /// <param name="columnWidth">
     /// The sentences' width: a reading measure, not a share of the window, so a wide screen does not
     /// stretch a sentence into one line the eye has to travel across.
     /// </param>
-    public PlateFrame(Vector2 art, float columnWidth)
+    /// <param name="beside">
+    /// The sentences beside the drawings, left-aligned and centred on the frame's height, rather than
+    /// centred beneath it. The campaign intro's glass is 16:9, and stacked its four drawings over four
+    /// sentences made a portrait pane; the demo's opaque plate fills the window and keeps the stack.
+    /// </param>
+    public PlateFrame(Vector2 art, float columnWidth, bool beside = false)
     {
+        _beside = beside;
+        Vertical = !beside;
+        Alignment = AlignmentMode.Center;
         AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
         MouseFilter = MouseFilterEnum.Ignore;
 
@@ -63,6 +75,7 @@ public sealed partial class PlateFrame : VBoxContainer
         {
             CustomMinimumSize = new Vector2(columnWidth, 0),
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _lines.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
@@ -78,6 +91,16 @@ public sealed partial class PlateFrame : VBoxContainer
         get => _frame.CustomMinimumSize;
         set => _frame.CustomMinimumSize = value;
     }
+
+    /// <summary>The sentences' width; settable for <see cref="ArtSize"/>'s reason.</summary>
+    public float ColumnWidth
+    {
+        get => _lines.CustomMinimumSize.X;
+        set => _lines.CustomMinimumSize = new Vector2(value, 0);
+    }
+
+    /// <summary>Whether the sentences stand beside the drawings (see the constructor).</summary>
+    public bool Beside => _beside;
 
     /// <summary>How many drawings are bound, shown or not: the sequence's step count reads it.</summary>
     public int Arts => _arts.Count;
@@ -121,7 +144,7 @@ public sealed partial class PlateFrame : VBoxContainer
         foreach (var line in body)
         {
             var label = ShellTheme.Text(line, ShellTheme.Plate);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.HorizontalAlignment = _beside ? HorizontalAlignment.Left : HorizontalAlignment.Center;
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _lines.AddChild(label);
             _sentences.Add(label);

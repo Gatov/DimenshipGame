@@ -205,11 +205,12 @@ public sealed partial class DemoOverlay : Control
         _animation = new MissionAnimation { Visible = false, MouseFilter = MouseFilterEnum.Stop };
         AddChild(_animation);
 
-        // The frame moves whenever a split is dragged or the window resized, and the tracker's
-        // minimum changes with the rows a beat gives it, so it is placed again on either rather
-        // than once. The mission panel likewise, and its minimum changes when a trip binds a scene
+        // The frame moves whenever a split is dragged or the window resized, and the briefing's and
+        // the tracker's minimums change with the rows a beat gives them, so each is placed again on
+        // either rather than once. The mission panel likewise, and its minimum changes when a trip binds a scene
         // or falls back to its one line.
         _frame.ItemRectChanged += PlaceLayers;
+        _panel.MinimumSizeChanged += PlaceBriefing;
         _tracker.MinimumSizeChanged += PlaceTracker;
         _animation.MinimumSizeChanged += PlaceTrip;
         PlaceLayers();
@@ -395,7 +396,7 @@ public sealed partial class DemoOverlay : Control
 
                 var target = _panel.GetGlobalRect();
                 target.Position -= GlobalPosition;
-                _slab.Place(target, target.Size.Y + ShellPalette.Space2Xl, moment.RisePermille);
+                _slab.Place(target, 0, moment.RisePermille);
 
                 _revealing = moment.Stage != GlassStage.Settled;
                 break;
@@ -423,11 +424,32 @@ public sealed partial class DemoOverlay : Control
         DriveReveal();
     }
 
-    /// <summary>Both layers over the centre view, placed again whenever it moves.</summary>
+    /// <summary>The glass and both layers over the centre view, placed again whenever it moves.</summary>
     private void PlaceLayers()
     {
+        PlaceBriefing();
         PlaceTracker();
         PlaceTrip();
+    }
+
+    /// <summary>
+    /// Sizes the briefing for the centre view and centres it there, with its emitter's reach left
+    /// free beneath it, so the glass stands over the base graph the directive is about rather than
+    /// along the window's foot. Placed by position, as the tracker is, and back to its minimum first
+    /// for the tracker's reason: a wrapped label asks for a tall box before it knows its width, and
+    /// a control placed by position is only ever grown by layout.
+    /// </summary>
+    private void PlaceBriefing()
+    {
+        var frame = _frame.GetGlobalRect();
+        _panel.Fit(frame.Size);
+        _panel.ResetSize();
+
+        var free = frame.Size.Y - _panel.Size.Y - ProjectorGlass.EmitterReach;
+        var corner = new Vector2(
+            frame.Position.X + ((frame.Size.X - _panel.Size.X) / 2),
+            frame.Position.Y + Mathf.Max(ShellPalette.Space2Xl, free / 2));
+        _panel.Position = corner - GlobalPosition;
     }
 
     /// <summary>

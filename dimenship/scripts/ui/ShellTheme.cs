@@ -89,6 +89,13 @@ public static class ShellTheme
     public const string Plate = "Plate";
 
     /// <summary>
+    /// A briefing's title on the projector glass: the label face, bright, at
+    /// <see cref="ShellPalette.FontHeadline"/>. A directive's title at <see cref="Heading"/> was one
+    /// size up from the shell's captions, under a body that was the same size again.
+    /// </summary>
+    public const string Headline = "Headline";
+
+    /// <summary>
     /// A label in one of the styles above, or in <see cref="Value"/> or <see cref="Prose"/>. The
     /// one label factory: a view that needs alignment or overrun as well sets them on what this
     /// returns, or writes its own initializer with the same <c>ThemeTypeVariation</c>.
@@ -138,6 +145,7 @@ public static class ShellTheme
         LabelStyle(theme, Strong, ShellPalette.TextTitle, ShellPalette.FontBody);
         LabelStyle(theme, Heading, ShellPalette.TextTitle, ShellPalette.FontHeading);
         LabelStyle(theme, Plate, ShellPalette.TextTitle, ShellPalette.FontPlate);
+        LabelStyle(theme, Headline, ShellPalette.TextTitle, ShellPalette.FontHeadline);
 
         // Theme uses SetStylebox. AddThemeStyleboxOverride is the Control-level method and does
         // not exist here; SetStyleboxOverride exists on neither.
@@ -438,6 +446,45 @@ public static class ShellTheme
     {
         var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusLg, ShellPalette.ProjectionGuide);
         box.SetContentMarginAll(compact ? ShellPalette.SpaceLg : ShellPalette.Space2Xl);
+        return box;
+    }
+
+    /// <summary>
+    /// The projector glass's own box (<see cref="ProjectorGlass"/>): no fill and no border, only the
+    /// pane's inset. The glass is drawn by the panel itself, beneath its children, because a
+    /// stylebox has no gradient, no lit rim and nothing outside its rect, where the emitter sits.
+    /// </summary>
+    public static StyleBoxEmpty Projector()
+    {
+        var box = new StyleBoxEmpty();
+        box.SetContentMarginAll(ShellPalette.Space2Xl);
+        return box;
+    }
+
+    /// <summary>
+    /// A command on the projector glass (ACKNOWLEDGE, BEGIN): lit glass with a lit border, square, at a
+    /// command's size, with corner brackets drawn just outside it, as the owner's sketch draws
+    /// INITIATE MISSION. The brackets are drawn on the button's draw signal, which Godot emits after
+    /// the button's own box and label, so they sit over its border and never under it.
+    /// </summary>
+    public static void ApplyProjected(Button button)
+    {
+        ApplyCommand(button);
+        var normal = Projected(ShellPalette.GlassCommand, ShellPalette.Projection);
+        var lit = Projected(ShellPalette.GlassCommandHover, ShellPalette.GlassRim);
+        button.AddThemeStyleboxOverride("normal", normal);
+        button.AddThemeStyleboxOverride("hover", lit);
+        button.AddThemeStyleboxOverride("pressed", lit);
+        button.AddThemeStyleboxOverride("disabled", normal);
+        button.AddThemeStyleboxOverride("focus", Projected(Colors.Transparent, ShellPalette.GlassRim));
+        button.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
+        button.Draw += () => ProjectorGlass.DrawBrackets(button, new Rect2(Vector2.Zero, button.Size));
+    }
+
+    private static StyleBoxFlat Projected(Color fill, Color border)
+    {
+        var box = Surface(fill, 0, border);
+        box.SetContentMarginAll(ShellPalette.SpaceMd);
         return box;
     }
 

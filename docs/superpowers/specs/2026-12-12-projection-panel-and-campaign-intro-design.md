@@ -48,6 +48,16 @@ changed:
   panel's, not the story's.
 - **The start screen** offers Introduction, Free play, Demo, Settings, Quit. The Demo records a
   new game of the default vessel, so it never opens the campaign intro over its own intro plate.
+- **The glass is the sketch's after all** (2026-12-13, after a playtest called the demo's frosted
+  strip neither large enough nor glass). `ProjectorGlass` draws Decision 7's transparent glass and
+  the sketch's emitter (a housing under the bottom edge with a lit bar, and a cone of light up
+  through the pane), plus scanlines, a sheen, a glowing edge and a lit top rim, for both the demo's
+  briefing and this intro; the rising `GlassSlab` draws the same pane and swings up from the
+  emitter rather than off the window's foot. The briefing takes the sketch's layout, a drawing
+  beside its orders, at 16:9 and up to 1100 pixels over the centre view, and its command is
+  corner-bracketed as the sketch's INITIATE MISSION is. This intro is 16:9 as well: stacked, its
+  four drawings over four sentences made a portrait pane, so the sentences now stand beside the
+  drawings in a column of 300 to 440 pixels (Decision 13's measure, as built, superseded). There is still no fold back and no origin strip.
 - **Reduce motion** opens the intro whole. The demo's glass does not read it: a presenter shows
   that motion on purpose.
 
@@ -535,9 +545,9 @@ Not part of this design's build. Recorded so the component's shape is checked ag
 | :--- | :--- | :--- |
 | The panel rises with its content on it | A blank plate rises; content is projected once upright | No 3D, no text in perspective (Decision 1) |
 | Three keyframes | One projection rule fitted to them | Every frame between them is consistent (Decision 2) |
-| A generic emitter at the bottom centre | Rises from its origin and folds back there | Shows where it came from and where to find it again (Decision 3) |
+| A generic emitter at the bottom centre | As built: an emitter at the glass's foot, which the pane swings up from; no origin strip and no fold | Decision 3's origin was not built; the emitter was, once a playtest asked for glass that looks like the sketch |
 | Frosted glass | Transparent glass | The frost samples the backdrop, not the shell behind (Decision 7) |
-| About 65% of the screen | The glass at the plate's own size, centred | The story plate's measure (Decision 13, as built) |
+| About 65% of the screen | 16:9 glass up to 1100 pixels, centred on the centre view | The sketch's shape; the sentences beside the drawings keep a reading measure |
 | *Autonomous doctrine*, an id as the title | *Program*, the display name | The shell's vocabulary and content renames (mission directive) |
 
 ## Not built, and not designed here
