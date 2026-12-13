@@ -4144,7 +4144,7 @@
         "stabilization_field"
       ],
       "energy": {
-        "capacity": 10100,
+        "capacity": 10000,
         "drawLastTick": 0,
         "capHits": 0,
         "starvedTicks": 0

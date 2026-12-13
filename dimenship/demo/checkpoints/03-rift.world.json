@@ -4075,7 +4075,7 @@
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 100,
           "status": "NoTasksQueued"
         },
         {
@@ -4180,8 +4180,8 @@
         "stabilization_field"
       ],
       "energy": {
-        "capacity": 10100,
-        "drawLastTick": 8811,
+        "capacity": 10000,
+        "drawLastTick": 8711,
         "capHits": 0,
         "starvedTicks": 0
       },
