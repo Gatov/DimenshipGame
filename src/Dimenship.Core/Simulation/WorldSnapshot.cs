@@ -112,7 +112,16 @@ public sealed record ExecutorState(
     UtilizationReading Utilization,
     ItemAmount? RunOutput,
     SchematicId? SwitchingTo,
-    long SwitchOverTicksTotal);
+    long SwitchOverTicksTotal)
+{
+    /// <summary>
+    /// The storage a mission dock's craft are crewed from, and null for every other facility. A
+    /// property beside the positional list rather than a member of it, so it is the dock's alone:
+    /// a view reads it to find the hangar a pad draws its bots from and never to ask whether a
+    /// facility is a dock.
+    /// </summary>
+    public StorageId? Hangar { get; init; }
+}
 
 /// <summary>One item on one line's belt, summed over every slot carrying it.</summary>
 public sealed record BeltCargo(ItemId Id, long Amount);

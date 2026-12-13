@@ -182,6 +182,9 @@ public sealed record FacilityDto
 
     public string? LocalStorage { get; init; }
 
+    /// <summary>A mission dock's hangar (version 5). Null on every other facility, which is a value and not a gap.</summary>
+    public string? Hangar { get; init; }
+
     public bool? Built { get; init; }
 
     public long? WorkRatePermille { get; init; }

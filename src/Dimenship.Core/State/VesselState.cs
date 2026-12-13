@@ -291,6 +291,15 @@ public sealed class FacilityInstance : IExecutorInstance
     public required StorageId LocalStorage { get; set; }
 
     /// <summary>
+    /// The storage a mission dock crews its craft from, and null for every other facility. It is
+    /// the dock's own and structural, as <see cref="LocalStorage"/> is: the scenario authors it,
+    /// the seeder copies it, and the save carries it, so a pad's hangar is a fact of the vessel and
+    /// not something the engine rediscovers by name. Reading it from the scenario at launch time
+    /// instead would make a save from one layout launch from another's hangar without a word.
+    /// </summary>
+    public StorageId? Hangar { get; init; }
+
+    /// <summary>
     /// False for a slot the campaign has authored and not yet filled. The layout is fixed and
     /// reveals facilities as they are built, which is only expressible if the slot exists first.
     /// </summary>

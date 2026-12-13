@@ -100,6 +100,20 @@ public class SnapshotBuilderTests
         Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null, "a finished mission has no phase to end");
     }
 
+    [Test]
+    public void TheSnapshot_NamesEachPadsHangar_AndNoOtherFacilitysOne()
+    {
+        var snapshot = Content.Shipped.Engine().Snapshot;
+
+        var docks = new[] { Content.DefaultVessel.DockA, Content.DefaultVessel.DockB };
+        Assert.That(
+            snapshot.Executors.Where(e => docks.Contains(e.Id)).Select(e => e.Hangar),
+            Is.EqualTo(new StorageId?[] { Content.DefaultVessel.Hangar, Content.DefaultVessel.Hangar }));
+        Assert.That(
+            snapshot.Executors.Where(e => !docks.Contains(e.Id)).Select(e => e.Hangar),
+            Is.All.Null);
+    }
+
     /// <summary>The ordinary vessel with a built pad, one bot on it, and a site one tick out and two at work.</summary>
     private static WorldBuilder PadVessel() =>
         Vessel()

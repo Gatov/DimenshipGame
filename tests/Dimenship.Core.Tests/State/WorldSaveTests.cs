@@ -553,23 +553,6 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void ASaveFromBeforePriority_LoadsEveryTaskAndPlanAtNormal()
-    {
-        // A version 1 save written before K2 carried no priority anywhere.
-        var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(AsVersionOne(WorldSave.Write(catalog, Busy().State)))!;
-        foreach (var task in tree["state"]!["tasks"]!["tasks"]!.AsArray())
-        {
-            task!.AsObject().Remove("priority");
-        }
-
-        var loaded = Load(tree.ToJsonString(), catalog);
-
-        Assert.That(loaded.Tasks.All.Select(t => t.Priority), Is.All.EqualTo(Priority.Normal));
-        Assert.That(loaded.Plans.Plans.Select(p => p.Priority), Is.All.EqualTo(Priority.Normal));
-    }
-
-    [Test]
     public void APlansPriorityAndHold_SurviveASave()
     {
         var catalog = Shipped.Catalog;
@@ -703,13 +686,90 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void TheUpgraderChain_CoversEveryOlderVersion()
+    public void TheUpgraderChain_StopsAtFour_BecauseFourIsRefused()
     {
-        // One upgrader per version step, with no gap: a save from any older version reaches the
-        // current one by a path somebody wrote down, rather than by a best-effort read.
+        // Version 5 refuses everything older before the chain runs, so the three steps that remain
+        // are the seam and nothing reaches them. They stay with no gap, so the day an upgrade from
+        // four is wanted back the chain still reads as one a save could walk.
         var from = WorldSave.Upgraders.Select(u => u.From).OrderBy(v => v).ToList();
 
-        Assert.That(from, Is.EqualTo(Enumerable.Range(1, WorldSave.CurrentVersion - 1).ToList()));
+        Assert.That(from, Is.EqualTo(new[] { 1, 2, 3 }));
+    }
+
+    [Test]
+    public void ADock_KeepsItsHangar_AcrossASave()
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State());
+
+        var loaded = Load(written, catalog);
+
+        Assert.That(
+            loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Hangar,
+            Is.EqualTo(DefaultVessel.Hangar));
+        Assert.That(
+            loaded.Vessel.Facilities.Where(f => f.Id != DefaultVessel.DockA && f.Id != DefaultVessel.DockB)
+                .Select(f => f.Hangar),
+            Is.All.Null, "only a dock has a hangar");
+        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
+    }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(4)]
+    public void AnOlderSave_IsRefused_SayingItPredatesTheHangar(int version)
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State())
+            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", $"\"saveVersion\": {version}");
+
+        var result = WorldSave.Read(written, catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.State, Is.Null);
+        var refusal = result.Errors.Single();
+        Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
+        Assert.That(
+            refusal.Message,
+            Is.EqualTo($"this save is version {version}, from before the hangar, and this build reads version 5 only. Start a new game."));
+    }
+
+    [Test]
+    public void ADockWhoseHangarNamesNoStorage_IsReportedAsDrift()
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State());
+        var index = Shipped.State().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
+        tree["state"]!["vessel"]!["facilities"]![index]!.AsObject()["hangar"] = "no_such_hangar";
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Select(e => e.Path), Has.Member($"vessel.facilities[{index}].hangar"));
+    }
+
+    [Test]
+    public void ADockWhoseHangarIsNotItsScenarios_OrIsMissing_IsReportedAsDrift_NamingTheDock()
+    {
+        // A dock that loaded with no hangar would be refused every launch with nothing said, so the
+        // load says it instead. Another real storage is drift as much as a missing one.
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State());
+        var index = Shipped.State().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
+
+        foreach (var hangar in new string?[] { null, DefaultVessel.DockBHold.Value })
+        {
+            var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
+            tree["state"]!["vessel"]!["facilities"]![index]!.AsObject()["hangar"] = hangar;
+
+            var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+            Assert.That(result.Succeeded, Is.False, $"hangar {hangar ?? "(missing)"}");
+            var error = result.Errors.Single();
+            Assert.That(error.Path, Is.EqualTo($"vessel.facilities[{index}].hangar"));
+            Assert.That(error.Message, Does.Contain(DefaultVessel.DockA.Value));
+        }
     }
 
     /// <summary>
@@ -751,56 +811,40 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void AVersionOneSave_MovesItsTasksPriorityOntoThePlan()
+    public void AVersionOneSave_IsRefused_NotUpgraded_EvenWhenItIsShapedLikeOne()
     {
+        // The three upgrader steps are unreachable since version 5. A genuinely version 1 shaped
+        // file (priority on every task, no held flag, no claims) is refused by name before any of
+        // them runs, rather than upgraded into a world with no hangar.
         var catalog = Shipped.Catalog;
         var engine = Busy();
-        var plan = engine.State.Plans.Plans[^1];
-        engine.SetPriority(plan.Id, Priority.Critical);
-        var current = WorldSave.Write(catalog, engine.State);
+        engine.SetPriority(engine.State.Plans.Plans[^1].Id, Priority.Critical);
 
-        var upgraded = Load(AsVersionOne(current), catalog);
+        var result = WorldSave.Read(AsVersionOne(WorldSave.Write(catalog, engine.State)), catalog, Scenarios);
 
-        Assert.That(upgraded.Plans.Plans[^1].Priority, Is.EqualTo(Priority.Critical));
-        Assert.That(upgraded.Plans.Plans[^1].Held, Is.False);
-        // Claims did not exist in version 1, so the upgraded world starts holding nothing; every
-        // other byte must be the world the save described.
-        static string WithoutClaims(string json)
-        {
-            var tree = System.Text.Json.Nodes.JsonNode.Parse(json)!;
-            tree["state"]!.AsObject().Remove("claims");
-            return tree.ToJsonString();
-        }
-
-        Assert.That(upgraded.Claims.Entries, Is.Empty);
-        Assert.That(
-            WithoutClaims(WorldSave.Write(catalog, upgraded)),
-            Is.EqualTo(WithoutClaims(current)),
-            "the upgrade is not the world the save described");
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Single().Message, Does.Contain("from before the hangar"));
     }
 
     [Test]
     public void ASaveFromBeforeK8_WithNoProgressTickOnItsPlans_Loads_ReadingProgressFromTheCommit()
     {
-        // K8 added lastProgressAtTick after version 4 without a bump, so a genuine version 1 save,
-        // and an early version 4 one, carry no such field on any plan.
+        // K8 added lastProgressAtTick after version 4 without a bump, so an early version 4 save
+        // carried no such field on any plan. The field is still read that way in version 5; the
+        // version 1 half of this test went with the refusal of version 1.
         var catalog = Shipped.Catalog;
-        var current = WorldSave.Write(catalog, Busy().State);
-        foreach (var json in new[] { current, AsVersionOne(current) })
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;
+        foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
         {
-            var tree = System.Text.Json.Nodes.JsonNode.Parse(json)!;
-            foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
-            {
-                plan!.AsObject().Remove("lastProgressAtTick");
-            }
-
-            var loaded = Load(tree.ToJsonString(), catalog);
-
-            Assert.That(loaded.Plans.Plans, Is.Not.Empty, "fixture: the busy vessel has plans");
-            Assert.That(
-                loaded.Plans.Plans.Select(p => p.LastProgressAtTick),
-                Is.EqualTo(loaded.Plans.Plans.Select(p => p.CommittedAtTick)));
+            plan!.AsObject().Remove("lastProgressAtTick");
         }
+
+        var loaded = Load(tree.ToJsonString(), catalog);
+
+        Assert.That(loaded.Plans.Plans, Is.Not.Empty, "fixture: the busy vessel has plans");
+        Assert.That(
+            loaded.Plans.Plans.Select(p => p.LastProgressAtTick),
+            Is.EqualTo(loaded.Plans.Plans.Select(p => p.CommittedAtTick)));
     }
 
     [Test]

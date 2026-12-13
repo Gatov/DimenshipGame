@@ -61,6 +61,7 @@ public static class ScenarioSeeder
                 Archetype = authored.Archetype,
                 NameOverride = authored.NameOverride,
                 LocalStorage = authored.LocalStorage,
+                Hangar = authored.Hangar,
                 Built = authored.BuiltAtStart,
                 Configured = authored.InitialSchematic,
                 Utilization = UtilizationWindow.Empty(),

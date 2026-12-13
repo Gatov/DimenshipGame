@@ -48,17 +48,19 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Stays at 1 through the conveyor step as well: a line gained a length
-    /// and a belt, which changes the shape of every transport record, but there are still no saves
-    /// in the wild and an upgrader for a format nobody wrote would be a fiction. A newer save is
-    /// refused; an older one would run the upgrader chain once a second version exists.
+    /// The format's version. Version 5 gave each mission dock its hangar, and it is the one step
+    /// that does not upgrade: no released build wrote a player save, the demo's checkpoints are
+    /// re-recorded by a tool, and a dock with no hangar could not be made one by guessing which
+    /// storage the vessel meant. Every older save is therefore refused by name before the upgrader
+    /// chain runs, which is the exception to "an older save is upgraded, never read best-effort".
+    /// A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>
-    /// The chain, empty and present. Version 1 needs no upgraders — there is nothing older to
-    /// upgrade from — but the seam exists from the first release, because retrofitting it later
-    /// means guessing what a version-1 save looked like from whatever survived.
+    /// The chain, kept as the seam. Since version 5 every older save is refused before it runs, so
+    /// none of its three steps is reachable; they stay, with no gap, because retrofitting a chain
+    /// later means guessing what an old save looked like from whatever survived.
     /// </summary>
     public static IReadOnlyList<ISaveUpgrader> Upgraders { get; } = new ISaveUpgrader[]
     {
@@ -117,10 +119,14 @@ public static class WorldSave
 
         if (version < CurrentVersion)
         {
-            foreach (var upgrader in Upgraders.Where(u => u.From >= version).OrderBy(u => u.From))
-            {
-                dto = upgrader.Upgrade(dto);
-            }
+            // Refused before the chain, which stops at four. Version 5 added a field no earlier
+            // save can supply, and a dock loaded without its hangar would refuse every launch in
+            // silence, so the player is told to start over rather than handed a vessel that
+            // looks whole and cannot launch.
+            return SaveLoadResult.Failed(new SaveError(
+                "saveVersion",
+                $"this save is version {version}, from before the hangar, and this build reads " +
+                $"version {CurrentVersion} only. Start a new game."));
         }
 
         var errors = new List<SaveError>();
@@ -203,6 +209,7 @@ public static class WorldSave
                 Archetype = f.Archetype.Value,
                 NameOverride = f.NameOverride,
                 LocalStorage = f.LocalStorage.Value,
+                Hangar = f.Hangar?.Value,
                 Built = f.Built,
                 WorkRatePermille = f.WorkRatePermille,
                 EnergyEfficiencyPermille = f.EnergyEfficiencyPermille,
@@ -731,6 +738,7 @@ public static class WorldSave
                 Archetype = new FacilityArchetypeId(read.Text(f.Archetype, $"{at}.archetype")),
                 NameOverride = f.NameOverride,
                 LocalStorage = new StorageId(read.Text(f.LocalStorage, $"{at}.localStorage")),
+                Hangar = f.Hangar is { } hangar ? new StorageId(hangar) : null,
                 Built = read.Value(f.Built, $"{at}.built"),
                 WorkRatePermille = read.Value(f.WorkRatePermille, $"{at}.workRatePermille"),
                 EnergyEfficiencyPermille = read.Value(f.EnergyEfficiencyPermille, $"{at}.energyEfficiencyPermille"),
@@ -1314,6 +1322,22 @@ public static class WorldSave
                 "vessel.facilities", $"the scenario has a facility '{facility.Id}' this save does not."));
         }
 
+        // A dock's hangar is the scenario's to say, as its layout is. A saved dock that names another
+        // storage, or none, would load as a pad that refuses every launch with nothing said, so the
+        // load names the dock instead. A save that is missing the facility is reported above.
+        for (var i = 0; i < state.Vessel.Facilities.Count; i++)
+        {
+            var saved = state.Vessel.Facilities[i];
+            var authored = scenario.Facilities.FirstOrDefault(f => f.Id == saved.Id);
+            if (authored is not null && authored.Hangar != saved.Hangar)
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].hangar",
+                    $"'{saved.Id}' has hangar '{saved.Hangar?.Value ?? "(none)"}' where the scenario " +
+                    $"says '{authored.Hangar?.Value ?? "(none)"}'."));
+            }
+        }
+
         foreach (var route in scenario.Routes.Where(r => !transports.Contains(r.Id)))
         {
             errors.Add(new SaveError(
@@ -1401,6 +1425,13 @@ public static class WorldSave
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].archetype",
                     $"no facility archetype '{facility.Archetype}' in the catalog loaded."));
+            }
+
+            if (facility.Hangar is { } hangar && state.Vessel.Storages.All(s => s.Id != hangar))
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].hangar",
+                    $"'{facility.Id}' names a hangar '{hangar}' the vessel has no storage for."));
             }
 
             if (facility.Configured is { } configured
@@ -1571,6 +1602,7 @@ public interface ISaveUpgrader
 /// way to set one was <c>SetPriority(PlanId)</c>; the plan takes the highest among them, which is
 /// that value. A version 1 save from before K2 carried none, and everything becomes
 /// <c>Normal</c>, which is what it was. Nothing was held in version 1.
+/// <para>Unreachable since version 5, which refuses every older save before the chain runs; kept as the seam.</para>
 /// </summary>
 internal sealed class PriorityMovesOntoThePlan : ISaveUpgrader
 {
@@ -1628,6 +1660,7 @@ internal sealed class PriorityMovesOntoThePlan : ISaveUpgrader
 /// Version 2 to 3: the claims ledger (K6b). Nothing was held before it existed, so an upgraded
 /// world starts with no holdings; each active plan claims at the next arrival at a storage it
 /// withdraws from, which is when the invariant is next re-established.
+/// <para>Unreachable since version 5, which refuses every older save before the chain runs; kept as the seam.</para>
 /// </summary>
 internal sealed class ClaimsStartEmpty : ISaveUpgrader
 {
@@ -1640,6 +1673,7 @@ internal sealed class ClaimsStartEmpty : ISaveUpgrader
 /// Version 3 to 4: a task queued by hand can be held (K6c). Nothing could hold one before, so
 /// every plan-less task loads released, and a plan task carries no flag of its own, as it carries
 /// no priority.
+/// <para>Unreachable since version 5, which refuses every older save before the chain runs; kept as the seam.</para>
 /// </summary>
 internal sealed class NothingQueuedByHandWasHeld : ISaveUpgrader
 {

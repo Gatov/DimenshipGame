@@ -1,5 +1,5 @@
 {
-  "saveVersion": 4,
+  "saveVersion": 5,
   "contentVersion": "0.2.0",
   "savedAtTick": 1333,
   "state": {
@@ -2885,6 +2885,7 @@
           "archetype": "mission_dock",
           "nameOverride": "Launch Pad 1",
           "localStorage": "dock_a_hold",
+          "hangar": "hangar",
           "built": true,
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -3340,6 +3341,7 @@
           "archetype": "mission_dock",
           "nameOverride": "Launch Pad 2",
           "localStorage": "dock_b_hold",
+          "hangar": "hangar",
           "built": false,
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
