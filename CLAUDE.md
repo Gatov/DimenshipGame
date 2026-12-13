@@ -64,7 +64,9 @@ wipes a drawing on rather than tracing it. `GlassMotion` answers, for a pace (`G
 `GlassPace.Later`) and elapsed time, which stage a briefing is in (rise, trace,
 flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
 `FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
-them, each tracing a drawing and flickering its sentence. All four are functions of elapsed time,
+them, each tracing a drawing and flickering its sentence. `GlassPlateMotion` composes the two for
+the campaign intro, a plate on rising glass: the rise and its flicker with no art strip, then the
+plate. All of them are functions of elapsed time,
 so finishing a reveal at once is passing a large one, and a pause or a skipped frame cannot leave
 it in a state the numbers do not describe; the paces live beside their tests so that tuning on
 the meeting laptop is a one-line edit. The fifth is `SvgSource.IsWellFormed`, and it carries a rule
@@ -95,7 +97,9 @@ re-expanded (`Adjusted`) and when the revision stack was thrown away (`Revisions
 choices only set state; the view follows each with `Refresh(snapshot, freshCompose: true)`, which
 says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
 lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
-plan CANCEL. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
+plan CANCEL. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
+demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so the Introduction
+and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
 then Finished), and `PublisherDemo.Beats` is the demo's eleven beats. `DemoState` is the snapshot
 plus what only the shell knows: the `MissionProgram` as the Programs view has it, whether that view
@@ -198,9 +202,11 @@ scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas
 scripts/ui/focus/programs/   The programming view (a concept mock — see below)
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
-                             (the rising pane), LaserArt (a drawing traced as a laser), DemoArtLibrary
+                             (the rising pane), PlateFrame (a plate's drawings and sentences, which the
+                             campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
                              (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
                              DemoPorts, and PresenterKit (the presenter's four keys)
+scripts/ui/intro/            CampaignIntro: a scenario's intro, a story plate on the demo's rising glass
 scripts/ui/missions/         The mission animation: MissionAnimation (the glass panel a demo trip plays in),
                              MissionArtLibrary (a site's scene and the glyphs) and SvgRaster
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
@@ -354,8 +360,11 @@ site can forget the archetype fallback.
   drift. Beside it only `id`, `label`, `notes` and `intro` are allowed, one level only. The linker
   resolves it into an ordinary `Scenario`, so nothing downstream knows. The Introduction is
   `basedOn: default_vessel` plus an `intro`: optional, plain, length-checked text the kernel never
-  reads, carried for the shell's campaign intro. `TheIntroductionsCopy_DescribesTheVesselItIsBasedOn`
-  holds the intro's description of the opening build, so changing that build means rewriting it.
+  reads, carried for the shell's campaign intro. Each paragraph is `{ text, art? }`, at most
+  four; `art` names a drawing, never a path (`StoryArt.PathOf`). The Introduction's four are the
+  story's intro, word for word and drawing for drawing with the demo's intro plate, and
+  `IntroductionStoryTests` fails until both copies agree, so a change to the story's opening
+  starts in `docs/Story v0.1.md` and is copied into both.
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
@@ -437,7 +446,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
   exception, and a bad file quarantined to `.bad` rather than deleted. Every DTO field there is
   nullable, unlike the layout's — a missing volume must be reported, not deserialize to silence.
-  `GraphicsSettings.ReduceMotion` turns decorative motion off (the projection panel fades in);
+  `GraphicsSettings.ReduceMotion` turns decorative motion off (the campaign intro opens whole;
+  the demo's glass ignores it, because a presenter shows that motion on purpose);
   the belt pips' glide is information and ignores it.
   `Settings` is the only way to change one, and `SettingsApplier` the only place one reaches
   `DisplayServer`, `AudioServer` or the root viewport. See
@@ -591,6 +601,21 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the problem. Frame SVGs import as Keep File because the stage reads their source; fitting images
   are found by convention at `assets/loadouts/fittings/{id}.svg`. There is no drag and drop. See
   both specs, including their *Not built* lists, before building anything on it.
+- **A new game of a scenario with an `intro` opens it as a story plate on rising glass**
+  (`CampaignIntro`, `docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md`,
+  whose Part 1 projection panel this replaced and was never built). The start screen offers one
+  button per scenario (Introduction, Free play), then Demo, Settings and Quit, and records the
+  press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts from
+  `ShellContent.NewGame(ShellLaunch.Scenario)`, and `ShellLaunch.TakeIntro()` answers true once
+  per new game, so nothing records that the intro was seen. Demo records the default vessel, which
+  has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
+  scrim with its frost, a `GlassSlab`, the `Briefing` stylebox, and a `PlateFrame` timed by
+  `GlassPlateMotion`, with `GlassPace.First` on a new game and `Later` from the Vessel menu's
+  *Introduction* (present only while the running scenario has one). It pauses the vessel and
+  suspends the accelerators, and closing resumes neither the clock nor anything else; the settings
+  menu's close keeps the keys suspended while the intro or a demo panel holds them. A press while
+  it reveals finishes it, BEGIN or Esc closes it once whole, and its drawings are fitted to the
+  centre view so the sentences still fit at 1280x720.
 - **The DEMO entry is the only way the director runs** (publisher demo spec D5 and D10). The start
   screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile`
   frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads

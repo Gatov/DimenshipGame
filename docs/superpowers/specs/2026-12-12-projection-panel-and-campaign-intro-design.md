@@ -1,12 +1,55 @@
 # Projection Panel and Campaign Intro — Design
 
 Date: 2026-12-12
-Status: Steps 1, 2 and 4 of the build order built (2026-12-12): `ProjectionGeometry`,
-`ProjectionTimeline`, the reduce-motion setting, and the Introduction scenario with `intro` and
-`basedOn` in the loader. All four suites pass and the Godot assembly compiles, but the Graphics
-tab's new row has not been seen running. Steps 3, 5, 6 and 7 are not built. The project owner's
-decisions were taken on 2026-12-12 and are recorded under *Owner decisions*; the Introduction
-scenario (Decisions 16 and 17) follows from the second of them.
+Status: Part 2 built on the publisher demo's glass (2026-12-13), and **Part 1 superseded** by it.
+Read *As built on the demo's glass* below before anything in Part 1. Built: the reduce-motion
+setting (Decision 9), the Introduction scenario with `intro` and `basedOn` (Decisions 11, 16), the
+start screen's scenarios (Decision 17), and the campaign intro (Decisions 13 to 15), seen running
+in Godot 4.7.1 under a virtual display at 1920x1080 and 1280x720. Not built: Part 1's projection
+panel, its geometry and its timeline, which master's glass made redundant, and step 7, which waits
+for the briefing. The project owner's decisions were taken on 2026-12-12 and are recorded under
+*Owner decisions*; the Introduction scenario (Decisions 16 and 17) follows from the second of
+them.
+
+## As built on the demo's glass (2026-12-13)
+
+While this design was being built on a branch, the publisher demo landed on master with its own
+rising glass (`GlassSlab`, `GlassMotion`, demo spec D3) and its own story plates, which trace line
+art as a laser and flicker sentences on (`LaserArt`, `PlateSequence`, D12). It also landed
+`docs/Story v0.1.md`, which settles the opening this intro tells and the vessel it shows. Two
+rising panels in one shell, with different timings and looks, and an intro contradicting the
+settled story, were not worth merging, so the intro was rebuilt on master's parts. What that
+changed:
+
+- **Part 1 is not built.** `ProjectionGeometry`, `ProjectionTimeline`, `ProjectionPanel`,
+  `ProjectionPlate` and the scrim shader stay unbuilt, and the decisions about them (1 to 8, 10)
+  record a design that was overtaken rather than rejected on its merits. The demo's slab is a
+  pane tilted back that swings upright off the bottom edge rather than out of an origin strip,
+  and there is no fold or emitter; nothing here asks for either badly enough to fork the glass.
+- **The intro is a story plate on rising glass** (`CampaignIntro`, `dimenship/scripts/ui/intro/`).
+  The shell dims and frosts under the demo's scrim, a `GlassSlab` rises onto the panel's place,
+  the heading flickers on, and then the paragraphs play exactly as the demo's intro plate plays
+  them: drawing `i` traced, then sentence `i` lit, in turn. BEGIN appears at the end and closes
+  it; Esc does too, once it is whole. Any press while it reveals finishes the reveal and is spent
+  there, the demo's rule. The timing is `GlassPlateMotion` in `Dimenship.Shell`, which composes
+  `GlassMotion` (with no art strip) and `PlateSequence` rather than writing a third timing, so a
+  pace tuned for the demo reaches the intro. The first opening uses `GlassPace.First` and the
+  Vessel menu's uses `GlassPace.Later`, in place of this design's Full and Short variants.
+- **The plate's body is shared.** `PlateFrame` (stacked `LaserArt` drawings and their sentences,
+  drawn at one `PlateMoment`) was taken out of the demo's `StoryPlate`, which now draws with it,
+  and the intro draws with it too. Its drawings are fitted to the centre view, between 158 and 315
+  pixels tall, so the four sentences still fit on the glass at 1280x720.
+- **The copy and the drawings are the story's** (Decision 12 superseded). The intro's four
+  paragraphs are `docs/Story v0.1.md` section 2's four sentences, and each names the story's
+  drawing for it (`intro_1` to `intro_4`, the demo's own `assets/demo/intro_*.svg`).
+  `ShellModel.StoryArt.PathOf` is the one rule from a name to a file, and
+  `IntroductionStoryTests` holds the scenario and `PublisherDemo`'s intro plate to the same
+  sentences and drawings. An intro may now have four paragraphs. The title, *Four minutes*, is this
+  panel's, not the story's.
+- **The start screen** offers Introduction, Free play, Demo, Settings, Quit. The Demo records a
+  new game of the default vessel, so it never opens the campaign intro over its own intro plate.
+- **Reduce motion** opens the intro whole. The demo's glass does not read it: a presenter shows
+  that motion on purpose.
 
 ## Goal
 
@@ -84,6 +127,8 @@ use comes later and is sketched at the end, so the component is not designed int
 ---
 
 ## Part 1 — The component
+
+*Superseded: see* As built on the demo's glass *above. Kept as the record of what was weighed.*
 
 ### Decision 1. A blank plate rises; content is projected onto it once it is upright
 
@@ -272,7 +317,8 @@ motion in the shell (the belt pips' glide is information, not decoration, and is
   and reported when missing, as every settings field is. The default is `false`.
 - It appears on the **Graphics** tab, not Gameplay, because it is about how things are drawn. The
   Gameplay tab stays a stub.
-- When it is on, every projection panel plays the *Reduced* variant.
+- When it is on, every projection panel plays the *Reduced* variant. *As built*, the campaign
+  intro opens whole; the demo's glass does not read it.
 
 ### Decision 10. Where the code goes
 
@@ -304,16 +350,20 @@ copy goes in the scenario JSON, parsed and linked like everything else, not into
   "kicker": "REFUGE STRATUM",
   "title": "You cannot go back. The vessel can.",
   "body": [
-    "…",
-    "…"
+    { "text": "…", "art": "intro_1" },
+    { "text": "…", "art": "intro_2" }
   ]
 }
 ```
 
 - `Scenario` gains an optional `Intro` (a `ScenarioIntro` record: `Kicker`, `Title`, `Body`).
   A scenario without one opens with no intro.
+- *As built*, each paragraph is an `IntroParagraph`: its `text` and optionally the `art` drawn
+  for it. `art` is a name in the id pattern, never a path, and the loader refuses a path with a
+  sentence saying so. The shell turns it into a file through `StoryArt.PathOf`.
 - **Lengths are content rules, checked by the loader with collected errors**: kicker at most 48
-  characters, title at most 72, body one to three paragraphs of at most 280 characters each, none
+  characters, title at most 72, body one to four paragraphs (three in the first draft; four since
+  the story's intro is four) of at most 280 characters each, none
   empty, no markup. The panel is a fixed size, and copy that does not fit must fail at load with
   the field named, not clip on screen.
 - The kernel never reads it. The scenario is retained in content and never reaches a save, so an
@@ -324,6 +374,10 @@ copy goes in the scenario JSON, parsed and linked like everything else, not into
 - Only the Introduction carries one (Decision 16). `default_vessel.json` does not.
 
 ### Decision 12. What the intro says
+
+*Superseded* by `docs/Story v0.1.md`, which settled the opening after this was approved; the
+intro now tells that document's four sentences (see *As built on the demo's glass*). Kept as the
+record.
 
 From the GDD's premise and the vessel as it actually ships. Approved by the owner on 2026-12-12.
 
@@ -353,6 +407,12 @@ From the GDD's premise and the vessel as it actually ships. Approved by the owne
   paused (UX-03).
 
 ### Decision 13. Layout
+
+*As built on the demo's glass*: the briefing's glass and stylebox, centred on the centre view,
+holding the kicker (`Caption`), the title (`Heading`), a divider, the plate (drawings above,
+sentences centred beneath at the story plate's 560-pixel measure), and a footer with a `Note`
+saying the Vessel menu shows it again and BEGIN. The intro has art after all, because the story
+drew it. What follows is the first draft.
 
 The intro is mostly text, so it is narrower than the sketch's 65% of the screen. That size suits
 a panel with an illustration, not three paragraphs, whose lines would become too long to read.
@@ -439,8 +499,9 @@ the briefing lives.
 ### Decision 17. The start screen offers the scenarios
 
 - **PLAY is replaced by one button per scenario**, in manifest order, captioned by the scenario's
-  label in capitals: **INTRODUCTION**, then **FREE PLAY**. The first takes focus, so a new player
-  pressing Enter lands in the Introduction.
+  label: **Introduction**, then **Free play**. The first takes focus, so a new player pressing
+  Enter lands in the Introduction. *As built*, the captions keep the label's case, because every
+  other button on the screen is in title case, and the demo's **Demo** follows the scenarios.
 - **`default_vessel`'s label changes from "Dimenship" to "Free play".** The label is read nowhere
   in code today, and a save stores the scenario's id, not its label, so this renames nothing a
   save depends on.
@@ -476,7 +537,7 @@ Not part of this design's build. Recorded so the component's shape is checked ag
 | Three keyframes | One projection rule fitted to them | Every frame between them is consistent (Decision 2) |
 | A generic emitter at the bottom centre | Rises from its origin and folds back there | Shows where it came from and where to find it again (Decision 3) |
 | Frosted glass | Transparent glass | The frost samples the backdrop, not the shell behind (Decision 7) |
-| About 65% of the screen | Narrower for the intro; up to 65% for a panel with art | Prose needs a readable line length (Decision 13) |
+| About 65% of the screen | The glass at the plate's own size, centred | The story plate's measure (Decision 13, as built) |
 | *Autonomous doctrine*, an id as the title | *Program*, the display name | The shell's vocabulary and content renames (mission directive) |
 
 ## Not built, and not designed here
@@ -503,6 +564,9 @@ Taken on 2026-12-12.
 
 ## Build order
 
+*As built on the demo's glass*, steps 1 and 3 are not built (Part 1 is superseded) and step 6 is
+the glass plate described at the top. The record of the first order follows.
+
 1. `ProjectionGeometry` and `ProjectionTimeline` with their Shell tests.
 2. `ReduceMotion` in settings, with serializer tests, and its row on the Graphics tab.
 3. `ProjectionPanel`, `ProjectionPlate`, the scrim shader and the palette entries, checked by eye
@@ -513,6 +577,7 @@ Taken on 2026-12-12.
 6. The campaign intro: opening on a new game of the Introduction, the Vessel menu entry, BEGIN.
 7. When the briefing ships: the steps, BEGIN's action and the clear mark.
 
-A visual check needs Godot and cannot be made in the cloud container. Steps 1, 2 and 4 are fully
-covered by the test suites. Steps 3, 5 and 6 are verified by running the game, and should not be
-reported as checked without that.
+Steps 2 and 4 are covered by the test suites. Steps 5 and 6 are verified by running the game,
+and should not be reported as checked without that. The cloud container can run it: the Godot
+4.7.1 mono build from its GitHub release runs under Xvfb with `--rendering-driver opengl3`, after
+`dotnet build dimenship/Dimenship.csproj` and one `--headless --import`.

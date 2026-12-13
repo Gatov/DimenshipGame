@@ -21,7 +21,7 @@ public sealed partial class SimulationDriver : Node
     /// alternative, editing a live engine's state into another, is how a restored world would end
     /// up holding an index built from the one before it.
     /// </summary>
-    private SimulationEngine _engine = ShellContent.NewGame();
+    private SimulationEngine _engine = ShellContent.NewGame(ShellLaunch.Scenario);
 
     private double _accumulator;
 
@@ -79,6 +79,14 @@ public sealed partial class SimulationDriver : Node
         _accumulator -= ticks;
         SafeAdvance(ticks);
     }
+
+    /// <summary>
+    /// Pauses, and stays paused if already. Asks for paused specifically rather than toggling, for
+    /// the reason <see cref="PauseForCompletion"/> gives. The campaign intro calls it on opening and
+    /// nothing resumes on closing: a story worth stopping the screen for is worth stopping time for,
+    /// and resuming on close would start the clock the moment the player stopped reading.
+    /// </summary>
+    public void Pause() => PauseForCompletion();
 
     public void TogglePause()
     {
