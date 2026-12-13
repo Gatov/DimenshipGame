@@ -296,6 +296,8 @@ public sealed partial class SimulationEngine : IWorldView
 
     bool IWorldView.IsBot(ItemId item) => _view.IsBot(item);
 
+    bool IWorldView.IsHangar(StorageId storage) => _view.IsHangar(storage);
+
     StorageId IWorldView.Hold => _view.Hold;
 
     IReadOnlyList<PlannerFacility> IWorldView.Facilities => _view.Facilities;

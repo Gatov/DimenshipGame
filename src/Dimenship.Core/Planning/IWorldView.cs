@@ -131,4 +131,13 @@ public interface IWorldView
     /// workpiece too, and a workpiece goal with a destination must stay the draft it always was.
     /// </summary>
     bool IsBot(ItemId item);
+
+    /// <summary>
+    /// Whether <paramref name="storage"/> is a hangar, which takes bots only. The draft asks it to
+    /// word a refusal: ordinary stock sent into a hangar is refused as the hangar refuses it, with
+    /// <see cref="Draft.DraftIssueKind.BotNotAccepted"/>, and never as a misplaced workpiece, which
+    /// it is not. The same sentence then reaches the player from the draft, from <c>Enqueue</c>
+    /// and from a save.
+    /// </summary>
+    bool IsHangar(StorageId storage);
 }

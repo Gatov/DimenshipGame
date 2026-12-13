@@ -28,13 +28,25 @@ public sealed class ItemAcceptance(WorkpieceAcceptance workpieces, BotAcceptance
             new WorkpieceAcceptance(catalog, buffers), new BotAcceptance(catalog, buffers, hangars));
     }
 
+    /// <summary>
+    /// Whether <paramref name="item"/> may be put down in <paramref name="storage"/>: only if
+    /// every tier agrees. A conjunction and not a lookup by the item's tier, because the hangar's
+    /// rule is about the storage: ore is an ordinary item and is still refused there.
+    /// </summary>
     public bool Accepts(StorageId storage, ItemId item) =>
         workpieces.Accepts(storage, item) && bots.Accepts(storage, item);
 
+    /// <summary>Whether the catalog flags the item a workpiece. Exposed so a caller holding the one
+    /// acceptance never builds a second <see cref="WorkpieceAcceptance"/> to ask.</summary>
     public bool IsWorkpiece(ItemId item) => workpieces.IsWorkpiece(item);
 
+    /// <summary>Whether the catalog flags the item a bot. The planner's view answers
+    /// <c>IWorldView.IsBot</c> from here, so the draft and the engine read one flag.</summary>
     public bool IsBot(ItemId item) => bots.IsBot(item);
 
+    /// <summary>Whether some facility names the storage as its hangar. It picks the refusal
+    /// sentence here and the draft's issue kind, so ore sent to the hangar is told it is in a
+    /// bots-only room and not that it is a misplaced workpiece.</summary>
     public bool IsHangar(StorageId storage) => bots.IsHangar(storage);
 
     /// <summary>

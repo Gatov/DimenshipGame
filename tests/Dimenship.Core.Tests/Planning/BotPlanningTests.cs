@@ -33,8 +33,10 @@ public class BotPlanningTests
     /// A factory that makes a bot from ore and alloy from ore, a pad naming the hangar, and the
     /// factory's line to the hangar. <paramref name="unlinked"/> declares a second factory first,
     /// on the hold-star but with no line to the hangar, so declaration order alone would pick it.
+    /// <paramref name="holdToHangar"/> adds a line from the hold to the hangar, which nothing
+    /// aboard should ever use, so that a draft can be asked to send ordinary stock down it.
     /// </summary>
-    private static WorldBuilder Vessel(bool unlinked = false)
+    private static WorldBuilder Vessel(bool unlinked = false, bool holdToHangar = false)
     {
         var builder = new WorldBuilder()
             .Item(Ore)
@@ -54,6 +56,11 @@ public class BotPlanningTests
                 .Producer(Other, FacilityType.Factory, MakeBot, storage: OtherBuffer)
                 .Transport(new ExecutorId("other_feed"), Hold, OtherBuffer, throughputPerTick: 10_000)
                 .Transport(new ExecutorId("other_return"), OtherBuffer, Hold, throughputPerTick: 10_000);
+        }
+
+        if (holdToHangar)
+        {
+            builder.Transport(new ExecutorId("hold_hangar"), Hold, Hangar, throughputPerTick: 10_000);
         }
 
         return builder
@@ -103,16 +110,34 @@ public class BotPlanningTests
     [Test]
     public void AFactoryWithNoLineToTheHangar_IsSkipped_NotRankedLast()
     {
-        // The unlinked factory is declared first and free, and the linked one has work queued, so
-        // ranking by estimated finish alone would pick the unlinked one. It is skipped instead,
-        // because a bot made there could never reach the hangar.
+        // The unlinked factory is declared first and unoccupied, and the linked one is occupied by
+        // a standing order. Selection prefers an unoccupied facility before it compares estimated
+        // finishes, so a factory merely ranked last (an estimate of long.MaxValue) would still be
+        // chosen here. It is skipped instead, because a bot made there could never reach the hangar.
         var engine = Vessel(unlinked: true).Engine();
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(MakeBot, 5)), Factory);
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(MakeBot, null)), Factory);
 
         var draft = PlanDraftEditor.Create(new ItemAmount(Bot, 1_000), engine, destination: Hangar);
 
         Assert.That(draft.Steps.Single(s => s.Work is DraftProduce).Executor, Is.EqualTo(Factory));
         Assert.That(draft.IsCommittable, Is.True, string.Join("; ", draft.Issues));
+    }
+
+    [Test]
+    public void ADraftMovingAnOrdinaryItemIntoTheHangar_IsABotIssue_AndCannotCommit()
+    {
+        // Ruling T3-1: the hangar's refusal is worded as the hangar's in the draft too, as it is at
+        // Enqueue and in a save, and never as a workpiece's, which the ore is not.
+        var engine = Vessel(holdToHangar: true).Engine();
+
+        var draft = PlanDraftEditor.Create(new ItemAmount(Ore, 1_000), engine, destination: Hangar);
+
+        var leg = draft.Steps.Single(s => s.Work is DraftMove { Item: var item, To: var to } && item == Ore && to == Hangar);
+        Assert.That(
+            draft.Issues.Where(i => i.Kind == DraftIssueKind.BotNotAccepted && i.Item == Ore).Select(i => i.Step),
+            Is.EquivalentTo(new DraftStepId?[] { leg.Id, null }), "the leg and the goal");
+        Assert.That(draft.Issues.Any(i => i.Kind == DraftIssueKind.WorkpieceNotAccepted), Is.False);
+        Assert.That(draft.IsCommittable, Is.False);
     }
 
     [Test]

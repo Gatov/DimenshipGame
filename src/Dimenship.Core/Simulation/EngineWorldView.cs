@@ -42,6 +42,8 @@ internal sealed class EngineWorldView(
 
     public bool IsBot(ItemId item) => acceptance.IsBot(item);
 
+    public bool IsHangar(StorageId storage) => acceptance.IsHangar(storage);
+
     public StorageId Hold => state.Vessel.Hold;
 
     /// <summary>
@@ -193,4 +195,6 @@ internal sealed class AmendView(IWorldView inner, ClaimLedger claims, PlanId pla
     public bool Accepts(StorageId storage, ItemId item) => inner.Accepts(storage, item);
 
     public bool IsBot(ItemId item) => inner.IsBot(item);
+
+    public bool IsHangar(StorageId storage) => inner.IsHangar(storage);
 }

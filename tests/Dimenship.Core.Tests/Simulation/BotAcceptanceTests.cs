@@ -106,8 +106,10 @@ public class BotAcceptanceTests
     {
         var engine = Vessel().Engine();
 
-        Assert.Throws<ArgumentException>(
+        var refusal = Assert.Throws<ArgumentException>(
             () => engine.Enqueue(Move(Bot, 1_000, Hangar, PadHold), HangarToPad));
+
+        Assert.That(refusal!.Message, Does.Contain("hangar"));
     }
 
     [Test]

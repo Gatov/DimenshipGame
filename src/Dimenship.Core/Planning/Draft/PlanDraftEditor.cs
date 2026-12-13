@@ -770,18 +770,27 @@ public static class PlanDraftEditor
             {
                 if (step.Work is DraftMove move && !_world.Accepts(move.To, move.Item))
                 {
-                    MarkStepIssue(step.Id, move.Item, move.Quantity, Unaccepted(move.Item));
+                    MarkStepIssue(step.Id, move.Item, move.Quantity, Unaccepted(move.Item, move.To));
                 }
             }
 
-            if (!_world.Accepts(destination ?? _world.Hold, goal.Item))
+            var goalTo = destination ?? _world.Hold;
+            if (!_world.Accepts(goalTo, goal.Item))
             {
-                MarkIssue(goal.Item, goal.Quantity, Unaccepted(goal.Item));
+                MarkIssue(goal.Item, goal.Quantity, Unaccepted(goal.Item, goalTo));
             }
         }
 
-        private DraftIssueKind Unaccepted(ItemId item) =>
-            _world.IsBot(item) ? DraftIssueKind.BotNotAccepted : DraftIssueKind.WorkpieceNotAccepted;
+        /// <summary>
+        /// The kind a refusal is worded as, by the rule <c>ItemAcceptance.Refusal</c> keeps at
+        /// <c>Enqueue</c> and in a save (Ruling T3-1): the bot kind for a bot anywhere and for
+        /// anything put in a hangar, and the workpiece kind otherwise. Asking the item alone told a
+        /// player sending ore to the hangar that ore was a misplaced workpiece.
+        /// </summary>
+        private DraftIssueKind Unaccepted(ItemId item, StorageId to) =>
+            _world.IsBot(item) || _world.IsHangar(to)
+                ? DraftIssueKind.BotNotAccepted
+                : DraftIssueKind.WorkpieceNotAccepted;
 
         private void EmitGoalShortfall(ItemAmount goal, long covered)
         {
@@ -1036,7 +1045,9 @@ public static class PlanDraftEditor
         /// <summary>
         /// Whether the hold refuses an item, which is what a workpiece is to the planner. It asks
         /// the world rather than reading the catalog's flag, because "the hold will not take it" is
-        /// exactly the reason to route around the hold.
+        /// exactly the reason to route around the hold. It is true of a bot too, which the hold
+        /// also refuses: a schematic consuming a bot is fed straight from the buffer that makes it,
+        /// which is right, because the consumer's buffer accepts a bot it works by the same rule.
         /// </summary>
         private bool IsWorkpiece(ItemId item) => !_world.Accepts(_world.Hold, item);
 

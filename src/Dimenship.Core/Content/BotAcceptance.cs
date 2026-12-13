@@ -92,8 +92,13 @@ public sealed class BotAcceptance
         }
     }
 
+    /// <summary>Whether the catalog flags the item a bot. Read from the item's own flag, which the
+    /// loader requires, so nothing infers a bot from where it happens to be made or stored.</summary>
     public bool IsBot(ItemId item) => _bots.Contains(item);
 
+    /// <summary>Whether some facility names the storage as its hangar. Derived from the docks and
+    /// never from a storage archetype, so a hangar no dock names is an ordinary storage and does
+    /// not quietly refuse everything.</summary>
     public bool IsHangar(StorageId storage) => _hangars.Contains(storage);
 
     /// <summary>Whether <paramref name="item"/> may be put down in <paramref name="storage"/>: a bot
