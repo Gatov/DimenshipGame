@@ -133,7 +133,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         actionArea.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(actionArea);
 
-        _actionButton = new Button { Visible = false, FocusMode = FocusModeEnum.None };
+        _actionButton = new Button
+        {
+            Visible = false,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight),
+        };
+        _actionButton.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
         ShellTheme.ApplyGlass(_actionButton);
         _actionButton.Pressed += () => _pendingActionCommand?.Invoke();
         actionArea.AddChild(_actionButton);

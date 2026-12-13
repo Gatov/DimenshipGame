@@ -36,7 +36,14 @@ public sealed partial class StoryPlate : ColorRect
 {
     /// <summary>The text column's width: a reading measure, not a share of the window, so a wide
     /// screen does not stretch a sentence into one line the eye has to travel across.</summary>
-    private const int ColumnWidth = 560;
+    private const int ColumnWidth = 720;
+
+    /// <summary>CONTINUE's size: the plate's one control, and as small as a toolbar button it was
+    /// easy to miss under a full-width drawing.</summary>
+    private const int ContinueWidth = 220;
+
+    /// <inheritdoc cref="ContinueWidth"/>
+    private const int ContinueHeight = 44;
 
     /// <summary>The art's frame, at 16:9, the shape the plate art is drawn at (1280x720 canvases).</summary>
     private const int ArtWidth = 720;
@@ -64,7 +71,13 @@ public sealed partial class StoryPlate : ColorRect
         _body = new PlateFrame(new Vector2(ArtWidth, ArtHeight), ColumnWidth);
         column.AddChild(_body);
 
-        _continue = new Button { Text = "CONTINUE", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        _continue = new Button
+        {
+            Text = "CONTINUE",
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            CustomMinimumSize = new Vector2(ContinueWidth, ContinueHeight),
+        };
+        _continue.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
         _continue.Pressed += OnContinue;
         column.AddChild(_continue);
     }

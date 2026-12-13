@@ -248,17 +248,37 @@ public static class ShellPalette
     public const int Space2Xl = 24;
 
     /// <summary>
-    /// Captions and the small readings on cards. One pixel up from 9 (UX-02): at 9 the explanations
-    /// beside every number were visible rather than readable. One step only, because the graph's
-    /// cards are fixed cells (<c>GraphGeometry.CellWidth</c> × <c>CellHeight</c>) and their
-    /// contents are sized at this; further enlargement is the interface scale setting's job.
+    /// Captions and the small readings on cards. Up from 9 (UX-02), at which the explanations beside
+    /// every number were visible rather than readable, and up again from 10 after a playtest at
+    /// 1536x864 (a 1080p laptop at 125%), where the stretch draws 10 at 8 px and the inspector's
+    /// rows and the cards' second lines were the text a newcomer squinted at most. A step at a
+    /// time, because the graph's cards are fixed cells (<c>GraphGeometry.CellWidth</c> ×
+    /// <c>CellHeight</c>) and their contents are sized at this; further enlargement is the
+    /// interface scale setting's job.
     /// </summary>
-    public const int FontMicro = 10;
+    public const int FontMicro = 11;
 
-    /// <summary>Body text and controls. One pixel up from 11, for the reason
+    /// <summary>Body text and controls. Up from 11, then 12, for the reasons
     /// <see cref="FontMicro"/> gives.</summary>
-    public const int FontBody = 12;
-    public const int FontHeading = 13;
+    public const int FontBody = 13;
+    public const int FontHeading = 14;
+
+    /// <summary>
+    /// The height of an inspector's command (BUILD, LOAD, LAUNCH, UNLOAD TO HOLD), the buttons that
+    /// change the world from the side panel. At a row's height BUILD was a small box a playtester
+    /// had to hunt for under the readings above it.
+    /// </summary>
+    public const int ActionButtonHeight = 34;
+
+    /// <inheritdoc cref="ActionButtonHeight"/>
+    public const int ActionButtonWidth = 150;
+
+    /// <summary>
+    /// A story plate's sentences. The plate is the one screen with nothing on it but a drawing and
+    /// its words, and at body size in the prose face the words were the hardest text in the game to
+    /// read, under the brightest art in it, which a playtest named first.
+    /// </summary>
+    public const int FontPlate = 20;
     public const int FontNumeric = 22;
 
     /// <summary>The operational-time readout in the top bar. One instance, deliberately.</summary>

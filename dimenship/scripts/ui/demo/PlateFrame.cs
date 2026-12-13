@@ -121,6 +121,8 @@ public sealed partial class PlateFrame : VBoxContainer
         foreach (var line in body)
         {
             var label = ShellTheme.Text(line, ShellTheme.Prose);
+            label.AddThemeFontSizeOverride("font_size", ShellPalette.FontPlate);
+            label.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _lines.AddChild(label);
