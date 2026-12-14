@@ -5,8 +5,8 @@ namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
 /// Moves a sortie site's miner in real seconds, whatever the trip's length in ticks (mission monitor
-/// spec, Decision 7). The kernel's moment says which sortie is under way and how far through the work
-/// the trip is; this says where in that sortie's five steps the drone is drawn, so a trip of twenty
+/// spec, Decision 7). The kernel's moment says which round is under way and how far through the work
+/// the trip is; this says where in that round's five steps the drone is drawn, so a trip of twenty
 /// minutes is not a drone crawling through one flight for ten of them.
 /// <para>
 /// A sortie is drawn as three real-time passes inside its own slot: the flight out for
@@ -56,7 +56,7 @@ public static class PacedSortie
     /// phase (<see cref="TripClock.PhaseMilliTicks"/>, the reading the kernel's permille was rounded
     /// from) with a tick lasting <paramref name="msPerTick"/> (0 while paused, which draws the
     /// kernel's exact moment). The result keeps the kernel's phase and trip share and moves only the
-    /// permille within the work, and never into another sortie, so the header's count and the drawn
+    /// permille within the work, and never into another round, so the header's count and the drawn
     /// slot stay one number.
     /// </summary>
     public static TripMoment Moment(TripMoment kernel, SiteWork work, MissionTimeline timeline, long phaseMilliTicks, int msPerTick)
@@ -66,9 +66,9 @@ public static class PacedSortie
             return kernel;
         }
 
-        var sortie = work.RoundAt(kernel.PhasePermille);
-        var slotStart = work.RoundStart(sortie);
-        var slotEnd = work.RoundStart(sortie + 1);
+        var round = work.RoundAt(kernel.PhasePermille);
+        var slotStart = work.RoundStart(round);
+        var slotEnd = work.RoundStart(round + 1);
 
         var slotMs = MsIntoSortie(work, slotStart, slotEnd * work.WorkTicks, msPerTick);
         if (slotMs < OutboundMs + ReturnMs)
@@ -124,8 +124,8 @@ public static class PacedSortie
             share = (msInSortie - OutboundMs) % WorkLoopMs * 1000 / WorkLoopMs;
         }
 
-        // The last permille of a span is the next span's first, and for the sortie's own last span it
-        // is the next sortie's: stop one short, so a drawn moment is always inside the kernel's slot.
+        // The last permille of a span is the next span's first, and for the round's own last span it
+        // is the next round's: stop one short, so a drawn moment is always inside the kernel's slot.
         var drawn = Math.Clamp(start + ((end - start) * share / 1000), start, Math.Max(start, end - 1));
         return kernel with { PhasePermille = (int)drawn };
     }

@@ -82,6 +82,13 @@ public class MissionSortiesTests
         Assert.That(MissionSorties.Of(crew, MissionPhase.Outbound, 0), Is.EqualTo(new SortieReading(0, 4, 0, 80000, 2)));
         Assert.That(MissionSorties.Of(crew, MissionPhase.Inbound, 0), Is.EqualTo(new SortieReading(4, 4, 80000, 80000, 2)));
 
+        var spare = new SiteWork(40, 1, 20000, new ItemId("matter_mix"), 20000, Bots: 2);
+        for (var p = 0; p <= 1000; p++)
+        {
+            Assert.That(MissionSorties.Of(spare, MissionPhase.Working, p), Is.EqualTo(new SortieReading(1, 1, 0, 20000, 2)),
+                $"p={p}: a crew larger than the sorties flies the one sortie in round 0, and nothing is home until it lands");
+        }
+
         var odd = new SiteWork(80, 3, 20000, new ItemId("matter_mix"), 50000, Bots: 2);
         for (var p = odd.RoundStart(1); p <= 1000; p++)
         {

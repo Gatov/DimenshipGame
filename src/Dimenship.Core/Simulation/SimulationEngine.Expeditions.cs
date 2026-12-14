@@ -103,7 +103,8 @@ public sealed partial class SimulationEngine
     /// The count is checked before the stock, so a crew no pad could carry is told the limit and
     /// not sent to find bots it could never launch. The limit is the least of the site's
     /// <c>botLimit</c> and the pad's <c>craftBays</c> (a dock that never authored bays has one), and
-    /// exactly one at a site that requires no bot, where a second bay would carry nothing.
+    /// exactly one at a site that requires no bot, where a second bay would carry nothing. A limit
+    /// of one is worded as one ("can send only 1 bot"), because "1 to 1 bots" reads as a typo.
     /// </para>
     /// </summary>
     private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site, IReadOnlyList<ItemAmount> Crew) RequireLaunchable(
@@ -146,7 +147,9 @@ public sealed partial class SimulationEngine
         var most = stratum.Requires.Count == 0 ? 1 : Math.Min(stratum.BotLimit, Archetype(pad).CraftBays ?? 1);
         if (bots < 1 || bots > most)
         {
-            throw new ArgumentException($"'{name}' can send 1 to {most} bots to {stratum.Label}.");
+            throw new ArgumentException(most == 1
+                ? $"'{name}' can send only 1 bot to {stratum.Label}."
+                : $"'{name}' can send 1 to {most} bots to {stratum.Label}.");
         }
 
         // GroupBy keeps first-seen order, so the shortage named is still the first one listed.

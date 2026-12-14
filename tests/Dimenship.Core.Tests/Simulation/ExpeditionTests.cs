@@ -688,7 +688,7 @@ public class ExpeditionTests
         var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
 
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeArchive, Bots: 2),
-            "'Launch Pad 1' can send 1 to 1 bots to Native Strata Archive.", DefaultVessel.EvidenceBot);
+            "'Launch Pad 1' can send only 1 bot to Native Strata Archive.", DefaultVessel.EvidenceBot);
     }
 
     [Test]
@@ -727,7 +727,7 @@ public class ExpeditionTests
     {
         var engine = Vessel(bots: 2_000).Engine();
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Survey, Bots: 2), "'pad' can send 1 to 1 bots to survey.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Survey, Bots: 2), "'pad' can send only 1 bot to survey.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Survey)), Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Single().Manifest, Is.Empty, "a crewless trip takes nothing");
         Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000));

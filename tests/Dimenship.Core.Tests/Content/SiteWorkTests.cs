@@ -131,6 +131,19 @@ public class SiteWorkTests
     }
 
     [Test]
+    public void ACrewLargerThanTheSorties_FliesOneRound_AndTheSpareBotSitsItOut()
+    {
+        var work = SiteWork.Of(Rift(), craftHold: 20000, bots: 2);
+
+        Assert.That(work.Sorties, Is.EqualTo(1));
+        Assert.That(work.Rounds, Is.EqualTo(1));
+        Assert.That(work.SortiesIn(0), Is.EqualTo(1));
+        Assert.That(work.WorkTicks, Is.EqualTo(40), "one sortie's ticks, not two");
+        Assert.That(work.RoundAt(1000), Is.Zero);
+        Assert.That(work.RoundStart(1), Is.EqualTo(1000));
+    }
+
+    [Test]
     public void ATimedSite_IgnoresTheCrew()
     {
         var one = SiteWork.Of(Archive(), craftHold: 100000);
