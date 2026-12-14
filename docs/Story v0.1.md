@@ -97,6 +97,13 @@ the player feels, and long enough to build, send and fail.
 after he died.* Drawing: `evidence.svg`, a shard. It contradicts the case the way the spec asks:
 the record that convicts him is shown to be made after the fact.
 
+**Proposed replacement (2026-12-14, not shipped).** The write-once archive this sentence relies on
+was dropped from §3 (see `docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`).
+If the owner moves the demo to the new design, beat 8 would read: *In a stratum a day behind home,
+my bot watched that night again: the cleaner in the clip walked the corridor at 02:14 alone — and
+Mara can ask her what she saw.* The demo still ships the sentence above until then, because the
+demo's site, program and checkpoints are built around the archive.
+
 ---
 
 ## 3. The whole story (Claude's draft, 2026-12-12)
@@ -112,18 +119,23 @@ placeholders in spirit even where they read as final.
 - **The Native Strata** is home: one world, governed by the **Concordance**. Its courts no longer
   hear cases. Records go in and a verdict comes out of the **Arbiter**, an administrative AI. The
   Arbiter is not corrupt. It judges exactly what it is given, and **whoever controls the records
-  controls the verdict**. That is the game's theme, and why the player wins by finding records
-  rather than by force.
+  controls the verdict**. That is the game's theme. Every record can be forged by someone with
+  the access, so a better record never wins the case. **What a person saw cannot be rewritten**,
+  and that is how the player wins: by finding the people who were there, and asking them the
+  right question.
 - **The strata** are other layers of reality, reached only by shifting. Most are void, with
   fragments of matter hanging in it, and time runs at different rates in different strata. The
   **refuge stratum** runs a day to each minute at home.
 - **The race.** The Concordance has promised a charter, sole rights to the strata, to the first
   company whose vessel shifts and returns reliably. Dozens are trying. Contract disputes in the
   race are settled by the Arbiter, like everything else.
-- **Write-once archives.** The Concordance keeps sealed originals of its records in archives
-  that cannot be edited, only appended to. Few people consult them, because the working registry
-  is faster. This is where the truth survives. The archives are on the Native Strata itself, and
-  guarded: the player cannot go, but his machines can.
+- **Lagging strata.** Near home lie strata that are almost copies of it, displaced in time: one
+  runs a day behind, another a week, another a month. In them the night of the murder is still
+  happening, or has only just happened, and a machine can watch it. What it sees is not evidence,
+  because it is not home and has drifted from it, but it is a **lead**: who was really where. The
+  shorter the lag, the more it can be trusted, and agreement between several strata is what turns a
+  sighting into a lead Mara can act on. Short lags pull hardest on the Dimenship's stabilisation,
+  so the reliable ones cost the most energy.
 
 ### 3.2 The cast
 
@@ -155,46 +167,54 @@ Their crews, facing ruin or arrest, scattered: one shifted out and never came ba
 
 Varn found the pattern in Halcyon's own accounts and went to Ilan, the strongest rival left. Hask
 learned of it. Varn was killed, and the murder was laid on Ilan with records Marlow wrote: a door
-log putting Ilan's key in Varn's lab, a transit record, and a clip of Ilan's vessel telemetry,
+log putting Ilan's key in Varn's lab, a transit record, a CCTV clip of Ilan in the corridor
+outside the lab, and a clip of Ilan's vessel telemetry,
 copied through a firmware backdoor in a navigation module both firms bought from a Halcyon
 supplier. One killing silenced the witness and removed the last competitor.
 
-What Marlow could not reach were the write-once originals, which is why every forgery is
-contradicted by an original appended later, or by a record that was never copied into the
-working registry at all.
+What Marlow could not reach were the people. The CCTV clip is real footage with Ilan edited in,
+so everyone else in it was really there: a night cleaner, a courier, a guard on his rounds. Each of
+them remembers a corridor without Ilan in it. The same is true of every earlier forgery: somebody
+was on the loading dock the night the safety log says it failed, and somebody signed for the
+patents the day the forged transfer says they changed hands.
 
 ### 3.4 The campaign, in four acts
 
 1. **Refuge.** Ilan survives in the slow stratum and builds the Dimenship up from an emergency
-   footing into a working vessel. The first evidence run (the demo) brings back the archive's
-   original door log, written three hours after Varn died. Mara uses it to win a stay: the case
-   does not close at dawn, but it is not dropped. *The player learns: production, launches,
-   programs, failure as telemetry.*
+   footing into a working vessel. The first evidence runs watch the murder night in strata a day
+   or two behind home, and find the cleaner in the CCTV clip walking the corridor alone. Mara asks
+   her. One exhibit falls, the Arbiter's confidence drops below its threshold, and the case does
+   not close at dawn: it is adjourned to a second hearing. *The player learns: production,
+   launches, programs, failure as telemetry, and that a lead needs more than one stratum.*
 2. **The pattern.** Varn's message leads to the three companies ruled out before Ilan. Their
-   rulings are on the docket; their originals are in the archives; their crews are somewhere in
-   the strata. Each one found is a **witness**: a stranded crew, a wreck with its logs intact, a
-   beacon still repeating a distress call in a stratum where it has only been minutes. The Case
-   Board fills with contradictions between the working records and the originals, and Marlow's
-   access is in every one. *Witness discovery and cross-stratum comparison.*
+   rulings are on the docket, and the nights their records were forged can be watched in lagging
+   strata. Each person found there is a **witness**, and their crews are somewhere in the strata
+   too: a stranded crew, a wreck, a beacon still repeating a distress call in a stratum where it
+   has only been minutes. Every mission is a choice between two tracks: discredit another exhibit
+   to win the next adjournment, or follow the pattern toward who built it. The Case Board fills
+   with questions for witnesses, and Marlow's access is behind every forged record they
+   contradict. *Witness discovery, sampling strata, the hearings as the clock.*
 3. **Varn's last days.** Varn kept a copy of what he found where Hask could not reach it: on a
    Halcyon test vessel he shifted out and left in a deep stratum. Recovering it means robots in a
    hostile stratum Halcyon now patrols, because Hask knows the player is hunting. Its contents
    tie Marlow to Hask, and they answer Lyra's doubt: the telemetry clip was taken through the
    backdoored navigation module, which the player must find and pull out of his own vessel.
    *Hazardous missions, refit, the vessel as evidence.*
-4. **Return.** The Final Reconstruction Packet (GDD §9): the witness chain, the originals, the
-   backdoor, and verification questions the Arbiter will ask. It has to be complete before the
-   dawn at home, which in the refuge stratum is years. Mara files it. The Arbiter, given true
-   records, reverses itself without hesitation, and convicts Hask and Marlow as readily as it
-   once convicted Ilan, which is its own unease. Ilan shifts home.
+4. **Return.** The Final Reconstruction Packet (GDD §9): the witness chain, the questions, and the
+   backdoor. It has to be ready before the last hearing, which in the refuge stratum is years
+   away. Ilan shifts home and gives himself up, because the questions are his to ask. At the
+   hearing each witness is asked one prepared question, each answer contradicts one exhibit, and
+   the frame comes apart in order. The Arbiter, its confidence gone, reverses itself without
+   hesitation and convicts Hask and Marlow as readily as it once convicted Ilan, which is its own
+   unease.
 
 ### 3.5 The ending
 
-He left at night with four minutes. He comes home the same morning, before the case was due to
-close, and years older than anyone who saw him go. The Dimenship works, the charter is his if he
-wants it, and the Arbiter still judges whatever it is given. Whether he takes the charter, or
-spends it on making the archives the Arbiter's only source, is the last choice and the owner's to
-write.
+He left at night with four minutes. He comes home days later by the home calendar, in time for the
+last hearing, and years older than anyone who saw him go. The Dimenship works, the charter is his if
+he wants it, and the Arbiter still judges whatever records it is given. Whether he takes the
+charter, or spends it on making the Arbiter hear people and not only records, is the last choice
+and the owner's to write.
 
 ---
 
@@ -213,6 +233,11 @@ these are the ones that would change the most if the owner answers differently:
 5. **The time rate** (a minute at home to a day in the refuge stratum): it sets how long the
    campaign is allowed to take in the story, and could set the game's own clock.
 6. **The ending's last choice.**
+7. **The evidence model** (2026-12-14): lagging strata, sampling for trust and hearings as the clock
+   are the owner's direction, written up in
+   `docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`. Still open there:
+   what a lost hearing does, how many exhibits the frame has, and whether Hask has an AI advisor
+   behind him (as the owner's older vision document has it).
 
 ## 5. Revision notes
 
@@ -231,3 +256,9 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-13: `lawyer.svg` is redrawn as Mara. It predated the story and showed a man in a tie, and
   a black-box playtest read the plate as a different character from the Mara Quell the sentence
   names.
+- 2026-12-14: §3 is redrafted to the owner's direction. The write-once archives are dropped as
+  implausible: every record can be forged, and only what people saw cannot. Lagging strata, where
+  the murder night can still be watched, replace them; the CCTV clip joins the forged records; the
+  acts follow hearings, each adjourned by an exhibit a witness contradicts; and the return is a
+  hearing at which Ilan asks the questions. A replacement for beat 8's sentence is proposed in §2,
+  not shipped, because the demo is built around the archive.
