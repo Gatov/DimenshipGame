@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Launch;
 
@@ -58,6 +59,17 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// bot, and a refusal is the kernel's, worded by the kernel (the spec's anti-goal): a composer that
 /// re-derived the launch's checks would one day disagree with them, and the screen would then hide a
 /// launch the kernel takes or offer one it refuses.
+/// </para>
+/// <para>
+/// A site the story still holds back (step C) is shown and refused, never hidden: <see cref="KindLock"/>
+/// and <see cref="SiteLock"/> say why, and <see cref="ChooseKind"/> and <see cref="ChooseSite"/> will not
+/// take it. Locked or not is <see cref="StoryLock.ClosedBy"/> over the latest snapshot's
+/// <see cref="WorldSnapshot.StoryLocks"/> and <see cref="WorldSnapshot.StoryFlags"/>, the very test the
+/// kernel's launch makes, so the screen cannot offer a site the kernel refuses as closed. Before the
+/// first <see cref="Refresh"/> there is no snapshot and nothing reads as locked; the opening kind and
+/// site are then the first in declaration order, and the first refresh that finds the chosen one
+/// locked moves to the first open kind and its first open site. Flags are only ever added, so a
+/// later refresh can open a site and never close one.
 /// </para>
 /// <para>
 /// Each bay keeps two kinds of empty apart (ruling P10, per bay). A bay the player emptied with
@@ -149,12 +161,15 @@ public sealed class LaunchComposer
     /// <summary>"LAUNCH · PAD 1": the pad by its place among the pads, as its Missions feed names it.</summary>
     public string Title { get; }
 
-    /// <summary>The mission kinds some site in the catalog has, in enum order. None is locked yet.</summary>
+    /// <summary>
+    /// The mission kinds some site in the catalog has, in enum order, a locked one included: the
+    /// screen draws it with its <see cref="KindLock"/> rather than leaving a gap the player cannot read.
+    /// </summary>
     public IReadOnlyList<MissionKind> Kinds { get; }
 
     public MissionKind Kind { get; private set; }
 
-    /// <summary>The chosen kind's sites, in catalog order.</summary>
+    /// <summary>The chosen kind's sites, in catalog order, a locked one included (<see cref="SiteLock"/>).</summary>
     public IReadOnlyList<StratumDefinition> Sites => _catalog.Strata.Where(s => s.Kind == Kind).ToList();
 
     public StratumDefinition Site { get; private set; }
@@ -251,23 +266,62 @@ public sealed class LaunchComposer
     /// <summary>"NOT FOR MINING": a hangar row's note for a bot the chosen site does not take.</summary>
     public static string NotFor(MissionKind kind) => $"NOT FOR {kind.ToString().ToUpperInvariant()}";
 
-    public void ChooseKind(MissionKind kind)
+    /// <summary>
+    /// Why <paramref name="kind"/> cannot be chosen, or null while some site of it is open: the
+    /// <see cref="LawyerRequest.Reason"/> of the flag its first site, in catalog order, waits for.
+    /// </summary>
+    public string? KindLock(MissionKind kind)
+    {
+        var sites = SitesOf(kind).ToList();
+        return sites.Count == 0 || sites.Any(s => ClosedBy(s) is null)
+            ? null
+            : LawyerRequest.Reason(ClosedBy(sites[0])!);
+    }
+
+    /// <summary>Why <paramref name="site"/> cannot be chosen, or null while it is open (or unknown).</summary>
+    public string? SiteLock(StratumId site) =>
+        _catalog.Strata.FirstOrDefault(s => s.Id == site) is { } stratum && ClosedBy(stratum) is { } flag
+            ? LawyerRequest.Reason(flag)
+            : null;
+
+    /// <summary>
+    /// Chooses <paramref name="kind"/> and its first open site. A kind the story still holds back is
+    /// refused: false, and nothing changes. A kind with no site at all is a caller's error and throws.
+    /// </summary>
+    public bool ChooseKind(MissionKind kind)
     {
         if (!Kinds.Contains(kind))
         {
             throw new ArgumentException($"No site of kind {kind} to choose.", nameof(kind));
         }
 
+        if (KindLock(kind) is not null)
+        {
+            return false;
+        }
+
         Kind = kind;
-        Site = Sites[0];
+        Site = FirstOpenSite(kind);
         Reselect();
+        return true;
     }
 
-    public void ChooseSite(StratumId site)
+    /// <summary>
+    /// Chooses <paramref name="site"/> among the chosen kind's. A site the story still holds back is
+    /// refused: false, and nothing changes. A site not of the chosen kind is a caller's error and throws.
+    /// </summary>
+    public bool ChooseSite(StratumId site)
     {
-        Site = Sites.FirstOrDefault(s => s.Id == site)
-               ?? throw new ArgumentException($"{site} is not a {Kind} site.", nameof(site));
+        var chosen = Sites.FirstOrDefault(s => s.Id == site)
+                     ?? throw new ArgumentException($"{site} is not a {Kind} site.", nameof(site));
+        if (ClosedBy(chosen) is not null)
+        {
+            return false;
+        }
+
+        Site = chosen;
         Reselect();
+        return true;
     }
 
     /// <summary>
@@ -310,7 +364,23 @@ public sealed class LaunchComposer
     public void Refresh(WorldSnapshot snapshot)
     {
         _snapshot = snapshot;
-        Settle();
+        if (ClosedBy(Site) is null)
+        {
+            Settle();
+            return;
+        }
+
+        // The choice made before this snapshot (the opening one, or one taken before the first
+        // refresh) turns out to be held back by the story: move to the first open kind and site.
+        // With nothing open anywhere the choice stays, and the kernel's refusal says why.
+        var open = Kinds.FirstOrDefault(k => KindLock(k) is null, Kind);
+        if (KindLock(open) is null)
+        {
+            Kind = open;
+            Site = FirstOpenSite(open);
+        }
+
+        Reselect();
     }
 
     private void Settle()
@@ -374,6 +444,19 @@ public sealed class LaunchComposer
             Settle();
         }
     }
+
+    private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind);
+
+    /// <summary>The first site of <paramref name="kind"/> the story does not hold back, else its first.</summary>
+    private StratumDefinition FirstOpenSite(MissionKind kind) =>
+        SitesOf(kind).FirstOrDefault(s => ClosedBy(s) is null) ?? SitesOf(kind).First();
+
+    /// <summary>
+    /// The flag <paramref name="site"/> waits for, or null when it is open: <see cref="StoryLock.ClosedBy"/>
+    /// over the latest snapshot, the kernel's own launch test, and null before the first refresh.
+    /// </summary>
+    private string? ClosedBy(StratumDefinition site) =>
+        _snapshot is null ? null : StoryLock.ClosedBy(site, _snapshot.StoryLocks, _snapshot.StoryFlags);
 
     /// <summary>The bot the chosen site takes, or null when it takes none.</summary>
     private ItemId? SiteBot =>

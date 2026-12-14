@@ -479,4 +479,80 @@ public class LaunchComposerTests
         Assert.That(LaunchComposer.NotFor(MissionKind.Mining), Is.EqualTo("NOT FOR MINING"));
         Assert.That(LaunchComposer.NotFor(MissionKind.Investigation), Is.EqualTo("NOT FOR INVESTIGATION"));
     }
+
+    /// <summary>A built pad with an extraction bot in the hangar, on a new game of the Introduction.</summary>
+    private static Vessel IntroductionVessel()
+    {
+        var vessel = new Vessel("introduction");
+        vessel.Commission(DockA);
+        vessel.PutInHangar(ExtractionBot);
+        vessel.Engine.Advance(1);
+        return vessel;
+    }
+
+    [Test]
+    public void InTheIntroduction_InvestigationIsLocked_WithTheLawyersReason_AndCannotBeChosen()
+    {
+        var vessel = IntroductionVessel();
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null, "nothing is locked before the first refresh");
+
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Kinds, Is.EqualTo(new[] { MissionKind.Mining, MissionKind.Investigation }), "a locked kind is still shown");
+        Assert.That(composer.KindLock(MissionKind.Mining), Is.Null);
+        Assert.That(composer.KindLock(MissionKind.Investigation), Is.EqualTo("Opens when the lawyer asks for evidence."));
+        Assert.That(composer.SiteLock(Rift), Is.Null);
+        Assert.That(composer.SiteLock(Archive), Is.EqualTo("Opens when the lawyer asks for evidence."));
+
+        Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.False);
+        Assert.That(composer.Kind, Is.EqualTo(MissionKind.Mining));
+        Assert.That(composer.Site.Id, Is.EqualTo(Rift));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 1)));
+    }
+
+    [Test]
+    public void InTheIntroduction_AChoiceMadeBeforeTheFirstRefresh_MovesToTheFirstOpenKind_OnceItReadsLocked()
+    {
+        var vessel = IntroductionVessel();
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True, "nothing is locked before the first refresh");
+
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Kind, Is.EqualTo(MissionKind.Mining));
+        Assert.That(composer.Site.Id, Is.EqualTo(Rift));
+        Assert.That(composer.Bays[0].Bot, Is.EqualTo(ExtractionBot), "the bays are filled for the site it moved to");
+    }
+
+    [Test]
+    public void InTheIntroduction_AfterTheFlag_ANewComposerOpensInvestigation()
+    {
+        var vessel = IntroductionVessel();
+        var result = vessel.Engine.Execute(new RecordStoryFlag("lawyer_request"));
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null);
+        Assert.That(composer.SiteLock(Archive), Is.Null);
+        Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True);
+        Assert.That(composer.Site.Id, Is.EqualTo(Archive));
+        Assert.That(composer.ChooseSite(Archive), Is.True);
+    }
+
+    [Test]
+    public void InFreePlay_NothingIsLocked()
+    {
+        var vessel = VesselWith(ExtractionBot);
+        var composer = Composer(DockA);
+
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Kinds.Select(composer.KindLock), Is.All.Null);
+        Assert.That(Vessel.Catalog.Strata.Select(s => composer.SiteLock(s.Id)), Is.All.Null);
+        Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True);
+        Assert.That(composer.Site.Id, Is.EqualTo(Archive));
+    }
 }

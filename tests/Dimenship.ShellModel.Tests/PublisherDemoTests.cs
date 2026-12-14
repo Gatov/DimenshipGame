@@ -34,6 +34,30 @@ public class PublisherDemoTests
         Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 0, 1, 1, 3, 0, 2, 0 }));
     }
 
+    /// <summary>
+    /// The lawyer's plate is now built from the campaign's copy (<c>StoryPlates.Lawyer</c>), and the
+    /// demo must not notice: the same sentence, the same drawing, no kicker, title or objective, so the
+    /// checkpoints and a rehearsal see the beat they saw before the copy moved.
+    /// </summary>
+    [Test]
+    public void TheLawyersPlate_IsUnchanged_ByComingFromTheSharedCopy()
+    {
+        var lawyer = PublisherDemo.Beats.Single(b => b.Id == "lawyer");
+
+        Assert.That(lawyer.Kind, Is.EqualTo(BeatKind.Plate));
+        Assert.That(lawyer.Kicker, Is.Empty);
+        Assert.That(lawyer.Title, Is.Empty);
+        Assert.That(lawyer.Body, Is.EqualTo(new[]
+        {
+            "A message, stretched thin across the strata, from Mara Quell, my lawyer: \u201cThey close the case at dawn, home time. Bring me something real.\u201d",
+        }));
+        Assert.That(lawyer.Objectives, Is.Empty);
+        Assert.That(lawyer.Hint, Is.Null);
+        Assert.That(lawyer.Art, Is.EqualTo(new[] { "demo/lawyer.svg" }));
+        Assert.That(lawyer.Next, Is.Null);
+        Assert.That(lawyer.OpensProgram, Is.Null);
+    }
+
     [Test]
     public void TheBeatsThatChangedForThePrograms_SayWhatTheSpecSays()
     {

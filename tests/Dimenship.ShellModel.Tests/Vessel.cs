@@ -17,12 +17,16 @@ internal sealed class Vessel
     private static readonly ContentLoadResult Content =
         new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content"))).Load();
 
-    public Vessel()
+    /// <summary>
+    /// A new game of <paramref name="scenario"/>: the free-play vessel unless a test names another,
+    /// such as the Introduction, which flies the same vessel with the story's locks on.
+    /// </summary>
+    public Vessel(string scenario = "default_vessel")
     {
         var catalog = Content.Catalog ?? throw new InvalidOperationException(string.Join("\n", Content.Errors));
-        var scenario = Content.Scenarios.Single(s => s.Id == "default_vessel");
-        Engine = SimulationEngine.NewGame(catalog, scenario);
-        Model = Composer(catalog, scenario);
+        var opening = Content.Scenarios.Single(s => s.Id == scenario);
+        Engine = SimulationEngine.NewGame(catalog, opening);
+        Model = Composer(catalog, opening);
     }
 
     public SimulationEngine Engine { get; }
@@ -32,6 +36,9 @@ internal sealed class Vessel
 
     /// <summary>The shipped vessel's scenario, for the unload's route and the pad's slot.</summary>
     public static Scenario Scenario => Content.Scenarios.Single(s => s.Id == "default_vessel");
+
+    /// <summary>The Introduction: the shipped vessel with the story's locks on.</summary>
+    public static Scenario Introduction => Content.Scenarios.Single(s => s.Id == "introduction");
 
     public ComposerModel Model { get; }
 

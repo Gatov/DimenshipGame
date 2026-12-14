@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -21,7 +22,9 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// The intro, the lawyer's words and the evidence fragment are the story's, and
 /// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
-/// of one there, so the story cannot drift into code that nobody reads as a story.
+/// of one there, so the story cannot drift into code that nobody reads as a story. The lawyer's
+/// words are not copied here: the beat reads <see cref="StoryPlates.Lawyer"/>, the plate the
+/// Introduction plays when its first mining trip is home, so one sentence serves both.
 /// </para>
 /// <para>
 /// The path is a loop. <c>archive</c> sends the evidence bot out, <c>debrief</c> judges the trip by
@@ -77,10 +80,7 @@ public static class PublisherDemo
             "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
-        Plate("lawyer", new[]
-        {
-            "A message, stretched thin across the strata, from Mara Quell, my lawyer: \u201cThey close the case at dawn, home time. Bring me something real.\u201d",
-        }, "demo/lawyer.svg"),
+        Plate("lawyer", StoryPlates.Lawyer),
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
@@ -133,6 +133,14 @@ public static class PublisherDemo
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
         new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, art);
+
+    /// <summary>
+    /// A plate built from the story's shared copy (<see cref="StoryPlates"/>), which the campaign
+    /// shows too: its sentences, and the drawing each names by <see cref="StoryArt.PathOf"/>. The
+    /// plate's kicker and title are the campaign's glass's; a demo plate draws none, as before.
+    /// </summary>
+    private static Beat Plate(string id, ScenarioIntro plate) =>
+        Plate(id, plate.Body.Select(p => p.Text).ToArray(), plate.Body.Select(p => StoryArt.PathOf(p.Art!)).ToArray());
 
     private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint,
         string art, Func<DemoState, string?>? next = null) =>
