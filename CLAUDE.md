@@ -687,7 +687,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
-  `DemoOverlay.HoldsInput` before it releases the flag. The three story plates' sentences (intro,
+  `DemoOverlay.HoldsInput` before it releases the flag. As it starts holding, the overlay calls
+  `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
+  F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
+  every close passes them. The three story plates' sentences (intro,
   lawyer, evidence) are the story's, from `docs/Story v0.1.md`; the
   directives, hints, trace lines and outcome headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through

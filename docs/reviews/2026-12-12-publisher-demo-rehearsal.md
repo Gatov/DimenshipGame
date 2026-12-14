@@ -269,6 +269,17 @@ briefing reveals differ, by a tenth at most (briefings 3 and 6 took 0.8 s). The 
 same known errors and no `rehearsal:` line, so every control the autopilot pressed was on screen
 and reachable at the smaller size.
 
+### Through the launch holoscreen (step A), 2026-12-14
+
+Every launch now goes through the launch holoscreen, which the autopilot opens from the pad's LAUNCH
+and confirms with CONFIRM LAUNCH. Step A's own runs rehearsed CLEAN in 4:30 at 1920x1080 and at
+1280x720. Its final fix wave touched the demo (a briefing now closes an open holoscreen, and
+Robotics' ASSEMBLE reads HANGAR FULL from the draft), so it was rehearsed again, live from the
+project: CLEAN in 4:31 at 1920x1080 and 4:30 at 1280x720, with no finding and no `rehearsal:`
+line. Against the 4:28 above, the archive stretch runs 2:34 where it ran 2:32, most likely because
+its two launches now each wait for the screen to rise before their presses, and Program it ran 0:07 once at
+1080p against 0:06. Every briefing reveal is as above, within a tenth.
+
 ## Open for the owner
 
 - **A plan finishing during a demo trip still pauses the clock under the animation.** The pause on
