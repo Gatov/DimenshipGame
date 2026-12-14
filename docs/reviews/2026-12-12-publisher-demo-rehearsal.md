@@ -313,6 +313,15 @@ The spec expected the run near 7 minutes; it is 5:22 because the wait is shorter
 and the autopilot reads at the Calm pace. Every briefing reveal is as above. It was not rehearsed at
 1280x720 this time.
 
+The branch's final review then found that the reply's lag had been tuned on the playthrough, which
+presses ASSEMBLE on the tick the lead goes in, while the autopilot first reads the wait's briefing
+with the clock running at x5: in the run above Mara answered a few seconds before the crew was home,
+the wrong way round, though nothing stalled because her plate rises over the trip. The lag went from
+390 to 440 ticks (`PublisherDemo.PresenterTicks`, 50, for the read and the four presses). The third
+run (`build/rehearsal/night3`) is CLEAN in 5:22, the same table but for the last two rows: While
+Mara checks 0:45 (0:26 waiting) and Mara's reply 0:05 (0:00), because her plate now rises after the
+crew has landed and been unloaded.
+
 ## Open for the owner
 
 - **A plan finishing during a demo trip still pauses the clock under the animation.** The pause on
