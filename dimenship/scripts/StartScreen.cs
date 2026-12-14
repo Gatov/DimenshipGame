@@ -57,6 +57,14 @@ public partial class StartScreen : Control
     /// </summary>
     private const string PresenterArgument = "--presenter";
 
+    /// <summary>
+    /// The notice at the foot of the start screen. Whoever sees the game sees this screen first, and
+    /// should not take the nebula, the line art, the music or a voice for finished work: most of them
+    /// are generated stand-ins, and the game itself is a proof of concept.
+    /// </summary>
+    public const string PrototypeNotice =
+        "PROTOTYPE \u00b7 A proof of concept: most of the art, music and voice are AI-generated placeholders.";
+
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().Contains(VerifyCheckpointsArgument))
@@ -87,6 +95,7 @@ public partial class StartScreen : Control
         MoveChild(backdrop, 0);
 
         BuildGlass();
+        AddChild(BuildNotice());
 
         _titleLabel.Text = GameInfo.Title.ToUpperInvariant();
         _versionLabel.Text = GameInfo.DisplayVersion;
@@ -217,6 +226,21 @@ public partial class StartScreen : Control
 
         _slab = new GlassSlab();
         AddChild(_slab);
+    }
+
+    /// <summary>
+    /// <see cref="PrototypeNotice"/>, centred along the foot of the sky. It stands outside the glass
+    /// and is not one of its rows, so it never rises or flickers: it is on screen, still, from the
+    /// first frame, and takes no clicks.
+    /// </summary>
+    private static Label BuildNotice()
+    {
+        var notice = ShellTheme.Text(PrototypeNotice, ShellTheme.Caption);
+        notice.HorizontalAlignment = HorizontalAlignment.Center;
+        notice.MouseFilter = MouseFilterEnum.Ignore;
+        notice.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.KeepHeight, ShellPalette.SpaceXl);
+        notice.GrowVertical = GrowDirection.Begin;
+        return notice;
     }
 
     /// <summary>

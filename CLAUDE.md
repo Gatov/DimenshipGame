@@ -810,7 +810,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   still frame), and the Backdrop setting off swaps the nebula for the flat floor. The menu takes the
   shell's theme and stands on `ProjectorGlass`, its commands `ShellTheme.ApplyProjected` in
   capitals, and rises as a briefing does (`GlassPace.First` once per process, `Later` after, whole
-  under reduce motion); a press while it rises finishes it and is consumed.
+  under reduce motion); a press while it rises finishes it and is consumed. Along the foot of the sky, outside
+  the glass and still from the first frame, `StartScreen.PrototypeNotice` says the game is a proof of
+  concept whose art, music and voice are mostly AI-generated placeholders.
 - **The start screen's Campaign entry is the only way the director runs** (publisher demo spec D5
   and D10; `docs/superpowers/specs/2026-12-14-start-screen-design.md`). The publisher demo *is* the
   story's first campaign: what a player gets from Campaign is what the publisher sees, and the code
