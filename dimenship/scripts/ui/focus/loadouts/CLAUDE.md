@@ -1,0 +1,39 @@
+# Loadouts — a concept mock
+
+Loaded when working under `dimenship/scripts/ui/focus/loadouts/`.
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+- `LoadoutsFocus` and everything under `scripts/ui/focus/loadouts/` is the second labelled
+  **concept mock**, on the same terms: it composes loadout templates, nothing persists, and no
+  robot, socket storage or refit task exists anywhere in the kernel. Nothing builds a template
+  except for two presets, which are **recipe-bound** (Extraction Bot on the Hauler frame, Evidence
+  Bot on the Surveyor). The Hauler is a space hull, the **Funnel**: a pressure body with an aft ion
+  engine and two outrigger pods, and forward the Electrostatic Collector's cone with the Mining
+  Laser Mk1 on its axis. The Extraction Bot fits both (the laser has the old mining head's stats
+  and cost; the collector draws 120 for its field), at +170 and COMPLETE. In both, `LoadoutDraft.Recipe` names the schematic that makes the bot, they
+  are locked against every edit, and their cost is the recipe's inputs rather than a roll-up of
+  frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
+  command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) place the
+  recipe's `OrderGoal` (`RecipeOrder`) through `ShellActions.Execute`, a planner order and never a
+  task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
+  robot created. While the order's draft carries `DraftIssueKind.HangarFull` the button reads
+  HANGAR FULL and is disabled rather than arming, read off the draft (`ShellContext.ComposeDraft`)
+  and never re-derived in the view. QUEUE BUILD is hidden for them because ASSEMBLE is the control
+  that orders. Every other template is still
+  only composed. Its live reading is the build cost, which compares against
+  `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. Its vocabulary is fixed and deliberate — **loadout
+  template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
+  shipped bulk commodity; *fitting* is the word `2026-08-21-bot-composition-design.md` settled, and
+  the mock's earlier placeholder *part* is gone. It is presented as a **glass console**
+  (`docs/superpowers/specs/2026-09-14-glass-console-loadout-editor-design.md`): `LoadoutStage` draws
+  the frame's line art from `assets/loadouts/frames/`, rasterised at runtime and tinted and glowed
+  by `projection.gdshader` from `ShellPalette.Projection`, with one `FittingBox` per socket joined to
+  its connector by a leader line and a `FittingPicker` beside the selected box. A preview rolls up a
+  **copy** of the template, never the template, so it cannot reach the undo stack. Box placement
+  lives in a JSON sidecar beside each frame SVG, read by `Dimenship.Shell`'s `FrameArtSerializer`;
+  box positions are authored and **never moved automatically** — `StageGeometry.Problems` reports a
+  collision instead — and a bad sidecar falls back for the whole frame to a plain column that names
+  the problem. Frame SVGs import as Keep File because the stage reads their source; fitting images
+  are found by convention at `assets/loadouts/fittings/{id}.svg`. There is no drag and drop. See
+  both specs, including their *Not built* lists, before building anything on it.

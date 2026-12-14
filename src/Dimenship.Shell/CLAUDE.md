@@ -1,0 +1,60 @@
+# Dimenship.Shell — engine-free shell types
+
+Loaded when working in `src/Dimenship.Shell/` (and, by import, `tests/Dimenship.Shell.Tests/`).
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+`PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
+`GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
+and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the feed's
+camera frames no taller than, and the `rocks` the stage draws as actors), `StageGeometry`, `BayLayout` and
+`ShellMath` (a meter's share of its track, worked out once). The Rift's animation
+(`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`) adds `MissionGlyphs` (each
+glyph's square: craft and its drive 128, the miner 24, a walker 64, and the craft's six emitter
+centres), `RockSpin` (a rock's slow turn, 30 to 90 s a lap, a hash of its index over frame time) and
+`RockPieces` (a worked rock's halves parting across the cut and its shards flying into the miner's
+mouth). Pure logic that the Godot
+layer renders, so it can be tested without booting an engine. It does not reference
+`Dimenship.Core`. `BayLayout.Place` is the rule that stands a craft's bays on the launch holoscreen
+(launch holoscreen spec Decision 6, Ruling TB5-1): bays 1 and 2 keep the boxes the craft's sidecar authors,
+to port and above and below the hull; bays 3 and 4 stand in a second column **starboard** of them, one
+box and a gap over, at their heights, so they sit above and below the hull clear of the route that leaves
+the starboard cradle at mid-height, each joined to the sidecar's anchor for that bay; past four every bay
+is a slot in a strip under the craft with no box and no leader. The plan's first reading, a column
+further to port, was rejected because a leader from it ran through bay 1's or bay 2's box. **Nothing is
+moved**: a collision is a `StageGeometry.Problems` entry, as a loadout frame's is, and a bay the sidecar
+gives no anchor is `StageProblemKind.NoAnchor` (appended) naming it rather than a box with a leader to
+nowhere. It is in drawing units and holds no float, so the second column stands exactly a box and a gap
+from the first at any scale, and a craft with more bays needs a sidecar edit and no new screen. The
+shipped craft has two bays, so nothing yet draws the second column. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
+of the game's hand-written line-art SVGs into polylines in document order and, like
+`SceneArtSerializer`, **collects every problem as a warning and answers a drawing only when there
+are none**: an element or attribute outside the traceable subset is refused by name, never skipped
+in silence, because a shape dropped quietly traces a picture the artist did not draw (the subset is
+under the DEMO bullet below). `StrokeTrace.At` answers how much of a drawing is drawn at a permille
+of its total length, and where the laser's head is: one constant speed through the strokes in
+document order, so a long outline takes longer than a short one, never equal time per stroke, which
+wipes a drawing on rather than tracing it. `GlassMotion` answers, for a pace (`GlassPace.First`,
+`GlassPace.Later`) and elapsed time, which stage a briefing is in (rise, trace,
+flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
+`FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
+them, each tracing a drawing and flickering its sentence. `GlassPlateMotion` composes the two for
+the campaign intro, a plate on rising glass: the rise and its flicker with no art strip, then the
+plate. All of them are functions of elapsed time,
+so finishing a reveal at once is passing a large one, and a pause or a skipped frame cannot leave
+it in a state the numbers do not describe; the paces live beside their tests so that tuning on
+the meeting laptop is a one-line edit. The fifth is `SvgSource.IsWellFormed`, and it carries a rule
+that fails by crashing the process: **Godot 4.7.1's `Image.LoadSvgFromString` crashes the whole
+process on malformed XML (an unterminated comment, a truncated file) instead of returning an
+error, so nothing calls `LoadSvgFromString` except `SvgRaster.Rasterise`**, which asks
+`SvgSource.IsWellFormed` first and caches a refusal as a failed rasterise. The drawing's own
+fallback then runs and the build does not go down; a second call site would be one more way to
+lose the meeting to a hand-broken file. It is deliberately not `SvgStrokes`' question: a drawing
+outside the traceable subset is well-formed and still shows. **The elapsed time the reveal rules are
+handed is a sum of `FrameClock.StepMs`, a frame's delta in whole milliseconds capped at 100, and the
+overlay's reveal, `MissionScene`'s scene trace and `LaserArt`'s crossfade all use it and nothing
+else; `Time.GetTicksMsec` appears nowhere in `scripts/ui`.** They once kept three clocks, one
+capped, one not and one reading the wall, so a hitch could spend the uncapped trace unseen, and a
+`--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
+fade finish in a frame or two of the video because the wall had moved on while the frames had not.
+A recording therefore draws what a live run draws.

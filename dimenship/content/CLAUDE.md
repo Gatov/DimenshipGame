@@ -1,0 +1,96 @@
+# Content pipeline
+
+Loaded when editing the JSON content under `dimenship/content/`. The loader itself is `src/Dimenship.Core/Content/`.
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+- Content is JSON under `dimenship/content/` (inside the Godot project, because `res://` is that
+  directory and content outside it is content the export never sees).
+- `manifest.json` lists every catalog file and every scenario. **A catalog file listed must exist**,
+  and the required set is fixed in `JsonContentSource` rather than inferred from the manifest.
+  Scenarios are listed in the order the start screen offers them, after *Campaign*: today
+  `default_vessel` (labelled *Free play*). `campaign` is listed too but is the scenario the Campaign
+  door starts under the director, never a button of its own (`ShellContent.CampaignId`). Scenario ids are
+  unique across files, because a save names its scenario by id.
+- **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
+  drift. Beside it only `id`, `label`, `notes`, `intro` and `storyLocks` are allowed, one level only. The
+  linker resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
+  `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
+  campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a
+  path (`StoryArt.PathOf`). **No shipped scenario has an intro today**: the Introduction, which was
+  `basedOn: default_vessel` plus the story's four intro sentences and `storyLocks: true`, was removed
+  because Campaign's first plate tells the same opening
+  (`docs/superpowers/specs/2026-12-14-start-screen-design.md`, Decision 1). `campaign` is
+  `basedOn: default_vessel` plus `storyLocks: true` and nothing else. The loader keeps `intro`, tested
+  over in-memory trees, for a guided scenario a later design may want; a shipped intro would be a
+  second copy of the story's opening to hold to `PublisherDemo`'s by a test.
+- **The story lock** (launch holoscreen spec, step C). A site's optional `unlock` names a story flag, and
+  a scenario's optional `storyLocks: true` makes the sites hold to them; it is a bool and not a number,
+  and is allowed beside `basedOn`. **Only Campaign has locks** (the `campaign` scenario), so Free play
+  opens every site and behaves as it did before them (its saves carry the two fields, `storyLocks` and
+  `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata a day behind waits for
+  `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer plate records it as it is
+  acknowledged** (`Beat.RecordsFlag`, asked through `Beat.FlagToRecord` by the overlay, through the
+  `DemoPorts.RecordStoryFlag` port, and by `DemoPlaythrough` alike), so Investigation is dashed on the
+  holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
+  recorded on `campaign`, and from `05-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
+  `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
+  content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
+- The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
+  unknown enum name) then **link** (resolve every id, check every invariant).
+- **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
+  see eleven messages, not eleven runs. The engine constructor still throws, because a constructor
+  is meeting a programmer.
+- A content load failure in the game is **fatal and says so** (`ShellContent`), never limped along.
+- `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
+  Rift (mining) and the Native Strata a day behind (`native_day_behind`, investigation: a stratum where
+  home's night of the murder is still to come). A site may carry an optional `unlock`, a
+  flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
+  `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
+  **exactly one of** `workTicks` (a timed site, the day behind) and `sortie` (`{ load, ticks }`, a
+  mining site, the Rift); `requires` may be an empty array but never omitted. A sortie site has
+  exactly one yield and at most `SiteWork.MaxSorties` (8) sorties. A `mission_dock` archetype
+  requires a positive `craftHold` (the most its craft brings back) and no other archetype may carry
+  one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
+  many bays its craft has, each holding one bot, so the most one trip from it may carry), refused
+  elsewhere, and **every site requires a positive `botLimit`**, the most bots the site takes. Both are
+  required and never defaulted, so a site cannot quietly take a crew no one chose; the shipped dock
+  authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata a day behind `botLimit: 1`. A
+  launch's count is `1..min(botLimit, craftBays)`, and exactly 1 at a site that requires no bot. Nothing
+  else about them is stored: the crew is read off a mission's manifest.
+- **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
+  ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
+  default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
+  one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
+  mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
+  `items.json` requires `bot` on every item beside `workpiece`, and a bot is none of the other tiers.
+  A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
+  multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
+  and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
+  capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
+- `catalog/programs.json` is required to be **empty** until the program language exists. Do not
+  invent a schema for it.
+- Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
+- The test project copies the shipped tree beside the test binary, so the fidelity test reads the
+  same files the game will. Every other loader test builds its tree in memory.
+
+## Content gotchas
+
+- A route's `lengthTicks` lives on the **scenario route**, not on the transport archetype: it is
+  physical distance, and the four hold-star legs share two archetypes without sharing a distance.
+  The shipped vessel's lengths were the Manhattan distance in grid cells between the two cards a
+  route joins on the six-row layout, and **the four-row layout kept every length**: the schematic is
+  a diagram, not a map to scale, and re-deriving the lengths would have moved the economy, the demo's
+  checkpoints and every replay hash for a change of drawing. It is optional and defaults to `1`;
+  below `1` is rejected.
+- Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
+  C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
+  from.
+- **A demo trip is timed for ×5, and the two sites are authored to it** (Plan 5). A trip is
+  `LaunchPreparationTicks + 2 × transitTicks + workTicks` (`TripClock.TripLength`): 210 ticks to
+  the Shallow Rift and 250 to the day behind, 42 s and 50 s at `MissionPace.DemoSpeed`.
+  `EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds every site to 35 to
+  55 s, so a retune of `strata.json` or of the speed changes both, and the checkpoints are then
+  re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.
+  A timeline is laid out in permille of the work span, never in seconds, so a retune stretches the
+  animation with the trip and the craft still lands as it ends.
