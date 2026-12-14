@@ -98,8 +98,8 @@ choices only set state; the view follows each with `Refresh(snapshot, freshCompo
 says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
 lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
 plan CANCEL. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
-demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so the Introduction
-and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
+demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
+campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
 then Finished), and `PublisherDemo.Beats` is the demo's eleven beats. `DemoState` is the snapshot
 plus what only the shell knows: the `MissionProgram` as the Programs view has it, whether that view
@@ -356,18 +356,20 @@ site can forget the archetype fallback.
   directory and content outside it is content the export never sees).
 - `manifest.json` lists every catalog file and every scenario. **A catalog file listed must exist**,
   and the required set is fixed in `JsonContentSource` rather than inferred from the manifest.
-  Scenarios are listed in the order the start screen offers them: `introduction`, then
-  `default_vessel` (labelled *Free play*). Scenario ids are unique across files, because a save
-  names its scenario by id.
+  Scenarios are listed in the order the start screen offers them, after *Campaign*, which is the
+  director and not a scenario: today only `default_vessel` (labelled *Free play*). Scenario ids are
+  unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
   drift. Beside it only `id`, `label`, `notes` and `intro` are allowed, one level only. The linker
-  resolves it into an ordinary `Scenario`, so nothing downstream knows. The Introduction is
-  `basedOn: default_vessel` plus an `intro`: optional, plain, length-checked text the kernel never
-  reads, carried for the shell's campaign intro. Each paragraph is `{ text, art? }`, at most
-  four; `art` names a drawing, never a path (`StoryArt.PathOf`). The Introduction's four are the
-  story's intro, word for word and drawing for drawing with the demo's intro plate, and
-  `IntroductionStoryTests` fails until both copies agree, so a change to the story's opening
-  starts in `docs/Story v0.1.md` and is copied into both.
+  resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
+  `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
+  campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a
+  path (`StoryArt.PathOf`). **No shipped scenario uses either today**: the Introduction, which was
+  `basedOn: default_vessel` plus the story's four intro sentences, was removed because Campaign's
+  first plate tells the same opening (`docs/superpowers/specs/2026-12-14-start-screen-design.md`,
+  Decision 1). The loader keeps both fields, tested over in-memory trees, for a guided scenario a
+  later design may want; a shipped intro would be a second copy of the story's opening to hold to
+  `PublisherDemo`'s by a test.
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
@@ -606,12 +608,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   both specs, including their *Not built* lists, before building anything on it.
 - **A new game of a scenario with an `intro` opens it as a story plate on rising glass**
   (`CampaignIntro`, `docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md`,
-  whose Part 1 projection panel this replaced and was never built). The start screen offers one
-  button per scenario (Introduction, Free play), then Demo, Settings and Quit, and records the
+  whose Part 1 projection panel this replaced and was never built). No shipped scenario has one
+  since the Introduction was removed, so it shows only for content that adds one. The start screen
+  offers Campaign, then one button per scenario (Free play), then Settings and Quit, and records the
   press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts from
   `ShellContent.NewGame(ShellLaunch.Scenario)`, and `ShellLaunch.TakeIntro()` answers true once
-  per new game, so nothing records that the intro was seen. Demo records the default vessel, which
-  has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
+  per new game, so nothing records that the intro was seen. Campaign records the default vessel,
+  which has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
   scrim with its frost, a `GlassSlab`, `ProjectorGlass` under an empty `Projector` box, and a `PlateFrame` timed by
   `GlassPlateMotion`, with `GlassPace.First` on a new game and `Later` from the Vessel menu's
   *Introduction* (present only while the running scenario has one). It pauses the vessel and
@@ -619,14 +622,22 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   menu's close keeps the keys suspended while the intro or a demo panel holds them. A press while
   it reveals finishes it, BEGIN or Esc closes it once whole, and its drawings are fitted to the
   centre view so the sentences still fit at 1280x720.
-- **The DEMO entry is the only way the director runs** (publisher demo spec D5 and D10). The start
-  screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile`
-  frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads
-  and clears it, so a spent request can never make a later NEW CAMPAIGN play the beats over a
-  player's own vessel. **A demo shell neither reads nor saves `user://layout.json`**, as a rehearsal
-  does not: it opens on `ShellRoot`'s Defaults (the base graph, which the first hint names), because
-  a demo that read the file opened on whatever view the laptop last showed, and one that saved it
-  would change the layout a later campaign opens with. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
+- **The start screen's Campaign entry is the only way the director runs** (publisher demo spec D5
+  and D10; `docs/superpowers/specs/2026-12-14-start-screen-design.md`). The publisher demo *is* the
+  story's first campaign: what a player gets from Campaign is what the publisher sees, and the code
+  keeps the demo's names (`DemoSession`, `DemoOverlay`, `PublisherDemo`) rather than churn them.
+  Campaign is first on the start screen and takes focus. It calls `DemoSession.Request()`, a static
+  flag because `ChangeSceneToFile` frees the start screen before the shell exists, and `ShellRoot`
+  calls `TakeRequest()`, which reads and clears it, so a spent request can never make a later Free
+  play run the beats over a player's own vessel. **What is the presenter's and not the story's
+  sits behind `DemoSession.Presenting`**, set for the life of the process by the `--presenter` user
+  switch, or by `--rehearse`, whose autopilot presses F8: the presenter kit (F5 to F8) exists only
+  then, and **a presenter's Campaign neither reads nor saves `user://layout.json`**, as a rehearsal
+  does not, and opens on `ShellRoot`'s Defaults. A player's Campaign reads and saves the player's
+  layout as Free play does, with its focus set to the base graph, which the first hint names, because
+  a Campaign that read the file alone opened on whatever view was last showing (a playtest found
+  Robotics). A player's Campaign cannot be saved and resumed mid-story yet: the director's memory is
+  not in `WorldState`, and only the checkpoints carry it. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
@@ -819,8 +830,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   has one, while one failing alone is left out of the stack. Briefings reuse drawings that
   already existed (`hauler_frame`, `surveyor_frame` and the two mission scenes) and no callouts
   were drawn; `ShellTheme.ArtPlaceholder` is gone.
-- **The presenter kit** (publisher demo spec D4 and D9, Plan 4) is four keys in a demo shell and
-  nothing outside one: **F5** resets the current beat, **F6** goes to the previous beat, **F7** to
+- **The presenter kit** (publisher demo spec D4 and D9, Plan 4) is four keys in a presenter's
+  Campaign (`--presenter` or `--rehearse`) and nothing outside one: **F5** resets the current beat, **F6** goes to the previous beat, **F7** to
   the next and **F8** fast-forwards. They are dispatched before `ShellActions.Suspended` is read,
   because a briefing is up exactly when the presenter needs them, and ignored while settings is
   open. F5 to F7 jump to a checkpoint (`{visit:00}-{beatId}.world.json` and `.demo.json` under
@@ -866,7 +877,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   The start screen's `RehearsalArguments.Parse` over the user args (after the bare `--`) calls
   `RehearsalSession.Begin`, a static flag never cleared, because it is the life of the process and a
   spent one would let the shell's second read find the presenter's own layout and save over it. An
-  `Autopilot` node on the tree's root then presses DEMO and plays beats 0 to 8 the way a presenter does,
+  `Autopilot` node on the tree's root then presses Campaign and plays beats 0 to 8 the way a presenter does,
   and without the switch no such node exists. **It never reads or writes `layout.json`**: `ShellRoot` uses
   its Defaults while `RehearsalSession.Active`, so a rehearsal on the meeting laptop moves nobody's
   panels and two reports of one build start from one layout. **All its time is frame time**, the sum of

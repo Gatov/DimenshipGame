@@ -14,7 +14,7 @@ public partial class StartScreen : Control
 
     private Label _titleLabel = null!;
     private Label _versionLabel = null!;
-    private Button? _firstScenario;
+    private Button _campaignButton = null!;
     private Button _settingsButton = null!;
     private Button _quitButton = null!;
     private SettingsOverlay? _settings;
@@ -28,6 +28,14 @@ public partial class StartScreen : Control
     /// with no output and no exit code.
     /// </summary>
     private const string VerifyCheckpointsArgument = "--verify-checkpoints";
+
+    /// <summary>
+    /// A user argument that starts the process as a presentation: a Campaign opened from this
+    /// screen then has the presenter's four keys and a layout of its own, which it neither reads nor
+    /// saves (<c>docs/superpowers/specs/2026-12-14-start-screen-design.md</c>, Decision 2). The
+    /// rehearsal switch implies it, because the autopilot plays as a presenter does, F8 included.
+    /// </summary>
+    private const string PresenterArgument = "--presenter";
 
     public override void _Ready()
     {
@@ -49,15 +57,16 @@ public partial class StartScreen : Control
         _titleLabel.Text = GameInfo.Title;
         _versionLabel.Text = GameInfo.DisplayVersion;
 
-        AddScenarioButtons();
+        // Campaign first and focused, so a new player pressing Enter lands in the story; the
+        // scenarios follow. Built here and not in the scene: it is the director's one door, and
+        // keeping it beside the code that reads it means the entry cannot be left in the scene with
+        // nothing behind it.
+        _campaignButton = LikeSettings("Campaign");
+        _campaignButton.Name = "CampaignButton";
+        InsertBeforeSettings(_campaignButton);
+        _campaignButton.Pressed += OnCampaignPressed;
 
-        // Built here and not in the scene: it is the demo's one door, and keeping it beside the
-        // code that reads it means the entry cannot be left in the scene with nothing behind it.
-        // It sits after the scenarios, so keyboard focus still starts on the Introduction.
-        var demoButton = LikeSettings("Demo");
-        demoButton.Name = "DemoButton";
-        InsertBeforeSettings(demoButton);
-        demoButton.Pressed += OnDemoPressed;
+        AddScenarioButtons();
 
         _settingsButton.Pressed += OnSettingsPressed;
         _quitButton.Pressed += OnQuitPressed;
@@ -65,13 +74,20 @@ public partial class StartScreen : Control
         // Platforms where the OS owns app lifetime have no business showing a Quit button.
         _quitButton.Visible = OS.GetName() is not ("Android" or "iOS" or "Web");
 
-        (_firstScenario ?? _settingsButton).GrabFocus();
+        _campaignButton.GrabFocus();
 
-        // Last, so the Demo button the autopilot presses exists. The autopilot is added to the root
+        var userArgs = OS.GetCmdlineUserArgs();
+        var rehearsal = RehearsalArguments.Parse(userArgs);
+        if (rehearsal is not null || userArgs.Contains(PresenterArgument))
+        {
+            DemoSession.BeginPresenting();
+        }
+
+        // Last, so the Campaign button the autopilot presses exists. The autopilot is added to the root
         // and not to this scene, because the scene change to the shell frees this screen and the
         // rehearsal has to outlive it; it is deferred because the root is still adding this scene's
         // children and refuses another. Without the switch nothing here runs.
-        if (RehearsalArguments.Parse(OS.GetCmdlineUserArgs()) is { } rehearsal)
+        if (rehearsal is not null)
         {
             RehearsalSession.Begin();
             GetTree().Root.CallDeferred(Node.MethodName.AddChild, new Autopilot(rehearsal));
@@ -96,11 +112,10 @@ public partial class StartScreen : Control
     }
 
     /// <summary>
-    /// One button per scenario, in manifest order, where Play was: the Introduction first, then
-    /// Free play (<c>2026-12-12-projection-panel-and-campaign-intro-design.md</c>, Decision 17).
-    /// The first takes focus, so a new player pressing Enter lands in the Introduction. A separate
-    /// scenario-selection screen was rejected: two entries do not need a screen, and a step between
-    /// the title and the game is one every player pays for.
+    /// One button per scenario, in manifest order, after Campaign: today only Free play
+    /// (<c>docs/superpowers/specs/2026-12-14-start-screen-design.md</c>, Decision 1). A separate
+    /// scenario-selection screen was rejected: so few entries do not need a screen, and a step
+    /// between the title and the game is one every player pays for.
     /// </summary>
     private void AddScenarioButtons()
     {
@@ -109,7 +124,6 @@ public partial class StartScreen : Control
             var button = LikeSettings(scenario.Label);
             button.Pressed += () => OnScenarioPressed(scenario);
             InsertBeforeSettings(button);
-            _firstScenario ??= button;
         }
     }
 
@@ -137,12 +151,12 @@ public partial class StartScreen : Control
     }
 
     /// <summary>
-    /// The shipped vessel, as Free play opens it. The only difference is the note the shell reads on
-    /// opening. It records the default vessel as the game to start, so a demo opened after an
-    /// Introduction, by way of the Vessel menu's return to this screen, runs on Free play's vessel
-    /// with no intro of its own over the demo's intro plate.
+    /// The story's guided start: the director's beats over the shipped vessel, as Free play opens
+    /// it. The only difference is the note the shell reads on opening. It records the default
+    /// vessel as the game to start, which has no intro of its own, so the scenario's campaign intro
+    /// never opens over the director's intro plate.
     /// </summary>
-    private void OnDemoPressed()
+    private void OnCampaignPressed()
     {
         ShellLaunch.NewGame(ShellContent.DefaultVessel);
         DemoSession.Request();
@@ -157,7 +171,7 @@ public partial class StartScreen : Control
             GD.PushError($"Failed to load {GameScenePath}: {error}");
 
             // A refused change leaves this screen up with a request nobody will read, and the next
-            // scenario press would take it and open a demo.
+            // scenario press would take it and open a Campaign.
             DemoSession.TakeRequest();
         }
     }
@@ -177,7 +191,7 @@ public partial class StartScreen : Control
         _settings.Closed += () =>
         {
             _settings = null;
-            // Focus returns to the button the player left, not to the first scenario: a menu that moves the
+            // Focus returns to the button the player left, not to Campaign: a menu that moves the
             // keyboard somewhere else on the way out loses whoever was navigating by keyboard.
             _settingsButton.GrabFocus();
         };

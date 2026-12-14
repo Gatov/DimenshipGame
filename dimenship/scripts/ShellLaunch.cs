@@ -9,8 +9,8 @@ namespace Dimenship;
 /// <para>
 /// The shell reads <see cref="Scenario"/> to start the game and takes <see cref="TakeIntro"/> once
 /// to decide whether to open the scenario's intro. Taking it is what makes the intro a thing a new
-/// game shows once: returning to the shell some other way never shows it again. The demo's door
-/// records a new game of the default vessel, which has no intro, so a demo never opens one over
+/// game shows once: returning to the shell some other way never shows it again. Campaign's door
+/// records a new game of the default vessel, which has no intro, so a Campaign never opens one over
 /// its own intro plate. The shell has no load of a save yet; when it does, a load is recorded here
 /// too, and never leaves an intro to take.
 /// </para>

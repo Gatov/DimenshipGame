@@ -147,17 +147,23 @@ public sealed partial class ShellRoot : Control
 
         RegisterPanels();
 
-        // The demo is its own entry (D10): TakeRequest is true only for a shell the start screen's
-        // DEMO opened, and it clears as it reads, so a campaign opened afterwards has no director.
+        // A Campaign is its own entry (D10): TakeRequest is true only for a shell the start screen's
+        // Campaign opened, and it clears as it reads, so a Free play opened afterwards has no director.
         var demo = DemoSession.TakeRequest();
 
-        // Neither a rehearsal nor the demo reads the player's layout, and neither saves one. Every
-        // rehearsal starts from the same layout, or two reports of one build would differ by
-        // whatever the last person left docked. The demo opens on the base graph its first hint
-        // points at: read from the file, it opened on whatever view the laptop last showed, which
-        // a playtest found to be Robotics, with the hint naming a view not on screen.
-        _layoutIsOwn = !RehearsalSession.Active && !demo;
+        // Neither a rehearsal nor a presentation reads the player's layout, and neither saves one.
+        // Every rehearsal starts from the same layout, or two reports of one build would differ by
+        // whatever the last person left docked, and a presenter's Campaign opens as it was rehearsed.
+        // A player's Campaign keeps the player's layout, as Free play does, but opens on the base
+        // graph its first hint points at: read from the file alone, it opened on whatever view was
+        // last showing, which a playtest found to be Robotics, with the hint naming a view not on
+        // screen.
+        _layoutIsOwn = !RehearsalSession.Active && !(demo && DemoSession.Presenting);
         _layout = _layoutIsOwn ? LayoutStore.Load(_registry.Descriptors, Defaults).State : Defaults;
+        if (demo)
+        {
+            _layout = _layout with { ActiveFocus = OverviewId };
+        }
 
         BuildTree();
         ApplyLayout();
@@ -167,12 +173,18 @@ public sealed partial class ShellRoot : Control
             var ports = BuildDemoPorts();
             _director = PublisherDemo.CreateDirector();
             AddDemoOverlay(_director, ports);
-            _presenter = new PresenterKit(
-                _driver,
-                () => _director,
-                ports,
-                () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
-                RestartDemo);
+
+            // The kit is a presenter's (start-screen spec, Decision 2): a player's Campaign has no
+            // F5 to F8, so the beats cannot be jumped and nothing is fast-forwarded past the story.
+            if (DemoSession.Presenting)
+            {
+                _presenter = new PresenterKit(
+                    _driver,
+                    () => _director,
+                    ports,
+                    () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
+                    RestartDemo);
+            }
         }
 
         _introPending = ShellLaunch.TakeIntro();
@@ -506,7 +518,7 @@ public sealed partial class ShellRoot : Control
         },
         PauseToggled = _driver.TogglePause,
 
-        // Nothing outside a demo shell has a kit, so the keys do nothing there. Nor while the
+        // Only a presenter's Campaign has a kit, so the keys do nothing anywhere else. Nor while the
         // settings menu is up: a restart frees the overlay, and the overlay's release of the key
         // lock would lift the menu's.
         PresenterRequested = command =>
@@ -886,8 +898,8 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// Saves the layout, except in a rehearsal or the demo: both run on the presenter's own machine,
-    /// and one that docked a panel there would change the layout a later campaign opens with.
+    /// Saves the layout, except in a rehearsal or a presenter's Campaign: both run on the presenter's
+    /// own machine, and one that docked a panel there would change the layout a later game opens with.
     /// </summary>
     private void Persist()
     {
