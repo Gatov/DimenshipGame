@@ -4,7 +4,8 @@ namespace Dimenship.Shell.Tests;
 
 /// <summary>
 /// Where a craft's bays stand on the launch holoscreen (launch holoscreen spec, Decision 6): the
-/// sidecar's two authored boxes, a second column to port for bays 3 and 4, and a strip of slots past
+/// sidecar's two authored boxes, a second column starboard of them for bays 3 and 4 (the 4-bay
+/// mockup, Ruling TB5-1), and a strip of slots past
 /// four. Over a sidecar shaped like the shipped one, with anchors for four bays.
 /// </summary>
 public class BayLayoutTests
@@ -39,18 +40,19 @@ public class BayLayoutTests
     }
 
     /// <summary>
-    /// The second column stands a box and a gap further to port at the first column's heights, and
-    /// takes each bay's own anchor; the box the sidecar authors for bays 3 and 4 is not read, because
-    /// the rule places them and two answers to where a box belongs would be one too many.
+    /// The second column stands a box and a gap starboard of the first, at its heights, above and
+    /// below the hull, and takes each bay's own anchor; the box the sidecar authors for bays 3 and 4
+    /// is not read, because the rule places them and two answers to where a box belongs would be one
+    /// too many.
     /// </summary>
     [Test]
-    public void ThreeAndFour_StandInASecondColumnToPort()
+    public void ThreeAndFour_StandInASecondColumnStarboardOfOneAndTwo()
     {
         var plan = BayLayout.Place(Craft, 4, BoxW, BoxH, Gap);
 
         Assert.That(plan.Bays.Select(b => b.Bay), Is.EqualTo(new[] { 1, 2, 3, 4 }));
-        Assert.That(plan.Bays[2], Is.EqualTo(new BayPlacement(3, (-86 - BoxW - Gap, -10), (40, 50), null)));
-        Assert.That(plan.Bays[3], Is.EqualTo(new BayPlacement(4, (-86 - BoxW - Gap, 138), (40, 78), null)));
+        Assert.That(plan.Bays[2], Is.EqualTo(new BayPlacement(3, (-86 + BoxW + Gap, -10), (40, 50), null)));
+        Assert.That(plan.Bays[3], Is.EqualTo(new BayPlacement(4, (-86 + BoxW + Gap, 138), (40, 78), null)));
         Assert.That(plan.Bays.Take(2).Select(b => b.Box), Is.EqualTo(new (int, int)?[] { (-86, -10), (-86, 138) }));
     }
 
@@ -60,7 +62,7 @@ public class BayLayoutTests
         var plan = BayLayout.Place(Craft, 3, BoxW, BoxH, Gap);
 
         Assert.That(plan.Bays.Select(b => b.Bay), Is.EqualTo(new[] { 1, 2, 3 }));
-        Assert.That(plan.Bays[2].Box, Is.EqualTo(((int, int)?)(-86 - BoxW - Gap, -10)));
+        Assert.That(plan.Bays[2].Box, Is.EqualTo(((int, int)?)(-86 + BoxW + Gap, -10)));
     }
 
     [Test]
@@ -84,21 +86,50 @@ public class BayLayoutTests
     }
 
     /// <summary>
-    /// The starboard side is the cradle, and the route to the site leaves from it: every box, the
-    /// second column's included, ends before the craft's middle.
+    /// The route to the site leaves the craft's starboard face at mid-height: no box, the second
+    /// column's included, overlaps the band from that face out toward the site at that height.
     /// </summary>
     [Test]
-    public void NoBox_StandsStarboardOfTheCraft()
+    public void NoBox_StandsAcrossTheRoute()
     {
+        var mid = Craft.Canvas.H / 2;
         for (var bays = 1; bays <= 4; bays++)
         {
             var plan = BayLayout.Place(Craft, bays, BoxW, BoxH, Gap);
 
             foreach (var bay in plan.Bays)
             {
-                Assert.That(bay.Box!.Value.X + (BoxW / 2), Is.LessThan(Craft.Canvas.W / 2), $"bay {bay.Bay} of {bays}");
+                var (x, y) = bay.Box!.Value;
+                var acrossTheBand = x + (BoxW / 2) > Craft.Canvas.W && y - (BoxH / 2) < mid && y + (BoxH / 2) > mid;
+                Assert.That(acrossTheBand, Is.False, $"bay {bay.Bay} of {bays}");
             }
         }
+    }
+
+    /// <summary>
+    /// A craft drawn for four bays as the 4-bay mockup draws one, its hatches on the hull's top and
+    /// bottom under and over the boxes, lays out with no collision: four boxes, four short leaders
+    /// straight into the hull, none crossing another or another's box.
+    /// </summary>
+    [Test]
+    public void AFourBayCraft_WithHatchesAboveAndBelowTheHull_HasNoProblems()
+    {
+        var craft = new FrameArt(
+            "craft",
+            "craft.svg",
+            (128, 128),
+            new[]
+            {
+                new FrameArtSocket("bay_1", (15, 30), (10, -40)),
+                new FrameArtSocket("bay_2", (15, 98), (10, 168)),
+                new FrameArtSocket("bay_3", (80, 30), (0, 0)),
+                new FrameArtSocket("bay_4", (80, 98), (0, 0)),
+            });
+
+        var plan = BayLayout.Place(craft, 4, 60, 40, Gap);
+
+        Assert.That(plan.Bays.Select(b => b.Box), Is.EqualTo(new (int, int)?[] { (10, -40), (10, 168), (78, -40), (78, 168) }));
+        Assert.That(plan.Problems, Is.Empty);
     }
 
     /// <summary>A collision is reported by bay, as <see cref="StageGeometry.Problems"/> finds it, and nothing moves.</summary>

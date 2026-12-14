@@ -22,7 +22,8 @@ public sealed record BayFace(string? Name, string? Subline, string? Art, bool Op
 /// segment split into a lane per bot that flies in that round.
 /// <para>
 /// The bays are placed by <see cref="BayLayout"/> over the craft's sidecar (<see cref="CraftBayArt"/>):
-/// bays 1 and 2 where the sidecar puts them, 3 and 4 in a second column to port, and past four a strip
+/// bays 1 and 2 where the sidecar puts them, 3 and 4 in a second column starboard of them, above and
+/// below the hull and clear of the route (the 4-bay mockup), and past four a strip
 /// of slots under the craft. Box positions scale with the drawing and box sizes do not, as a frame's
 /// sockets' do, and a collision is reported in one line by <see cref="StageGeometry.Problems"/> and
 /// <b>never moved</b>, because an automatic layout would be a second, unauthored answer to where a box
@@ -328,8 +329,8 @@ public sealed partial class FlightPlanStage : Control
 
     /// <summary>
     /// The craft and its boxes at the scale the stage allows; answers the cradle, where the route
-    /// leaves. The scale is set by bays 1 and 2, whose boxes the sidecar authors, with a second column's
-    /// width of room to port when the craft has bays 3 or 4.
+    /// leaves. The scale is set by bays 1 and 2, whose boxes the sidecar authors; bays 3 and 4 stand a
+    /// column starboard of them, over and under the hull, and take no room of their own to port.
     /// </summary>
     private Vector2 PlaceCraft(FrameArt art, float w, float h, float ringPreferred)
     {
@@ -340,12 +341,11 @@ public sealed partial class FlightPlanStage : Control
         var top = authored.Min(socket => socket.Box.Y);
         var bottom = authored.Max(socket => socket.Box.Y);
         var spread = Mathf.Max(bottom - top, 1);
-        var column = Bays > BayLayout.Authored ? BoxWidth + BoxGap : 0;
 
         // The boxes clear each other from this scale up; the stage's height and width set the most.
         var clear = (BoxHeight + ShellPalette.SpaceMd) / (float)spread;
         var tallest = Mathf.Min((h - BoxHeight - ShellPalette.SpaceMd) / spread, CraftShare * h / art.Canvas.H);
-        var widest = (w - (BoxWidth / 2f) - column - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / (art.Canvas.W - left);
+        var widest = (w - (BoxWidth / 2f) - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / (art.Canvas.W - left);
         var scale = Mathf.Min(widest, tallest);
         if (scale < clear)
         {
@@ -353,10 +353,10 @@ public sealed partial class FlightPlanStage : Control
         }
 
         var permille = Mathf.Max(1, (int)(scale * 1000));
-        var size = FitCraft(art, permille, (BoxWidth / 2) + column - StageGeometry.Scale(left, permille), h);
+        var size = FitCraft(art, permille, (BoxWidth / 2) - StageGeometry.Scale(left, permille), h);
 
         // The plan in the drawing's units, the box and the gap converted at this scale, so the second
-        // column stands a box and a gap to port on screen.
+        // column stands a box and a gap from the first on screen.
         var plan = BayLayout.Place(art, Bays, Unscale(BoxWidth, permille), Unscale(BoxHeight, permille), Unscale(BoxGap, permille));
 
         var stage = ((int)w, (int)h);

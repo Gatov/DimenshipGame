@@ -18,14 +18,19 @@ public sealed record BayPlan(IReadOnlyList<BayPlacement> Bays, IReadOnlyList<Sta
 
 /// <summary>
 /// The rule that places a craft's bays on the launch holoscreen (launch holoscreen spec, Decision 6,
-/// the designer's from the 4-bay mockups), so a craft with more bays needs no new screen. Bays 1 and
-/// 2 keep the boxes the craft's sidecar authors. Bays 3 and 4 stand in a second column one box and a
-/// gap further to port than bays 1 and 2, at their heights, each joined to the sidecar's anchor for
-/// that bay. Past four bays every bay is a slot card in a strip under the craft, with no box and no
-/// leader, because a third column would run off the glass and leaders from it would cross the craft.
+/// the designer's from the 4-bay mockup <c>C4-flight-plan-4bays.png</c>; Ruling TB5-1), so a craft
+/// with more bays needs no new screen. Bays 1 and 2 keep the boxes the craft's sidecar authors, to
+/// port and above and below the craft. Bays 3 and 4 stand in a second column one box and a gap
+/// <b>starboard</b> of bays 1 and 2, at their heights, so they stand above and below the hull as C4
+/// draws them, each joined to the sidecar's anchor for that bay (a hatch on the hull's top or
+/// bottom). Past four bays every bay is a slot card in a strip under the craft, with no box and no
+/// leader, because a third column would run out over the route and leaders from it would cross the
+/// craft.
 /// <para>
-/// <b>No box stands to starboard</b>: that side is the craft's cradle, and the route to the site
-/// leaves from it, so the second column goes the other way. <b>Nothing is moved</b>: a collision is
+/// <b>No box stands across the route</b>, which leaves the craft's starboard face at mid-height
+/// between the two rows of boxes. The plan's first reading, a second column further to port, was
+/// rejected: a leader from it ran at its box's height straight through bay 1's or bay 2's box to
+/// reach the hull. <b>Nothing is moved</b>: a collision is
 /// reported through <see cref="StageGeometry.Problems"/>, as a loadout frame's is, because a box
 /// nudged out of the way would be a second, unauthored answer to where it belongs. A bay the sidecar
 /// gives no anchor is a <see cref="StageProblemKind.NoAnchor"/> problem naming it, rather than a box
@@ -33,8 +38,8 @@ public sealed record BayPlan(IReadOnlyList<BayPlacement> Bays, IReadOnlyList<Sta
 /// </para>
 /// <para>
 /// Everything is in the drawing's units, the box's size and the gap included: the caller converts its
-/// pixel box at the scale it draws at, so the second column stands exactly a box and a gap to port
-/// on screen whatever the scale. It holds no float, as the rest of the stage geometry does not.
+/// pixel box at the scale it draws at, so the second column stands exactly a box and a gap from the
+/// first on screen whatever the scale. It holds no float, as the rest of the stage geometry does not.
 /// </para>
 /// </summary>
 public static class BayLayout
@@ -64,7 +69,7 @@ public static class BayLayout
         {
             var socket = Socket(craft, bay);
 
-            // Bays 3 and 4 take their column's height from the bay two before them.
+            // Bays 3 and 4 take their row from the bay two before them, a box and a gap to starboard.
             var column = bay <= Authored ? socket : Socket(craft, bay - Authored);
             if (socket is null || column is null)
             {
@@ -73,7 +78,7 @@ public static class BayLayout
                 continue;
             }
 
-            var box = bay <= Authored ? column.Box : (column.Box.X - boxWidth - gap, column.Box.Y);
+            var box = bay <= Authored ? column.Box : (column.Box.X + boxWidth + gap, column.Box.Y);
             placements.Add(new BayPlacement(bay, box, socket.Anchor, null));
         }
 
