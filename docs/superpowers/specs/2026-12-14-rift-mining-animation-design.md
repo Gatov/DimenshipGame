@@ -1,6 +1,6 @@
 # The Rift's mining animation: a small miner, small rocks, and a craft that shifts
 
-Status: Draft.
+Status: Built.
 
 ## Goal
 
@@ -416,6 +416,16 @@ Step 4:
   and refusing it would turn a stale point into a scene that does not draw.
 - **The drive, the station and the emitters process with the rocks**, on the feed's frame time, at
   both sites; a card shows them at their first frame, and reduce motion holds them there.
+
+Step 5:
+
+- **The rehearsal plays the demo through at both sizes.** Run from the editor build under a virtual
+  display with software rendering (the cloud session has no Windows export), it finishes every beat:
+  4:33 and clean at 1280x720, 4:37 at 1920x1080 with two briefing reveals at 1.3 s against the 1.1 s
+  limit. The commit before this design, rehearsed the same way, also takes 4:37 at 1920x1080 with the
+  same beat times and also flags briefing 4 (1.2 s), and reveal times move by about 0.2 s between runs
+  there, so the reveal findings are the renderer's and not this design's. The rehearsal on the meeting
+  laptop's export is still the owner's to run.
 
 ## Verification
 
