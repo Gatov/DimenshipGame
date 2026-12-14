@@ -118,14 +118,14 @@ plan CANCEL. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name i
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's eleven beats. `DemoState` is the snapshot
+then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats. `DemoState` is the snapshot
 plus what only the shell knows: the `MissionProgram` as the Programs view has it, whether that view
-is open, and the trips already judged. An objective is therefore no longer a function of the
+is open, the trips already judged, and the tick the lead went to Mara (`LeadSubmittedAt`). An objective is therefore no longer a function of the
 snapshot alone, because "program the bot" is done in a view and the world cannot see it until the
 craft is sent. A beat's `Next` names the beat to go to after it (null, or a null result, means the
 following one), which is how the demo loops through a fix without a second director, and
 `OpensProgram` is a key the overlay opens in Programs on acknowledge, which the director never
-reads. A `BeatKind.Debrief` beat judges the latest delivered, unjudged archive trip as it is
+reads. A `BeatKind.Debrief` beat judges the latest delivered, unjudged trip to the corridor as it is
 entered, through a `DebriefSource` (the site, and the resolver handed in so the director stays
 the durable part). **A trip is judged by the program it launched with**: `Observe` captures the
 program on the first call that sees the mission, the next snapshot after the press that launched
@@ -133,11 +133,11 @@ it, and capturing at landing would credit a mid-flight fix to a trip that never 
 `DebriefHintAvailable` offers the fix hint only from the second failure, so a presenter who gets
 it right in one or two trips is never nagged. `MissionProgram` is a neutral record of a mission
 program (rules of conditions and actions or branches, with an `Other` kind for any block with no
-meaning at a site), and `ArchiveRetrieval.Resolve` reads it and never a Programs mock draft. It
+meaning at a site), and `CorridorWatch.Resolve` reads it and never a Programs mock draft. It
 is a stand-in the real program runtime replaces, said so in its doc comment: a pure function of
-the program with no clock and no random source, walking an authored three-waypoint archive and
-answering Recovered, Scorched or Stalled with a rule trace; a rule fires at most once per
-(rule, waypoint), so it terminates whatever the program is. `ArchiveRetrieval.Walk` is that walk
+the program with no clock and no random source, walking an authored three-waypoint corridor (landing,
+alcove, corner) and answering Recorded, Spotted or Stalled with a rule trace; a rule fires at most once per
+(rule, waypoint), so it terminates whatever the program is. `CorridorWatch.Walk` is that walk
 with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the debrief and the
 animation read one walk. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
@@ -180,12 +180,17 @@ end and the site's authored lengths, and never from a clock of its own. `PacedSo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
-`DemoTimelines.For` is the demo's two: the Rift's mining trip, and the archive's bot laid
-out from `ArchiveRetrieval.Walk` beside one authored patrol that is the same for every program
-(D2). The bot's first wait ends as the patrol leaves and its alarm sounds while the patrol is at its
+`DemoTimelines.For` is the demo's two: the Rift's mining trip, and the corridor's bot laid
+out from `CorridorWatch.Walk` beside one authored patrol that is the same for every program
+(D2). **The corridor has a third walker, the cleaner** (`MissionTimeline.Cleaner`, a defaulted list,
+and `StagePose.Cleaner`, which joins the hand-written equality): one walk from Varn's lab door
+(`cleaner_in`) to the stairwell (`cleaner_out`) over `DemoTimelines.CleanerEnters` to `CleanerLeaves`
+(610 to 790 permille), spanning the fixed program's recording with 40 to spare either side, the same
+for every program, and standing only while she walks (`CleanerAt` is null outside it); the stage draws
+her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`). The bot's first wait ends as the patrol leaves and its alarm sounds while the patrol is at its
 watch, with the steps around them compressed to fit and never the anchor moved, because the patrol
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
-so a stall holding the sample never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
+so a stall holding the recording never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:
 `DemoTimelines.Rift(work)` lays each **round** in the kernel's own slot (`SiteWork.RoundStart`), so the
 pad card, the header and the drone never name two rounds, and **a crew has a lane per bot that flies**
@@ -206,7 +211,7 @@ reading of the round's time. `CraftShift` is the craft's presence at its station
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
 the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
 1.2 s. `StagePose.Craft` carries it, and
-`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive, one glyph for every lane.
+`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the corridor, one glyph for every lane.
 `MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft through a round it never flew. `StagePose.Crew` is one
@@ -275,7 +280,7 @@ in the pads' declaration order, which the Missions feeds keep too.
 the `lawyer` drawing and the story's Beat 4 sentence), a `ScenarioIntro` so the campaign plays it on the
 intro's glass, and the demo's lawyer beat is built from it through `PublisherDemo.Plate(string, ScenarioIntro)`:
 the demo and the campaign cannot show two lawyers. `LawyerRequest` is the shell's side of a split the
-kernel keeps: `Flag` (`lawyer_request`, the one the Native Strata Archive's `unlock` names), `Due(snapshot)`
+kernel keeps: `Flag` (`lawyer_request`, the one the Native Strata a day behind's `unlock` names), `Due(snapshot)`
 (locks on, the flag not yet recorded, and a Mining trip delivered, so it is never due in free play or the
 demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawyer asks for evidence.` for
 that flag, `Opens later in the story.` for any other) and `Awaiting` (`AWAITING A REQUEST`). **The kernel
@@ -321,10 +326,10 @@ content/                     The JSON content tree: manifest.json, catalog/, sce
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
-assets/missions/glyphs/      The craft (hull and drive), miner, bot and patrol glyphs the mission animation stands on a scene
+assets/missions/glyphs/      The craft (hull and drive), miner, bot, patrol and cleaner glyphs the mission animation stands on a scene
 assets/missions/rocks/       The pebbles a scene's rock actors are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer, the evidence,
-                             the launch pad and the program card, each with a Keep File sidecar
+                             the corridor (the lead's recording), the launch pad and the program card, each with a Keep File sidecar
 ```
 
 ## The rules that are enforced, not just agreed
@@ -481,7 +486,7 @@ site can forget the archetype fallback.
   a scenario's optional `storyLocks: true` makes the sites hold to them; it is a bool and not a number,
   and is allowed beside `basedOn`. **Only Campaign has locks** (the `campaign` scenario), so Free play
   opens every site and behaves as it did before them (its saves carry the two fields, `storyLocks` and
-  `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata Archive waits for
+  `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata a day behind waits for
   `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer plate records it as it is
   acknowledged** (`Beat.RecordsFlag`, asked through `Beat.FlagToRecord` by the overlay, through the
   `DemoPorts.RecordStoryFlag` port, and by `DemoPlaythrough` alike), so Investigation is dashed on the
@@ -496,10 +501,11 @@ site can forget the archetype fallback.
   is meeting a programmer.
 - A content load failure in the game is **fatal and says so** (`ShellContent`), never limped along.
 - `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
-  Rift (mining) and the Native Strata Archive (investigation). A site may carry an optional `unlock`, a
-  flag id of the catalog id pattern, which the Archive sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
+  Rift (mining) and the Native Strata a day behind (`native_day_behind`, investigation: a stratum where
+  home's night of the murder is still to come). A site may carry an optional `unlock`, a
+  flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
-  **exactly one of** `workTicks` (a timed site, the archive) and `sortie` (`{ load, ticks }`, a
+  **exactly one of** `workTicks` (a timed site, the day behind) and `sortie` (`{ load, ticks }`, a
   mining site, the Rift); `requires` may be an empty array but never omitted. A sortie site has
   exactly one yield and at most `SiteWork.MaxSorties` (8) sorties. A `mission_dock` archetype
   requires a positive `craftHold` (the most its craft brings back) and no other archetype may carry
@@ -507,7 +513,7 @@ site can forget the archetype fallback.
   many bays its craft has, each holding one bot, so the most one trip from it may carry), refused
   elsewhere, and **every site requires a positive `botLimit`**, the most bots the site takes. Both are
   required and never defaulted, so a site cannot quietly take a crew no one chose; the shipped dock
-  authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata Archive `botLimit: 1`. A
+  authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata a day behind `botLimit: 1`. A
   launch's count is `1..min(botLimit, craftBays)`, and exactly 1 at a site that requires no bot. Nothing
   else about them is stored: the crew is read off a mission's manifest.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
@@ -735,8 +741,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   lives in the Godot assembly on purpose so it cannot break the tested kernel. Do not build the real
   program runtime on top of it — when that system ships, the model moves to `Dimenship.Core` and
   becomes records. It now speaks one bot's mission: a **Mission domain** of seven blocks
-  (conditions *At Waypoint*, *Patrol In Range*, *Holding Sample*; actions *Move To*, *Wait Until
-  Clear*, *Take Sample*, *Return To Craft*), and **Archive Retrieval**, first in the library, which
+  (conditions *At Waypoint*, *Patrol In Range*, *Holding Recording*; actions *Move To*, *Wait Until
+  Clear*, *Record*, *Return To Craft*), and **Corridor Watch**, first in the library, which
   is the evidence bot's preset program. `MissionDraftBridge` is the one place a draft and a
   `MissionProgram` are converted, and it refuses a program holding an `Other`, because that has no
   block to come back as. The player's edits survive a view change because the list is parked on
@@ -744,11 +750,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   how the demo opens a program and `SelectedProgramKey` how the director learns which is showing.
   That is session-lifetime and nothing about it is saved. Still nothing executes a draft: the
   stand-in resolver in `ShellModel` reads the converted record. The preset never checks for the
-  patrol, so its first trip scorches the sample. The authored fix is a *Wait Until Clear* block
-  ahead of *Take Sample* in rule 3; a patrol rule that runs first also works, because the
+  patrol, so the drone spots the bot on its first trip and nothing is recorded. The authored fix is a
+  *Wait Until Clear* block ahead of *Record* in rule 3; a patrol rule that runs first also works, because the
   resolver fires the rule with the highest priority that holds (list position breaks a tie) and
   the canvas cannot reorder rules, so a rule added at the bottom needs a higher priority to go
-  first. The Scorched trace says "before any rule waited for it" when the program mentions the
+  first. The Spotted trace says "before any rule waited for it" when the program mentions the
   patrol anywhere and "Nothing in the program checks for the patrol" when it does not.
 - `LoadoutsFocus` and everything under `scripts/ui/focus/loadouts/` is the second labelled
   **concept mock**, on the same terms: it composes loadout templates, nothing persists, and no
@@ -817,7 +823,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the keys as the intro does; it does not switch the centre view. **On the first close, by either button
   or Esc, the shell records `RecordStoryFlag(lawyer_request)` through `ShellActions.Execute` (a refusal is
   a pushed warning), then releases the keys (`Suspended = KeysHeld()`), then, if GO TO LAUNCH PAD was the
-  button, calls `GoToLaunchPadRequested`**, in that order, so the Archive is open by the time the player
+  button, calls `GoToLaunchPadRequested`**, in that order, so the day-behind site is open by the time the player
   reaches the pad. The Vessel menu lists *Lawyer's request* while the snapshot holds the flag, rebuilt on
   the menu's `AboutToPopup`, and it replays the plate at `GlassPace.Later` with `record` false: a replay
   records nothing, so the kernel is never asked twice and logs no refusal, and its GO TO LAUNCH PAD still
@@ -858,10 +864,20 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `DemoOverlay.HoldsInput` before it releases the flag. As it starts holding, the overlay calls
   `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
   F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
-  every close passes them. The three story plates' sentences (intro,
-  lawyer, evidence) are the story's, from `docs/Story v0.1.md`; the
-  directives, hints, trace lines and outcome headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
-  director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
+  every close passes them. The four story plates' sentences (intro,
+  lawyer, lead, Mara's reply) are the story's, from `docs/Story v0.1.md`; the
+  directives, hints, trace lines and outcome headlines are authored copy. **The demo ends by waiting on
+  Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
+  button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
+  confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
+  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file, version 2). DIRECTIVE 8
+  (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
+  checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
+  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (390, measured on the
+  playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
+  F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
+  `storyPending`), and the demo ends on her reply's plate. The debrief is a view of the overlay's briefing panel, bound to the
+  director's `DebriefRecord`, and the program beat opens Programs on Corridor Watch through
   `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
   from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
   because a cached one would be the same object after the player edited the draft. **A demo trip
@@ -893,17 +909,17 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
-  bot's archive moves are **derived from the same walk the debrief judges** (`ArchiveRetrieval.Walk`);
-  only the patrol and the Rift's work are authored. **The feed and the cards draw a trip by
+  bot's corridor moves are **derived from the same walk the debrief judges** (`CorridorWatch.Walk`);
+  only the patrol, the cleaner and the Rift's work are authored. **The feed and the cards draw a trip by
   `ShellContext.TripProgram`**: in a demo shell `DemoDirector.ProgramOf`, the program the trip
   launched with, read off the current director so a jump's restored one answers; in a
   campaign, or for a trip not yet captured (the frame the console is handed the launch before the
-  director sees it), the program on screen. So a presenter who edits Archive Retrieval mid-flight and
+  director sees it), the program on screen. So a presenter who edits Corridor Watch mid-flight and
   features the trip again still sees the walk the debrief judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
   craft, bot and patrol stay hidden until it is whole. A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
-  presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
+  presets, ASSEMBLE, the Mission domain and Corridor Watch are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign. LOAD and the SITE picker are gone: LAUNCH opens the holoscreen (`ShellActions.LaunchRequested`,
@@ -1061,7 +1077,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `MissionFeedView` hands it, with `TripClock.PhaseMilliTicks`, the milli-tick reading the phase
   permille is rounded from: the real time in a sortie is the kernel's time in its slot at that speed,
   a pure function, so a feed shown mid-sortie, a resume after a pause and a speed change all draw the
-  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, the archive
+  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, the corridor
   (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
   out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
   tick-locked and timed for ×5. A crew is paced as one: every lane shares the round's five steps, so one drawn
@@ -1095,7 +1111,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   gridded frame on the left half, and the body (at plate size), objectives, hint and commands on the
   right. **A drawing wider than 2:1 lies across the glass instead** (`BriefingPanel.WideAspect`, read
   off the drawing's traced canvas): the frame takes the glass's full width under the title's rule,
-  as tall as the drawing at that width, and the orders stand beneath it, so the rift and archive
+  as tall as the drawing at that width, and the orders stand beneath it, so the rift and corridor
   beats' 16:3 mission scenes are not a sliver in the left half; the glass is 16:9 either way, and
   every other drawing stays beside its orders. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
   because a 16:9 pane holding four lines of trace read as an empty screen. The campaign intro is 16:9
@@ -1157,7 +1173,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   scene's sidecar `canvas` must equal its SVG's `viewBox` (the stage fits the viewBox, the actors
   fit the sidecar), which `EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` holds. It is enforced in two places and not by
   discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
-  except the icons and the mission glyphs (34 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
+  except the icons and the mission glyphs (35 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
   beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
   refuses fails the build and does not draw an empty frame in front of an audience. **The mission
   glyphs are held to their own rule**: a glyph stands on a scene as a rasterised actor and is never
@@ -1177,20 +1193,21 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   open. F5 to F7 jump to a checkpoint (`{visit:00}-{beatId}.world.json` and `.demo.json` under
   `res://demo/checkpoints/`, named by visit because the debrief is visited twice); F8 lands on
   none. **A jump is resolved by beat, not by visit**: `CheckpointChoice` picks the checkpoint for
-  the beat on screen and whether the sample has been recovered, because the director's visit count
-  equals a stem's number only on the scripted path (scorched once, fixed once), and a second
+  the beat on screen and whether the recording has been made, because the director's visit count
+  equals a stem's number only on the scripted path (spotted once, fixed once), and a second
   failure or an early fix moves it off. F6 and F7 step from the checkpoint F5 would have chosen,
   and a beat with no checkpoint in that state is a logged warning that changes nothing.
   `PresenterKit` reads and checks both files before anything moves and hands the whole checked pair
   to `ShellRoot`'s restart; a refusal is a logged error and changes nothing. A jump **rebuilds the
   driver's engine, the director and the overlay**, never edits them, and **lands paused on the base
-  graph**. It also **replaces the Archive Retrieval draft in Programs with the checkpoint's
+  graph**. It also **replaces the Corridor Watch draft in Programs with the checkpoint's
   program, which discards the player's edits to it**: a jump back to before the fix opens the
   preset, and a jump to the fix beat opens the fix.
   Fast-forward runs the wait to its end and no further: it stops when a craft under way is
   Delivered or Cancelled, when a plan leaves Active while no craft is away, when work queued by hand
   finishes (the same rule as a plan, behind the same "no craft away"), or when the director would tick
-  an objective, does nothing when nothing is under way, is ignored while a briefing or
+  an objective, does nothing when nothing is under way unless Mara's reply is pending (then it runs to
+  it, `storyPending`), is ignored while a briefing or
   plate is up, and is capped at one hour of ticks. **Work queued by hand counts only if it has an end**:
   a transfer of a stated quantity, or a production of a stated number of runs, which is what UNLOAD TO
   HOLD queues, with no plan. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
@@ -1248,7 +1265,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   [--movie]` runs the exported build at 1920x1080 and prints the report's path, and `--movie` records
   the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
   record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo rehearses
-  clean in 4:28 at 1920x1080 and at 1280x720 (through the holoscreen it is 4:30 at both), and it lists what is open for the owner, among it that a plan finishing during a demo
+  clean in 5:22 at 1920x1080 through Mara's reply (before the wait was added it was 4:30 at 1920x1080 and at 1280x720), and it lists what is open for the owner, among it that a plan finishing during a demo
   trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
   page is `docs/publisher-demo-rehearsal-sheet.md`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
@@ -1374,7 +1391,7 @@ tools/replay-diff.sh master
 tools/replay-diff.sh --base-content master
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
-# and ask it whether its checkpoints load (twelve `ok` lines, exit 0).
+# and ask it whether its checkpoints load (fourteen `ok` lines, exit 0).
 dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints
 GODOT=<console exe> tools/export-demo.sh && build/windows/Dimenship.console.exe --headless -- --verify-checkpoints
 
@@ -1841,7 +1858,7 @@ central decisions are ones an implementer would otherwise make differently and w
     any crew: a second bot saves time and mines nothing more. `RoundAt` and `RoundStart` are what
     `SortieAt` and `SlotStart` were (the round under way, and the least permille at which it is), and with
     one bot a round is a sortie, so they answer what those did. A timed site answers its `workTicks`
-    and no sorties, for any crew, because the archive's one fragment gains nothing from a second pair of
+    and no sorties, for any crew, because one bot hidden in a corridor gains nothing from a second pair of
     hands. The engine, the return
     yield (`StorageMath.ReturnedYield`, beside `ReturnedBots` for the crew), the launch's room check, `MissionState.Work` on the snapshot
     and `TripClock` all read it, and a mission's pad is found for it in one place,
@@ -1860,13 +1877,13 @@ central decisions are ones an implementer would otherwise make differently and w
   - **Bots are items until robots are designed.** `extraction_bot` and `evidence_bot` are ordinary
     stored goods of the bot tier (above), living in the hangar, which ASSEMBLE delivers to;
     `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
-    (the demo's animations, the evidence fragment) is authored outside the kernel.
+    (the demo's animations, the recording) is authored outside the kernel.
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
   - **Every mission is kept**; views show the ones under way plus the last finished per pad. The
     filter is the shell's, so the ledger is never trimmed.
 - **A demo trip is timed for ×5, and the two sites are authored to it** (Plan 5). A trip is
   `LaunchPreparationTicks + 2 × transitTicks + workTicks` (`TripClock.TripLength`): 210 ticks to
-  the Shallow Rift and 250 to the archive, 42 s and 50 s at `MissionPace.DemoSpeed`.
+  the Shallow Rift and 250 to the day behind, 42 s and 50 s at `MissionPace.DemoSpeed`.
   `EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds every site to 35 to
   55 s, so a retune of `strata.json` or of the speed changes both, and the checkpoints are then
   re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.

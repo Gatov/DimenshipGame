@@ -280,6 +280,39 @@ line. Against the 4:28 above, the archive stretch runs 2:34 where it ran 2:32, m
 its two launches now each wait for the screen to rise before their presses, and Program it ran 0:07 once at
 1080p against 0:06. Every briefing reveal is as above, within a tenth.
 
+### The demo watches the night again, 2026-12-14
+
+The demo moved to the evidence model (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`):
+the archive became the corridor a day behind, the evidence plate became the lead with SUBMIT TO MARA,
+and two beats were added, DIRECTIVE 8 (While Mara checks, with a second extraction bot and a two-bot
+Rift trip as suggestions) and Mara's reply. D1 gained two rows and kept its 9:45. The exported build
+verifies fourteen checkpoints.
+
+The first run (`build/rehearsal/night`) finished, exit 1, with one finding: the fail-and-fix stretch
+ran 2:35 against the spec's new 2:15, which was below the 2:34 it had already run above. Thirty
+seconds moved from the wait (which ran 0:42 of its 1:30) to the stretch, the total unchanged, and the
+second run (`build/rehearsal/night2`) is CLEAN in 5:22 at 1920x1080, with no `rehearsal:` line:
+
+| # | Beat | Target | Run | Waiting |
+| --- | --- | --- | --- | --- |
+| 0 | Intro | 0:45 | 0:13 | 0:08 |
+| 1 | Build the first Launch Pad | 1:00 | 0:12 | 0:01 |
+| 2 | Assemble the extraction bot | 0:45 | 0:10 | 0:00 |
+| 3 | Extraction mission | 1:00 | 0:55 | 0:42 |
+| 4 | The lawyer | 0:30 | 0:05 | 0:00 |
+| 5 | Assemble the evidence bot | 0:45 | 0:10 | 0:00 |
+| 6 | Program it | 0:45 | 0:06 | 0:00 |
+| 7 | Fail, debrief, fix, succeed | 2:45 | 2:34 | 1:43 |
+| 8 | While Mara checks | 1:00 | 0:42 | 0:24 |
+| 9 | Mara's reply | 0:30 | 0:08 | 0:02 |
+| | Total | 9:45 | 5:22 | |
+
+The wait's 0:42 is mostly the two-bot trip (26 s at x5) with the assembly and the last stretch
+fast-forwarded; a presenter who takes no suggestion waits Mara's 78 s of game time, or presses F8.
+The spec expected the run near 7 minutes; it is 5:22 because the wait is shorter than its target
+and the autopilot reads at the Calm pace. Every briefing reveal is as above. It was not rehearsed at
+1280x720 this time.
+
 ## Open for the owner
 
 - **A plan finishing during a demo trip still pauses the clock under the animation.** The pause on
