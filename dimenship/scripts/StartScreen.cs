@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Dimenship.Core;
 using Dimenship.Rehearsal;
+using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.Ui;
 using Godot;
@@ -14,10 +15,29 @@ public partial class StartScreen : Control
 
     private Label _titleLabel = null!;
     private Label _versionLabel = null!;
+    private PanelContainer _glass = null!;
+    private VBoxContainer _column = null!;
     private Button _campaignButton = null!;
     private Button _settingsButton = null!;
     private Button _quitButton = null!;
     private SettingsOverlay? _settings;
+
+    /// <summary>The glass rising, drawn until the menu's own glass has settled in its place.</summary>
+    private GlassSlab _slab = null!;
+
+    /// <summary>The menu's rows, top to bottom, which the flicker lights in turn once the glass settles.</summary>
+    private Control[] _rows = Array.Empty<Control>();
+
+    private GlassPace _pace = GlassPace.First;
+    private long _elapsedMs;
+    private bool _revealing;
+
+    /// <summary>
+    /// Whether this process has shown the menu before. The first rise is the full one, and a return
+    /// from the shell gets the quicker one, as a briefing after the first does: the player has
+    /// seen it rise once and is on the way somewhere.
+    /// </summary>
+    private static bool _shownBefore;
 
     /// <summary>
     /// A user argument (after <c>--</c> on the command line) that checks the demo's checkpoints and
@@ -49,19 +69,33 @@ public partial class StartScreen : Control
         // values in project.godot and starts running on the player's.
         Settings.ApplyTo(GetTree());
 
-        _titleLabel = GetNode<Label>("CenterContainer/VBoxContainer/TitleLabel");
-        _versionLabel = GetNode<Label>("CenterContainer/VBoxContainer/VersionLabel");
-        _settingsButton = GetNode<Button>("CenterContainer/VBoxContainer/SettingsButton");
-        _quitButton = GetNode<Button>("CenterContainer/VBoxContainer/QuitButton");
+        // The start screen had no theme, so its buttons were Godot's own grey boxes under a title in
+        // Godot's own font; it now takes the shell's, as the settings menu over it always did.
+        Theme = ShellTheme.Build();
 
-        _titleLabel.Text = GameInfo.Title;
+        const string column = "CenterContainer/Glass/VBoxContainer";
+        _glass = GetNode<PanelContainer>("CenterContainer/Glass");
+        _column = GetNode<VBoxContainer>(column);
+        _titleLabel = GetNode<Label>($"{column}/TitleLabel");
+        _versionLabel = GetNode<Label>($"{column}/VersionLabel");
+        _settingsButton = GetNode<Button>($"{column}/SettingsButton");
+        _quitButton = GetNode<Button>($"{column}/QuitButton");
+
+        // Under everything: the sky the glass stands in.
+        var backdrop = new SpaceBackdrop();
+        AddChild(backdrop);
+        MoveChild(backdrop, 0);
+
+        BuildGlass();
+
+        _titleLabel.Text = GameInfo.Title.ToUpperInvariant();
         _versionLabel.Text = GameInfo.DisplayVersion;
 
         // Campaign first and focused, so a new player pressing Enter lands in the story; the
         // scenarios follow. Built here and not in the scene: it is the director's one door, and
         // keeping it beside the code that reads it means the entry cannot be left in the scene with
         // nothing behind it.
-        _campaignButton = LikeSettings("Campaign");
+        _campaignButton = Command("Campaign");
         _campaignButton.Name = "CampaignButton";
         InsertBeforeSettings(_campaignButton);
         _campaignButton.Pressed += OnCampaignPressed;
@@ -75,6 +109,8 @@ public partial class StartScreen : Control
         _quitButton.Visible = OS.GetName() is not ("Android" or "iOS" or "Web");
 
         _campaignButton.GrabFocus();
+
+        StartReveal();
 
         var userArgs = OS.GetCmdlineUserArgs();
         var rehearsal = RehearsalArguments.Parse(userArgs);
@@ -121,21 +157,137 @@ public partial class StartScreen : Control
     {
         foreach (var scenario in ShellContent.Scenarios)
         {
-            var button = LikeSettings(scenario.Label);
+            var button = Command(scenario.Label);
             button.Pressed += () => OnScenarioPressed(scenario);
             InsertBeforeSettings(button);
         }
     }
 
-    /// <summary>A button sized and themed as the scene's own, so the column reads as one stack of equals.</summary>
-    private Button LikeSettings(string text) => new()
+    /// <summary>
+    /// A command on the menu's glass, as a briefing's ACKNOWLEDGE is: lit glass in corner brackets,
+    /// its caption in capitals. The scene's own Settings and Quit are themed by this too, so the
+    /// column reads as one stack of equals. The autopilot finds a button by its caption in any case,
+    /// so the capitals change nothing it reads.
+    /// </summary>
+    private static Button Command(string text)
     {
-        Text = text,
-        CustomMinimumSize = _settingsButton.CustomMinimumSize,
-        SizeFlagsHorizontal = _settingsButton.SizeFlagsHorizontal,
-        SizeFlagsVertical = _settingsButton.SizeFlagsVertical,
-        ThemeTypeVariation = _settingsButton.ThemeTypeVariation,
-    };
+        var button = new Button();
+        ApplyCommand(button, text);
+        return button;
+    }
+
+    private static void ApplyCommand(Button button, string text)
+    {
+        button.Text = text.ToUpperInvariant();
+        ShellTheme.ApplyProjected(button);
+        button.CustomMinimumSize = new Vector2(ShellPalette.StartCommandWidth, ShellPalette.StartCommandHeight);
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontBriefing);
+    }
+
+    /// <summary>
+    /// The menu on projector glass: the briefing's pane and emitter, drawn beneath the column on the
+    /// glass's draw signal, the title in capitals at <see cref="ShellPalette.FontTitle"/>, a rule under
+    /// it, the commands, and the version as a note at the foot.
+    /// </summary>
+    private void BuildGlass()
+    {
+        _glass.AddThemeStyleboxOverride("panel", ShellTheme.Projector());
+        _glass.Draw += () => ProjectorGlass.Draw(_glass, new Rect2(Vector2.Zero, _glass.Size));
+
+        _column.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
+
+        _titleLabel.ThemeTypeVariation = ShellTheme.Headline;
+        _titleLabel.AddThemeFontSizeOverride("font_size", ShellPalette.FontTitle);
+        _titleLabel.AddThemeColorOverride("font_color", ShellPalette.GlassRim);
+
+        var rule = new ColorRect
+        {
+            Color = ShellPalette.ProjectionGuide,
+            CustomMinimumSize = new Vector2(0, 1),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _column.AddChild(rule);
+        _column.MoveChild(rule, _titleLabel.GetIndex() + 1);
+
+        _versionLabel.ThemeTypeVariation = ShellTheme.Caption;
+        _versionLabel.AddThemeColorOverride("font_color", ShellPalette.TextDim);
+
+        ApplyCommand(_settingsButton, _settingsButton.Text);
+        ApplyCommand(_quitButton, _quitButton.Text);
+
+        _slab = new GlassSlab();
+        AddChild(_slab);
+    }
+
+    /// <summary>
+    /// The glass rises as a briefing's does (<see cref="GlassMotion"/>, with no art to trace), then
+    /// its rows flicker on top to bottom: the full pace the first time this process shows the menu,
+    /// the quicker one after, and none at all under reduce motion. The rows are read once the
+    /// buttons exist, so a scenario added to the manifest lights in its place.
+    /// </summary>
+    private void StartReveal()
+    {
+        _rows = _column.GetChildren().OfType<Control>().ToArray();
+        _pace = _shownBefore ? GlassPace.Later : GlassPace.First;
+        _shownBefore = true;
+        _elapsedMs = Settings.Current.Graphics.ReduceMotion ? GlassMotion.Total(_pace, hasArt: false) : 0;
+        _revealing = true;
+        Drive();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_revealing)
+        {
+            return;
+        }
+
+        _elapsedMs += FrameClock.StepMs(delta);
+        Drive();
+    }
+
+    /// <summary>
+    /// Finishes the reveal on any press, ahead of the GUI, as a briefing's does: Enter or a click on
+    /// the rising glass never also starts a game the player had not yet seen offered. An echo is not
+    /// a press, so a held key finishes it once and does not then reach Campaign through its repeats.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (_revealing && @event is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        {
+            GetViewport().SetInputAsHandled();
+            _elapsedMs = GlassMotion.Total(_pace, hasArt: false);
+            Drive();
+        }
+    }
+
+    /// <summary>
+    /// Draws the reveal at <see cref="_elapsedMs"/>. The slab stands in for the glass while it rises,
+    /// aimed every frame at where the glass is laid out now, since the column is sized the frame
+    /// after it is built. The commands let clicks through until they are lit, but Campaign keeps the
+    /// focus throughout, so the key that presses it is the one already under the player's finger.
+    /// </summary>
+    private void Drive()
+    {
+        var glass = GlassMotion.At(_pace, hasArt: false, _elapsedMs);
+
+        var target = _glass.GetGlobalRect();
+        target.Position -= _slab.GlobalPosition;
+        _slab.Place(target, 0, glass.RisePermille);
+        _glass.SelfModulate = glass.Stage == GlassStage.Rising ? Colors.Transparent : Colors.White;
+
+        for (var row = 0; row < _rows.Length; row++)
+        {
+            var on = GlassMotion.FlickerOn(glass.FlickerPermille, row, _rows.Length);
+            _rows[row].Modulate = on ? Colors.White : Colors.Transparent;
+            if (_rows[row] is Button button)
+            {
+                button.MouseFilter = glass.Stage == GlassStage.Settled ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+            }
+        }
+
+        _revealing = glass.Stage != GlassStage.Settled;
+    }
 
     private void InsertBeforeSettings(Button button)
     {
@@ -178,7 +330,7 @@ public partial class StartScreen : Control
 
     /// <summary>
     /// Opens the same menu the shell's Vessel menu opens. The overlay carries the shell's theme
-    /// with it, which is what lets this screen — which has none of its own — show it unchanged.
+    /// with it, so it shows unchanged over this screen and over the shell.
     /// </summary>
     private void OnSettingsPressed()
     {

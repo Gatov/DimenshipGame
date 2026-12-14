@@ -2,7 +2,7 @@
 
 Date: 2026-12-14
 
-Status: Decisions 1 and 2 built. The backdrop (Decision 3) is proposed and waits on the owner.
+Status: Built.
 
 ## Goal
 
@@ -60,8 +60,49 @@ process (`DemoSession.Presenting`). `--rehearse` sets it too, because its autopi
 is lost today, but a Campaign save must carry `DirectorMemory` beside the world, as a checkpoint
 does.
 
-### Decision 3. The backdrop (proposed)
+### Decision 3. A slow sky behind the menu
 
-To be decided by the owner; see the conversation of 2026-12-14. Whatever is chosen must honour
-`GraphicsSettings.ReduceMotion` (a still frame), cost the meeting laptop nothing it would notice
-(a shader, not per-particle CPU work), and stay behind the menu, not compete with it.
+The owner offered two ideas, a particle-collision simulation and semi-animated scenery, and chose
+the scenery with a shift ripple added. The stratum is where "time runs slow", so the sky is nearly
+still on purpose.
+
+- **One shader, one rect** (`assets/space_backdrop.gdshader` under `SpaceBackdrop`). The shell's
+  nebula (`shell_background.jpg`, the same image behind the console) under the shell's scrim, drawn
+  12% larger than covering so it has an overhang to pan across; three depths of procedural stars
+  over it, the nearer ones moving a little more with the pan; and the ripple. It is the whole sky in
+  one draw, so the meeting laptop pays nothing it would notice.
+- **The pan takes minutes**: a sine on each axis, 150 s side to side and 210 s up and down, so it
+  starts centred, eases at each end and traces a figure the eye does not learn. A frame moves it at
+  most three permille of its overhang.
+- **Stars breathe, and a few flicker.** Most stars swell and fade gently at their own rate; one in
+  twelve flickers sharply. About a quarter lean to the projection's cyan
+  (`ShellPalette.BackdropStarTint`) and the rest are the screen's own white (`BackdropStar`), so the
+  sky and the glass read as lit by one light. No pure white: it would outshine the menu.
+- **A shift ripple every 24 s, the first at 6 s, each 3.6 s long**: a ring from an authored origin,
+  out past the far corner, bending the nebula and the stars at its front as a lens would and catching
+  a little projection light, weakening as it spreads. The origins are a fixed list of five, none
+  under the menu, taken in turn, so every run looks the same and a rehearsal video matches a live one.
+- **The timing is `Dimenship.Shell`'s `BackdropMotion`**, pure functions of elapsed frame time with
+  their tests beside them. The view sums `FrameClock.StepMs` and hands the shader what they answer;
+  the shader reads no clock. Reduce motion holds elapsed at zero, which is the centred still frame
+  with no ripple, and the Backdrop setting off swaps the nebula for the shell's flat floor and keeps
+  the stars. Both are read again on `Settings.Changed`, because the start screen's own Settings
+  button changes them under it.
+- **Rejected: the particle simulation.** It is CPU work every frame for a screen that should be
+  calm, it competes with the menu, and nothing in the story is a particle field.
+
+### Decision 4. The menu stands on projector glass
+
+The start screen had no theme: Godot's grey buttons under a title in Godot's font. It now takes
+the shell's theme and stands on the briefing's glass.
+
+- `ProjectorGlass` draws the pane and its emitter beneath the column, as a briefing's does. The
+  title is the game's name in capitals at `ShellPalette.FontTitle`, in the glass's rim colour, over a
+  rule; the commands are `ShellTheme.ApplyProjected`, lit glass in corner brackets, at
+  `StartCommandWidth` by `StartCommandHeight`, their captions in capitals as a briefing's are; the
+  version is a note at the foot.
+- **The glass rises as a briefing's does** (`GlassMotion` with no art, then the rows flicker on top
+  to bottom): `GlassPace.First` the first time the process shows the menu, `Later` on a return from
+  the shell, and whole under reduce motion. A key or click while it rises finishes it and is
+  consumed, so it never also starts a game. Campaign has the focus throughout, and the commands let
+  clicks through until they are lit. The autopilot waits for that before it clicks Campaign.

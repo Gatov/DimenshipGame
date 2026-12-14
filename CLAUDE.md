@@ -458,8 +458,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `DisplayServer`, `AudioServer` or the root viewport. See
   `docs/superpowers/specs/2026-08-20-settings-design.md`.
 - `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
-  samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, because
-  the start screen has none. Its Gameplay tab is a deliberate, labelled stub.
+  samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, so it
+  never depends on the scene it opens over having one. Its Gameplay tab is a deliberate, labelled stub.
 - **The audio buses are `Master`, `Music` and `SFX`; only Music has a source.**
   `default_bus_layout.tres` and `AudioBuses` give the Sound settings somewhere real to land.
   `MusicPlayer` is a Godot **autoload** — the only one in the project — looping
@@ -622,6 +622,16 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   menu's close keeps the keys suspended while the intro or a demo panel holds them. A press while
   it reveals finishes it, BEGIN or Esc closes it once whole, and its drawings are fitted to the
   centre view so the sentences still fit at 1280x720.
+- **The start screen is projector glass over a slow sky**
+  (`docs/superpowers/specs/2026-12-14-start-screen-design.md`, Decisions 3 and 4). `SpaceBackdrop` is
+  one rect under `assets/space_backdrop.gdshader`: the shell's nebula panning over minutes, three
+  depths of twinkling stars, and a dimensional-shift ripple every 24 s from one of five authored
+  origins. The shader reads no clock: `Dimenship.Shell`'s `BackdropMotion` answers the pan and the
+  ripple from the summed `FrameClock.StepMs`, reduce motion holds that sum at zero (the centred
+  still frame), and the Backdrop setting off swaps the nebula for the flat floor. The menu takes the
+  shell's theme and stands on `ProjectorGlass`, its commands `ShellTheme.ApplyProjected` in
+  capitals, and rises as a briefing does (`GlassPace.First` once per process, `Later` after, whole
+  under reduce motion); a press while it rises finishes it and is consumed.
 - **The start screen's Campaign entry is the only way the director runs** (publisher demo spec D5
   and D10; `docs/superpowers/specs/2026-12-14-start-screen-design.md`). The publisher demo *is* the
   story's first campaign: what a player gets from Campaign is what the publisher sees, and the code

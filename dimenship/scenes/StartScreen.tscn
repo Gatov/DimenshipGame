@@ -11,15 +11,6 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_startscreen")
 
-[node name="Background" type="ColorRect" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.0705882, 0.0784314, 0.113725, 1)
-
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -28,30 +19,27 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer"]
+[node name="Glass" type="PanelContainer" parent="CenterContainer"]
 layout_mode = 2
-theme_override_constants/separation = 24
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/Glass"]
+layout_mode = 2
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="CenterContainer/VBoxContainer"]
+[node name="TitleLabel" type="Label" parent="CenterContainer/Glass/VBoxContainer"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 72
 text = "Dimenship"
 horizontal_alignment = 1
 
-[node name="VersionLabel" type="Label" parent="CenterContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.6, 0.65, 1)
-theme_override_font_sizes/font_size = 18
-text = "v0.0.0"
-horizontal_alignment = 1
-
-[node name="SettingsButton" type="Button" parent="CenterContainer/VBoxContainer"]
-custom_minimum_size = Vector2(280, 64)
+[node name="SettingsButton" type="Button" parent="CenterContainer/Glass/VBoxContainer"]
 layout_mode = 2
 text = "Settings"
 
-[node name="QuitButton" type="Button" parent="CenterContainer/VBoxContainer"]
-custom_minimum_size = Vector2(280, 64)
+[node name="QuitButton" type="Button" parent="CenterContainer/Glass/VBoxContainer"]
 layout_mode = 2
 text = "Quit"
+
+[node name="VersionLabel" type="Label" parent="CenterContainer/Glass/VBoxContainer"]
+layout_mode = 2
+text = "v0.0.0"
+horizontal_alignment = 1

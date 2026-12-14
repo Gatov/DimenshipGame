@@ -601,14 +601,20 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Presses the start screen's Campaign button with a real click, as the presenter does, through
-    /// the same hands as every other move. The rehearsal switch makes the process a presentation, so
-    /// the Campaign it opens has the presenter's keys this autopilot presses.
+    /// the same hands as every other move, once the menu's glass has risen. The rehearsal switch
+    /// makes the process a presentation, so the Campaign it opens has the presenter's keys this
+    /// autopilot presses.
     /// </summary>
     private async Task<bool> PressCampaign()
     {
         await Hands.NextFrame();
 
-        if (await Hands.Until(() => Hands.Button("Campaign"), PresenterHands.UiWaitMs) is not { } button)
+        // Once the menu's glass has settled, which is when its commands take clicks: a press on the
+        // rising glass only finishes the reveal, as a presenter's would, and would leave this waiting
+        // for an overlay nothing opened.
+        if (await Hands.Until(
+                () => Hands.Button("Campaign") is { MouseFilter: Control.MouseFilterEnum.Stop } settled ? settled : null,
+                PresenterHands.UiWaitMs) is not { } button)
         {
             _log.Stop("press Campaign", "not on screen");
             return false;
