@@ -151,6 +151,13 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     public bool Revealing => _revealing;
 
+    /// <summary>
+    /// The kernel's refusal of the last CONFIRM LAUNCH as the screen words it, or null while none
+    /// stands. Read by the rehearsal's autopilot, so a launch it could not make is reported with the
+    /// sentence the presenter would have read, and not only as a screen that stayed open.
+    /// </summary>
+    public string? Refusal => _refusal is { Visible: true } shown ? shown.Text : null;
+
     public override void _Ready()
     {
         // Anchors and offsets both, as the intro does: SetAnchorsPreset alone keeps the new control's

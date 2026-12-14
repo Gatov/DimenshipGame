@@ -660,6 +660,13 @@ public sealed partial class DemoOverlay : Control
 
         _suspending = suspended;
 
+        // A briefing or plate is never drawn under the launch holoscreen (DemoPorts.MakeWay). After
+        // the flag, so the screen's close finds this overlay holding the keys and leaves them held.
+        if (suspended)
+        {
+            _ports.MakeWay();
+        }
+
         // A release hands the keys back only if nothing else holds them (DemoPorts.KeysHeldElsewhere).
         _actions.Suspended = suspended || _ports.KeysHeldElsewhere();
     }

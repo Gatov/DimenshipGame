@@ -299,7 +299,9 @@ public partial class Autopilot : Node
         await Hands.Click(confirm);
         if (!await Hands.Until(() => LaunchScreen() is not { } screen || screen.IsQueuedForDeletion(), PresenterHands.UiWaitMs))
         {
-            return "the launch screen stayed open, so the launch was refused";
+            return LaunchScreen()?.Refusal is { } refusal
+                ? $"the launch screen stayed open and refused the launch: {refusal}"
+                : "the launch screen stayed open with no refusal on it";
         }
 
         await Hands.Pause(_pace.ActionMs);
@@ -362,10 +364,10 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Runs a wait on the game inside a move with <see cref="_presenterWaiting"/> set, and clears it
-    /// however the wait ends. A move's waits ran with the flag false (the rift's wait for UNLOAD TO
-    /// HOLD), so a screen standing still there was invisible to
-    /// the report, which is the very stall a rehearsal exists to find. A wait for a control to appear
-    /// before a click is not wrapped: that is the autopilot's own hands, not the game owing an answer.
+    /// however the wait ends. A move's waits on the game (the rift's wait for UNLOAD TO HOLD) once ran
+    /// with the flag false, so a screen standing still there was invisible to the report, though that
+    /// is the very stall a rehearsal exists to find. A wait for a control to appear before a click is
+    /// not wrapped: that is the autopilot's own hands, not the game owing an answer.
     /// </summary>
     private async Task<T> OnTheGame<T>(Func<Task<T>> wait)
     {

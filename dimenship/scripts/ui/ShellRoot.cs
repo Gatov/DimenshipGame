@@ -298,7 +298,8 @@ public sealed partial class ShellRoot : Control
         TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
         RaiseConsole: RaiseConsole,
         FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad),
-        KeysHeldElsewhere: KeysHeldElsewhere);
+        KeysHeldElsewhere: KeysHeldElsewhere,
+        MakeWay: () => _launch?.Close());
 
     /// <summary>
     /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign
