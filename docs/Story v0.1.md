@@ -57,7 +57,7 @@ The demo's intro shows the opening and the shift, and nothing later.
 
 ## 2. The demo's words
 
-These are the six sentences the demo shows. The plate shows drawing *i* with sentence *i*.
+These are the seven sentences the demo shows. The plate shows drawing *i* with sentence *i*.
 
 The sentences are copied into `PublisherDemo.cs` (`Beats`), and a change starts here and is
 copied there. The intro's four are copied a second time, with their drawings, into
@@ -70,7 +70,7 @@ The words are Claude's, written on 2026-12-12 at the owner's request from the op
 owner may rewrite any of them. **Claude's inventions** in them, each the owner's to change:
 the victim's name (Elias Varn) and that he was once a friend; the lawyer's name (Mara Quell);
 the four minutes; the time rate (a minute at home lasts a day in the refuge stratum); the case
-closing "at dawn, home time"; and the fragment being a forged door log.
+closing "at dawn, home time"; and Mara's next request, to find who sent the courier.
 
 ### Beat 0 — the intro (four sentences, four drawings, about 0:45)
 
@@ -91,18 +91,26 @@ and not a likeness, because the face is the owner's to decide.
 At a minute to a day, a dawn some hours off at home is months in the refuge stratum: a deadline
 the player feels, and long enough to build, send and fail.
 
-### Beat 8 — the evidence fragment (one sentence)
+### Beat 8 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
-*The archive kept the original: the door log that put me in Varn's lab was written three hours
-after he died.* Drawing: `evidence.svg`, a shard. It contradicts the case the way the spec asks:
-the record that convicts him is shown to be made after the fact.
+*In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked
+the corridor at 02:14, alone. Mara can ask her what she saw.* Drawing: `corridor.svg`, the
+recording itself: the corridor outside Varn's lab in perspective, as the bot saw it from the
+pillar's shadow, with the cleaner walking it alone, framed by the viewfinder's brackets.
 
-**Proposed replacement (2026-12-14, not shipped).** The write-once archive this sentence relies on
-was dropped from §3 (see `docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`).
-If the owner moves the demo to the new design, beat 8 would read: *In a stratum a day behind home,
-my bot watched that night again: the cleaner in the clip walked the corridor at 02:14 alone — and
-Mara can ask her what she saw.* The demo still ships the sentence above until then, because the
-demo's site, program and checkpoints are built around the archive.
+The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choice to make: the
+player never sends a guess, and the press confirms what the mission made certain (the owner,
+2026-12-14).
+
+### Beat 9 — Mara's reply (one sentence)
+
+*Mara: "The cleaner remembers that corridor, and she was alone in it. The clip is out, and the
+Arbiter can't close at dawn. Now find me who sent the courier."* Drawing: `lawyer.svg` again, since
+the reply is hers. The first half confirms the lead; the second is her next request, which the
+player could not know while waiting for it. The demo ends on it.
+
+Between the two, a directive asks the player to build up while she checks (more bots, a crew at the
+Rift); her reply comes on her own clock, whatever the player has done.
 
 ---
 

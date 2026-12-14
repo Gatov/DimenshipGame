@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -14,25 +15,118 @@ namespace Dimenship.ShellModel.Tests;
 public class PublisherDemoTests
 {
     [Test]
-    public void TheDemo_HasTheSpecsElevenBeats_InOrder()
+    public void TheDemo_HasItsThirteenBeats_InOrder()
     {
         var beats = PublisherDemo.Beats;
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
             "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "watch",
-            "debrief", "fix", "lead",
+            "debrief", "fix", "lead", "prepare", "reply",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
             BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Plate,
             BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Debrief, BeatKind.Directive,
-            BeatKind.Plate,
+            BeatKind.Plate, BeatKind.Directive, BeatKind.Plate,
         }));
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
-            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7" }));
+            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 0, 1, 1, 3, 0, 2, 0 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 0, 1, 1, 3, 0, 2, 0, 4, 0 }));
+    }
+
+    [Test]
+    public void TheDemoEnds_OnMarasReply()
+    {
+        var beats = PublisherDemo.Beats;
+
+        Assert.That(beats.Select(b => b.Id).TakeLast(5), Is.EqualTo(new[] { "debrief", "fix", "lead", "prepare", "reply" }));
+        Assert.That(beats[^1].Kind, Is.EqualTo(BeatKind.Plate));
+        Assert.That(beats[^1].Art, Is.EqualTo(new[] { "demo/lawyer.svg" }));
+        Assert.That(beats[^1].Body, Has.Count.EqualTo(1));
+        Assert.That(beats[^1].Body[0], Does.StartWith("Mara: \u201cThe cleaner remembers that corridor"));
+    }
+
+    [Test]
+    public void TheLeadPlate_SubmitsToMara()
+    {
+        var lead = PublisherDemo.Beats.Single(b => b.Id == "lead");
+
+        Assert.That(lead.Kind, Is.EqualTo(BeatKind.Plate));
+        Assert.That(lead.CloseText, Is.EqualTo("SUBMIT TO MARA"));
+        Assert.That(lead.SubmitsLead, Is.True);
+        Assert.That(lead.Art, Is.EqualTo(new[] { "demo/corridor.svg" }));
+        Assert.That(PublisherDemo.Beats.Where(b => b.SubmitsLead).Select(b => b.Id), Is.EqualTo(new[] { "lead" }));
+        Assert.That(PublisherDemo.Beats.Where(b => b.Id != "lead").Select(b => b.CloseText), Is.All.Null);
+    }
+
+    [Test]
+    public void TheWait_OnlyWaitsForMara()
+    {
+        var prepare = PublisherDemo.Beats.Single(b => b.Id == "prepare");
+
+        Assert.That(prepare.Kicker, Is.EqualTo("DIRECTIVE 8"));
+        Assert.That(prepare.Art, Is.EqualTo(new[] { "demo/launch_pad.svg" }));
+        Assert.That(prepare.Objectives.Select(o => (o.Text, o.Suggested)), Is.EqualTo(new[]
+        {
+            ("A second extraction bot is assembled", true),
+            ("Two bots sent to the Shallow Rift", true),
+            ("The craft is home", true),
+            ("Mara's reply arrives", false),
+        }));
+        Assert.That(PublisherDemo.Beats.Where(b => b.Id != "prepare").SelectMany(b => b.Objectives).Where(o => o.Suggested), Is.Empty);
+    }
+
+    [Test]
+    public void MarasReply_ArrivesReplyLagTicksAfterTheLead_AndStays()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        const long lead = 400;
+        DemoState At(long tick, long? submitted) =>
+            new(snapshot with { Tick = tick }, CorridorWatch.Preset, false, new HashSet<MissionId>(), null, submitted);
+
+        Assert.That(PublisherDemo.ReplyArrived(At(lead + PublisherDemo.ReplyLagTicks - 1, lead)), Is.False);
+        Assert.That(PublisherDemo.ReplyArrived(At(lead + PublisherDemo.ReplyLagTicks, lead)), Is.True);
+        Assert.That(PublisherDemo.ReplyArrived(At(lead + PublisherDemo.ReplyLagTicks + 10_000, lead)), Is.True);
+        Assert.That(PublisherDemo.ReplyArrived(At(lead + PublisherDemo.ReplyLagTicks + 10_000, null)), Is.False);
+    }
+
+    /// <summary>
+    /// The crew line counts only a trip launched after the lead went to Mara: the rift beat's one-bot
+    /// trip is still on the ledger, delivered, and must not tick a line about two bots, nor a later
+    /// one-bot trip.
+    /// </summary>
+    [Test]
+    public void TheOneBotRiftTrip_NeverTicksTheCrewLine()
+    {
+        var vessel = new Vessel();
+        var prepare = PublisherDemo.Beats.Single(b => b.Id == "prepare");
+        var crew = prepare.Objectives.Single(o => o.Text == "Two bots sent to the Shallow Rift");
+        var home = prepare.Objectives.Single(o => o.Text == "The craft is home");
+        var rift = Vessel.Catalog.Strata.Single(s => s.Id.Value == "shallow_rift");
+        var hold = Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
+        MissionState Trip(long id, long departed, int bots, MissionPhase phase) =>
+            new(new MissionId(id), rift.Id, new ExecutorId("dock_a"), MissionKind.Mining, phase, departed, null,
+                new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, new StorageId("dock_a_hold"),
+                SiteWork.Of(rift, hold, bots));
+        const long lead = 900;
+        DemoState With(params MissionState[] missions) =>
+            new(vessel.Engine.Snapshot with { Tick = 2_000, Missions = missions }, CorridorWatch.Preset, false,
+                new HashSet<MissionId>(), null, lead);
+
+        var oneBotBefore = Trip(1, 300, 1, MissionPhase.Delivered);
+        var twoBotsBefore = Trip(1, 300, 2, MissionPhase.Delivered);
+        var oneBotAfter = Trip(2, 1_000, 1, MissionPhase.Delivered);
+        var twoBotsAfter = Trip(3, 1_000, 2, MissionPhase.Working);
+
+        Assert.That(crew.Done(With(oneBotBefore)), Is.False);
+        Assert.That(crew.Done(With(twoBotsBefore)), Is.False);
+        Assert.That(crew.Done(With(oneBotBefore, oneBotAfter)), Is.False);
+        Assert.That(home.Done(With(oneBotBefore, oneBotAfter)), Is.False);
+        Assert.That(crew.Done(With(oneBotBefore, twoBotsAfter)), Is.True);
+        Assert.That(home.Done(With(oneBotBefore, twoBotsAfter)), Is.False);
+        Assert.That(home.Done(With(oneBotBefore, twoBotsAfter with { Phase = MissionPhase.Delivered })), Is.True);
     }
 
     /// <summary>
@@ -81,7 +175,7 @@ public class PublisherDemoTests
 
         Assert.That(Beat("program").Body, Is.EqualTo(new[]
         {
-            "The evidence bot runs Corridor Watch: walk to the corridor, find the corridor corner, record, come home.",
+            "The evidence bot runs Corridor Watch: walk in to the alcove, on to the corridor corner, record what passes, come home.",
             "Read it through before the bot goes.",
         }));
         Assert.That(Beat("program").Objectives.Single().Text, Is.EqualTo("Corridor Watch is open in Programs"));
@@ -92,9 +186,11 @@ public class PublisherDemoTests
         {
             "The evidence bot is in the hangar", "Launched to the Native Strata · a day behind", "The craft is home",
         }));
-        Assert.That(Beat("watch").Body, Is.EqualTo(new[] { "Send the evidence bot to the Native Strata · a day behind and bring the craft home." }));
+        Assert.That(Beat("evidence_bot").Body, Is.EqualTo(new[] { "Watching that night again needs a bot that can watch unseen. Have the factory make an evidence bot." }));
+        Assert.That(Beat("watch").Title, Is.EqualTo("Watch the night again"));
+        Assert.That(Beat("watch").Body, Is.EqualTo(new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home." }));
         Assert.That(Beat("watch").Hint, Is.EqualTo(
-            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata · a day behind, then CONFIRM LAUNCH."));
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and NATIVE STRATA \u00b7 A DAY BEHIND, then CONFIRM LAUNCH."));
 
         var debrief = Beat("debrief");
         Assert.That(debrief.Title, Is.EqualTo("Debrief"));
@@ -108,7 +204,7 @@ public class PublisherDemoTests
             "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
         }));
         Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the corridor", "The craft is home" }));
-        Assert.That(fix.Hint, Is.EqualTo("Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata · a day behind, CONFIRM LAUNCH."));
+        Assert.That(fix.Hint, Is.EqualTo("Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH."));
         Assert.That(fix.Next!(StateOf(null!, null)), Is.EqualTo("debrief"));
     }
 

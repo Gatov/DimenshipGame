@@ -67,6 +67,8 @@ public class DemoArtTests
         Assert.That(Art("program"), Is.EqualTo(new[] { "demo/program_card.svg" }));
         Assert.That(Art("watch"), Is.EqualTo(new[] { "missions/scenes/native_day_behind.svg" }));
         Assert.That(Art("fix"), Is.EqualTo(new[] { "demo/program_card.svg" }));
-        Assert.That(Art("lead"), Is.EqualTo(new[] { "demo/evidence.svg" }));
+        Assert.That(Art("lead"), Is.EqualTo(new[] { "demo/corridor.svg" }));
+        Assert.That(Art("prepare"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
+        Assert.That(Art("reply"), Is.EqualTo(new[] { "demo/lawyer.svg" }));
     }
 }

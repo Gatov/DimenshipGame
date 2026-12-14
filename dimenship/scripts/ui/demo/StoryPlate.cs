@@ -101,6 +101,9 @@ public sealed partial class StoryPlate : ColorRect
     /// </summary>
     public void Bind(Beat beat)
     {
+        // The lead's plate says SUBMIT TO MARA (demo design, Decision 5): one button and no choice,
+        // because the press confirms what the mission made certain. Every other plate says CONTINUE.
+        _continue.Text = beat.CloseText ?? "CONTINUE";
         _body.Bind(beat.Art, beat.Body);
         Fit();
         Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, 0));

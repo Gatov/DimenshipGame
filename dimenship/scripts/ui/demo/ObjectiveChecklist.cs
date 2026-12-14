@@ -10,6 +10,11 @@ namespace Dimenship.Ui;
 /// copies so the two cannot word or mark one objective differently while the player looks from
 /// one to the other.
 /// <para>
+/// A suggested objective (<see cref="Objective.Suggested"/>, the wait's three) is worded
+/// <c>Suggested · </c> and drawn faint, ticked or not, so a presenter reads at a glance which line
+/// the beat waits for: the one in full strength. The mark is the same ○ and ✓ as any other's.
+/// </para>
+/// <para>
 /// Rows are rebuilt only by <see cref="Bind"/>, when the beat changes, because that is the only
 /// time their number can. <see cref="Refresh"/> rewrites marks in place, and only those that
 /// changed: rebuilding per snapshot would allocate a row of nodes several times a second for a
@@ -24,6 +29,9 @@ namespace Dimenship.Ui;
 public sealed partial class ObjectiveChecklist : VBoxContainer
 {
     private const string Done = "✓";
+
+    /// <summary>What a suggested objective's text begins with.</summary>
+    private const string SuggestedPrefix = "Suggested · ";
     private const string Open = "○";
 
     private readonly List<Label> _marks = new();
@@ -70,10 +78,15 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
             // the rest of the console is made of.
             var text = new Label
             {
-                Text = objective.Text,
+                Text = objective.Suggested ? $"{SuggestedPrefix}{objective.Text}" : objective.Text,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
             };
+            if (objective.Suggested)
+            {
+                text.AddThemeColorOverride("font_color", ShellPalette.TextFaint);
+            }
+
             row.AddChild(text);
 
             if (_fontSize is { } size)

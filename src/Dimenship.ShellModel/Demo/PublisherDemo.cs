@@ -20,18 +20,26 @@ namespace Dimenship.ShellModel.Demo;
 /// fails the play-through test, which is where it should fail.
 /// </para>
 /// <para>
-/// The intro, the lawyer's words and the evidence fragment are the story's, and
+/// The intro, the lawyer's words, the lead and Mara's reply are the story's, and
 /// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
 /// of one there, so the story cannot drift into code that nobody reads as a story. The lawyer's
 /// words are not copied here: the beat reads <see cref="StoryPlates.Lawyer"/>, the plate the
 /// Introduction plays when its first mining trip is home, so one sentence serves both.
 /// </para>
 /// <para>
-/// The path is a loop. <c>corridor</c> sends the evidence bot out, <c>debrief</c> judges the trip by
+/// The path is a loop. <c>watch</c> sends the evidence bot out, <c>debrief</c> judges the trip by
 /// the program it launched with, and a trip that was not recorded goes on to <c>fix</c>, which
-/// sends the bot again and returns to <c>debrief</c>. Only a recording reaches <c>evidence</c>, so a
+/// sends the bot again and returns to <c>debrief</c>. Only a recording reaches <c>lead</c>, so a
 /// presenter whose first program is already right is never walked through a fix they did not need.
 /// The beat list has no way to fail a presenter out of the demo: the loop ends when the program does.
+/// </para>
+/// <para>
+/// After it the demo waits on Mara (demo design, Decisions 5 to 7). <c>lead</c> is the recording, and
+/// its button, SUBMIT TO MARA, is a confirmation and never a choice: a lead is never a guess. The
+/// director remembers the tick it was pressed, and <c>prepare</c> asks the player to build up while
+/// she checks, with three suggested objectives it does not wait for and one it does, her reply,
+/// which arrives <see cref="ReplyLagTicks"/> later whatever the player has done. <c>reply</c> is her
+/// answer and her next request, and the demo ends on it, because the request is what the wait was for.
 /// </para>
 /// </summary>
 public static class PublisherDemo
@@ -83,7 +91,7 @@ public static class PublisherDemo
         Plate("lawyer", StoryPlates.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
-            "The corridor needs a different kind of bot. Have the factory make an evidence bot.",
+            "Watching that night again needs a bot that can watch unseen. Have the factory make an evidence bot.",
             new[] { new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)) },
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
@@ -91,7 +99,7 @@ public static class PublisherDemo
         Directive(5, "program", "Program it",
             new[]
             {
-                "The evidence bot runs Corridor Watch: walk to the corridor, find the corridor corner, record, come home.",
+                "The evidence bot runs Corridor Watch: walk in to the alcove, on to the corridor corner, record what passes, come home.",
                 "Read it through before the bot goes.",
             },
             new[] { new Objective("Corridor Watch is open in Programs", d => d.ProgramOpen) },
@@ -99,15 +107,15 @@ public static class PublisherDemo
             "demo/program_card.svg",
             opensProgram: CorridorWatch.Key),
 
-        Directive(6, "watch", "Recover the evidence",
-            "Send the evidence bot to the Native Strata · a day behind and bring the craft home.",
+        Directive(6, "watch", "Watch the night again",
+            "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home.",
             new[]
             {
                 new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
                 new Objective("Launched to the Native Strata · a day behind", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata · a day behind, then CONFIRM LAUNCH.",
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and NATIVE STRATA \u00b7 A DAY BEHIND, then CONFIRM LAUNCH.",
             "missions/scenes/native_day_behind.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
@@ -121,15 +129,49 @@ public static class PublisherDemo
                 new Objective("Relaunched to the corridor", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata · a day behind, CONFIRM LAUNCH.",
+            "Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH.",
             "demo/program_card.svg",
             next: _ => "debrief"),
 
         Plate("lead", new[]
         {
-            "The archive kept the original: the door log that put me in Varn's lab was written three hours after he died.",
-        }, "demo/evidence.svg"),
+            "In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked the corridor at 02:14, alone. Mara can ask her what she saw.",
+        }, "demo/corridor.svg") with { CloseText = "SUBMIT TO MARA", SubmitsLead = true },
+
+        Directive(8, "prepare", "While Mara checks",
+            "Mara is putting the lead to the cleaner, at home. When she answers she will need something new, and nothing says what yet. Build up while you wait: mine, and assemble bots.",
+            new[]
+            {
+                new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot), Suggested: true),
+                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d).Any(), Suggested: true),
+                new Objective("The craft is home", d => CrewTrips(d).Any(m => m.Phase == MissionPhase.Delivered), Suggested: true),
+                new Objective("Mara's reply arrives", ReplyArrived),
+            },
+            "Robotics: ASSEMBLE an Extraction Bot. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
+            "demo/launch_pad.svg"),
+
+        Plate("reply", new[]
+        {
+            "Mara: \u201cThe cleaner remembers that corridor, and she was alone in it. The clip is out, and the Arbiter can't close at dawn. Now find me who sent the courier.\u201d",
+        }, "demo/lawyer.svg"),
     };
+
+    /// <summary>
+    /// How long Mara takes to answer, in ticks from the press of SUBMIT TO MARA (demo design,
+    /// Decision 6). Her clock and not the player's: the reply comes whatever the vessel has done, and
+    /// it is tuned so a presenter who follows the suggestions brings the two-bot trip home a little
+    /// before it, which the autopilot measures. A constant and not a site's or a scenario's, because
+    /// the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
+    /// </summary>
+    public const long ReplyLagTicks = 600;
+
+    /// <summary>
+    /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.
+    /// It lasts once it holds, as every objective must, because time only moves forward; and it is
+    /// false before the lead, so no snapshot can reach her reply without SUBMIT TO MARA.
+    /// </summary>
+    public static bool ReplyArrived(DemoState state) =>
+        state.LeadSubmittedAt is { } submitted && state.Snapshot.Tick >= submitted + ReplyLagTicks;
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
         new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, art);
@@ -201,6 +243,33 @@ public static class PublisherDemo
     /// </summary>
     private static bool Assembled(WorldSnapshot snapshot, string bot) =>
         Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));
+
+    /// <summary>
+    /// Two whole extraction bots aboard, in a storage or a craft's manifest, with no order for one
+    /// under way: <see cref="Assembled"/>'s rule for a second bot, counting the first wherever it is,
+    /// because the presenter may have sent it mining again before making the second. It lasts, since a
+    /// bot sent is still counted in its craft and one landed is back in the hangar. A craft unloading is
+    /// not counted: its bots land in the hangar in the tick it lands, and counting both would read one
+    /// bot as two.
+    /// </summary>
+    private static bool SecondBotAssembled(WorldSnapshot snapshot)
+    {
+        var bot = new ItemId(ExtractionBot);
+        var aboard = snapshot.Storages.Sum(s => s.Items.Where(i => i.Id == bot).Sum(i => i.Amount))
+            + snapshot.Missions.Where(m => m.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound).Sum(m => m.Manifest.Where(a => a.Item == bot).Sum(a => a.Quantity));
+        return aboard >= 2_000 && !RecipeOrder.UnderWay(snapshot, bot);
+    }
+
+    /// <summary>
+    /// The Rift trips a crew of two or more flew after the lead went to Mara. The launch time is what
+    /// keeps the rift beat's one-bot trip, still on the ledger and delivered, from ticking a line about
+    /// a crew; the manifest is what keeps a later one-bot trip from doing so.
+    /// </summary>
+    private static IEnumerable<MissionState> CrewTrips(DemoState d) =>
+        d.LeadSubmittedAt is not { } submitted
+            ? Enumerable.Empty<MissionState>()
+            : d.Snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted
+                && m.Manifest.Where(a => a.Item.Value == ExtractionBot).Sum(a => a.Quantity) >= 2_000);
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);
