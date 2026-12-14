@@ -339,7 +339,7 @@ public static class ShellPalette
     public const int FontHeading = 14;
 
     /// <summary>
-    /// A command button's least height (<see cref="ShellTheme.ApplyCommand"/>): BUILD, LOAD, LAUNCH,
+    /// A command button's least height (<see cref="ShellTheme.ApplyCommand"/>): BUILD, LAUNCH,
     /// UNLOAD TO HOLD and a plate's CONTINUE. At a row's height BUILD was a small box a playtester
     /// had to hunt for under the readings above it.
     /// </summary>

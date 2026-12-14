@@ -221,7 +221,7 @@ public static class ShellTheme
     /// theme because glass is a property of where a button sits, not of buttons in general.
     /// </summary>
     /// <summary>
-    /// Sizes a command button, one that changes the world or moves the story on (BUILD, LOAD,
+    /// Sizes a command button, one that changes the world or moves the story on (BUILD,
     /// LAUNCH, CONTINUE): at least <see cref="ShellPalette.ActionButtonWidth"/> by
     /// <see cref="ShellPalette.ActionButtonHeight"/>, at heading size. A minimum size is a
     /// <see cref="Control"/> property and not a theme item, so it is set here, once, rather than at

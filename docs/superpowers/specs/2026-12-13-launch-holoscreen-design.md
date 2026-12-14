@@ -1,6 +1,6 @@
 # Launch holoscreen and the hangar: choosing a mission and crewing the craft
 
-Status: Draft
+Status: Step A built
 
 ## Goal
 
@@ -446,3 +446,53 @@ rule here. Multi-bot trips stay fully supported.
 - **Story locks.** They are a scenario flag, so Free play and the demo open everything.
 - **The lawyer's text.** It moves to one shared ShellModel source.
 - **Saves.** Version 4 is refused, not upgraded.
+
+## Decided in building (Step A)
+
+These were settled while `docs/superpowers/plans/2026-12-13-launch-holoscreen-a.md` was built, each
+where the design left a choice open or the build showed it was wrong. Steps B and C are not built, and
+the decisions above still bind them.
+
+- **The four questions the planner raised, as answered.**
+  - A pad's hangar is authored on the scenario facility beside `localStorage` and not inside
+    `placement`, then seeded onto `FacilityInstance.Hangar` and saved. The engine is built from
+    `(catalog, state)` alone and placement never reaches a save, so the link had to be state. A saved
+    dock that names another hangar than the scenario's is reported as drift.
+  - Decision 11 is built as written: every save below version 5 is refused before the upgrade chain
+    runs. The three existing upgrade steps are kept, unreachable and documented as such, and the tests
+    that loaded a version 1 or 3 save became refusal tests.
+  - The demo's copy changed only where a sentence named a control A removes (LOAD, SITE, "put the bot on
+    the pad"). Its directives still keep their ACKNOWLEDGE.
+  - A hangar accepts bots and nothing else (`BotAcceptance`, with `ItemAcceptance` asking it and
+    `WorkpieceAcceptance` together), and a draft that sends anything else there says
+    `BotNotAccepted`, in the hangar's sentence.
+- **Bay 2 reads `CLOSED · ONE BOT PER TRIP`**, at every site, because every trip takes one bot in A.
+  Step B replaces it with `CLOSED · SITE LIMIT n` where a site's limit closes a bay.
+- **`GO TO LAUNCH PAD` is used only by the Debug menu** (debug builds), so the command can be exercised
+  and photographed. No briefing carries it until C, and the demo's directives keep their ACKNOWLEDGE,
+  because the command would change the rehearsal's route. It never opens the holoscreen.
+- **The screen does not pause the vessel.** It holds the accelerators, which is all Decision 3 asks, and
+  Space does nothing while it is up.
+- **The halo's two constants** are `SelectionHalo.PulseMs` 600 and `SteadyPermille` 600, tuned on screen.
+  It pulses once on a change of selection and is settled on a restore, so a view change does not pulse.
+- **The hangar stays under the Launch Pads, and the router learned a detour for it.** The facing sides
+  could not reach it from the factory column without 16 crossings against a bound of 5, and moving the
+  hangar off the pads was the alternative. `GraphRouting` offers each elbow the way round its source and
+  keeps it only where the whole layout crosses strictly fewer, so no other route moved. The detour is slow
+  enough that `GraphRouting.Remembered` answers a repeat layout from memory.
+- **The vessel's power budget did not move.** The hangar's lines draw 100 each, so a fully built vessel
+  stands at 9,800 of 10,000, and the energy capacity is unchanged.
+- **The hangar card lists bots only**, as `EXTRACTION BOT ×2`, because the snapshot lists every item in
+  every storage and a hangar can never hold the rest.
+- **A site's `requires` is at most one entry, one whole bot**, checked by the loader (Decision 7 at one
+  bot).
+- **The holoscreen is framed over the centre view and the console**, so the inspector stays visible,
+  where the mockup covers the console too. It is built afresh on each opening and parks nothing.
+- **A bay the player emptied stays empty; one emptied because its bot left fills again** when a bot is
+  free, so a screen open while ASSEMBLE finishes does not need the bot put in by hand.
+- **`ShellRoot.KeysHeld()` is the one question** for releasing the accelerators, and the demo overlay asks
+  it without its own hold, or it would block its own release. A briefing acknowledged under an open
+  holoscreen leaves Space inert.
+- **The rehearsal autopilot waits for the screen to rise** (`LaunchHoloscreen.Revealing`) and confirms
+  the launch as its own move, which names a refusal. The demo's checkpoints were re-recorded by
+  the tool, and the rehearsal is clean at 1920x1080 and 1280x720 in 4:30.

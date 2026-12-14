@@ -178,7 +178,7 @@ public static class PublisherDemo
     /// (<see cref="RecipeOrder.UnderWay"/>), which is to say when ASSEMBLE's plan has carried it to
     /// the hangar and let it go. Aboard alone ticked while the bot still sat in the factory's buffer
     /// or on the line to the hold, held for the plan that made it. The next beat then opened on a
-    /// bot the hold could not count as free stock, so its LOAD planned a second bot behind the
+    /// bot the hold could not count as free stock, so the next order planned a second bot behind the
     /// first; F8 stopped where the first order finished, with the bot part-way onto the pad, and
     /// LAUNCH was refused; and the second order finished mid-flight, which pauses the driver and
     /// stood the trip still under the presenter.
