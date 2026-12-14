@@ -109,4 +109,15 @@ public class StageMarksTests
     }
 
     private static double Deg(double degrees) => degrees * Math.PI / 180d;
+
+    [TestCase(0, 1000)]
+    [TestCase(4, 1000)]
+    [TestCase(5, 760)]
+    [TestCase(10, 880)]
+    [TestCase(15, 1000)]
+    public void FlamePermille_FlickersThroughThreeLengths_ByTheMoment(int permille, int length)
+    {
+        Assert.That(StageMarks.FlamePermille(permille), Is.EqualTo(length));
+    }
 }
+

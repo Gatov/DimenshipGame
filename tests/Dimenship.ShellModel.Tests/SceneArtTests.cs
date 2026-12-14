@@ -64,7 +64,7 @@ public class SceneArtTests
         foreach (var (scene, trip, timeline) in cases)
         {
             var places = Scene(scene).Places;
-            var named = timeline.Places.Append(SceneArtSerializer.Approach).Append(SceneArtSerializer.Landing);
+            var named = timeline.Places.Append(SceneArtSerializer.Landing);
 
             foreach (var place in named)
             {
@@ -76,21 +76,20 @@ public class SceneArtTests
     /// <summary>
     /// The second miner leaves from the same side of the craft as the first, its open starboard
     /// cradle: on <c>dock</c>'s side of the station (<c>landing</c>), so no flight out crosses the
-    /// hull, and at least the miner's drawn height (46 of its 64-unit glyph) above or below
+    /// hull, and at least a miner's side (<see cref="MissionGlyphs.MinerSide"/>) above or below
     /// <c>dock</c>, so the two docked miners stand apart. A second dock mirrored to port was
     /// rejected, because every leg from there to a stand-off crossed the craft.
     /// </summary>
     [Test]
     public void TheRiftScene_PlacesASecondDock()
     {
-        const int MinerDrawnHeight = 46;
         var places = Scene("shallow_rift").Places;
 
         Assert.That(places.ContainsKey("dock_2"), Is.True);
         var (landing, dock, dock2) = (places["landing"], places["dock"], places["dock_2"]);
         Assert.That(Math.Sign(dock2.X - landing.X), Is.EqualTo(Math.Sign(dock.X - landing.X)).And.Not.Zero,
             "on the first dock's side of the craft");
-        Assert.That(Math.Abs(dock2.Y - dock.Y), Is.GreaterThanOrEqualTo(MinerDrawnHeight), "a miner's height from the first dock");
+        Assert.That(Math.Abs(dock2.Y - dock.Y), Is.GreaterThanOrEqualTo(MissionGlyphs.MinerSide), "a miner's side from the first dock");
     }
 
     /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
@@ -98,4 +97,81 @@ public class SceneArtTests
         Vessel.Catalog.Stratum(new StratumId(site))!,
         Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
         bots);
+
+    /// <summary>
+    /// The Rift is worked one rock a sortie (rift mining animation spec, Decision 3): it must place a
+    /// worked rock and a stand-off for every sortie a site may have, each a rock actor, so a rock can
+    /// be collected away without a later sortie flying back to where it was.
+    /// </summary>
+    [Test]
+    public void TheRift_PlacesAWorkedRock_ForEverySortieASiteMayHave()
+    {
+        var rift = Scene("shallow_rift");
+        var actors = rift.Rocks.Select(r => r.Place).ToHashSet();
+
+        Assert.That(DemoTimelines.RiftRocks, Is.EqualTo(SiteWork.MaxSorties));
+        for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
+        {
+            Assert.That(rift.Places.ContainsKey($"stand_{k}"), Is.True, $"stand_{k}");
+            Assert.That(actors, Does.Contain($"rock_{k}"), $"rock_{k} is a rock actor");
+        }
+    }
+
+    [Test]
+    public void SortieK_WorksRockK()
+    {
+        var rift = DemoTimelines.Rift(WorkAt("shallow_rift"));
+        var cuts = rift.Bot.Where(e => e.Kind == TimelineEventKind.Cut).Select(e => e.Face).ToList();
+
+        Assert.That(cuts, Is.EqualTo(Enumerable.Range(1, cuts.Count).Select(k => $"rock_{k}")));
+    }
+
+    /// <summary>
+    /// The Rift is framed 200 units tall, and the feed's strips cover about 20 units at the window's
+    /// top and bottom, so the miner's work keeps between y 75 and y 225 (Decision 2).
+    /// </summary>
+    [Test]
+    public void TheRiftsWork_KeepsClearOfTheFeedsStrips()
+    {
+        var rift = Scene("shallow_rift");
+
+        Assert.That(rift.ViewHeight, Is.EqualTo(200));
+        foreach (var (id, (_, y)) in rift.Places.Where(p => p.Key.StartsWith("rock_") || p.Key.StartsWith("stand_")))
+        {
+            Assert.That(y, Is.InRange(75, 225), id);
+        }
+    }
+
+    /// <summary>
+    /// A straight leg from either dock to a stand-off crosses no rock but its own (Decision 3), worked
+    /// or field: a miner flying through a rock reads as a scene with no depth. The second dock is held
+    /// to every stand-off and not only the ones a two-bot Rift trip flies to, because a longer site
+    /// would send its miner to the rest.
+    /// </summary>
+    [Test]
+    public void NoLegFromADock_CrossesAnotherRock([Values("dock", "dock_2")] string from)
+    {
+        var rift = Scene("shallow_rift");
+        var dock = rift.Places[from];
+
+        for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
+        {
+            var stand = rift.Places[$"stand_{k}"];
+            foreach (var rock in rift.Rocks.Where(r => r.Place != $"rock_{k}"))
+            {
+                var centre = rift.Places[rock.Place];
+                Assert.That(DistanceToSegment(centre, dock, stand), Is.GreaterThan(rock.Radius),
+                    $"the leg from {from} to stand_{k} crosses {rock.Place}");
+            }
+        }
+    }
+
+    private static double DistanceToSegment((int X, int Y) p, (int X, int Y) a, (int X, int Y) b)
+    {
+        double dx = b.X - a.X, dy = b.Y - a.Y;
+        var t = Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / ((dx * dx) + (dy * dy)), 0d, 1d);
+        var (x, y) = (a.X + (t * dx), a.Y + (t * dy));
+        return Math.Sqrt(((p.X - x) * (p.X - x)) + ((p.Y - y) * (p.Y - y)));
+    }
 }
+

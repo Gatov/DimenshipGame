@@ -69,7 +69,7 @@ public class PacedSortieTests
     }
 
     [Test]
-    public void WhilePaused_TheKernelsMomentIsDrawn()
+    public void WithNoRealTimeATick_AsInADemoShell_TheKernelsMomentIsDrawn()
     {
         var (kernel, at) = At(16000);
 

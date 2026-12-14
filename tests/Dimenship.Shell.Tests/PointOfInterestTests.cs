@@ -33,4 +33,13 @@ public class PointOfInterestTests
         Assert.That(PointOfInterest.Follow((1600, 400), Window, (1590, 390), 250), Is.EqualTo((1200, 200, 400, 200)));
     [Test] public void Follow_AWindowAsWideAsTheCanvas_StaysAtItsEdge() =>
         Assert.That(PointOfInterest.Follow((1600, 400), (0, 100, 1600, 200), (10, 200), 250), Is.EqualTo((0, 100, 1600, 200)));
+    [Test] public void AViewHeight_FramesAShorterWindow_CentredOnTheFocus() =>
+        Assert.That(PointOfInterest.Frame((1600, 300), (500, 150), (1100, 210), viewHeight: 200), Is.EqualTo((0, 50, 1047, 200)));
+    [Test] public void AViewHeight_FramesACardsSquare_AsTallAsIt() =>
+        Assert.That(PointOfInterest.Frame((1600, 300), (500, 150), (180, 180), viewHeight: 200), Is.EqualTo((400, 50, 200, 200)));
+    [Test] public void AViewHeightNearTheBottom_IsStillMovedInsideTheCanvas() =>
+        Assert.That(PointOfInterest.Frame((1600, 300), (500, 290), (180, 180), viewHeight: 200), Is.EqualTo((400, 100, 200, 200)));
+    [Test] public void AViewHeightAsTallAsTheCanvas_FramesAsWithoutOne() =>
+        Assert.That(PointOfInterest.Frame((1600, 400), (800, 200), (180, 180), viewHeight: 400),
+            Is.EqualTo(PointOfInterest.Frame((1600, 400), (800, 200), (180, 180))));
 }

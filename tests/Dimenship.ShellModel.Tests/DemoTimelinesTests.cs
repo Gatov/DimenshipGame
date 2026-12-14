@@ -362,30 +362,30 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void ThePose_HasTheBotAboard_UntilTheCraftHasLanded()
+    public void ThePose_HasTheBotAboard_UntilTheCraftHasShiftedIn()
     {
         var timeline = Of(ArchiveRetrieval.Preset);
         var post = new Leg("patrol_post", "patrol_post", 0);
 
         var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40), timeline);
-        Assert.That(preparing, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post)));
+        Assert.That(preparing, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Absent, 0), null, null, post)));
 
         var outbound = StagePose.At(new TripMoment(MissionPhase.Outbound, 600, 200), timeline);
-        Assert.That(outbound, Is.EqualTo(new StagePose(new Leg("approach", "landing", 600), null, null, post)));
+        Assert.That(outbound, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Awaited, 0), null, null, post)));
 
         var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400), timeline);
-        Assert.That(working.Craft, Is.EqualTo(new Leg("landing", "landing", 0)));
+        Assert.That(working.Craft, Is.EqualTo(new CraftShift(CraftPresence.Present, 0)));
         Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Archive, 500)));
         Assert.That(working.Doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(working.Patrol, Is.EqualTo(post));
 
-        var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 250, 800), timeline);
-        Assert.That(inbound, Is.EqualTo(new StagePose(new Leg("landing", "approach", 250), null, null, post)));
+        var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 150, 800), timeline);
+        Assert.That(inbound, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.ShiftingOut, 500), null, null, post)));
 
         foreach (var phase in new[] { MissionPhase.Unloading, MissionPhase.Delivered })
         {
             var home = StagePose.At(new TripMoment(phase, 1000, 1000), timeline);
-            Assert.That(home, Is.EqualTo(new StagePose(new Leg("approach", "approach", 0), null, null, post)), phase.ToString());
+            Assert.That(home, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Absent, 0), null, null, post)), phase.ToString());
         }
     }
 
@@ -443,14 +443,15 @@ public class DemoTimelinesTests
     /// <summary>
     /// The step A layout, written out again from its rule: sortie <c>k</c> in the kernel's slot
     /// <c>[RoundStart(k), RoundStart(k + 1))</c>, its five steps at 300, 500, 700, 950 and 1000 of the
-    /// slot, from and to the one dock. A one-bot trip must still be exactly this.
+    /// slot, from and to the one dock, to <c>rock_{k + 1}</c> (the rift mining animation's one rock per
+    /// sortie). A one-bot trip must still be exactly this.
     /// </summary>
     private static List<TimelineEvent> StepALayout(SiteWork work)
     {
         var events = new List<TimelineEvent>();
         for (var k = 0; k < work.Sorties; k++)
         {
-            var (stand, rock) = ($"stand_{(k % 6) + 1}", $"rock_{(k % 6) + 1}");
+            var (stand, rock) = ($"stand_{k + 1}", $"rock_{k + 1}");
             var start = work.RoundStart(k);
             var length = work.RoundStart(k + 1) - start;
             int At(int share) => start + (length * share / 1000);

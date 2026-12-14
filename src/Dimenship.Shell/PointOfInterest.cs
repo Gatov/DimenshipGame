@@ -22,24 +22,33 @@ public static class PointOfInterest
     /// nothing. The focus is centred and then clamped, so a point near an edge never shows the
     /// canvas's void beyond it.
     /// </summary>
+    /// <para>
+    /// <paramref name="viewHeight"/>, when given, is the tallest window to show: the window is fitted
+    /// inside the canvas's width and that height, then centred and clamped inside the whole canvas.
+    /// It is how a scene with small actors is seen close (the Rift, rift mining animation spec,
+    /// Decision 2) while a scene without one frames exactly as before.
+    /// </para>
     public static (int X, int Y, int Width, int Height) Frame(
-        (int Width, int Height) canvas, (int X, int Y) focus, (int Width, int Height) shape)
+        (int Width, int Height) canvas, (int X, int Y) focus, (int Width, int Height) shape, int? viewHeight = null)
     {
         if (shape.Width <= 0 || shape.Height <= 0)
             return (0, 0, canvas.Width, canvas.Height);
 
+        // The window is fitted to the shown area, which is the canvas at most viewHeight tall.
+        var shown = (Width: canvas.Width, Height: Math.Clamp(viewHeight ?? canvas.Height, 1, canvas.Height));
+
         // Compare the two fits by cross-multiplication in long, so no ratio is rounded before it is
         // chosen between: a near-square shape must not switch to the wrong fit on a rounding error.
         int width, height;
-        if ((long)shape.Width * canvas.Height >= (long)canvas.Width * shape.Height)
+        if ((long)shape.Width * shown.Height >= (long)shown.Width * shape.Height)
         {
-            width = canvas.Width;
-            height = (int)((long)canvas.Width * shape.Height / shape.Width);
+            width = shown.Width;
+            height = (int)((long)shown.Width * shape.Height / shape.Width);
         }
         else
         {
-            height = canvas.Height;
-            width = (int)((long)canvas.Height * shape.Width / shape.Height);
+            height = shown.Height;
+            width = (int)((long)shown.Height * shape.Width / shape.Height);
         }
 
         int x = Math.Clamp(focus.X - width / 2, 0, canvas.Width - width);

@@ -443,11 +443,12 @@ public sealed partial class ShellRoot : Control
 
     /// <summary>
     /// Real milliseconds per tick at the driver's speed, for pacing a sortie in real seconds
-    /// (<c>PacedSortie</c>): 0 while paused, and 0 in a demo shell, whose trips stay tick-locked and
-    /// timed for ×5 (mission monitor spec, Decision 7). A demo shell is one that has a director, which
-    /// outlives its overlay, so the trip after the last beat is not suddenly paced.
+    /// (<c>PacedSortie</c>), paused or not, so a pause freezes the paced picture where it stands; and
+    /// 0 in a demo shell, whose trips stay tick-locked and timed for ×5 (mission monitor spec, Decision
+    /// 7). A demo shell is one that has a director, which outlives its overlay, so the trip after the
+    /// last beat is not suddenly paced.
     /// </summary>
-    private int MsPerTick() => _director is not null || _driver.IsPaused ? 0 : 1000 / _driver.Speed;
+    private int MsPerTick() => _director is not null ? 0 : 1000 / _driver.RunningSpeed;
 
     /// <summary>
     /// The program the Missions panel draws <paramref name="mission"/> by: the one it launched with

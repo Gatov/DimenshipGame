@@ -252,7 +252,7 @@ public sealed partial class MissionCard : PanelContainer
 
         if (_hasScene)
         {
-            _scene!.Bind(site!, timeline!);
+            _scene!.Bind(site!, timeline!, mission.Work);
         }
 
         ApplySceneVisibility();

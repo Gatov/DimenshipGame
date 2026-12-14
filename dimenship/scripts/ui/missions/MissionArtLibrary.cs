@@ -44,9 +44,11 @@ public static class MissionArtLibrary
     /// </summary>
     public static string ScenePath(string artwork) => $"{ScenesFolder}/{artwork}";
     private const string GlyphsRoot = "res://assets/missions/glyphs";
+    private const string RocksRoot = "res://assets/missions/rocks";
 
     private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
     private static readonly Dictionary<string, string?> Glyphs = new();
+    private static readonly Dictionary<string, string?> Rocks = new();
 
     /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
     public static SceneArtEntry Scene(StratumId site)
@@ -87,6 +89,23 @@ public static class MissionArtLibrary
         return svg;
     }
 
+    /// <summary>
+    /// The SVG source of the pebble called <paramref name="shape"/> (<c>pebble_1</c>), or null when
+    /// there is no such file. A scene naming a missing pebble is refused when it loads, so this is
+    /// read only for pebbles that are there.
+    /// </summary>
+    public static string? Rock(string shape)
+    {
+        if (!Rocks.TryGetValue(shape, out var svg))
+        {
+            var path = $"{RocksRoot}/{shape}.svg";
+            svg = FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null;
+            Rocks[shape] = svg;
+        }
+
+        return svg;
+    }
+
     private static SceneArtEntry Load(StratumId site)
     {
         var file = $"{site}.json";
@@ -117,6 +136,16 @@ public static class MissionArtLibrary
                 if (!FileAccess.FileExists(artwork))
                 {
                     warnings.Add($"artwork '{parsed.Artwork}' is missing");
+                }
+
+                // A rock with no pebble would leave a sortie cutting empty space, and nothing on
+                // screen would say why, so it refuses the scene as a missing artwork does.
+                foreach (var shape in parsed.Rocks.Select(rock => rock.Shape).Distinct())
+                {
+                    if (!FileAccess.FileExists($"{RocksRoot}/{shape}.svg"))
+                    {
+                        warnings.Add($"rock shape '{shape}' is missing");
+                    }
                 }
 
                 art = parsed;
