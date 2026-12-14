@@ -19,6 +19,7 @@ The commands leave `--resolution` off: Settings opens at 1920x1080, the window y
 - **F5** resets this beat, **F6** goes back a beat, **F7** forward a beat, **F8** fast-forwards a wait to its end.
 - **Space** pauses. **Enter** acknowledges a briefing or plate.
 - Any key or click finishes a reveal that is still rising, and Enter then does not also acknowledge.
+- **Esc** or CANCEL closes the launch screen without launching. Space does nothing while it is up.
 
 ## Beat by beat
 
@@ -27,15 +28,15 @@ The commands leave `--resolution` off: Settings opens at 1920x1080, the window y
 | 0 Intro | 0:45 | Let the plate play its four drawings and sentences, then press Enter once | Nothing to wait for |
 | 1 Build the first Launch Pad | 1:15 | Enter, Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
 | 2 Assemble the extraction bot | 1:00 | Enter, Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
-| 3 Extraction mission | 1:15 | Enter, Base Graph, Launch Pad 1, pick the Rift, LOAD, LAUNCH. When home, UNLOAD TO HOLD | After LOAD, and after UNLOAD |
+| 3 Extraction mission | 1:15 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen MINING, SHALLOW RIFT, CONFIRM LAUNCH. When home, UNLOAD TO HOLD | After UNLOAD. During the trip only to skip it |
 | 4 The lawyer | 0:30 | Enter | Nothing to wait for |
 | 5 Assemble the evidence bot | 1:00 | Enter, Robotics, Evidence Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
 | 6 Program it | 1:00 | Enter. Programs opens on Archive Retrieval. Read it through | Nothing to wait for |
-| 7 Fail, debrief, fix, succeed | 3:00 | Enter, Base Graph, Launch Pad 1, pick the Archive, LOAD, LAUNCH. Enter on the debrief | After LOAD. During the trip only to skip it |
+| 7 Fail, debrief, fix, succeed | 3:00 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen INVESTIGATION, NATIVE STRATA ARCHIVE, CONFIRM LAUNCH. Enter on the debrief | During the trip only to skip it |
 | 7, the fix | | Enter, Programs, ACTIONS tab. Drag WAIT UNTIL CLEAR onto the top half of TAKE SAMPLE in rule 3, so it lands before it | |
-| 7, again | | Base Graph, Launch Pad 1, LAUNCH again (the bot is on the pad). Enter on the debrief and the evidence plate | During the trip only to skip it |
+| 7, again | | Base Graph, Launch Pad 1, LAUNCH again: INVESTIGATION, NATIVE STRATA ARCHIVE, CONFIRM LAUNCH (the bot is back in the hangar). Enter on the debrief and the evidence plate | During the trip only to skip it |
 
-Three trips fly, one to the Rift (42 s) and two to the Archive (50 s each) at the demo's speed, and they are your time to talk. The autopilot plays the whole demo in 4:28 with only reading pauses, so the rest of your ten minutes is talking.
+Three trips fly, one to the Rift (42 s) and two to the Archive (50 s each) at the demo's speed, and they are your time to talk. The autopilot plays the whole demo in 4:30 with only reading pauses, so the rest of your ten minutes is talking.
 
 ## If something goes wrong
 

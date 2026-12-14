@@ -15,9 +15,9 @@ namespace Dimenship.Rehearsal;
 /// One thing the autopilot does on a beat, as a presenter would: its <paramref name="Step"/> is
 /// the sentence the report names if it cannot be done ("could not {Step}"), and
 /// <paramref name="Act"/> does it and answers null, or answers why it could not, in the move's own
-/// words. The reason is the move's because only the move knows it: a LAUNCH refused six times read
-/// "not on screen" when the caller supplied the reason, which sends whoever reads the report looking
-/// for a missing button that was there and pressed.
+/// words. The reason is the move's because only the move knows it: a move that failed for a reason of
+/// its own once read "not on screen" when the caller supplied the reason, which sends whoever reads
+/// the report looking for a missing button that was there and pressed.
 /// </summary>
 public sealed record PresenterMove(string Step, Func<Task<string?>> Act);
 
@@ -53,9 +53,6 @@ public partial class Autopilot : Node
 
     /// <summary>How a wait that timed out says so, from the timeout itself so the two cannot disagree.</summary>
     private static readonly string NothingFor = $"{WaitTimeoutMs / 1000} s";
-
-    /// <summary>LAUNCH is pressed at most this many times before the move fails.</summary>
-    private const int LaunchTries = 6;
 
     private readonly RehearsalArguments _arguments;
     private readonly RehearsalLog _log = new();
@@ -192,7 +189,7 @@ public partial class Autopilot : Node
             case "rift":
                 return
                 [
-                    .. Launch("Rift"),
+                    .. Launch("MINING", "SHALLOW RIFT"),
                     new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
                     Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
                     FastForward(),
@@ -202,14 +199,14 @@ public partial class Autopilot : Node
                 return [];
 
             case "archive":
-                return Launch("Archive");
+                return Launch("INVESTIGATION", "NATIVE STRATA ARCHIVE");
 
             case "fix":
                 return
                 [
                     Press("open Programs", "Programs"),
                     new("drop Wait Until Clear before take a sample", DropFix),
-                    .. Launch("Archive"),
+                    .. Launch("INVESTIGATION", "NATIVE STRATA ARCHIVE"),
                 ];
 
             default:
@@ -260,13 +257,54 @@ public partial class Autopilot : Node
         FastForward(),
     ];
 
-    private List<PresenterMove> Launch(string site) =>
+    /// <summary>
+    /// A launch the way a presenter makes one: the pad's LAUNCH in the inspector opens the launch
+    /// holoscreen, and on it the mission type, the site and CONFIRM LAUNCH. The type and the site are
+    /// the screen's own button texts. Nothing waits for the pad first: a launch crews the craft from
+    /// the hangar, and the beat's first objective has already said the bot is there. The screen is
+    /// let settle before its first press, as a presenter waits for the glass to rise, because a press
+    /// while it reveals only finishes the reveal and would leave the type unchosen.
+    /// </summary>
+    private List<PresenterMove> Launch(string kind, string site) =>
     [
         .. SelectPad(),
-        PickSite(site),
-        LoadIfShown(),
-        PressLaunch(),
+        Press("press LAUNCH", "LAUNCH"),
+        new("see the launch screen settle", WaitForLaunchScreen),
+        Press($"choose {kind}", kind),
+        Press($"choose {site}", site),
+        new("press CONFIRM LAUNCH", ConfirmLaunch),
     ];
+
+    private LaunchHoloscreen? LaunchScreen() =>
+        GetTree().Root.FindChild("LaunchHoloscreen", true, false) as LaunchHoloscreen;
+
+    /// <summary>The launch holoscreen is up and has finished rising; the autopilot's own eyes, not a wait on the game.</summary>
+    private async Task<string?> WaitForLaunchScreen() =>
+        await Hands.Until(() => LaunchScreen() is { Revealing: false }, PresenterHands.UiWaitMs)
+            ? null
+            : NotOnScreen;
+
+    /// <summary>
+    /// CONFIRM LAUNCH, and the screen closing on it, which is how an accepted launch shows. A launch
+    /// the kernel refused leaves the screen up with the refusal on it, and the move fails there and
+    /// says so, rather than the beat then waiting out its whole timeout for a craft that never left.
+    /// </summary>
+    private async Task<string?> ConfirmLaunch()
+    {
+        if (await Hands.Until(() => Hands.Button("CONFIRM LAUNCH"), PresenterHands.UiWaitMs) is not { } confirm)
+        {
+            return NotOnScreen;
+        }
+
+        await Hands.Click(confirm);
+        if (!await Hands.Until(() => LaunchScreen() is not { } screen || screen.IsQueuedForDeletion(), PresenterHands.UiWaitMs))
+        {
+            return "the launch screen stayed open, so the launch was refused";
+        }
+
+        await Hands.Pause(_pace.ActionMs);
+        return null;
+    }
 
     /// <summary>The rift's craft is home when the pad offers UNLOAD TO HOLD; a wait on the game, so a still screen in it is seen.</summary>
     private Task<string?> WaitForLanding() => OnTheGame(async () =>
@@ -323,46 +361,9 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// LAUNCH, and again after F8 for as long as the pad says it lacks what the site needs. LOAD
-    /// orders the bot onto the pad and F8 fast-forwards, but a fast-forward stops where the director
-    /// ticks an objective or a plan leaves Active, which can be before the last of the cargo is
-    /// aboard; the pad's inspector then says so in a refusal and a presenter does what the demo's
-    /// own script does, which is to wait it out and press LAUNCH again. A bounded number of tries, so
-    /// a pad that will never be loaded fails the move and does not press forever. The wait between
-    /// tries is a wait on the game (<see cref="OnTheGame{T}"/>), so a screen that stands still in it
-    /// is a still run the report can see.
-    /// </summary>
-    private PresenterMove PressLaunch() => new("press LAUNCH", async () =>
-    {
-        for (var attempt = 0; attempt < LaunchTries; attempt++)
-        {
-            if (await Hands.Until(() => Hands.Button("LAUNCH"), PresenterHands.UiWaitMs) is not { } button)
-            {
-                // No LAUNCH button after an earlier try means the craft is away.
-                return attempt > 0 ? null : NotOnScreen;
-            }
-
-            await ClickAndPause(button);
-            if (Hands.Label("REFUSED") is null)
-            {
-                return null;
-            }
-
-            GD.Print($"rehearsal: LAUNCH refused in {_actedBeat}, pressed F8 and retried");
-            await OnTheGame(async () =>
-            {
-                await KeyAndPause(Key.F8);
-                return true;
-            });
-        }
-
-        return $"LAUNCH refused {LaunchTries} times";
-    });
-
-    /// <summary>
     /// Runs a wait on the game inside a move with <see cref="_presenterWaiting"/> set, and clears it
     /// however the wait ends. A move's waits ran with the flag false (the rift's wait for UNLOAD TO
-    /// HOLD, the F8 between refused LAUNCHes), so a screen standing still there was invisible to
+    /// HOLD), so a screen standing still there was invisible to
     /// the report, which is the very stall a rehearsal exists to find. A wait for a control to appear
     /// before a click is not wrapped: that is the autopilot's own hands, not the game owing an answer.
     /// </summary>
@@ -387,35 +388,6 @@ public partial class Autopilot : Node
 
     /// <summary>F8, the presenter's fast-forward, which runs a wait to its end and stops where the director ticks an objective.</summary>
     private PresenterMove FastForward() => PressKey("fast-forward (F8)", Key.F8);
-
-    private PresenterMove PickSite(string site) => new($"pick the {site} site", async () =>
-    {
-        if (!await Hands.Until(() => Hands.PickSite(site), PresenterHands.UiWaitMs))
-        {
-            return NotOnScreen;
-        }
-
-        await Hands.Pause(_pace.ActionMs);
-        return null;
-    });
-
-    /// <summary>
-    /// LOAD and F8, only when a LOAD button shows. A pad that already holds what the site needs
-    /// shows none (after the program's fix the bot is back on the pad), and a presenter does not
-    /// press what is not there. Looked up after the pace's pause, because the pad's inspector
-    /// redraws on the tick after a site is picked.
-    /// </summary>
-    private PresenterMove LoadIfShown() => new("load the pad", async () =>
-    {
-        if (Hands.Button("LOAD") is not { } load)
-        {
-            return null;
-        }
-
-        await ClickAndPause(load);
-        await KeyAndPause(Key.F8);
-        return null;
-    });
 
     private async Task Run()
     {

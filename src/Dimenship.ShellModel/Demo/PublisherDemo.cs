@@ -74,7 +74,7 @@ public static class PublisherDemo
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
                 new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
             },
-            "Select Launch Pad 1. In the inspector, with SITE on Shallow Rift, press LAUNCH. When the craft is home press UNLOAD TO HOLD.",
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
         Plate("lawyer", new[]
@@ -100,14 +100,14 @@ public static class PublisherDemo
             opensProgram: ArchiveRetrieval.Key),
 
         Directive(6, "archive", "Recover the evidence",
-            "Send the evidence bot to the Native Strata Archive and bring the craft home. The pad still points at the Shallow Rift: change its SITE first.",
+            "Send the evidence bot to the Native Strata Archive and bring the craft home.",
             new[]
             {
                 new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
                 new Objective("Launched to the Native Strata Archive", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Select Launch Pad 1. In the inspector, set SITE to Native Strata Archive, press LAUNCH, and wait for the craft to come home.",
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata Archive, then CONFIRM LAUNCH.",
             "missions/scenes/native_archive.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
@@ -121,7 +121,7 @@ public static class PublisherDemo
                 new Objective("Relaunched to the archive", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1 with the Native Strata Archive selected.",
+            "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata Archive, CONFIRM LAUNCH.",
             "demo/program_card.svg",
             next: _ => "debrief"),
 

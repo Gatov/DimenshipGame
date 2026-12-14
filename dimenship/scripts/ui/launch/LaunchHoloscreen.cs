@@ -144,6 +144,13 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
     public event Action? Closed;
 
+    /// <summary>
+    /// The glass is still rising or its rows still flickering on, and a press now only finishes the
+    /// reveal. Read by the rehearsal's autopilot, which waits it out as a presenter waits for the
+    /// glass: a press it made sooner would be spent on the reveal and the mission type left unchosen.
+    /// </summary>
+    public bool Revealing => _revealing;
+
     public override void _Ready()
     {
         // Anchors and offsets both, as the intro does: SetAnchorsPreset alone keeps the new control's

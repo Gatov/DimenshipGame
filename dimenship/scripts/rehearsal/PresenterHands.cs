@@ -8,8 +8,8 @@ namespace Dimenship.Rehearsal;
 
 /// <summary>
 /// What the autopilot's hands can do on the shell, and nothing the shell would not allow a person:
-/// find a control that is visible and enabled, click it where it stands, press a key, pick from a
-/// site list. Each is looked up fresh when it is wanted and never held, because <c>Zone.Show</c>
+/// find a control that is visible and enabled, click it where it stands, press a key, drop a block.
+/// Each is looked up fresh when it is wanted and never held, because <c>Zone.Show</c>
 /// frees a panel on every view change, and a node kept across one is a click on something already
 /// gone.
 /// <para>
@@ -20,15 +20,14 @@ namespace Dimenship.Rehearsal;
 /// over a button no one could press.
 /// </para>
 /// <para>
-/// <b>There are two exceptions, each for its own reason.</b> <see cref="DropBefore"/> calls the drag
-/// source's and the drop target's own handlers. A pushed mouse drag does not start a Godot drag
+/// <b>There is one exception.</b> <see cref="DropBefore"/> calls the drag source's and the drop
+/// target's own handlers. A pushed mouse drag does not start a Godot drag
 /// reliably (the engine wants motion over several frames and a drag threshold the pushed events do
 /// not give it), and these are the very handlers a real drag ends in, so what is skipped is the
 /// gesture and not the rule. A move that tried the gesture and sometimes failed would make a flaky
-/// rehearsal, which is a report that cannot be believed either way. <see cref="PickSite"/> calls the
-/// site list's <c>Select</c> and emits its <c>ItemSelected</c>, because an <c>OptionButton</c>'s
-/// popup is a window of its own, and a pushed click would first have to find that window open and
-/// then hit an item in it; the signal is what a pick from the popup ends in.
+/// rehearsal, which is a report that cannot be believed either way. There was a second, a pick from
+/// the pad's site list, an <c>OptionButton</c> whose popup is a window of its own; it went with the
+/// list, because the launch holoscreen's mission types and sites are buttons, clicked as any other.
 /// </para>
 /// </summary>
 public sealed class PresenterHands
@@ -107,34 +106,6 @@ public sealed class PresenterHands
             Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed });
             await NextFrame();
         }
-    }
-
-    /// <summary>
-    /// Picks the first item containing <paramref name="text"/> in the visible option list that holds
-    /// one, by <c>Select</c> and the <c>ItemSelected</c> signal, which is what a pick from its popup
-    /// ends in. A popup is a window of its own, and a pushed click would have to find it open first.
-    /// </summary>
-    public bool PickSite(string text)
-    {
-        foreach (var options in All<OptionButton>("OptionButton"))
-        {
-            if (options.Disabled || !options.IsVisibleInTree())
-            {
-                continue;
-            }
-
-            for (var i = 0; i < options.ItemCount; i++)
-            {
-                if (options.GetItemText(i).Contains(text, StringComparison.OrdinalIgnoreCase))
-                {
-                    options.Select(i);
-                    options.EmitSignal(OptionButton.SignalName.ItemSelected, (long)i);
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /// <summary>

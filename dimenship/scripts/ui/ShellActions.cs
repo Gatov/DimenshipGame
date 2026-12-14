@@ -92,8 +92,9 @@ public sealed class ShellActions
     public required Action GoToLaunchPadRequested { get; init; }
 
     /// <summary>
-    /// Open the launch holoscreen on the given Launch Pad (launch holoscreen spec, Decision 3): a
-    /// double-click on a built pad's card on the base graph. It does nothing while another modal
+    /// Open the launch holoscreen on the given Launch Pad (launch holoscreen spec, Decisions 3 and
+    /// 12): the pad's LAUNCH in the inspector, or a double-click on a built pad's card on the base
+    /// graph. It does nothing while another modal
     /// surface is up or while the pad has a craft under way, because the screen launches from that
     /// pad and a pad with its craft away has nothing to launch.
     /// </summary>

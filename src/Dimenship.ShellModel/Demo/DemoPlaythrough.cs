@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Launch;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -167,17 +168,6 @@ public static class DemoPlaythrough
             Settle();
         }
 
-        // The site's bot is free in the pad's hangar, which is all a launch takes. A bot still held
-        // for the plan that made it is not, and the kernel would refuse it.
-        bool BotFree(StratumDefinition site)
-        {
-            var snapshot = engine.Snapshot;
-            var hangar = snapshot.Executors.FirstOrDefault(e => e.Id == Pad)?.Hangar;
-            var stock = snapshot.Storages.FirstOrDefault(s => s.Id == hangar)?.Items;
-            return site.Requires.All(need =>
-                stock?.FirstOrDefault(i => i.Id == need.Item) is { } held && held.Amount - held.Held >= need.Quantity);
-        }
-
         int IndexOf(string id)
         {
             for (var i = 0; i < PublisherDemo.Beats.Count; i++)
@@ -189,13 +179,22 @@ public static class DemoPlaythrough
             throw new InvalidOperationException($"The demo has no beat '{id}'.");
         }
 
-        // Launching the pad, shared by the rift, the archive and the fix: there is nothing to
-        // load, because a launch crews from the hangar, so the press waits only for the site's
-        // bot to be free there.
+        // Launching the pad, shared by the rift, the archive and the fix, the way the presenter
+        // does it: LAUNCH opens the holoscreen, which is a composer built afresh, refreshed against
+        // the snapshot, told the mission type and the site, and CONFIRM LAUNCH issues its command.
+        // The playthrough issues the screen's command and never one of its own, so a composer that
+        // formed a different launch would change the checkpoints and fail their test, not pass the
+        // demo by a path the screen does not take. The press waits while the screen has no command,
+        // which is while the site's bot is not free in the hangar (a bot still held for the plan that
+        // made it is not), and the screen's CONFIRM LAUNCH stands disabled.
         void Launch(StratumDefinition site)
         {
-            if (BotFree(site))
-                Press(new LaunchExpedition(Pad, site.Id));
+            var composer = new LaunchComposer(catalog, scenario, Pad);
+            composer.Refresh(engine.Snapshot);
+            composer.ChooseKind(site.Kind);
+            composer.ChooseSite(site.Id);
+            if (composer.Command is { } launch)
+                Press(launch);
         }
 
         // The first beat's entry is the run's own start: the director has not moved to reach it.

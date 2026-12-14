@@ -57,8 +57,9 @@ public class PublisherDemoTests
         {
             "The evidence bot is in the hangar", "Launched to the Native Strata Archive", "The craft is home",
         }));
+        Assert.That(Beat("archive").Body, Is.EqualTo(new[] { "Send the evidence bot to the Native Strata Archive and bring the craft home." }));
         Assert.That(Beat("archive").Hint, Is.EqualTo(
-            "Select Launch Pad 1. In the inspector, set SITE to Native Strata Archive, press LAUNCH, and wait for the craft to come home."));
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata Archive, then CONFIRM LAUNCH."));
 
         var debrief = Beat("debrief");
         Assert.That(debrief.Title, Is.EqualTo("Debrief"));
@@ -72,7 +73,7 @@ public class PublisherDemoTests
             "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
         }));
         Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the archive", "The craft is home" }));
-        Assert.That(fix.Hint, Is.EqualTo("Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1 with the Native Strata Archive selected."));
+        Assert.That(fix.Hint, Is.EqualTo("Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata Archive, CONFIRM LAUNCH."));
         Assert.That(fix.Next!(StateOf(null!, null)), Is.EqualTo("debrief"));
     }
 
@@ -87,7 +88,7 @@ public class PublisherDemoTests
             "The bot is in the hangar", "Launched to the Shallow Rift", "The craft is home", "The Matter Mix is in the hold",
         }));
         Assert.That(rift.Hint, Is.EqualTo(
-            "Select Launch Pad 1. In the inspector, with SITE on Shallow Rift, press LAUNCH. When the craft is home press UNLOAD TO HOLD."));
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD."));
     }
 
     [Test]
