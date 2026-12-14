@@ -1,6 +1,6 @@
 # Launch holoscreen and the hangar: choosing a mission and crewing the craft
 
-Status: Steps A and B built
+Status: Steps A, B and C built
 
 ## Goal
 
@@ -199,8 +199,8 @@ author `storyLocks: true`.
 - In a scenario without them, every site is open.
 
 The Native Strata Archive authors `unlock: "lawyer_request"`. The Introduction authors
-`storyLocks: true`, so the loader must accept `storyLocks` beside `basedOn` (today only `id`,
-`label`, `notes` and `intro` are allowed there). Free play and the demo run the default vessel,
+`storyLocks: true`, so the loader must accept `storyLocks` beside `basedOn` (before step C only `id`,
+`label`, `notes` and `intro` were allowed there). Free play and the demo run the default vessel,
 which has no story locks.
 
 **The kernel enforces a lock.** `LaunchExpedition` refuses a closed site and names it.
@@ -450,8 +450,8 @@ rule here. Multi-bot trips stay fully supported.
 ## Decided in building (Step A)
 
 These were settled while `docs/superpowers/plans/2026-12-13-launch-holoscreen-a.md` was built, each
-where the design left a choice open or the build showed it was wrong. Step B's are in the next section, and
-step C is not built; the decisions above still bind it.
+where the design left a choice open or the build showed it was wrong. Step B's and step C's are in the sections
+that follow, and the decisions above bind them.
 
 - **The four questions the planner raised, as answered.**
   - A pad's hangar is authored on the scenario facility beside `localStorage` and not inside
@@ -469,7 +469,7 @@ step C is not built; the decisions above still bind it.
 - **Bay 2 reads `CLOSED · ONE BOT PER TRIP`**, at every site, because every trip takes one bot in A.
   Step B replaces it with `CLOSED · SITE LIMIT n` where a site's limit closes a bay.
 - **`GO TO LAUNCH PAD` is used only by the Debug menu** (debug builds), so the command can be exercised
-  and photographed. No briefing carries it until C, and the demo's directives keep their ACKNOWLEDGE,
+  and photographed. No briefing carries it until C, where the lawyer's plate does, and the demo's directives keep their ACKNOWLEDGE,
   because the command would change the rehearsal's route. It never opens the holoscreen.
 - **The screen does not pause the vessel.** It holds the accelerators, which is all Decision 3 asks, and
   Space does nothing while it is up.
@@ -505,7 +505,7 @@ the design left a choice open or the build showed it wrong. Step B shipped `craf
 command read back from the mission's manifest, rounds of sorties, a miner drawn per bot, and the bay
 placement rule. A world that launches one bot is byte-identical to step A, with the replay's 48 scripts
 identical and the demo's checkpoints unchanged. Saves stay version 5 and nothing was added to the world.
-Step C is not built.
+Step C's decisions are in the next section.
 
 - **A dock that never authored bays has one** (Ruling TB1-2). `FacilityArchetype.CraftBays` is nullable
   like `CraftHold`, null only on a test-built dock, and the launch and the composer both read null as one
@@ -550,3 +550,43 @@ Step C is not built.
   for a miner per bot, not a reframed camera; `MissionScene.Focus` is unchanged, and the wide feed shows
   both rocks at the shipped sizes. The cost is that on a narrow feed or a card, which is a calm still, the
   second miner may be out of frame while the words say `2 BOTS`. The alarm ring belongs to the first lane.
+
+## Decided in building (Step C)
+
+These were settled while `docs/superpowers/plans/2026-12-14-launch-holoscreen-c.md` was built, each where
+the design left a choice open or the build showed it wrong. Step C shipped `unlock` on a site and
+`storyLocks` on a scenario (allowed beside `basedOn`), `StoryLock.ClosedBy` as the one test the kernel and
+the composer share, the world's `StoryLocks` and `StoryFlags`, the `RecordStoryFlag` command, the launch's
+refusal of a closed site, the lawyer's plate on the campaign intro's glass with `GO TO LAUNCH PAD`, the
+Vessel menu's *Lawyer's request*, and the holoscreen's dashed locked mission type. Only the Introduction has
+locks, and only the Native Strata Archive waits, for `lawyer_request`. Saves stay version 5 with two new
+required fields, and Free play and the demo are unchanged.
+
+- **The save grew two fields, and the replay's reports moved by one line** (Ruling PC1). The final-save
+  SHA-256 differs in every report because the save now writes `storyLocks` and `storyFlags`. The two
+  report sets, diffed with that one line stripped, are identical for all 48 scripts, and removing the two
+  fields from a head save and hashing it gives the base's SHA exactly. A SHA-only diff could otherwise hide
+  a real change in behaviour; the stripped diff rules that out.
+- **The checkpoints were re-recorded and changed by those two fields alone** (Ruling PC2). Content-only
+  and shell-only work (the loader, the composer, the plate) left the replay and the checkpoints
+  untouched; only the task that changed the save re-recorded them, and each world file differs by
+  `"storyLocks": false` and `"storyFlags": []` and the comma the JSON then needs. The director's files are
+  byte-identical.
+- **The flag's event is in the Planning category, with one line in the event log** (Ruling TC2-1). There is
+  no story category, and adding one would change the log's filters; the event carries the flag as its
+  subject and is tagged `STORY`. The command refuses a flag outside the id pattern, or a null one, in the
+  same words as one no site waits for, and the lock check in the launch comes before the under-way check,
+  so a closed site on a busy pad reads as closed. A flag no site waits for is drift, reported at
+  `storyFlags` by name.
+- **A refresh moves a closed choice to the first open one** (Ruling TC3-1). A composer built before its
+  first snapshot opens on the first kind; the refresh that reads the locks moves it to the first open kind
+  and its first open site. `ChooseKind` and `ChooseSite` return false for a locked choice and still throw
+  for one that does not exist, `KindLock` names the flag of the kind's first site, and where nothing is
+  open anywhere the choice stays and the kernel's refusal speaks. None of this is reachable on shipped
+  content beyond the first case.
+- **The plate's footnote and its guard are the builder's** (Ruling TC4-1). `CampaignIntro` takes a `note`,
+  because its footer named the Introduction, and the lawyer's plate says `VESSEL MENU › LAWYER'S REQUEST
+  SHOWS THIS AGAIN`, which is copy the owner may reword. A session guard (`_lawyerOffered`) lets the plate
+  open once per shell, so a kernel refusal of the flag cannot reopen it every frame. The Vessel menu calls
+  the plate's opener directly, as *Return to start screen* and *Quit* do, and not through a new
+  `ShellActions` command, and the plate does not switch the centre view, because its own button does.
