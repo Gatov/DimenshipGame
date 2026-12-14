@@ -27,15 +27,6 @@ public sealed partial class SpaceBackdrop : ColorRect
 {
     private const string ShaderPath = "res://assets/space_backdrop.gdshader";
 
-    /// <summary>
-    /// The part of the nebula the sky is cut from, as left, top, right and bottom in 0..1 of the
-    /// image. The shipped <c>shell_background.jpg</c> carries a four-pointed mark in its bottom-right
-    /// corner (about 88% across and 83% down) that is no part of the sky, and the start screen's
-    /// pan would bring it into view; cutting the right eighth off leaves it out without editing the
-    /// image. The shell's backdrop is not cut: its corner is under the console.
-    /// </summary>
-    private static readonly Vector4 NebulaWindow = new(0f, 0f, 0.86f, 1f);
-
     private ShaderMaterial? _material;
     private long _elapsedMs;
     private bool _still;
@@ -67,7 +58,6 @@ public sealed partial class SpaceBackdrop : ColorRect
         if (ShellBackdrop.Texture is { } nebula)
         {
             _material.SetShaderParameter("nebula", nebula);
-            _material.SetShaderParameter("window", NebulaWindow);
         }
 
         Material = _material;

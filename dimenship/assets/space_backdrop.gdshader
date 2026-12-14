@@ -17,10 +17,6 @@ uniform float nebula_shown = 1.0;
 uniform vec2 drift = vec2(0.5);
 // How much larger than "covered" the nebula is drawn, which is the overhang the pan travels.
 uniform float overscan = 1.12;
-// The part of the image the sky is cut from, as (left, top, right, bottom) in 0..1. The shipped
-// image carries a mark in its bottom-right corner that is not part of the sky; the window leaves it
-// out rather than the image being edited.
-uniform vec4 window = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 floor_colour : source_color = vec4(0.04, 0.05, 0.06, 1.0);
 uniform vec4 scrim : source_color = vec4(0.04, 0.05, 0.06, 0.65);
 uniform vec4 star_colour : source_color = vec4(0.84, 0.89, 0.93, 1.0);
@@ -95,11 +91,11 @@ void fragment() {
 
 	// The nebula, covering the window with an overhang the pan travels across, under the shell's
 	// scrim so the menu reads against it as the base graph does.
-	vec2 source = vec2(textureSize(nebula, 0)) * (window.zw - window.xy);
+	vec2 source = vec2(textureSize(nebula, 0));
 	float cover = max(view.x / source.x, view.y / source.y) * overscan;
 	vec2 drawn = source * cover;
 	vec2 overhang = drawn - view;
-	vec2 uv = window.xy + (bent + overhang * drift) / drawn * (window.zw - window.xy);
+	vec2 uv = (bent + overhang * drift) / drawn;
 	vec3 colour = mix(texture(nebula, uv).rgb, scrim.rgb, scrim.a);
 	colour = mix(floor_colour.rgb, colour, nebula_shown);
 
