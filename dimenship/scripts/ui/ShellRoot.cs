@@ -10,6 +10,7 @@ using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Story;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -94,6 +95,16 @@ public sealed partial class ShellRoot : Control
     /// because it is placed on that zone and <c>_Ready</c> runs before any layout.
     /// </summary>
     private bool _introPending;
+
+    /// <summary>
+    /// Set when this shell has opened the lawyer's plate because it fell due, so it plays at most once
+    /// per shell. The flag the plate records on closing is what keeps it from falling due again, and
+    /// this is only the net under that: were the kernel to refuse the flag (content whose sites no
+    /// longer wait for it), <see cref="LawyerRequest.Due"/> would stay true and the plate would reopen
+    /// on the frame after every close. Session-lifetime, never saved: a save made before the flag
+    /// loads into a new shell with the plate still due, as it should.
+    /// </summary>
+    private bool _lawyerOffered;
 
     /// <summary>
     /// The demo's director, kept beside the overlay and outliving it: the overlay frees itself after
@@ -440,17 +451,45 @@ public sealed partial class ShellRoot : Control
         // Snapshots are replaced wholesale rather than mutated, so reference inequality is an
         // exact change test — no dirty flags, no per-field comparison.
         var snapshot = _driver.Snapshot;
-        if (ReferenceEquals(snapshot, _lastSnapshot))
+        if (!ReferenceEquals(snapshot, _lastSnapshot))
+        {
+            _lastSnapshot = snapshot;
+            _centre.Deliver(snapshot);
+            _inspector.Deliver(snapshot);
+            _console.Deliver(snapshot);
+            _demo?.Deliver(snapshot);
+            _launch?.Deliver(snapshot);
+        }
+
+        OfferLawyerPlate();
+    }
+
+    /// <summary>
+    /// Opens the lawyer's plate once it has fallen due (launch holoscreen spec, Decision 10): the
+    /// campaign honours story locks and its first mining trip is home with its yield
+    /// (<see cref="LawyerRequest.Due"/>, read off the latest snapshot). Asked every frame and not only
+    /// on a new snapshot, because a trip that lands under the launch holoscreen or the settings menu
+    /// must wait for it to close, and the clock may be paused by then, so no new snapshot would come to
+    /// ask again. It never stacks on another overlay: nothing may hold the keys, and a new game's intro
+    /// still to open goes first. Never in a demo shell or a rehearsal, whose director owns the story
+    /// there (the default vessel's lack of locks already makes it never due; this says so outright).
+    /// </summary>
+    private void OfferLawyerPlate()
+    {
+        if (_lawyerOffered
+            || _director is not null
+            || RehearsalSession.Active
+            || _introPending
+            || _centre.Size.X <= 0
+            || KeysHeld()
+            || _lastSnapshot is not { } snapshot
+            || !LawyerRequest.Due(snapshot))
         {
             return;
         }
 
-        _lastSnapshot = snapshot;
-        _centre.Deliver(snapshot);
-        _inspector.Deliver(snapshot);
-        _console.Deliver(snapshot);
-        _demo?.Deliver(snapshot);
-        _launch?.Deliver(snapshot);
+        _lawyerOffered = true;
+        OpenLawyerPlate(GlassPace.First, record: true);
     }
 
     private void RegisterPanels()
@@ -863,6 +902,59 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
+    /// Opens the lawyer's plate (<see cref="StoryPlates.Lawyer"/>) on the campaign intro's glass over
+    /// the centre view, paused and with the keys held, as <see cref="OpenIntro"/> is, and with GO TO
+    /// LAUNCH PAD beside CONTINUE. The plate is held in <see cref="_intro"/>, so it is one more surface
+    /// <see cref="KeysHeld"/> knows and the intro, the launch screen and the plate itself cannot open
+    /// over it.
+    /// <para>
+    /// Closed either way, it first records <see cref="LawyerRequest.Flag"/> when <paramref name="record"/>
+    /// (the plate fell due), then gives the keys back, then, if the player chose GO TO LAUNCH PAD, takes
+    /// them to the pad: after the close, so the graph is pointed at with the glass gone and the halo
+    /// pulses in sight. Recording first means the Archive is open by the time the player reaches the pad.
+    /// A replay from the Vessel menu records nothing, because the kernel refuses a flag it already holds
+    /// and a refusal in the log for re-reading a message would read as a fault.
+    /// </para>
+    /// </summary>
+    private void OpenLawyerPlate(GlassPace pace, bool record)
+    {
+        if (_intro is not null || KeysHeld())
+        {
+            return;
+        }
+
+        _driver.Pause();
+        _actions.Suspended = true;
+
+        var overlay = new CampaignIntro(
+            StoryPlates.Lawyer,
+            _centre,
+            pace,
+            Settings.Current.Graphics.ReduceMotion,
+            closeText: "CONTINUE",
+            commandText: Labels.GoToLaunchPad,
+            note: "VESSEL MENU \u203a LAWYER'S REQUEST SHOWS THIS AGAIN");
+        var commanded = false;
+        overlay.Commanded += () => commanded = true;
+        overlay.Closed += () =>
+        {
+            _intro = null;
+            if (record && _actions.Execute(new RecordStoryFlag(LawyerRequest.Flag)) is CommandRefused refused)
+            {
+                GD.PushWarning($"The lawyer's request was not recorded: {refused.Reason}");
+            }
+
+            _actions.Suspended = KeysHeld();
+            if (commanded)
+            {
+                _actions.GoToLaunchPadRequested();
+            }
+        };
+        _intro = overlay;
+        AddChild(overlay);
+    }
+
+    /// <summary>
     /// Opens the launch holoscreen on <paramref name="pad"/> (launch holoscreen spec, Decision 3),
     /// over the centre column, the base graph and the console beneath it, as the mockup draws it: the
     /// inspector beside it stays in sight, on the pad the screen launches from. It holds the
@@ -919,18 +1011,36 @@ public sealed partial class ShellRoot : Control
             Text = "Vessel",
             Icon = IconSlot.Load("control", "chevron_down"),
         };
-        vessel.GetPopup().AddItem("Settings…", 0);
-
-        // Only while the running scenario has an intro: an entry that opened nothing would read as
-        // broken, and Free play has none.
-        if (RunningIntro is not null)
+        // Built afresh each time the menu opens, because an entry can appear mid-campaign: the
+        // lawyer's request is offered once the world holds its flag, which a menu built once with
+        // the shell would never show.
+        void Fill()
         {
-            vessel.GetPopup().AddItem("Introduction", 3);
+            var popup = vessel.GetPopup();
+            popup.Clear();
+            popup.AddItem("Settings…", 0);
+
+            // Only while the running scenario has an intro: an entry that opened nothing would read
+            // as broken, and Free play has none.
+            if (RunningIntro is not null)
+            {
+                popup.AddItem("Introduction", 3);
+            }
+
+            // Only once the world holds the flag the plate records, read off the latest snapshot, so
+            // a save made after the plate offers it and one made before does not.
+            if (_lastSnapshot?.StoryFlags.Contains(LawyerRequest.Flag) == true)
+            {
+                popup.AddItem("Lawyer's request", 4);
+            }
+
+            popup.AddSeparator();
+            popup.AddItem("Return to start screen", 1);
+            popup.AddItem("Quit", 2);
         }
 
-        vessel.GetPopup().AddSeparator();
-        vessel.GetPopup().AddItem("Return to start screen", 1);
-        vessel.GetPopup().AddItem("Quit", 2);
+        Fill();
+        vessel.AboutToPopup += Fill;
         vessel.GetPopup().IdPressed += id =>
         {
             switch (id)
@@ -943,6 +1053,9 @@ public sealed partial class ShellRoot : Control
                     break;
                 case 3:
                     _actions.IntroRequested();
+                    break;
+                case 4:
+                    OpenLawyerPlate(GlassPace.Later, record: false);
                     break;
                 default:
                     GetTree().Quit();
