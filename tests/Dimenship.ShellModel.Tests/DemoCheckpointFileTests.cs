@@ -232,15 +232,15 @@ public class DemoCheckpointFileTests
     public void ANewerVersion_IsRefused_RatherThanHalfRead()
     {
         var json = Written(TheFixCheckpoint());
-        json["version"] = 2;
-        json["somethingVersionTwoAdded"] = true;
+        json["version"] = 3;
+        json["somethingVersionThreeAdded"] = true;
 
         var read = ReadBack(json);
 
         Assert.That(read.Succeeded, Is.False);
         Assert.That(read.Checkpoint, Is.Null);
         Assert.That(read.Errors, Has.Count.EqualTo(1));
-        Assert.That(read.Errors[0], Does.Contain("version 2"));
+        Assert.That(read.Errors[0], Does.Contain("version 3"));
     }
 
     [Test]
@@ -299,5 +299,44 @@ public class DemoCheckpointFileTests
         var checkpoint = new DemoCheckpoint("fix", Memory(CorridorWatch.Preset) with { Index = fix }, TheFixedProgram());
 
         Assert.That(checkpoint.Check(beats), Is.Empty);
+    }
+
+    [Test]
+    public void AVersionOneFile_IsRefused()
+    {
+        var json = Written(TheFixCheckpoint());
+        json["version"] = 1;
+        json["director"]!.AsObject().Remove("leadSubmittedAt");
+
+        var read = ReadBack(json);
+
+        Assert.That(read.Succeeded, Is.False);
+        Assert.That(read.Errors, Has.Count.EqualTo(1));
+        Assert.That(read.Errors[0], Does.Contain("version 1"));
+    }
+
+    [TestCase(400L)]
+    [TestCase(null)]
+    public void TheLeadTick_RoundTrips(long? tick)
+    {
+        var checkpoint = TheFixCheckpoint() with { Director = TheFixCheckpoint().Director with { LeadSubmittedAt = tick } };
+
+        var read = DemoCheckpointFile.Read(DemoCheckpointFile.Write(checkpoint));
+
+        Assert.That(read.Succeeded, Is.True, string.Join("; ", read.Errors));
+        Assert.That(read.Checkpoint!.Director.LeadSubmittedAt, Is.EqualTo(tick));
+    }
+
+    [Test]
+    public void AMissingLeadTick_IsReportedByItsPath_WhereAnExplicitNullIsNot()
+    {
+        var json = Written(TheFixCheckpoint());
+        json["director"]!.AsObject().Remove("leadSubmittedAt");
+
+        var read = ReadBack(json);
+
+        Assert.That(read.Succeeded, Is.False);
+        Assert.That(read.Errors, Has.Count.EqualTo(1));
+        Assert.That(read.Errors[0], Does.Contain("director.leadSubmittedAt"));
     }
 }

@@ -658,4 +658,96 @@ public class DemoDirectorTests
         Assert.That(restored.Visit, Is.EqualTo(visit));
         Assert.That(restored.Stage, Is.EqualTo(DirectorStage.Briefing));
     }
+
+    // Suggested objectives, and the lead submitted to Mara.
+
+    private static Beat Tracked(string id, params Objective[] objectives) =>
+        new(id, BeatKind.Directive, "K", id, new[] { id }, objectives, null, Array.Empty<string>());
+
+    private static Beat SubmitsTheLead(string id = "lead") =>
+        new(id, BeatKind.Plate, "", id, new[] { id }, Array.Empty<Objective>(), null, Array.Empty<string>(),
+            CloseText: "SUBMIT TO MARA", SubmitsLead: true);
+
+    private static WorldSnapshot At(long tick) => Snapshot() with { Tick = tick };
+
+    [Test]
+    public void ASuggestedObjective_NeverHoldsTheBeat()
+    {
+        var director = new DemoDirector(new[]
+        {
+            Tracked("wait", new Objective("required", _ => true), new Objective("suggested", _ => false, Suggested: true)),
+            Plate("after"),
+        });
+        director.Acknowledge();
+
+        Assert.That(director.Observe(Snapshot(), CorridorWatch.Preset, false), Is.True);
+        Assert.That(director.Current.Id, Is.EqualTo("after"));
+    }
+
+    [Test]
+    public void ASuggestedObjective_StillTicks()
+    {
+        var director = new DemoDirector(new[]
+        {
+            Tracked("wait", new Objective("required", _ => false), new Objective("suggested", _ => true, Suggested: true)),
+            Plate("after"),
+        });
+        director.Acknowledge();
+
+        Assert.That(director.Observe(Snapshot(), CorridorWatch.Preset, false), Is.False);
+        Assert.That(director.Ticks, Is.EqualTo(new[] { false, true }));
+    }
+
+    [Test]
+    public void AcknowledgingABeatThatSubmitsTheLead_RemembersTheTick()
+    {
+        var director = new DemoDirector(new[] { SubmitsTheLead(), Plate("after") });
+        director.Observe(At(400), CorridorWatch.Preset, false);
+        director.Acknowledge();
+
+        Assert.That(director.LeadSubmittedAt, Is.EqualTo(400));
+        Assert.That(director.Remember().LeadSubmittedAt, Is.EqualTo(400));
+    }
+
+    [Test]
+    public void AcknowledgingAnyOtherPlate_SubmitsNoLead()
+    {
+        var director = new DemoDirector(new[] { Plate("plate"), Plate("after") });
+        director.Observe(At(400), CorridorWatch.Preset, false);
+        director.Acknowledge();
+
+        Assert.That(director.LeadSubmittedAt, Is.Null);
+    }
+
+    [Test]
+    public void Restore_KeepsTheTickTheLeadWasSubmitted()
+    {
+        long? seen = null;
+        var beats = new[] { SubmitsTheLead(), Tracked("wait", new Objective("reply", d => { seen = d.LeadSubmittedAt; return false; })) };
+        var director = new DemoDirector(beats);
+        director.Restore(new DirectorMemory(3, 1, Array.Empty<CapturedTrip>(), Array.Empty<long>(), 0, 0, null, 400));
+        director.Acknowledge();
+        director.Observe(At(500), CorridorWatch.Preset, false);
+
+        Assert.That(director.LeadSubmittedAt, Is.EqualTo(400));
+        Assert.That(seen, Is.EqualTo(400));
+    }
+
+    [Test]
+    public void TheReplyIsPending_OnlyWhileTrackingAfterTheLead_WithARequiredObjectiveOpen()
+    {
+        var director = new DemoDirector(new[] { SubmitsTheLead(), Tracked("wait", new Objective("reply", d => d.Snapshot.Tick >= 600)) });
+        director.Observe(At(400), CorridorWatch.Preset, false);
+        Assert.That(director.ReplyPending, Is.False, "before the lead");
+
+        director.Acknowledge();
+        Assert.That(director.ReplyPending, Is.False, "the wait's briefing is up");
+
+        director.Acknowledge();
+        director.Observe(At(450), CorridorWatch.Preset, false);
+        Assert.That(director.ReplyPending, Is.True);
+
+        director.Observe(At(600), CorridorWatch.Preset, false);
+        Assert.That(director.ReplyPending, Is.False, "the reply has come");
+    }
 }

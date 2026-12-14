@@ -109,7 +109,8 @@ public sealed class PresenterKit
         FastForward.Run(
             () => _driver.Snapshot,
             () => _driver.AdvanceTicks(1),
-            snapshot => director.WouldTick(snapshot, program, open));
+            snapshot => director.WouldTick(snapshot, program, open),
+            storyPending: director.ReplyPending);
     }
 
     /// <summary>

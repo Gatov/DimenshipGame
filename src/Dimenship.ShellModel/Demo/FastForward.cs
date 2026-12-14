@@ -124,14 +124,21 @@ public static class FastForward
     /// <param name="snapshot">The latest snapshot, read before the first tick and after each one.</param>
     /// <param name="advanceOneTick">Advances time by one tick.</param>
     /// <param name="objectiveReady">Whether the director would tick an objective on the given snapshot (<see cref="DemoDirector.WouldTick"/>).</param>
+    /// <param name="storyPending">
+    /// Whether the story itself is under way (<see cref="DemoDirector.ReplyPending"/>): Mara's reply,
+    /// which comes on her own clock while nothing aboard need be moving. Without it F8 in the wait
+    /// for her would see nothing under way and advance nothing, and the presenter would stand
+    /// talking over a still screen until the reply came at the clock's own speed.
+    /// </param>
     public static long Run(
         Func<WorldSnapshot> snapshot,
         Action advanceOneTick,
         Func<WorldSnapshot, bool> objectiveReady,
-        long cap = Cap)
+        long cap = Cap,
+        bool storyPending = false)
     {
         var before = snapshot();
-        if (!SomethingUnderWay(before))
+        if (!storyPending && !SomethingUnderWay(before))
             return 0;
 
         long advanced = 0;

@@ -32,6 +32,7 @@ public sealed record CapturedTrip(long Mission, MissionProgram Program);
 /// <param name="Attempts">Trips judged so far.</param>
 /// <param name="Failures">Trips judged that did not recover.</param>
 /// <param name="LastDebrief">The mission of the latest trip judged, among <paramref name="Captured"/>, or null before the first debrief.</param>
+/// <param name="LeadSubmittedAt">The tick the lead went to Mara, or null before it did. Kept because her reply is timed from it: a jump that forgot it would restart her clock from the jump, and the reply would come at a tick the recording never reached.</param>
 public sealed record DirectorMemory(
     int Visit,
     int Index,
@@ -39,4 +40,5 @@ public sealed record DirectorMemory(
     IReadOnlyList<long> Debriefed,
     int Attempts,
     int Failures,
-    long? LastDebrief);
+    long? LastDebrief,
+    long? LeadSubmittedAt = null);

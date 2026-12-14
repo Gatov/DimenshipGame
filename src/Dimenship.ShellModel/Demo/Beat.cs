@@ -13,12 +13,14 @@ namespace Dimenship.ShellModel.Demo;
 /// </summary>
 /// <param name="Debriefed">The trips the director has already judged, so a fix is judged on the next trip and never on a stale one.</param>
 /// <param name="LastDebrief">The latest judgement, or null before the first.</param>
+/// <param name="LeadSubmittedAt">The tick the lead went to Mara (<see cref="Beat.SubmitsLead"/>), or null before it did. Her reply is timed from it.</param>
 public sealed record DemoState(
     WorldSnapshot Snapshot,
     MissionProgram Program,
     bool ProgramOpen,
     IReadOnlySet<MissionId> Debriefed,
-    DebriefRecord? LastDebrief);
+    DebriefRecord? LastDebrief,
+    long? LeadSubmittedAt = null);
 
 /// <summary>
 /// One thing the player is asked to do, and the reading that says it is done. The predicate takes
@@ -26,8 +28,15 @@ public sealed record DemoState(
 /// the shell shows, and never from a button the player presses to say so. A checklist the player
 /// ticks by hand is a checklist that can disagree with the vessel, and one that lies about
 /// progress is worse than none.
+/// <para>
+/// A <paramref name="Suggested"/> objective ticks like any other and never holds the beat back: the
+/// director moves on when every objective that is not suggested is ticked. It is how the wait for
+/// Mara's reply offers work worth doing without making her timing wait on it (the 2026-12-14 demo
+/// design, Decision 6). A beat that waited on a suggestion would turn the wait into a checklist,
+/// and the point that the lawyer keeps her own time would be lost.
+/// </para>
 /// </summary>
-public sealed record Objective(string Text, Func<DemoState, bool> Done);
+public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false);
 
 /// <summary>
 /// What the debrief judges: the site whose trips it watches, and the stand-in that resolves a
@@ -73,7 +82,14 @@ public enum BeatKind { Plate, Directive, Debrief }
 /// through the kernel's <c>RecordStoryFlag</c> on the acknowledge that closes the beat's briefing or
 /// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with it
 /// either. Only the lawyer's plate carries one: Campaign has the story's locks on, and her request is
-/// what opens the Native Strata · a day behind.
+/// what opens the Native Strata a day behind.
+/// </para>
+/// <para>
+/// <see cref="CloseText"/> is the words on a plate's close button, null for <c>CONTINUE</c>; the lead
+/// plate's is <c>SUBMIT TO MARA</c>, because what the press means is a confirmation of what the
+/// mission made certain, and the button should say so. <see cref="SubmitsLead"/> marks the beat whose
+/// acknowledge sends the lead to Mara: the director remembers the tick, and her reply is timed from
+/// it. The director reads that flag and never the button's words.
 /// </para>
 /// </summary>
 public sealed record Beat(
@@ -87,7 +103,9 @@ public sealed record Beat(
     IReadOnlyList<string> Art,
     Func<DemoState, string?>? Next = null,
     string? OpensProgram = null,
-    string? RecordsFlag = null)
+    string? RecordsFlag = null,
+    string? CloseText = null,
+    bool SubmitsLead = false)
 {
     /// <summary>
     /// The flag this beat's acknowledge records, or null when it records none or the world already

@@ -117,6 +117,33 @@ public sealed class DemoDirector
     public DebriefRecord? LastDebrief { get; private set; }
 
     /// <summary>
+    /// The tick the lead went to Mara, which the acknowledge of a <see cref="Beat.SubmitsLead"/> beat
+    /// records from the last snapshot observed, or null before it did. Her reply is timed from it, so
+    /// it is in <see cref="Remember"/> and a jump restores it rather than restarting her clock.
+    /// </summary>
+    public long? LeadSubmittedAt { get; private set; }
+
+    /// <summary>
+    /// Whether the beat is waiting on Mara: tracking, the lead submitted, and some objective that is
+    /// not <see cref="Objective.Suggested"/> still unticked. Fast-forward reads it as something under
+    /// way, because in the wait for her reply nothing else may be, and F8 must still run to it.
+    /// </summary>
+    public bool ReplyPending =>
+        Stage == DirectorStage.Tracking && LeadSubmittedAt is not null && RequiredOpen();
+
+    /// <summary>Whether an objective of the current beat that is not suggested is still unticked.</summary>
+    private bool RequiredOpen()
+    {
+        for (var i = 0; i < _ticks.Length; i++)
+        {
+            if (!_ticks[i] && !Current.Objectives[i].Suggested)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether the fix hint is on offer: the latest trip failed and so did one before it. The first
     /// failure is the demo's point and is left to the player to read in the trace, and a clean recording
     /// needs no hint, so neither offers one.
@@ -132,6 +159,9 @@ public sealed class DemoDirector
     {
         if (Stage != DirectorStage.Briefing)
             return;
+
+        if (Current.SubmitsLead)
+            LeadSubmittedAt = _snapshot?.Tick;
 
         if (Current.Objectives.Count == 0)
             MoveOn();
@@ -152,7 +182,7 @@ public sealed class DemoDirector
     /// <summary>
     /// Record any watch trip not seen before against <paramref name="program"/>, latch every
     /// objective of the current beat the state shows done, and advance if the beat is being tracked
-    /// and every one is now ticked. True only when this call advanced a beat.
+    /// and every one that is not suggested is now ticked. True only when this call advanced a beat.
     /// </summary>
     /// <remarks>
     /// A trip is captured on the first call that sees it, with the program handed in on that call.
@@ -177,7 +207,7 @@ public sealed class DemoDirector
                 _ticks[i] = true;
         }
 
-        if (Stage != DirectorStage.Tracking || _ticks.Any(t => !t))
+        if (Stage != DirectorStage.Tracking || RequiredOpen())
             return false;
 
         MoveOn();
@@ -210,7 +240,7 @@ public sealed class DemoDirector
     private DemoState State() => State(_snapshot!, _program, _programOpen);
 
     private DemoState State(WorldSnapshot snapshot, MissionProgram program, bool programOpen) =>
-        new(snapshot, program, programOpen, new HashSet<MissionId>(_debriefed), LastDebrief);
+        new(snapshot, program, programOpen, new HashSet<MissionId>(_debriefed), LastDebrief, LeadSubmittedAt);
 
     private void CaptureLaunches()
     {
@@ -326,7 +356,8 @@ public sealed class DemoDirector
         _debriefed.Select(id => id.Value).Order().ToList(),
         _attempts,
         _failures,
-        LastDebrief?.Mission.Value);
+        LastDebrief?.Mission.Value,
+        LeadSubmittedAt);
 
     /// <summary>
     /// Put this director back where <paramref name="memory"/> was taken, on that beat's briefing
@@ -355,6 +386,8 @@ public sealed class DemoDirector
             throw new ArgumentException($"The memory stands on beat {memory.Index}, and the director has {_beats.Count} beats.");
         if (memory.Visit < 0 || memory.Attempts < 0 || memory.Failures < 0)
             throw new ArgumentException("The memory holds a negative visit, attempt or failure count.");
+        if (memory.LeadSubmittedAt < 0)
+            throw new ArgumentException($"The memory has the lead submitted at tick {memory.LeadSubmittedAt}, before time began.");
 
         var captured = new SortedDictionary<long, (MissionId Id, MissionProgram Program)>();
         foreach (var trip in memory.Captured)
@@ -389,6 +422,7 @@ public sealed class DemoDirector
         _attempts = memory.Attempts;
         _failures = memory.Failures;
         LastDebrief = last;
+        LeadSubmittedAt = memory.LeadSubmittedAt;
         Visit = memory.Visit;
         Index = memory.Index;
         Stage = DirectorStage.Briefing;

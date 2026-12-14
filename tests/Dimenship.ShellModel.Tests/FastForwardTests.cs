@@ -307,4 +307,26 @@ public class FastForwardTests
         open = false;
         Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.False, "nothing holds");
     }
+
+    [Test]
+    public void FastForward_RunsToTheReply_WhenNothingElseIsUnderWay()
+    {
+        var engine = new Vessel().Engine;
+        var start = engine.Snapshot.Tick;
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), s => s.Tick - start >= 30, storyPending: true);
+
+        Assert.That(ticks, Is.EqualTo(30));
+    }
+
+    [Test]
+    public void FastForward_StillRefusesWhenNothingIsPending()
+    {
+        var engine = new Vessel().Engine;
+        var start = engine.Snapshot.Tick;
+
+        var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), s => s.Tick - start >= 30, storyPending: false);
+
+        Assert.That(ticks, Is.EqualTo(0));
+    }
 }

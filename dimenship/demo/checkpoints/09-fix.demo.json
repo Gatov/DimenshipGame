@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "beat": "fix",
   "director": {
     "visit": 9,
@@ -78,7 +78,8 @@
     ],
     "attempts": 1,
     "failures": 1,
-    "lastDebrief": 2
+    "lastDebrief": 2,
+    "leadSubmittedAt": null
   },
   "program": {
     "rules": [

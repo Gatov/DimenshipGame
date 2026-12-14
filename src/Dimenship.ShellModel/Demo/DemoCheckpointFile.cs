@@ -40,7 +40,7 @@ public sealed record DemoCheckpointRead(DemoCheckpoint? Checkpoint, IReadOnlyLis
 public static class DemoCheckpointFile
 {
     /// <summary>The only version this build writes or reads.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -79,6 +79,16 @@ public static class DemoCheckpointFile
         }
 
         [JsonIgnore] public bool LastDebriefStated { get; private set; }
+
+        private long? _leadSubmittedAt;
+
+        public long? LeadSubmittedAt
+        {
+            get => _leadSubmittedAt;
+            set { _leadSubmittedAt = value; LeadSubmittedAtStated = true; }
+        }
+
+        [JsonIgnore] public bool LeadSubmittedAtStated { get; private set; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -200,6 +210,7 @@ public static class DemoCheckpointFile
                 Attempts = checkpoint.Director.Attempts,
                 Failures = checkpoint.Director.Failures,
                 LastDebrief = checkpoint.Director.LastDebrief,
+                LeadSubmittedAt = checkpoint.Director.LeadSubmittedAt,
             },
             Program = ToDto(checkpoint.Program),
         };
@@ -370,6 +381,11 @@ public static class DemoCheckpointFile
                 Missing($"{path}.lastDebrief");
             }
 
+            if (!dto.LeadSubmittedAtStated)
+            {
+                Missing($"{path}.leadSubmittedAt");
+            }
+
             return new DirectorMemory(
                 visit ?? 0,
                 index ?? 0,
@@ -377,7 +393,8 @@ public static class DemoCheckpointFile
                 (IReadOnlyList<long>?)debriefed ?? Array.Empty<long>(),
                 attempts ?? 0,
                 failures ?? 0,
-                dto.LastDebrief);
+                dto.LastDebrief,
+                dto.LeadSubmittedAt);
         }
 
         private CapturedTrip Trip(TripDto? dto, string path)
