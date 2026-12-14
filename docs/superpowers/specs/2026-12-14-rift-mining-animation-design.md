@@ -363,6 +363,42 @@ design.
   trip changes in that one respect.
 - The shift lasts **1.2 real seconds**, and the locator takes over **below 12 pixels**.
 
+## Decided in building
+
+Steps 1 to 3:
+
+- **A glyph is held to its own rule, not to the traceable subset.** The silhouette's lit body is a
+  fill, which the tracer refuses by name, and a glyph is never traced: it stands on the scene as a
+  rasterised actor. `EveryGlyph_IsWellFormed_OnTheSquareItsActorStandsIn_AndFilledOnlyInWhite` holds
+  every glyph to well-formed XML, a viewBox of its actor's square (`MissionGlyphs.Side`) and fills of
+  none or white only; the scenes, frames and pebbles stay inside the traceable subset.
+- **A stand-off is 20 units off its rock's outline, on the line from the dock**, not on a lane at the
+  dock's height. On the lane a leg to a far rock passed across a near one; from the dock every leg is
+  clear of every other worked rock, which `NoLegFromTheDock_CrossesAnotherRock` holds. At 14 units
+  the miner's mouth touched its rock.
+- **The pebbles have no crater.** At 16 to 24 units a crater read as an eye; each pebble is an
+  outline and two facets.
+- **Wear's thresholds are shares of the sortie's work span**, from the end of the flight out to the
+  turn for home: whole until the first cut ends, split to the midpoint of what is left, shards to the
+  turn, gone after. On the kernel's clock the first cut is the timeline's `Cut` (the first half of the
+  span); paced, it is the loop's cut of one pass (two seconds), held to at most half the span, so a
+  sortie paced at ×5, whose work is two seconds, still splits and shards in sight of the miner.
+  `PacedSortie.Frame` answers the drawn moment and the wear from one reading of the sortie's time.
+- **A pause keeps the pacing.** The mission monitor spec drew the kernel's own moment while paused
+  (`MsPerTick` 0), which jumped the drone from its paced place to the kernel's and, with wear, would
+  mend a rock it had half mined. `MsPerTick` is now the speed the clock runs at or will resume at
+  (`SimulationDriver.RunningSpeed`), and since the pacing reads the kernel's clock, which a pause
+  stops, a paused feed stands still where it was. A demo shell is still 0 and tick-locked.
+- **A speed change may redraw the wear**, as it already moves the drone: wear never goes back within
+  one way of drawing a sortie, and a change between paced and kernel time (to ×30, say) is a change
+  of the way. It is rare and reads as the jump it is.
+- **The cargo marks draw over the actors**, in a second marks layer: under the miner's lit body the
+  collector's glow was lost. The flame, the laser and the spall stay under, so a flame trails behind
+  the glyph that leaves it.
+- **Halves and shards are drawn from the next pebble in the list** at 60% and 35%, each turning by its
+  own `RockSpin` index, and the laser cuts the piece nearest the mouth, at its outline
+  (`RockPieces.Nearest`, `RockPieces.Face`).
+
 ## Verification
 
 - **Dimenship.Shell.Tests:**

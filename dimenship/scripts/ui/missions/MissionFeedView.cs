@@ -90,7 +90,10 @@ public sealed partial class MissionFeedView : Control
     private bool _snap;
 
     /// <summary>The kernel's moment the readings were last worked out for, and the moment the scene last drew (paced, outside a demo).</summary>
-    private TripMoment? _shown, _shownScene;
+    private TripMoment? _shown;
+
+    /// <summary>The drawn moment and wear last handed to the scene.</summary>
+    private (TripMoment Moment, RockWear Wear)? _shownScene;
 
     /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
     private Shown? _readings;
@@ -192,7 +195,8 @@ public sealed partial class MissionFeedView : Control
     /// <para>
     /// A mined site's sortie is drawn in real seconds, <paramref name="msPerTick"/> a tick
     /// (<see cref="PacedSortie"/>), while the readings stay the kernel's; a <paramref name="msPerTick"/>
-    /// of 0, which is a pause and a demo shell, draws the kernel's moment as it is.
+    /// of 0, which is a demo shell, draws the kernel's moment as it is. A pause keeps the clock's
+    /// speed, so the paced picture stands still where it was and a rock half mined never mends.
     /// </para>
     /// </summary>
     public void Frame(double delta, long tick, int subTickPermille, int msPerTick)
@@ -211,15 +215,17 @@ public sealed partial class MissionFeedView : Control
         }
         else
         {
-            var drawn = _timeline is null
-                ? moment
-                : PacedSortie.Moment(moment, _mission.Work, _timeline,
+            // The drawn moment and the rocks' wear come from one reading of the sortie's time, so the
+            // drone and the rock it mines are never drawn at two moments.
+            (TripMoment Moment, RockWear Wear) drawn = _timeline is null
+                ? (moment, RockWear.Untouched)
+                : PacedSortie.Frame(moment, _mission.Work, _timeline,
                     TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille) ?? 0, msPerTick);
 
             if (_hasScene && drawn != _shownScene)
             {
                 _shownScene = drawn;
-                _scene.Present(drawn);
+                _scene.Present(drawn.Moment, drawn.Wear);
             }
 
             // The readings follow the kernel's moment and not the drawn one: the sortie is the same
@@ -263,7 +269,7 @@ public sealed partial class MissionFeedView : Control
 
         if (_site is not null && timeline is not null)
         {
-            _scene.Bind(_site, timeline);
+            _scene.Bind(_site, timeline, mission.Work);
         }
 
         // A scene bound into a view already sized frames itself now, before its first frame draws.
