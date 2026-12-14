@@ -70,7 +70,7 @@ public class MinerFacingTests
 
     /// <summary>
     /// A crew of two on the shipped Rift: the second lane leaves from and unloads at the second dock,
-    /// on the craft's other side, and turns about it as the first does about the first.
+    /// below the first on the craft's starboard side, and turns about it as the first does about the first.
     /// </summary>
     [Test]
     public void EveryLanesHeading_NeverJumps_ThroughATwoBotRiftTrip()

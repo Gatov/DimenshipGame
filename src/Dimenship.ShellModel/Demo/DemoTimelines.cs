@@ -29,7 +29,8 @@ public static class DemoTimelines
 
     /// <summary>
     /// Where the first miner leaves the craft and comes back to unload, beside the landing; a further
-    /// miner's dock is this with its lane's number after it (<c>dock_2</c>), on the craft's other side.
+    /// miner's dock is this with its lane's number after it (<c>dock_2</c>), beside it on the same
+    /// starboard side, which the scene's sidecar places.
     /// </summary>
     private const string Dock = "dock";
 

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -215,6 +216,36 @@ public class PacedSortieTests
         }
 
         Assert.That(paced > 0, Is.EqualTo(msPerTick == AtFive), "paced at ×5, the kernel's moment at ×30");
+    }
+
+    /// <summary>
+    /// Three sorties for two bots: two rounds of 40 ticks, the second flown by the first bot alone.
+    /// Paced at ×5, the first lane is drawn inside the last round's slot and the second lane is
+    /// aboard throughout it, so pacing never brings a bot out for a round it does not fly.
+    /// </summary>
+    [Test]
+    public void PacedThreeSortiesTwoBots_TheSecondLaneIsAboardInTheLastRound_WhileTheFirstIsPaced()
+    {
+        var work = new SiteWork(80, 3, 20000, new ItemId("matter_mix"), 60000, Bots: 2);
+        var timeline = DemoTimelines.Rift(work);
+        Assert.That(work.Rounds, Is.EqualTo(2));
+        var (lastStart, lastEnd) = (work.RoundStart(1), work.RoundStart(2));
+
+        var paced = 0;
+        for (var milliTicks = lastStart * work.WorkTicks; milliTicks < work.WorkTicks * 1000; milliTicks += 100)
+        {
+            var kernel = Working((int)(milliTicks / work.WorkTicks));
+            var drawn = PacedSortie.Moment(kernel, work, timeline, milliTicks, AtFive);
+            var name = $"{milliTicks} milli-ticks";
+
+            Assert.That(drawn.PhasePermille, Is.InRange(lastStart, lastEnd - 1), $"{name}: inside the last round's slot");
+            Assert.That(timeline.LaneAt(0, drawn.PhasePermille), Is.Not.Null, $"{name}: the first bot flies the last round");
+            Assert.That(timeline.LaneAt(1, drawn.PhasePermille), Is.Null, $"{name}: the second bot is aboard");
+            if (drawn != kernel)
+                paced++;
+        }
+
+        Assert.That(paced, Is.GreaterThan(0), "the last round is paced at ×5");
     }
 
     [Test]

@@ -74,18 +74,23 @@ public class SceneArtTests
     }
 
     /// <summary>
-    /// The second miner leaves from the craft's other side: <c>dock</c> mirrored across the craft's
-    /// station (<c>landing</c>), because the craft's glyph is symmetric about its centre and its open
-    /// starboard cradle has a port twin in the same place on the other face.
+    /// The second miner leaves from the same side of the craft as the first, its open starboard
+    /// cradle: on <c>dock</c>'s side of the station (<c>landing</c>), so no flight out crosses the
+    /// hull, and at least the miner's drawn height (46 of its 64-unit glyph) above or below
+    /// <c>dock</c>, so the two docked miners stand apart. A second dock mirrored to port was
+    /// rejected, because every leg from there to a stand-off crossed the craft.
     /// </summary>
     [Test]
     public void TheRiftScene_PlacesASecondDock()
     {
+        const int MinerDrawnHeight = 46;
         var places = Scene("shallow_rift").Places;
 
         Assert.That(places.ContainsKey("dock_2"), Is.True);
         var (landing, dock, dock2) = (places["landing"], places["dock"], places["dock_2"]);
-        Assert.That(dock2, Is.EqualTo((2 * landing.X - dock.X, 2 * landing.Y - dock.Y)), "the first dock mirrored across the craft");
+        Assert.That(Math.Sign(dock2.X - landing.X), Is.EqualTo(Math.Sign(dock.X - landing.X)).And.Not.Zero,
+            "on the first dock's side of the craft");
+        Assert.That(Math.Abs(dock2.Y - dock.Y), Is.GreaterThanOrEqualTo(MinerDrawnHeight), "a miner's height from the first dock");
     }
 
     /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
