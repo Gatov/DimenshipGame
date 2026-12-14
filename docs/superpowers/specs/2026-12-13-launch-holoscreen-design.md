@@ -1,6 +1,6 @@
 # Launch holoscreen and the hangar: choosing a mission and crewing the craft
 
-Status: Step A built
+Status: Steps A and B built
 
 ## Goal
 
@@ -450,8 +450,8 @@ rule here. Multi-bot trips stay fully supported.
 ## Decided in building (Step A)
 
 These were settled while `docs/superpowers/plans/2026-12-13-launch-holoscreen-a.md` was built, each
-where the design left a choice open or the build showed it was wrong. Steps B and C are not built, and
-the decisions above still bind them.
+where the design left a choice open or the build showed it was wrong. Step B's are in the next section, and
+step C is not built; the decisions above still bind it.
 
 - **The four questions the planner raised, as answered.**
   - A pad's hangar is authored on the scenario facility beside `localStorage` and not inside
@@ -496,3 +496,57 @@ the decisions above still bind them.
 - **The rehearsal autopilot waits for the screen to rise** (`LaunchHoloscreen.Revealing`) and confirms
   the launch as its own move, which names a refusal. The demo's checkpoints were re-recorded by
   the tool, and the rehearsal is clean at 1920x1080 and 1280x720 in 4:30.
+
+## Decided in building (Step B)
+
+These were settled while `docs/superpowers/plans/2026-12-14-launch-holoscreen-b.md` was built, each where
+the design left a choice open or the build showed it wrong. Step B shipped `craftBays: 2` on the dock,
+`botLimit: 2` at the Shallow Rift and `botLimit: 1` at the Native Strata Archive, a crew on the launch
+command read back from the mission's manifest, rounds of sorties, a miner drawn per bot, and the bay
+placement rule. A world that launches one bot is byte-identical to step A, with the replay's 48 scripts
+identical and the demo's checkpoints unchanged. Saves stay version 5 and nothing was added to the world.
+Step C is not built.
+
+- **A dock that never authored bays has one** (Ruling TB1-2). `FacilityArchetype.CraftBays` is nullable
+  like `CraftHold`, null only on a test-built dock, and the launch and the composer both read null as one
+  bay, as every launch did before. The loader requires it on every `mission_dock`, so nothing shipped can
+  reach the fallback.
+- **The manifest is the site's `requires` grouped by item and summed, times the crew** (Ruling TB2-1). The
+  launch's own check already sums an item listed twice, and the manifest should say what left. For a site
+  with the one entry the loader allows, it is what it always was. The crew is the bot items' quantity in the
+  manifest, so it is stored nowhere else: a count beside it would be a second copy a load could find
+  disagreeing, and Decision 11's save version did not have to move.
+- **A launch limited to one bot says so in words** (Ruling TB2-2). A count outside `1..min(botLimit,
+  craftBays)` is refused before the stock is read, and where the most is 1 the sentence is `'{pad}' can send
+  only 1 bot to {site}.`, because the plan's `1 to 1 bots` reads as a typo. Past 1 it is `can send 1 to {n}
+  bots to {site}.`
+- **The Rift's second dock stands starboard, below the first** (Ruling TB3-1). `dock_2` is at (230, 198),
+  on `dock`'s side of the craft and 48 units under it, about one drawn miner's height. Mirroring `dock` to
+  port, as first asked, sent all six legs of lane 1's flights through the craft's hull; of the starboard offsets
+  tried, only this one clears every rock on every leg to every stand-off. Only two docks are placed, which
+  the shipped limits need.
+- **A bay the content closes, and a count of bots aboard** (Ruling TB4-1). At a site that requires no bot
+  the closed bays read `CLOSED · SITE LIMIT 1`, the kernel's limit there, and not the craft's
+  `min(botLimit, craftBays)`, so no closed bay promises a limit the kernel does not hold. `SAVES NO TIME` is
+  judged by a bot's place among the bots aboard and not by its bay number, so emptying bay 1 does not make
+  the bot in bay 2 a second one. `FlightPlanStage` takes the composer's bay count (`Bays`) and is not
+  told one by the craft's sidecar, so the boxes stand for the bays the composer has. A cancelled mission counts toward the remembered crew of Decision 9: a trip
+  called back while preparing still says what the player meant to send.
+- **Bays 3 and 4 stand starboard of bays 1 and 2, not to port** (Ruling TB5-1). The plan's second column
+  further to port was a plan defect: with the shipped boxes a port column's leaders ran at its box's height
+  straight through bay 1's or bay 2's box. `BayLayout` follows the 4-bay mockup, which puts them above and
+  below the hull in a column starboard of the first pair, clear of the route that leaves the cradle at
+  mid-height. Decision 6 asked only for a second column that keeps the route clear. A collision is reported
+  and nothing is moved, and a bay the sidecar gives no anchor is a named `NoAnchor` problem. The shipped craft
+  has two bays, so the second column is not yet drawn, and a four-bay craft must also move the boxes of
+  bays 1 and 2.
+- **Details of the screen the design left open** (Ruling TB5-2). The box's point is `(int X, int Y)?`,
+  the coordinate type the loadout stage already uses, because `ScenePoint` is a static class. `TripBar`
+  draws the one-bot trip as a dashed ghost with a tail to `1 BOT 3:30`, which Decision 3's mockup shows and
+  the plan did not list. `StageProblemKind.NoAnchor` is appended to the enum. A bay emptied with LEAVE
+  EMPTY reads as an untouched one (ADD A BOT, or ASSEMBLE ONE IN ROBOTICS when none is free), because the
+  composer gives the two the same note.
+- **The feed's camera and the card's crop keep following the first lane** (Ruling TB6-1). Decision 6 asks
+  for a miner per bot, not a reframed camera; `MissionScene.Focus` is unchanged, and the wide feed shows
+  both rocks at the shipped sizes. The cost is that on a narrow feed or a card, which is a calm still, the
+  second miner may be out of frame while the words say `2 BOTS`. The alarm ring belongs to the first lane.

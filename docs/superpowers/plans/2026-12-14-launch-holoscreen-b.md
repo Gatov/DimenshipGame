@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** A Launch Pad sends up to `min(site's botLimit, craft's bays)` bots on one trip, a mining trip's
 sorties are flown in rounds by that many miners at once, the holoscreen fills and draws that many bays, and

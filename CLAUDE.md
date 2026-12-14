@@ -49,10 +49,21 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 
 `PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
 `GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
-and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, and `ShellMath` (a
+and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, `BayLayout` and `ShellMath` (a
 meter's share of its track, worked out once). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
-`Dimenship.Core`. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
+`Dimenship.Core`. `BayLayout.Place` is the rule that stands a craft's bays on the launch holoscreen
+(launch holoscreen spec Decision 6, Ruling TB5-1): bays 1 and 2 keep the boxes the craft's sidecar authors,
+to port and above and below the hull; bays 3 and 4 stand in a second column **starboard** of them, one
+box and a gap over, at their heights, so they sit above and below the hull clear of the route that leaves
+the starboard cradle at mid-height, each joined to the sidecar's anchor for that bay; past four every bay
+is a slot in a strip under the craft with no box and no leader. The plan's first reading, a column
+further to port, was rejected because a leader from it ran through bay 1's or bay 2's box. **Nothing is
+moved**: a collision is a `StageGeometry.Problems` entry, as a loadout frame's is, and a bay the sidecar
+gives no anchor is `StageProblemKind.NoAnchor` (appended) naming it rather than a box with a leader to
+nowhere. It is in drawing units and holds no float, so the second column stands exactly a box and a gap
+from the first at any scale, and a craft with more bays needs a sidecar edit and no new screen. The
+shipped craft has two bays, so nothing yet draws the second column. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
 of the game's hand-written line-art SVGs into polylines in document order and, like
 `SceneArtSerializer`, **collects every problem as a warning and answers a drawing only when there
 are none**: an element or attribute outside the traceable subset is refused by name, never skipped
@@ -170,11 +181,24 @@ watch, with the steps around them compressed to fit and never the anchor moved, 
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
 so a stall holding the sample never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:
-`DemoTimelines.Rift(work)` lays sortie `k` in the kernel's own slot (`SiteWork.SlotStart`), so the
-pad card, the header and the drone never name two sorties, and in each slot the drone flies
-`dock` → `stand_k` (`Fly`), cuts (`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads
-(`Unload`), the four kinds appended after `Return`. Sortie `k` visits rock `k mod 6 + 1`, and
-`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive. A `Fly` is a flip and
+`DemoTimelines.Rift(work)` lays each **round** in the kernel's own slot (`SiteWork.RoundStart`), so the
+pad card, the header and the drone never name two rounds, and **a crew has a lane per bot**
+(`MissionTimeline.Lanes`: `Bot` first, then `FurtherLanes`, null for one bot so a one-bot timeline is the
+record it was). Lane `b` flies sortie `k = r × Bots + b` in round `r` while `k < Sorties`, so a short last
+round leaves the further lanes aboard, and in its slot a lane flies `dock` → `stand_k` (`Fly`), cuts
+(`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads (`Unload`), the four kinds appended after
+`Return`; lane 0 docks at `dock` and lane `b` at `dock_{b+1}`. Sortie `k` visits rock `k mod 6 + 1`, and
+`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive, one glyph for every lane.
+`MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
+first and last event** unless its last runs to the end of the work, because standing such a miner at its
+dock would draw it idling outside the craft through a round it never flew. `StagePose.Crew` is one
+`CrewPose` per lane, the first from `Bot`, `Doing` and `BotFacing` so they cannot disagree, and
+`StagePose` compares its `FurtherCrew` by sequence in a hand-written `Equals` that a new member must join,
+or the same moment is two poses whenever a crew flies. The Rift scene places **`dock_2` starboard of
+`dock`, 48 units below it** (Ruling TB3-1): a dock mirrored to port sent lane 1's every flight through the
+craft's hull, and every other starboard offset tried (above, and further below) put a leg through a rock. Only two docks are placed,
+which the shipped limits need; a crew of three would fail `EveryPlaceATimelineNames_IsPlacedInItsScene`
+until the scene places `dock_3`. A `Fly` is a flip and
 burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
 toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
 940, eased by `Distance` and never a straight lerp. Each place is looked at from the place
@@ -185,26 +209,44 @@ shipped trip for a jump. `MissionTimeline.Places` includes the places the bot on
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
 moment alone. `TripHeader.Sortie` words the sortie under way, `SORTIE 2/4`, for the pad's card and
-the Missions feed's header alike (`WORKING · SORTIE 2/4`), and the feed's cargo bar shows what is mined.
+the Missions feed's header alike (`WORKING · SORTIE 2/4`), and past one bot `SORTIE 3/4 · 2 BOTS` (the
+sortie is the highest under way, because a round flies `Bots` at once), and the feed's cargo bar shows
+what is mined.
 The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
 nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,
 which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
 open starboard cradle.
-`Launch/` holds the launch holoscreen's rules (launch holoscreen spec, Decisions 3 to 9, at step A's
-scope). `LaunchComposer` is the screen's model: the mission type, the site, the bays (`LaunchBay`,
-two drawn, the second **closed** and saying `CLOSED · ONE BOT PER TRIP`, because every trip takes one
-bot in A), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
+`Launch/` holds the launch holoscreen's rules (launch holoscreen spec, Decisions 3 to 9, as built through
+step B). `LaunchComposer` is the screen's model: the mission type, the site, the bays (`LaunchBay`, **one
+per bay of the pad's craft**, `craftBays`; those past `OpenBays`, the least of the site's `botLimit` and
+the craft's bays, are closed and say `CLOSED · SITE LIMIT {n}`, and at a site that needs no bot the first
+says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no closed bay promises a limit
+the kernel does not hold), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
 takes free stock and a count that included a bot held for a plan would offer one the kernel then
 refuses), the `TripEstimate` from `SiteWork` and the phases the kernel will step, and the one
-`LaunchExpedition` a LAUNCH press issues. **It adds no launch rule of its own**: `Command` is formed
-whenever the bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
+`LaunchExpedition` a LAUNCH press issues, carrying `Crew`, the bays that hold a bot. `TripEstimate` has the
+rounds the crew flies and `OneBotTotal`, the same trip flown by one bot, so `Saving` is what the crew buys
+(80 ticks for two at the Rift, which the screen draws as the ghost of the one-bot trip and as `2:10 −1:20`,
+U+2212). **It adds no launch rule of its own**: `Command` is formed
+whenever a bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
 composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
-one it refuses. It is **built afresh on each opening and never parked or saved**, because the bay's bot
-is derived (one bot if one is free), so a rebuilt composer shows what a kept one would and a parked
-one would be a second copy of the hangar that could go stale. It keeps two kinds of empty bay apart: one
-the player emptied with LEAVE EMPTY stays empty until they fill it, and one empty because no bot was
-free (or its bot left) fills again on a later refresh, so a screen open while ASSEMBLE finishes needs
-no hand to put the new bot in. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
+one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
+are derived, so a rebuilt composer shows what a kept one would and a parked
+one would be a second copy of the hangar that could go stale. **The screen opens with the crew last
+sent** (Decision 9): the bots in the manifest of the latest mission of the chosen kind, from any pad and
+in any phase (a trip called back while preparing still says what the player meant to send), clipped to the
+hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
+and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
+is the count stored a second way. Each bay carries a private `BayChoice` (`Auto`, `Filled`, `Emptied`)
+and **`Fill(int bay, ItemId?)`** is per bay, refusing a closed bay, a bot the site does not take and one
+more bot than the hangar has free, so the screen cannot show bays the launch would not fly. Bots go to
+bays in bay order, so a bot that leaves empties the last bay that held one. It keeps two kinds of empty
+bay apart, per bay: one the player emptied with LEAVE EMPTY stays empty until they fill it, and one
+empty because no bot was free (or its bot left) fills again on a later refresh, so a screen open while
+ASSEMBLE finishes needs no hand to put the new bot in; choosing another kind or site forgets every
+choice, which were about the old one. A bot that adds no round, because the work is as many rounds
+with it as without (a third bot at the Rift), is noted `SAVES NO TIME`, counted by bots aboard and not by
+bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
 built pad with no craft under way, else the first built pad, else the first pad, so the command never
 answers nothing while a pad exists (a button that did nothing on a new campaign would read as broken),
 in the pads' declaration order, which the Missions feeds keep too.
@@ -405,16 +447,22 @@ site can forget the archetype fallback.
   mining site, the Rift); `requires` may be an empty array but never omitted. A sortie site has
   exactly one yield and at most `SiteWork.MaxSorties` (8) sorties. A `mission_dock` archetype
   requires a positive `craftHold` (the most its craft brings back) and no other archetype may carry
-  one.
+  one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
+  many bays its craft has, each holding one bot, so the most one trip from it may carry), refused
+  elsewhere, and **every site requires a positive `botLimit`**, the most bots the site takes. Both are
+  required and never defaulted, so a site cannot quietly take a crew no one chose; the shipped dock
+  authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata Archive `botLimit: 1`. A
+  launch's count is `1..min(botLimit, craftBays)`, and exactly 1 at a site that requires no bot. Nothing
+  else about them is stored: the crew is read off a mission's manifest.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
   one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
   `items.json` requires `bot` on every item beside `workpiece`, and a bot is none of the other tiers.
-  A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), because a launch withdraws it
-  from a hangar that holds bots only and lands it back there; two entries or part of a bot would be a crew
-  the one-bot launch cannot send. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
+  A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
+  multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
+  and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
   capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
 - `catalog/programs.json` is required to be **empty** until the program language exists. Do not
   invent a schema for it.
@@ -748,9 +796,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   (`LaunchHoloscreen`, `scripts/ui/launch/`; `docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md`
   Decisions 3 and 12). It renders `LaunchComposer` as `OperationsFocus` renders `ComposerModel`: a choice
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
-  The player picks the mission type, then the site, sees the craft with its two bays, the hangar's bots
-  on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths, so the bar and
-  the trip cannot disagree), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
+  The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
+  the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  so the bar and the trip cannot disagree), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
   a double-click on a built pad's card, and opens it only for a built pad with no craft under way. The
@@ -764,7 +812,18 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the site are drawn through the projection shader, which writes its own colour and ignores a modulate.
   The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a
   `FrameArtSerializer` sidecar, as a loadout frame's is, naming each bay's anchor and its box, and
-  `CraftBaysSidecarTests` holds it. **`ShellRoot.KeysHeld()` is the one predicate for releasing the
+  `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
+  one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`), an empty
+  open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
+  `CLOSED · SITE LIMIT 1`, and a picker row says `NONE IN HANGAR` or `ALL IN BAYS` for a bot it cannot
+  give; an emptied bay and an untouched one read alike (Ruling TB5-2). The view's own spare count only
+  chooses copy and `Fill` stays the arbiter. The route's ring draws one segment per round, thick for a
+  round with one lane and n thin concentric arcs for n, and `TripBar` scales to the one-bot trip when
+  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 3:30`. The hangar's
+  rows say `IN BAY 1` or `IN BAYS 1, 2`. `FlightPlanStage` takes the composer's bay count, and a bay the
+  sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
+  **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a
+  column starboard of them and the shipped boxes would put that column over the hull. **`ShellRoot.KeysHeld()` is the one predicate for releasing the
   accelerators**: the settings menu, the intro, the holoscreen and the demo overlay each used to release
   them alone, so closing one under another handed the keys back while a briefing was still up. Every close
   asks it, and the overlay asks `DemoPorts.KeysHeldElsewhere`, which is it without the overlay's own
@@ -850,10 +909,20 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, a paused clock, the archive
   (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
   out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
-  tick-locked and timed for ×5. There is no beat queue: the departure and landing are the kernel's own
+  tick-locked and timed for ×5. A crew is paced as one: every lane shares the round's five steps, so one drawn
+  permille puts every miner on the same step and a short last round leaves the further lane aboard. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.
-  `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
+  **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a glyph and a marks layer
+  (plume, laser, spall) for each lane past the first when a trip binds, sized to
+  `timeline.FurtherLanes`, and frees them when a later bind has fewer, never per frame. Further actors are
+  inserted before the alarm ring and their marks under every actor, so a plume never covers a hull, and
+  each miner's laser and plume follow its own facing and rock. With one lane no node is added and the
+  calls are step A's. **The camera follows lane 0 only** (Ruling TB6-1): `MissionScene.Focus`, the feed's
+  window and a card's crop are unchanged, because the spec asks for a miner per bot and not a reframed
+  camera, and the wide feed shows both rocks at the shipped sizes. The cost is that on a narrow feed or a
+  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`; the
+  alarm ring belongs to lane 0. `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.
@@ -1513,9 +1582,18 @@ central decisions are ones an implementer would otherwise make differently and w
   make either unbounded.
 - **An expedition is a launch, four timed phases and an unloading** (publisher demo, Plans 1 and 2;
   `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13; launch holoscreen spec
-  Decisions 2, 7 and 12). `LaunchExpedition` is a C0 command: it takes a site's `requires`, one whole
-  bot, from the pad's **hangar** and records a `Mission`, which the save already carried. **The launch is
-  instant**: the bot is in the hangar both pads reach, so nothing is loaded onto the pad and no line is
+  Decisions 2, 7 and 12; step B). `LaunchExpedition(Dock, Site, Bots = 1)` is a C0 command: it takes a
+  site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`,
+  which the save already carried. **The crew is the manifest**: it is the bot items' quantity in
+  `Mission.Manifest` over a unit, and one when it holds none, read by `Resolver.WorkOf`, so no count is
+  stored, nothing was added to `WorldState` or the save DTOs, and saves stay version 5. The manifest is the
+  site's `requires` grouped by item and summed (Ruling TB2-1), which for the shipped one-entry sites is
+  what it always was. A count outside `1..min(botLimit, craftBays)` is refused, **before the stock is
+  checked** so a crew no pad could carry is told the limit and not sent to find bots it could never launch,
+  `'{pad}' can send 1 to {n} bots to {site}.` and, at a limit of one, `can send only 1 bot to {site}.`
+  (Ruling TB2-2: "1 to 1 bots" reads as a typo); the stock check is then for the whole crew. A cancel
+  puts the whole manifest back. **The launch is
+  instant**: the bots are in the hangar both pads reach, so nothing is loaded onto the pad and no line is
   waited on, and the craft is crewed the moment the command is accepted. What flies is a craft launched
   from the pad; the Dimenship never moves, so the pad stands empty while it is away and the other pad
   can launch. **A dock names its hangar** (`FacilityInstance.Hangar`, from the scenario's `hangar` beside
@@ -1558,17 +1636,27 @@ central decisions are ones an implementer would otherwise make differently and w
     (`DraftIssueKind.HangarFull`), and would otherwise wait at the factory's belt head rather than
     take it.
   - **A mining site's work is a whole number of sorties, derived and never saved**
-    (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold)`
+    (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold, bots = 1)`
     is the one answer: the amount is the least of the site's one yield and the pad's `craftHold`,
-    the sorties are that amount over the sortie's `load`, rounded up, and the work is sorties times
-    the sortie's `ticks`. A timed site answers its `workTicks` and no sorties. The engine, the return
+    the sorties are that amount over the sortie's `load`, rounded up, and **a crew flies them in rounds**:
+    `Rounds` is the sorties over the bots rounded up, the work is rounds times the sortie's `ticks`, and the
+    last round carries what is left (`SortiesIn`), so a spare bot sits it out. The amount is the same for
+    any crew: a second bot saves time and mines nothing more. `RoundAt` and `RoundStart` are what
+    `SortieAt` and `SlotStart` were (the round under way, and the least permille at which it is), and with
+    one bot a round is a sortie, so they answer what those did. A timed site answers its `workTicks`
+    and no sorties, for any crew, because the archive's one fragment gains nothing from a second pair of
+    hands. The engine, the return
     yield (`StorageMath.ReturnedYield`, beside `ReturnedBots` for the crew), the launch's room check, `MissionState.Work` on the snapshot
     and `TripClock` all read it, and a mission's pad is found for it in one place,
     `Resolver.WorkOf`, so nothing new is stored. The Rift is
     four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick
-    trip, so the checkpoints did not move. `Presentation/MissionSorties` reads the sortie under way
-    off the working permille, which is the number the animation reads, so the pad card
-    (`WORKING · SORTIE 2/4`) and the Missions feed never disagree.
+    trip, so the checkpoints did not move; two bots fly it in two rounds, 80 ticks of work and a 130-tick
+    trip. A world that launches one bot is byte-identical to step A (`tools/replay-diff.sh` 48 identical,
+    and the demo's checkpoints are unchanged because the demo launches one bot). `Presentation/MissionSorties`
+    reads the sortie under way off the working permille, which is the number the animation reads, so the
+    pad card (`WORKING · SORTIE 2/4`) and the Missions feed never disagree; with a crew `Current` is the
+    highest sortie under way (`min(Sorties, (round + 1) × Bots)`), `Mined` counts a round's loads once its
+    slot has ended, and `SortieReading.Bots` carries the crew for the header's `· 2 BOTS`.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.

@@ -91,8 +91,10 @@ public sealed record MissionTimeline(
     /// Every bot's events, one list per bot: <see cref="Bot"/> first, then <see cref="FurtherLanes"/>.
     /// <c>Lanes.Count</c> is the crew, and is one for every timeline with no further lanes.
     /// </summary>
+    /// <remarks>
     /// Worked out on each read, not stored, so a <c>with</c> that replaces <see cref="Bot"/> cannot
     /// leave a stale first lane behind it.
+    /// </remarks>
     public IReadOnlyList<IReadOnlyList<TimelineEvent>> Lanes =>
         FurtherLanes is null ? new[] { Bot } : FurtherLanes.Prepend(Bot).ToArray();
 
