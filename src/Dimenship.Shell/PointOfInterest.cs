@@ -46,4 +46,45 @@ public static class PointOfInterest
         int y = Math.Clamp(focus.Y - height / 2, 0, canvas.Height - height);
         return (x, y, width, height);
     }
+
+    /// <summary>
+    /// Where a following camera's <paramref name="window"/> goes next: nowhere while the focus is at
+    /// least <paramref name="marginPermille"/> of the window's width and height inside its edges, and
+    /// otherwise just far enough that it is that far inside again, moved inside the canvas. A camera
+    /// that kept the focus centred moved on every step the bot took, which across a trip was a scene
+    /// that never stood still; this one stands still while the action is comfortably in view and
+    /// follows only an approach to an edge, on each axis alone. The window's size is the caller's
+    /// (<see cref="Frame"/> chooses it), and a margin past half the window is a margin of half.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height) Follow(
+        (int Width, int Height) canvas,
+        (int X, int Y, int Width, int Height) window,
+        (int X, int Y) focus,
+        int marginPermille)
+    {
+        var permille = Math.Clamp(marginPermille, 0, 500);
+        int x = Along(window.X, window.Width, focus.X, (int)((long)window.Width * permille / 1000));
+        int y = Along(window.Y, window.Height, focus.Y, (int)((long)window.Height * permille / 1000));
+        return (
+            Math.Clamp(x, 0, Math.Max(0, canvas.Width - window.Width)),
+            Math.Clamp(y, 0, Math.Max(0, canvas.Height - window.Height)),
+            window.Width,
+            window.Height);
+    }
+
+    /// <summary>One axis of <see cref="Follow"/>: the window's start, moved only to keep the focus a margin inside.</summary>
+    private static int Along(int start, int length, int focus, int margin)
+    {
+        if (focus < start + margin)
+        {
+            return focus - margin;
+        }
+
+        if (focus > start + length - margin)
+        {
+            return focus + margin - length;
+        }
+
+        return start;
+    }
 }

@@ -208,28 +208,22 @@ public sealed partial class EventLogPanel : PanelBase
     }
 
     /// <summary>
-    /// Words <paramref name="latest"/> on <paramref name="label"/> as <see cref="Plain"/> does, in
-    /// its <see cref="Tag"/> colour, or empties it in <see cref="ShellPalette.TextPrimary"/> when there
-    /// is none: the Missions panel's ticker and its events card, written once so the two never word or
-    /// colour one event differently. A label already showing the line is left alone.
+    /// Shows <paramref name="sentence"/>, the words <c>EventNews.Sentence</c> gives
+    /// <paramref name="news"/>, on <paramref name="label"/> in the event's <see cref="Tag"/> colour,
+    /// or empties it in <see cref="ShellPalette.TextPrimary"/> when there is none: the Missions panel's
+    /// ticker and its events card, written once so the two never colour one event differently. They
+    /// once showed the log's own line (<c>T+00:06:43 LAUNC DOCK_A mission=0.001</c>), the engineer's
+    /// view, in front of an audience; the log keeps it. A label already showing the line is left alone.
     /// </summary>
-    public static void ShowLatest(Label label, SimEvent? latest)
+    public static void ShowNews(Label label, SimEvent? news, string? sentence)
     {
-        var text = latest is null ? "" : Plain(latest);
+        var text = news is null ? "" : sentence ?? "";
         if (label.Text != text)
         {
             label.Text = text;
-            label.AddThemeColorOverride("font_color", latest is null ? ShellPalette.TextPrimary : Tag(latest).Colour);
+            label.AddThemeColorOverride("font_color", news is null ? ShellPalette.TextPrimary : Tag(news).Colour);
         }
     }
-
-    /// <summary>
-    /// One event as the log words it, without the markup: for a single line drawn in one colour
-    /// (<see cref="Tag"/>'s), the Missions panel's ticker and its events card. Worded here so a
-    /// change to the log's wording reaches both and they never read differently from the log.
-    /// </summary>
-    public static string Plain(SimEvent e) =>
-        $"{Units.FormatSimTime(e.Tick)} {Tag(e).Code.TrimEnd()} {e.Subject.ToUpperInvariant()}{Data(e)}";
 
     private static string Data(SimEvent e) => e.Data.Count == 0
         ? string.Empty

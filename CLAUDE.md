@@ -650,7 +650,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the resting step left both Launch Pads under the event log on a 1080p window. `GraphCamera.Centre`
   pans a card to the middle of the view and **keeps the step**, because a command that points at a card
   has no business changing how much of the scheme the player chose to see. `BaseGraphFocus`
-  only holds the step and pan and applies them.
+  only holds the step and pan and applies them. **A fitted camera stays fitted**
+  (`ShellContext.GraphFitted`): while the camera is the fit and the player has not zoomed, panned or
+  pointed it at a card since, a change of the view's size fits again, so the console rising for a demo
+  trip, the inspector opening and a window resize keep the whole vessel in view, and a camera the
+  player moved is kept. Before it, the raised console hid both Launch Pads for the length of a trip.
 - **Edges are routed all together, by `GraphRouting.Route`, once per layout** (`BaseGraphFocus`
   caches the polylines by line id; they never depend on what a line carries). An edge never draws
   through a card, the two it joins included. Each card side spreads its endpoints by
@@ -662,10 +666,16 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   turning in a gutter beyond it, and **keeps it only if the whole layout then crosses strictly fewer**
   and runs through no more cards, so a graph with no reason to go round routes exactly as it did. The
   facing sides alone could not reach the hangar under the Launch Pads from the factory column without
-  16 crossings, and the hangar's three lines now go round the factory column. The shipped vessel
-  crosses 5 times (it was 11) and still does with the hangar; `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes`
-  holds that bound. Fix a crossing in the router, not by moving a card: placement is also route
-  length, and moving the hangar off the pads to hold the bound was the rejected alternative. The
+  16 crossings, and the hangar's three lines now go round the factory column. **The shipped vessel
+  is four rows of five columns** (reactors over the power core on the left, the factories on the right,
+  Resource Storage in the middle with the extractor under it between the Launch Pads, and the hangar under
+  those), chosen by routing every layout that keeps that reading order with the real router: it crosses
+  twice (the six-row vessel before it crossed 5, the per-edge router 11), and at 1292 by 632 it reads at
+  the 75% step at 1080p with the console default, where the six rows fit only at 50%. Under the demo's
+  raised console it fits at 65%, a step `GraphCamera.Steps` gained for that fit alone (75% is too tall
+  there, and at 50% the cards could not be read); tests name a step by its percentage, never its index.
+  `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes` holds the bound at 2. Fix a crossing in the
+  router before moving a card, and a moved card keeps its routes' lengths (the Gotchas). The
   detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
   freed and remounted on every view change, so it asks **`GraphRouting.Remembered`**, which answers
   from memory when the layout equals the last one routed (compared by value, because a remount builds
@@ -827,9 +837,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
   The tracker stays in the centre view's top-right corner, above the raised console, so "The craft
-  is home" ticks in sight. The base graph keeps its camera while the console is raised, so its
-  lowest cards (the Launch Pads) may stand under the console until the trip lands; the pad's
-  inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
+  is home" ticks in sight. The base graph fits again as the console rises and falls, while the
+  camera is still the fit (`ShellContext.GraphFitted`), so the Launch Pads stay in view through the
+  trip; a camera the presenter moved is kept, and the pad's inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
@@ -946,16 +956,27 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   graph reports a click on the pad already selected). The events feed in the main space is an
   `EventLogPanel` built `embedded`, which gives it no frost or chrome of its own. As a card
   it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
-  model so a console panel switch does not restart it) and the latest line, worded by
-  `EventLogPanel.Plain` and coloured by `EventLogPanel.Tag`, the log's own table. `event_log` stays
+  model so a console panel switch does not restart it) and `LatestNews`, worded by `EventNews.Sentence`
+  and coloured by `EventLogPanel.Tag`, the log's own table. **The card and a pad feed's ticker show news
+  in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built,
+  an order done or short, an alert, the story moving on and a frozen belt, and nothing routine (runs,
+  hauls, queued tasks, claims, waits), and the count is of news only. They once showed the log's own
+  line, `T+00:06:43 LAUNC DOCK_A mission=0.001`, under a count of every event, which read `76 NEW` over
+  the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1 launched to the
+  Shallow Rift`; on the pad's own feed, `Launched to the Shallow Rift`) and carries no tick. `LatestNews`
+  is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
+  out of. The log itself is unchanged and shows everything, in its own terms. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
-  own shape around `MissionScene.Focus`, and the camera eases toward it by
-  `1 - 0.5^(StepMs / 120)` of the gap per frame, snapping on a new trip. On a resize the window takes
+  own shape, centred on `MissionScene.Focus` as a trip is bound. **After that the camera stands still
+  while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
+  only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
+  by `1 - 0.5^(StepMs / 120)` of the gap per frame: a camera that kept the drone centred moved with
+  every step it took. A card is still `Frame`, centred, because it is a still. On a resize the window takes
   the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
   HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
-  a timed site) and a ticker of the latest event whose subject is the pad. A trip with no
+  a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
   HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
   no header or ticker outlives its trip. Together they take at most
@@ -1039,7 +1060,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   glass never also acknowledges. Space finishes it and still pauses, and F5 to F8 pass through to the
   presenter kit untouched. A plate draws each path in `Beat.Art` as a `LaserArt` stacked in one
   720x405 frame, so the intro's four drawings, each in its own quarter of the canvas, build up into
-  one strip, and plays `PlateSequence`'s steps: drawing `i` traced, then sentence `i` flickered on,
+  one strip. **The demo's opaque plate scales with the window** (`StoryPlate.Fit`): frame, column and
+  type are laid out for 1280x720 and grow with it up to twice that, and the drawing gives up height
+  (to half) before the sentences or CONTINUE leave the screen, because at a fixed 720x405 and 20-pixel
+  type the lawyer and the evidence filled a third of a 1080p screen. It plays `PlateSequence`'s
+  steps: drawing `i` traced, then sentence `i` flickered on,
   later sentences kept transparent so nothing moves as they arrive. CONTINUE is transparent and lets
   clicks through until the plate is done but keeps the focus, and a press before the end finishes
   the plate and does not skip it. **`LaserArt` draws a trace as vectors from `StrokeTrace.At`** (each
@@ -1230,7 +1255,15 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   Operations. A built facility's QUEUE renders `FacilityQueue`. A `DetailRow` whose line names a
   plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
   plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
-  are worded by `Labels.Issue` and nowhere else.
+  are worded by `Labels.Issue` and nowhere else. **The side zone is a fixed width**
+  (`ShellRoot.InspectorWidth`, 320, as its minimum), because it is as wide as its content's minimum
+  and the inspector once set it: a pad with a craft away stood wider than a factory, so each
+  selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
+  takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
+  cut with an ellipsis and a tooltip, and the title and the pad's readings wrap. A Launch Pad's
+  standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
+  `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
+  line reading WORKING; the card and the inspector both read it.
 - **`ShellActions.OperationsRequested` is the inspector's VIEW PLAN and queue-row action**, carrying a
   `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
   same reason `CurrentSelection` is parked there, since the panel that will read it does not exist
@@ -1511,8 +1544,11 @@ central decisions are ones an implementer would otherwise make differently and w
 
 - A route's `lengthTicks` lives on the **scenario route**, not on the transport archetype: it is
   physical distance, and the four hold-star legs share two archetypes without sharing a distance.
-  The shipped vessel's lengths are the Manhattan distance in grid cells between the two cards a
-  route joins. It is optional and defaults to `1`; below `1` is rejected.
+  The shipped vessel's lengths were the Manhattan distance in grid cells between the two cards a
+  route joins on the six-row layout, and **the four-row layout kept every length**: the schematic is
+  a diagram, not a map to scale, and re-deriving the lengths would have moved the economy, the demo's
+  checkpoints and every replay hash for a change of drawing. It is optional and defaults to `1`;
+  below `1` is rejected.
 - Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.

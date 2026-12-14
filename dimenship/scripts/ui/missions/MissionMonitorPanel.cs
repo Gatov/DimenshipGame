@@ -177,7 +177,9 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _log.Visible = false;
             _feed.Visible = true;
-            _feed.Show(PadWord(pad), mission, LatestNaming(snapshot, pad));
+            var news = LatestNaming(snapshot, pad);
+            _feed.Show(PadWord(pad), mission, news,
+                news is null ? null : EventNews.Sentence(news, snapshot, ShellContent.Catalog, about: pad));
         }
         else
         {
@@ -186,12 +188,13 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _log.OnSnapshot(snapshot);
         }
 
-        var latest = snapshot.RecentEvents.Count > 0 ? snapshot.RecentEvents[^1] : null;
+        var latest = model.LatestNews;
+        var sentence = latest is null ? null : EventNews.Sentence(latest, snapshot, ShellContent.Catalog);
         foreach (var card in _cards)
         {
             if (card.Key.IsEvents)
             {
-                card.ShowEvents(model.UnseenEvents, latest);
+                card.ShowEvents(model.UnseenEvents, latest, sentence);
             }
             else if (feeds.FirstOrDefault(feed => feed.Key == card.Key) is { } feed)
             {
@@ -310,12 +313,12 @@ public sealed partial class MissionMonitorPanel : PanelBase
         return pad.Value.ToUpperInvariant();
     }
 
-    /// <summary>The latest event the kernel emitted with this pad as its subject: a launch, a cancel, a landing.</summary>
+    /// <summary>The latest news the kernel emitted with this pad as its subject: a launch, a cancel, a landing, the pad being built.</summary>
     private static SimEvent? LatestNaming(WorldSnapshot snapshot, ExecutorId pad)
     {
         for (var i = snapshot.RecentEvents.Count - 1; i >= 0; i--)
         {
-            if (snapshot.RecentEvents[i].Subject == pad.Value)
+            if (snapshot.RecentEvents[i].Subject == pad.Value && EventNews.IsNews(snapshot.RecentEvents[i]))
             {
                 return snapshot.RecentEvents[i];
             }

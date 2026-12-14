@@ -60,6 +60,14 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     public const int RaisedConsolePermille = 400;
 
+    /// <summary>
+    /// The side zone's width in pixels, whatever it shows. The zone is as wide as its content's
+    /// minimum, and the inspector's content once set it: a pad with a craft away stood about 355
+    /// pixels wide and a factory about 270, so every selection moved the graph's edge and refitted
+    /// its camera. The inspector's readings wrap inside this instead. A drag can still widen it.
+    /// </summary>
+    public const int InspectorWidth = 320;
+
     private readonly PanelRegistry _registry = new();
     private ShellActions _actions = null!;
 
@@ -761,7 +769,7 @@ public sealed partial class ShellRoot : Control
         _consoleSplit.AddChild(_console);
 
         _inspector = new Zone(ZoneKind.Panel, _registry, _context) { Name = "InspectorZone" };
-        _inspector.CustomMinimumSize = new Vector2(240, 0);
+        _inspector.CustomMinimumSize = new Vector2(InspectorWidth, 0);
         _inspectorSplit.AddChild(_inspector);
         // Zone._Ready runs synchronously during AddChild and unconditionally claims ExpandFill on
         // both axes. That is correct for the centre and console zones but wrong for the inspector,

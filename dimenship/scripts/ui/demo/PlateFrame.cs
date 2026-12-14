@@ -37,6 +37,9 @@ public sealed partial class PlateFrame : BoxContainer
     /// <summary>Whether the sentences stand beside the drawings rather than beneath them.</summary>
     private readonly bool _beside;
 
+    /// <summary>The sentences' type size: <see cref="ShellPalette.FontPlate"/> unless the owner scales it.</summary>
+    private int _fontSize = ShellPalette.FontPlate;
+
     /// <param name="art">The frame's size: the plate art is drawn at 16:9, so keep that shape.</param>
     /// <param name="columnWidth">
     /// The sentences' width: a reading measure, not a share of the window, so a wide screen does not
@@ -99,6 +102,43 @@ public sealed partial class PlateFrame : BoxContainer
         set => _lines.CustomMinimumSize = new Vector2(value, 0);
     }
 
+    /// <summary>
+    /// The sentences' type size. Settable, because the demo's opaque plate scales with the window
+    /// (<see cref="StoryPlate"/>), where a plate at <see cref="ShellPalette.FontPlate"/> on a 1080p
+    /// screen read as a caption in an empty room. Left at the plate size, no override is set, so the
+    /// theme's <see cref="ShellTheme.Plate"/> style is what draws it.
+    /// </summary>
+    public int FontSize
+    {
+        get => _fontSize;
+        set
+        {
+            _fontSize = value;
+            foreach (var sentence in _sentences)
+            {
+                ApplyFontSize(sentence);
+            }
+        }
+    }
+
+    /// <summary>
+    /// How tall the sentences stand at <paramref name="width"/> and <paramref name="fontSize"/>,
+    /// separations included, worked out from the font rather than read off the labels, because an
+    /// owner fitting the plate to a new window needs the answer before the layout that would give it.
+    /// </summary>
+    public float TextHeight(float width, int fontSize)
+    {
+        if (_sentences.Count == 0)
+        {
+            return 0;
+        }
+
+        var font = _sentences[0].GetThemeFont("font", ShellTheme.Plate);
+        var lines = _sentences.Sum(sentence =>
+            font.GetMultilineStringSize(sentence.Text, HorizontalAlignment.Left, width, fontSize).Y);
+        return lines + ((_sentences.Count - 1) * ShellPalette.SpaceMd);
+    }
+
     /// <summary>Whether the sentences stand beside the drawings (see the constructor).</summary>
     public bool Beside => _beside;
 
@@ -146,6 +186,7 @@ public sealed partial class PlateFrame : BoxContainer
             var label = ShellTheme.Text(line, ShellTheme.Plate);
             label.HorizontalAlignment = _beside ? HorizontalAlignment.Left : HorizontalAlignment.Center;
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            ApplyFontSize(label);
             _lines.AddChild(label);
             _sentences.Add(label);
         }
@@ -172,6 +213,18 @@ public sealed partial class PlateFrame : BoxContainer
             var on = i < moment.Step
                 || (i == moment.Step && GlassMotion.FlickerOn(moment.FlickerPermille, 0, 1));
             _sentences[i].Modulate = on ? Colors.White : Colors.Transparent;
+        }
+    }
+
+    private void ApplyFontSize(Label sentence)
+    {
+        if (_fontSize == ShellPalette.FontPlate)
+        {
+            sentence.RemoveThemeFontSizeOverride("font_size");
+        }
+        else
+        {
+            sentence.AddThemeFontSizeOverride("font_size", _fontSize);
         }
     }
 

@@ -76,8 +76,12 @@ public sealed partial class ExecutorCard : NodeCard
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
         // down, and a facility waiting for input it asked for is amber, not the fault colour.
         var condition = ExecutorCondition.For(snapshot, _id);
+        var mission = executor.Built && executor.Type == FacilityType.MissionDock
+            ? PadMissions.For(snapshot, _id).UnderWay
+            : null;
+
         // No caption: the standing is the card's headline and says what it is on its own.
-        var (text, color, _) = Conditions.Standing(condition);
+        var (text, color, _) = Conditions.Standing(condition, mission);
         Status(string.Empty, text, color);
 
         // A slot nothing has commissioned spends this line on where its construction stands instead
@@ -97,9 +101,6 @@ public sealed partial class ExecutorCard : NodeCard
         // inspector controls use: MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
         // the site, and says nothing about the one thing the pad is doing.
         var progress = executor.Built ? null : ConstructionProgress.For(snapshot, _id);
-        var mission = executor.Built && executor.Type == FacilityType.MissionDock
-            ? PadMissions.For(snapshot, _id).UnderWay
-            : null;
         _detail.Text = progress is null
             ? mission is not null
                 ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"

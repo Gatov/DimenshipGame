@@ -114,12 +114,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         heading.AddThemeConstantOverride("separation", 0);
         head.AddChild(heading);
 
-        _title = new Label();
+        // Every label here wraps rather than widening the panel: the side zone is as wide as its
+        // content's minimum, so a long name or reading made it jump wider as the player clicked from
+        // one card to the next (ShellRoot.InspectorWidth).
+        _title = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _title.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
         _title.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
         heading.AddChild(_title);
 
-        _subtitle = new Label();
+        _subtitle = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _subtitle.ThemeTypeVariation = ShellTheme.Note;
         heading.AddChild(_subtitle);
 
@@ -232,7 +235,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // inspector and the card it was opened from must not name the same kind two ways.
         Head(
             executor.Label,
-            $"FACILITY · {executor.Type.ToString().ToUpperInvariant()}",
+            $"FACILITY · {Labels.FacilityKind(executor.Type)}",
             new IconRef("facility", executor.Type.ToString().ToLowerInvariant()));
 
         // An unbuilt facility has no run history, no queue and no configured schematic, and every row
@@ -334,15 +337,32 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // The card's reading, from the same projection (U3), so the two never disagree about
         // whether a facility is waiting or blocked.
         var condition = ExecutorCondition.For(snapshot, executor.Id);
-        var (status, color, glyph) = Conditions.Standing(condition);
+        var underWay = executor.Type == FacilityType.MissionDock
+            ? PadMissions.For(snapshot, executor.Id).UnderWay
+            : null;
+        var (status, color, glyph) = Conditions.Standing(condition, underWay);
         Row("STATUS", status, color, null, new IconRef("status", glyph));
+
+        // A pad runs no schematic and is never queued work, so a factory's SETUP, RUN and QUEUE would
+        // read UNCONFIGURED, a dash and NOTHING QUEUED for ever. What a pad has is its hold, the
+        // cargo a trip lands, and its controls, which say where its craft is.
+        if (executor.Type == FacilityType.MissionDock)
+        {
+            Power(executor);
+            Heading("PAD HOLD", new IconRef("facility", "storage"));
+            Contents(snapshot, executor.LocalStorage, presentOnly: true);
+
+            if (_padControls is not null)
+            {
+                _showPad = true;
+                _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
+            }
+
+            return;
+        }
+
         Row("SETUP", Conditions.Setup(condition));
-        Row(
-            "POWER",
-            $"{Units.Format(executor.PowerDraw)} MW",
-            ShellPalette.TextPrimary,
-            null,
-            new IconRef("status", "energy"));
+        Power(executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
         {
@@ -370,7 +390,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             Row(
                 "OUTPUT",
-                $"{output.Item.Value.ToUpperInvariant()} {Units.Format(output.Quantity)}",
+                $"{Labels.Item(output.Item)} {Units.Format(output.Quantity)}",
                 ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", output.Item.Value));
@@ -394,19 +414,18 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row($"+{queue.Count - MaxQueueRows} MORE", "SEE OPERATIONS", ShellPalette.TextFaint);
         }
 
-        Heading(
-            $"LOCAL STORAGE · {executor.LocalStorage.Value.ToUpperInvariant()}",
-            new IconRef("facility", "storage"));
+        Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
         Contents(snapshot, executor.LocalStorage);
-
-        // A pad's own hold is its local storage: the bots a launch takes and the cargo a return
-        // lands are both there, so the rows just above show what the controls below act on.
-        if (executor.Type == FacilityType.MissionDock && _padControls is not null)
-        {
-            _showPad = true;
-            _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
-        }
     }
+
+    /// <summary>A facility's standing draw, the one row a pad and a factory share past STATUS.</summary>
+    private void Power(ExecutorState executor) =>
+        Row(
+            "POWER",
+            $"{Units.Format(executor.PowerDraw)} MW",
+            ShellPalette.TextPrimary,
+            null,
+            new IconRef("status", "energy"));
 
     private void Transport(WorldSnapshot snapshot, string id)
     {
@@ -435,7 +454,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var carrying = line.Cargo.Count switch
         {
             0 => "NOTHING",
-            1 => $"{line.Cargo[0].Id.Value.ToUpperInvariant()} {Units.Format(line.Cargo[0].Amount)}",
+            1 => $"{Labels.Item(line.Cargo[0].Id)} {Units.Format(line.Cargo[0].Amount)}",
             _ => $"{line.Cargo.Count} ITEMS {Units.Format(line.Cargo.Sum(c => c.Amount))}",
         };
 
@@ -563,7 +582,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         Heading("ELSEWHERE ABOARD", new IconRef("facility", "storage"));
         foreach (var (item, text) in rows)
         {
-            Row(item.Value.ToUpperInvariant(), text, ShellPalette.TextDim, null, new IconRef("item", item.Value));
+            Row(Labels.Item(item), text, ShellPalette.TextDim, null, new IconRef("item", item.Value));
         }
     }
 
@@ -606,7 +625,13 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             new IconRef("status", "alert"));
     }
 
-    private void Contents(WorldSnapshot snapshot, StorageId id)
+    /// <summary>
+    /// A storage's items, one row each with its fill. With <paramref name="presentOnly"/>, only what
+    /// is there or held there, and EMPTY when nothing is: a pad's hold is listed against every item in
+    /// the catalog, and fourteen rows at nothing, bots among them though a pad's hold can take none,
+    /// buried the one line a returning craft adds.
+    /// </summary>
+    private void Contents(WorldSnapshot snapshot, StorageId id, bool presentOnly = false)
     {
         var storage = snapshot.Storages.FirstOrDefault(s => s.Id == id);
         if (storage is null)
@@ -615,14 +640,22 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             return;
         }
 
-        foreach (var item in storage.Items)
+        var items = presentOnly
+            ? storage.Items.Where(item => item.Amount > 0 || item.Held > 0).ToList()
+            : storage.Items.ToList();
+        if (items.Count == 0)
+        {
+            Row("—", "EMPTY", ShellPalette.TextFaint);
+        }
+
+        foreach (var item in items)
         {
             // The held part is said beside the amount (U2), because it is the part a plan-less
             // task or another plan cannot take: without it, a full-looking buffer whose work
             // postpones with MATERIAL_CLAIMED reads as a contradiction.
             var held = item.Held > 0 ? $" · {Units.Format(item.Held)} HELD" : string.Empty;
             Row(
-                item.Id.Value.ToUpperInvariant(),
+                Labels.Item(item.Id),
                 $"{Units.Format(item.Amount)} / {Units.Format(item.Capacity)}{held}",
                 item.Amount > 0 ? ShellPalette.TextPrimary : ShellPalette.TextFaint,
                 ShellMath.Fill(item.Amount, item.Capacity),
@@ -681,7 +714,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             var how = arriving.Place == StockPlace.Belt ? "ON BELT" : "IN RUN";
             Row(
                 from ?? arriving.From.Value,
-                $"{arriving.Item.Value.ToUpperInvariant()} {Units.Format(arriving.Amount)} · {how}",
+                $"{Labels.Item(arriving.Item)} {Units.Format(arriving.Amount)} · {how}",
                 ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", arriving.Item.Value));
@@ -932,6 +965,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         private const int BarHeight = 4;
 
         /// <summary>
+        /// The widest a row's name may stand, in pixels, before it is cut with an ellipsis (its whole
+        /// text in the tooltip). A name keeps its own width up to this and the value takes the rest,
+        /// wrapping there; a 40-letter line's label as an INCOMING row's name once set the width of
+        /// the whole panel (ShellRoot.InspectorWidth).
+        /// </summary>
+        private const int NameMaxWidth = 170;
+
+        /// <summary>
         /// What a press on a row naming a plan does. A row is recycled between lines, so the plan
         /// is read from the line it holds now, never captured when the row was made. U4 made the
         /// queue's rows open their plan, and a separate pool of buttons beside these rows would
@@ -972,16 +1013,24 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _icon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
             row.AddChild(_icon);
 
-            _name = new Label();
+            _name = new Label
+            {
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                MouseFilter = MouseFilterEnum.Pass,
+            };
             _name.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
             row.AddChild(_name);
 
-            // The spacer and the bar ignore the mouse. A plain Control stops it by default, and
-            // these two cover most of a row, so a queue row opened its plan only when the press
-            // landed on its text.
-            row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-
-            _value = new Label();
+            // The value takes the rest of the row, right-aligned, and wraps there rather than asking
+            // for more: the panel is a fixed width (ShellRoot.InspectorWidth), and a reading that
+            // widened it moved the whole graph beside it. A label ignores the mouse, so the press on
+            // a queue row still lands on the row.
+            _value = new Label
+            {
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
             _value.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
             row.AddChild(_value);
 
@@ -1002,7 +1051,12 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _opens = line.Opens;
             MouseFilter = line.Opens is null ? MouseFilterEnum.Pass : MouseFilterEnum.Stop;
             MouseDefaultCursorShape = line.Opens is null ? CursorShape.Arrow : CursorShape.PointingHand;
-            _name.Text = line.Name;
+            if (_name.Text != line.Name)
+            {
+                _name.Text = line.Name;
+                Cap(_name);
+            }
+
             _value.Text = line.Value;
 
             // Rows are recycled between selections, so the face is set from the line each time,
@@ -1043,6 +1097,18 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 // its icon as well as from the word and the bar beside it.
                 _icon.SetTint(line.IsHeading ? ShellPalette.TextFaint : line.Color);
             }
+        }
+
+        /// <summary>
+        /// A trimmed label asks for no width of its own, so the name is given its text's width up to
+        /// <see cref="NameMaxWidth"/>, and the tooltip carries the whole of it once it is cut.
+        /// </summary>
+        private static void Cap(Label name)
+        {
+            var width = name.GetThemeFont("font")
+                .GetStringSize(name.Text, HorizontalAlignment.Left, -1, name.GetThemeFontSize("font_size")).X;
+            name.CustomMinimumSize = new Vector2(Mathf.Ceil(Mathf.Min(width, NameMaxWidth)), 0);
+            name.TooltipText = width > NameMaxWidth ? name.Text : string.Empty;
         }
     }
 }

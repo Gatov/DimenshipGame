@@ -53,6 +53,10 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     private int _zoom = RestingZoom;
     private Vector2 _pan;
+
+    /// <summary>The camera is the fit, so a resize fits again. See <see cref="ShellContext.GraphFitted"/>.</summary>
+    private bool _fitted;
+
     private bool _dragging;
     private bool _panned;
     private Vector2 _pressedAt;
@@ -98,6 +102,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         // it would throw on the next read of Magnification.
         _zoom = Mathf.Clamp(context.GraphZoom, 0, GraphCamera.Steps.Count - 1);
         _pan = context.GraphPan;
+        _fitted = context.GraphFitted;
         _canvas.BindTickPhase(context.TickPhase);
 
         // Not optional, and the easiest line in this file to leave out. Zone.Show adds the panel to
@@ -134,6 +139,11 @@ public sealed partial class BaseGraphFocus : PanelBase
         _viewport.Resized += () =>
         {
             FrameOnce();
+            if (_fitted)
+            {
+                Fit();
+            }
+
             RequestPendingFrame();
         };
         column.AddChild(_viewport);
@@ -615,6 +625,7 @@ public sealed partial class BaseGraphFocus : PanelBase
                 if (_panned)
                 {
                     _pan += motion.Relative;
+                    _fitted = false;
                     ApplyTransform();
                 }
 
@@ -643,7 +654,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             return;
         }
 
-        Look(GraphCamera.Fit(_content.X, _content.Y, _viewport.Size.X, _viewport.Size.Y));
+        Look(GraphCamera.Fit(_content.X, _content.Y, _viewport.Size.X, _viewport.Size.Y), fitted: true);
     }
 
     /// <summary>
@@ -693,9 +704,14 @@ public sealed partial class BaseGraphFocus : PanelBase
             _viewport.Size.Y));
     }
 
-    /// <summary>Takes a camera <see cref="GraphCamera"/> worked out, and shows it.</summary>
-    private void Look(GraphCamera.View view)
+    /// <summary>
+    /// Takes a camera <see cref="GraphCamera"/> worked out, and shows it. Only <see cref="Fit"/>
+    /// passes <paramref name="fitted"/>: every other camera is one the player chose, by the wheel or
+    /// by a command that points at a card, and a resize keeps it (<see cref="ShellContext.GraphFitted"/>).
+    /// </summary>
+    private void Look(GraphCamera.View view, bool fitted = false)
     {
+        _fitted = fitted;
         _zoom = view.Step;
         _pan = new Vector2(view.PanX, view.PanY);
         ApplyTransform();
@@ -718,6 +734,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         {
             _context.GraphZoom = _zoom;
             _context.GraphPan = _pan;
+            _context.GraphFitted = _fitted;
         }
     }
 

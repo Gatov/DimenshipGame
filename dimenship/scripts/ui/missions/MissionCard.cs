@@ -223,7 +223,7 @@ public sealed partial class MissionCard : PanelContainer
     /// The events card: <paramref name="unseen"/> events since the log was last featured, and
     /// <paramref name="latest"/> worded as the log words it, in its standing's colour.
     /// </summary>
-    public void ShowEvents(long unseen, SimEvent? latest)
+    public void ShowEvents(long unseen, SimEvent? latest, string? sentence)
     {
         _word.Text = unseen > CountCap ? $"{CountCap}+ NEW" : $"{unseen} NEW";
 
@@ -233,7 +233,7 @@ public sealed partial class MissionCard : PanelContainer
         }
 
         _lastEvent = latest;
-        EventLogPanel.ShowLatest(_line, latest);
+        EventLogPanel.ShowNews(_line, latest, sentence);
     }
 
     public override void _GuiInput(InputEvent @event)

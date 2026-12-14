@@ -34,6 +34,20 @@ public static class Labels
         (ShellContent.Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
 
     /// <summary>
+    /// A facility's kind in the player's words, for the inspector's subtitle. The enum's own name
+    /// read <c>MISSIONDOCK</c> under a card the whole game calls a Launch Pad; a kind added to the
+    /// enum and not here falls back to that name rather than to nothing.
+    /// </summary>
+    public static string FacilityKind(FacilityType type) => type switch
+    {
+        FacilityType.Extractor => "EXTRACTOR",
+        FacilityType.MatterReactor => "MATTER REACTOR",
+        FacilityType.Factory => "FACTORY",
+        FacilityType.MissionDock => "LAUNCH PAD",
+        _ => type.ToString().ToUpperInvariant(),
+    };
+
+    /// <summary>
     /// A draft issue in the shell's words. One copy, shared by the composer, the plan controls and
     /// the inspector's build quote (U4), so one issue is never named two ways.
     /// <para>

@@ -26,6 +26,12 @@ namespace Dimenship.Ui;
 /// <see cref="Finish"/> ends it at once.
 /// </para>
 /// <para>
+/// It scales with the window (<see cref="Fit"/>): the frame, the column and the type are laid out
+/// for 1280x720 and grow with the window up to twice that, and the drawing gives up height before
+/// the sentences or CONTINUE leave the screen. At a fixed 720x405 frame and 20-pixel type, the
+/// lawyer and the evidence filled a third of a 1080p screen and read as a caption in an empty room.
+/// </para>
+/// <para>
 /// CONTINUE is invisible and lets clicks through until the plate is done, so it cannot be clicked
 /// past a sentence nobody has read, but it keeps the keyboard focus throughout, so the key that
 /// presses it is the one already under the presenter's finger. A press before the end finishes the
@@ -43,6 +49,15 @@ public sealed partial class StoryPlate : ColorRect
 
     /// <inheritdoc cref="ArtWidth"/>
     private const int ArtHeight = 405;
+
+    /// <summary>The window the sizes above are laid out for.</summary>
+    private static readonly Vector2 DesignWindow = new(1280, 720);
+
+    /// <summary>The most the plate grows: past twice its design size, a wider screen is margin.</summary>
+    private const float MaxScale = 2f;
+
+    /// <summary>The least the drawing shrinks to make room for its sentences, as a share of its scaled height.</summary>
+    private const float MinArtShare = 0.5f;
 
     private readonly PlateFrame _body;
     private readonly Button _continue;
@@ -70,6 +85,8 @@ public sealed partial class StoryPlate : ColorRect
         ShellTheme.ApplyCommand(_continue);
         _continue.Pressed += OnContinue;
         column.AddChild(_continue);
+
+        Resized += Fit;
     }
 
     /// <summary>CONTINUE was pressed once the plate was done.</summary>
@@ -85,7 +102,35 @@ public sealed partial class StoryPlate : ColorRect
     public void Bind(Beat beat)
     {
         _body.Bind(beat.Art, beat.Body);
+        Fit();
         Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, 0));
+    }
+
+    /// <summary>
+    /// Sizes the frame, the column and the type to the window: scaled by the lesser of its width and
+    /// height over <see cref="DesignWindow"/>, never below 1 nor above <see cref="MaxScale"/>, then
+    /// the drawing shortened (keeping 16:9, down to <see cref="MinArtShare"/> of its scaled height) if
+    /// the sentences and CONTINUE would not otherwise fit, because the words are the beat and the
+    /// drawing illustrates them. Run on each resize and each bind, since the sentences differ per beat.
+    /// </summary>
+    private void Fit()
+    {
+        if (Size.X <= 0 || Size.Y <= 0)
+        {
+            return;
+        }
+
+        var scale = Mathf.Clamp(Mathf.Min(Size.X / DesignWindow.X, Size.Y / DesignWindow.Y), 1f, MaxScale);
+        var column = ColumnWidth * scale;
+        var fontSize = Mathf.RoundToInt(ShellPalette.FontPlate * scale);
+
+        var text = _body.TextHeight(column, fontSize);
+        var chrome = _continue.GetCombinedMinimumSize().Y + (4 * ShellPalette.Space2Xl);
+        var height = Mathf.Clamp(Size.Y - chrome - text, ArtHeight * scale * MinArtShare, ArtHeight * scale);
+
+        _body.ColumnWidth = column;
+        _body.FontSize = fontSize;
+        _body.ArtSize = new Vector2(height * ArtWidth / ArtHeight, height);
     }
 
     /// <summary>

@@ -143,6 +143,17 @@ public sealed class ShellContext
     public bool GraphFramed { get; set; }
 
     /// <summary>
+    /// Whether the base graph's camera is the fit (F, or the session's first view) and the player
+    /// has not zoomed, panned or pointed it at a card since. While it is, a change of the view's size
+    /// fits again, so the console rising for a demo trip, the inspector opening and a window resize
+    /// keep the whole vessel in view; once the player moves the camera it is theirs and a resize
+    /// keeps it. Before it, the console rising for a trip hid the Launch Pads under it, because the
+    /// graph kept a camera fitted to a taller view. Kept here with <see cref="GraphZoom"/>, because
+    /// a view change frees the graph and a fit forgotten on remount would stop following the view.
+    /// </summary>
+    public bool GraphFitted { get; set; }
+
+    /// <summary>
     /// A node the base graph should centre when it can, parked by <see cref="ShellActions.GoToLaunchPadRequested"/>
     /// and consumed (read once, then cleared) by <see cref="BaseGraphFocus"/> as soon as its layout
     /// and viewport are both measured. Parked rather than applied because the command may switch to
