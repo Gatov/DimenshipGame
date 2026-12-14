@@ -18,6 +18,7 @@ public class SnapshotBuilderTests
     private static readonly StorageId Annex = new("annex");
     private static readonly ItemId Bot = new("bot");
     private static readonly StorageId PadHold = new("pad_hold");
+    private static readonly StorageId PadHangar = new("hangar");
     private static readonly ExecutorId Pad = new("pad");
     private static readonly StratumId Rift = new("rift");
 
@@ -100,12 +101,28 @@ public class SnapshotBuilderTests
         Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null, "a finished mission has no phase to end");
     }
 
+    [Test]
+    public void TheSnapshot_NamesEachPadsHangar_AndNoOtherFacilitysOne()
+    {
+        var snapshot = Content.Shipped.Engine().Snapshot;
+
+        var docks = new[] { Content.DefaultVessel.DockA, Content.DefaultVessel.DockB };
+        Assert.That(
+            snapshot.Executors.Where(e => docks.Contains(e.Id)).Select(e => e.Hangar),
+            Is.EqualTo(new StorageId?[] { Content.DefaultVessel.Hangar, Content.DefaultVessel.Hangar }));
+        Assert.That(
+            snapshot.Executors.Where(e => !docks.Contains(e.Id)).Select(e => e.Hangar),
+            Is.All.Null);
+    }
+
     /// <summary>The ordinary vessel with a built pad, one bot on it, and a site one tick out and two at work.</summary>
+    /// <summary>A pad crewed from a hangar holding one bot, the only place a launch takes one from.</summary>
     private static WorldBuilder PadVessel() =>
         Vessel()
-            .Item(Bot, holdCapacity: 1_000_000)
-            .Storage(PadHold, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
-            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold)
+            .Item(Bot, holdCapacity: 1_000_000, bot: true)
+            .Storage(PadHold)
+            .Storage(PadHangar, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
+            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, hangar: PadHangar)
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
                 new[] { new ItemAmount(Ore, 5) }, transitTicks: 1, workTicks: 2);
 }

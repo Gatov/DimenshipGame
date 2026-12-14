@@ -8,11 +8,19 @@ public enum StageProblemKind
     BoxesOverlap,
     LeadersCross,
     LeaderThroughBox,
+
+    /// <summary>
+    /// A launch bay the craft's sidecar gives no anchor (<see cref="BayLayout"/>), so it has no box
+    /// and no leader; <see cref="StageProblem.First"/> and <see cref="StageProblem.Second"/> both
+    /// name it. Appended, so the kinds before it keep their values.
+    /// </summary>
+    NoAnchor,
 }
 
 /// <summary>
 /// One authoring problem at the current stage size. <see cref="First"/> and <see cref="Second"/>
-/// are socket indices: two boxes, two leaders, or a leader and the box it passes through.
+/// are socket indices: two boxes, two leaders, or a leader and the box it passes through, or one
+/// bay twice for <see cref="StageProblemKind.NoAnchor"/>.
 /// </summary>
 public sealed record StageProblem(StageProblemKind Kind, int First, int Second);
 

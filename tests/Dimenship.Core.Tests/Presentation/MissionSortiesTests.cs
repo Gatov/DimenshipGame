@@ -30,16 +30,16 @@ public class MissionSortiesTests
     public void InTheFirstSlot_SortieOneIsUnderWay_AndNothingIsMined()
     {
         Assert.That(MissionSorties.Of(Rift, MissionPhase.Working, 0), Is.EqualTo(new SortieReading(1, 4, 0, 80000)));
-        Assert.That(MissionSorties.Of(Rift, MissionPhase.Working, Rift.SlotStart(1) - 1),
+        Assert.That(MissionSorties.Of(Rift, MissionPhase.Working, Rift.RoundStart(1) - 1),
             Is.EqualTo(new SortieReading(1, 4, 0, 80000)));
     }
 
     [Test]
-    public void AtEachSlotStart_TheCountAdvances_AndTheLastLoadIsCounted()
+    public void AtEachRoundStart_TheCountAdvances_AndTheLastLoadIsCounted()
     {
         for (var k = 1; k < 4; k++)
         {
-            Assert.That(MissionSorties.Of(Rift, MissionPhase.Working, Rift.SlotStart(k)),
+            Assert.That(MissionSorties.Of(Rift, MissionPhase.Working, Rift.RoundStart(k)),
                 Is.EqualTo(new SortieReading(k + 1, 4, k * 20000L, 80000)), $"slot {k}");
         }
     }
@@ -68,5 +68,33 @@ public class MissionSortiesTests
     {
         Assert.That(MissionSorties.Of(new SiteWork(200, 0, 0, null, 0), MissionPhase.Working, 500), Is.Null);
         Assert.That(MissionSorties.Of(Rift, MissionPhase.Cancelled, 0), Is.Null);
+    }
+
+    [Test]
+    public void MissionSorties_TwoBots()
+    {
+        var crew = new SiteWork(80, 4, 20000, new ItemId("matter_mix"), 80000, Bots: 2);
+
+        Assert.That(MissionSorties.Of(crew, MissionPhase.Working, 0), Is.EqualTo(new SortieReading(2, 4, 0, 80000, 2)),
+            "the first round flies sorties one and two at once, and the highest is the one named");
+        Assert.That(MissionSorties.Of(crew, MissionPhase.Working, crew.RoundStart(1)), Is.EqualTo(new SortieReading(4, 4, 40000, 80000, 2)),
+            "in round 2 of 2 both of the first round's loads are home");
+        Assert.That(MissionSorties.Of(crew, MissionPhase.Outbound, 0), Is.EqualTo(new SortieReading(0, 4, 0, 80000, 2)));
+        Assert.That(MissionSorties.Of(crew, MissionPhase.Inbound, 0), Is.EqualTo(new SortieReading(4, 4, 80000, 80000, 2)));
+
+        var spare = new SiteWork(40, 1, 20000, new ItemId("matter_mix"), 20000, Bots: 2);
+        for (var p = 0; p <= 1000; p++)
+        {
+            Assert.That(MissionSorties.Of(spare, MissionPhase.Working, p), Is.EqualTo(new SortieReading(1, 1, 0, 20000, 2)),
+                $"p={p}: a crew larger than the sorties flies the one sortie in round 0, and nothing is home until it lands");
+        }
+
+        var odd = new SiteWork(80, 3, 20000, new ItemId("matter_mix"), 50000, Bots: 2);
+        for (var p = odd.RoundStart(1); p <= 1000; p++)
+        {
+            var reading = MissionSorties.Of(odd, MissionPhase.Working, p)!;
+            Assert.That(reading.Current, Is.EqualTo(3), $"p={p}: three sorties, so never a fourth");
+            Assert.That(reading.Mined, Is.EqualTo(40000));
+        }
     }
 }

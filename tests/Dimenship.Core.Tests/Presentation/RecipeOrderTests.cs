@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -10,14 +11,15 @@ namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
 /// The order behind ASSEMBLE, on the shipped vessel. The order is run through <c>Execute</c> as
-/// well as inspected, because an order the kernel refuses is no order.
+/// well as inspected, because an order the kernel refuses is no order. A bot's order delivers to
+/// the hangar (launch holoscreen spec Decision 2), the one place a launch crews from.
 /// </summary>
 public class RecipeOrderTests
 {
     [Test]
-    public void For_TheExtractionBot_IsItsOneRecipe_OrderingOneWholeBotIntoTheHold()
+    public void ABotsOrder_DeliversToTheHangar()
     {
-        var order = RecipeOrder.For(Shipped.Catalog, DefaultVessel.ExtractionBot);
+        var order = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.ExtractionBot);
 
         Assert.That(order, Is.Not.Null);
         Assert.That(order!.Recipe.Id, Is.EqualTo(DefaultVessel.AssembleExtractionBot));
@@ -26,13 +28,32 @@ public class RecipeOrderTests
             new ItemAmount(DefaultVessel.BasicMetals, 2_000),
         }));
         Assert.That(order.Order.Goal, Is.EqualTo(new ItemAmount(DefaultVessel.ExtractionBot, 1_000)));
-        Assert.That(order.Order.Destination, Is.Null, "no destination is the main hold");
+        Assert.That(order.Order.Destination, Is.EqualTo(DefaultVessel.Hangar), "the first pad's hangar, where a launch finds it");
+    }
+
+    [Test]
+    public void AnOrderForAnythingButABot_DeliversToTheMainHold()
+    {
+        var gadget = new ItemId("gadget");
+        var ore = new ItemId("ore");
+        var builder = new WorldBuilder()
+            .Item(gadget)
+            .Item(ore)
+            .Storage(new StorageId("hangar"))
+            .Producer(new ExecutorId("pad"), FacilityType.MissionDock, null, hangar: new StorageId("hangar"))
+            .Schematic(new SchematicId("make_gadget"), new ItemAmount(gadget, 1_000),
+                FacilityType.Factory, inputs: new ItemAmount(ore, 1_000));
+
+        var order = RecipeOrder.For(builder.Catalog(), builder.Scenario(), gadget);
+
+        Assert.That(order, Is.Not.Null);
+        Assert.That(order!.Order.Destination, Is.Null, "no destination is the main hold");
     }
 
     [Test]
     public void For_TheEvidenceBot_CostsThreeThousandBasicMetals()
     {
-        var order = RecipeOrder.For(Shipped.Catalog, DefaultVessel.EvidenceBot);
+        var order = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.EvidenceBot);
 
         Assert.That(order, Is.Not.Null);
         Assert.That(order!.Recipe.Inputs, Is.EqualTo(new[]
@@ -44,7 +65,7 @@ public class RecipeOrderTests
     [Test]
     public void For_AnItemNothingMakes_IsNull()
     {
-        Assert.That(RecipeOrder.For(Shipped.Catalog, DefaultVessel.MatterMix), Is.Null);
+        Assert.That(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.MatterMix), Is.Null);
     }
 
     [Test]
@@ -52,24 +73,23 @@ public class RecipeOrderTests
     {
         var gadget = new ItemId("gadget");
         var ore = new ItemId("ore");
-        var catalog = new WorldBuilder()
+        var builder = new WorldBuilder()
             .Item(gadget)
             .Item(ore)
             .Schematic(new SchematicId("make_gadget_slowly"), new ItemAmount(gadget, 1_000),
                 FacilityType.Factory, inputs: new ItemAmount(ore, 1_000))
             .Schematic(new SchematicId("make_gadget_quickly"), new ItemAmount(gadget, 1_000),
-                FacilityType.Factory, inputs: new ItemAmount(ore, 2_000))
-            .Catalog();
+                FacilityType.Factory, inputs: new ItemAmount(ore, 2_000));
 
-        Assert.That(RecipeOrder.For(catalog, gadget), Is.Null, "one cost shown and another spent");
+        Assert.That(RecipeOrder.For(builder.Catalog(), builder.Scenario(), gadget), Is.Null, "one cost shown and another spent");
     }
 
     [Test]
-    public void UnderWay_IsTrue_FromTheMomentTheOrderIsAccepted_UntilItsPlanEnds()
+    public void UnderWay_CountsAPlanDeliveringTheBotToTheHangar()
     {
         var engine = Shipped.Engine();
         var bot = DefaultVessel.ExtractionBot;
-        var order = RecipeOrder.For(Shipped.Catalog, bot)!;
+        var order = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!;
 
         Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False, "before any order");
 
@@ -80,12 +100,12 @@ public class RecipeOrderTests
         Assert.That(RecipeOrder.UnderWay(engine.Snapshot, DefaultVessel.EvidenceBot), Is.False, "another item's order");
 
         var plan = ((CommandAccepted)result).Plan;
-        for (var i = 0; i < 2_000 && engine.Free(DefaultVessel.ResourceStorage, bot) < 1_000; i++)
+        for (var i = 0; i < 2_000 && engine.Available(DefaultVessel.Hangar, bot) < 1_000; i++)
         {
             engine.Advance(1);
         }
 
-        Assert.That(engine.Free(DefaultVessel.ResourceStorage, bot), Is.EqualTo(1_000), "the bot reached the hold");
+        Assert.That(engine.Available(DefaultVessel.Hangar, bot), Is.EqualTo(1_000), "the bot reached the hangar");
         engine.Advance(1);
         Assert.That(engine.Snapshot.Plans.Single(p => p.Id == plan).State, Is.EqualTo(PlanState.Complete));
         Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False, "once the plan ends");
@@ -99,7 +119,7 @@ public class RecipeOrderTests
 
         Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "before any order");
 
-        engine.Execute(RecipeOrder.For(Shipped.Catalog, bot)!.Order);
+        engine.Execute(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Order);
         var progress = RecipeOrder.Progress(engine.Snapshot, bot);
 
         Assert.That(progress, Is.Not.Null);
@@ -124,22 +144,46 @@ public class RecipeOrderTests
     }
 
     [Test]
-    public void UnderWay_IsFalse_ForAPlanThatOnlyCarriesTheItemSomewhere_AsTheLaunchPadsLoadDoes()
+    public void UnderWay_IsFalse_ForAPlanDeliveringTheBotAnywhereButTheHoldOrAHangar()
     {
+        // A factory's buffer is the one other place a bot may be put down. A plan carrying one
+        // there is not ASSEMBLE's, and counting it would read ASSEMBLING over nothing assembled.
+        var bot = DefaultVessel.ExtractionBot;
+        var snapshot = Shipped.Engine().Snapshot;
+        var elsewhere = snapshot with
+        {
+            Plans = new[]
+            {
+                new CommittedPlanState(new PlanId(1), new ItemAmount(bot, 1_000), DefaultVessel.FactoryABuffer, 0,
+                    Array.Empty<TaskId>(), 0, PlanState.Active, Priority.Normal, false),
+            },
+        };
+
+        Assert.That(RecipeOrder.UnderWay(elsewhere, bot), Is.False);
+        Assert.That(RecipeOrder.Progress(elsewhere, bot), Is.Null);
+    }
+
+    [Test]
+    public void AFullHangar_RefusesTheSeventhBot_AtTheOrder_AndNoBeltFreezes()
+    {
+        // Six bots fill the hangar (capacityPermille 30 of a bot's 200000), and a bot never leaves
+        // it but on a launch that holds its room. A seventh, ordered anyway, used to be made and
+        // then wait at the head of the factory's line for good, holding every later bot behind it
+        // (Ruling F-1). It is refused at the order now, which is a state the player can recover from.
         var engine = Shipped.Engine();
         var bot = DefaultVessel.ExtractionBot;
-        engine.Execute(RecipeOrder.For(Shipped.Catalog, bot)!.Order);
-        for (var i = 0; i < 3_000 && RecipeOrder.UnderWay(engine.Snapshot, bot); i++)
-        {
-            engine.Advance(1);
-        }
+        engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock.Add(new StoredItem(bot, 6_000));
 
-        Assert.That(engine.Free(DefaultVessel.ResourceStorage, bot), Is.EqualTo(1_000), "the bot is made and in the hold");
+        var result = engine.Execute(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Order);
 
-        var load = engine.Execute(new OrderGoal(new ItemAmount(bot, 1_000), DefaultVessel.DockAHold));
+        Assert.That(result, Is.InstanceOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Issues.Select(i => i.Kind), Does.Contain(DraftIssueKind.HangarFull));
+        Assert.That(engine.Snapshot.Plans, Is.Empty, "no plan is placed");
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False);
 
-        Assert.That(load, Is.InstanceOf<CommandAccepted>());
-        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False,
-            "loading a bot onto a pad is not assembling one, and ASSEMBLE must not read ASSEMBLING");
+        engine.Advance(500);
+        Assert.That(
+            engine.Snapshot.Transports.Single(t => t.Id == DefaultVessel.FactoryAHangar).Status,
+            Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
     }
 }

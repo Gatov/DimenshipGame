@@ -14,8 +14,17 @@ namespace Dimenship.Core.Content;
 /// intermediate silently storable. It is not a fitting, and it is not the shipped
 /// <c>component</c> or <c>module</c>, both of which stay ordinary stored goods.
 /// </para>
+/// <para>
+/// <paramref name="Bot"/> marks the bot tier: what a Launch Pad's hangar holds and a mission crews
+/// from, and what the main hold does not take. It is required in <c>items.json</c> for the same
+/// reason as <paramref name="Workpiece"/>, because a default of false would let an author who
+/// forgot it leave a new bot sitting in the hold where no launch could find it. A bot is none of
+/// the other tiers: never a workpiece, never a construction unit and never a site's yield, and
+/// some schematic must make it.
+/// </para>
 /// </summary>
-public sealed record ItemDefinition(ItemId Id, string Label, long HoldCapacity, bool Workpiece = false);
+public sealed record ItemDefinition(
+    ItemId Id, string Label, long HoldCapacity, bool Workpiece = false, bool Bot = false);
 
 /// <summary>
 /// Something that draws power and does nothing else, such as the stabilization field. It owns no
@@ -58,6 +67,14 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// dock and refuses it elsewhere; a test-built dock may leave it null, which
 /// <see cref="SiteWork"/> reads as uncapped.
 /// </para>
+/// <para>
+/// <see cref="CraftBays"/> is a mission dock's as well: how many bays its craft has, each holding one
+/// bot (launch holoscreen step B). It is the pad's and not the site's for the craft's own reason, and
+/// beside the site's <see cref="StratumDefinition.BotLimit"/> it bounds how many bots one trip may
+/// carry: the least of the two. The loader requires it, positive, on a dock and refuses it elsewhere,
+/// so a trip's crew is never bounded by a number nobody authored. A test-built dock may leave it
+/// null, which nothing yet reads as more than one bay.
+/// </para>
 /// </summary>
 public sealed record FacilityArchetype(
     FacilityArchetypeId Id,
@@ -70,7 +87,8 @@ public sealed record FacilityArchetype(
     bool Commandable,
     ItemId? ConstructionUnit,
     string Purpose,
-    long? CraftHold = null);
+    long? CraftHold = null,
+    int? CraftBays = null);
 
 /// <summary>
 /// What a class of transport line is. It has no configuration and so no switch-over: a line is
@@ -127,8 +145,8 @@ public sealed record ReactorArchetype(
 /// <summary>
 /// A mission target stratum: where an expedition goes, what it must be sent, and what it brings
 /// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes
-/// <see cref="Requires"/> out of the pad's hold, and the return puts back what went out plus
-/// <see cref="Yields"/>. A site is a pure function of what was sent (the game design review's P6),
+/// <see cref="Requires"/>, one whole bot or nothing, out of the pad's hangar, and the return puts
+/// the bot back in the hangar and <see cref="Yields"/> in the pad's hold. A site is a pure function of what was sent (the game design review's P6),
 /// so the same launch always brings the same cargo home.
 /// <para>
 /// A trip has two times the site authors. <see cref="TransitTicks"/> is <b>one leg</b>, flown out
@@ -152,6 +170,14 @@ public sealed record ReactorArchetype(
 /// wrong a demo cannot recover from on stage.
 /// </para>
 /// <para>
+/// <see cref="BotLimit"/> is the most bots one trip to this site may carry, and it is required and
+/// positive on every site, one that requires no bot included. Beside the pad's
+/// <see cref="FacilityArchetype.CraftBays"/> it bounds a trip's crew: the least of the two. It is the
+/// site's because a site decides how many hands it can use (the archive's one evidence fragment gains
+/// nothing from a second bot), and it is never defaulted, because a default of one would hide a site
+/// whose author forgot to say.
+/// </para>
+/// <para>
 /// A site authors its work one of two ways, and exactly one (the space mining bot spec). A
 /// <b>timed</b> site authors <see cref="WorkTicks"/>. A <b>sortie</b> site authors
 /// <see cref="Sortie"/> instead: its bot flies out, mines one load and flies back, again and again
@@ -159,6 +185,15 @@ public sealed record ReactorArchetype(
 /// <see cref="WorkTicks"/> is null exactly when <see cref="Sortie"/> is set, and it is nullable on
 /// purpose: a reader that took it as the work would be wrong for every sortie site, so every reader
 /// goes through <see cref="SiteWork"/> instead, which the compiler now insists on.
+/// </para>
+/// <para>
+/// <see cref="Unlock"/> is the story flag a site waits for, or null for a site that is always open
+/// (launch holoscreen spec, step C). It is content and not state, a flag id matching the catalog
+/// pattern: whether the flag has been recorded is the world's, and whether a campaign honours the
+/// lock at all is the scenario's <see cref="Scenario.StoryLocks"/>, so free play can share this
+/// catalog and still open every site. <see cref="StoryLock"/> is the one question over the three.
+/// It is optional, unlike <see cref="BotLimit"/>, because "no lock" is the honest default: a site
+/// that forgot to say it waits is open, which is what every site was before locks existed.
 /// </para>
 /// </summary>
 public sealed record StratumDefinition(
@@ -171,7 +206,9 @@ public sealed record StratumDefinition(
     long? WorkTicks,
     long EnergyCost,
     long HazardPermille,
-    SortiePlan? Sortie = null);
+    int BotLimit,
+    SortiePlan? Sortie = null,
+    string? Unlock = null);
 
 /// <summary>
 /// One sortie of a sortie site: the <see cref="Load"/> a bot carries home from one rock, in

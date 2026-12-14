@@ -39,6 +39,15 @@ public abstract partial class NodeCard : Control
     /// </summary>
     private const float OutlineClearance = 1f;
 
+    /// <summary>
+    /// The clear space between an unbuilt card's dashed outline and the selection halo around it,
+    /// so a selected slot reads as a dashed outline inside a ring of light and not as one blur.
+    /// </summary>
+    private const float HaloGap = 2f;
+
+    /// <summary>Segments per rounded corner of the halo, as the graph's elbow arcs use.</summary>
+    private const int HaloCornerSegments = 8;
+
     private static readonly StyleBoxFlat Resting = ShellTheme.Card(selected: false);
     private static readonly StyleBoxFlat Selected = ShellTheme.Card(selected: true);
 
@@ -60,6 +69,10 @@ public abstract partial class NodeCard : Control
     private bool _selected;
     private bool _focused;
     private bool _built = true;
+
+    // Frame time since this card was selected, summed from FrameClock.StepMs and read through
+    // SelectionHalo. Starts settled, so a card is never drawn mid-pulse it was not selected for.
+    private long _sinceSelectedMs = SelectionHalo.PulseMs;
 
     protected NodeCard(GraphSelection selection, string title, string badge, string icon)
     {
@@ -123,9 +136,22 @@ public abstract partial class NodeCard : Control
         // second indicator and a ring around it would grow its hit area.
         FocusEntered += () => SetFocused(true);
         FocusExited += () => SetFocused(false);
+
+        // Here and not in the constructor: Godot turns processing on at READY for any node that
+        // overrides _Process, and every card would then redraw every frame for nothing.
+        SetProcess(_selected && _sinceSelectedMs < SelectionHalo.PulseMs);
     }
 
-    public void SetSelected(bool selected)
+    /// <summary>
+    /// Selecting a card starts its halo's one pulse (<see cref="SelectionHalo"/>); the card
+    /// processes frames only until the pulse settles, so a steady halo costs nothing per frame.
+    /// Under <see cref="GraphicsSettings.ReduceMotion"/> it starts settled, as the campaign intro
+    /// opens whole: the halo is still the selection's signal, only without the motion.
+    /// <paramref name="pulse"/> false draws it settled at once, for a selection the card is told of
+    /// rather than one just made: a remount of the base graph builds fresh cards for a selection
+    /// that has already pulsed, and pulsing it again on every view change says "selected" twice.
+    /// </summary>
+    public void SetSelected(bool selected, bool pulse = true)
     {
         if (_selected == selected)
         {
@@ -133,7 +159,20 @@ public abstract partial class NodeCard : Control
         }
 
         _selected = selected;
+        _sinceSelectedMs = selected && pulse && !Settings.Current.Graphics.ReduceMotion ? 0 : SelectionHalo.PulseMs;
+        SetProcess(_selected && _sinceSelectedMs < SelectionHalo.PulseMs);
         ApplyChrome();
+    }
+
+    public override void _Process(double delta)
+    {
+        _sinceSelectedMs += FrameClock.StepMs(delta);
+        QueueRedraw();
+
+        if (_sinceSelectedMs >= SelectionHalo.PulseMs)
+        {
+            SetProcess(false);
+        }
     }
 
     /// <summary>
@@ -201,6 +240,11 @@ public abstract partial class NodeCard : Control
     /// </summary>
     public override void _Draw()
     {
+        if (_selected)
+        {
+            DrawHalo();
+        }
+
         if (_built)
         {
             return;
@@ -211,6 +255,65 @@ public abstract partial class NodeCard : Control
             Outline(Size, (OutlineWidth / 2f) + OutlineClearance),
             _selected || _focused ? ShellPalette.Accent : ShellPalette.SlotOutline,
             OutlineWidth);
+    }
+
+    /// <summary>
+    /// The selection halo: a ring of projected light around the frame, outside an unbuilt card's
+    /// dashed outline (launch holoscreen spec, Decision 3). A selection used to be the frame's
+    /// accent border and nothing else, which a player could miss; the halo is the same signal made
+    /// visible, never a second one, so the border still turns accent beneath it. The projection
+    /// colour rather than the accent, because the halo is light thrown on the graph, as the glass
+    /// and the line art are, and the accent is already the border's. A soft pass three times as
+    /// wide goes under the core stroke, as under a laser trace, and both are scaled by the pulse.
+    /// </summary>
+    private void DrawHalo()
+    {
+        var strength = SelectionHalo.StrengthPermille(_sinceSelectedMs) / 1000f;
+        var core = ShellPalette.Projection;
+        core.A *= strength;
+        var soft = ShellPalette.ProjectionHalo;
+        soft.A *= strength;
+
+        var bleed = OutlineClearance + OutlineWidth + HaloGap + (ShellPalette.HaloWidth / 2f);
+        var ring = RoundedOutline(Size, bleed, ShellPalette.RadiusLg + bleed);
+
+        DrawPolyline(ring, soft, ShellPalette.HaloWidth * 3f, antialiased: true);
+        DrawPolyline(ring, core, ShellPalette.HaloWidth, antialiased: true);
+    }
+
+    /// <summary>
+    /// A rounded rectangle <paramref name="bleed"/> outside the card, as a closed polyline. The
+    /// corners follow the frame's own radius grown by the bleed, so the ring keeps an even distance
+    /// from the frame all the way round rather than pinching in at the corners.
+    /// </summary>
+    private static Vector2[] RoundedOutline(Vector2 size, float bleed, float radius)
+    {
+        var min = new Vector2(-bleed, -bleed);
+        var max = size + new Vector2(bleed, bleed);
+        var centres = new[]
+        {
+            new Vector2(max.X - radius, min.Y + radius),
+            new Vector2(max.X - radius, max.Y - radius),
+            new Vector2(min.X + radius, max.Y - radius),
+            new Vector2(min.X + radius, min.Y + radius),
+        };
+
+        var points = new Vector2[(4 * (HaloCornerSegments + 1)) + 1];
+        var n = 0;
+
+        for (var corner = 0; corner < 4; corner++)
+        {
+            // Top-right first, sweeping clockwise from straight up, each corner a quarter turn on.
+            var start = (corner - 1) * (Mathf.Pi / 2f);
+            for (var step = 0; step <= HaloCornerSegments; step++)
+            {
+                var angle = start + (step * (Mathf.Pi / 2f) / HaloCornerSegments);
+                points[n++] = centres[corner] + (new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+            }
+        }
+
+        points[n] = points[0];
+        return points;
     }
 
     /// <summary>

@@ -45,9 +45,15 @@ public partial class StagePopover : PanelContainer
 
     protected VBoxContainer Rows { get; private set; } = null!;
 
+    /// <summary>
+    /// Drawn as glass (<see cref="ShellTheme.GlassPopover"/>, its notch in the projection colour) for
+    /// the launch holoscreen, where the console's opaque popover read as a window laid on the pane.
+    /// </summary>
+    protected bool Glass { get; init; }
+
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", ShellTheme.Popover());
+        AddThemeStyleboxOverride("panel", Glass ? ShellTheme.GlassPopover() : ShellTheme.Popover());
 
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
@@ -136,8 +142,9 @@ public partial class StagePopover : PanelContainer
         var upper = new Vector2(edge, y - NotchSize);
         var lower = new Vector2(edge, y + NotchSize);
 
-        DrawColoredPolygon(new[] { upper, tip, lower }, ShellPalette.BgPanel);
-        DrawPolyline(new[] { upper, tip, lower }, ShellPalette.Accent, 1f, antialiased: true);
+        DrawColoredPolygon(new[] { upper, tip, lower }, Glass ? ShellPalette.GlassFillLit : ShellPalette.BgPanel);
+        DrawPolyline(
+            new[] { upper, tip, lower }, Glass ? ShellPalette.Projection : ShellPalette.Accent, 1f, antialiased: true);
     }
 
     /// <summary>Adds this popover's rows. Called once, from <see cref="_Ready"/>.</summary>

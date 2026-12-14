@@ -221,7 +221,7 @@ public static class ShellTheme
     /// theme because glass is a property of where a button sits, not of buttons in general.
     /// </summary>
     /// <summary>
-    /// Sizes a command button, one that changes the world or moves the story on (BUILD, LOAD,
+    /// Sizes a command button, one that changes the world or moves the story on (BUILD,
     /// LAUNCH, CONTINUE): at least <see cref="ShellPalette.ActionButtonWidth"/> by
     /// <see cref="ShellPalette.ActionButtonHeight"/>, at heading size. A minimum size is a
     /// <see cref="Control"/> property and not a theme item, so it is set here, once, rather than at
@@ -497,6 +497,84 @@ public static class ShellTheme
         var box = new StyleBoxEmpty();
         box.SetContentMarginAll(ShellPalette.Space2Xl);
         return box;
+    }
+
+    /// <summary>
+    /// A reading set into the projector glass (the launch holoscreen's TRIP readout): no fill, so the
+    /// glass shows through, and a square hairline in <see cref="ShellPalette.ProjectionGuide"/>, the
+    /// colour the glass's own guides are drawn in. A <see cref="Briefing"/> box there would be an
+    /// opaque panel laid on the glass, which reads as a second window and not as part of the pane.
+    /// </summary>
+    public static StyleBoxFlat GlassWell()
+    {
+        var box = Surface(Colors.Transparent, 0, ShellPalette.ProjectionGuide);
+        box.SetContentMarginAll(ShellPalette.SpaceLg);
+        return box;
+    }
+
+    /// <summary>
+    /// A box set into the projector glass (the launch holoscreen's bays, its hangar rows and its
+    /// picker's rows): the glass's own dark fill and a square hairline in
+    /// <see cref="ShellPalette.ProjectionLine"/>, or the full projection colour when
+    /// <paramref name="selected"/>. A <see cref="Card"/> there is an opaque, rounded console card laid
+    /// on the glass, and a closed bay drawn as a recessed <see cref="ShellPalette.BgSlot"/> read as a
+    /// black slab. A box that is not <paramref name="open"/> has no fill and gives its border up, so
+    /// the dashed outline drawn over it is all there is: glass with nothing in it.
+    /// </summary>
+    public static StyleBoxFlat GlassCard(bool selected, bool open = true)
+    {
+        var box = Surface(
+            open ? ShellPalette.GlassFill : Colors.Transparent,
+            0,
+            selected ? ShellPalette.Projection : ShellPalette.ProjectionLine,
+            open ? 1 : 0);
+        box.SetContentMarginAll(ShellPalette.SpaceMd);
+        return box;
+    }
+
+    /// <summary>
+    /// A popover on the projector glass (the launch holoscreen's bay picker): the glass's lit fill,
+    /// opaque enough that the craft beneath does not show through its rows, under a full projection
+    /// border, square as everything on the glass is. <see cref="Popover"/> is the console's.
+    /// </summary>
+    public static StyleBoxFlat GlassPopover()
+    {
+        var box = Surface(ShellPalette.GlassFillLit, 0, ShellPalette.Projection);
+        box.SetContentMarginAll(ShellPalette.SpaceMd);
+        return box;
+    }
+
+    /// <summary>
+    /// An entry on the projector glass that is chosen by pressing it (the launch holoscreen's mission
+    /// types and sites): a <see cref="GlassCard"/> at rest, lit on hover, and with the full
+    /// projection border and corner brackets while chosen (a toggle's pressed state).
+    /// <paramref name="inset"/> moves the text right of a picture the entry carries on its left, and
+    /// <paramref name="below"/> lifts it over a line the entry carries under its name.
+    /// </summary>
+    public static void ApplyGlassEntry(Button button, int inset = 0, int below = 0)
+    {
+        StyleBoxFlat Entry(bool selected, Color fill)
+        {
+            var box = GlassCard(selected);
+            box.BgColor = fill;
+            box.ContentMarginLeft += inset;
+            box.ContentMarginBottom += below;
+            return box;
+        }
+
+        button.AddThemeStyleboxOverride("normal", Entry(false, ShellPalette.GlassFill));
+        button.AddThemeStyleboxOverride("hover", Entry(false, ShellPalette.GlassFillLit));
+        button.AddThemeStyleboxOverride("pressed", Entry(true, ShellPalette.GlassFillLit));
+        button.AddThemeStyleboxOverride("hover_pressed", Entry(true, ShellPalette.GlassFillLit));
+        button.AddThemeStyleboxOverride("disabled", Entry(false, Colors.Transparent));
+        button.AddThemeStyleboxOverride("focus", Focus(Colors.Transparent));
+        button.Draw += () =>
+        {
+            if (button.ButtonPressed)
+            {
+                ProjectorGlass.DrawBrackets(button, new Rect2(Vector2.Zero, button.Size));
+            }
+        };
     }
 
     /// <summary>

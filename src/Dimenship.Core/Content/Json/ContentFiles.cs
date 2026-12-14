@@ -57,6 +57,8 @@ public sealed record ItemDto
 
     public bool? Workpiece { get; init; }
 
+    public bool? Bot { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -132,6 +134,12 @@ public sealed record FacilityDto
     /// from this pad brings back from a sortie site, in milli-units.
     /// </summary>
     public long? CraftHold { get; init; }
+
+    /// <summary>
+    /// Required, and positive, on a <c>mission_dock</c> and refused on any other type: how many bays
+    /// the pad's craft has, each holding one bot.
+    /// </summary>
+    public long? CraftBays { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -270,6 +278,12 @@ public sealed record StratumDto
 
     public long? HazardPermille { get; init; }
 
+    /// <summary>Required and positive on every site: the most bots one trip here may carry.</summary>
+    public long? BotLimit { get; init; }
+
+    /// <summary>Optional: the story flag this site waits for, an id matching the catalog pattern.</summary>
+    public string? Unlock { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -308,6 +322,8 @@ public sealed record ScenarioFacilityDto
     public string? NameOverride { get; init; }
 
     public string? LocalStorage { get; init; }
+
+    public string? Hangar { get; init; }
 
     public string? InitialSchematic { get; init; }
 
@@ -410,6 +426,12 @@ public sealed record ScenarioFile
     public string? BasedOn { get; init; }
 
     public ScenarioIntroDto? Intro { get; init; }
+
+    /// <summary>
+    /// Optional, false when absent: whether the campaign's sites wait for their story flags. Allowed
+    /// beside <c>basedOn</c>, as <c>intro</c> is, because it is the campaign's and not the vessel's.
+    /// </summary>
+    public bool? StoryLocks { get; init; }
 
     public long? EnergyCapacity { get; init; }
 

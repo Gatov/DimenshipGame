@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -56,6 +57,12 @@ public sealed partial class BaseGraphFocus : PanelBase
     private bool _panned;
     private Vector2 _pressedAt;
     private GraphSelection? _selection;
+
+    // Whether a deferred application of the pending frame is already waiting for the next frame.
+    private bool _frameRequested;
+
+    // The selection this mount found parked on the context, which has already pulsed.
+    private GraphSelection? _mountedSelection;
     private Vector2 _content;
     private bool _built;
 
@@ -84,6 +91,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     {
         _context = context;
         _selection = context.CurrentSelection;
+        _mountedSelection = _selection;
 
         // Clamped rather than trusted, for the reason every reading off a shared surface is: the
         // step is an index into GraphCamera.Steps, and a value from outside that range would not misdraw —
@@ -103,6 +111,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         // On a remount the layout and the viewport may both be ready already, and no resize or
         // first snapshot will come along to frame a session that has not been framed.
         FrameOnce();
+        RequestPendingFrame();
     }
 
     public override void _Ready()
@@ -122,7 +131,11 @@ public sealed partial class BaseGraphFocus : PanelBase
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         _viewport.GuiInput += OnViewportInput;
-        _viewport.Resized += FrameOnce;
+        _viewport.Resized += () =>
+        {
+            FrameOnce();
+            RequestPendingFrame();
+        };
         column.AddChild(_viewport);
 
         _canvas = new GraphCanvas();
@@ -144,11 +157,11 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
-        if (!_built)
+        var first = !_built;
+        if (first)
         {
             Build(snapshot);
             _built = true;
-            FrameOnce();
         }
 
         _snapshot = snapshot;
@@ -160,7 +173,68 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         _canvas.SetEdges(BuildEdges(snapshot));
+
+        // The first snapshot after a mount builds the cards, and the selection it finds is the one
+        // parked on the context from before the view change: it pulsed when it was made, so it is
+        // drawn settled. A selection made since the mount, which is what a command that switches
+        // here and selects in one breath leaves, has not pulsed and does. Every selection after
+        // the first snapshot pulses.
+        ApplySelection(pulse: !first || _selection != _mountedSelection);
+
+        // After the edges, not after the cards: a route that goes round the outermost column
+        // widens the content (see Routes), and the first frame must hold it.
+        if (first)
+        {
+            FrameOnce();
+        }
+
+        RequestPendingFrame();
+    }
+
+    /// <summary>
+    /// The halo follows a selection made anywhere: a Missions card, a briefing's command or the
+    /// attention summary as well as this graph (launch holoscreen spec, Decision 3). The shell
+    /// calls this on the centre view for every selection, this graph's own clicks included, which
+    /// is harmless: the card already wears it, and <see cref="NodeCard.SetSelected"/> pulses only
+    /// on a change.
+    /// </summary>
+    public override void OnSelectionChanged(GraphSelection? selection)
+    {
+        _selection = selection;
         ApplySelection();
+
+        RequestPendingFrame();
+    }
+
+    /// <summary>
+    /// Asks for <see cref="ShellContext.PendingGraphFrame"/> to be applied, one frame from now. Not
+    /// at once, from any of the places that can supply what it waits for (a mount, a snapshot, a
+    /// resize, a selection): the command that parks it also opens the inspector, which narrows this
+    /// viewport on the layout pass that follows, and a resize signal can arrive mid-pass with the
+    /// size from before it. Centring then centres the card in a view that is about to be a fifth
+    /// smaller and leaves it off to one side of the one the player sees. A frame later the
+    /// containers have all sorted. One request is in flight at a time, so a burst of resizes is
+    /// one frame's work.
+    /// </summary>
+    private void RequestPendingFrame()
+    {
+        if (_frameRequested || _context?.PendingGraphFrame is null)
+        {
+            return;
+        }
+
+        _frameRequested = true;
+        _ = ApplyPendingFrameNextFrame();
+    }
+
+    private async System.Threading.Tasks.Task ApplyPendingFrameNextFrame()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        _frameRequested = false;
+        if (IsInstanceValid(this) && IsInsideTree())
+        {
+            ApplyPendingFrame();
+        }
     }
 
     /// <summary>
@@ -345,8 +419,12 @@ public sealed partial class BaseGraphFocus : PanelBase
             pending.Add((line, back, from, to));
         }
 
-        var routes = Routes(pending.Select(edge => (edge.Line.Id.Value, edge.From, edge.To)).ToList());
-        var edges = new List<GraphCanvas.Edge>(pending.Count);
+        var clamps = Clamps(snapshot);
+        var routes = Routes(
+            pending.Select(edge => (edge.Line.Id.Value, edge.From, edge.To))
+                .Concat(clamps.Select(clamp => (clamp.Id, clamp.From, clamp.To)))
+                .ToList());
+        var edges = new List<GraphCanvas.Edge>(pending.Count + clamps.Count);
 
         foreach (var (line, back, _, _) in pending)
         {
@@ -379,7 +457,57 @@ public sealed partial class BaseGraphFocus : PanelBase
                 back is null ? null : BeltOf(back)));
         }
 
+        foreach (var (id, _, _, built) in clamps)
+        {
+            edges.Add(new GraphCanvas.Edge(
+                id,
+                null,
+                routes[id],
+                FlowBand.Idle,
+                FlowBand.Idle,
+                null,
+                0,
+                0,
+                string.Empty,
+                Built: true,
+                EndsBuilt: built,
+                NoBelt,
+                null,
+                Clamp: true));
+        }
+
         return edges;
+    }
+
+    private static readonly GraphCanvas.Belt NoBelt = new(System.Array.Empty<BeltParcel>(), 0, false);
+
+    /// <summary>
+    /// One docking clamp per facility that names a hangar, from its card to the hangar's, after
+    /// every line and in executor declaration order, so the routes they are laid out with are the
+    /// same every session. Routed with the belts by <see cref="GraphRouting"/>, because a clamp
+    /// drawn over them would be a crossing the router never counted. The id cannot collide with a
+    /// line's: a catalog id never holds a colon. <c>Built</c> is the pad's, so the clamp to an
+    /// empty slot dims with it.
+    /// </summary>
+    private List<(string Id, (int Column, int Row) From, (int Column, int Row) To, bool Built)> Clamps(
+        WorldSnapshot snapshot)
+    {
+        var clamps = new List<(string, (int, int), (int, int), bool)>();
+
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.Hangar is not { } hangar ||
+                !_storageCells.TryGetValue(executor.LocalStorage, out var from) ||
+                !_storageCells.TryGetValue(hangar, out var to) ||
+                from == to)
+            {
+                continue;
+            }
+
+            clamps.Add(($"clamp:{executor.Id.Value}", from, to, executor.Built));
+        }
+
+        return clamps;
     }
 
     private static GraphCanvas.Belt BeltOf(TransportExecutorState line) =>
@@ -390,7 +518,9 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// <see cref="GraphRouting"/> so they spread along each card's sides and cross as little as
     /// they can. Worked out on the first snapshot and kept: the routes depend on the layout and the
     /// order of the lines, never on what they carry, and a router that tries orderings of shared
-    /// gutters has no business running every tick. A set of edges that differs from the one
+    /// gutters has no business running every tick. Kept across mounts too, by
+    /// <see cref="GraphRouting.Remembered"/>: this panel is freed on every view change, and routing
+    /// the vessel afresh on each return stalled every Ctrl+1 for a few hundred milliseconds. A set of edges that differs from the one
     /// routed, which nothing in a running session does, is routed afresh rather than drawn with
     /// a gap.
     /// </summary>
@@ -402,7 +532,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             return _routes;
         }
 
-        var polylines = GraphRouting.Route(
+        var polylines = GraphRouting.Remembered(
             edges.Select(edge => (
                 GraphGeometry.CellRect(edge.From.Column, edge.From.Row),
                 GraphGeometry.CellRect(edge.To.Column, edge.To.Row))).ToList(),
@@ -410,6 +540,20 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         _routes = edges.Select((edge, i) => (edge.Id, Route: polylines[i]))
             .ToDictionary(pair => pair.Id, pair => pair.Route);
+
+        // A route that goes round the outermost column runs in the gutter beyond it, which the
+        // cards alone do not reach. The content grows to hold it, or the fit would frame the graph
+        // with that route cut off at its edge.
+        var points = polylines.SelectMany(route => route).ToList();
+        if (points.Count > 0)
+        {
+            _content = new Vector2(
+                Mathf.Max(_content.X, points.Max(point => point.X) + (GraphGeometry.GutterX / 2)),
+                Mathf.Max(_content.Y, points.Max(point => point.Y) + (GraphGeometry.GutterY / 2)));
+            _canvas.CustomMinimumSize = _content;
+            _canvas.Size = _content;
+        }
+
         return _routes;
     }
 
@@ -520,6 +664,35 @@ public sealed partial class BaseGraphFocus : PanelBase
         Fit();
     }
 
+    /// <summary>
+    /// Centres the card <see cref="ShellContext.PendingGraphFrame"/> names, once, keeping the zoom
+    /// step. It waits for what it needs, a built layout and a measured viewport, which arrive in
+    /// either order, so every place that can supply the second one asks through
+    /// <see cref="RequestPendingFrame"/> and only the application that finds both does anything;
+    /// the target is cleared then, even when no card answers to it.
+    /// </summary>
+    private void ApplyPendingFrame()
+    {
+        if (_context is not { PendingGraphFrame: { } target } context
+            || !_built || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+        {
+            return;
+        }
+
+        context.PendingGraphFrame = null;
+        var card = _cards.FirstOrDefault(c => c.Selection == target);
+        if (card is null)
+        {
+            return;
+        }
+
+        Look(GraphCamera.Centre(
+            Camera,
+            ((int)card.Position.X, (int)card.Position.Y, (int)card.Size.X, (int)card.Size.Y),
+            _viewport.Size.X,
+            _viewport.Size.Y));
+    }
+
     /// <summary>Takes a camera <see cref="GraphCamera"/> worked out, and shows it.</summary>
     private void Look(GraphCamera.View view)
     {
@@ -561,7 +734,8 @@ public sealed partial class BaseGraphFocus : PanelBase
         GraphCanvas.Edge? nearest = null;
         var nearestDistance = int.MaxValue;
 
-        foreach (var edge in _canvas.Edges)
+        // A clamp is not a line: a click on one selects nothing, as a click on empty space does.
+        foreach (var edge in _canvas.Edges.Where(edge => !edge.Clamp))
         {
             var distance = GraphGeometry.HitDistanceSquared(edge.Points, x, y);
             if (distance < nearestDistance)
@@ -606,8 +780,10 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// construction plan while one is still active, the same door the inspector's VIEW PLAN uses, and
     /// otherwise on the Build composer with the slot preselected. A slot whose archetype names no
     /// construction unit is not a build target, and Operations handed one would fall back to
-    /// whichever slot its list happens to start with, so it opens nothing. Every other card's
-    /// double-click is its single click, already handled.
+    /// whichever slot its list happens to start with, so it opens nothing. A double-click on a built
+    /// Launch Pad with no craft under way opens the launch holoscreen on it (launch holoscreen spec,
+    /// Decision 3), where a launch is planned. Every other card's double-click is its single click,
+    /// already handled.
     /// </summary>
     private void Activate(GraphSelection selection)
     {
@@ -618,8 +794,19 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         var id = new ExecutorId(selection.Id);
         var executor = snapshot.Executors.FirstOrDefault(e => e.Id == id);
-        if (executor is null || executor.Built)
+        if (executor is null)
         {
+            return;
+        }
+
+        if (executor.Built)
+        {
+            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+            if (pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
+            {
+                _context?.Actions.LaunchRequested.Invoke(id);
+            }
+
             return;
         }
 
@@ -637,11 +824,11 @@ public sealed partial class BaseGraphFocus : PanelBase
         _context?.Actions.OperationsRequested.Invoke(target);
     }
 
-    private void ApplySelection()
+    private void ApplySelection(bool pulse = true)
     {
         foreach (var card in _cards)
         {
-            card.SetSelected(_selection == card.Selection);
+            card.SetSelected(_selection == card.Selection, pulse);
         }
 
         _canvas.SetSelected(

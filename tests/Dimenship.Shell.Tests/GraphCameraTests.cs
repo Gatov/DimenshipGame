@@ -99,4 +99,20 @@ public class GraphCameraTests
 
         Assert.That(fit, Is.EqualTo(new View(1, MathF.Floor((ViewW - 750) / 2), MathF.Floor((ViewH - 450) / 2))));
     }
+
+    [Test]
+    public void Centre_KeepsTheStep_AndPutsTheCardsCentreAtTheViewsCentre()
+    {
+        var view = GraphCamera.Centre(new View(2, 0, 0), (100, 200, 180, 120), 800, 600);
+
+        Assert.That(view, Is.EqualTo(new View(2, 210, 40)));
+    }
+
+    [Test]
+    public void Centre_ScalesTheCardByTheStep()
+    {
+        var view = GraphCamera.Centre(new View(3, 0, 0), (100, 200, 180, 120), 800, 600);
+
+        Assert.That(view, Is.EqualTo(new View(3, 115, -90)));
+    }
 }

@@ -82,22 +82,47 @@ public sealed record ReassignStock(PlanId From, PlanId To, StorageId Storage, It
 public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To) : Command;
 
 /// <summary>
-/// Sends an expedition from a launch pad to a site: the site's requirements leave the pad's hold
-/// now, and come back with the site's yields once the craft has prepared, flown out, worked and
-/// flown home. Refused, changing nothing, for a facility that is not a built pad, a site the
-/// catalog lacks, a pad with a mission still under way, a hold
-/// short of free stock, or a hold without room for what the site sends back.
+/// Sends an expedition from a launch pad to a site: the site's bot leaves the pad's hangar now,
+/// and once the craft has prepared, flown out, worked and flown home it comes back to the hangar
+/// and the site's yields to the pad's hold (launch holoscreen spec Decision 7). Each part's room is
+/// held at its own destination from the launch on, so a bot assembled while its brother is away
+/// cannot take the room the returning one needs. Refused, changing nothing, for a facility that is
+/// not a built pad, a site the catalog lacks, a site the story has not reached yet in a campaign
+/// with story locks (<see cref="StoryLock"/>), a pad with a mission still under way, a pad with no
+/// hangar, a crew of <paramref name="Bots"/> outside what the pad and the site allow, a hangar short
+/// of free bots for the whole crew, or a pad's hold without room for what the site sends back.
+/// <para>
+/// <paramref name="Bots"/> is the crew (launch holoscreen spec, step B): each bay holds one bot of
+/// the site's <c>requires</c>, and the count allowed is 1 up to the least of the site's
+/// <c>botLimit</c> and the pad's <c>craftBays</c>, or exactly 1 at a site that requires no bot. It
+/// defaults to one, so every launch issued before crews existed, the demo's included, is the same
+/// command it was.
+/// </para>
 /// </summary>
-public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site) : Command;
+public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots = 1) : Command;
 
 /// <summary>
 /// Calls a launch back while its craft is still preparing on the pad: the bots go back into the
-/// pad's hold and the mission is kept as cancelled. Refused, changing nothing, for a mission the
+/// pad's hangar and the mission is kept as cancelled. Refused, changing nothing, for a mission the
 /// ledger does not hold, for one past <see cref="MissionPhase.Preparing"/> (a craft that has left
-/// cannot be recalled, and a finished one has nothing to recall), or for a hold with no room to
+/// cannot be recalled, and a finished one has nothing to recall), or for a hangar with no room to
 /// take the bots back.
 /// </summary>
 public sealed record CancelExpedition(MissionId Mission) : Command;
+
+/// <summary>
+/// Records that the story has reached <paramref name="Flag"/> (launch holoscreen spec, step C): the
+/// shell sends it when the player closes the story plate that carries the beat, and a site whose
+/// <c>unlock</c> names the flag opens in a campaign with story locks. The kernel never decides when
+/// a beat happens; this is how it is told that one did.
+/// <para>
+/// Refused, changing nothing, for a flag no site's <c>unlock</c> names (an id outside the catalog's
+/// pattern is one) and for a flag already recorded, because a second record would be a second
+/// event for one beat. It is checked against the catalog and not the campaign's locks, so a
+/// campaign without them may still record a flag; nothing in the shell sends one there.
+/// </para>
+/// </summary>
+public sealed record RecordStoryFlag(string Flag) : Command;
 
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)

@@ -425,24 +425,32 @@ public enum EventCode
     WorkMoved,
 
     /// <summary>
-    /// A launch pad sent an expedition, taking what its site requires out of the pad's hold.
+    /// A launch pad sent an expedition, taking the bot its site requires out of the pad's hangar.
     /// Category <see cref="EventCategory.Logistics"/>; the subject is the pad, and it carries
     /// <c>mission</c>.
     /// </summary>
     ExpeditionLaunched,
 
     /// <summary>
-    /// An expedition came back and its whole cargo, what went out plus what the site yields,
-    /// landed in the pad's hold. Category <see cref="EventCategory.Logistics"/>; the subject is
+    /// An expedition came back and its whole cargo landed: the bots that went out in the pad's
+    /// hangar, and what the site yields in the pad's hold. Category <see cref="EventCategory.Logistics"/>; the subject is
     /// the pad, and it carries <c>mission</c>. A return that does not fit emits nothing until it
     /// lands: it is waiting, not failing.
     /// </summary>
     ExpeditionReturned,
 
     /// <summary>
-    /// A launch was called back while its craft prepared, and the bots went back into the pad's
-    /// hold. Category <see cref="EventCategory.Logistics"/>; the subject is the pad, and it
-    /// carries <c>mission</c>.
+    /// A launch was called back while its craft prepared, and the bot went back into the pad's
+    /// hangar, where the launch took it from. Category <see cref="EventCategory.Logistics"/>; the
+    /// subject is the pad, and it carries <c>mission</c>.
     /// </summary>
     ExpeditionCancelled,
+
+    /// <summary>
+    /// A command recorded a story flag (<see cref="RecordStoryFlag"/>). Category
+    /// <see cref="EventCategory.Planning"/>, the player's own decisions, since a plate the player
+    /// closed is one; the subject is the flag itself, because event data carries numbers only and
+    /// the flag is a name. Appended last: codes are never inserted.
+    /// </summary>
+    StoryFlagRecorded,
 }

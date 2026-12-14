@@ -56,6 +56,7 @@ public class SceneArtTests
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
             ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
+            ("shallow_rift", "rift, two bots", DemoTimelines.Rift(WorkAt("shallow_rift", bots: 2))),
             ("native_archive", "preset", DemoTimelines.For(archive, ArchiveRetrieval.Preset, WorkAt("native_archive"))!),
             ("native_archive", "fix", DemoTimelines.For(archive, DemoPlaythrough.AuthoredFix, WorkAt("native_archive"))!),
         };
@@ -72,8 +73,29 @@ public class SceneArtTests
         }
     }
 
+    /// <summary>
+    /// The second miner leaves from the same side of the craft as the first, its open starboard
+    /// cradle: on <c>dock</c>'s side of the station (<c>landing</c>), so no flight out crosses the
+    /// hull, and at least the miner's drawn height (46 of its 64-unit glyph) above or below
+    /// <c>dock</c>, so the two docked miners stand apart. A second dock mirrored to port was
+    /// rejected, because every leg from there to a stand-off crossed the craft.
+    /// </summary>
+    [Test]
+    public void TheRiftScene_PlacesASecondDock()
+    {
+        const int MinerDrawnHeight = 46;
+        var places = Scene("shallow_rift").Places;
+
+        Assert.That(places.ContainsKey("dock_2"), Is.True);
+        var (landing, dock, dock2) = (places["landing"], places["dock"], places["dock_2"]);
+        Assert.That(Math.Sign(dock2.X - landing.X), Is.EqualTo(Math.Sign(dock.X - landing.X)).And.Not.Zero,
+            "on the first dock's side of the craft");
+        Assert.That(Math.Abs(dock2.Y - dock.Y), Is.GreaterThanOrEqualTo(MinerDrawnHeight), "a miner's height from the first dock");
+    }
+
     /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
-    private static SiteWork WorkAt(string site) => SiteWork.Of(
+    private static SiteWork WorkAt(string site, int bots = 1) => SiteWork.Of(
         Vessel.Catalog.Stratum(new StratumId(site))!,
-        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold);
+        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
+        bots);
 }

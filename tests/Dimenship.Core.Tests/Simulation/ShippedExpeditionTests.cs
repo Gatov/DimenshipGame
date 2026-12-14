@@ -9,7 +9,7 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// The demo's extraction loop on the shipped vessel, from a new campaign: build the first Launch
-/// Pad, make an Extraction Bot and send it to the Shallow Rift. Bounded at one operational hour,
+/// Pad, assemble an Extraction Bot into the hangar and send it to the Shallow Rift. Bounded at one operational hour,
 /// because a demo beat that takes longer than that at the fastest speed is not a beat.
 /// </summary>
 public class ShippedExpeditionTests
@@ -21,9 +21,9 @@ public class ShippedExpeditionTests
     {
         var engine = Shipped.Engine();
         var built = ShippedPads.Build(engine, DefaultVessel.DockA);
-        var botReady = ShippedPads.BringBot(engine, DefaultVessel.DockAHold, DefaultVessel.ExtractionBot);
+        var botReady = ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
 
-        TestContext.Out.WriteLine($"pad built at tick {built}; extraction bot free on the pad at tick {botReady}");
+        TestContext.Out.WriteLine($"pad built at tick {built}; extraction bot free in the hangar at tick {botReady}");
 
         var mixBefore = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
         var launch = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift));
@@ -33,10 +33,24 @@ public class ShippedExpeditionTests
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot), Is.EqualTo(1_000));
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000));
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
+            "the bot comes home to the hangar");
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot), Is.Zero);
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+            "and the yield to the pad's hold");
         Assert.That(engine.State.Clock.Tick, Is.LessThanOrEqualTo(Bound));
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+    }
+
+    [Test]
+    public void EachShippedSite_RequiresOneBot()
+    {
+        foreach (var site in Shipped.Catalog.Strata)
+        {
+            Assert.That(site.Requires, Has.Count.EqualTo(1), $"{site.Id}: one bot per trip");
+            Assert.That(site.Requires[0].Quantity, Is.EqualTo(1_000), $"{site.Id}: one whole bot");
+            Assert.That(Shipped.Catalog.Item(site.Requires[0].Item)!.Bot, Is.True, $"{site.Id}: what a site needs is a bot");
+        }
     }
 
     [Test]
@@ -108,7 +122,8 @@ public class ShippedExpeditionTests
             Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.BasicMetals, metals) }), $"{schematic}");
             Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory), $"{schematic}");
             Assert.That(unlocked, Does.Contain(schematic), $"{schematic}");
-            Assert.That(catalog.Item(bot)!.Workpiece, Is.False, $"{bot}: a bot leaves through a pad, which accepts no workpiece");
+            Assert.That(catalog.Item(bot)!.Bot, Is.True, $"{bot}: a bot lives in the hangar");
+            Assert.That(catalog.Item(bot)!.Workpiece, Is.False, $"{bot}: the two tiers are exclusive");
         }
     }
 }

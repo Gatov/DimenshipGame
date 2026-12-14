@@ -2,12 +2,15 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Story;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -83,12 +86,25 @@ public sealed partial class ShellRoot : Control
     private DemoOverlay? _demo;
     private CampaignIntro? _intro;
 
+    /// <summary>The launch holoscreen while it is up, null otherwise. One at a time, over one pad.</summary>
+    private LaunchHoloscreen? _launch;
+
     /// <summary>
     /// Set when this shell was opened on a new game of a scenario with an intro, and cleared when
     /// the intro opens. The intro waits for the first frame on which the centre zone has a size,
     /// because it is placed on that zone and <c>_Ready</c> runs before any layout.
     /// </summary>
     private bool _introPending;
+
+    /// <summary>
+    /// Set when this shell has opened the lawyer's plate because it fell due, so it plays at most once
+    /// per shell. The flag the plate records on closing is what keeps it from falling due again, and
+    /// this is only the net under that: were the kernel to refuse the flag (content whose sites no
+    /// longer wait for it), <see cref="LawyerRequest.Due"/> would stay true and the plate would reopen
+    /// on the frame after every close. Session-lifetime, never saved: a save made before the flag
+    /// loads into a new shell with the plate still due, as it should.
+    /// </summary>
+    private bool _lawyerOffered;
 
     /// <summary>
     /// The demo's director, kept beside the overlay and outliving it: the overlay frees itself after
@@ -212,6 +228,10 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void RestartDemo(WorldState state, MissionProgram program, DirectorMemory memory)
     {
+        // A launch screen was planning a trip in the world the jump is leaving, from a hangar that
+        // world had: it closes first, so it never launches into the restored one.
+        _launch?.Close();
+
         var director = PublisherDemo.CreateDirector();
         try
         {
@@ -288,7 +308,24 @@ public sealed partial class ShellRoot : Control
         RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
         TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
         RaiseConsole: RaiseConsole,
-        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad));
+        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad),
+        KeysHeldElsewhere: KeysHeldElsewhere,
+        MakeWay: () => _launch?.Close());
+
+    /// <summary>
+    /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign
+    /// intro, a demo panel or plate, or the launch holoscreen. Every close writes this into
+    /// <see cref="ShellActions.Suspended"/> rather than false, because the flag has a writer per
+    /// surface, and one surface closing over another must not hand the keyboard to a vessel the player
+    /// cannot see. One predicate, so a surface added later is added once and every close knows it.
+    /// </summary>
+    private bool KeysHeld() => KeysHeldElsewhere() || (_demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput);
+
+    /// <summary>
+    /// <see cref="KeysHeld"/> without the demo overlay's own hold: what the overlay asks on its release
+    /// (<see cref="DemoPorts.KeysHeldElsewhere"/>), which would otherwise always find itself.
+    /// </summary>
+    private bool KeysHeldElsewhere() => _settings is not null || _intro is not null || _launch is not null;
 
     /// <summary>
     /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
@@ -414,16 +451,45 @@ public sealed partial class ShellRoot : Control
         // Snapshots are replaced wholesale rather than mutated, so reference inequality is an
         // exact change test — no dirty flags, no per-field comparison.
         var snapshot = _driver.Snapshot;
-        if (ReferenceEquals(snapshot, _lastSnapshot))
+        if (!ReferenceEquals(snapshot, _lastSnapshot))
+        {
+            _lastSnapshot = snapshot;
+            _centre.Deliver(snapshot);
+            _inspector.Deliver(snapshot);
+            _console.Deliver(snapshot);
+            _demo?.Deliver(snapshot);
+            _launch?.Deliver(snapshot);
+        }
+
+        OfferLawyerPlate();
+    }
+
+    /// <summary>
+    /// Opens the lawyer's plate once it has fallen due (launch holoscreen spec, Decision 10): the
+    /// campaign honours story locks and its first mining trip is home with its yield
+    /// (<see cref="LawyerRequest.Due"/>, read off the latest snapshot). Asked every frame and not only
+    /// on a new snapshot, because a trip that lands under the launch holoscreen or the settings menu
+    /// must wait for it to close, and the clock may be paused by then, so no new snapshot would come to
+    /// ask again. It never stacks on another overlay: nothing may hold the keys, and a new game's intro
+    /// still to open goes first. Never in a demo shell or a rehearsal, whose director owns the story
+    /// there (the default vessel's lack of locks already makes it never due; this says so outright).
+    /// </summary>
+    private void OfferLawyerPlate()
+    {
+        if (_lawyerOffered
+            || _director is not null
+            || RehearsalSession.Active
+            || _introPending
+            || _centre.Size.X <= 0
+            || KeysHeld()
+            || _lastSnapshot is not { } snapshot
+            || !LawyerRequest.Due(snapshot))
         {
             return;
         }
 
-        _lastSnapshot = snapshot;
-        _centre.Deliver(snapshot);
-        _inspector.Deliver(snapshot);
-        _console.Deliver(snapshot);
-        _demo?.Deliver(snapshot);
+        _lawyerOffered = true;
+        OpenLawyerPlate(GlassPace.First, record: true);
     }
 
     private void RegisterPanels()
@@ -572,9 +638,46 @@ public sealed partial class ShellRoot : Control
             // The Missions panel features the pad just selected, on the same click and not a tick
             // later: a graph and a monitor describing two things for a tick read as lag.
             _console.Current?.OnSelectionChanged(selection);
+
+            // And the base graph moves its halo onto it, wherever the selection was made: a
+            // Missions card, a briefing's command or the attention summary, not only the graph.
+            _centre.Current?.OnSelectionChanged(selection);
         },
 
         IntroRequested = () => OpenIntro(GlassPace.Later),
+
+        // The order matters, and each step is the one a Missions card's click already takes. The
+        // frame is parked first so a graph mounted by the focus change finds it. The selection is
+        // made after the focus change, when a mounted graph has built its cards from the snapshot
+        // Zone.Show hands it, so the halo pulses: a selection made before then would be drawn
+        // settled, as a restored one is. Selecting the pad that is already selected is cleared
+        // first, because a card pulses only on a change and the player was just pointed here.
+        GoToLaunchPadRequested = () =>
+        {
+            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+            if (_lastSnapshot is null || LaunchPadChoice.For(_lastSnapshot, pads) is not { } pad)
+            {
+                return;
+            }
+
+            var selection = new GraphSelection(GraphNodeKind.Executor, pad.Value);
+            _context.PendingGraphFrame = selection;
+
+            if (_layout.ActiveFocus != OverviewId)
+            {
+                _actions.FocusRequested(OverviewId);
+            }
+
+            if (_context.CurrentSelection == selection)
+            {
+                _actions.SelectionChanged(null);
+            }
+
+            _actions.SelectionChanged(selection);
+            _actions.InspectRequested();
+        },
+
+        LaunchRequested = OpenLaunch,
 
         // The menu is modal, so the accelerators are suspended for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
@@ -591,10 +694,10 @@ public sealed partial class ShellRoot : Control
             {
                 _settings = null;
 
-                // Not simply false: the demo overlay is the other writer of this flag. If a beat
-                // completed under the menu, its briefing is up now and must keep the keys off.
-                // IsInstanceValid covers an overlay queued for free but not yet gone.
-                _actions.Suspended = (_demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput) || _intro is not null;
+                // Not simply false: the demo overlay, the intro and the launch screen write this
+                // flag too. If a beat completed under the menu, its briefing is up now and must keep
+                // the keys off.
+                _actions.Suspended = KeysHeld();
             };
         },
 
@@ -792,10 +895,102 @@ public sealed partial class ShellRoot : Control
         overlay.Closed += () =>
         {
             _intro = null;
-            _actions.Suspended = _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput;
+            _actions.Suspended = KeysHeld();
         };
         _intro = overlay;
         AddChild(overlay);
+    }
+
+    /// <summary>
+    /// Opens the lawyer's plate (<see cref="StoryPlates.Lawyer"/>) on the campaign intro's glass over
+    /// the centre view, paused and with the keys held, as <see cref="OpenIntro"/> is, and with GO TO
+    /// LAUNCH PAD beside CONTINUE. The plate is held in <see cref="_intro"/>, so it is one more surface
+    /// <see cref="KeysHeld"/> knows and the intro, the launch screen and the plate itself cannot open
+    /// over it.
+    /// <para>
+    /// Closed either way, it first records <see cref="LawyerRequest.Flag"/> when <paramref name="record"/>
+    /// (the plate fell due), then gives the keys back, then, if the player chose GO TO LAUNCH PAD, takes
+    /// them to the pad: after the close, so the graph is pointed at with the glass gone and the halo
+    /// pulses in sight. Recording first means the Archive is open by the time the player reaches the pad.
+    /// A replay from the Vessel menu records nothing, because the kernel refuses a flag it already holds
+    /// and a refusal in the log for re-reading a message would read as a fault.
+    /// </para>
+    /// </summary>
+    private void OpenLawyerPlate(GlassPace pace, bool record)
+    {
+        if (_intro is not null || KeysHeld())
+        {
+            return;
+        }
+
+        _driver.Pause();
+        _actions.Suspended = true;
+
+        var overlay = new CampaignIntro(
+            StoryPlates.Lawyer,
+            _centre,
+            pace,
+            Settings.Current.Graphics.ReduceMotion,
+            closeText: "CONTINUE",
+            commandText: Labels.GoToLaunchPad,
+            note: "VESSEL MENU \u203a LAWYER'S REQUEST SHOWS THIS AGAIN");
+        var commanded = false;
+        overlay.Commanded += () => commanded = true;
+        overlay.Closed += () =>
+        {
+            _intro = null;
+            if (record && _actions.Execute(new RecordStoryFlag(LawyerRequest.Flag)) is CommandRefused refused)
+            {
+                GD.PushWarning($"The lawyer's request was not recorded: {refused.Reason}");
+            }
+
+            _actions.Suspended = KeysHeld();
+            if (commanded)
+            {
+                _actions.GoToLaunchPadRequested();
+            }
+        };
+        _intro = overlay;
+        AddChild(overlay);
+    }
+
+    /// <summary>
+    /// Opens the launch holoscreen on <paramref name="pad"/> (launch holoscreen spec, Decision 3),
+    /// over the centre column, the base graph and the console beneath it, as the mockup draws it: the
+    /// inspector beside it stays in sight, on the pad the screen launches from. It holds the
+    /// accelerators while it is up and does not pause the vessel; the spec asks only that it hold the
+    /// keys. Nothing happens for an executor that is not a Launch Pad, while the settings menu, the
+    /// intro or a screen is already up, or while the pad is unbuilt or has a craft under way: there
+    /// would be nothing to launch from it.
+    /// </summary>
+    private void OpenLaunch(ExecutorId pad)
+    {
+        if (_settings is not null || _intro is not null || _launch is not null || _lastSnapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        // A pad, first: the composer is built over a Launch Pad, and handed any other executor it
+        // would plan a launch from a factory.
+        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+        if (!pads.Contains(pad)
+            || snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
+            || PadMissions.For(snapshot, pad).UnderWay is not null)
+        {
+            return;
+        }
+
+        _actions.Suspended = true;
+
+        var screen = new LaunchHoloscreen(_context, pad, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
+        screen.Closed += () =>
+        {
+            _launch = null;
+            _actions.Suspended = KeysHeld();
+        };
+        _launch = screen;
+        AddChild(screen);
+        screen.Deliver(snapshot);
     }
 
     private Control BuildMenuBar()
@@ -816,18 +1011,36 @@ public sealed partial class ShellRoot : Control
             Text = "Vessel",
             Icon = IconSlot.Load("control", "chevron_down"),
         };
-        vessel.GetPopup().AddItem("Settings…", 0);
-
-        // Only while the running scenario has an intro: an entry that opened nothing would read as
-        // broken, and Free play has none.
-        if (RunningIntro is not null)
+        // Built afresh each time the menu opens, because an entry can appear mid-campaign: the
+        // lawyer's request is offered once the world holds its flag, which a menu built once with
+        // the shell would never show.
+        void Fill()
         {
-            vessel.GetPopup().AddItem("Introduction", 3);
+            var popup = vessel.GetPopup();
+            popup.Clear();
+            popup.AddItem("Settings…", 0);
+
+            // Only while the running scenario has an intro: an entry that opened nothing would read
+            // as broken, and Free play has none.
+            if (RunningIntro is not null)
+            {
+                popup.AddItem("Introduction", 3);
+            }
+
+            // Only once the world holds the flag the plate records, read off the latest snapshot, so
+            // a save made after the plate offers it and one made before does not.
+            if (_lastSnapshot?.StoryFlags.Contains(LawyerRequest.Flag) == true)
+            {
+                popup.AddItem("Lawyer's request", 4);
+            }
+
+            popup.AddSeparator();
+            popup.AddItem("Return to start screen", 1);
+            popup.AddItem("Quit", 2);
         }
 
-        vessel.GetPopup().AddSeparator();
-        vessel.GetPopup().AddItem("Return to start screen", 1);
-        vessel.GetPopup().AddItem("Quit", 2);
+        Fill();
+        vessel.AboutToPopup += Fill;
         vessel.GetPopup().IdPressed += id =>
         {
             switch (id)
@@ -840,6 +1053,9 @@ public sealed partial class ShellRoot : Control
                     break;
                 case 3:
                     _actions.IntroRequested();
+                    break;
+                case 4:
+                    OpenLawyerPlate(GlassPace.Later, record: false);
                     break;
                 default:
                     GetTree().Quit();
@@ -856,10 +1072,21 @@ public sealed partial class ShellRoot : Control
                 Icon = IconSlot.Load("control", "chevron_down"),
             };
             debug.GetPopup().AddItem("Advance 1 hour", 0);
+            debug.GetPopup().AddItem("Go to launch pad", 1);
 
             // One tick is one simulated second, so an hour is Units.TicksPerHour — not 60, which
             // is a minute, and not a Step() loop, which no-ops unless the sim is paused.
-            debug.GetPopup().IdPressed += _ => _driver.AdvanceTicks(Units.TicksPerHour);
+            debug.GetPopup().IdPressed += id =>
+            {
+                if (id == 1)
+                {
+                    _actions.GoToLaunchPadRequested();
+                }
+                else
+                {
+                    _driver.AdvanceTicks(Units.TicksPerHour);
+                }
+            };
             bar.AddChild(debug);
         }
 

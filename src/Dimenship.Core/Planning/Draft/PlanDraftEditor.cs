@@ -30,9 +30,23 @@ public static class PlanDraftEditor
             parent = expansion.EmitAssemblyRoot(goal.Item, target);
         }
 
-        var available = expansion.Require(goal.Item, goal.Quantity, 0, new HashSet<SchematicId>(), parent);
+        var available = expansion.Require(
+            goal.Item, goal.Quantity, 0, new HashSet<SchematicId>(), parent, DirectDelivery(goal, destination, world));
         return expansion.Finish(goal, destination, available, assemblyTarget);
     }
+
+    /// <summary>
+    /// Where the goal itself is delivered straight from the buffer that makes it, or null when it
+    /// goes home to the hold and then on to its destination as it always has. It is K5b-w's rule
+    /// for a workpiece input applied to the goal: a bot is refused by the hold, so a bot goal with
+    /// a destination (the hangar) is made where a line runs from the maker's buffer to it, and
+    /// carried there in one leg. Gated on <see cref="IWorldView.IsBot"/> and not on the hold's
+    /// refusal, because the hold refuses a workpiece too, and an ordinary or workpiece goal must
+    /// draft and commit byte-identically to before. A bot goal with no destination is left to the
+    /// hold, where it is marked <see cref="DraftIssueKind.BotNotAccepted"/>.
+    /// </summary>
+    private static StorageId? DirectDelivery(ItemAmount goal, StorageId? destination, IWorldView world) =>
+        destination is { } to && world.IsBot(goal.Item) ? to : null;
 
     /// <summary>
     /// Re-expands against the live world, refuses a structurally invalid draft, and flattens the
@@ -69,7 +83,8 @@ public static class PlanDraftEditor
         }
 
         var available = expansion.Require(
-            draft.Goal.Item, draft.Goal.Quantity, 0, new HashSet<SchematicId>(), parent);
+            draft.Goal.Item, draft.Goal.Quantity, 0, new HashSet<SchematicId>(), parent,
+            DirectDelivery(draft.Goal, draft.Destination, world));
         expansion.EmitManualSteps();
         return expansion.Finish(draft.Goal, draft.Destination, available, draft.AssemblyTarget);
     }
@@ -359,8 +374,9 @@ public static class PlanDraftEditor
         }
 
         /// <param name="deliverTo">
-        /// Where a workpiece must end up: the buffer of the facility that consumes it (K5b-w). Null
-        /// for anything the hold accepts, whose output goes home to the hold as it always has.
+        /// Where a workpiece must end up: the buffer of the facility that consumes it (K5b-w), or,
+        /// for a bot goal, its destination (<see cref="DirectDelivery"/>). Null for anything the
+        /// hold accepts, whose output goes home to the hold as it always has.
         /// </param>
         public long Require(
             ItemId item,
@@ -718,14 +734,16 @@ public static class PlanDraftEditor
         public PlanDraft Finish(
             ItemAmount goal, StorageId? destination, long available, ExecutorId? assemblyTarget)
         {
-            if (destination is { } to)
+            // A goal delivered straight to its destination has no leg from the hold to emit.
+            if (destination is { } to && DirectDelivery(goal, destination, _world) is null)
             {
                 MoveFinal(goal.Item, goal.Quantity, _world.Hold, to, available);
             }
 
             var covered = CoveredToward(goal);
             EmitGoalShortfall(goal, covered);
-            MarkUnacceptedWorkpieces(goal, destination);
+            MarkUnaccepted(goal, destination);
+            MarkHangarFull(goal, destination);
             var estimate = EstimateTicks();
             IReadOnlyList<DraftIssue> issues = _issues;
             if (_adjustment?.RejectionIssues.Count > 0)
@@ -738,27 +756,60 @@ public static class PlanDraftEditor
         }
 
         /// <summary>
-        /// Flags every move that would put a workpiece where it is never accepted, and a goal that
-        /// would leave one in the hold (K3). One pass over the finished steps rather than a check
-        /// at each place a move is made: manual, preserved and automatic moves all end up here, and
-        /// a check at each would be one more place to forget. With no workpiece in the catalog it
-        /// marks nothing, so an ordinary draft is unchanged.
+        /// Flags every move that would put an item where it is never accepted, and a goal that
+        /// would leave one there (K3; launch holoscreen Decision 2): a bot as
+        /// <see cref="DraftIssueKind.BotNotAccepted"/>, anything else as
+        /// <see cref="DraftIssueKind.WorkpieceNotAccepted"/>. One pass over the finished steps
+        /// rather than a check at each place a move is made: manual, preserved and automatic moves
+        /// all end up here, and a check at each would be one more place to forget. With no
+        /// workpiece or bot in the catalog and no hangar aboard it marks nothing, so an ordinary
+        /// draft is unchanged.
         /// </summary>
-        private void MarkUnacceptedWorkpieces(ItemAmount goal, StorageId? destination)
+        private void MarkUnaccepted(ItemAmount goal, StorageId? destination)
         {
             foreach (var step in _steps)
             {
                 if (step.Work is DraftMove move && !_world.Accepts(move.To, move.Item))
                 {
-                    MarkStepIssue(step.Id, move.Item, move.Quantity, DraftIssueKind.WorkpieceNotAccepted);
+                    MarkStepIssue(step.Id, move.Item, move.Quantity, Unaccepted(move.Item, move.To));
                 }
             }
 
-            if (!_world.Accepts(destination ?? _world.Hold, goal.Item))
+            var goalTo = destination ?? _world.Hold;
+            if (!_world.Accepts(goalTo, goal.Item))
             {
-                MarkIssue(goal.Item, goal.Quantity, DraftIssueKind.WorkpieceNotAccepted);
+                MarkIssue(goal.Item, goal.Quantity, Unaccepted(goal.Item, goalTo));
             }
         }
+
+        /// <summary>
+        /// Flags a bot goal its hangar has no room left for as <see cref="DraftIssueKind.HangarFull"/>
+        /// (Ruling F-1), by <see cref="IWorldView.HangarHasRoom"/>, which counts what is already bound
+        /// there as well as what is in it. Only a goal the hangar accepts is asked: one it refuses is
+        /// <see cref="DraftIssueKind.BotNotAccepted"/> already, and a second issue over the same goal
+        /// would only say the same thing worse. Guarded here, at the order, and never at the belt,
+        /// because a bot refused at the belt head has already been made and freezes its line for
+        /// good. With no hangar aboard it marks nothing, so an ordinary draft is unchanged.
+        /// </summary>
+        private void MarkHangarFull(ItemAmount goal, StorageId? destination)
+        {
+            if (destination is { } to && _world.IsHangar(to) && _world.Accepts(to, goal.Item)
+                && !_world.HangarHasRoom(to, goal))
+            {
+                MarkIssue(goal.Item, goal.Quantity, DraftIssueKind.HangarFull);
+            }
+        }
+
+        /// <summary>
+        /// The kind a refusal is worded as, by the rule <c>ItemAcceptance.Refusal</c> keeps at
+        /// <c>Enqueue</c> and in a save (Ruling T3-1): the bot kind for a bot anywhere and for
+        /// anything put in a hangar, and the workpiece kind otherwise. Asking the item alone told a
+        /// player sending ore to the hangar that ore was a misplaced workpiece.
+        /// </summary>
+        private DraftIssueKind Unaccepted(ItemId item, StorageId to) =>
+            _world.IsBot(item) || _world.IsHangar(to)
+                ? DraftIssueKind.BotNotAccepted
+                : DraftIssueKind.WorkpieceNotAccepted;
 
         private void EmitGoalShortfall(ItemAmount goal, long covered)
         {
@@ -1013,7 +1064,9 @@ public static class PlanDraftEditor
         /// <summary>
         /// Whether the hold refuses an item, which is what a workpiece is to the planner. It asks
         /// the world rather than reading the catalog's flag, because "the hold will not take it" is
-        /// exactly the reason to route around the hold.
+        /// exactly the reason to route around the hold. It is true of a bot too, which the hold
+        /// also refuses: a schematic consuming a bot is fed straight from the buffer that makes it,
+        /// which is right, because the consumer's buffer accepts a bot it works by the same rule.
         /// </summary>
         private bool IsWorkpiece(ItemId item) => !_world.Accepts(_world.Hold, item);
 

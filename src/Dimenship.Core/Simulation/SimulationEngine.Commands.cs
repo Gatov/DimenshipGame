@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
@@ -131,11 +132,15 @@ public sealed partial class SimulationEngine
                 return Done(move.Plan, Move(move.Plan, move.Schematic, move.To));
 
             case LaunchExpedition launch:
-                Launch(launch.Dock, launch.Site);
+                Launch(launch.Dock, launch.Site, launch.Bots);
                 return Done();
 
             case CancelExpedition cancel:
                 CancelExpedition(cancel.Mission);
+                return Done();
+
+            case RecordStoryFlag record:
+                RecordStoryFlag(record.Flag);
                 return Done();
 
             default:
@@ -306,6 +311,39 @@ public sealed partial class SimulationEngine
 
         Emit(EventCategory.Planning, EventCode.PriorityChanged, committed.Goal.Item.Value,
             new Dictionary<string, long> { ["plan"] = plan.Value, ["priority"] = (long)priority });
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Records a story flag (<see cref="Simulation.RecordStoryFlag"/>): checks it, adds it to
+    /// <see cref="WorldState.StoryFlags"/>, emits <see cref="EventCode.StoryFlagRecorded"/> and
+    /// rebuilds the snapshot. Public, like the other command methods, for the kernel suite.
+    /// <para>
+    /// Every check runs before the first write, so a refusal leaves the world and its snapshot as
+    /// they were. A flag must be one some site's <see cref="StratumDefinition.Unlock"/> names, read
+    /// off the catalog and not off <see cref="WorldState.StoryLocks"/>: a flag nothing waits for
+    /// would be saved, then reported as drift on the next load, and a load that refuses a save the
+    /// game just wrote is a campaign lost. An id outside the catalog's pattern can name no site, and
+    /// is refused in the same words before the catalog is searched, so a null or empty flag is an
+    /// answer and not a fault.
+    /// </para>
+    /// </summary>
+    public void RecordStoryFlag(string flag)
+    {
+        if (flag is null
+            || !System.Text.RegularExpressions.Regex.IsMatch(flag, ContentCatalog.IdPattern)
+            || Catalog.Strata.All(s => s.Unlock != flag))
+        {
+            throw new ArgumentException($"No site waits for '{flag}'.");
+        }
+
+        if (State.StoryFlags.Contains(flag))
+        {
+            throw new ArgumentException($"'{flag}' is already recorded.");
+        }
+
+        State.StoryFlags.Add(flag);
+        Emit(EventCategory.Planning, EventCode.StoryFlagRecorded, flag, SimEvent.NoData);
         Snapshot = BuildSnapshot();
     }
 }

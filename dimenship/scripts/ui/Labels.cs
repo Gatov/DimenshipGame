@@ -22,6 +22,14 @@ namespace Dimenship.Ui;
 /// </summary>
 public static class Labels
 {
+    /// <summary>
+    /// The command that takes the player to the Launch Pad to use (<see cref="ShellActions.GoToLaunchPadRequested"/>).
+    /// Its words are fixed here because the campaign's lawyer plate carries them as a button, and
+    /// the Debug menu's entry is the same command. The demo's directives do not carry it (launch
+    /// holoscreen spec, Decision 3).
+    /// </summary>
+    public const string GoToLaunchPad = "GO TO LAUNCH PAD";
+
     public static string Item(ItemId id) =>
         (ShellContent.Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
 
@@ -51,6 +59,8 @@ public static class Labels
         DraftIssueKind.NoExecutorOrLine => Unplannable(UnplannableReason.NoExecutorOrLine),
         DraftIssueKind.CyclicSchematic => Unplannable(UnplannableReason.CyclicSchematic),
         DraftIssueKind.WorkpieceNotAccepted => "WORKPIECE NOT ACCEPTED THERE",
+        DraftIssueKind.BotNotAccepted => "BOTS GO TO THE HANGAR",
+        DraftIssueKind.HangarFull => "HANGAR FULL",
         _ => $"UNWORDED ISSUE ({kind.ToString().ToUpperInvariant()})",
     };
 

@@ -111,7 +111,10 @@ internal sealed class SnapshotBuilder
                 executor.SwitchTarget is { } target && executor.SwitchOverRemaining > 0
                     ? _state.Tasks.Task(target)?.Produce.Schematic
                     : null,
-                _resolve.SwitchOverTicks(executor)));
+                _resolve.SwitchOverTicks(executor))
+            {
+                Hangar = executor.Hangar,
+            });
         }
 
         var transports = new List<TransportExecutorState>(_state.Vessel.Transports.Count);
@@ -221,7 +224,9 @@ internal sealed class SnapshotBuilder
                         ? m.ArrivesAtTick
                         : null,
                     m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m)))
-                .ToList());
+                .ToList(),
+            _state.StoryLocks,
+            _state.StoryFlags.ToList());
     }
 
     private static UtilizationReading Reading(UtilizationWindow window) =>

@@ -83,6 +83,24 @@ public sealed class ShellActions
     /// </summary>
     public required Action<PresenterCommand> PresenterRequested { get; init; }
 
+    /// <summary>
+    /// Take the player to the Launch Pad to use: the base graph focused, the pad selected with its
+    /// halo and framed, and the inspector open on it. It never opens the holoscreen. Which pad is
+    /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s answer, so the Debug menu and the
+    /// campaign's lawyer plate (<see cref="Labels.GoToLaunchPad"/>) reach one implementation. The demo's
+    /// directives keep their ACKNOWLEDGE and do not carry it (spec Decision 3).
+    /// </summary>
+    public required Action GoToLaunchPadRequested { get; init; }
+
+    /// <summary>
+    /// Open the launch holoscreen on the given Launch Pad (launch holoscreen spec, Decisions 3 and
+    /// 12): the pad's LAUNCH in the inspector, or a double-click on a built pad's card on the base
+    /// graph. It does nothing while another modal
+    /// surface is up or while the pad has a craft under way, because the screen launches from that
+    /// pad and a pad with its craft away has nothing to launch.
+    /// </summary>
+    public required Action<ExecutorId> LaunchRequested { get; init; }
+
     /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 

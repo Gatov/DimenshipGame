@@ -9,7 +9,7 @@ namespace Dimenship.Core.Tests.Content;
 /// </summary>
 public class WorkpieceLoaderTests
 {
-    private const string Blank = """{ "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true }""";
+    private const string Blank = """{ "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true, "bot": false }""";
 
     private const string Form = """
         {
@@ -60,8 +60,8 @@ public class WorkpieceLoaderTests
         return ContentTree.Valid()
             .Edit(
                 ContentTree.Items,
-                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false }""",
-                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false },""" + "\n" + Blank)
+                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false }""",
+                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false },""" + "\n" + Blank)
             .Write(ContentTree.Schematics, $$"""{ "schematics": [ {{string.Join(",\n", schematics)}} ] }""");
     }
 
@@ -133,6 +133,7 @@ public class WorkpieceLoaderTests
                       "yields": [ { "item": "blank", "quantity": 100 } ],
                       "transitTicks": 5,
                       "workTicks": 10,
+                      "botLimit": 1,
                       "energyCost": 0,
                       "hazardPermille": 0
                     }
@@ -161,6 +162,7 @@ public class WorkpieceLoaderTests
                       "yields": [],
                       "transitTicks": 5,
                       "workTicks": 10,
+                      "botLimit": 1,
                       "energyCost": 0,
                       "hazardPermille": 0
                     }

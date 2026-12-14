@@ -26,6 +26,9 @@ public sealed partial class StorageCard : NodeCard
     private static string LabelOf(ItemId id) =>
         ShellContent.Catalog.Items.FirstOrDefault(item => item.Id == id)?.Label ?? id.Value;
 
+    private static bool IsBot(ItemId id) =>
+        ShellContent.Catalog.Items.FirstOrDefault(item => item.Id == id)?.Bot ?? false;
+
     public StorageCard(StorageId id, string label, string badge)
         : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage") =>
         _id = id;
@@ -52,21 +55,30 @@ public sealed partial class StorageCard : NodeCard
             return;
         }
 
+        // A hangar is the storage a Launch Pad names, read off the snapshot rather than off the
+        // storage's archetype id, so the card says HANGAR for exactly the storage a pad launches
+        // from and a renamed archetype changes nothing here.
+        var hangar = snapshot.Executors.Any(executor => executor.Hangar == _id);
+
         // The fraction the kernel enforces room against, rather than a sum over unlike items: a
         // hold a third full of metals and a half full of technical materials is five sixths full,
         // and the number saying so is the one the transport lines are blocked by.
         Status(
-            "HOLD",
+            hangar ? "HANGAR" : "HOLD",
             $"{Units.FormatPermille(storage.FillPermille)} FULL",
             storage.FillPermille > 0 ? ShellPalette.TextTitle : ShellPalette.TextDim);
 
         _fill.Set(ShellMath.Fill(storage.FillPermille, StorageArchetype.FullHold));
 
         // Items come in world item order and that order is stable, so row i is always the same
-        // item and a row never changes what it is describing between snapshots.
+        // item and a row never changes what it is describing between snapshots. A hangar lists
+        // its bots alone: the snapshot lists every item in every storage, and a hangar's first
+        // three rows were matter mix, hydrogen and basic metals at nothing, which it can never hold.
+        var items = hangar ? storage.Items.Where(item => IsBot(item.Id)).ToList() : storage.Items;
+
         for (var i = 0; i < _items.Count; i++)
         {
-            if (i >= storage.Items.Count)
+            if (i >= items.Count)
             {
                 _items[i].Set(string.Empty, string.Empty);
                 continue;
@@ -74,10 +86,15 @@ public sealed partial class StorageCard : NodeCard
 
             // The catalog's label rather than the id, and the compact quantity the resource strip
             // above reads in, so one stock is not written two ways a few hundred pixels apart.
-            var item = storage.Items[i];
+            // A hangar holds bots, and a bot is counted, not measured: EXTRACTION BOT ×2. Compact
+            // rather than divided, so a part-made bot, which nothing makes, would still show its
+            // fraction instead of rounding to a bot that is not there.
+            var item = items[i];
             _items[i].Set(
                 item.Id.Value,
-                $"{LabelOf(item.Id).ToUpperInvariant()}  {Units.FormatCompact(item.Amount)}");
+                hangar
+                    ? $"{LabelOf(item.Id).ToUpperInvariant()} ×{Units.FormatCompact(item.Amount)}"
+                    : $"{LabelOf(item.Id).ToUpperInvariant()}  {Units.FormatCompact(item.Amount)}");
         }
     }
 }

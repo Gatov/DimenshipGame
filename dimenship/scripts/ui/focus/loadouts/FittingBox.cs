@@ -17,6 +17,15 @@ namespace Dimenship.Ui;
 /// yet", so the two views say one thing one way. Selection is the card's border colour and nothing
 /// else, the shell's one selection signal.
 /// </para>
+/// <para>
+/// <b>It draws what it is handed and knows no loadout</b>: a title, then on each refresh a name, a
+/// subline, an art path and whether it is open. The loadout composer's socket overloads forward to
+/// that, and the launch holoscreen's craft bays use it directly (launch holoscreen spec,
+/// Decision 3), so a bay and a socket are one look and not two copies that drift. A box that is not
+/// open (a bay the trip cannot use) is drawn as an unbuilt slot is, a dashed outline over a recessed
+/// fill (on glass, over no fill at all), with a crossed plate where the <c>+</c> would be, and takes
+/// no press.
+/// </para>
 /// </summary>
 public sealed partial class FittingBox : PanelContainer
 {
@@ -27,25 +36,68 @@ public sealed partial class FittingBox : PanelContainer
 
     public const int ImageSize = 64;
 
-    private readonly int _index;
-    private readonly SocketDef _socket;
+    /// <summary>What a subline under the image adds to the height: one line of note text and its gap.</summary>
+    private const int SublineHeight = 20;
 
-    private FittingDef? _fitting;
+    /// <summary>How far inside the frame a closed box's dashed outline runs, in pixels.</summary>
+    private const float OutlineInset = 1f;
+
+    private readonly int _index;
+    private readonly string _title;
+    private readonly bool _subline;
+    private readonly bool _glass;
+    private readonly Vector2 _artArea;
+
+    private string? _name;
+    private string? _sublineText;
+    private string? _art;
+    private bool _enabled = true;
     private bool _selected;
 
-    private Label _name = null!;
-    private IconSlot _image = null!;
+    private Label _nameLabel = null!;
+    private Label _sublineLabel = null!;
+    private CenterContainer _artHolder = null!;
+    private Control? _image;
+    private string? _imagePath;
     private EmptyMark _empty = null!;
 
-    public FittingBox(int index, SocketDef socket)
+    /// <param name="index">What <see cref="Chosen"/> and <see cref="Focused"/> report.</param>
+    /// <param name="title">The line across the top: a socket's kind, a bay's number.</param>
+    /// <param name="subline">Whether the box has a line under its image (see <see cref="HeightFor"/>).</param>
+    /// <param name="glass">
+    /// Drawn as glass (<see cref="ShellTheme.GlassCard"/>), for the launch holoscreen's lit pane, where
+    /// the console's opaque card read as a slab laid on it.
+    /// </param>
+    /// <param name="artArea">
+    /// The area the image fills, by default a <see cref="ImageSize"/> square. A launch bay's is as wide
+    /// as the box, because a bot's frame drawing is wide, and in a square it was a third of the box.
+    /// </param>
+    public FittingBox(int index, string title, bool subline = false, bool glass = false, Vector2? artArea = null)
     {
         _index = index;
-        _socket = socket;
+        _title = title;
+        _subline = subline;
+        _glass = glass;
+        _artArea = artArea ?? new Vector2(ImageSize, ImageSize);
 
         FocusMode = FocusModeEnum.All;
         MouseFilter = MouseFilterEnum.Stop;
-        CustomMinimumSize = new Vector2(Width, Height);
+        CustomMinimumSize = new Vector2(Width, HeightFor(subline, (int)_artArea.Y));
         ClipContents = true;
+    }
+
+    /// <summary>
+    /// A box's height for an image <paramref name="artHeight"/> tall, with or without a subline: the
+    /// kind line, the name line, the image, the card's padding, and nothing to spare. The stage places
+    /// boxes by this, so a box never grows past the rect its collisions were checked for.
+    /// </summary>
+    public static int HeightFor(bool subline, int artHeight) =>
+        Height - ImageSize + artHeight + (subline ? SublineHeight : 0);
+
+    /// <summary>A loadout socket's box, titled by the socket's kind.</summary>
+    public FittingBox(int index, SocketDef socket)
+        : this(index, LoadoutCatalog.Label(socket.Kind).ToUpperInvariant())
+    {
     }
 
     /// <summary>Raised with this box's socket index on a click or <c>ui_accept</c>.</summary>
@@ -62,40 +114,66 @@ public sealed partial class FittingBox : PanelContainer
 
         var kind = new Label
         {
-            Text = LoadoutCatalog.Label(_socket.Kind).ToUpperInvariant(),
+            Text = _title,
             MouseFilter = MouseFilterEnum.Ignore,
             ThemeTypeVariation = ShellTheme.Caption,
         };
         column.AddChild(kind);
 
-        _name = new Label
+        _nameLabel = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
-        column.AddChild(_name);
+        column.AddChild(_nameLabel);
 
-        var art = new CenterContainer
+        _artHolder = new CenterContainer
         {
             MouseFilter = MouseFilterEnum.Ignore,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        column.AddChild(art);
+        column.AddChild(_artHolder);
 
-        _image = new IconSlot(ImageSize, ShellPalette.Projection);
-        art.AddChild(_image);
+        _empty = new EmptyMark { Colour = _glass ? ShellPalette.ProjectionLine : ShellPalette.TextDim };
+        _artHolder.AddChild(_empty);
 
-        _empty = new EmptyMark();
-        art.AddChild(_empty);
+        _sublineLabel = new Label
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            ThemeTypeVariation = ShellTheme.Note,
+            Visible = _subline,
+        };
+        column.AddChild(_sublineLabel);
 
         FocusEntered += () => Focused?.Invoke(_index);
         ApplyChrome();
     }
 
-    public void Refresh(FittingDef? fitting, bool selected)
+    /// <summary>A loadout socket's refresh: the fitting's name and image, or empty.</summary>
+    public void Refresh(FittingDef? fitting, bool selected) =>
+        Refresh(
+            fitting?.Label,
+            subline: null,
+            fitting is null ? null : LoadoutCatalog.FittingArtPath(fitting.Id),
+            enabled: true,
+            selected);
+
+    /// <summary>
+    /// Draws <paramref name="name"/> over the art at <paramref name="art"/> (a <c>res://</c> path,
+    /// <see cref="LineArtThumb.Create"/>), or <c>EMPTY</c> over a dashed <c>+</c> when the name is
+    /// null, with <paramref name="subline"/> under it on a box that has one. A box that is not
+    /// <paramref name="enabled"/> is closed: dashed, dim, and deaf to presses.
+    /// </summary>
+    public void Refresh(string? name, string? subline, string? art, bool enabled, bool selected)
     {
-        _fitting = fitting;
+        _name = name;
+        _sublineText = subline;
+        _art = art;
+        _enabled = enabled;
         _selected = selected;
+
+        FocusMode = enabled ? FocusModeEnum.All : FocusModeEnum.None;
 
         if (IsNodeReady())
         {
@@ -105,6 +183,11 @@ public sealed partial class FittingBox : PanelContainer
 
     public override void _GuiInput(InputEvent @event)
     {
+        if (!_enabled)
+        {
+            return;
+        }
+
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
             GrabFocus();
@@ -118,28 +201,63 @@ public sealed partial class FittingBox : PanelContainer
         }
     }
 
-    private void ApplyChrome()
+    /// <summary>A closed box's dashed outline, over the frame whose stylebox gave its border up.</summary>
+    public override void _Draw()
     {
-        AddThemeStyleboxOverride("panel", ShellTheme.Card(_selected));
-
-        _name.Text = _fitting?.Label ?? "EMPTY";
-        _name.AddThemeColorOverride(
-            "font_color", _fitting is null ? ShellPalette.TextDim : ShellPalette.TextTitle);
-
-        if (_fitting is null)
+        if (_enabled)
         {
-            _image.Clear();
-            _image.Visible = false;
-            _empty.Visible = true;
             return;
         }
 
-        _image.SetPath(LoadoutCatalog.FittingArtPath(_fitting.Id));
-        _image.Visible = true;
-        _empty.Visible = false;
+        var (near, far) = (OutlineInset, Size - new Vector2(OutlineInset, OutlineInset));
+        ShellTheme.DrawDashedPolyline(
+            this,
+            new[] { near * Vector2.One, new Vector2(far.X, near), far, new Vector2(near, far.Y), near * Vector2.One },
+            _glass ? ShellPalette.ProjectionLine : ShellPalette.SlotOutline,
+            1f);
     }
 
-    /// <summary>The empty state's dashed square and plus, the size of the image it stands in for.</summary>
+    private void ApplyChrome()
+    {
+        AddThemeStyleboxOverride(
+            "panel", _glass ? ShellTheme.GlassCard(_selected, open: _enabled) : ShellTheme.Card(_selected, built: _enabled));
+
+        _nameLabel.Text = _name ?? (_enabled ? "EMPTY" : "CLOSED");
+        _nameLabel.AddThemeColorOverride(
+            "font_color", _name is null || !_enabled ? ShellPalette.TextDim : ShellPalette.TextTitle);
+
+        _sublineLabel.Text = _sublineText ?? "";
+
+        _empty.Closed = !_enabled;
+        _empty.Visible = _name is null || _art is null;
+        _empty.QueueRedraw();
+        ShowImage(_name is null ? null : _art);
+        QueueRedraw();
+    }
+
+    /// <summary>Swaps the image only when its path changes, so a refresh per snapshot rasterises nothing.</summary>
+    private void ShowImage(string? path)
+    {
+        if (path == _imagePath)
+        {
+            return;
+        }
+
+        _image?.QueueFree();
+        _image = null;
+        _imagePath = path;
+
+        if (path is not null)
+        {
+            _image = LineArtThumb.Create(path, _artArea, ShellPalette.Projection);
+            _artHolder.AddChild(_image);
+        }
+    }
+
+    /// <summary>
+    /// The empty state's dashed square and plus, the size of the image it stands in for; a closed
+    /// box crosses the square instead, a plate that will not open.
+    /// </summary>
     private sealed partial class EmptyMark : Control
     {
         public EmptyMark()
@@ -147,6 +265,10 @@ public sealed partial class FittingBox : PanelContainer
             CustomMinimumSize = new Vector2(ImageSize, ImageSize);
             MouseFilter = MouseFilterEnum.Ignore;
         }
+
+        public bool Closed { get; set; }
+
+        public Color Colour { get; init; } = ShellPalette.TextDim;
 
         public override void _Draw()
         {
@@ -162,11 +284,18 @@ public sealed partial class FittingBox : PanelContainer
                     new Vector2(inset, inset), new Vector2(far, inset), new Vector2(far, far),
                     new Vector2(inset, far), new Vector2(inset, inset),
                 },
-                ShellPalette.TextDim,
+                Colour,
                 1f);
 
-            DrawLine(new Vector2(mid - arm, mid), new Vector2(mid + arm, mid), ShellPalette.TextDim, 1f, true);
-            DrawLine(new Vector2(mid, mid - arm), new Vector2(mid, mid + arm), ShellPalette.TextDim, 1f, true);
+            if (Closed)
+            {
+                DrawLine(new Vector2(inset, inset), new Vector2(far, far), Colour, 1f, true);
+                DrawLine(new Vector2(far, inset), new Vector2(inset, far), Colour, 1f, true);
+                return;
+            }
+
+            DrawLine(new Vector2(mid - arm, mid), new Vector2(mid + arm, mid), Colour, 1f, true);
+            DrawLine(new Vector2(mid, mid - arm), new Vector2(mid, mid + arm), Colour, 1f, true);
         }
     }
 }

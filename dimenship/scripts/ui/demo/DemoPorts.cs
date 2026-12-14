@@ -52,6 +52,20 @@ namespace Dimenship.Ui;
 /// the demo must not depend on which card the presenter last pressed. Nothing happens while the
 /// console shows another panel, because a panel not mounted has nothing to feature.
 /// </param>
+/// <param name="KeysHeldElsewhere">
+/// Whether something other than this overlay holds the shell's accelerators: the settings menu, the
+/// campaign intro or the launch holoscreen. The overlay's release writes it rather than false, because
+/// <see cref="ShellActions.Suspended"/> is one flag with several writers, and a briefing acknowledged
+/// while the holoscreen is open over it would otherwise hand Space back to a vessel the player cannot
+/// see. It leaves the overlay's own hold out, or the overlay's release would always find itself.
+/// </param>
+/// <param name="MakeWay">
+/// Closes what the shell has open that a briefing or plate would otherwise come up under: the launch
+/// holoscreen, through its own close, so the keys it held are handed on as every close hands them
+/// (Ruling F-3). The overlay calls it as it starts holding input, and never learns what was open: a
+/// beat that completes while the player has LAUNCH up (a bot assembling under it) once raised its
+/// briefing beneath the screen, where the presenter could not read it and Space did nothing.
+/// </param>
 public sealed record DemoPorts(
     Func<MissionProgram> Program,
     Func<bool> ProgramOpen,
@@ -59,4 +73,6 @@ public sealed record DemoPorts(
     Action RunTrip,
     Func<bool> TripFeatured,
     Action<bool> RaiseConsole,
-    Action<ExecutorId> FeatureTrip);
+    Action<ExecutorId> FeatureTrip,
+    Func<bool> KeysHeldElsewhere,
+    Action MakeWay);

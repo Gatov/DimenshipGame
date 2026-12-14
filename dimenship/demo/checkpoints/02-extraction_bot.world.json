@@ -1,5 +1,5 @@
 {
-  "saveVersion": 4,
+  "saveVersion": 5,
   "contentVersion": "0.2.0",
   "savedAtTick": 180,
   "state": {
@@ -38,6 +38,12 @@
               "amount": 0
             }
           ]
+        },
+        {
+          "id": "hangar",
+          "archetype": "hangar",
+          "nameOverride": "Hangar",
+          "stock": []
         },
         {
           "id": "extractor_buffer",
@@ -2851,6 +2857,7 @@
           "archetype": "mission_dock",
           "nameOverride": "Launch Pad 1",
           "localStorage": "dock_a_hold",
+          "hangar": "hangar",
           "built": true,
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -3306,6 +3313,7 @@
           "archetype": "mission_dock",
           "nameOverride": "Launch Pad 2",
           "localStorage": "dock_b_hold",
+          "hangar": "hangar",
           "built": false,
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -4049,6 +4057,54 @@
           "status": "NoTasksQueued"
         },
         {
+          "id": "factory_a_hangar",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Alpha Hangar Line",
+          "from": "factory_a_buffer",
+          "to": "hangar",
+          "built": true,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 6,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 100,
+          "status": "NoTasksQueued"
+        },
+        {
+          "id": "factory_b_hangar",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Beta Hangar Line",
+          "from": "factory_b_buffer",
+          "to": "hangar",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 5,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
+          "id": "factory_c_hangar",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Gamma Hangar Line",
+          "from": "factory_c_buffer",
+          "to": "hangar",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 4,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
           "id": "dock_a_supply",
           "archetype": "dock_link",
           "nameOverride": "Dock Alpha Supply",
@@ -4119,7 +4175,7 @@
       ],
       "energy": {
         "capacity": 10000,
-        "drawLastTick": 8511,
+        "drawLastTick": 8611,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4767,6 +4823,8 @@
       "nextRobotId": 0,
       "robots": []
     },
-    "claims": []
+    "claims": [],
+    "storyLocks": false,
+    "storyFlags": []
   }
 }

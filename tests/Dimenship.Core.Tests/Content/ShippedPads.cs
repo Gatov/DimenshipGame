@@ -29,11 +29,15 @@ internal static class ShippedPads
         return AdvanceUntil(engine, () => pad.Built);
     }
 
-    /// <summary>Orders one bot into the pad's hold and advances until it is free there.</summary>
-    public static long BringBot(SimulationEngine engine, StorageId padHold, ItemId bot)
+    /// <summary>
+    /// Presses ASSEMBLE for one bot (<see cref="RecipeOrder"/>, which delivers it to the hangar)
+    /// and advances until it is free there. The tick it was.
+    /// </summary>
+    public static long AssembleBot(SimulationEngine engine, ItemId bot)
     {
-        Assert.That(engine.Execute(new OrderGoal(new ItemAmount(bot, 1_000), padHold)), Is.InstanceOf<CommandAccepted>());
-        return AdvanceUntil(engine, () => engine.Free(padHold, bot) == 1_000);
+        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Order;
+        Assert.That(engine.Execute(order), Is.InstanceOf<CommandAccepted>());
+        return AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, bot) == 1_000);
     }
 
     public static long AdvanceUntil(SimulationEngine engine, Func<bool> done)

@@ -171,7 +171,12 @@ public sealed class ProgressLedger
     /// <summary>What the codex may show.</summary>
     public HashSet<ItemId> DiscoveredItems { get; } = new();
 
-    /// <summary>One-shot story and tutorial marks.</summary>
+    /// <summary>
+    /// One-shot tutorial marks. Story flags are not kept here: they are
+    /// <see cref="WorldState.StoryFlags"/>, which opens the sites that wait for them and is
+    /// drift-checked against the catalog's unlocks on every load. A story mark written here would open
+    /// nothing and be checked by nothing.
+    /// </summary>
     public HashSet<string> Flags { get; } = new();
 }
 
@@ -336,8 +341,13 @@ public sealed class Mission
     /// </summary>
     public long ArrivesAtTick { get; set; }
 
+    /// <summary>The bots that went out, which come home to the pad's hangar.</summary>
     public List<ItemAmount> Manifest { get; } = new();
 
+    /// <summary>
+    /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
+    /// the dock and not stored here, because the dock already saves its hangar.
+    /// </summary>
     public required StorageId Destination { get; init; }
 
     /// <summary>The shortage this was mounted to fix.</summary>

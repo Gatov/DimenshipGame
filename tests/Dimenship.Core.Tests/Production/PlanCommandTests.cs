@@ -369,7 +369,7 @@ public class PlanCommandTests
     }
 
     [Test]
-    public void AHeldHandQueuedTask_SurvivesASave_AndAMissingFlagIsReported()
+    public void AHeldHandQueuedTask_SurvivesASave_AMissingFlagIsReported_AndAVersionThreeSaveIsRefused()
     {
         var catalog = Shipped.Catalog;
         var engine = Shipped.Engine();
@@ -394,10 +394,11 @@ public class PlanCommandTests
         var missing = WorldSave.Read(tree.ToJsonString(), catalog, new[] { Shipped.DefaultVessel });
         Assert.That(missing.Errors.Select(e => e.ToString()), Has.Some.Contains("needs a held flag"));
 
-        // A version 3 save had no flag at all, and nothing could be held; it loads released.
+        // A version 3 save had no flag at all, and nothing could be held. Version 5 no longer
+        // upgrades it: it is refused, because it predates the hangar.
         tree["saveVersion"] = 3;
-        var upgraded = WorldSave.Read(tree.ToJsonString(), catalog, new[] { Shipped.DefaultVessel });
-        Assert.That(upgraded.Errors, Is.Empty);
-        Assert.That(upgraded.State!.Tasks.Task(standing.Id)!.Held, Is.False);
+        var refused = WorldSave.Read(tree.ToJsonString(), catalog, new[] { Shipped.DefaultVessel });
+        Assert.That(refused.Succeeded, Is.False);
+        Assert.That(refused.Errors.Single().Message, Does.Contain("from before the hangar"));
     }
 }

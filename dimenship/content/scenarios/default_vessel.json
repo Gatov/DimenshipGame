@@ -1,7 +1,7 @@
 {
   "id": "default_vessel",
   "label": "Free play",
-  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage in the middle as a star hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. Four treatment lines join Factory Alpha to both reactors and carry the revisit chain's workpieces, which never enter the hold (D2, K4). The vessel opens quiet: no standing production or haul except the extractor's out-line. Missions do not exist, so the vessel starts stocked with the Matter Mix they would have recovered. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are the Manhattan distance in grid cells between the two cards the route is drawn between, so a leg that looks longer on the schematic is longer to travel: the star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free.",
+  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage in the middle as a star hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. Four treatment lines join Factory Alpha to both reactors and carry the revisit chain's workpieces, which never enter the hold (D2, K4). The vessel opens quiet: no standing production or haul except the extractor's out-line. Missions do not exist, so the vessel starts stocked with the Matter Mix they would have recovered. One Hangar sits under the two Launch Pads, which both name it, and each factory has a Hangar Line to it (Beta's and Gamma's unbuilt with their factories). The three lines draw 100 each standing, which keeps the vessel built out at 9800 of its 10000: the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are the Manhattan distance in grid cells between the two cards the route is drawn between, so a leg that looks longer on the schematic is longer to travel: the star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free.",
 
   "energyCapacity": 10000,
 
@@ -18,6 +18,15 @@
         { "item": "basic_metals", "quantity": 40000 }
       ],
       "notes": "The vessel starts stocked rather than empty: the chain has to be running when the player first looks at it, and with no missions there is nowhere else the opening Matter Mix could come from. 3,600,000 against the 250 a tick Reactor Alpha separates is four operational hours before the shortage bites, and two once Reactor Beta is commissioned and running beside it."
+    },
+
+    {
+      "id": "hangar",
+      "archetype": "hangar",
+      "nameOverride": "Hangar",
+      "placement": { "column": 2, "row": 5, "badge": "6" },
+      "initial": [],
+      "notes": "Under the Launch Pads and between them, which is where both pads name it: one hangar for the vessel, not one per pad. Placed, because unlike a buffer it belongs to no facility's card. Factories deliver bots to it by hangar_link, and a pad draws its crew from it."
     },
 
     {
@@ -141,7 +150,8 @@
       "localStorage": "dock_a_hold",
       "initialSchematic": null,
       "builtAtStart": false,
-      "placement": { "column": 1, "row": 4, "badge": "5A" }
+      "placement": { "column": 1, "row": 4, "badge": "5A" },
+      "hangar": "hangar"
     },
     {
       "id": "dock_b",
@@ -150,7 +160,8 @@
       "localStorage": "dock_b_hold",
       "initialSchematic": null,
       "builtAtStart": false,
-      "placement": { "column": 3, "row": 4, "badge": "5B" }
+      "placement": { "column": 3, "row": 4, "badge": "5B" },
+      "hangar": "hangar"
     }
   ],
 
@@ -324,6 +335,37 @@
       "to": "factory_a_buffer",
       "lengthTicks": 6,
       "builtAtStart": true
+    },
+
+    {
+      "id": "factory_a_hangar",
+      "archetype": "hangar_link",
+      "nameOverride": "Factory Alpha Hangar Line",
+      "from": "factory_a_buffer",
+      "to": "hangar",
+      "lengthTicks": 6,
+      "builtAtStart": true,
+      "notes": "Bots to the hangar. Route lengths are the Manhattan distance between the two cards, as everywhere here: Factory Alpha (4, 1) to the Hangar (2, 5) is 2 columns and 4 rows."
+    },
+    {
+      "id": "factory_b_hangar",
+      "archetype": "hangar_link",
+      "nameOverride": "Factory Beta Hangar Line",
+      "from": "factory_b_buffer",
+      "to": "hangar",
+      "lengthTicks": 5,
+      "builtAtStart": false,
+      "notes": "Unbuilt with its factory, as factory_link_ab is: Factory Beta (4, 2) to the Hangar (2, 5) is 5."
+    },
+    {
+      "id": "factory_c_hangar",
+      "archetype": "hangar_link",
+      "nameOverride": "Factory Gamma Hangar Line",
+      "from": "factory_c_buffer",
+      "to": "hangar",
+      "lengthTicks": 4,
+      "builtAtStart": false,
+      "notes": "Factory Gamma (4, 3) to the Hangar (2, 5) is 4."
     },
 
     {

@@ -71,7 +71,7 @@ public class EngineWorldViewTests
         var standing = world.State.Vessel.Facilities.Single().Queue.Single();
         var view = world.View();
 
-        var cut = view.AfterCut(new Dictionary<TaskId, Produce> { [standing] = new Produce(Smelt, 0) });
+        var cut = view.AfterCut(new Dictionary<TaskId, TaskAction> { [standing] = new Produce(Smelt, 0) });
 
         Assert.That(view.Facilities.Single().Occupied, Is.True);
         Assert.That(cut.Facilities.Single().Occupied, Is.False);

@@ -143,6 +143,15 @@ public sealed class ShellContext
     public bool GraphFramed { get; set; }
 
     /// <summary>
+    /// A node the base graph should centre when it can, parked by <see cref="ShellActions.GoToLaunchPadRequested"/>
+    /// and consumed (read once, then cleared) by <see cref="BaseGraphFocus"/> as soon as its layout
+    /// and viewport are both measured. Parked rather than applied because the command may switch to
+    /// the base graph in the same breath, and a freshly mounted graph has neither yet: the same
+    /// reason <see cref="PendingOperationsTarget"/> is parked. The camera keeps its step.
+    /// </summary>
+    public GraphSelection? PendingGraphFrame { get; set; }
+
+    /// <summary>
     /// The Operations composer kept across a view change (UX-01). Session-lifetime, like the camera
     /// above, and for the same reason never written anywhere: a draft is a proposal, never saved
     /// (see the editable-plans spec), and a context belongs to one shell, so a new campaign starts

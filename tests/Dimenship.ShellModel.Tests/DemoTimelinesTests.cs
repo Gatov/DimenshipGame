@@ -305,9 +305,9 @@ public class DemoTimelinesTests
             var bot = DemoTimelines.Rift(work).Bot;
             for (var k = 0; k < n; k++)
             {
-                Assert.That(bot[5 * k].Start, Is.EqualTo(work.SlotStart(k)), $"n={n} sortie {k}");
-                Assert.That(work.SortieAt(bot[5 * k].Start), Is.EqualTo(k));
-                Assert.That(work.SortieAt(bot[5 * k + 4].End - 1), Is.EqualTo(k), "the unload is still this sortie's");
+                Assert.That(bot[5 * k].Start, Is.EqualTo(work.RoundStart(k)), $"n={n} sortie {k}");
+                Assert.That(work.RoundAt(bot[5 * k].Start), Is.EqualTo(k));
+                Assert.That(work.RoundAt(bot[5 * k + 4].End - 1), Is.EqualTo(k), "the unload is still this sortie's");
             }
         }
     }
@@ -431,6 +431,182 @@ public class DemoTimelinesTests
         Assert.That(DemoTimelines.For(new StratumId("nowhere"), null, RiftWork), Is.Null);
         Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_archive") }));
         Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null, RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
+    }
+
+    /// <summary>A Rift-shaped work of <paramref name="sorties"/> sorties flown by <paramref name="bots"/> at once.</summary>
+    private static SiteWork Crew(int sorties, int bots)
+    {
+        var rounds = (sorties + bots - 1) / bots;
+        return new(rounds * 40L, sorties, 20000, new ItemId("matter_mix"), sorties * 20000L, bots);
+    }
+
+    /// <summary>
+    /// The step A layout, written out again from its rule: sortie <c>k</c> in the kernel's slot
+    /// <c>[RoundStart(k), RoundStart(k + 1))</c>, its five steps at 300, 500, 700, 950 and 1000 of the
+    /// slot, from and to the one dock. A one-bot trip must still be exactly this.
+    /// </summary>
+    private static List<TimelineEvent> StepALayout(SiteWork work)
+    {
+        var events = new List<TimelineEvent>();
+        for (var k = 0; k < work.Sorties; k++)
+        {
+            var (stand, rock) = ($"stand_{(k % 6) + 1}", $"rock_{(k % 6) + 1}");
+            var start = work.RoundStart(k);
+            var length = work.RoundStart(k + 1) - start;
+            int At(int share) => start + (length * share / 1000);
+            events.Add(new TimelineEvent(TimelineEventKind.Fly, "dock", stand, start, At(300), rock));
+            events.Add(new TimelineEvent(TimelineEventKind.Cut, stand, stand, At(300), At(500), rock));
+            events.Add(new TimelineEvent(TimelineEventKind.Collect, stand, stand, At(500), At(700), rock));
+            events.Add(new TimelineEvent(TimelineEventKind.Fly, stand, "dock", At(700), At(950), Landing));
+            events.Add(new TimelineEvent(TimelineEventKind.Unload, "dock", "dock", At(950), At(1000), Landing));
+        }
+
+        return events;
+    }
+
+    [Test]
+    public void OneBotsRift_IsTheTimelineItWasBefore()
+    {
+        for (var n = 1; n <= SiteWork.MaxSorties; n++)
+        {
+            var rift = DemoTimelines.Rift(Sorties(n));
+
+            Assert.That(rift.Bot, Is.EqualTo(StepALayout(Sorties(n))), $"n={n}");
+            Assert.That(rift.Lanes, Has.Count.EqualTo(1), $"n={n}: one bot is one lane");
+            Assert.That(rift.Lanes[0], Is.SameAs(rift.Bot), $"n={n}: the first lane is the bot");
+        }
+
+        Assert.That(DemoTimelines.Rift(RiftWork).Bot, Is.EqualTo(StepALayout(RiftWork)), "the shipped Rift");
+    }
+
+    [Test]
+    public void TwoBotsRift_FliesTwoLanes_EachToItsOwnRock()
+    {
+        var work = Crew(4, 2);
+        var rift = DemoTimelines.Rift(work);
+
+        Assert.That(rift.Lanes, Has.Count.EqualTo(2));
+        var outbound = rift.Lanes.Select(lane => lane.Where(e => e.Kind == TimelineEventKind.Fly && e.From.StartsWith("dock")).ToList()).ToList();
+
+        Assert.That(outbound[0].Select(e => e.To), Is.EqualTo(new[] { "stand_1", "stand_3" }), "lane 0, rounds 0 and 1");
+        Assert.That(outbound[1].Select(e => e.To), Is.EqualTo(new[] { "stand_2", "stand_4" }), "lane 1, rounds 0 and 1");
+        Assert.That(outbound[1].Select(e => e.Face), Is.EqualTo(new[] { "rock_2", "rock_4" }));
+        Assert.That(outbound[0].Select(e => e.From), Is.All.EqualTo("dock"));
+        Assert.That(outbound[1].Select(e => e.From), Is.All.EqualTo("dock_2"), "the second lane leaves from the second dock");
+        Assert.That(rift.Lanes[1].Where(e => e.Kind == TimelineEventKind.Unload).Select(e => e.To), Is.All.EqualTo("dock_2"),
+            "and unloads there");
+
+        for (var r = 0; r < work.Rounds; r++)
+        {
+            var at = work.RoundStart(r) + 1;
+            Assert.That(rift.LaneAt(0, at)!.Value.Where.To, Is.EqualTo($"stand_{(2 * r) + 1}"), $"round {r} lane 0");
+            Assert.That(rift.LaneAt(1, at)!.Value.Where.To, Is.EqualTo($"stand_{(2 * r) + 2}"), $"round {r} lane 1");
+        }
+
+        // The lanes share the round's shares: every step of lane 1 begins and ends where lane 0's does.
+        Assert.That(rift.Lanes[1].Select(e => (e.Kind, e.Start, e.End)), Is.EqualTo(rift.Lanes[0].Select(e => (e.Kind, e.Start, e.End))));
+    }
+
+    [Test]
+    public void ThreeSortiesTwoBots_TheSecondLaneIsAboardInTheLastRound()
+    {
+        var work = Crew(3, 2);
+        var rift = DemoTimelines.Rift(work);
+
+        Assert.That(rift.Lanes[1], Has.Count.EqualTo(5), "one sortie");
+        for (var p = work.RoundStart(1); p <= 1000; p++)
+        {
+            Assert.That(rift.LaneAt(1, p), Is.Null, $"p={p}: the second bot sits the last round out aboard");
+            Assert.That(rift.LaneAt(0, p), Is.Not.Null, $"p={p}: the first flies it");
+        }
+
+        for (var p = 0; p < work.RoundStart(1); p++)
+            Assert.That(rift.LaneAt(1, p), Is.Not.Null, $"p={p}: the second bot flies the first round");
+    }
+
+    [Test]
+    public void EveryLane_TilesItsRoundsWithNoGapAndNoOverlap()
+    {
+        for (var bots = 1; bots <= 2; bots++)
+        {
+            for (var n = 1; n <= SiteWork.MaxSorties; n++)
+            {
+                var work = Crew(n, bots);
+                var rift = DemoTimelines.Rift(work);
+                Assert.That(rift.Lanes, Has.Count.EqualTo(Math.Min(bots, n)), $"n={n} bots={bots}");
+
+                for (var b = 0; b < rift.Lanes.Count; b++)
+                {
+                    var lane = rift.Lanes[b];
+                    var rounds = Enumerable.Range(0, work.Rounds).Count(r => (r * bots) + b < n);
+                    var name = $"n={n} bots={bots} lane {b}";
+
+                    Assert.That(lane, Has.Count.EqualTo(5 * rounds), name);
+                    Assert.That(lane[0].Start, Is.EqualTo(0), name);
+                    Assert.That(lane[^1].End, Is.EqualTo(work.RoundStart(rounds)), $"{name}: ends with its last round");
+                    for (var i = 1; i < lane.Count; i++)
+                    {
+                        Assert.That(lane[i].Start, Is.EqualTo(lane[i - 1].End), $"{name} event {i}");
+                        Assert.That(lane[i].End, Is.GreaterThan(lane[i].Start), $"{name} event {i} has a length");
+                    }
+
+                    for (var r = 0; r < rounds; r++)
+                    {
+                        Assert.That(lane[5 * r].Start, Is.EqualTo(work.RoundStart(r)), $"{name} round {r} starts on the kernel's slot");
+                        Assert.That(work.RoundAt(lane[(5 * r) + 4].End - 1), Is.EqualTo(r), $"{name} round {r}'s unload is its own");
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void TheCrew_HasOnePosePerLane_AndTheFirstIsTheBots()
+    {
+        var rift = DemoTimelines.Rift(Crew(3, 2));
+
+        for (var p = 0; p <= 1000; p += 7)
+        {
+            var moment = new TripMoment(MissionPhase.Working, p, 500);
+            var pose = StagePose.At(moment, rift);
+
+            Assert.That(pose.Crew, Has.Count.EqualTo(2), $"p={p}");
+            Assert.That(pose.Crew[0], Is.EqualTo(new CrewPose(pose.Bot!, pose.Doing!.Value, pose.BotFacing)), $"p={p}");
+            var lane1 = rift.LaneAt(1, p);
+            Assert.That(pose.Crew[1], Is.EqualTo(lane1 is { } l ? new CrewPose(l.Where, l.Doing, l.Facing) : null), $"p={p}");
+            Assert.That(pose, Is.EqualTo(StagePose.At(moment with { }, rift)), $"p={p}: the same moment is the same pose");
+        }
+
+        foreach (var phase in new[] { MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Inbound, MissionPhase.Delivered })
+            Assert.That(StagePose.At(new TripMoment(phase, 500, 500), rift).Crew, Is.EqualTo(new CrewPose?[] { null, null }), $"{phase}: all aboard");
+    }
+
+    [Test]
+    public void OneBotsPose_HasOneCrewPose_AndNoFurther()
+    {
+        var rift = DemoTimelines.Rift(RiftWork);
+        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), rift);
+
+        Assert.That(pose.Crew, Is.EqualTo(new CrewPose?[] { new CrewPose(pose.Bot!, pose.Doing!.Value, pose.BotFacing) }));
+        Assert.That(pose.FurtherCrew, Is.Null, "a one-bot pose is the record it always was");
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Preparing, 0, 0), rift).Crew, Is.EqualTo(new CrewPose?[] { null }));
+    }
+
+    [Test]
+    public void ATimelinesPlaces_IncludeEveryLanesDock()
+    {
+        Assert.That(DemoTimelines.Rift(Crew(4, 2)).Places, Does.Contain("dock").And.Contain("dock_2"));
+        Assert.That(DemoTimelines.Rift(RiftWork).Places, Does.Not.Contain("dock_2"));
+    }
+
+    [Test]
+    public void TheArchive_HasOneLane()
+    {
+        var archive = Of(ArchiveRetrieval.Preset);
+
+        Assert.That(archive.Lanes, Has.Count.EqualTo(1));
+        Assert.That(archive.Lanes[0], Is.SameAs(archive.Bot));
+        Assert.That(archive.LaneAt(0, 900), Is.EqualTo(archive.BotWithFacing(900)), "lane 0 stands where the bot stands");
     }
 
     [Test]

@@ -112,7 +112,16 @@ public sealed record ExecutorState(
     UtilizationReading Utilization,
     ItemAmount? RunOutput,
     SchematicId? SwitchingTo,
-    long SwitchOverTicksTotal);
+    long SwitchOverTicksTotal)
+{
+    /// <summary>
+    /// The storage a mission dock's craft are crewed from, and null for every other facility. A
+    /// property beside the positional list rather than a member of it, so it is the dock's alone:
+    /// a view reads it to find the hangar a pad draws its bots from and never to ask whether a
+    /// facility is a dock.
+    /// </summary>
+    public StorageId? Hangar { get; init; }
+}
 
 /// <summary>One item on one line's belt, summed over every slot carrying it.</summary>
 public sealed record BeltCargo(ItemId Id, long Amount);
@@ -223,6 +232,12 @@ public sealed record ItemInProcess(ItemId Id, long InRuns, long OnBelts);
 /// <summary>
 /// Immutable view of the world. Replaced wholesale on every change, never mutated, so the
 /// shell can use reference equality as an exact change test.
+/// <para>
+/// <paramref name="StoryLocks"/> and <paramref name="StoryFlags"/> are the world's, carried so the
+/// launch holoscreen can ask <see cref="StoryLock.ClosedBy"/> exactly what the launch asks: a screen
+/// that worked a lock out a second way would one day show a site open that the kernel refuses.
+/// The flags are listed in ordinal order, the order the world keeps and the save writes.
+/// </para>
 /// </summary>
 public sealed record WorldSnapshot(
     long Tick,
@@ -239,7 +254,9 @@ public sealed record WorldSnapshot(
     IReadOnlyList<ItemInProcess> InProcess,
     IReadOnlyList<ClaimState> Claims,
     IReadOnlyList<AlertState> Alerts,
-    IReadOnlyList<MissionState> Missions);
+    IReadOnlyList<MissionState> Missions,
+    bool StoryLocks,
+    IReadOnlyList<string> StoryFlags);
 
 /// <summary>
 /// An expedition as the shell sees it, in ledger order. Delivered missions stay listed rather

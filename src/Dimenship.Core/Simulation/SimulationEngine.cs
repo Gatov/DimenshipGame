@@ -71,8 +71,8 @@ public sealed partial class SimulationEngine : IWorldView
         }
 
         _resolve = new Resolver(catalog, state);
-        Acceptance = new WorkpieceAcceptance(
-            catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, Archetype(f).Type)));
+        Acceptance = ItemAcceptance.For(
+            catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, Archetype(f).Type, f.Hangar)));
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
         _view = new EngineWorldView(catalog, state, _resolve, _storage, Acceptance);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage);
@@ -81,11 +81,12 @@ public sealed partial class SimulationEngine : IWorldView
     }
 
     /// <summary>
-    /// Which storages accept which workpieces (K3), derived from the catalog and the vessel's
-    /// facilities and never saved. With no item flagged it accepts everything everywhere, which is
-    /// what keeps a vessel without workpieces byte-identical to one from before they existed.
+    /// Which storages accept which workpieces (K3) and which bots (launch holoscreen Decision 2),
+    /// derived from the catalog and the vessel's facilities and never saved. With no item flagged
+    /// and no hangar aboard it accepts everything everywhere, which is what keeps such a vessel
+    /// byte-identical to one from before either tier existed.
     /// </summary>
-    public WorkpieceAcceptance Acceptance { get; }
+    public ItemAcceptance Acceptance { get; }
 
     /// <summary>Starts a campaign from content: seed the scenario, then run the world it made.</summary>
     public static SimulationEngine NewGame(
@@ -292,6 +293,12 @@ public sealed partial class SimulationEngine : IWorldView
     SchematicCatalog IWorldView.Schematics => _view.Schematics;
 
     bool IWorldView.Accepts(StorageId storage, ItemId item) => _view.Accepts(storage, item);
+
+    bool IWorldView.IsBot(ItemId item) => _view.IsBot(item);
+
+    bool IWorldView.IsHangar(StorageId storage) => _view.IsHangar(storage);
+
+    bool IWorldView.HangarHasRoom(StorageId hangar, ItemAmount bots) => _view.HangarHasRoom(hangar, bots);
 
     StorageId IWorldView.Hold => _view.Hold;
 

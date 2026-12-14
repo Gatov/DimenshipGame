@@ -272,6 +272,7 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.Released => ("RLSE ", ShellPalette.TextPrimary),
             EventCode.Cancelled => ("CANCL", ShellPalette.TextPrimary),
             EventCode.WorkMoved => ("MOVED", ShellPalette.TextPrimary),
+            EventCode.StoryFlagRecorded => ("STORY", ShellPalette.TextPrimary),
             EventCode.ClaimAllocated => ("CLAIM", ShellPalette.TextPrimary),
             EventCode.SwitchOverStarted => ("SWTCH", ShellPalette.TextPrimary),
             EventCode.SwitchOverCompleted => ("SWTCH", ShellPalette.TextPrimary),

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -21,7 +22,9 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// The intro, the lawyer's words and the evidence fragment are the story's, and
 /// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
-/// of one there, so the story cannot drift into code that nobody reads as a story.
+/// of one there, so the story cannot drift into code that nobody reads as a story. The lawyer's
+/// words are not copied here: the beat reads <see cref="StoryPlates.Lawyer"/>, the plate the
+/// Introduction plays when its first mining trip is home, so one sentence serves both.
 /// </para>
 /// <para>
 /// The path is a loop. <c>archive</c> sends the evidence bot out, <c>debrief</c> judges the trip by
@@ -35,6 +38,7 @@ public static class PublisherDemo
 {
     private const string Dock = "dock_a";
     private const string DockHold = "dock_a_hold";
+    private const string Hangar = "hangar";
     private const string ExtractionBot = "extraction_bot";
     private const string EvidenceBot = "evidence_bot";
     private const string ShallowRift = "shallow_rift";
@@ -65,21 +69,18 @@ public static class PublisherDemo
             "loadouts/frames/hauler_frame.svg"),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
-            "Put the bot on the pad, launch it to the Shallow Rift and bring the Matter Mix into the hold.",
+            "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.",
             new[]
             {
-                new Objective("The bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, ExtractionBot) >= 1_000),
+                new Objective("The bot is in the hangar", d => Stock(d.Snapshot, Hangar, ExtractionBot) >= 1_000),
                 new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift)),
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
                 new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
             },
-            "Select Launch Pad 1. In the inspector, with SITE on Shallow Rift, press LOAD EXTRACTION BOT, then LAUNCH. When the craft is home press UNLOAD TO HOLD.",
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
-        Plate("lawyer", new[]
-        {
-            "A message, stretched thin across the strata, from Mara Quell, my lawyer: \u201cThey close the case at dawn, home time. Bring me something real.\u201d",
-        }, "demo/lawyer.svg"),
+        Plate("lawyer", StoryPlates.Lawyer),
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",
@@ -99,14 +100,14 @@ public static class PublisherDemo
             opensProgram: ArchiveRetrieval.Key),
 
         Directive(6, "archive", "Recover the evidence",
-            "Send the evidence bot to the Native Strata Archive and bring the craft home. The pad still points at the Shallow Rift: change its SITE first.",
+            "Send the evidence bot to the Native Strata Archive and bring the craft home.",
             new[]
             {
-                new Objective("The evidence bot is on Launch Pad 1", d => Stock(d.Snapshot, DockHold, EvidenceBot) >= 1_000),
+                new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
                 new Objective("Launched to the Native Strata Archive", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Select Launch Pad 1. In the inspector, set SITE to Native Strata Archive, press LOAD EVIDENCE BOT, then LAUNCH, and wait for the craft to come home.",
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata Archive, then CONFIRM LAUNCH.",
             "missions/scenes/native_archive.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
@@ -120,7 +121,7 @@ public static class PublisherDemo
                 new Objective("Relaunched to the archive", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1 with the Native Strata Archive selected.",
+            "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata Archive, CONFIRM LAUNCH.",
             "demo/program_card.svg",
             next: _ => "debrief"),
 
@@ -132,6 +133,14 @@ public static class PublisherDemo
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
         new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, art);
+
+    /// <summary>
+    /// A plate built from the story's shared copy (<see cref="StoryPlates"/>), which the campaign
+    /// shows too: its sentences, and the drawing each names by <see cref="StoryArt.PathOf"/>. The
+    /// plate's kicker and title are the campaign's glass's; a demo plate draws none, as before.
+    /// </summary>
+    private static Beat Plate(string id, ScenarioIntro plate) =>
+        Plate(id, plate.Body.Select(p => p.Text).ToArray(), plate.Body.Select(p => StoryArt.PathOf(p.Art!)).ToArray());
 
     private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint,
         string art, Func<DemoState, string?>? next = null) =>
@@ -166,7 +175,7 @@ public static class PublisherDemo
 
     /// <summary>
     /// A bot is aboard when some storage holds a whole one or a craft carries one. Anywhere, not
-    /// only on the pad: the beat is about making it, and the next beat is about getting it there.
+    /// only in the hangar: the beat is about making it, and the next beat is about sending it.
     /// </summary>
     private static bool Aboard(WorldSnapshot snapshot, string bot) =>
         snapshot.Storages.Any(s => s.Items.Any(i => i.Id.Value == bot && i.Amount >= 1_000))
@@ -175,9 +184,9 @@ public static class PublisherDemo
     /// <summary>
     /// A bot is assembled when one is aboard and no order for it is still under way
     /// (<see cref="RecipeOrder.UnderWay"/>), which is to say when ASSEMBLE's plan has carried it to
-    /// the hold and let it go. Aboard alone ticked while the bot still sat in the factory's buffer
+    /// the hangar and let it go. Aboard alone ticked while the bot still sat in the factory's buffer
     /// or on the line to the hold, held for the plan that made it. The next beat then opened on a
-    /// bot the hold could not count as free stock, so its LOAD planned a second bot behind the
+    /// bot the hold could not count as free stock, so the next order planned a second bot behind the
     /// first; F8 stopped where the first order finished, with the bot part-way onto the pad, and
     /// LAUNCH was refused; and the second order finished mid-flight, which pauses the driver and
     /// stood the trip still under the presenter.

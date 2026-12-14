@@ -88,7 +88,9 @@ public class WorkpieceTests
     public void OnTheShippedVessel_TheBlanksAreAcceptedByFactoryAndReactorBuffers_AndNowhereElse()
     {
         // D2 Decision 2's table: the hold, the extractor and the pads refuse both workpieces, and
-        // every factory and reactor buffer takes both, because acceptance is by facility type.
+        // every factory and reactor buffer takes both, because acceptance is by facility type. The
+        // hangar takes bots only (launch holoscreen Decision 2), so it refuses every item here, and
+        // the bots themselves are BotAcceptanceTests' to place.
         var engine = Shipped.Engine();
         var workpieces = Shipped.Catalog.Items.Where(i => i.Workpiece).Select(i => i.Id).ToList();
         var treating = new HashSet<string>
@@ -99,9 +101,10 @@ public class WorkpieceTests
         Assert.That(workpieces, Is.EqualTo(new[] { new ItemId("plate_blank"), new ItemId("hardened_blank") }));
         foreach (var storage in engine.State.Vessel.Storages)
         {
-            foreach (var item in Shipped.Catalog.Items)
+            foreach (var item in Shipped.Catalog.Items.Where(i => !i.Bot))
             {
-                var expected = !item.Workpiece || treating.Contains(storage.Id.Value);
+                var expected = storage.Id != DefaultVessel.Hangar
+                    && (!item.Workpiece || treating.Contains(storage.Id.Value));
                 Assert.That(engine.Acceptance.Accepts(storage.Id, item.Id), Is.EqualTo(expected), $"{item.Id} at {storage.Id}");
             }
         }

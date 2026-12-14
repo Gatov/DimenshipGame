@@ -50,6 +50,11 @@ public sealed partial class GraphCanvas : Control
     /// would hide the reading the player needs most.
     /// <paramref name="ForwardBelt"/> and <paramref name="BackBelt"/> are what each direction's
     /// belt carries, slot by slot, for <see cref="BeltLayer"/> to draw moving along it.
+    /// <paramref name="Clamp"/> marks a docking clamp: a Launch Pad joined to its hangar, which is
+    /// one structure and not a line. It is drawn as a short solid stroke in
+    /// <see cref="ShellPalette.ClampLine"/>, and never as a belt: no band, no arrowheads, no fill
+    /// reading, no word and no cargo, because the pad reads the hangar directly and nothing ever
+    /// travels along it. It is not a line the player can select, either.
     /// </summary>
     public sealed record Edge(
         string Id,
@@ -64,7 +69,8 @@ public sealed partial class GraphCanvas : Control
         bool Built,
         bool EndsBuilt,
         Belt ForwardBelt,
-        Belt? BackBelt)
+        Belt? BackBelt,
+        bool Clamp = false)
     {
         /// <summary>
         /// Whether the whole edge draws at <see cref="ShellPalette.UnbuiltModulate"/>. An unbuilt
@@ -190,7 +196,9 @@ public sealed partial class GraphCanvas : Control
 
         foreach (var edge in _edges)
         {
-            if (edge.Points.Count < 2 ||
+            // A clamp carries nothing, and the belt layer never hears of one.
+            if (edge.Clamp ||
+                edge.Points.Count < 2 ||
                 (edge.ForwardBelt.Parcels.Count == 0 && (edge.BackBelt?.Parcels.Count ?? 0) == 0))
             {
                 continue;
@@ -275,6 +283,15 @@ public sealed partial class GraphCanvas : Control
             {
                 var c = ColorOf(band);
                 return edge.Faded ? c * ShellPalette.UnbuiltModulate : c;
+            }
+
+            // A clamp is structure: one solid stroke, dimmed with an unbuilt pad like the card it
+            // joins, and nothing else drawn on it.
+            if (edge.Clamp)
+            {
+                var clamp = edge.Faded ? ShellPalette.ClampLine * ShellPalette.UnbuiltModulate : ShellPalette.ClampLine;
+                DrawPolyline(points, clamp, ShellPalette.ClampWidth, antialiased: true);
+                continue;
             }
 
             var color = Tint(edge.Band);

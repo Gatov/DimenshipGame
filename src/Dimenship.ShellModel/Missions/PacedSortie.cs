@@ -5,8 +5,8 @@ namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
 /// Moves a sortie site's miner in real seconds, whatever the trip's length in ticks (mission monitor
-/// spec, Decision 7). The kernel's moment says which sortie is under way and how far through the work
-/// the trip is; this says where in that sortie's five steps the drone is drawn, so a trip of twenty
+/// spec, Decision 7). The kernel's moment says which round is under way and how far through the work
+/// the trip is; this says where in that round's five steps the drone is drawn, so a trip of twenty
 /// minutes is not a drone crawling through one flight for ten of them.
 /// <para>
 /// A sortie is drawn as three real-time passes inside its own slot: the flight out for
@@ -24,6 +24,14 @@ namespace Dimenship.ShellModel.Missions;
 /// the archive's, which is never paced. No beat is queued, so none can play stale at speed: a pass
 /// the clock has already left is simply not the one drawn. Only a sortie slot long enough in real
 /// time to hold an outbound and a return is paced at all, so at ×30 the kernel's moment is drawn.
+/// </para>
+/// <para>
+/// <b>It paces the round, and so the whole crew.</b> A crew flies one sortie per bot in each round
+/// (<see cref="SiteWork.Rounds"/>), and every lane of the timeline lays its sortie out at the same
+/// shares of the round (<see cref="Demo.DemoTimelines.Rift"/>), so the first lane's five steps are
+/// every lane's: the one drawn permille found from them puts every miner on the same step of its own
+/// sortie. The first lane is read because it flies in every round; a further lane may sit the last
+/// round out aboard. With one bot a round is a sortie, and this is the pacing it always was.
 /// </para>
 /// <para>
 /// <b>The archive stays tick-locked everywhere.</b> Its walk is anchored to the patrol, and pacing it
@@ -56,7 +64,7 @@ public static class PacedSortie
     /// phase (<see cref="TripClock.PhaseMilliTicks"/>, the reading the kernel's permille was rounded
     /// from) with a tick lasting <paramref name="msPerTick"/> (0 while paused, which draws the
     /// kernel's exact moment). The result keeps the kernel's phase and trip share and moves only the
-    /// permille within the work, and never into another sortie, so the header's count and the drawn
+    /// permille within the work, and never into another round, so the header's count and the drawn
     /// slot stay one number.
     /// </summary>
     public static TripMoment Moment(TripMoment kernel, SiteWork work, MissionTimeline timeline, long phaseMilliTicks, int msPerTick)
@@ -66,9 +74,9 @@ public static class PacedSortie
             return kernel;
         }
 
-        var sortie = work.SortieAt(kernel.PhasePermille);
-        var slotStart = work.SlotStart(sortie);
-        var slotEnd = work.SlotStart(sortie + 1);
+        var round = work.RoundAt(kernel.PhasePermille);
+        var slotStart = work.RoundStart(round);
+        var slotEnd = work.RoundStart(round + 1);
 
         var slotMs = MsIntoSortie(work, slotStart, slotEnd * work.WorkTicks, msPerTick);
         if (slotMs < OutboundMs + ReturnMs)
@@ -81,6 +89,7 @@ public static class PacedSortie
 
         TimelineEvent? outbound = null, cut = null, collect = null, back = null, unload = null;
         var flights = 0;
+        // The first lane flies in every round, and every lane shares its steps' shares of the round.
         foreach (var e in timeline.Bot)
         {
             if (e.Start < slotStart || e.End > slotEnd)
@@ -124,8 +133,8 @@ public static class PacedSortie
             share = (msInSortie - OutboundMs) % WorkLoopMs * 1000 / WorkLoopMs;
         }
 
-        // The last permille of a span is the next span's first, and for the sortie's own last span it
-        // is the next sortie's: stop one short, so a drawn moment is always inside the kernel's slot.
+        // The last permille of a span is the next span's first, and for the round's own last span it
+        // is the next round's: stop one short, so a drawn moment is always inside the kernel's slot.
         var drawn = Math.Clamp(start + ((end - start) * share / 1000), start, Math.Max(start, end - 1));
         return kernel with { PhasePermille = (int)drawn };
     }

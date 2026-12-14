@@ -21,9 +21,10 @@ public class MinerFacingTests
     private static readonly IReadOnlyDictionary<string, (int X, int Y)> Places = SceneArtSerializer.Load(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", "shallow_rift.json"))).Art!.Places;
 
-    private static MissionTimeline Rift() => DemoTimelines.Rift(SiteWork.Of(
+    private static MissionTimeline Rift(int bots = 1) => DemoTimelines.Rift(SiteWork.Of(
         Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
-        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold));
+        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
+        bots));
 
     private static double Angle(Leg leg, Facing facing) =>
         StageMarks.FacingAngle(Places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille);
@@ -31,10 +32,13 @@ public class MinerFacingTests
     private static double Apart(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 2d * Math.PI));
 
     /// <summary>Every event's angle at every permille through it, in order.</summary>
-    private static IEnumerable<(TimelineEvent Event, int Progress, double Angle)> Samples()
+    private static IEnumerable<(TimelineEvent Event, int Progress, double Angle)> Samples() => Samples(Rift().Bot);
+
+    /// <summary>Every event of <paramref name="lane"/>, its angle at every permille through it, in order.</summary>
+    private static IEnumerable<(TimelineEvent Event, int Progress, double Angle)> Samples(IReadOnlyList<TimelineEvent> lane)
     {
         TimelineEvent? before = null;
-        foreach (var e in Rift().Bot)
+        foreach (var e in lane)
         {
             for (var p = 0; p < 1000; p++)
             {
@@ -64,10 +68,37 @@ public class MinerFacingTests
         }
     }
 
+    /// <summary>
+    /// A crew of two on the shipped Rift: the second lane leaves from and unloads at the second dock,
+    /// below the first on the craft's starboard side, and turns about it as the first does about the first.
+    /// </summary>
+    [Test]
+    public void EveryLanesHeading_NeverJumps_ThroughATwoBotRiftTrip()
+    {
+        var rift = Rift(bots: 2);
+        Assert.That(rift.Lanes, Has.Count.EqualTo(2));
+
+        for (var b = 0; b < rift.Lanes.Count; b++)
+        {
+            (TimelineEvent Event, int Progress, double Angle)? last = null;
+            foreach (var sample in Samples(rift.Lanes[b]))
+            {
+                if (last is { } l)
+                {
+                    Assert.That(Apart(sample.Angle, l.Angle), Is.LessThanOrEqualTo(MaxStep),
+                        $"lane {b}: {l.Event.Kind} {l.Event.From}->{l.Event.To} at {l.Progress}, then " +
+                        $"{sample.Event.Kind} {sample.Event.From}->{sample.Event.To} at {sample.Progress}");
+                }
+
+                last = sample;
+            }
+        }
+    }
+
     [Test]
     public void EveryFlip_SwingsCounterClockwise_AllTheWayRound()
     {
-        foreach (var fly in Rift().Bot.Where(e => e.Kind == TimelineEventKind.Fly))
+        foreach (var fly in Rift(bots: 2).Lanes.SelectMany(lane => lane).Concat(Rift().Bot).Where(e => e.Kind == TimelineEventKind.Fly))
         {
             var start = Angle(MissionTimeline.LegIn(fly, FlightProfile.FlipStart), MissionTimeline.FacingIn(fly, FlightProfile.FlipStart, null)!);
             var previous = start;

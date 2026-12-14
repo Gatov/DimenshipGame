@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -37,7 +38,7 @@ public class PacedSortieTests
         InSortie(timeline, 0, kind, nth);
 
     private static TimelineEvent InSortie(MissionTimeline timeline, int sortie, TimelineEventKind kind, int nth = 0) =>
-        timeline.Bot.Where(e => e.Kind == kind && e.Start >= RiftWork.SlotStart(sortie) && e.End <= RiftWork.SlotStart(sortie + 1)).ElementAt(nth);
+        timeline.Bot.Where(e => e.Kind == kind && e.Start >= RiftWork.RoundStart(sortie) && e.End <= RiftWork.RoundStart(sortie + 1)).ElementAt(nth);
 
     private static void AssertInside(TripMoment drawn, int start, int end) =>
         Assert.That(drawn.PhasePermille, Is.InRange(start, end - 1));
@@ -116,7 +117,7 @@ public class PacedSortieTests
         var unload = Sortie0(timeline, TimelineEventKind.Unload);
 
         // 1440 ms from the end of the first 40-tick slot, at one tick a second.
-        var drawn = Drawn((work.SlotStart(1) * work.WorkTicks) - 1440, AtOne);
+        var drawn = Drawn((work.RoundStart(1) * work.WorkTicks) - 1440, AtOne);
 
         AssertInside(drawn, back.Start, unload.End);
     }
@@ -143,12 +144,12 @@ public class PacedSortieTests
         var timeline = DemoTimelines.Rift(work);
         var workStart = mission.PhaseEndsAtTick!.Value - work.WorkTicks;
         const int Sortie = 1;
-        var slotMs = (work.SlotStart(Sortie + 1) - work.SlotStart(Sortie)) * work.WorkTicks * msPerTick / 1000;
+        var slotMs = (work.RoundStart(Sortie + 1) - work.RoundStart(Sortie)) * work.WorkTicks * msPerTick / 1000;
 
         // What the viewer sees after watching the sortie for watchedMs, a frame at a time.
         TripMoment Seen(long watchedMs)
         {
-            var milliTicks = (work.SlotStart(Sortie) * work.WorkTicks) + (watchedMs * 1000 / msPerTick);
+            var milliTicks = (work.RoundStart(Sortie) * work.WorkTicks) + (watchedMs * 1000 / msPerTick);
             var (tick, sub) = (workStart + (milliTicks / 1000), (int)(milliTicks % 1000));
             var kernel = TripClock.Of(mission, site, tick, sub)!;
             return PacedSortie.Moment(kernel, work, timeline, TripClock.PhaseMilliTicks(mission, site, tick, sub)!.Value, msPerTick);
@@ -182,6 +183,71 @@ public class PacedSortieTests
         }
     }
 
+    /// <summary>
+    /// A crew of two on the shipped Rift: two rounds of 40 ticks. The round is paced, not a lane, and
+    /// every lane shares its shares, so one drawn permille stays in the kernel's round and moves both
+    /// miners through the same step. At ×5 a round is eight real seconds and is paced; at ×30 it is
+    /// not, and the kernel's moment is drawn.
+    /// </summary>
+    [TestCase(AtFive)]
+    [TestCase(AtThirty)]
+    public void PacedTwoBots_StayInTheirRoundSlot(int msPerTick)
+    {
+        var work = SiteWork.Of(
+            Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
+            Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
+            bots: 2);
+        var timeline = DemoTimelines.Rift(work);
+        Assert.That(work.Rounds, Is.EqualTo(2));
+        Assert.That(timeline.Lanes, Has.Count.EqualTo(2));
+
+        var paced = 0;
+        for (var milliTicks = 0L; milliTicks < work.WorkTicks * 1000; milliTicks += 100)
+        {
+            var kernel = Working((int)(milliTicks / work.WorkTicks));
+            var drawn = PacedSortie.Moment(kernel, work, timeline, milliTicks, msPerTick);
+            var name = $"{milliTicks} milli-ticks, {msPerTick} ms a tick";
+
+            Assert.That(work.RoundAt(drawn.PhasePermille), Is.EqualTo(work.RoundAt(kernel.PhasePermille)), name);
+            var lead = timeline.LaneAt(0, drawn.PhasePermille)!.Value;
+            Assert.That(timeline.LaneAt(1, drawn.PhasePermille)!.Value.Doing, Is.EqualTo(lead.Doing), $"{name}: both miners on one step");
+            if (drawn != kernel)
+                paced++;
+        }
+
+        Assert.That(paced > 0, Is.EqualTo(msPerTick == AtFive), "paced at ×5, the kernel's moment at ×30");
+    }
+
+    /// <summary>
+    /// Three sorties for two bots: two rounds of 40 ticks, the second flown by the first bot alone.
+    /// Paced at ×5, the first lane is drawn inside the last round's slot and the second lane is
+    /// aboard throughout it, so pacing never brings a bot out for a round it does not fly.
+    /// </summary>
+    [Test]
+    public void PacedThreeSortiesTwoBots_TheSecondLaneIsAboardInTheLastRound_WhileTheFirstIsPaced()
+    {
+        var work = new SiteWork(80, 3, 20000, new ItemId("matter_mix"), 60000, Bots: 2);
+        var timeline = DemoTimelines.Rift(work);
+        Assert.That(work.Rounds, Is.EqualTo(2));
+        var (lastStart, lastEnd) = (work.RoundStart(1), work.RoundStart(2));
+
+        var paced = 0;
+        for (var milliTicks = lastStart * work.WorkTicks; milliTicks < work.WorkTicks * 1000; milliTicks += 100)
+        {
+            var kernel = Working((int)(milliTicks / work.WorkTicks));
+            var drawn = PacedSortie.Moment(kernel, work, timeline, milliTicks, AtFive);
+            var name = $"{milliTicks} milli-ticks";
+
+            Assert.That(drawn.PhasePermille, Is.InRange(lastStart, lastEnd - 1), $"{name}: inside the last round's slot");
+            Assert.That(timeline.LaneAt(0, drawn.PhasePermille), Is.Not.Null, $"{name}: the first bot flies the last round");
+            Assert.That(timeline.LaneAt(1, drawn.PhasePermille), Is.Null, $"{name}: the second bot is aboard");
+            if (drawn != kernel)
+                paced++;
+        }
+
+        Assert.That(paced, Is.GreaterThan(0), "the last round is paced at ×5");
+    }
+
     [Test]
     public void TheDrawnMoment_NeverLeavesTheKernelsSortie()
     {
@@ -196,7 +262,7 @@ public class PacedSortieTests
             {
                 var (kernel, at) = At(milliTicks);
                 var drawn = PacedSortie.Moment(kernel, work, timeline, at, msPerTick);
-                Assert.That(work.SortieAt(drawn.PhasePermille), Is.EqualTo(work.SortieAt(kernel.PhasePermille)),
+                Assert.That(work.RoundAt(drawn.PhasePermille), Is.EqualTo(work.RoundAt(kernel.PhasePermille)),
                     $"{milliTicks} milli-ticks, {msPerTick} ms a tick");
             }
         }

@@ -104,6 +104,8 @@ public class WorldSaveTests
             $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} "
             + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}]"));
 
+        lines.Add($"story locks={snapshot.StoryLocks} flags=[{string.Join(",", snapshot.StoryFlags)}]");
+
         lines.AddRange(snapshot.RecentEvents.Select(e =>
             $"event {e.Tick}|{e.Category}|{e.Code}|{e.Subject}|"
             + string.Join(",", e.Data.OrderBy(p => p.Key, StringComparer.Ordinal)
@@ -415,18 +417,18 @@ public class WorldSaveTests
     }
 
     /// <summary>
-    /// The shipped vessel with Launch Pad 1 built, an Extraction Bot on it, and that bot sent to
-    /// the Shallow Rift. Seeded in state rather than built and ordered, which takes 421 ticks and
-    /// proves nothing a save test needs.
+    /// The shipped vessel with Launch Pad 1 built, an Extraction Bot in the hangar, and that bot
+    /// sent to the Shallow Rift. Seeded in state rather than built and ordered, which takes 421
+    /// ticks and proves nothing a save test needs.
     /// </summary>
-    private static SimulationEngine Launched()
+    private static SimulationEngine Launched(int bots = 1)
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.DockAHold).Stock
-            .Add(new StoredItem(DefaultVessel.ExtractionBot, 1_000));
+        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
+            .Add(new StoredItem(DefaultVessel.ExtractionBot, bots * 1_000L));
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift);
+        engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift, bots);
         return engine;
     }
 
@@ -456,6 +458,76 @@ public class WorldSaveTests
             WorldSave.Write(catalog, resumed.State),
             Is.EqualTo(WorldSave.Write(catalog, straight.State)),
             "the two worlds differ somewhere the snapshot does not show");
+    }
+
+    [Test]
+    public void ASaveMadeWithACraftAway_LandsTheBotInTheHangar_AfterLoading()
+    {
+        // The return's two destinations are found from the dock's saved hangar and the mission's
+        // saved destination, and the room held for each is rebuilt from the ledger on load. A
+        // world that lost either across the save would land the bot somewhere else, or not at all.
+        var catalog = Shipped.Catalog;
+        var original = Launched();
+        var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
+        while (original.State.Missions.Missions.Single().Phase != MissionPhase.Working)
+        {
+            original.Advance(1);
+        }
+
+        var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
+
+        foreach (var engine in new[] { original, loaded })
+        {
+            while (engine.State.Missions.Missions.Single().Phase != MissionPhase.Delivered)
+            {
+                Assert.That(engine.State.Clock.Tick, Is.LessThan(1_000), "the craft never came home");
+                engine.Advance(1);
+            }
+        }
+
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
+        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
+            "the bot is home in the hangar");
+        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+            "and the yield in the pad's hold");
+        Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
+    }
+
+    [Test]
+    public void ASaveMadeWithTwoBotsAway_LandsBothInTheHangar_AfterLoading()
+    {
+        // The save is made in Outbound, before the work has a length: the Working phase's end is
+        // worked out when the craft arrives, from the crew the reloaded manifest names and nowhere
+        // else. A load that lost the count would fly the work a round at a time with one bot and
+        // land on another tick (four rounds, 210 ticks, and not two, 130).
+        var catalog = Shipped.Catalog;
+        var original = Launched(bots: 2);
+        var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
+        while (original.State.Missions.Missions.Single().Phase != MissionPhase.Outbound)
+        {
+            original.Advance(1);
+        }
+
+        var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
+        Assert.That(loaded.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: saved before the work");
+        Assert.That(loaded.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
+        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(80), "two rounds of forty");
+
+        foreach (var engine in new[] { original, loaded })
+        {
+            while (engine.State.Missions.Missions.Single().Phase != MissionPhase.Delivered)
+            {
+                Assert.That(engine.State.Clock.Tick, Is.LessThan(1_000), "the craft never came home");
+                engine.Advance(1);
+            }
+        }
+
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(130), "two rounds, not four");
+        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
+            "both bots are home in the hangar");
+        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000));
+        Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
     }
 
     [Test]
@@ -550,23 +622,6 @@ public class WorldSaveTests
         resumed.Advance(300);
         engine.Advance(300);
         Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(engine.Snapshot)));
-    }
-
-    [Test]
-    public void ASaveFromBeforePriority_LoadsEveryTaskAndPlanAtNormal()
-    {
-        // A version 1 save written before K2 carried no priority anywhere.
-        var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(AsVersionOne(WorldSave.Write(catalog, Busy().State)))!;
-        foreach (var task in tree["state"]!["tasks"]!["tasks"]!.AsArray())
-        {
-            task!.AsObject().Remove("priority");
-        }
-
-        var loaded = Load(tree.ToJsonString(), catalog);
-
-        Assert.That(loaded.Tasks.All.Select(t => t.Priority), Is.All.EqualTo(Priority.Normal));
-        Assert.That(loaded.Plans.Plans.Select(p => p.Priority), Is.All.EqualTo(Priority.Normal));
     }
 
     [Test]
@@ -681,6 +736,10 @@ public class WorldSaveTests
         var catalog = Shipped.Catalog;
         var engine = Busy();
 
+        // A recorded flag, so the story half of the snapshot is compared with something in it. The
+        // default vessel has no locks, and the command does not ask them.
+        Assert.That(engine.Execute(new RecordStoryFlag("lawyer_request")).Accepted, Is.True);
+
         var direct = Describe(engine.Snapshot);
         var rebuilt = Describe(
             new SimulationEngine(catalog, Load(WorldSave.Write(catalog, engine.State), catalog)).Snapshot);
@@ -703,13 +762,161 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void TheUpgraderChain_CoversEveryOlderVersion()
+    public void TheUpgraderChain_StopsAtFour_BecauseFourIsRefused()
     {
-        // One upgrader per version step, with no gap: a save from any older version reaches the
-        // current one by a path somebody wrote down, rather than by a best-effort read.
+        // Version 5 refuses everything older before the chain runs, so the three steps that remain
+        // are the seam and nothing reaches them. They stay with no gap, so the day an upgrade from
+        // four is wanted back the chain still reads as one a save could walk.
         var from = WorldSave.Upgraders.Select(u => u.From).OrderBy(v => v).ToList();
 
-        Assert.That(from, Is.EqualTo(Enumerable.Range(1, WorldSave.CurrentVersion - 1).ToList()));
+        Assert.That(from, Is.EqualTo(new[] { 1, 2, 3 }));
+    }
+
+    [Test]
+    public void ADock_KeepsItsHangar_AcrossASave()
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State());
+
+        var loaded = Load(written, catalog);
+
+        Assert.That(
+            loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Hangar,
+            Is.EqualTo(DefaultVessel.Hangar));
+        Assert.That(
+            loaded.Vessel.Facilities.Where(f => f.Id != DefaultVessel.DockA && f.Id != DefaultVessel.DockB)
+                .Select(f => f.Hangar),
+            Is.All.Null, "only a dock has a hangar");
+        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
+    }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(4)]
+    public void AnOlderSave_IsRefused_SayingItPredatesTheHangar(int version)
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State())
+            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", $"\"saveVersion\": {version}");
+
+        var result = WorldSave.Read(written, catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.State, Is.Null);
+        var refusal = result.Errors.Single();
+        Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
+        Assert.That(
+            refusal.Message,
+            Is.EqualTo($"this save is version {version}, from before the hangar, and this build reads version 5 only. Start a new game."));
+    }
+
+    [Test]
+    public void ADockWhoseHangarNamesNoStorage_IsReportedAsDrift()
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State());
+        var index = Shipped.State().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
+        tree["state"]!["vessel"]!["facilities"]![index]!.AsObject()["hangar"] = "no_such_hangar";
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Select(e => e.Path), Has.Member($"vessel.facilities[{index}].hangar"));
+    }
+
+    [Test]
+    public void ADockWhoseHangarIsNotItsScenarios_OrIsMissing_IsReportedAsDrift_NamingTheDock()
+    {
+        // A dock that loaded with no hangar would be refused every launch with nothing said, so the
+        // load says it instead. Another real storage is drift as much as a missing one.
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State());
+        var index = Shipped.State().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
+
+        foreach (var hangar in new string?[] { null, DefaultVessel.DockBHold.Value })
+        {
+            var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
+            tree["state"]!["vessel"]!["facilities"]![index]!.AsObject()["hangar"] = hangar;
+
+            var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+            Assert.That(result.Succeeded, Is.False, $"hangar {hangar ?? "(missing)"}");
+            var error = result.Errors.Single();
+            Assert.That(error.Path, Is.EqualTo($"vessel.facilities[{index}].hangar"));
+            Assert.That(error.Message, Does.Contain(DefaultVessel.DockA.Value));
+        }
+    }
+
+    [Test]
+    public void StoryFlagsAndLocks_SurviveASave_ByteForByte()
+    {
+        // The Introduction honours story locks, so the flag recorded at tick 100 is the one that
+        // opens its archive. Five hundred ticks, a save, a load, five hundred more, against a
+        // straight thousand: a flag or a lock the save dropped would differ here.
+        var catalog = Shipped.Catalog;
+        var introduction = Shipped.Scenarios.Single(s => s.Id == "introduction");
+        Assert.That(introduction.StoryLocks, Is.True, "the fixture needs a scenario with locks");
+
+        static SimulationEngine Flagged(ContentCatalog catalog, Core.Content.Scenario scenario)
+        {
+            var engine = SimulationEngine.NewGame(catalog, scenario);
+            engine.Advance(100);
+            Assert.That(engine.Execute(new RecordStoryFlag("lawyer_request")).Accepted, Is.True);
+            return engine;
+        }
+
+        var interrupted = Flagged(catalog, introduction);
+        interrupted.Advance(400);
+        var read = WorldSave.Read(WorldSave.Write(catalog, interrupted.State), catalog, Shipped.Scenarios);
+        Assert.That(read.Errors.Select(e => e.ToString()), Is.Empty, "the save did not load");
+        Assert.That(read.State!.StoryLocks, Is.True);
+        Assert.That(read.State.StoryFlags, Is.EqualTo(new[] { "lawyer_request" }));
+        var resumed = new SimulationEngine(catalog, read.State);
+        resumed.Advance(500);
+
+        var straight = Flagged(catalog, introduction);
+        straight.Advance(900);
+
+        Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));
+        Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
+        Assert.That(resumed.Snapshot.StoryFlags, Is.EqualTo(new[] { "lawyer_request" }));
+    }
+
+    [Test]
+    public void ASaveWhoseStoryLocksDifferFromItsScenario_IsReportedAsDrift()
+    {
+        // Whether a campaign's sites wait for the story is the scenario's to say. A save that
+        // disagrees would open or close the archive in silence, so the load names the scenario.
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        Assert.That(tree["state"]!["storyLocks"]!.GetValue<bool>(), Is.False);
+        tree["state"]!.AsObject()["storyLocks"] = true;
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        var error = result.Errors.Single();
+        Assert.That(error.Path, Is.EqualTo("storyLocks"));
+        Assert.That(error.Message, Does.Contain("default_vessel"));
+    }
+
+    [Test]
+    public void ASaveHoldingAFlagNoSiteWaitsFor_IsReportedAsDrift()
+    {
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        tree["state"]!.AsObject()["storyFlags"] = new System.Text.Json.Nodes.JsonArray("lawyer_request", "lost_flag", "other_flag");
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Select(e => e.Path), Is.All.EqualTo("storyFlags"));
+        Assert.That(result.Errors.Select(e => e.Message).ToList(), Has.Count.EqualTo(2)
+                .And.Some.Contains("'lost_flag'")
+                .And.Some.Contains("'other_flag'")
+                .And.None.Contains("lawyer_request"),
+            "every flag no site waits for is listed, and the one the archive waits for is not");
     }
 
     /// <summary>
@@ -751,60 +958,44 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void AVersionOneSave_MovesItsTasksPriorityOntoThePlan()
+    public void AVersionOneSave_IsRefused_NotUpgraded_EvenWhenItIsShapedLikeOne()
     {
+        // The three upgrader steps are unreachable since version 5. A genuinely version 1 shaped
+        // file (priority on every task, no held flag, no claims) is refused by name before any of
+        // them runs, rather than upgraded into a world with no hangar.
         var catalog = Shipped.Catalog;
         var engine = Busy();
-        var plan = engine.State.Plans.Plans[^1];
-        engine.SetPriority(plan.Id, Priority.Critical);
-        var current = WorldSave.Write(catalog, engine.State);
+        engine.SetPriority(engine.State.Plans.Plans[^1].Id, Priority.Critical);
 
-        var upgraded = Load(AsVersionOne(current), catalog);
+        var result = WorldSave.Read(AsVersionOne(WorldSave.Write(catalog, engine.State)), catalog, Scenarios);
 
-        Assert.That(upgraded.Plans.Plans[^1].Priority, Is.EqualTo(Priority.Critical));
-        Assert.That(upgraded.Plans.Plans[^1].Held, Is.False);
-        // Claims did not exist in version 1, so the upgraded world starts holding nothing; every
-        // other byte must be the world the save described.
-        static string WithoutClaims(string json)
-        {
-            var tree = System.Text.Json.Nodes.JsonNode.Parse(json)!;
-            tree["state"]!.AsObject().Remove("claims");
-            return tree.ToJsonString();
-        }
-
-        Assert.That(upgraded.Claims.Entries, Is.Empty);
-        Assert.That(
-            WithoutClaims(WorldSave.Write(catalog, upgraded)),
-            Is.EqualTo(WithoutClaims(current)),
-            "the upgrade is not the world the save described");
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Single().Message, Does.Contain("from before the hangar"));
     }
 
     [Test]
     public void ASaveFromBeforeK8_WithNoProgressTickOnItsPlans_Loads_ReadingProgressFromTheCommit()
     {
-        // K8 added lastProgressAtTick after version 4 without a bump, so a genuine version 1 save,
-        // and an early version 4 one, carry no such field on any plan.
+        // K8 added lastProgressAtTick after version 4 without a bump, so an early version 4 save
+        // carried no such field on any plan. The field is still read that way in version 5; the
+        // version 1 half of this test went with the refusal of version 1.
         var catalog = Shipped.Catalog;
-        var current = WorldSave.Write(catalog, Busy().State);
-        foreach (var json in new[] { current, AsVersionOne(current) })
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;
+        foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
         {
-            var tree = System.Text.Json.Nodes.JsonNode.Parse(json)!;
-            foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
-            {
-                plan!.AsObject().Remove("lastProgressAtTick");
-            }
-
-            var loaded = Load(tree.ToJsonString(), catalog);
-
-            Assert.That(loaded.Plans.Plans, Is.Not.Empty, "fixture: the busy vessel has plans");
-            Assert.That(
-                loaded.Plans.Plans.Select(p => p.LastProgressAtTick),
-                Is.EqualTo(loaded.Plans.Plans.Select(p => p.CommittedAtTick)));
+            plan!.AsObject().Remove("lastProgressAtTick");
         }
+
+        var loaded = Load(tree.ToJsonString(), catalog);
+
+        Assert.That(loaded.Plans.Plans, Is.Not.Empty, "fixture: the busy vessel has plans");
+        Assert.That(
+            loaded.Plans.Plans.Select(p => p.LastProgressAtTick),
+            Is.EqualTo(loaded.Plans.Plans.Select(p => p.CommittedAtTick)));
     }
 
     [Test]
-    public void AVersionTwoSave_WithAPriorityOnAPlanTask_IsReported()
+    public void ASave_WithAPriorityOnAPlanTask_IsReported()
     {
         // Two answers to one question. The loader does not get to pick one.
         var catalog = Shipped.Catalog;
@@ -826,7 +1017,7 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void AVersionTwoSave_WithAPlanlessTaskMissingItsPriority_IsReported()
+    public void ASave_WithAPlanlessTaskMissingItsPriority_IsReported()
     {
         var catalog = Shipped.Catalog;
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;
@@ -1128,6 +1319,8 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
+        Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
+        Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
 
         var silent = new List<string>();
         var refusedOptional = new List<string>();

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Launch;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -23,8 +24,8 @@ public sealed record BeatEntered(int Visit, string BeatId, SimulationEngine Engi
 /// run resumed from a checkpoint has no memory of what the earlier run pressed, so a flag
 /// ("the pad is built", "the bot was ordered") would be false on resume and press the same order
 /// twice. The snapshot already says whether a pad is built, an order is under way or a trip has
-/// flown, and the kernel's own projections (<see cref="PadCargo"/>, <see cref="RecipeOrder"/>,
-/// <see cref="ConstructionProgress"/>) net orders already placed.
+/// flown, a bot is free in the hangar, and the kernel's own projections (<see cref="PadCargo"/>,
+/// <see cref="RecipeOrder"/>, <see cref="ConstructionProgress"/>) net orders already placed.
 /// </para>
 /// </summary>
 public static class DemoPlaythrough
@@ -167,8 +168,6 @@ public static class DemoPlaythrough
             Settle();
         }
 
-        bool Ready(StratumDefinition site) => PadCargo.Shortfall(engine.Snapshot, site, PadHold).Count == 0;
-
         int IndexOf(string id)
         {
             for (var i = 0; i < PublisherDemo.Beats.Count; i++)
@@ -180,20 +179,27 @@ public static class DemoPlaythrough
             throw new InvalidOperationException($"The demo has no beat '{id}'.");
         }
 
-        // Loading and launching the pad, shared by the rift, the archive and the fix: load what
-        // the pad lacks (netted against what is on its way), then launch once nothing is lacking.
-        // A tick may press every load it needs, or the launch, or nothing while the pad is not ready.
-        void LoadOrLaunch(StratumDefinition site, bool load)
+        // Launching the pad, shared by the rift, the archive and the fix, the way the presenter
+        // does it: LAUNCH opens the holoscreen, which is a composer built afresh, refreshed against
+        // the snapshot, told the mission type and the site, and CONFIRM LAUNCH issues its command.
+        // The playthrough issues the screen's command and never one of its own, so a composer that
+        // formed a different launch would change the checkpoints and fail their test, not pass the
+        // demo by a path the screen does not take. The press waits while the screen has no command,
+        // which is while the site's bot is not free in the hangar (a bot still held for the plan that
+        // made it is not), and the screen's CONFIRM LAUNCH stands disabled.
+        void Launch(StratumDefinition site)
         {
-            if (load && PadCargo.Load(engine.Snapshot, site, PadHold) is { Count: > 0 } loads)
-            {
-                foreach (var order in loads)
-                    Press(order);
-                return;
-            }
-
-            if (Ready(site))
-                Press(new LaunchExpedition(Pad, site.Id));
+            var composer = new LaunchComposer(catalog, scenario, Pad);
+            composer.Refresh(engine.Snapshot);
+            // The screen refuses a locked kind or site (a story lock, step C), and a playthrough that
+            // ignored the answer would launch whatever the composer was left on: on a scenario whose
+            // locks the demo's path never opens, the wrong trip, silently. It fails by name instead.
+            if (!composer.ChooseKind(site.Kind))
+                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the {site.Kind} kind for '{site.Id}': {composer.KindLock(site.Kind) ?? "it is not offered"}.");
+            if (!composer.ChooseSite(site.Id))
+                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id) ?? "it is not offered"}.");
+            if (composer.Command is { } launch)
+                Press(launch);
         }
 
         // The first beat's entry is the run's own start: the director has not moved to reach it.
@@ -214,30 +220,30 @@ public static class DemoPlaythrough
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, ExtractionBot):
-                        Press(RecipeOrder.For(catalog, ExtractionBot)!.Order);
+                        Press(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Order);
                         break;
 
                     case "evidence_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
-                        Press(RecipeOrder.For(catalog, EvidenceBot)!.Order);
+                        Press(RecipeOrder.For(catalog, scenario, EvidenceBot)!.Order);
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
-                        LoadOrLaunch(rift, load: true);
+                        Launch(rift);
                         break;
 
-                    // The craft is home: what it brought goes to the hold, and the bot stays on the pad.
+                    // The craft is home: the bot is back in the hangar, and what it brought goes to the hold.
                     case "rift" when snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered):
-                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold, rift))
+                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold))
                             Press(unload);
                         break;
 
                     case "archive" when Undebriefed(Archive).Count == 0:
-                        LoadOrLaunch(archive, load: true);
+                        Launch(archive);
                         break;
 
-                    // The bot is still on the pad: the fix relaunches without an unload.
+                    // The bot came home to the hangar: the fix relaunches it.
                     case "fix" when Undebriefed(Archive).Count == 0:
-                        LoadOrLaunch(archive, load: false);
+                        Launch(archive);
                         break;
                 }
             }

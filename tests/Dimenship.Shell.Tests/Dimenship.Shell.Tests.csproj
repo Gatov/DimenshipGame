@@ -23,5 +23,7 @@
   <ItemGroup>
     <!-- Every line-art SVG, beside the binary, so a test reads the files the game draws. The icons are filled glyphs, not line art, and are never traced. -->
     <None Include="..\..\dimenship\assets\**\*.svg" Exclude="..\..\dimenship\assets\icons\**" LinkBase="assets" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The craft's bay placement, beside the drawing it places, so its test reads the file the launch screen reads. -->
+    <None Include="..\..\dimenship\assets\missions\glyphs\*.json" LinkBase="assets\missions\glyphs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

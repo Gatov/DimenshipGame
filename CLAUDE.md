@@ -38,21 +38,32 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 
 | Namespace | What lives there |
 | :--- | :--- |
-| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`). |
+| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `WorkpieceAcceptance` and `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a site: `ClosedBy(site, storyLocks, flags)` answers the flag the site still waits for, or null, and `IsOpen` is that being null, so the kernel's launch and the launch composer cannot each decide it. |
 | `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across ten files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Validation`, `.Production`, `.Transport`, `.Power`, `.Claims`, `.PlanCommands`, `.Explanations`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, effective priority), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineWorldView` (the planner's `IWorldView`, which the engine still implements by forwarding, with `AmendView` a decorator over it). Each has direct tests (`Collaborators.Over` builds them with no engine). |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
-| `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). |
-| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, delivered to the main hold, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering to the main hold, so a Launch Pad's LOAD of a bot already made is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (what a site needs loaded, as `Shortfall`, which is un-netted and so means *ready to launch*; `Load`, which nets transfers already inbound to the pad's hold; and `Unload`, which nets transfers already queued off it and keeps what the selected site requires, so a second press queues nothing twice) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
+| `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). `WorldState.StoryLocks` and `StoryFlags` are the story's two facts the kernel keeps (the Gotchas have the rules). |
+| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold; `RecipeOrder.Destination` is that choice alone, which the Operations composer's Produce reads too (Ruling F-2). It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
 
 ### `src/Dimenship.Shell` — engine-free shell types
 
 `PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
-`GraphSelection`, `FlowBands`, `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
-and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, and `ShellMath` (a
+`GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
+and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, `BayLayout` and `ShellMath` (a
 meter's share of its track, worked out once). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
-`Dimenship.Core`. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
+`Dimenship.Core`. `BayLayout.Place` is the rule that stands a craft's bays on the launch holoscreen
+(launch holoscreen spec Decision 6, Ruling TB5-1): bays 1 and 2 keep the boxes the craft's sidecar authors,
+to port and above and below the hull; bays 3 and 4 stand in a second column **starboard** of them, one
+box and a gap over, at their heights, so they sit above and below the hull clear of the route that leaves
+the starboard cradle at mid-height, each joined to the sidecar's anchor for that bay; past four every bay
+is a slot in a strip under the craft with no box and no leader. The plan's first reading, a column
+further to port, was rejected because a leader from it ran through bay 1's or bay 2's box. **Nothing is
+moved**: a collision is a `StageGeometry.Problems` entry, as a loadout frame's is, and a bay the sidecar
+gives no anchor is `StageProblemKind.NoAnchor` (appended) naming it rather than a box with a leader to
+nowhere. It is in drawing units and holds no float, so the second column stands exactly a box and a gap
+from the first at any scale, and a craft with more bays needs a sidecar edit and no new screen. The
+shipped craft has two bays, so nothing yet draws the second column. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
 of the game's hand-written line-art SVGs into polylines in document order and, like
 `SceneArtSerializer`, **collects every problem as a warning and answers a drawing only when there
 are none**: an element or attribute outside the traceable subset is refused by name, never skipped
@@ -128,7 +139,7 @@ rule for any new beat**: F8 stops on the tick one first holds, and a running clo
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
 director misses and the beat then stands still. **The two bot beats' objective is a bot aboard with no
 order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's plan holds
-the bot until it reaches the hold, a beat that opened sooner made the next LOAD plan a second bot by
+the bot until it reaches the hangar, a beat that opened sooner let the next order plan a second bot by
 the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
 objective F8 could stop on and the director then miss. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
@@ -136,7 +147,7 @@ through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat s
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
 path. The intro, lawyer and evidence plates carry the story's sentences, copied from
-`docs/Story v0.1.md`, which is where a change to them starts; no placeholder ships, and
+`docs/Story v0.1.md`, which is where a change to them starts (the lawyer's is `StoryPlates.Lawyer`, one copy that the demo's lawyer beat and the campaign's plate both draw, below); no placeholder ships, and
 `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies, hints,
 trace lines and outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
@@ -170,11 +181,25 @@ watch, with the steps around them compressed to fit and never the anchor moved, 
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
 so a stall holding the sample never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:
-`DemoTimelines.Rift(work)` lays sortie `k` in the kernel's own slot (`SiteWork.SlotStart`), so the
-pad card, the header and the drone never name two sorties, and in each slot the drone flies
-`dock` → `stand_k` (`Fly`), cuts (`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads
-(`Unload`), the four kinds appended after `Return`. Sortie `k` visits rock `k mod 6 + 1`, and
-`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive. A `Fly` is a flip and
+`DemoTimelines.Rift(work)` lays each **round** in the kernel's own slot (`SiteWork.RoundStart`), so the
+pad card, the header and the drone never name two rounds, and **a crew has a lane per bot that flies**
+(`MissionTimeline.Lanes`: `Bot` first, then `FurtherLanes`, null for one bot so a one-bot timeline is the
+record it was; `Lanes.Count` is `min(Bots, Sorties)`, not the crew, because a bot with no sortie to fly in any
+round gets no lane). Lane `b` flies sortie `k = r × Bots + b` in round `r` while `k < Sorties`, so a short last
+round leaves the further lanes aboard, and in its slot a lane flies `dock` → `stand_k` (`Fly`), cuts
+(`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads (`Unload`), the four kinds appended after
+`Return`; lane 0 docks at `dock` and lane `b` at `dock_{b+1}`. Sortie `k` visits rock `k mod 6 + 1`, and
+`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive, one glyph for every lane.
+`MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
+first and last event** unless its last runs to the end of the work, because standing such a miner at its
+dock would draw it idling outside the craft through a round it never flew. `StagePose.Crew` is one
+`CrewPose` per lane, the first from `Bot`, `Doing` and `BotFacing` so they cannot disagree, and
+`StagePose` compares its `FurtherCrew` by sequence in a hand-written `Equals` that a new member must join,
+or the same moment is two poses whenever a crew flies. The Rift scene places **`dock_2` starboard of
+`dock`, 48 units below it** (Ruling TB3-1): a dock mirrored to port sent lane 1's every flight through the
+craft's hull, and every other starboard offset tried (above, and further below) put a leg through a rock. Only two docks are placed,
+which the shipped limits need; a crew of three would fail `EveryPlaceATimelineNames_IsPlacedInItsScene`
+until the scene places `dock_3`. A `Fly` is a flip and
 burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
 toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
 940, eased by `Distance` and never a straight lerp. Each place is looked at from the place
@@ -185,11 +210,64 @@ shipped trip for a jump. `MissionTimeline.Places` includes the places the bot on
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
 moment alone. `TripHeader.Sortie` words the sortie under way, `SORTIE 2/4`, for the pad's card and
-the Missions feed's header alike (`WORKING · SORTIE 2/4`), and the feed's cargo bar shows what is mined.
+the Missions feed's header alike (`WORKING · SORTIE 2/4`), and past one bot `SORTIE 2/4 · 2 BOTS` (the
+sortie is the highest under way, because a round flies `Bots` at once, so two bots read 2/4 and then 4/4), and the feed's cargo bar shows
+what is mined.
 The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
 nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,
 which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
 open starboard cradle.
+`Launch/` holds the launch holoscreen's rules (launch holoscreen spec, Decisions 3 to 9, as built through
+step B). `LaunchComposer` is the screen's model: the mission type, the site, the bays (`LaunchBay`, **one
+per bay of the pad's craft**, `craftBays`; those past `OpenBays`, the least of the site's `botLimit` and
+the craft's bays, are closed and say `CLOSED · SITE LIMIT {n}`, and at a site that needs no bot the first
+says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no closed bay promises a limit
+the kernel does not hold), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
+takes free stock and a count that included a bot held for a plan would offer one the kernel then
+refuses), the `TripEstimate` from `SiteWork` and the phases the kernel will step, and the one
+`LaunchExpedition` a LAUNCH press issues, carrying `Crew`, the bays that hold a bot. `TripEstimate` has the
+rounds the crew flies and `OneBotTotal`, the same trip flown by one bot, so `Saving` is what the crew buys
+(80 ticks for two at the Rift, which the screen draws as the ghost of the one-bot trip and as `2:10 −1:20`,
+U+2212). **It adds no launch rule of its own**: `Command` is formed
+whenever a bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
+composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
+one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
+are derived, so a rebuilt composer shows what a kept one would and a parked
+one would be a second copy of the hangar that could go stale. **The screen opens with the crew last
+sent** (Decision 9): the bots in the manifest of the latest mission of the chosen kind, from any pad and
+in any phase (a trip called back while preparing still says what the player meant to send), clipped to the
+hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
+and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
+is the count stored a second way. Each bay carries a private `BayChoice` (`Auto`, `Filled`, `Emptied`)
+and **`Fill(int bay, ItemId?)`** is per bay, refusing a closed bay, a bot the site does not take and one
+more bot than the hangar has free, so the screen cannot show bays the launch would not fly. Bots go to
+bays in bay order, so a bot that leaves empties the last bay that held one. It keeps two kinds of empty
+bay apart, per bay: one the player emptied with LEAVE EMPTY stays empty until they fill it, and one
+empty because no bot was free (or its bot left) fills again on a later refresh, so a screen open while
+ASSEMBLE finishes needs no hand to put the new bot in; choosing another kind or site forgets every
+choice, which were about the old one. A bot that adds no round, because the work is as many rounds
+with it as without (a third bot at the Rift), is noted `SAVES NO TIME`, counted by bots aboard and not by
+bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
+built pad with no craft under way, else the first built pad, else the first pad, so the command never
+answers nothing while a pad exists (a button that did nothing on a new campaign would read as broken),
+in the pads' declaration order, which the Missions feeds keep too.
+`Story/` holds step C's two rules. `StoryPlates.Lawyer` is Mara Quell's plate (kicker `A MESSAGE FROM HOME`,
+the `lawyer` drawing and the story's Beat 4 sentence), a `ScenarioIntro` so the campaign plays it on the
+intro's glass, and the demo's lawyer beat is built from it through `PublisherDemo.Plate(string, ScenarioIntro)`:
+the demo and the campaign cannot show two lawyers. `LawyerRequest` is the shell's side of a split the
+kernel keeps: `Flag` (`lawyer_request`, the one the Native Strata Archive's `unlock` names), `Due(snapshot)`
+(locks on, the flag not yet recorded, and a Mining trip delivered, so it is never due in free play or the
+demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawyer asks for evidence.` for
+that flag, `Opens later in the story.` for any other) and `Awaiting` (`AWAITING A REQUEST`). **The kernel
+never decides when a story beat happens**; it remembers that one did, and `Due` is the shell deciding.
+`LaunchComposer` shows a closed site and refuses it, never hides it: `KindLock(kind)` is null while some
+site of the kind is open, else the reason for the flag its first site waits for, `SiteLock(site)` the same
+for one site, and both read `StoryLock.ClosedBy` over the snapshot, never a site's `Unlock`. `ChooseKind`
+and `ChooseSite` return `bool` (false, and no change, for a locked choice; they still throw for a kind or
+site that does not exist). A `Refresh` that finds the chosen site closed moves the choice to the first open
+kind and its first open site, so a composer built before its first snapshot, which opens on the
+first kind, lands somewhere that can launch once it reads the locks; when nothing is open anywhere
+the choice stays and the kernel's refusal speaks. Flags only accumulate, so a later refresh can only open.
 
 ### `dimenship/` — the Godot project
 
@@ -207,7 +285,10 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
                              campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
                              (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
                              DemoPorts, and PresenterKit (the presenter's four keys)
-scripts/ui/intro/            CampaignIntro: a scenario's intro, a story plate on the demo's rising glass
+scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the demo's rising glass
+scripts/ui/launch/           The launch holoscreen: LaunchHoloscreen (a pad's LAUNCH, on the projector glass),
+                             FlightPlanStage (the craft, its bays and the route to the site), CraftBayArt (the craft's
+                             drawing and where its bays sit) and TripBar (the trip's phases, to scale)
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
                              drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed),
                              MissionCard (a feed as a square card), MissionArtLibrary (a site's scene and the glyphs)
@@ -265,7 +346,10 @@ new piece of data into the right tier is the first question to ask on any kernel
 2. **Scenario** (`Scenario`) — one campaign's authored starting position and node placements.
    **Retained, not discarded**: it holds every node slot the campaign will ever show, including ones
    nothing has been built in yet. Placement stays in content and never reaches a save, so editing a
-   layout reaches campaigns already in progress.
+   layout reaches campaigns already in progress. A link the engine needs on every tick is therefore
+   not placement: a Launch Pad's `hangar` is authored on the scenario facility beside `localStorage`,
+   copied onto `FacilityInstance.Hangar` and saved, and a save whose dock names another is reported as
+   drift (`CheckDrift`), because a dock loaded without its hangar would refuse every launch in silence.
 3. **World State** (`WorldState`) — everything that changes during play. Mutable classes, not
    records: the engine mutates it hundreds of times per tick. **State stores ids and deltas, never
    definitions, and never a value the catalog can already answer** — a label copied onto an instance
@@ -360,7 +444,7 @@ site can forget the archetype fallback.
   `default_vessel` (labelled *Free play*). Scenario ids are unique across files, because a save
   names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
-  drift. Beside it only `id`, `label`, `notes` and `intro` are allowed, one level only. The linker
+  drift. Beside it only `id`, `label`, `notes`, `intro` and `storyLocks` are allowed, one level only. The linker
   resolves it into an ordinary `Scenario`, so nothing downstream knows. The Introduction is
   `basedOn: default_vessel` plus an `intro`: optional, plain, length-checked text the kernel never
   reads, carried for the shell's campaign intro. Each paragraph is `{ text, art? }`, at most
@@ -368,6 +452,15 @@ site can forget the archetype fallback.
   story's intro, word for word and drawing for drawing with the demo's intro plate, and
   `IntroductionStoryTests` fails until both copies agree, so a change to the story's opening
   starts in `docs/Story v0.1.md` and is copied into both.
+- **The story lock** (launch holoscreen spec, step C). A site's optional `unlock` names a story flag, and
+  a scenario's optional `storyLocks: true` makes the sites hold to them; it is a bool and not a number,
+  and is allowed beside `basedOn`, so the Introduction is `basedOn: default_vessel` plus an `intro` plus
+  `storyLocks: true`. **Only the Introduction has locks**, so Free play and the demo's vessel open every
+  site and behave identically to before it (their saves gain the two fields, `storyLocks` and
+  `storyFlags`, which moved the replay SHA lines and the checkpoint world files once), and in the Introduction the Archive waits for
+  `lawyer_request` while the Rift has no `unlock`. A malformed `unlock` is a collected loader error
+  naming `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing
+  in content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
@@ -375,13 +468,30 @@ site can forget the archetype fallback.
   is meeting a programmer.
 - A content load failure in the game is **fatal and says so** (`ShellContent`), never limped along.
 - `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
-  Rift (mining) and the Native Strata Archive (investigation). A site's `kind`, `requires` and
+  Rift (mining) and the Native Strata Archive (investigation). A site may carry an optional `unlock`, a
+  flag id of the catalog id pattern, which the Archive sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
   **exactly one of** `workTicks` (a timed site, the archive) and `sortie` (`{ load, ticks }`, a
   mining site, the Rift); `requires` may be an empty array but never omitted. A sortie site has
   exactly one yield and at most `SiteWork.MaxSorties` (8) sorties. A `mission_dock` archetype
   requires a positive `craftHold` (the most its craft brings back) and no other archetype may carry
-  one.
+  one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
+  many bays its craft has, each holding one bot, so the most one trip from it may carry), refused
+  elsewhere, and **every site requires a positive `botLimit`**, the most bots the site takes. Both are
+  required and never defaulted, so a site cannot quietly take a crew no one chose; the shipped dock
+  authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata Archive `botLimit: 1`. A
+  launch's count is `1..min(botLimit, craftBays)`, and exactly 1 at a site that requires no bot. Nothing
+  else about them is stored: the crew is read off a mission's manifest.
+- **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
+  ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
+  default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
+  one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
+  mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
+  `items.json` requires `bot` on every item beside `workpiece`, and a bot is none of the other tiers.
+  A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
+  multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
+  and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
+  capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
 - `catalog/programs.json` is required to be **empty** until the program language exists. Do not
   invent a schema for it.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
@@ -409,11 +519,26 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 4**. `PriorityMovesOntoThePlan` upgrades version 1, moving task priorities
-  onto their plans. `ClaimsStartEmpty` upgrades version 2: nothing was held before claims existed.
-  `NothingQueuedByHandWasHeld` upgrades version 3, giving every plan-less task a released flag.
-  A holding the world cannot back is reported, never clamped. An older save is upgraded through `WorldSave.Upgraders`, one step per
-  version, never read best-effort.
+- Saves are **version 5**, which added each Launch Pad's hangar and, in step C, the story's two facts (below), and **every older save is refused**
+  (launch holoscreen spec Decision 11). That is the one deliberate exception to "an older save is
+  upgraded", and it is recorded here so it is not mistaken for an oversight: no released build wrote a
+  player save, the demo's checkpoints are re-recorded by a tool, and a dock with no hangar cannot be made
+  one by guessing which storage the vessel meant. `WorldSave.Read` checks the version before the chain can
+  run, and its message says the save predates the hangar. The three upgrade steps are kept as the seam,
+  **unreachable and documented as such**: `PriorityMovesOntoThePlan` (version 1, moving task priorities
+  onto their plans), `ClaimsStartEmpty` (version 2: nothing was held before claims existed) and
+  `NothingQueuedByHandWasHeld` (version 3, giving every plan-less task a released flag). They stop at
+  version 4, which is refused, so the next upgrader must also put the loop back in `Read`. A holding the
+  world cannot back is reported, never clamped. Outside that exception an older save is upgraded
+  through `WorldSave.Upgraders`, one step per version, never read best-effort.
+- **The save carries the story's two facts, `storyLocks` and `storyFlags`, and stays version 5** (step C): no
+  released build wrote a v5 save, so adding them needed no bump and no upgrader, and the demo's checkpoints
+  were re-recorded with them (`"storyLocks": false`, `"storyFlags": []`, and nothing else moved). Both are
+  required and read through `SaveFields`, so a save missing one is a reported error. The flags are written
+  sorted by an explicit ordinal sort, as `progress.flags` is, and written even when empty. Two drifts are
+  reported and never absorbed: a save whose `storyLocks` differs from its scenario's (the report names the
+  scenario), and a recorded flag no site's `unlock` names (at path `storyFlags`, the flag named, not
+  indexed, because the world holds a sorted set and an index would not match a hand-edited save).
 - A newer `saveVersion` is refused rather than half-read. Content drift (a save naming an id the
   catalog no longer has) is **reported, listing every reference**, never absorbed. So is the
   reverse: a storage, facility or route the scenario has and the save lacks (K4's treatment lines
@@ -522,7 +647,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   whole scheme fits, each step out blending the pan from the cursor's anchor towards the scheme
   centred by one over the steps left, and a step out at that floor re-centring. `F` is
   `GraphCamera.Fit`, and it is also the session's first view (`ShellContext.GraphFramed`), because
-  the resting step left both Launch Pads under the event log on a 1080p window. `BaseGraphFocus`
+  the resting step left both Launch Pads under the event log on a 1080p window. `GraphCamera.Centre`
+  pans a card to the middle of the view and **keeps the step**, because a command that points at a card
+  has no business changing how much of the scheme the player chose to see. `BaseGraphFocus`
   only holds the step and pan and applies them.
 - **Edges are routed all together, by `GraphRouting.Route`, once per layout** (`BaseGraphFocus`
   caches the polylines by line id; they never depend on what a line carries). An edge never draws
@@ -530,9 +657,20 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `PortSpacing`, in the order of where they head, centred on any level edge so a same-row route
   stays straight; edges heading one way nest, the farthest-reaching outermost. An elbow's leg goes
   at the midpoint or a gutter, wherever it crosses no card and the fewest other edges, and legs on
-  one x are spread into lanes in the order that crosses least. The shipped vessel crosses 5 times
-  (it was 11); `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes` holds that bound. Fix a
-  crossing in the router, not by moving a card: placement is also route length.
+  one x are spread into lanes in the order that crosses least. Then a **detour candidate**: each elbow
+  in turn is offered the way round its source, leaving by the side facing away from the target and
+  turning in a gutter beyond it, and **keeps it only if the whole layout then crosses strictly fewer**
+  and runs through no more cards, so a graph with no reason to go round routes exactly as it did. The
+  facing sides alone could not reach the hangar under the Launch Pads from the factory column without
+  16 crossings, and the hangar's three lines now go round the factory column. The shipped vessel
+  crosses 5 times (it was 11) and still does with the hangar; `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes`
+  holds that bound. Fix a crossing in the router, not by moving a card: placement is also route
+  length, and moving the hangar off the pads to hold the bound was the rejected alternative. The
+  detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
+  freed and remounted on every view change, so it asks **`GraphRouting.Remembered`**, which answers
+  from memory when the layout equals the last one routed (compared by value, because a remount builds
+  its lists afresh; one layout is remembered, since a process shows one vessel, and the first mount of
+  a process still pays the full route).
 - An unbuilt facility draws dimmed on the base graph, through `ShellPalette.UnbuiltModulate` — an
   alpha-only modulate, not a second colour ramp, applied to a card's contents at once
   (`NodeCard.SetBuilt`, body and badge) or a whole edge (`GraphCanvas.Edge.Built`) rather than to
@@ -586,8 +724,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
   command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) place the
   recipe's `OrderGoal` (`RecipeOrder`) through `ShellActions.Execute`, a planner order and never a
-  task queued by hand, and the bot is an ordinary stored item, with no robot created. QUEUE BUILD
-  is hidden for them because ASSEMBLE is the control that orders. Every other template is still
+  task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
+  robot created. While the order's draft carries `DraftIssueKind.HangarFull` the button reads
+  HANGAR FULL and is disabled rather than arming, read off the draft (`ShellContext.ComposeDraft`)
+  and never re-derived in the view. QUEUE BUILD is hidden for them because ASSEMBLE is the control
+  that orders. Every other template is still
   only composed. Its live reading is the build cost, which compares against
   `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. Its vocabulary is fixed and deliberate — **loadout
   template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
@@ -619,6 +760,30 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   menu's close keeps the keys suspended while the intro or a demo panel holds them. A press while
   it reveals finishes it, BEGIN or Esc closes it once whole, and its drawings are fitted to the
   centre view so the sentences still fit at 1280x720.
+- **The lawyer's plate is `CampaignIntro` again, opened mid-campaign** (launch holoscreen spec, step C),
+  with three constructor parameters the intro leaves at their defaults: `closeText` (`CONTINUE`, where the
+  intro says `BEGIN`), `commandText` (`GO TO LAUNCH PAD`, a button before the close button that raises
+  `Commanded` and then closes the plate as CONTINUE does; with it present the footer's gap widens, or the
+  two buttons' corner brackets meet) and `note` (the footer's line, `VESSEL MENU › LAWYER'S REQUEST SHOWS THIS
+  AGAIN` where the intro's names the Introduction; the wording is the implementer's and the owner's to
+  change). **When it opens:** `ShellRoot.OfferLawyerPlate` is asked **every frame**, not on a new snapshot,
+  because a trip that lands under the launch holoscreen or settings must wait for that to close and the
+  clock may be paused by then, so no snapshot would come to ask again. It opens only when `LawyerRequest.Due`
+  holds on the latest snapshot, the shell is not a demo's and not a rehearsal's, no new game's intro is
+  still to open, the centre view has a size, `KeysHeld()` is false and it has not been offered before: the
+  session guard `_lawyerOffered` is set when it opens and not saved, and without it a kernel refusal of
+  the flag (content whose sites no longer wait for it) would reopen the plate every frame. It is held in
+  `_intro`, so the intro, the holoscreen and the plate cannot stack, and it pauses the vessel and holds
+  the keys as the intro does; it does not switch the centre view. **On the first close, by either button
+  or Esc, the shell records `RecordStoryFlag(lawyer_request)` through `ShellActions.Execute` (a refusal is
+  a pushed warning), then releases the keys (`Suspended = KeysHeld()`), then, if GO TO LAUNCH PAD was the
+  button, calls `GoToLaunchPadRequested`**, in that order, so the Archive is open by the time the player
+  reaches the pad. The Vessel menu lists *Lawyer's request* while the snapshot holds the flag, rebuilt on
+  the menu's `AboutToPopup`, and it replays the plate at `GlassPace.Later` with `record` false: a replay
+  records nothing, so the kernel is never asked twice and logs no refusal, and its GO TO LAUNCH PAD still
+  works. The menu calls `OpenLawyerPlate` directly, as *Return to start screen* and *Quit* do, and not
+  through a new `ShellActions` command. A Vessel popup already open when a trip lands lets the plate open
+  under it, as the intro would.
 - **The DEMO entry is the only way the director runs** (publisher demo spec D5 and D10). The start
   screen's DEMO button calls `DemoSession.Request()`, a static flag because `ChangeSceneToFile`
   frees the start screen before the shell exists, and `ShellRoot` calls `TakeRequest()`, which reads
@@ -630,7 +795,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
   plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
-  `DemoOverlay.HoldsInput` before it releases the flag. The three story plates' sentences (intro,
+  `DemoOverlay.HoldsInput` before it releases the flag. As it starts holding, the overlay calls
+  `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
+  F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
+  every close passes them. The three story plates' sentences (intro,
   lawyer, evidence) are the story's, from `docs/Story v0.1.md`; the
   directives, hints, trace lines and outcome headlines are authored copy. The debrief is a view of the overlay's briefing panel, bound to the
   director's `DebriefRecord`, and the program beat opens Programs on Archive Retrieval through
@@ -677,8 +845,86 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
   presets, ASSEMBLE, the Mission domain and Archive Retrieval are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
-  `PadControls` (LOAD, LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
-  campaign, through `ShellActions.Execute`.
+  `PadControls` (LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
+  campaign. LOAD and the SITE picker are gone: LAUNCH opens the holoscreen (`ShellActions.LaunchRequested`,
+  below), CANCEL is offered in `Preparing`, and CANCEL and UNLOAD go through `ShellActions.Execute`.
+  LAUNCH is offered whenever the pad has no craft under way, with or without a bot free, because the
+  screen shows the empty bay and says why, where a button greyed out by a second copy of the launch
+  rules would drift from them. The demo launches through the same screen, and its directives name
+  MINING or INVESTIGATION and the site, then CONFIRM LAUNCH.
+- **A pad's LAUNCH opens the launch holoscreen, and the launch is chosen and confirmed there**
+  (`LaunchHoloscreen`, `scripts/ui/launch/`; `docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md`
+  Decisions 3 and 12). It renders `LaunchComposer` as `OperationsFocus` renders `ComposerModel`: a choice
+  sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
+  The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
+  the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  so the bar and the trip cannot disagree), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
+  through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
+  kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
+  a double-click on a built pad's card, and opens it only for a built pad with no craft under way. The
+  screen is a `Control` over the shell, never a `Window` (the frost samples `SCREEN_UV`), on the demo's
+  projector glass at `GlassPace.Later` (reduce motion opens it whole), framed over the centre view and
+  the console so the inspector stays visible. **It holds the accelerators and does not pause the
+  vessel**, because the spec asks only that it hold the keys; Space does nothing while it is up, because a focused button
+  would take it as a press, and Esc closes the bay picker, then the screen. A key or click during the rise
+  finishes it and is spent there, the presenter's keys excepted, and `Revealing` says it is still rising.
+  **Its content is hidden, not merely transparent, while the glass rises**: the craft, the thumbnails and
+  the site are drawn through the projection shader, which writes its own colour and ignores a modulate.
+  **A mission type the story still holds back is drawn, dashed, and cannot be pressed** (step C): in the
+  Introduction before the lawyer asks, Investigation is a `DashedPanel` (the glass with a dashed
+  `ProjectionLine` outline, a lock, the type's name, `AWAITING A REQUEST` and the composer's reason in a
+  wrapped sentence, `Opens when the lawyer asks for evidence.`), `Render` choosing it over the type's button
+  by `LaunchComposer.KindLock`, and it takes no press. A locked site inside an open type is a disabled
+  dashed button whose detail lines say the same two things and whose tooltip carries the reason; that case
+  is unreachable on shipped content. The screen is built afresh on each opening, so one opened before the
+  flag shows Investigation locked and one opened after it shows it open, and in free play and the demo no
+  lock is ever drawn, because `KindLock` is null there.
+  The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a
+  `FrameArtSerializer` sidecar, as a loadout frame's is, naming each bay's anchor and its box, and
+  `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
+  one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`), an empty
+  open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
+  `CLOSED · SITE LIMIT 1`, and a picker row says `NONE IN HANGAR` or `ALL IN BAYS` for a bot it cannot
+  give; an emptied bay and an untouched one read alike (Ruling TB5-2). The view's own spare count only
+  chooses copy and `Fill` stays the arbiter. The route's ring draws one segment per round, thick for a
+  round with one lane and n thin concentric arcs for n, and `TripBar` scales to the one-bot trip when
+  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 3:30`. The hangar's
+  rows say `IN BAY 1` or `IN BAYS 1, 2`. `FlightPlanStage` takes the composer's bay count, and a bay the
+  sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
+  **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a
+  column starboard of them and the shipped boxes would put that column over the hull. **`ShellRoot.KeysHeld()` is the one predicate for releasing the
+  accelerators**: the settings menu, the intro, the holoscreen and the demo overlay each used to release
+  them alone, so closing one under another handed the keys back while a briefing was still up. Every close
+  asks it, and the overlay asks `DemoPorts.KeysHeldElsewhere`, which is it without the overlay's own
+  hold, or the overlay would block its own release.
+- **The hangar is a card on the base graph, docked to the pads by clamps, and the selected card has a
+  halo.** `StorageCard` says HANGAR rather than HOLD for exactly the storage some executor names as its
+  hangar (read off the snapshot, so a renamed archetype changes nothing) and lists bots alone, counted
+  (`EXTRACTION BOT ×2`), because the snapshot lists every item in every storage and a hangar's first
+  rows were matter mix, hydrogen and basic metals at nothing, which it can never hold. A pad is joined
+  to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
+  that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),
+  routed with the belts by `GraphRouting`, drawn in `ShellPalette.ClampLine` at `ClampWidth` (twice a
+  working route's), dimmed with its pad while the pad is unbuilt and skipped by the belt layer. The halo
+  is `NodeCard`'s: drawn outside the frame in `ShellPalette.Projection` (`HaloWidth`) at
+  `SelectionHalo.StrengthPermille`, with elapsed time summed from `FrameClock.StepMs` and processing on
+  only while the pulse runs. **It pulses once on a change of selection and is settled on a restore**: a
+  graph remounted with the selection it already had draws the halo steady, so a view change does not
+  pulse again. A selection made anywhere reaches the graph through `PanelBase.OnSelectionChanged`,
+  because every selection goes through `ShellRoot`'s one handler. An unbuilt card keeps its dashed
+  outline inside the halo.
+- **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu and by
+  the lawyer's plate** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
+  beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their
+  ACKNOWLEDGE and carry no such button (spec Decision 3), because the command would change the
+  rehearsal's route. It picks the pad by `LaunchPadChoice.For`, parks the node in
+  `ShellContext.PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
+  change, so the mounted graph has built its cards and the halo pulses (a selection made before would
+  draw settled, as a restored one does), clearing the selection first if the pad is already selected,
+  because a card pulses only on a change, and opens the inspector. The graph centres the card one frame
+  later with `GraphCamera.Centre`, once the inspector's narrowing has taken effect, so the card is centred
+  in the view the player then sees. It never opens the holoscreen: it points at the pad, and LAUNCH is
+  the player's to press.
 - **The console's default panel is the Mission Monitor, titled Missions** (`mission_monitor`,
   `docs/superpowers/specs/2026-12-13-mission-monitor-dock-design.md`), and it shows every craft away
   in any campaign. `MissionMonitorPanel` is a row: the featured feed takes the width, and every other
@@ -732,10 +978,20 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, a paused clock, the archive
   (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
   out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
-  tick-locked and timed for ×5. There is no beat queue: the departure and landing are the kernel's own
+  tick-locked and timed for ×5. A crew is paced as one: every lane shares the round's five steps, so one drawn
+  permille puts every miner on the same step and a short last round leaves the further lane aboard. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.
-  `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
+  **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a glyph and a marks layer
+  (plume, laser, spall) for each lane past the first when a trip binds, sized to
+  `timeline.FurtherLanes`, and frees them when a later bind has fewer, never per frame. Further actors are
+  inserted before the alarm ring and their marks under every actor, so a plume never covers a hull, and
+  each miner's laser and plume follow its own facing and rock. With one lane no node is added and the
+  calls are step A's. **The camera follows lane 0 only** (Ruling TB6-1): `MissionScene.Focus`, the feed's
+  window and a card's crop are unchanged, because the spec asks for a miner per bot and not a reframed
+  camera, and the wide feed shows both rocks at the shipped sizes. The cost is that on a narrow feed or a
+  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`; the
+  alarm ring belongs to lane 0. `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.
@@ -877,23 +1133,27 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover;
-  **two moves are made through handlers and not input, each for its own reason**. `DropBefore` calls
+  **one move is made through handlers and not input**. `DropBefore` calls
   the palette entry's `_GetDragData` and the block's `_CanDropData` and `_DropData`, because a pushed
   mouse drag is not a reliable Godot drag gesture and a move that sometimes failed would make a
   report that cannot be believed either way; it costs one harmless engine `gui_is_dragging` error
-  line per run. `PickSite` calls the site list's `Select` and emits its `ItemSelected`, because an
-  `OptionButton`'s popup is a window of its own, which a pushed click would first have to find open.
-  A move answers its own reason when it fails (`LAUNCH refused six times`), never a caller's guess. Two
-  workarounds remain, and each prints a `rehearsal:` line when it acts, so a regression shows on the
-  console and is not absorbed: it presses Space when the clock reads PAUSED, and retries LAUNCH after F8
-  when the inspector says REFUSED. It reads a demo overlay that has freed itself as the demo finishing
+  line per run. The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
+  to settle** (`LaunchHoloscreen.Revealing`, the one read-only property it needed, because a click
+  during the rise is consumed by the skip and an early press would be a press that did nothing), then
+  the mission type and the site by their text, then `ConfirmLaunch`, **its own move**: it presses CONFIRM
+  LAUNCH and takes the screen's closing as the launch's acceptance, and a launch the kernel refused leaves
+  the screen up and the move fails there and says so, where a bare press would wait out the beat's whole
+  timeout for a craft that never left. The site `OptionButton`'s `PickSite`, LOAD and the retry of LAUNCH
+  after F8 are gone, because nothing waits now. A move answers its own reason when it fails, never a
+  caller's guess. One workaround remains, and it prints a `rehearsal:` line when it acts, so a regression
+  shows on the console and is not absorbed: it presses Space when the clock reads PAUSED. It reads a demo overlay that has freed itself as the demo finishing
   only when the last beat was on screen, and one gone earlier stops the run (`the demo overlay closed
   in rift`), and it honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
   because the settings applier overwrites the window size at startup. `tools/rehearse.sh OUT_DIR
   [--movie]` runs the exported build at 1920x1080 and prints the report's path, and `--movie` records
   the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
   record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo rehearses
-  clean in 4:28 at 1920x1080 and at 1280x720, and it lists what is open for the owner, among it that a plan finishing during a demo
+  clean in 4:28 at 1920x1080 and at 1280x720 (through the holoscreen it is 4:30 at both), and it lists what is open for the owner, among it that a plan finishing during a demo
   trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
   page is `docs/publisher-demo-rehearsal-sheet.md`.
 - `OperationsFocus` and everything under `scripts/ui/focus/operations/` is **not** a concept mock,
@@ -915,7 +1175,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the snapshot still reports unbuilt — Reactor Beta, Factory Beta, Factory Gamma and both Launch
   Pads on a new campaign, since the opening build is only the Extractor, Reactor Alpha and Factory
   Alpha. The Alphas name a unit as well (it belongs to the archetype, not the slot) and drop out
-  because they open built. Pressing APPROVE clears the draft and disables the button until
+  because they open built. Produce has no destination picker: a produce target's destination is
+  `RecipeOrder.Destination`, the hangar for a bot and the main hold for the rest (Ruling F-2), so a
+  bot ordered here is planned as ASSEMBLE plans it and not refused as a bot bound for the hold.
+  Pressing APPROVE clears the draft and disables the button until
   the composer changes, which is what stops a second press from committing the same plan again.
   `Processes` was the last `PlaceholderPanel`; it is not one now. A committed plan's detail carries
   its controls (U1, `OperationsFocus.PlanControls.cs`): priority, hold/release, cancel with a
@@ -1002,6 +1265,10 @@ dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship
 # A refactor's behaviour check: every script under every policy, built at a base ref and in the
 # working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
 tools/replay-diff.sh master
+# Across a commit that adds a required content or script field, the base build refuses the working
+# tree's content, so every run fails. --base-content gives the base its own content and scripts; a
+# difference may then come from content as well as code, so it is never the check for a refactor.
+tools/replay-diff.sh --base-content master
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
 # and ask it whether its checkpoints load (twelve `ok` lines, exit 0).
@@ -1184,10 +1451,36 @@ central decisions are ones an implementer would otherwise make differently and w
   stored, and four built treatment lines join `factory_a_buffer` to both reactor buffers. The
   planner routes a workpiece leg straight from the buffer that makes it to the buffer that uses it
   (K5b-w), so a bulkhead is an ordinary order from Operations. Every other shipped
-  item, `component` and `module` included, stays storable. A misplaced workpiece is refused at
+  item, `component` and `module` included, stays storable (the two bots are the next bullet's). A misplaced workpiece is refused at
   `Enqueue` and in the draft (`DraftIssueKind.WorkpieceNotAccepted`, structural), **never at the
   belt head**, because a destination that will never accept its cargo freezes that belt for good.
   `Room` answers 0 there, and a save holding one there is drift.
+- **A *bot* is a third tier, accepted by the hangar and by the factories that work it, and by nothing
+  else** (launch holoscreen spec Decision 2; built in step A). `bot` is required on every item beside
+  `workpiece`, for the same reason: a default of false would let an author who forgot it leave a new bot
+  in the main hold, where no launch could find it. `Content/ItemAcceptance` is the one question the
+  engine, the draft and the save's drift check all ask, over `WorkpieceAcceptance` and `BotAcceptance`:
+  a bot is accepted by a **hangar** (a storage some facility names as its `Hangar`) and by the buffer of
+  a facility whose *type* has a schematic making or consuming it, and the main hold refuses it; a hangar
+  accepts bots **and nothing else**, because it is a crew room and not overflow storage, and ore a hand-
+  queued transfer sent there would fill it and leave a returning bot no room. It reads the whole catalog
+  and never the unlocked schematics, so acceptance never changes mid-campaign, and a vessel with no bot
+  and no hangar accepts everything everywhere, which keeps one from before bots byte-identical. A bot
+  goal is planned factory to hangar through `deliverTo` (`PlanDraftEditor`, gated on `IWorldView.IsBot`,
+  so a workpiece draft stays byte-identical); a factory with no line to the hangar is **skipped, not
+  ranked last**, as a workpiece's is; and a draft that sends anything else into a hangar says
+  `DraftIssueKind.BotNotAccepted` (`IWorldView.IsHangar` chooses the hangar's sentence, because
+  "workpiece not accepted there" on a hangar would mislead). A misplaced bot is refused at `Enqueue` and
+  in the draft, never at the belt head, and a save holding one is drift. **A bot the hangar has no room
+  left for is refused at the order too** (Ruling F-1): a bot goal bound for a hangar is marked
+  `DraftIssueKind.HangarFull`, structural, when `IWorldView.HangarHasRoom` says its stock, the bots of
+  every expedition away and what every unfinished transfer into it has still to deliver leave less than
+  the goal. A hangar has no way out but a launch, which holds its own return's room, so a seventh bot
+  ordered on the shipped vessel used to be made and then freeze `factory_a_hangar` at its head for good
+  (cargo aboard always arrives, so a cancel could not clear it), holding every later bot of either kind
+  behind it. An amend reads its own old delivery as cut (`EngineWorldView.AfterCut` takes a transfer's cut
+  as well as a run's), so it is not told its own bot has taken its room. A return deposits past `Enqueue`,
+  so the expedition's split return (the Gotchas) leans on `StorageMath.Fits` alone.
 - **An *objective* is a committed plan, and a *claim* is not a *reservation*.**
   `docs/superpowers/specs/2026-09-24-demand-objectives-and-material-claims-design.md` gives
   `CommittedPlan` a priority and a held flag, and adds no `Objective` type, because the GDD uses
@@ -1361,11 +1654,25 @@ central decisions are ones an implementer would otherwise make differently and w
 - The `TaskRegistry` retires finished tasks into a bounded window (512), as does the journal. Do not
   make either unbounded.
 - **An expedition is a launch, four timed phases and an unloading** (publisher demo, Plans 1 and 2;
-  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13). `LaunchExpedition` is
-  a C0 command: it takes a site's `requires` from the pad's own hold and records a `Mission`, which
-  save version 4 already carried, so no version was bumped. What flies is a craft launched from the
-  pad; the Dimenship never moves, so the pad stands empty while it is away and the other pad can
-  launch.
+  `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13; launch holoscreen spec
+  Decisions 2, 7 and 12; step B). `LaunchExpedition(Dock, Site, Bots = 1)` is a C0 command: it takes a
+  site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`,
+  which the save already carried. **The crew is the manifest**: it is the bot items' quantity in
+  `Mission.Manifest` over a unit, and one when it holds none, read by `Resolver.WorkOf`, so no count is
+  stored, nothing was added to `WorldState` or the save DTOs, and saves stay version 5. The manifest is the
+  site's `requires` grouped by item and summed (Ruling TB2-1), which for the shipped one-entry sites is
+  what it always was. A count outside `1..min(botLimit, craftBays)` is refused, **before the stock is
+  checked** so a crew no pad could carry is told the limit and not sent to find bots it could never launch,
+  `'{pad}' can send 1 to {n} bots to {site}.` and, at a limit of one, `can send only 1 bot to {site}.`
+  (Ruling TB2-2: "1 to 1 bots" reads as a typo); the stock check is then for the whole crew. A cancel
+  puts the whole manifest back. **The launch is
+  instant**: the bots are in the hangar both pads reach, so nothing is loaded onto the pad and no line is
+  waited on, and the craft is crewed the moment the command is accepted. What flies is a craft launched
+  from the pad; the Dimenship never moves, so the pad stands empty while it is away and the other pad
+  can launch. **A dock names its hangar** (`FacilityInstance.Hangar`, from the scenario's `hangar` beside
+  `localStorage`, saved: placement never reaches a save and the engine is built from `(catalog, state)`
+  alone), a launch from a dock with none is refused (only test content can reach it), and the launch
+  is refused if the yield would not fit the pad's hold or the hangar holds no free bot.
   - **The lifecycle is `Preparing`, `Outbound`, `Working`, `Inbound`, `Unloading`, `Delivered`**,
     with `Unloading` and then `Cancelled` appended after `Lost` (enums are appended, never
     inserted). A launch prepares for `SimulationEngine.LaunchPreparationTicks` (10, a constant of
@@ -1380,36 +1687,73 @@ central decisions are ones an implementer would otherwise make differently and w
     upgrader. No event is emitted per phase change, because the snapshot already carries the phase
     on every tick.
   - **`CancelExpedition` works only while `Preparing`**, the one phase in which nothing has left the
-    pad. It puts the bots back in the pad's hold and makes the mission `Cancelled`, and emits
+    pad. It puts the bot back in the pad's **hangar** and makes the mission `Cancelled`, and emits
     `ExpeditionCancelled`. It always fits, because the reservation covers every under-way mission
     (`MissionPhases.IsUnderWay` / `Mission.IsUnderWay`, Preparing through Unloading) from the launch
-    on. A cancel is an arrival, so it calls `AllocateFree` per item.
-  - A launch takes **free stock only**, as commissioning does. A bot held for the plan that made
-    it is refused, naming the shortage, never launched out from under the claim.
-  - A return lands **whole or not at all** (`StorageMath.Fits`), and the wait is made unreachable
-    on purpose: a launch is refused unless the site's yields fit the pad's hold as it stands, and
-    `RoomForDelivery` holds back an away expedition's whole cargo at its destination
-    (`StorageMath.ReturningVolume`), so a feed into the pad freezes visibly at its belt head rather
-    than taking the return's room. One that still does not fit reads `Unloading`, deposits nothing,
-    keeps its room held and retries each tick. It calls `AllocateFree` per item, because a return
-    is an arrival.
+    on. A cancel is an arrival, so it calls `AllocateFree` per item, at the hangar.
+  - **A site the story has not reached is closed, and the kernel says so first** (step C). The check
+    in `RequireLaunchable` is `StoryLock.ClosedBy(site, State.StoryLocks, State.StoryFlags)`, run straight
+    after the site is resolved and before the under-way, hangar and hold checks, so a closed site on a busy
+    pad still reads as closed: `{site label} is closed until the story reaches it.` It refuses before it
+    changes anything, as every command does. `WorldState.StoryLocks` is **copied from the scenario when the
+    world is seeded**, as a dock's hangar is, and saved, because the engine is built from `(catalog, state)`
+    alone and a scenario's flag read at launch would be a second source that a save could disagree with
+    (that is the drift above). `WorldState.StoryFlags` is a `SortedSet<string>` with the ordinal comparer,
+    the world's one record of which beats happened; `ProgressLedger.Flags` is a separate set for one-shot
+    tutorial marks only, and nothing story-shaped belongs there. The one way a flag gets in is the C0
+    command `RecordStoryFlag(flag)`, checked before it writes: a flag outside the id pattern (null
+    included) or one no site's `unlock` names is refused `No site waits for '{flag}'.`, and one already held
+    `'{flag}' is already recorded.`, and a refusal changes nothing and emits nothing. The check reads
+    the catalog and not `StoryLocks`, so the game can only save what the next load will accept.
+    Accepted, it emits `EventCode.StoryFlagRecorded` (appended last; category Planning, the flag as its
+    subject, because an event's data is numbers only; the event log tags it `STORY`) and the snapshot
+    carries `StoryLocks` and `StoryFlags` (sorted) as its last two fields, so the shell reads them off the
+    snapshot like everything else. The kernel never decides when a story beat happens.
+  - A launch takes **free stock only**, of the hangar, as commissioning takes the buffer's. A bot held
+    for the plan that made it is refused, naming the shortage and the hangar, never launched out from
+    under the claim.
+  - **A return splits, and each part lands whole or not at all at its own destination**
+    (`StorageMath.Fits`): the bot to the pad's hangar (`ReturnedBots`, the mission's manifest) and the
+    yield to the pad's hold (`ReturnedYield`). The split is forced, because a pad's hold accepts no bot, so
+    a bot landed there could never fit and the craft would sit in `Unloading` for ever. **Both or
+    neither**: one that does not fit reads `Unloading`, deposits nothing, keeps its room held and
+    retries each tick, and calls `AllocateFree` per item at its own storage, because a return is an
+    arrival. The wait is made unreachable on purpose, and **each part's room is reserved at its own
+    destination from the launch on** (`RoomForDelivery`, `StorageMath.ReturningVolume`): a launch is
+    refused unless the yield fits the pad's hold as it stands, and the bot leaves the hangar at the
+    launch and so frees the room it comes back to, which the reservation then holds back. A feed into
+    the pad therefore freezes visibly at its belt head rather than taking the yield's room, and a bot
+    ordered while its brother is away is refused at the order when the brother's room is the last
+    (`DraftIssueKind.HangarFull`), and would otherwise wait at the factory's belt head rather than
+    take it.
   - **A mining site's work is a whole number of sorties, derived and never saved**
-    (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold)`
+    (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold, bots = 1)`
     is the one answer: the amount is the least of the site's one yield and the pad's `craftHold`,
-    the sorties are that amount over the sortie's `load`, rounded up, and the work is sorties times
-    the sortie's `ticks`. A timed site answers its `workTicks` and no sorties. The engine, the return
-    cargo (`StorageMath.ReturnCargo`), the launch's room check, `MissionState.Work` on the snapshot
+    the sorties are that amount over the sortie's `load`, rounded up, and **a crew flies them in rounds**:
+    `Rounds` is the sorties over the bots rounded up, the work is rounds times the sortie's `ticks`, and the
+    last round carries what is left (`SortiesIn`), so a spare bot sits it out. The amount is the same for
+    any crew: a second bot saves time and mines nothing more. `RoundAt` and `RoundStart` are what
+    `SortieAt` and `SlotStart` were (the round under way, and the least permille at which it is), and with
+    one bot a round is a sortie, so they answer what those did. A timed site answers its `workTicks`
+    and no sorties, for any crew, because the archive's one fragment gains nothing from a second pair of
+    hands. The engine, the return
+    yield (`StorageMath.ReturnedYield`, beside `ReturnedBots` for the crew), the launch's room check, `MissionState.Work` on the snapshot
     and `TripClock` all read it, and a mission's pad is found for it in one place,
-    `Resolver.WorkOf`, so nothing new is stored and save version 4 stands. The Rift is
+    `Resolver.WorkOf`, so nothing new is stored. The Rift is
     four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick
-    trip, so the checkpoints did not move. `Presentation/MissionSorties` reads the sortie under way
-    off the working permille, which is the number the animation reads, so the pad card
-    (`WORKING · SORTIE 2/4`) and the Missions feed never disagree.
+    trip, so the checkpoints did not move; two bots fly it in two rounds, 80 ticks of work and a 130-tick
+    trip. A world that launches one bot is byte-identical to step A (`tools/replay-diff.sh` 48 identical,
+    and the demo's checkpoints are unchanged because the demo launches one bot). `Presentation/MissionSorties`
+    reads the sortie under way off the working permille, which is the number the animation reads, so the
+    pad card (`WORKING · SORTIE 2/4`) and the Missions feed never disagree; with a crew `Current` is the
+    highest sortie under way (`min(Sorties, (round + 1) × Bots)`), `Mined` counts a round's loads once its
+    slot has ended, and `SortieReading.Bots` carries the crew for the header's `· 2 BOTS`.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.
   - **Bots are items until robots are designed.** `extraction_bot` and `evidence_bot` are ordinary
-    stored goods, `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
+    stored goods of the bot tier (above), living in the hangar, which ASSEMBLE delivers to;
+    `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
     (the demo's animations, the evidence fragment) is authored outside the kernel.
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
   - **Every mission is kept**; views show the ones under way plus the last finished per pad. The

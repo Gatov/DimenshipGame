@@ -71,6 +71,18 @@ public sealed record WorldStateDto
     /// Required from save version 3; a version 2 save is upgraded with none.
     /// </summary>
     public IReadOnlyList<ClaimDto>? Claims { get; init; }
+
+    /// <summary>
+    /// Whether the campaign's sites wait for their story flags, as its scenario says. Required; a
+    /// value that disagrees with the scenario is drift, reported naming the scenario.
+    /// </summary>
+    public bool? StoryLocks { get; init; }
+
+    /// <summary>
+    /// The story flags recorded, sorted ordinally and written even when empty. Required; a flag no
+    /// site's <c>unlock</c> names is drift, each one listed.
+    /// </summary>
+    public IReadOnlyList<string>? StoryFlags { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -181,6 +193,9 @@ public sealed record FacilityDto
     public string? NameOverride { get; init; }
 
     public string? LocalStorage { get; init; }
+
+    /// <summary>A mission dock's hangar (version 5). Null on every other facility, which is a value and not a gap.</summary>
+    public string? Hangar { get; init; }
 
     public bool? Built { get; init; }
 

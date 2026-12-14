@@ -46,6 +46,14 @@ internal sealed class WorldBuilder
 
     private long _energyCapacity = 1_000_000;
     private int _cell;
+    private bool _storyLocks;
+
+    /// <summary>Turns the scenario's story locks on, so a site with an <c>unlock</c> waits for its flag.</summary>
+    public WorldBuilder StoryLocks()
+    {
+        _storyLocks = true;
+        return this;
+    }
 
     public WorldBuilder Energy(long capacity)
     {
@@ -53,9 +61,10 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    public WorldBuilder Item(ItemId id, long holdCapacity = 1_000_000, bool workpiece = false)
+    public WorldBuilder Item(
+        ItemId id, long holdCapacity = 1_000_000, bool workpiece = false, bool bot = false)
     {
-        _items.Add(new ItemDefinition(id, id.Value, holdCapacity, workpiece));
+        _items.Add(new ItemDefinition(id, id.Value, holdCapacity, workpiece, bot));
         return this;
     }
 
@@ -107,15 +116,22 @@ internal sealed class WorldBuilder
         bool builtAtStart = true,
         ItemId? constructionUnit = null,
         string purpose = "Test facility.",
-        long? craftHold = null)
+        long? craftHold = null,
+        StorageId? hangar = null,
+        int? craftBays = null)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
         _facilityArchetypes.Add(new FacilityArchetype(
             archetype, id.Value, type, workRate, standingDraw, switchOverTicks,
-            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold));
+            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
+            // A dock authors its bays, as the loader requires, so a test-built one is no exception.
+            craftBays ?? (type == FacilityType.MissionDock ? 2 : null)));
 
         _facilities.Add(new ScenarioFacility(
-            id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell()));
+            id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell())
+        {
+            Hangar = hangar,
+        });
 
         return this;
     }
@@ -157,21 +173,23 @@ internal sealed class WorldBuilder
     /// <summary>
     /// A site an expedition can go to. Energy and hazard are zero: the kernel reads neither
     /// (<see cref="StratumDefinition"/> says why), so a test that set them would be asserting nothing.
+    /// The bot limit is one unless a test says otherwise, as step A's one-bot launch was.
     /// </summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks)
+        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks, int botLimit = 1, string? unlock = null)
     {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0));
+        _strata.Add(new StratumDefinition(
+            id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0, botLimit, Unlock: unlock));
         return this;
     }
 
     /// <summary>A sortie site: its work is as many sorties of <paramref name="sortie"/> as carry its one yield.</summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        ItemAmount yield, long transitTicks, SortiePlan sortie)
+        ItemAmount yield, long transitTicks, SortiePlan sortie, int botLimit = 1)
     {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, sortie));
+        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, botLimit, sortie));
         return this;
     }
 
@@ -213,7 +231,10 @@ internal sealed class WorldBuilder
             _vesselSinks,
             _unlocked,
             _tasks,
-            _transfers);
+            _transfers)
+        {
+            StoryLocks = _storyLocks,
+        };
 
     public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
 

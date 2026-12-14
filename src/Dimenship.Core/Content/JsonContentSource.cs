@@ -227,8 +227,10 @@ public sealed class JsonContentSource : IContentSource
         var storageList = LinkStorages(storages, paths["storages.json"], errors);
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, errors);
+        var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, errors);
         CheckWorkpieces(itemList, schematicList, facilityList, stratumList, paths, errors);
+        CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
         // The envelope is read; the language is not. Reporting a program rather than half-parsing
         // one keeps the file in place without inventing a schema the programming work has to live
@@ -273,12 +275,17 @@ public sealed class JsonContentSource : IContentSource
             // otherwise become storable without anyone deciding it should (D2 Decision 4).
             var workpiece = Flag(dto.Workpiece, path, $"{at}.workpiece", errors);
 
-            if (id is null || label is null || capacity is null || workpiece is null)
+            // Required for the same reason: a bot whose author forgot the flag would be an
+            // ordinary stored good, and nothing would say a launch could not find it.
+            var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
+
+            if (id is null || label is null || capacity is null || workpiece is null || bot is null)
             {
                 continue;
             }
 
-            result.Add(new ItemDefinition(new ItemId(id), label, capacity.Value, workpiece.Value));
+            result.Add(new ItemDefinition(
+                new ItemId(id), label, capacity.Value, workpiece.Value, bot.Value));
         }
 
         return result;
@@ -345,6 +352,69 @@ public sealed class JsonContentSource : IContentSource
                     errors.Add(new ContentError(
                         paths["strata.json"], $"strata[{s}].requires",
                         $"'{item.Id}' is a workpiece, and a mission leaves from a dock, which accepts none."));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The catalog's bot rules. A bot is made by some schematic: one nothing makes could never
+    /// exist, and a hangar waiting on it would wait for good. It is never a workpiece, because a
+    /// workpiece is refused by every storage but a working buffer and a bot must sit in the
+    /// hangar. It is never a construction unit, which commissions a slot out of a facility's own
+    /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
+    /// mission lands its yield in a pad's hold, which takes no bot. A bot is allowed in a stratum's
+    /// requirements, which is what a bot is for.
+    /// </summary>
+    private static void CheckBots(
+        IReadOnlyList<ItemDefinition> items,
+        IReadOnlyList<SchematicDefinition> schematics,
+        IReadOnlyList<FacilityArchetype> facilities,
+        IReadOnlyList<StratumDefinition> strata,
+        IReadOnlyDictionary<string, string> paths,
+        List<ContentError> errors)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (!item.Bot)
+            {
+                continue;
+            }
+
+            var at = $"items[{i}]";
+            if (item.Workpiece)
+            {
+                errors.Add(new ContentError(
+                    paths["items.json"], at,
+                    $"'{item.Id}' is both a bot and a workpiece, and a bot has to sit in the hangar, " +
+                    "which no workpiece may enter."));
+            }
+
+            if (!schematics.Any(s => s.Output.Item == item.Id))
+            {
+                errors.Add(new ContentError(
+                    paths["items.json"], at,
+                    $"'{item.Id}' is a bot and no schematic produces it, so it could never exist."));
+            }
+
+            for (var f = 0; f < facilities.Count; f++)
+            {
+                if (facilities[f].ConstructionUnit == item.Id)
+                {
+                    errors.Add(new ContentError(
+                        paths["facilities.json"], $"facilities[{f}].constructionUnit",
+                        $"'{item.Id}' is a bot, and a construction unit is built into a slot and never reaches the hangar."));
+                }
+            }
+
+            for (var s = 0; s < strata.Count; s++)
+            {
+                if (strata[s].Yields.Any(y => y.Item == item.Id))
+                {
+                    errors.Add(new ContentError(
+                        paths["strata.json"], $"strata[{s}].yields",
+                        $"'{item.Id}' is a bot, and a mission lands its yield in a pad's hold, which takes none."));
                 }
             }
         }
@@ -457,16 +527,28 @@ public sealed class JsonContentSource : IContentSource
                 errors.Add(new ContentError(path, $"{at}.craftHold", "only a mission_dock has a craft hold."));
             }
 
+            // The bays are the craft's too, so they follow the hold's rule exactly: a dock says how
+            // many, positive, and nothing else may claim any.
+            int? craftBays = null;
+            if (type == FacilityType.MissionDock)
+            {
+                craftBays = Count(dto.CraftBays, path, $"{at}.craftBays", errors);
+            }
+            else if (dto.CraftBays is not null)
+            {
+                errors.Add(new ContentError(path, $"{at}.craftBays", "only a mission_dock has craft bays."));
+            }
+
             if (id is null || label is null || type is null || rate is null || draw is null
                 || switchOver is null || buffer is null || commandable is null || purpose is null
-                || (type == FacilityType.MissionDock && craftHold is null))
+                || (type == FacilityType.MissionDock && (craftHold is null || craftBays is null)))
             {
                 continue;
             }
 
             result.Add(new FacilityArchetype(
                 new FacilityArchetypeId(id), label, type.Value, rate.Value, draw.Value,
-                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold));
+                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays));
         }
 
         return result;
@@ -581,7 +663,7 @@ public sealed class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
-        StrataFile file, string path, HashSet<ItemId> items, List<ContentError> errors)
+        StrataFile file, string path, HashSet<ItemId> items, HashSet<ItemId> bots, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
@@ -597,6 +679,14 @@ public sealed class JsonContentSource : IContentSource
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
+            var botLimit = Count(dto.BotLimit, path, $"{at}.botLimit", errors);
+            var unlockValid = true;
+            if (dto.Unlock is { } unlock && !IdPattern.IsMatch(unlock))
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.unlock", $"'{unlock}' does not match {ContentCatalog.IdPattern}; it names a story flag."));
+                unlockValid = false;
+            }
 
             // Required, though it may be empty: a site that asks for nothing should say so, and an
             // omitted field defaulting to nothing would launch an expedition with no one aboard.
@@ -614,6 +704,8 @@ public sealed class JsonContentSource : IContentSource
                     requires.Add(value);
                 }
             }
+
+            CheckCrew(dto.Requires, requires, bots, path, at, errors);
 
             var yields = new List<ItemAmount>();
             for (var j = 0; j < (dto.Yields?.Count ?? 0); j++)
@@ -642,17 +734,58 @@ public sealed class JsonContentSource : IContentSource
             }
 
             if (id is null || label is null || kind is null || dto.Requires is null || transit is null
-                || !workValid || energy is null || hazard is null)
+                || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, requires, yields, transit.Value,
-                work, energy.Value, hazard.Value, sortie));
+                work, energy.Value, hazard.Value, botLimit.Value, sortie, dto.Unlock));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A site is crewed by one whole bot or by nobody (launch holoscreen spec Decision 7): its
+    /// <c>requires</c> holds at most one entry, and that entry is a bot at
+    /// <see cref="Units.MilliPerUnit"/>. A launch withdraws the requirement from the pad's hangar,
+    /// which holds bots only, and lands it back there; anything else named would be refused at
+    /// every launch, or, if it once left, could never land. Part of a bot, or two entries, would
+    /// be a crew the step's one-bot launch cannot send. An empty <c>requires</c> still loads.
+    /// </summary>
+    private static void CheckCrew(
+        IReadOnlyList<ItemAmountDto>? authored, IReadOnlyList<ItemAmount> requires, HashSet<ItemId> bots,
+        string path, string at, List<ContentError> errors)
+    {
+        if (authored is not { Count: > 0 })
+        {
+            return;
+        }
+
+        if (authored.Count > 1)
+        {
+            errors.Add(new ContentError(path, $"{at}.requires",
+                $"names {authored.Count} entries; a site is crewed by one bot, or by nobody."));
+            return;
+        }
+
+        if (requires is not [var crew])
+        {
+            return;
+        }
+
+        if (!bots.Contains(crew.Item))
+        {
+            errors.Add(new ContentError(path, $"{at}.requires[0]",
+                $"'{crew.Item}' is not a bot; a site is crewed from the hangar, which holds bots only."));
+        }
+        else if (crew.Quantity != Units.MilliPerUnit)
+        {
+            errors.Add(new ContentError(path, $"{at}.requires[0]",
+                $"asks for {crew.Quantity} milli-units of '{crew.Item}'; a site takes one whole bot ({Units.MilliPerUnit})."));
+        }
     }
 
     /// <summary>
@@ -756,7 +889,7 @@ public sealed class JsonContentSource : IContentSource
     /// <summary>
     /// A scenario that names another's vessel instead of authoring one: the Introduction is the
     /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
-    /// label and intro, so nothing downstream (the seeder, the engine, a save, the replay harness)
+    /// label, intro and <c>storyLocks</c> (the campaign's, not the vessel's), so nothing downstream (the seeder, the engine, a save, the replay harness)
     /// knows it was based on anything.
     /// <para>
     /// Copying the vessel instead was rejected: two copies of one vessel drift, a layout edit
@@ -808,7 +941,7 @@ public sealed class JsonContentSource : IContentSource
             return null;
         }
 
-        return vessel with { Id = id, Label = label, Intro = intro };
+        return vessel with { Id = id, Label = label, Intro = intro, StoryLocks = file.StoryLocks ?? false };
     }
 
     /// <summary>Every scenario field that authors a vessel, and whether this file gives it.</summary>
@@ -997,6 +1130,7 @@ public sealed class JsonContentSource : IContentSource
         var facilityArchetypes = new Dictionary<ExecutorId, FacilityArchetype>();
         var buffers = new HashSet<StorageId>();
         var seenExecutors = new HashSet<string>();
+        var hangars = new List<(string At, StorageId Storage)>();
 
         for (var i = 0; i < (file.Facilities?.Count ?? 0); i++)
         {
@@ -1020,6 +1154,29 @@ public sealed class JsonContentSource : IContentSource
                 errors.Add(new ContentError(
                     path, $"{at}.localStorage", $"no storage '{local}' in this scenario."));
                 local = null;
+            }
+
+            // A mission dock draws its bots from a hangar and no other facility has one. Required
+            // of a dock, so a pad with nobody to send is met here and not at its first launch.
+            StorageId? hangar = null;
+            if (archetype is { Type: FacilityType.MissionDock })
+            {
+                var named = Required(dto.Hangar, path, $"{at}.hangar", errors);
+                if (named is not null && !storageIds.Contains(new StorageId(named)))
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.hangar", $"no storage '{named}' in this scenario."));
+                }
+                else if (named is not null)
+                {
+                    hangar = new StorageId(named);
+                    hangars.Add((at, hangar.Value));
+                }
+            }
+            else if (dto.Hangar is not null && archetype is not null)
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.hangar", "only a mission_dock has a hangar."));
             }
 
             SchematicId? initialSchematic = null;
@@ -1061,11 +1218,26 @@ public sealed class JsonContentSource : IContentSource
 
             var facility = new ScenarioFacility(
                 new ExecutorId(facilityId), archetype.Id, dto.NameOverride, new StorageId(local),
-                initialSchematic, built.Value, placed);
+                initialSchematic, built.Value, placed)
+            {
+                Hangar = hangar,
+            };
 
             facilities.Add(facility);
             facilityArchetypes[facility.Id] = archetype;
             buffers.Add(facility.LocalStorage);
+        }
+
+        // The hangar is a storage of its own, placed, and nothing a facility works. One that is a
+        // facility's local storage would be a buffer with a crew in it.
+        foreach (var (at, storage) in hangars)
+        {
+            if (buffers.Contains(storage))
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.hangar",
+                    $"'{storage}' is a facility's local storage, and a hangar is a storage of its own."));
+            }
         }
 
         // A storage with no cell of its own must be drawn inside some facility's card. One that is
@@ -1414,6 +1586,16 @@ public sealed class JsonContentSource : IContentSource
         if (hold is not null)
         {
             var holdId = new StorageId(hold);
+            foreach (var (at, storage) in hangars)
+            {
+                if (storage == holdId)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.hangar",
+                        $"'{storage}' is the hold, and a hangar is a storage of its own: the hold takes no bot."));
+                }
+            }
+
             for (var i = 0; i < facilities.Count; i++)
             {
                 var facility = facilities[i];
@@ -1461,10 +1643,11 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
-        // A scenario may not open with a workpiece somewhere that will never accept it, or queue
-        // one there (D2 Decision 4). Checked by the same derived rule the engine enforces.
-        var acceptance = new WorkpieceAcceptance(
-            catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type)));
+        // A scenario may not open with a workpiece or a bot somewhere that will never accept it,
+        // or queue one there (D2 Decision 4; launch holoscreen Decision 2). Checked by the same
+        // derived rule the engine enforces, so a hangar stocked with ore is met here.
+        var acceptance = ItemAcceptance.For(
+            catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type, f.Hangar)));
         for (var i = 0; i < storages.Count; i++)
         {
             foreach (var stock in storages[i].Initial)
@@ -1472,7 +1655,7 @@ public sealed class JsonContentSource : IContentSource
                 if (!acceptance.Accepts(storages[i].Id, stock.Item))
                 {
                     errors.Add(new ContentError(
-                        path, $"storages[{i}].initial", WorkpieceAcceptance.Refusal(stock.Item, storages[i].Id)));
+                        path, $"storages[{i}].initial", acceptance.Refusal(stock.Item, storages[i].Id)));
                 }
             }
         }
@@ -1482,7 +1665,7 @@ public sealed class JsonContentSource : IContentSource
             if (!acceptance.Accepts(transfers[i].To, transfers[i].Item))
             {
                 errors.Add(new ContentError(
-                    path, $"initialTransfers[{i}]", WorkpieceAcceptance.Refusal(transfers[i].Item, transfers[i].To)));
+                    path, $"initialTransfers[{i}]", acceptance.Refusal(transfers[i].Item, transfers[i].To)));
             }
         }
 
@@ -1497,6 +1680,7 @@ public sealed class JsonContentSource : IContentSource
             sinks, unlocked, tasks, transfers)
         {
             Intro = intro,
+            StoryLocks = file.StoryLocks ?? false,
         };
     }
 
@@ -1706,6 +1890,28 @@ public sealed class JsonContentSource : IContentSource
         }
 
         return value;
+    }
+
+    /// <summary>
+    /// A positive count of things (bays, bots), read as an int because it is a count and no quantity,
+    /// and refused past <see cref="int.MaxValue"/> rather than truncated: a limit that wrapped to a
+    /// small or negative number would silently change how many a trip may carry.
+    /// </summary>
+    private static int? Count(long? value, string path, string at, List<ContentError> errors)
+    {
+        var positive = Positive(value, path, at, errors);
+        if (positive is null)
+        {
+            return null;
+        }
+
+        if (positive > int.MaxValue)
+        {
+            errors.Add(new ContentError(path, at, $"is {positive}; it is a count and cannot pass {int.MaxValue}."));
+            return null;
+        }
+
+        return (int)positive.Value;
     }
 
     private static long? NonNegative(long? value, string path, string at, List<ContentError> errors)

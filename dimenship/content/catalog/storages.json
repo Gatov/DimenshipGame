@@ -12,6 +12,12 @@
       "label": "Facility Buffer",
       "capacityPermille": 25,
       "notes": "25 permille of a full hold, for every facility alike: 125,000 Matter Mix, which is thirty reactor runs, down to 1,500 robot frames, which is thirty of them."
+    },
+    {
+      "id": "hangar",
+      "label": "Hangar",
+      "capacityPermille": 30,
+      "notes": "Where the vessel's bots wait for a launch, under the Launch Pads and joined to the factories that make them. 30 permille of a bot's holdCapacity of 200,000 is 6,000, which is six whole bots at 1,000 each: a crew for the pad's trips and a few spare, and few enough that the hangar is a place the player fills on purpose."
     }
   ]
 }

@@ -15,6 +15,14 @@ namespace Dimenship.Ui;
 /// and then the paragraphs play as a plate does, each drawing traced and its sentence lit in turn
 /// (<see cref="GlassPlateMotion"/>). BEGIN closes it.
 /// <para>
+/// The lawyer's plate (launch holoscreen spec, Decision 10) is told on the same glass: a plate is
+/// what an intro is, and a second overlay for it would be a second rendering of the story to drift.
+/// It closes on CONTINUE rather than BEGIN, and offers a command beside it, GO TO LAUNCH PAD, which
+/// raises <see cref="Commanded"/> and then closes as the close button does, so the caller learns which
+/// way the player left before it learns that they left. The caller does what the command means; the
+/// glass only says it was pressed, and knows nothing of pads.
+/// </para>
+/// <para>
 /// It is built from the demo's parts rather than beside them: the slab, the frost, the briefing's
 /// stylebox and <see cref="PlateFrame"/>, which the demo's <see cref="StoryPlate"/> draws with too.
 /// The story's intro is told by both, and two renderings of one story would drift the first time
@@ -53,6 +61,9 @@ public sealed partial class CampaignIntro : Control
     private readonly Control _frame;
     private readonly GlassPace _pace;
     private readonly bool _whole;
+    private readonly string _closeText;
+    private readonly string? _commandText;
+    private readonly string _note;
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -60,6 +71,7 @@ public sealed partial class CampaignIntro : Control
     private PlateFrame _plate = null!;
     private Control[][] _rows = null!;
     private Button _begin = null!;
+    private Button? _command;
 
     private long _elapsedMs;
     private bool _revealing = true;
@@ -72,17 +84,43 @@ public sealed partial class CampaignIntro : Control
     /// for it again from the Vessel menu, as a demo's later briefings are quicker than its first.
     /// </param>
     /// <param name="whole">Opens with the reveal already over: the player turned decorative motion down.</param>
-    public CampaignIntro(ScenarioIntro intro, Control frame, GlassPace pace, bool whole)
+    /// <param name="closeText">The close button's word: BEGIN for a scenario's intro, CONTINUE for a plate met mid-campaign.</param>
+    /// <param name="commandText">
+    /// A second button beside the close, or none: the lawyer's GO TO LAUNCH PAD. Pressed, it raises
+    /// <see cref="Commanded"/> and then closes.
+    /// </param>
+    /// <param name="note">
+    /// The footer's line, where the player finds this again. The intro's is the Vessel menu's
+    /// Introduction, and a plate with its own menu entry says that entry instead, because a note
+    /// pointing at the intro under the lawyer's message would send the player to the wrong story.
+    /// </param>
+    public CampaignIntro(
+        ScenarioIntro intro,
+        Control frame,
+        GlassPace pace,
+        bool whole,
+        string closeText = "BEGIN",
+        string? commandText = null,
+        string note = "VESSEL MENU \u203a INTRODUCTION SHOWS THIS AGAIN")
     {
         _intro = intro;
         _frame = frame;
         _pace = pace;
         _whole = whole;
+        _closeText = closeText;
+        _commandText = commandText;
+        _note = note;
         Name = "CampaignIntro";
     }
 
-    /// <summary>The intro has gone: BEGIN or Esc. The caller gives the keyboard back.</summary>
+    /// <summary>The glass has gone: the close button, the command or Esc. The caller gives the keyboard back.</summary>
     public event Action? Closed;
+
+    /// <summary>
+    /// The command button was pressed. Raised before <see cref="Closed"/>, so the caller knows which
+    /// way the player left by the time the glass has gone, and can act on it after giving the keys back.
+    /// </summary>
+    public event Action? Commanded;
 
     public override void _Ready()
     {
@@ -143,16 +181,29 @@ public sealed partial class CampaignIntro : Control
             _intro.Body.Select(p => p.Text).ToList());
         column.AddChild(_plate);
 
+        // Wider with two buttons: each draws its corner brackets just outside itself, and at the
+        // intro's spacing the brackets of neighbouring buttons met in the gap between them.
         var footer = new HBoxContainer();
-        footer.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
+        footer.AddThemeConstantOverride("separation", _commandText is null ? ShellPalette.SpaceLg : ShellPalette.Space2Xl);
         column.AddChild(footer);
 
-        var note = ShellTheme.Text("VESSEL MENU › INTRODUCTION SHOWS THIS AGAIN", ShellTheme.Note);
+        var note = ShellTheme.Text(_note, ShellTheme.Note);
         note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         note.VerticalAlignment = VerticalAlignment.Center;
         footer.AddChild(note);
 
-        _begin = new Button { Text = "BEGIN" };
+        // The command stands before the close, so the close is the last thing on the glass and the
+        // button that has the focus, as BEGIN does: Enter on a whole plate continues and never
+        // travels anywhere the player did not choose.
+        if (_commandText is not null)
+        {
+            _command = new Button { Text = _commandText };
+            ShellTheme.ApplyProjected(_command);
+            _command.Pressed += Command;
+            footer.AddChild(_command);
+        }
+
+        _begin = new Button { Text = _closeText };
         ShellTheme.ApplyProjected(_begin);
         _begin.Pressed += Close;
         footer.AddChild(_begin);
@@ -259,8 +310,11 @@ public sealed partial class CampaignIntro : Control
 
         // Transparent and letting clicks through until the story is told, but focused throughout,
         // so the key that presses it is the one already under the player's finger.
-        _begin.Modulate = moment.Done ? Colors.White : Colors.Transparent;
-        _begin.MouseFilter = moment.Done ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+        foreach (var button in Buttons)
+        {
+            button.Modulate = moment.Done ? Colors.White : Colors.Transparent;
+            button.MouseFilter = moment.Done ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+        }
 
         _revealing = !moment.Done;
     }
@@ -290,6 +344,20 @@ public sealed partial class CampaignIntro : Control
         var free = frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach);
         var corner = frame.Position + new Vector2(free.X / 2, Mathf.Max(ShellPalette.Space2Xl, free.Y / 2));
         _panel.Position = corner - GlobalPosition;
+    }
+
+    /// <summary>The footer's buttons, the command first when there is one.</summary>
+    private Button[] Buttons => _command is null ? new[] { _begin } : new[] { _command, _begin };
+
+    private void Command()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        Commanded?.Invoke();
+        Close();
     }
 
     private void Close()

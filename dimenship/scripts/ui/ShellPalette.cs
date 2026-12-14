@@ -138,6 +138,15 @@ public static class ShellPalette
     public static readonly Color ProjectionGuide = Color.FromHtml("2E5A66");
 
     /// <summary>
+    /// A line drawn on the lit projector glass, where <see cref="ProjectionGuide"/> all but vanishes:
+    /// the launch holoscreen's leader lines, its glass boxes' borders and a closed bay's dashes. The
+    /// projection colour at a little over half strength, so it reads against the glass and still
+    /// stands back from the drawing and from a selected box's full <see cref="Projection"/> border.
+    /// Declared below <see cref="Projection"/>, as every alias of it must be.
+    /// </summary>
+    public static readonly Color ProjectionLine = new(Projection, 0.55f);
+
+    /// <summary>
     /// The projector glass's fill at its top edge (<see cref="ProjectorGlass"/>): a dark teal that
     /// lets the dimmed shell show faintly through, which is what makes it read as glass and not as
     /// a box. Lighter and more opaque toward the bottom (<see cref="GlassFillLit"/>), where the
@@ -197,6 +206,17 @@ public static class ShellPalette
     public static readonly Color FlowNormal = Accent;
     public static readonly Color FlowHigh = StateWarn;
     public static readonly Color FlowBlocked = StateFault;
+
+    /// <summary>
+    /// A docking clamp on the base graph: the short solid link between a Launch Pad and the hangar
+    /// it draws its crew from (launch holoscreen spec, Decision 1). Not a flow colour, because a
+    /// clamp is not a line and carries nothing: a bot leaves the hangar and is aboard the craft on
+    /// the same tick, and a clamp drawn in a band colour would read as a belt that had failed to
+    /// show it moving. Brighter than <see cref="FlowIdle"/> and drawn wider, so it reads as
+    /// structure joining two cards rather than as one more quiet route. It aliases
+    /// <see cref="TextFaint"/> and must stay below it, or it initialises to transparent black.
+    /// </summary>
+    public static readonly Color ClampLine = TextFaint;
 
     /// <summary>
     /// The modulate an unbuilt node draws under: a slot the base graph has authored but nothing
@@ -275,6 +295,20 @@ public static class ShellPalette
     /// <summary>The gap between marks. See <see cref="DashLength"/> for why it is its own value.</summary>
     public const int DashGap = 4;
 
+    /// <summary>
+    /// A docking clamp's stroke (<see cref="ClampLine"/>). Twice a working route's, because a clamp
+    /// is short and has no arrowhead, band or word to be told apart by: its width is what says it
+    /// is a fixed joint and not a line.
+    /// </summary>
+    public const int ClampWidth = 4;
+
+    /// <summary>
+    /// The selection halo's core stroke around a node card, in <see cref="Projection"/>. A soft
+    /// pass three times as wide goes beneath it in <see cref="ProjectionHalo"/>, as under a laser
+    /// trace, so the halo reads as light around the card and not as a second border.
+    /// </summary>
+    public const int HaloWidth = 2;
+
     public const int SpaceXs = 2;
     public const int SpaceSm = 4;
     public const int SpaceMd = 8;
@@ -305,7 +339,7 @@ public static class ShellPalette
     public const int FontHeading = 14;
 
     /// <summary>
-    /// A command button's least height (<see cref="ShellTheme.ApplyCommand"/>): BUILD, LOAD, LAUNCH,
+    /// A command button's least height (<see cref="ShellTheme.ApplyCommand"/>): BUILD, LAUNCH,
     /// UNLOAD TO HOLD and a plate's CONTINUE. At a row's height BUILD was a small box a playtester
     /// had to hunt for under the readings above it.
     /// </summary>
