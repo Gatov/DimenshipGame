@@ -34,6 +34,13 @@ public class LaunchComposerTests
     }
 
     /// <summary>Takes one <paramref name="bot"/> out of the hangar's state, as a test writes a crew.</summary>
+    private static void RunHome(Vessel vessel)
+    {
+        for (var i = 0; i < 1_000 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
+            vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Snapshot.Missions.Select(m => m.Phase), Is.All.EqualTo(MissionPhase.Delivered));
+    }
+
     private static void TakeFromHangar(Vessel vessel, ItemId bot)
     {
         var hangar = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar);
@@ -78,22 +85,200 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void TwoBaysAreDrawn_AndTheSecondIsClosed_OneBotPerTrip_AtEverySite()
+    public void TheRift_OpensBothOfTheCraftsBays()
     {
-        var vessel = VesselWith(ExtractionBot, EvidenceBot);
+        var vessel = VesselWith(ExtractionBot);
         var composer = Composer(DockA);
         composer.Refresh(vessel.Engine.Snapshot);
 
-        foreach (var kind in composer.Kinds)
-        {
-            composer.ChooseKind(kind);
+        Assert.That(composer.OpenBays, Is.EqualTo(2));
+        Assert.That(composer.Bays.Select(b => b.Number), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(composer.Bays.Select(b => b.Open), Is.EqualTo(new[] { true, true }));
+    }
 
-            Assert.That(composer.Bays.Count, Is.EqualTo(LaunchComposer.DrawnBays).And.EqualTo(2), kind.ToString());
-            Assert.That(composer.Bays[0].Open, Is.True, kind.ToString());
-            Assert.That(composer.Bays[1].Open, Is.False, kind.ToString());
-            Assert.That(composer.Bays[1].Note, Is.EqualTo("CLOSED · ONE BOT PER TRIP"), kind.ToString());
-            Assert.That(composer.Bays.Select(b => b.Number), Is.EqualTo(new[] { 1, 2 }), kind.ToString());
-        }
+    [Test]
+    public void TheArchive_ClosesBayTwo_WithItsLimit()
+    {
+        var vessel = VesselWith(EvidenceBot, EvidenceBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        composer.ChooseKind(MissionKind.Investigation);
+
+        Assert.That(composer.OpenBays, Is.EqualTo(1));
+        Assert.That(composer.Bays.Count, Is.EqualTo(2));
+        Assert.That(composer.Bays[0].Open, Is.True);
+        Assert.That(composer.Bays[1], Is.EqualTo(new LaunchBay(2, false, null, "CLOSED · SITE LIMIT 1")));
+        Assert.That(LaunchComposer.ClosedSiteLimit(1), Is.EqualTo("CLOSED · SITE LIMIT 1"));
+        Assert.That(composer.Fill(2, EvidenceBot), Is.False, "a closed bay takes no bot");
+    }
+
+    [Test]
+    public void TheFirstLaunch_FillsOneBay_EvenWithTwoFree()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { ExtractionBot, null }));
+        Assert.That(composer.Crew, Is.EqualTo(1));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 1)));
+    }
+
+    [Test]
+    public void AfterATwoBotRiftTrip_TheScreenOpensWithTwo()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(composer.Fill(2, ExtractionBot), Is.True);
+
+        var launch = vessel.Engine.Execute(composer.Command!);
+        Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
+        RunHome(vessel);
+
+        var next = Composer(DockA);
+        next.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(next.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { ExtractionBot, ExtractionBot }));
+        Assert.That(next.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 2)));
+    }
+
+    [Test]
+    public void TheRemembered_IsClippedToTheFreeBots()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.Fill(2, ExtractionBot);
+        vessel.Engine.Execute(composer.Command!);
+        RunHome(vessel);
+
+        TakeFromHangar(vessel, ExtractionBot);
+        vessel.Engine.Advance(1);
+        var next = Composer(DockA);
+        next.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(next.Crew, Is.EqualTo(1));
+        Assert.That(next.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 1)));
+    }
+
+    [Test]
+    public void FillingBayTwo_SendsTwo_AndSavesEightyTicks()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        Assert.That(composer.Estimate.Saving, Is.EqualTo(0), "one bot saves nothing against one bot");
+
+        Assert.That(composer.Fill(2, ExtractionBot), Is.True);
+
+        Assert.That(composer.Command!.Bots, Is.EqualTo(2));
+        Assert.That(composer.Estimate.Rounds, Is.EqualTo(2));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(130));
+        Assert.That(composer.Estimate.OneBotTotal, Is.EqualTo(210));
+        Assert.That(composer.Estimate.Saving, Is.EqualTo(80));
+        Assert.That(composer.Bays[1].Note, Is.Null, "a second bot halves the rounds, so it saves time");
+    }
+
+    [Test]
+    public void BayTwo_CannotTakeABotThatIsNotFree()
+    {
+        var vessel = VesselWith(ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        var bays = composer.Bays;
+
+        Assert.That(composer.Fill(2, ExtractionBot), Is.False);
+
+        Assert.That(composer.Bays, Is.EqualTo(bays));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 1)));
+    }
+
+    [Test]
+    public void ABayThePlayerEmptied_StaysEmpty_PerBay()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.Fill(2, ExtractionBot);
+
+        Assert.That(composer.Fill(1, null), Is.True);
+        vessel.PutInHangar(ExtractionBot);
+        vessel.Engine.Advance(1);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { null, ExtractionBot }));
+        Assert.That(composer.Bays[0].Note, Is.Null, "an emptied bay says nothing is missing");
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 1)));
+
+        Assert.That(composer.Fill(1, ExtractionBot), Is.True);
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 2)));
+    }
+
+    [Test]
+    public void ABotLeavingWhileTwoAreAboard_EmptiesTheSecondBay_AndTheCommandSendsOne()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.Fill(2, ExtractionBot);
+
+        TakeFromHangar(vessel, ExtractionBot);
+        vessel.Engine.Advance(1);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { ExtractionBot, null }));
+        Assert.That(composer.Bays[1].Note, Is.EqualTo(LaunchComposer.AssembleOne));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 1)));
+
+        vessel.PutInHangar(ExtractionBot);
+        vessel.Engine.Advance(1);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift, 2)), "the bay fills again");
+    }
+
+    [Test]
+    public void SwitchingFromTheRiftWithTwo_ToTheArchive_SendsOne()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot, EvidenceBot, EvidenceBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.Fill(2, ExtractionBot);
+        Assert.That(composer.Crew, Is.EqualTo(2));
+
+        composer.ChooseKind(MissionKind.Investigation);
+
+        Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { EvidenceBot, null }));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Archive, 1)));
+    }
+
+    [Test]
+    public void AThirdBotThatAddsNoRound_SavesNoTime()
+    {
+        var shipped = Vessel.Catalog;
+        var catalog = shipped with
+        {
+            Strata = shipped.Strata.Select(s => s.Id == Rift ? s with { BotLimit = 3 } : s).ToList(),
+            Facilities = shipped.Facilities.Select(f => f.Type == FacilityType.MissionDock ? f with { CraftBays = 3 } : f).ToList(),
+        };
+        var engine = SimulationEngine.NewGame(catalog, Vessel.Scenario);
+        engine.State.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+        engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar).Stock.Add(new StoredItem(ExtractionBot, 3_000));
+        engine.Advance(1);
+        var composer = new LaunchComposer(catalog, Vessel.Scenario, DockA);
+        composer.Refresh(engine.Snapshot);
+
+        Assert.That(composer.Fill(2, ExtractionBot), Is.True);
+        Assert.That(composer.Fill(3, ExtractionBot), Is.True);
+
+        // Four sorties: one bot flies four rounds, two fly two, and three still fly two.
+        Assert.That(composer.Estimate.Rounds, Is.EqualTo(2));
+        Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, "SAVES NO TIME" }));
+        Assert.That(LaunchComposer.SavesNoTime, Is.EqualTo("SAVES NO TIME"));
+        Assert.That(engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>(), "the kernel takes three");
     }
 
     [Test]
@@ -144,7 +329,7 @@ public class LaunchComposerTests
         var composer = Composer(DockA);
         composer.Refresh(vessel.Engine.Snapshot);
 
-        Assert.That(composer.Fill(null), Is.True);
+        Assert.That(composer.Fill(1, null), Is.True);
         Assert.That(composer.Bays[0].Bot, Is.Null);
         Assert.That(composer.Command, Is.Null);
 
@@ -161,7 +346,7 @@ public class LaunchComposerTests
         var vessel = VesselWith(ExtractionBot);
         var composer = Composer(DockA);
         composer.Refresh(vessel.Engine.Snapshot);
-        composer.Fill(null);
+        composer.Fill(1, null);
 
         vessel.PutInHangar(ExtractionBot);
         vessel.Engine.Advance(1);
@@ -171,7 +356,7 @@ public class LaunchComposerTests
         Assert.That(composer.Bays[0].Bot, Is.Null);
         Assert.That(composer.Command, Is.Null);
 
-        Assert.That(composer.Fill(ExtractionBot), Is.True);
+        Assert.That(composer.Fill(1, ExtractionBot), Is.True);
         Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Rift)));
     }
 
@@ -209,7 +394,7 @@ public class LaunchComposerTests
         var bays = composer.Bays;
         var command = composer.Command;
 
-        Assert.That(composer.Fill(EvidenceBot), Is.False);
+        Assert.That(composer.Fill(1, EvidenceBot), Is.False);
 
         Assert.That(composer.Bays, Is.EqualTo(bays));
         Assert.That(composer.Command, Is.EqualTo(command));
@@ -222,7 +407,7 @@ public class LaunchComposerTests
         var composer = Composer(DockA);
         composer.Refresh(vessel.Engine.Snapshot);
 
-        Assert.That(composer.Fill(ExtractionBot), Is.False);
+        Assert.That(composer.Fill(1, ExtractionBot), Is.False);
         Assert.That(composer.Bays[0].Note, Is.EqualTo(LaunchComposer.AssembleOne));
     }
 
@@ -249,13 +434,13 @@ public class LaunchComposerTests
         var composer = Composer(DockA);
         var craftHold = Vessel.Catalog.Facility(Vessel.Scenario.Facilities.Single(f => f.Id == DockA).Archetype)!.CraftHold;
 
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 160, 20, 4)));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 160, 20, 4, 210)));
         Assert.That(composer.Estimate.Total, Is.EqualTo(210));
         Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, craftHold))));
 
         composer.ChooseKind(MissionKind.Investigation);
 
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 1)));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 1, 250)));
         Assert.That(composer.Estimate.Total, Is.EqualTo(250));
         Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, craftHold))));
     }
@@ -271,6 +456,21 @@ public class LaunchComposerTests
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TheCommand_IsAcceptedByTheKernel_WithTwo()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.Fill(2, ExtractionBot);
+
+        var result = vessel.Engine.Execute(composer.Command!);
+
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(0));
+        Assert.That(vessel.Engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2));
     }
 
     [Test]

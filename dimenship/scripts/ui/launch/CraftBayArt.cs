@@ -24,7 +24,7 @@ public static class CraftBayArt
     private const string Folder = "res://assets/missions/glyphs";
     private const string SidecarFile = "craft.json";
 
-    private static FrameArtEntry? _entry;
+    private static readonly Dictionary<int, FrameArtEntry> Entries = new();
 
     /// <summary>The bay sockets the screen draws, in bay order: <c>bay_1</c>, <c>bay_2</c>.</summary>
     public static IReadOnlyList<string> BayIds(int bays) =>
@@ -32,10 +32,20 @@ public static class CraftBayArt
 
     /// <summary>
     /// The sidecar and the drawing's source, or the warnings saying why not, checked against the
-    /// <see cref="LaunchComposer.DrawnBays"/> bays the screen draws. There is no count to pass: a cache
-    /// keyed on nothing would answer a second count with the first one's check.
+    /// <paramref name="bays"/> bays the screen draws (<see cref="LaunchComposer.Bays"/>, one per bay of
+    /// the pad's craft). Cached by that count, because a cache keyed on nothing would answer a second
+    /// count with the first one's check.
     /// </summary>
-    public static FrameArtEntry Load() => _entry ??= Read(LaunchComposer.DrawnBays);
+    public static FrameArtEntry Load(int bays)
+    {
+        if (!Entries.TryGetValue(bays, out var entry))
+        {
+            entry = Read(bays);
+            Entries[bays] = entry;
+        }
+
+        return entry;
+    }
 
     private static FrameArtEntry Read(int bays)
     {

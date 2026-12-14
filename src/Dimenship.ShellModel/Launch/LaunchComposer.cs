@@ -22,67 +22,76 @@ public sealed record HangarBot(ItemId Item, int Free, bool Taken, string? Note);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks: the same numbers the kernel will step, so
-/// the screen never promises a trip the craft does not fly. <see cref="Rounds"/> is the sorties at
-/// a mining site and 1 at a timed one.
+/// the screen never promises a trip the craft does not fly. <see cref="Rounds"/> is the rounds the
+/// crew flies at a mining site (<see cref="SiteWork.Rounds"/>) and 1 at a timed one.
+/// <see cref="OneBotTotal"/> is the same trip flown by one bot, the ghost a bigger crew is measured
+/// against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// </summary>
-public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, int Rounds)
+public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, int Rounds, long OneBotTotal)
 {
     /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/>.</summary>
     public long Total => Prep + Out + Work + Back;
+
+    /// <summary>The ticks the crew saves against one bot: 80 for two at the Shallow Rift.</summary>
+    public long Saving => OneBotTotal - Total;
 }
 
 /// <summary>
-/// The launch holoscreen's model (launch holoscreen spec, Decisions 3, 4, 5, 9 and 14 at part A's
-/// scope): the mission type, the site, the bays, the hangar's bots, the trip estimate, and the
+/// The launch holoscreen's model (launch holoscreen spec, Decisions 3, 4, 5, 9 and 14): the mission
+/// type, the site, the bays, the hangar's bots, the trip estimate, and the
 /// <see cref="LaunchExpedition"/> a LAUNCH press would issue. The screen renders it as
 /// <c>OperationsFocus</c> renders <see cref="ComposerModel"/>: a choice sets state here, then a
 /// <see cref="Refresh"/> against the latest snapshot, and the view draws what the model says.
 /// <para>
-/// It is <b>built afresh on each opening</b> and nothing about it is parked or saved. The bay's
-/// bot is derived (Decision 9: one bot if one is free), so a composer rebuilt from the snapshot
-/// shows what one kept across a view change would, and parking it would only be a second copy of
-/// the hangar that could go stale. It holds no float and no clock.
+/// It is <b>built afresh on each opening</b> and nothing about it is parked or saved. The bays'
+/// bots are derived (Decision 9: the crew last sent on a trip of this kind, clipped to the free bots
+/// and both limits), so a composer rebuilt from the snapshot shows what one kept across a view
+/// change would, and parking it would only be a second copy of the hangar that could go stale. The
+/// remembered crew is read off the snapshot's missions, the manifest of the latest of the kind, and
+/// stored nowhere: a count kept here would be lost on every opening, and one kept in the world would
+/// be the count stored a second way. It holds no float and no clock.
 /// </para>
 /// <para>
-/// It adds no launch rule of its own. <see cref="Command"/> is formed whenever the bay holds the
-/// site's bot, and a refusal is the kernel's, worded by the kernel (the spec's anti-goal): a
-/// composer that re-derived the launch's checks would one day disagree with them, and the screen
-/// would then hide a launch the kernel takes or offer one it refuses.
+/// It adds no launch rule of its own beyond the limits the content states: a bay past the least of
+/// the site's <c>botLimit</c> and the pad's <c>craftBays</c> is closed, because a bay the content
+/// forbids is not a choice to offer. <see cref="Command"/> is formed whenever a bay holds the site's
+/// bot, and a refusal is the kernel's, worded by the kernel (the spec's anti-goal): a composer that
+/// re-derived the launch's checks would one day disagree with them, and the screen would then hide a
+/// launch the kernel takes or offer one it refuses.
 /// </para>
 /// <para>
-/// The bay keeps two kinds of empty apart (ruling P10). A bay the player emptied with LEAVE EMPTY
-/// stays empty across refreshes until the player fills it, because refilling it would undo a choice
-/// behind the player's back. A bay that is empty because no bot of the site's type was free (none
-/// yet, or its bot left: another launch took it, or a refresh found it gone) fills again on a later
-/// refresh once one is free, because nobody chose that emptiness, and a screen open while ASSEMBLE
-/// finishes should not need the player to put the new bot in by hand.
-/// </para>
-/// <para>
-/// Every trip takes one bot in part A, so the second bay is drawn closed. Part B adds the count:
-/// a site's limit, more open bays, and <c>CLOSED · SITE LIMIT n</c> where the limit closes one.
+/// Each bay keeps two kinds of empty apart (ruling P10, per bay). A bay the player emptied with
+/// LEAVE EMPTY stays empty across refreshes until the player fills it, because refilling it would
+/// undo a choice behind the player's back. A bay that is empty because no bot of the site's type was
+/// free (none yet, or its bot left: another launch took it, or a refresh found it gone) fills again
+/// on a later refresh once one is free, because nobody chose that emptiness, and a screen open while
+/// ASSEMBLE finishes should not need the player to put the new bot in by hand. Bots go to the bays
+/// in bay order, so a bot that leaves empties the last bay that held one and never the first.
 /// </para>
 /// </summary>
 public sealed class LaunchComposer
 {
-    /// <summary>The bays the screen draws, open or not.</summary>
-    public const int DrawnBays = 2;
-
-    /// <summary>The second bay's note: true in part A, where every trip takes one bot.</summary>
-    public const string ClosedOneBotPerTrip = "CLOSED · ONE BOT PER TRIP";
-
-    /// <summary>An open bay's note when no bot of the site's type is free.</summary>
+    /// <summary>An open bay's note when no bot of the site's type is free for it.</summary>
     public const string AssembleOne = "ASSEMBLE ONE IN ROBOTICS";
 
     /// <summary>The first bay's note at a site that takes no bot, where the launch still goes.</summary>
     public const string NoBotNeeded = "NO BOT NEEDED";
 
+    /// <summary>
+    /// A filled bay's note when its bot leaves the rounds as they were without it: four sorties are
+    /// two rounds for two bots and still two for three, so the third flies and saves nothing, and
+    /// the screen says so rather than let the player spend a bot on a trip it does not shorten.
+    /// </summary>
+    public const string SavesNoTime = "SAVES NO TIME";
+
     private readonly ContentCatalog _catalog;
     private readonly long? _craftHold;
+    private readonly int _craftBays;
     private readonly IReadOnlyList<ItemId> _bots;
 
+    private readonly ItemId?[] _aboard;
+    private readonly BayChoice[] _choices;
     private WorldSnapshot? _snapshot;
-    private ItemId? _bay;
-    private bool _leftEmpty;
 
     public LaunchComposer(ContentCatalog catalog, Scenario scenario, ExecutorId pad)
     {
@@ -100,7 +109,13 @@ public sealed class LaunchComposer
         Hangar = facility.Hangar
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
         Title = $"LAUNCH · PAD {index + 1}";
-        _craftHold = catalog.Facility(facility.Archetype)?.CraftHold;
+        var archetype = catalog.Facility(facility.Archetype);
+        _craftHold = archetype?.CraftHold;
+
+        // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).
+        _craftBays = Math.Max(1, archetype?.CraftBays ?? 1);
+        _aboard = new ItemId?[_craftBays];
+        _choices = new BayChoice[_craftBays];
         _bots = catalog.Items.Where(i => i.Bot).Select(i => i.Id).ToList();
 
         Kinds = Enum.GetValues<MissionKind>().Where(k => catalog.Strata.Any(s => s.Kind == k)).ToList();
@@ -113,6 +128,17 @@ public sealed class LaunchComposer
         Site = Sites[0];
     }
 
+    /// <summary>
+    /// What the player last did to a bay. <see cref="Auto"/> is nothing, and the pre-fill decides;
+    /// <see cref="Filled"/> and <see cref="Emptied"/> are choices a refresh keeps.
+    /// </summary>
+    private enum BayChoice
+    {
+        Auto,
+        Filled,
+        Emptied,
+    }
+
     public ExecutorId Pad { get; }
 
     /// <summary>The storage this pad crews from, where every bot it could send is.</summary>
@@ -121,7 +147,7 @@ public sealed class LaunchComposer
     /// <summary>"LAUNCH · PAD 1": the pad by its place among the pads, as its Missions feed names it.</summary>
     public string Title { get; }
 
-    /// <summary>The mission kinds some site in the catalog has, in enum order. In part A none is locked.</summary>
+    /// <summary>The mission kinds some site in the catalog has, in enum order. None is locked yet.</summary>
     public IReadOnlyList<MissionKind> Kinds { get; }
 
     public MissionKind Kind { get; private set; }
@@ -131,16 +157,58 @@ public sealed class LaunchComposer
 
     public StratumDefinition Site { get; private set; }
 
+    /// <summary>
+    /// The bays a trip to the chosen site may fill: the least of the site's <c>botLimit</c> and the
+    /// pad's <c>craftBays</c>, which is the most the kernel lets one launch carry.
+    /// </summary>
+    public int OpenBays => Math.Min(Site.BotLimit, _craftBays);
+
+    /// <summary>"CLOSED · SITE LIMIT 1": a bay the site's limit closes.</summary>
+    public static string ClosedSiteLimit(int n) => $"CLOSED · SITE LIMIT {n}";
+
+    /// <summary>
+    /// One bay per bay of the pad's craft, in bay order. A bay past <see cref="OpenBays"/> is closed
+    /// with the limit. At a site that takes no bot every bay is closed and the first says why the
+    /// launch still goes.
+    /// </summary>
     public IReadOnlyList<LaunchBay> Bays
     {
         get
         {
-            var first = SiteBot is null
-                ? new LaunchBay(1, false, null, NoBotNeeded)
-                : new LaunchBay(1, true, _bay, _bay is null && !_leftEmpty ? AssembleOne : null);
-            return new[] { first, new LaunchBay(2, false, null, ClosedOneBotPerTrip) };
+            // The kernel's limit: one at a site that takes no bot, where a second bay carries nothing.
+            var limit = SiteBot is null ? 1 : OpenBays;
+            var spare = SiteBot is { } bot ? FreeOf(bot) - Crew : 0;
+            var bays = new List<LaunchBay>(_craftBays);
+            var ordinal = 0;
+            for (var i = 0; i < _craftBays; i++)
+            {
+                var number = i + 1;
+                if (SiteBot is null)
+                {
+                    bays.Add(new LaunchBay(number, false, null, number == 1 ? NoBotNeeded : ClosedSiteLimit(limit)));
+                }
+                else if (number > OpenBays)
+                {
+                    bays.Add(new LaunchBay(number, false, null, ClosedSiteLimit(limit)));
+                }
+                else if (_aboard[i] is not { } aboard)
+                {
+                    var missing = _choices[i] != BayChoice.Emptied && spare < 1;
+                    bays.Add(new LaunchBay(number, true, null, missing ? AssembleOne : null));
+                }
+                else
+                {
+                    ordinal++;
+                    bays.Add(new LaunchBay(number, true, aboard, ordinal >= 2 && AddsNoRound(ordinal) ? SavesNoTime : null));
+                }
+            }
+
+            return bays;
         }
     }
+
+    /// <summary>How many bays hold a bot: the crew a LAUNCH press sends.</summary>
+    public int Crew => _aboard.Count(bot => bot is not null);
 
     /// <summary>Every bot the catalog has, in declaration order, with its free count in the hangar.</summary>
     public IReadOnlyList<HangarBot> Stock =>
@@ -150,23 +218,32 @@ public sealed class LaunchComposer
             return new HangarBot(bot, FreeOf(bot), taken, taken ? null : NotFor(Site.Kind));
         }).ToList();
 
+    /// <summary>
+    /// The trip the crew in the bays would fly, beside the one-bot trip. An empty craft is estimated
+    /// as one bot, which is what a site taking no bot flies and what filling one bay would.
+    /// </summary>
     public TripEstimate Estimate
     {
         get
         {
-            var work = SiteWork.Of(Site, _craftHold);
-            var rounds = Site.Sortie is null ? 1 : work.Sorties;
+            var work = SiteWork.Of(Site, _craftHold, Math.Max(1, Crew));
+            var one = SiteWork.Of(Site, _craftHold);
+            var legs = SimulationEngine.LaunchPreparationTicks + (2 * Site.TransitTicks);
             return new TripEstimate(
-                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, work.WorkTicks, Site.TransitTicks, rounds);
+                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, work.WorkTicks, Site.TransitTicks,
+                Site.Sortie is null ? 1 : work.Rounds, legs + one.WorkTicks);
         }
     }
 
     /// <summary>
-    /// The launch a LAUNCH press issues: while the bay holds the site's bot, or the site takes none.
-    /// Null otherwise, and the screen's LAUNCH stands disabled.
+    /// The launch a LAUNCH press issues: the crew in the bays, or one at a site that takes no bot,
+    /// as the kernel counts it. Null while a site that needs a bot has none aboard, and the screen's
+    /// LAUNCH stands disabled.
     /// </summary>
     public LaunchExpedition? Command =>
-        SiteBot is null || _bay == SiteBot ? new LaunchExpedition(Pad, Site.Id) : null;
+        SiteBot is null ? new LaunchExpedition(Pad, Site.Id, 1)
+        : Crew > 0 ? new LaunchExpedition(Pad, Site.Id, Crew)
+        : null;
 
     /// <summary>"NOT FOR MINING": a hangar row's note for a bot the chosen site does not take.</summary>
     public static string NotFor(MissionKind kind) => $"NOT FOR {kind.ToString().ToUpperInvariant()}";
@@ -191,51 +268,106 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// Puts <paramref name="bot"/> in the first bay, or empties it when null (LEAVE EMPTY). A bot
-    /// the site does not take, or one the hangar has none free of, is refused: false, and nothing
-    /// changes, so the screen can never show a bay the launch would not fly.
+    /// Puts <paramref name="bot"/> in bay <paramref name="bay"/> (from 1), or empties it when null
+    /// (LEAVE EMPTY). A closed bay, a bot the site does not take, or one more bot than the hangar has
+    /// free is refused: false, and nothing changes, so the screen can never show bays the launch
+    /// would not fly.
     /// </summary>
-    public bool Fill(ItemId? bot)
+    public bool Fill(int bay, ItemId? bot)
     {
-        if (bot is null)
-        {
-            _bay = null;
-            _leftEmpty = true;
-            return true;
-        }
-
-        if (bot != SiteBot || FreeOf(bot.Value) < 1)
+        if (SiteBot is null || bay < 1 || bay > OpenBays)
         {
             return false;
         }
 
-        _bay = bot;
-        _leftEmpty = false;
+        var i = bay - 1;
+        if (bot is null)
+        {
+            _aboard[i] = null;
+            _choices[i] = BayChoice.Emptied;
+            return true;
+        }
+
+        if (bot != SiteBot || (_aboard[i] is null && FreeOf(bot.Value) - Crew < 1))
+        {
+            return false;
+        }
+
+        _aboard[i] = bot;
+        _choices[i] = BayChoice.Filled;
         return true;
     }
 
     /// <summary>
-    /// Reads the hangar off <paramref name="snapshot"/>. A bay whose bot is no longer free empties
-    /// (another launch took it, or it is gone), and a bay nobody emptied fills once a bot of the
-    /// site's type is free; a bay the player emptied is left as it is.
+    /// Reads the hangar off <paramref name="snapshot"/> and fills the bays again (Decision 9): in bay
+    /// order, every bay the player filled and every bay up to the remembered crew the player has not
+    /// emptied takes a free bot while one is left. A bay whose bot is no longer free empties, and fills
+    /// again once one is; a bay the player emptied is left as it is.
     /// </summary>
     public void Refresh(WorldSnapshot snapshot)
     {
         _snapshot = snapshot;
-        if (!_leftEmpty)
+        Settle();
+    }
+
+    private void Settle()
+    {
+        var bot = SiteBot;
+        var free = bot is { } b ? FreeOf(b) : 0;
+        var auto = Math.Min(Remembered(), OpenBays);
+        for (var i = 0; i < _craftBays; i++)
         {
-            _bay = SiteBot is { } bot && FreeOf(bot) >= 1 ? bot : null;
+            var wanted = bot is not null && i < OpenBays
+                         && (_choices[i] == BayChoice.Filled || (_choices[i] == BayChoice.Auto && i < auto));
+            if (wanted && free > 0)
+            {
+                _aboard[i] = bot;
+                free--;
+            }
+            else
+            {
+                _aboard[i] = null;
+            }
         }
     }
 
-    /// <summary>A new site forgets LEAVE EMPTY, which was a choice about the old one.</summary>
+    /// <summary>
+    /// The crew last sent on a trip of the chosen kind, from any pad: the bots in the manifest of the
+    /// latest such mission (the greatest departure tick, then the greatest id), whatever its phase,
+    /// because a trip called back while preparing still says what the player meant to send. One when
+    /// no trip of the kind has flown, or when the last took no bot.
+    /// </summary>
+    private int Remembered()
+    {
+        var last = _snapshot?.Missions
+            .Where(m => m.Kind == Kind)
+            .OrderByDescending(m => m.DepartedAtTick)
+            .ThenByDescending(m => m.Id.Value)
+            .FirstOrDefault();
+        if (last is null)
+        {
+            return 1;
+        }
+
+        var bots = last.Manifest.Where(a => _catalog.Item(a.Item)?.Bot == true).Sum(a => a.Quantity) / Units.MilliPerUnit;
+        return (int)Math.Max(1, bots);
+    }
+
+    /// <summary>
+    /// Whether the <paramref name="ordinal"/>th bot aboard leaves the work as it was with one fewer:
+    /// a sortie site's rounds unchanged, or a timed site, whose work is the same for any crew.
+    /// </summary>
+    private bool AddsNoRound(int ordinal) =>
+        SiteWork.Of(Site, _craftHold, ordinal).WorkTicks == SiteWork.Of(Site, _craftHold, ordinal - 1).WorkTicks;
+
+    /// <summary>A new kind or site forgets every LEAVE EMPTY and every fill, which were choices about the old one.</summary>
     private void Reselect()
     {
-        _leftEmpty = false;
-        _bay = null;
+        Array.Fill(_choices, BayChoice.Auto);
+        Array.Fill(_aboard, null);
         if (_snapshot is not null)
         {
-            Refresh(_snapshot);
+            Settle();
         }
     }
 

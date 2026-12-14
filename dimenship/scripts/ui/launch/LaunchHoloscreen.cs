@@ -446,7 +446,7 @@ public sealed partial class LaunchHoloscreen : Control
         _stockList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         rail.AddChild(_stockList);
 
-        _stage = new FlightPlanStage { BayChosen = OpenPicker };
+        _stage = new FlightPlanStage { BayChosen = OpenPicker, Bays = _composer.Bays.Count };
         middle.AddChild(_stage);
 
         return middle;
@@ -834,7 +834,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>Row <paramref name="index"/> of the picker: a bot from the hangar, or LEAVE EMPTY after the last.</summary>
     private void Pick(int index)
     {
-        _composer.Fill(index < _stock.Count ? _stock[index].Item : null);
+        _composer.Fill(1, index < _stock.Count ? _stock[index].Item : null);
         ClearRefusal();
         _picker?.Close();
         Render();

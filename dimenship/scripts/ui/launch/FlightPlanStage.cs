@@ -116,6 +116,9 @@ public sealed partial class FlightPlanStage : Control
     /// <summary>A bay's box was pressed, with its index from 0.</summary>
     public Action<int>? BayChosen { get; set; }
 
+    /// <summary>How many bay boxes to draw: the composer's bays, one per bay of the pad's craft.</summary>
+    public required int Bays { get; init; }
+
     public override void _Ready()
     {
         ClipContents = true;
@@ -123,7 +126,7 @@ public sealed partial class FlightPlanStage : Control
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
 
-        _entry = CraftBayArt.Load();
+        _entry = CraftBayArt.Load(Bays);
 
         _craft = new TextureRect
         {
@@ -153,7 +156,7 @@ public sealed partial class FlightPlanStage : Control
         _out = Reading();
         _back = Reading();
 
-        for (var bay = 0; bay < LaunchComposer.DrawnBays; bay++)
+        for (var bay = 0; bay < Bays; bay++)
         {
             var box = new FittingBox(bay, $"BAY {bay + 1}", subline: true, glass: true, artArea: BayArt)
             {
