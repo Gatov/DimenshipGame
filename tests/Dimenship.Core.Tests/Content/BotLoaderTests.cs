@@ -29,6 +29,7 @@ public class BotLoaderTests
               "yields": [ {{yields}} ],
               "transitTicks": 5,
               "workTicks": 10,
+              "botLimit": 1,
               "energyCost": 0,
               "hazardPermille": 0
             }

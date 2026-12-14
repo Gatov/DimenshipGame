@@ -527,16 +527,28 @@ public sealed class JsonContentSource : IContentSource
                 errors.Add(new ContentError(path, $"{at}.craftHold", "only a mission_dock has a craft hold."));
             }
 
+            // The bays are the craft's too, so they follow the hold's rule exactly: a dock says how
+            // many, positive, and nothing else may claim any.
+            int? craftBays = null;
+            if (type == FacilityType.MissionDock)
+            {
+                craftBays = Count(dto.CraftBays, path, $"{at}.craftBays", errors);
+            }
+            else if (dto.CraftBays is not null)
+            {
+                errors.Add(new ContentError(path, $"{at}.craftBays", "only a mission_dock has craft bays."));
+            }
+
             if (id is null || label is null || type is null || rate is null || draw is null
                 || switchOver is null || buffer is null || commandable is null || purpose is null
-                || (type == FacilityType.MissionDock && craftHold is null))
+                || (type == FacilityType.MissionDock && (craftHold is null || craftBays is null)))
             {
                 continue;
             }
 
             result.Add(new FacilityArchetype(
                 new FacilityArchetypeId(id), label, type.Value, rate.Value, draw.Value,
-                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold));
+                switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays));
         }
 
         return result;
@@ -667,6 +679,7 @@ public sealed class JsonContentSource : IContentSource
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
+            var botLimit = Count(dto.BotLimit, path, $"{at}.botLimit", errors);
 
             // Required, though it may be empty: a site that asks for nothing should say so, and an
             // omitted field defaulting to nothing would launch an expedition with no one aboard.
@@ -714,14 +727,14 @@ public sealed class JsonContentSource : IContentSource
             }
 
             if (id is null || label is null || kind is null || dto.Requires is null || transit is null
-                || !workValid || energy is null || hazard is null)
+                || !workValid || energy is null || hazard is null || botLimit is null)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, requires, yields, transit.Value,
-                work, energy.Value, hazard.Value, sortie));
+                work, energy.Value, hazard.Value, botLimit.Value, sortie));
         }
 
         return result;
@@ -1869,6 +1882,28 @@ public sealed class JsonContentSource : IContentSource
         }
 
         return value;
+    }
+
+    /// <summary>
+    /// A positive count of things (bays, bots), read as an int because it is a count and no quantity,
+    /// and refused past <see cref="int.MaxValue"/> rather than truncated: a limit that wrapped to a
+    /// small or negative number would silently change how many a trip may carry.
+    /// </summary>
+    private static int? Count(long? value, string path, string at, List<ContentError> errors)
+    {
+        var positive = Positive(value, path, at, errors);
+        if (positive is null)
+        {
+            return null;
+        }
+
+        if (positive > int.MaxValue)
+        {
+            errors.Add(new ContentError(path, at, $"is {positive}; it is a count and cannot pass {int.MaxValue}."));
+            return null;
+        }
+
+        return (int)positive.Value;
     }
 
     private static long? NonNegative(long? value, string path, string at, List<ContentError> errors)

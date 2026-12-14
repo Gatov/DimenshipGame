@@ -109,12 +109,15 @@ internal sealed class WorldBuilder
         ItemId? constructionUnit = null,
         string purpose = "Test facility.",
         long? craftHold = null,
-        StorageId? hangar = null)
+        StorageId? hangar = null,
+        int? craftBays = null)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
         _facilityArchetypes.Add(new FacilityArchetype(
             archetype, id.Value, type, workRate, standingDraw, switchOverTicks,
-            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold));
+            BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
+            // A dock authors its bays, as the loader requires, so a test-built one is no exception.
+            craftBays ?? (type == FacilityType.MissionDock ? 2 : null)));
 
         _facilities.Add(new ScenarioFacility(
             id, archetype, null, storage ?? Hold, initialSchematic, builtAtStart, Cell())
@@ -162,21 +165,22 @@ internal sealed class WorldBuilder
     /// <summary>
     /// A site an expedition can go to. Energy and hazard are zero: the kernel reads neither
     /// (<see cref="StratumDefinition"/> says why), so a test that set them would be asserting nothing.
+    /// The bot limit is one unless a test says otherwise, as step A's one-bot launch was.
     /// </summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks)
+        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks, int botLimit = 1)
     {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0));
+        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0, botLimit));
         return this;
     }
 
     /// <summary>A sortie site: its work is as many sorties of <paramref name="sortie"/> as carry its one yield.</summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        ItemAmount yield, long transitTicks, SortiePlan sortie)
+        ItemAmount yield, long transitTicks, SortiePlan sortie, int botLimit = 1)
     {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, sortie));
+        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, botLimit, sortie));
         return this;
     }
 

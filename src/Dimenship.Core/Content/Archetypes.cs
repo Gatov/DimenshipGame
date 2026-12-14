@@ -67,6 +67,14 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// dock and refuses it elsewhere; a test-built dock may leave it null, which
 /// <see cref="SiteWork"/> reads as uncapped.
 /// </para>
+/// <para>
+/// <see cref="CraftBays"/> is a mission dock's as well: how many bays its craft has, each holding one
+/// bot (launch holoscreen step B). It is the pad's and not the site's for the craft's own reason, and
+/// beside the site's <see cref="StratumDefinition.BotLimit"/> it bounds how many bots one trip may
+/// carry: the least of the two. The loader requires it, positive, on a dock and refuses it elsewhere,
+/// so a trip's crew is never bounded by a number nobody authored. A test-built dock may leave it
+/// null, which nothing yet reads as more than one bay.
+/// </para>
 /// </summary>
 public sealed record FacilityArchetype(
     FacilityArchetypeId Id,
@@ -79,7 +87,8 @@ public sealed record FacilityArchetype(
     bool Commandable,
     ItemId? ConstructionUnit,
     string Purpose,
-    long? CraftHold = null);
+    long? CraftHold = null,
+    int? CraftBays = null);
 
 /// <summary>
 /// What a class of transport line is. It has no configuration and so no switch-over: a line is
@@ -161,6 +170,14 @@ public sealed record ReactorArchetype(
 /// wrong a demo cannot recover from on stage.
 /// </para>
 /// <para>
+/// <see cref="BotLimit"/> is the most bots one trip to this site may carry, and it is required and
+/// positive on every site, one that requires no bot included. Beside the pad's
+/// <see cref="FacilityArchetype.CraftBays"/> it bounds a trip's crew: the least of the two. It is the
+/// site's because a site decides how many hands it can use (the archive's one evidence fragment gains
+/// nothing from a second bot), and it is never defaulted, because a default of one would hide a site
+/// whose author forgot to say.
+/// </para>
+/// <para>
 /// A site authors its work one of two ways, and exactly one (the space mining bot spec). A
 /// <b>timed</b> site authors <see cref="WorkTicks"/>. A <b>sortie</b> site authors
 /// <see cref="Sortie"/> instead: its bot flies out, mines one load and flies back, again and again
@@ -180,6 +197,7 @@ public sealed record StratumDefinition(
     long? WorkTicks,
     long EnergyCost,
     long HazardPermille,
+    int BotLimit,
     SortiePlan? Sortie = null);
 
 /// <summary>

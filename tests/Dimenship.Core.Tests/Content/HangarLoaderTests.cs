@@ -26,7 +26,8 @@ public class HangarLoaderTests
                       "commandable": false,
                       "constructionUnit": null,
                       "purpose": "Test dock.",
-                      "craftHold": 100000
+                      "craftHold": 100000,
+                      "craftBays": 2
                     },
                 """)
             .Edit(ContentTree.Storages, "\"storages\": [", """

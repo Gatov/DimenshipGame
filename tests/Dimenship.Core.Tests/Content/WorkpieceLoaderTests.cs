@@ -133,6 +133,7 @@ public class WorkpieceLoaderTests
                       "yields": [ { "item": "blank", "quantity": 100 } ],
                       "transitTicks": 5,
                       "workTicks": 10,
+                      "botLimit": 1,
                       "energyCost": 0,
                       "hazardPermille": 0
                     }
@@ -161,6 +162,7 @@ public class WorkpieceLoaderTests
                       "yields": [],
                       "transitTicks": 5,
                       "workTicks": 10,
+                      "botLimit": 1,
                       "energyCost": 0,
                       "hazardPermille": 0
                     }

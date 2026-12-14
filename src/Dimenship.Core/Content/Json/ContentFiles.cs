@@ -135,6 +135,12 @@ public sealed record FacilityDto
     /// </summary>
     public long? CraftHold { get; init; }
 
+    /// <summary>
+    /// Required, and positive, on a <c>mission_dock</c> and refused on any other type: how many bays
+    /// the pad's craft has, each holding one bot.
+    /// </summary>
+    public long? CraftBays { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -271,6 +277,9 @@ public sealed record StratumDto
     public long? EnergyCost { get; init; }
 
     public long? HazardPermille { get; init; }
+
+    /// <summary>Required and positive on every site: the most bots one trip here may carry.</summary>
+    public long? BotLimit { get; init; }
 
     public string? Notes { get; init; }
 }

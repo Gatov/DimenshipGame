@@ -18,13 +18,13 @@ public class SiteWorkTests
         new StratumId("rift"), "Rift", MissionKind.Mining,
         new[] { new ItemAmount(new ItemId("extraction_bot"), 1000) },
         new[] { new ItemAmount(MatterMix, amount) },
-        TransitTicks: 20, WorkTicks: null, EnergyCost: 0, HazardPermille: 0,
+        TransitTicks: 20, WorkTicks: null, EnergyCost: 0, HazardPermille: 0, BotLimit: 2,
         Sortie: new SortiePlan(Load: 20000, Ticks: 40));
 
     private static StratumDefinition Archive() => new(
         new StratumId("archive"), "Archive", MissionKind.Investigation,
         Array.Empty<ItemAmount>(), new[] { new ItemAmount(MatterMix, 500) },
-        TransitTicks: 20, WorkTicks: 200, EnergyCost: 0, HazardPermille: 0);
+        TransitTicks: 20, WorkTicks: 200, EnergyCost: 0, HazardPermille: 0, BotLimit: 1);
 
     [Test]
     public void ARiftSite_IsFourSortiesOfForty_AndLandsEighty()

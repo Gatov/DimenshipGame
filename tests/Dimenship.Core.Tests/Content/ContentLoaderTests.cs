@@ -718,7 +718,7 @@ public class ContentLoaderTests
     /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
     private static string Site(
         string? kind, string? requires, long? transit = 5, long? work = 10, string extra = "",
-        string? sortie = null, string yields = """[ { "item": "alloy", "quantity": 500 } ]""") => $$"""
+        string? sortie = null, string yields = """[ { "item": "alloy", "quantity": 500 } ]""", long? botLimit = 1) => $$"""
         {
           "strata": [
             {
@@ -730,6 +730,7 @@ public class ContentLoaderTests
               {{(transit is null ? "" : $"\"transitTicks\": {transit},")}}
               {{(work is null ? "" : $"\"workTicks\": {work},")}}
               {{(sortie is null ? "" : "\"sortie\": " + sortie + ",")}}
+              {{(botLimit is null ? "" : $"\"botLimit\": {botLimit},")}}
               {{extra}}
               "energyCost": 0,
               "hazardPermille": 0
@@ -904,18 +905,19 @@ public class ContentLoaderTests
     public void ACraftHold_OnAMissionDock_Loads()
     {
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000,")
+            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000, \"craftBays\": 2,")
             .Load();
 
         Assert.That(Messages(result), Is.Empty);
         Assert.That(result.Catalog!.Facility(new FacilityArchetypeId("collector"))!.CraftHold, Is.EqualTo(100000));
+        Assert.That(result.Catalog.Facility(new FacilityArchetypeId("collector"))!.CraftBays, Is.EqualTo(2));
     }
 
     [Test]
     public void AMissionDockWithoutACraftHold_IsRejected()
     {
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\",")
+            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftBays\": 2,")
             .Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftHold"), Is.True,
@@ -931,6 +933,78 @@ public class ContentLoaderTests
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[0].craftHold"), Is.True,
             string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void ADockWithoutCraftBays_IsRefused_NamingTheArchetype()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000,")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftBays" && e.Message.Contains("required")),
+            Is.True, string.Join("\n", Messages(result)));
+        Assert.That(result.Succeeded, Is.False);
+    }
+
+    [Test]
+    public void CraftBaysOnAnArchetypeThatIsNotADock_IsRefused()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Facilities, "\"type\": \"matter_reactor\",", "\"type\": \"matter_reactor\", \"craftBays\": 2,")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[0].craftBays" && e.Message.Contains("only a mission_dock")),
+            Is.True, string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void ACraftBaysOfZero_IsRefused()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Facilities, "\"type\": \"extractor\",", "\"type\": \"mission_dock\", \"craftHold\": 100000, \"craftBays\": 0,")
+            .Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftBays"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void ASiteWithoutABotLimit_IsRefused_NamingTheSite()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, botLimit: null)).Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].botLimit" && e.Message.Contains("required")),
+            Is.True, string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void ABotLimitOfZero_IsRefused()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, botLimit: 0)).Load();
+
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].botLimit"), Is.True,
+            string.Join("\n", Messages(result)));
+    }
+
+    [Test]
+    public void ABotLimit_LoadsOntoItsSite()
+    {
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, botLimit: 3)).Load();
+
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(result.Catalog!.Stratum(new StratumId("shelf"))!.BotLimit, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void TheShippedVessel_AuthorsTwoBaysAndTheSitesLimits()
+    {
+        Assert.That(Shipped.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftBays, Is.EqualTo(2));
+        Assert.That(Shipped.Catalog.Stratum(new StratumId("shallow_rift"))!.BotLimit, Is.EqualTo(2));
+        Assert.That(Shipped.Catalog.Stratum(new StratumId("native_archive"))!.BotLimit, Is.EqualTo(1));
     }
 
     [Test]
