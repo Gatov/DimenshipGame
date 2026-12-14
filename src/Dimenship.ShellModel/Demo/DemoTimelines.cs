@@ -80,22 +80,24 @@ public static class DemoTimelines
     /// patrol.
     /// </summary>
     /// <remarks>
-    /// Sortie <c>k</c> occupies <c>[SlotStart(k), SlotStart(k + 1))</c>, the kernel's own boundaries
-    /// (<see cref="SiteWork.SlotStart"/>), and not <c>k × 1000 / n</c>: the pad's card and the
-    /// panel's header read the sortie under way through <see cref="SiteWork.SortieAt"/>, and a slot
+    /// Round <c>k</c> occupies <c>[RoundStart(k), RoundStart(k + 1))</c>, the kernel's own boundaries
+    /// (<see cref="SiteWork.RoundStart"/>), and not <c>k × 1000 / n</c>: the pad's card and the
+    /// panel's header read the round under way through <see cref="SiteWork.RoundAt"/>, and a slot
     /// laid out by a second rounding would have the header say sortie 3 while the bot still unloads
     /// sortie 2. Each step ends at its cumulative share of the slot rounded down, and the last at
     /// the slot's end exactly, so the events tile the work with no gap and no overlap.
     /// </remarks>
     public static MissionTimeline Rift(SiteWork work)
     {
-        var events = new List<TimelineEvent>(SortieShares.Length * work.Sorties);
-        for (var k = 0; k < work.Sorties; k++)
+        // One lane, flown by rounds: with one bot a round is a sortie, so this is the timeline it
+        // always was. A crew's further lanes are not drawn yet.
+        var events = new List<TimelineEvent>(SortieShares.Length * work.Rounds);
+        for (var k = 0; k < work.Rounds; k++)
         {
             var rock = $"rock_{(k % RiftRocks) + 1}";
             var stand = $"stand_{(k % RiftRocks) + 1}";
-            var start = work.SlotStart(k);
-            var length = work.SlotStart(k + 1) - start;
+            var start = work.RoundStart(k);
+            var length = work.RoundStart(k + 1) - start;
             var at = start;
             foreach (var (kind, until) in SortieShares)
             {

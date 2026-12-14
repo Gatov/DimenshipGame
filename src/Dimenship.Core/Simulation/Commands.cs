@@ -88,9 +88,17 @@ public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To)
 /// held at its own destination from the launch on, so a bot assembled while its brother is away
 /// cannot take the room the returning one needs. Refused, changing nothing, for a facility that is
 /// not a built pad, a site the catalog lacks, a pad with a mission still under way, a pad with no
-/// hangar, a hangar short of free bots, or a pad's hold without room for what the site sends back.
+/// hangar, a crew of <paramref name="Bots"/> outside what the pad and the site allow, a hangar short
+/// of free bots for the whole crew, or a pad's hold without room for what the site sends back.
+/// <para>
+/// <paramref name="Bots"/> is the crew (launch holoscreen spec, step B): each bay holds one bot of
+/// the site's <c>requires</c>, and the count allowed is 1 up to the least of the site's
+/// <c>botLimit</c> and the pad's <c>craftBays</c>, or exactly 1 at a site that requires no bot. It
+/// defaults to one, so every launch issued before crews existed, the demo's included, is the same
+/// command it was.
+/// </para>
 /// </summary>
-public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site) : Command;
+public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots = 1) : Command;
 
 /// <summary>
 /// Calls a launch back while its craft is still preparing on the pad: the bots go back into the

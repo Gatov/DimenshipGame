@@ -131,7 +131,7 @@ public sealed partial class SimulationEngine
                 return Done(move.Plan, Move(move.Plan, move.Schematic, move.To));
 
             case LaunchExpedition launch:
-                Launch(launch.Dock, launch.Site);
+                Launch(launch.Dock, launch.Site, launch.Bots);
                 return Done();
 
             case CancelExpedition cancel:

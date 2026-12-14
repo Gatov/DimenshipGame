@@ -168,5 +168,14 @@ public class TripClockTests
             "a smaller hold is fewer sorties and a shorter trip");
     }
 
+    [Test]
+    public void TwoBotsToTheRift_WorkEightyTicks_AndTheTripIsOneHundredThirty()
+    {
+        var rift = Site("shallow_rift");
+
+        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, DockCraftHold, bots: 2)), Is.EqualTo(130),
+            "two bots fly the four sorties in two rounds");
+    }
+
     private static long? DockCraftHold => Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
 }

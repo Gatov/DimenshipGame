@@ -66,9 +66,9 @@ public static class PacedSortie
             return kernel;
         }
 
-        var sortie = work.SortieAt(kernel.PhasePermille);
-        var slotStart = work.SlotStart(sortie);
-        var slotEnd = work.SlotStart(sortie + 1);
+        var sortie = work.RoundAt(kernel.PhasePermille);
+        var slotStart = work.RoundStart(sortie);
+        var slotEnd = work.RoundStart(sortie + 1);
 
         var slotMs = MsIntoSortie(work, slotStart, slotEnd * work.WorkTicks, msPerTick);
         if (slotMs < OutboundMs + ReturnMs)

@@ -305,9 +305,9 @@ public class DemoTimelinesTests
             var bot = DemoTimelines.Rift(work).Bot;
             for (var k = 0; k < n; k++)
             {
-                Assert.That(bot[5 * k].Start, Is.EqualTo(work.SlotStart(k)), $"n={n} sortie {k}");
-                Assert.That(work.SortieAt(bot[5 * k].Start), Is.EqualTo(k));
-                Assert.That(work.SortieAt(bot[5 * k + 4].End - 1), Is.EqualTo(k), "the unload is still this sortie's");
+                Assert.That(bot[5 * k].Start, Is.EqualTo(work.RoundStart(k)), $"n={n} sortie {k}");
+                Assert.That(work.RoundAt(bot[5 * k].Start), Is.EqualTo(k));
+                Assert.That(work.RoundAt(bot[5 * k + 4].End - 1), Is.EqualTo(k), "the unload is still this sortie's");
             }
         }
     }

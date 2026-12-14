@@ -419,14 +419,14 @@ public class WorldSaveTests
     /// sent to the Shallow Rift. Seeded in state rather than built and ordered, which takes 421
     /// ticks and proves nothing a save test needs.
     /// </summary>
-    private static SimulationEngine Launched()
+    private static SimulationEngine Launched(int bots = 1)
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
         state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
-            .Add(new StoredItem(DefaultVessel.ExtractionBot, 1_000));
+            .Add(new StoredItem(DefaultVessel.ExtractionBot, bots * 1_000L));
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift);
+        engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift, bots);
         return engine;
     }
 
@@ -488,6 +488,39 @@ public class WorldSaveTests
             "the bot is home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
             "and the yield in the pad's hold");
+        Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
+    }
+
+    [Test]
+    public void ASaveMadeWithTwoBotsAway_LandsBothInTheHangar_AfterLoading()
+    {
+        // The crew is read off the saved manifest and nowhere else, so a load that lost the count
+        // would fly the work a round at a time with one bot and land on another tick.
+        var catalog = Shipped.Catalog;
+        var original = Launched(bots: 2);
+        var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
+        while (original.State.Missions.Missions.Single().Phase != MissionPhase.Working)
+        {
+            original.Advance(1);
+        }
+
+        var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
+        Assert.That(loaded.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
+
+        foreach (var engine in new[] { original, loaded })
+        {
+            while (engine.State.Missions.Missions.Single().Phase != MissionPhase.Delivered)
+            {
+                Assert.That(engine.State.Clock.Tick, Is.LessThan(1_000), "the craft never came home");
+                engine.Advance(1);
+            }
+        }
+
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(130), "two rounds, not four");
+        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
+            "both bots are home in the hangar");
+        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
     }
 

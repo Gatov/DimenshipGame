@@ -31,7 +31,26 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// either as drift before this is read.
     /// </summary>
     public SiteWork WorkOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, CraftHoldOf(mission)) : SiteWork.None;
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, CraftHoldOf(mission), CrewOf(mission)) : SiteWork.None;
+
+    /// <summary>
+    /// How many bots <paramref name="mission"/> carries: the whole bots in its manifest, and one
+    /// when it carries none (a site that requires no bot). The manifest is the one record of the
+    /// crew; a count saved beside it would be a second copy a load could find disagreeing.
+    /// </summary>
+    private int CrewOf(Mission mission)
+    {
+        long bots = 0;
+        foreach (var amount in mission.Manifest)
+        {
+            if (catalog.Item(amount.Item) is { Bot: true })
+            {
+                bots += amount.Quantity;
+            }
+        }
+
+        return bots == 0 ? 1 : (int)(bots / Units.MilliPerUnit);
+    }
 
     /// <summary>What lands from <paramref name="mission"/>'s site, as <see cref="SiteWork.YieldsOf"/> caps it.</summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>

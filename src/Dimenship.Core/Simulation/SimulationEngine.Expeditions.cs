@@ -52,13 +52,19 @@ public sealed partial class SimulationEngine
     /// is that plan's until a command lets it go; launching it would leave the plan's claim
     /// standing over stock that has left the vessel.
     /// </para>
+    /// <para>
+    /// <paramref name="bots"/> is the crew: the site's <c>requires</c> is taken that many times, in
+    /// one withdrawal per item after every check, and the manifest records each item once with the
+    /// total. The manifest is the crew's one record; the work (<c>Resolver.WorkOf</c>), the room held
+    /// for the return and a cancel all read it, so none keeps a second count.
+    /// </para>
     /// </summary>
-    public MissionId Launch(ExecutorId dock, StratumId site)
+    public MissionId Launch(ExecutorId dock, StratumId site, int bots = 1)
     {
-        var (pad, hangar, stratum) = RequireLaunchable(dock, site);
+        var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
         var now = State.Clock.Tick;
 
-        foreach (var required in stratum.Requires)
+        foreach (var required in crew)
         {
             _storage.Withdraw(hangar, required.Item, required.Quantity);
         }
@@ -74,7 +80,7 @@ public sealed partial class SimulationEngine
             ArrivesAtTick = now + LaunchPreparationTicks,
             Destination = pad.LocalStorage,
         };
-        mission.Manifest.AddRange(stratum.Requires);
+        mission.Manifest.AddRange(crew);
         State.Missions.Missions.Add(mission);
 
         Emit(EventCategory.Logistics, EventCode.ExpeditionLaunched, pad.Id.Value,
@@ -89,10 +95,19 @@ public sealed partial class SimulationEngine
     /// only if the last check runs before the first write.
     /// <para>
     /// Requirements of one item are summed before they are compared, so a site that lists an item
-    /// twice is refused for the total rather than launched with half of it withdrawn.
+    /// twice is refused for the total rather than launched with half of it withdrawn. The sums are
+    /// the crew's: the site's <c>requires</c> times <paramref name="bots"/>, which is what the
+    /// launch withdraws and the manifest records, so the shortage named is for the whole crew.
+    /// </para>
+    /// <para>
+    /// The count is checked before the stock, so a crew no pad could carry is told the limit and
+    /// not sent to find bots it could never launch. The limit is the least of the site's
+    /// <c>botLimit</c> and the pad's <c>craftBays</c> (a dock that never authored bays has one), and
+    /// exactly one at a site that requires no bot, where a second bay would carry nothing.
     /// </para>
     /// </summary>
-    private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site) RequireLaunchable(ExecutorId dock, StratumId site)
+    private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site, IReadOnlyList<ItemAmount> Crew) RequireLaunchable(
+        ExecutorId dock, StratumId site, int bots)
     {
         if (!_facilitiesById.TryGetValue(dock, out var pad))
         {
@@ -128,9 +143,15 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{name}' has no hangar to launch from.");
         }
 
+        var most = stratum.Requires.Count == 0 ? 1 : Math.Min(stratum.BotLimit, Archetype(pad).CraftBays ?? 1);
+        if (bots < 1 || bots > most)
+        {
+            throw new ArgumentException($"'{name}' can send 1 to {most} bots to {stratum.Label}.");
+        }
+
         // GroupBy keeps first-seen order, so the shortage named is still the first one listed.
         var needs = stratum.Requires.GroupBy(
-            r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity)));
+            r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity) * bots)).ToList();
 
         foreach (var need in needs)
         {
@@ -154,7 +175,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
 
-        return (pad, hangar, stratum);
+        return (pad, hangar, stratum, needs);
     }
 
     /// <summary>

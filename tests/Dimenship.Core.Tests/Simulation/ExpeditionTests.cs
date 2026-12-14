@@ -3,6 +3,7 @@ using Dimenship.Core.Planning;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -41,7 +42,7 @@ public class ExpeditionTests
     /// storage holds, so 1000 makes a hangar with room for one bot and no more.
     /// </summary>
     private static WorldBuilder Vessel(
-        bool built = true, long bots = 1_000, long botCapacity = 1_000_000, bool withHangar = true) =>
+        bool built = true, long bots = 1_000, long botCapacity = 1_000_000, bool withHangar = true, int botLimit = 1) =>
         new WorldBuilder()
             .Item(Bot, holdCapacity: botCapacity, bot: true)
             .Item(Ore)
@@ -53,7 +54,12 @@ public class ExpeditionTests
                 hangar: withHangar ? Hangar : null)
             .Producer(Smelter, FacilityType.MatterReactor, null)
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
-                new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work);
+                new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work, botLimit: botLimit)
+            .Stratum(Survey, MissionKind.Investigation, Array.Empty<ItemAmount>(),
+                Array.Empty<ItemAmount>(), transitTicks: Transit, workTicks: Work, botLimit: 2);
+
+    /// <summary>A site that requires no bot, whose limit of two a crewless trip can never use.</summary>
+    private static readonly StratumId Survey = new("survey");
 
     private static readonly StratumId Belt = new("belt");
 
@@ -636,6 +642,141 @@ public class ExpeditionTests
         Assert.That(engine.State.Claims.Held(plan.Plan, Hangar, Bot), Is.EqualTo(1_000), "the plan receives the returned bots");
         Assert.That(engine.Free(Hangar, Bot), Is.Zero);
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+    }
+
+    [Test]
+    public void LaunchingTwo_TakesTwoFromTheHangar_AndBothComeHome()
+    {
+        var engine = ShippedPadWithBots(2);
+        var mixBefore = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
+        var launchedAt = engine.State.Clock.Tick;
+
+        var result = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, Bots: 2));
+
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.Zero, "both bots left the hangar");
+        var mission = engine.State.Missions.Missions.Single();
+        Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 2_000) }),
+            "one entry for the item, carrying the whole crew");
+        Assert.That(engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2));
+        Assert.That(engine.Snapshot.Missions.Single().Work.Rounds, Is.EqualTo(2));
+
+        engine.Advance(129);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound), "two rounds of forty, so the trip is 130 ticks");
+
+        engine.Advance(1);
+        Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + 130));
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000), "both bots are home");
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+            "the yield is the site's, whatever the crew");
+        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+    }
+
+    [Test]
+    public void LaunchingThreeToTheRift_IsRefused_NamingTheLimit()
+    {
+        var engine = ShippedPadWithBots(3);
+
+        AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, Bots: 3),
+            "'Launch Pad 1' can send 1 to 2 bots to Shallow Rift.");
+    }
+
+    [Test]
+    public void LaunchingTwoToTheArchive_IsRefused()
+    {
+        var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
+
+        AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeArchive, Bots: 2),
+            "'Launch Pad 1' can send 1 to 1 bots to Native Strata Archive.", DefaultVessel.EvidenceBot);
+    }
+
+    [Test]
+    public void LaunchingTwo_WithOneFree_IsRefused_ForTheTotal()
+    {
+        AssertRefused(
+            Vessel(botLimit: 2).Engine(), new LaunchExpedition(Pad, Rift, Bots: 2),
+            $"'hangar' has {Units.Format(1_000)} bot free to send; the site needs {Units.Format(2_000)}.");
+    }
+
+    [Test]
+    public void LaunchingZero_IsRefused()
+    {
+        AssertRefused(Vessel(botLimit: 2).Engine(), new LaunchExpedition(Pad, Rift, Bots: 0), "'pad' can send 1 to 2 bots to rift.");
+        AssertRefused(Vessel(botLimit: 2).Engine(), new LaunchExpedition(Pad, Rift, Bots: -1), "'pad' can send 1 to 2 bots to rift.");
+    }
+
+    [Test]
+    public void TheCount_IsBoundedByThePadsBays_AsWellAsTheSitesLimit()
+    {
+        var engine = Vessel(bots: 3_000, botLimit: 3).Engine();
+
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, Bots: 3), "'pad' can send 1 to 2 bots to rift.");
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, Bots: 2)), Is.InstanceOf<CommandAccepted>());
+    }
+
+    [Test]
+    public void TheCount_IsCheckedBeforeTheStock()
+    {
+        AssertRefused(Vessel(bots: 0, botLimit: 2).Engine(), new LaunchExpedition(Pad, Rift, Bots: 3),
+            "'pad' can send 1 to 2 bots to rift.");
+    }
+
+    [Test]
+    public void ASiteThatRequiresNoBot_LaunchesOne_AndRefusesMore()
+    {
+        var engine = Vessel(bots: 2_000).Engine();
+
+        AssertRefused(engine, new LaunchExpedition(Pad, Survey, Bots: 2), "'pad' can send 1 to 1 bots to survey.");
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Survey)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.State.Missions.Missions.Single().Manifest, Is.Empty, "a crewless trip takes nothing");
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000));
+        Assert.That(engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(1), "a manifest with no bot reads as a crew of one");
+    }
+
+    [Test]
+    public void CancellingATwoBotLaunch_PutsBothBack()
+    {
+        var engine = Vessel(bots: 2_000, botLimit: 2).Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift, Bots: 2));
+        var mission = engine.State.Missions.Missions.Single();
+        Assert.That(engine.Available(Hangar, Bot), Is.Zero);
+
+        var result = engine.Execute(new CancelExpedition(mission.Id));
+
+        Assert.That(result, Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000), "both bots are back");
+        Assert.That(engine.Free(Hangar, Bot), Is.EqualTo(2_000));
+        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
+    }
+
+    /// <summary>
+    /// The shipped vessel with Launch Pad 1 built and <paramref name="count"/> whole bots of
+    /// <paramref name="bot"/> (the extraction bot unless named) seeded in the hangar, as a test seeds
+    /// a crew rather than assembles one.
+    /// </summary>
+    private static SimulationEngine ShippedPadWithBots(int count, ItemId? bot = null)
+    {
+        var state = Shipped.State();
+        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
+        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
+            .Add(new StoredItem(bot ?? DefaultVessel.ExtractionBot, count * 1_000L));
+        return new SimulationEngine(Shipped.Catalog, state);
+    }
+
+    private static void AssertShippedRefused(SimulationEngine engine, Command command, string sentence, ItemId? bot = null)
+    {
+        var item = bot ?? DefaultVessel.ExtractionBot;
+        var stock = engine.Available(DefaultVessel.Hangar, item);
+        var before = engine.Snapshot;
+
+        var result = engine.Execute(command);
+
+        Assert.That(result, Is.InstanceOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo(sentence));
+        Assert.That(engine.State.Missions.Missions, Is.Empty);
+        Assert.That(engine.Available(DefaultVessel.Hangar, item), Is.EqualTo(stock));
+        Assert.That(engine.Snapshot, Is.SameAs(before));
     }
 
     private static void AssertRefused(SimulationEngine engine, Command command, string sentence)

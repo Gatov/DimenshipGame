@@ -37,7 +37,7 @@ public class PacedSortieTests
         InSortie(timeline, 0, kind, nth);
 
     private static TimelineEvent InSortie(MissionTimeline timeline, int sortie, TimelineEventKind kind, int nth = 0) =>
-        timeline.Bot.Where(e => e.Kind == kind && e.Start >= RiftWork.SlotStart(sortie) && e.End <= RiftWork.SlotStart(sortie + 1)).ElementAt(nth);
+        timeline.Bot.Where(e => e.Kind == kind && e.Start >= RiftWork.RoundStart(sortie) && e.End <= RiftWork.RoundStart(sortie + 1)).ElementAt(nth);
 
     private static void AssertInside(TripMoment drawn, int start, int end) =>
         Assert.That(drawn.PhasePermille, Is.InRange(start, end - 1));
@@ -116,7 +116,7 @@ public class PacedSortieTests
         var unload = Sortie0(timeline, TimelineEventKind.Unload);
 
         // 1440 ms from the end of the first 40-tick slot, at one tick a second.
-        var drawn = Drawn((work.SlotStart(1) * work.WorkTicks) - 1440, AtOne);
+        var drawn = Drawn((work.RoundStart(1) * work.WorkTicks) - 1440, AtOne);
 
         AssertInside(drawn, back.Start, unload.End);
     }
@@ -143,12 +143,12 @@ public class PacedSortieTests
         var timeline = DemoTimelines.Rift(work);
         var workStart = mission.PhaseEndsAtTick!.Value - work.WorkTicks;
         const int Sortie = 1;
-        var slotMs = (work.SlotStart(Sortie + 1) - work.SlotStart(Sortie)) * work.WorkTicks * msPerTick / 1000;
+        var slotMs = (work.RoundStart(Sortie + 1) - work.RoundStart(Sortie)) * work.WorkTicks * msPerTick / 1000;
 
         // What the viewer sees after watching the sortie for watchedMs, a frame at a time.
         TripMoment Seen(long watchedMs)
         {
-            var milliTicks = (work.SlotStart(Sortie) * work.WorkTicks) + (watchedMs * 1000 / msPerTick);
+            var milliTicks = (work.RoundStart(Sortie) * work.WorkTicks) + (watchedMs * 1000 / msPerTick);
             var (tick, sub) = (workStart + (milliTicks / 1000), (int)(milliTicks % 1000));
             var kernel = TripClock.Of(mission, site, tick, sub)!;
             return PacedSortie.Moment(kernel, work, timeline, TripClock.PhaseMilliTicks(mission, site, tick, sub)!.Value, msPerTick);
@@ -196,7 +196,7 @@ public class PacedSortieTests
             {
                 var (kernel, at) = At(milliTicks);
                 var drawn = PacedSortie.Moment(kernel, work, timeline, at, msPerTick);
-                Assert.That(work.SortieAt(drawn.PhasePermille), Is.EqualTo(work.SortieAt(kernel.PhasePermille)),
+                Assert.That(work.RoundAt(drawn.PhasePermille), Is.EqualTo(work.RoundAt(kernel.PhasePermille)),
                     $"{milliTicks} milli-ticks, {msPerTick} ms a tick");
             }
         }
