@@ -66,6 +66,11 @@ namespace Dimenship.Ui;
 /// beat that completes while the player has LAUNCH up (a bot assembling under it) once raised its
 /// briefing beneath the screen, where the presenter could not read it and Space did nothing.
 /// </param>
+/// <param name="RecordStoryFlag">
+/// Records a story flag through the shell's one command path, on the acknowledge of a beat that names
+/// one (<see cref="Beat.RecordsFlag"/>: the lawyer's plate, whose request opens the Archive in
+/// Campaign). A refusal is the shell's to report; the overlay moves on either way, as a press does.
+/// </param>
 public sealed record DemoPorts(
     Func<MissionProgram> Program,
     Func<bool> ProgramOpen,
@@ -75,4 +80,5 @@ public sealed record DemoPorts(
     Action<bool> RaiseConsole,
     Action<ExecutorId> FeatureTrip,
     Func<bool> KeysHeldElsewhere,
-    Action MakeWay);
+    Action MakeWay,
+    Action<string> RecordStoryFlag);

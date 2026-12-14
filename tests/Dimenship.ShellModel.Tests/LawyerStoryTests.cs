@@ -107,7 +107,7 @@ public class LawyerStoryTests
     [Test]
     public void Due_IsTrue_WithStoryLocks_OnceAMiningTripIsDelivered_AndNotBefore()
     {
-        var vessel = Crewed(Vessel.Locked);
+        var vessel = Crewed(Vessel.Campaign);
         Assert.That(LawyerRequest.Due(vessel.Engine.Snapshot), Is.False, "before any trip");
 
         LaunchToTheRift(vessel);
@@ -124,7 +124,7 @@ public class LawyerStoryTests
     [Test]
     public void Due_IsFalse_OnceTheFlagIsRecorded()
     {
-        var vessel = Crewed(Vessel.Locked);
+        var vessel = Crewed(Vessel.Campaign);
         LaunchToTheRift(vessel);
         RunHome(vessel);
 
@@ -137,7 +137,7 @@ public class LawyerStoryTests
     private static SimulationEngine SavedAndLoaded(SimulationEngine engine)
     {
         var text = WorldSave.Write(Vessel.Catalog, engine.State);
-        var load = WorldSave.Read(text, Vessel.Catalog, new[] { Vessel.Locked });
+        var load = WorldSave.Read(text, Vessel.Catalog, new[] { Vessel.Campaign });
         Assert.That(load.Succeeded, Is.True, string.Join("; ", load.Errors));
         return new SimulationEngine(Vessel.Catalog, load.State!);
     }
@@ -145,7 +145,7 @@ public class LawyerStoryTests
     [Test]
     public void TheLawyersRequest_SurvivesASaveAndLoad_DueUntilTheFlagIsRecorded_ThenTheArchiveIsOpen()
     {
-        var vessel = Crewed(Vessel.Locked);
+        var vessel = Crewed(Vessel.Campaign);
         LaunchToTheRift(vessel);
         RunHome(vessel);
 
@@ -157,7 +157,7 @@ public class LawyerStoryTests
         var reloaded = SavedAndLoaded(loaded);
 
         Assert.That(LawyerRequest.Due(reloaded.Snapshot), Is.False, "the flag is saved with the world");
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, DockA);
         composer.Refresh(reloaded.Snapshot);
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null);
     }
@@ -165,7 +165,7 @@ public class LawyerStoryTests
     [Test]
     public void Due_IgnoresACancelledMiningTrip()
     {
-        var vessel = Crewed(Vessel.Locked);
+        var vessel = Crewed(Vessel.Campaign);
         var mission = LaunchToTheRift(vessel);
 
         var result = vessel.Engine.Execute(new CancelExpedition(mission));

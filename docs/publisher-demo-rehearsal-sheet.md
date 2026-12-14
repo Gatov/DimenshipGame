@@ -39,7 +39,7 @@ Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and i
 | 1 Build the first Launch Pad | 1:15 | Enter, Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
 | 2 Assemble the extraction bot | 1:00 | Enter, Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
 | 3 Extraction mission | 1:15 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen MINING, SHALLOW RIFT, CONFIRM LAUNCH. When home, UNLOAD TO HOLD | After UNLOAD. During the trip only to skip it |
-| 4 The lawyer | 0:30 | Enter | Nothing to wait for |
+| 4 The lawyer | 0:30 | Enter (this opens Investigation, which the launch screen shows locked until now) | Nothing to wait for |
 | 5 Assemble the evidence bot | 1:00 | Enter, Robotics, Evidence Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
 | 6 Program it | 1:00 | Enter. Programs opens on Archive Retrieval. Read it through | Nothing to wait for |
 | 7 Fail, debrief, fix, succeed | 3:00 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen INVESTIGATION, NATIVE STRATA ARCHIVE, CONFIRM LAUNCH. Enter on the debrief | During the trip only to skip it |

@@ -851,13 +851,13 @@ public class WorldSaveTests
     [Test]
     public void StoryFlagsAndLocks_SurviveASave_ByteForByte()
     {
-        // A scenario with story locks, the shipped vessel with them turned on (no shipped scenario
-        // has them since the Introduction was removed), so the flag recorded at tick 100 is the one
-        // that opens its archive. Five hundred ticks, a save, a load, five hundred more, against a
+        // Campaign honours story locks, so the flag recorded at tick 100 is the one that opens its
+        // archive. Five hundred ticks, a save, a load, five hundred more, against a
         // straight thousand: a flag or a lock the save dropped would differ here.
         var catalog = Shipped.Catalog;
-        var locked = Shipped.DefaultVessel with { Id = "story_locked", StoryLocks = true };
-        var scenarios = new[] { locked };
+        var locked = Shipped.Scenarios.Single(s => s.Id == "campaign");
+        Assert.That(locked.StoryLocks, Is.True, "the fixture needs a scenario with locks");
+        var scenarios = Shipped.Scenarios;
 
         static SimulationEngine Flagged(ContentCatalog catalog, Core.Content.Scenario scenario)
         {

@@ -3,7 +3,7 @@
   "contentVersion": "0.2.0",
   "savedAtTick": 1543,
   "state": {
-    "scenarioId": "default_vessel",
+    "scenarioId": "campaign",
     "clock": {
       "tick": 1543,
       "autoPauseOnCriticalAlert": false
@@ -5265,7 +5265,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 169,
+      "totalEmitted": 170,
       "events": [
         {
           "tick": 0,
@@ -6148,6 +6148,13 @@
         },
         {
           "tick": 773,
+          "category": "Planning",
+          "code": "StoryFlagRecorded",
+          "subject": "lawyer_request",
+          "data": {}
+        },
+        {
+          "tick": 773,
           "category": "Logistics",
           "code": "TaskQueued",
           "subject": "factory_a_feed",
@@ -6835,7 +6842,9 @@
       "robots": []
     },
     "claims": [],
-    "storyLocks": false,
-    "storyFlags": []
+    "storyLocks": true,
+    "storyFlags": [
+      "lawyer_request"
+    ]
   }
 }

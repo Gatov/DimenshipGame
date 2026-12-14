@@ -488,6 +488,16 @@ public sealed partial class DemoOverlay : Control
         // briefing, and only a briefing that the director takes: after tracking began, the same
         // beat's key would reopen the program on every stray press.
         var opens = _director.Stage == DirectorStage.Briefing ? _director.Current.OpensProgram : null;
+
+        // The same press records the beat's story flag, before the director moves on, so the lawyer's
+        // request has opened the Archive by the time the next directive names it. Asked of the beat
+        // against the latest snapshot, which is what the playthrough asks, so neither records twice.
+        if (_director.Stage == DirectorStage.Briefing && _snapshot is not null
+            && _director.Current.FlagToRecord(_snapshot) is { } flag)
+        {
+            _ports.RecordStoryFlag(flag);
+        }
+
         _director.Acknowledge();
 
         if (opens is not null)

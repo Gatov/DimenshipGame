@@ -118,10 +118,10 @@ public class StoryLockLoaderTests
     }
 
     [Test]
-    public void NoShippedScenario_HasStoryLocks_SinceTheIntroductionWasRemoved()
+    public void OnlyTheCampaign_HasStoryLocks()
     {
-        // The locks stay, held by the tests over in-memory trees and a test-built scenario, for a
-        // guided campaign a later design may want (start screen spec, Decision 1).
-        Assert.That(Shipped.Scenarios.Where(s => s.StoryLocks).Select(s => s.Id), Is.Empty);
+        Assert.That(
+            Shipped.Scenarios.Where(s => s.StoryLocks).Select(s => s.Id),
+            Is.EqualTo(new[] { "campaign" }));
     }
 }

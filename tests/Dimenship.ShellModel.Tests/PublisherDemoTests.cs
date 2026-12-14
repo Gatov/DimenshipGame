@@ -2,6 +2,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -39,6 +40,16 @@ public class PublisherDemoTests
     /// demo must not notice: the same sentence, the same drawing, no kicker, title or objective, so the
     /// checkpoints and a rehearsal see the beat they saw before the copy moved.
     /// </summary>
+    [Test]
+    public void OnlyTheLawyersPlate_RecordsAStoryFlag_AndItIsTheLawyersRequest()
+    {
+        // Campaign has the story's locks on, and the Archive waits for this flag: acknowledging her
+        // plate is what opens it, as the campaign's own lawyer plate does on its first close.
+        Assert.That(
+            PublisherDemo.Beats.Where(b => b.RecordsFlag is not null).Select(b => (b.Id, b.RecordsFlag)),
+            Is.EqualTo(new[] { ("lawyer", (string?)LawyerRequest.Flag) }));
+    }
+
     [Test]
     public void TheLawyersPlate_IsUnchanged_ByComingFromTheSharedCopy()
     {

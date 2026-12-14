@@ -440,30 +440,32 @@ site can forget the archetype fallback.
   directory and content outside it is content the export never sees).
 - `manifest.json` lists every catalog file and every scenario. **A catalog file listed must exist**,
   and the required set is fixed in `JsonContentSource` rather than inferred from the manifest.
-  Scenarios are listed in the order the start screen offers them, after *Campaign*, which is the
-  director and not a scenario: today only `default_vessel` (labelled *Free play*). Scenario ids are
+  Scenarios are listed in the order the start screen offers them, after *Campaign*: today
+  `default_vessel` (labelled *Free play*). `campaign` is listed too but is the scenario the Campaign
+  door starts under the director, never a button of its own (`ShellContent.CampaignId`). Scenario ids are
   unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
   drift. Beside it only `id`, `label`, `notes`, `intro` and `storyLocks` are allowed, one level only. The
   linker resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
   `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
   campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a
-  path (`StoryArt.PathOf`). **No shipped scenario uses either today**: the Introduction, which was
+  path (`StoryArt.PathOf`). **No shipped scenario has an intro today**: the Introduction, which was
   `basedOn: default_vessel` plus the story's four intro sentences and `storyLocks: true`, was removed
   because Campaign's first plate tells the same opening
-  (`docs/superpowers/specs/2026-12-14-start-screen-design.md`, Decision 1). The loader keeps both
-  fields, tested over in-memory trees, for a guided scenario a later design may want; a shipped intro
-  would be a second copy of the story's opening to hold to `PublisherDemo`'s by a test.
+  (`docs/superpowers/specs/2026-12-14-start-screen-design.md`, Decision 1). `campaign` is
+  `basedOn: default_vessel` plus `storyLocks: true` and nothing else. The loader keeps `intro`, tested
+  over in-memory trees, for a guided scenario a later design may want; a shipped intro would be a
+  second copy of the story's opening to hold to `PublisherDemo`'s by a test.
 - **The story lock** (launch holoscreen spec, step C). A site's optional `unlock` names a story flag, and
   a scenario's optional `storyLocks: true` makes the sites hold to them; it is a bool and not a number,
-  and is allowed beside `basedOn`. **No shipped scenario has locks since the Introduction went**, so
-  Free play and Campaign open every site (their saves carry the two fields, `storyLocks` and
-  `storyFlags`, which moved the replay SHA lines and the checkpoint world files once). The machinery
-  stays, as `intro` does: the Native Strata Archive still names `lawyer_request` as its `unlock` (the
-  Rift has none), and the tests that need a locked campaign build one from the shipped vessel with
-  `StoryLocks = true` (`Vessel.Locked` in the ShellModel suite). So the lawyer's plate below, the
-  dashed Investigation on the holoscreen and the kernel's closed-site refusal reach no shipped game
-  until a scenario turns locks on. A malformed `unlock` is a collected loader error naming
+  and is allowed beside `basedOn`. **Only Campaign has locks** (the `campaign` scenario), so Free play
+  opens every site and behaves as it did before them (its saves carry the two fields, `storyLocks` and
+  `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata Archive waits for
+  `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer plate records it as it is
+  acknowledged** (`Beat.RecordsFlag`, asked through `Beat.FlagToRecord` by the overlay, through the
+  `DemoPorts.RecordStoryFlag` port, and by `DemoPlaythrough` alike), so Investigation is dashed on the
+  holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
+  recorded on `campaign`, and from `05-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
   content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
@@ -767,7 +769,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   offers Campaign, then one button per scenario (Free play), then Settings and Quit, and records the
   press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts from
   `ShellContent.NewGame(ShellLaunch.Scenario)`, and `ShellLaunch.TakeIntro()` answers true once
-  per new game, so nothing records that the intro was seen. Campaign records the default vessel,
+  per new game, so nothing records that the intro was seen. Campaign records the `campaign` scenario,
   which has no intro. The intro is the demo's glass and the demo's plate, not a copy of either: the
   scrim with its frost, a `GlassSlab`, `ProjectorGlass` under an empty `Projector` box, and a `PlateFrame` timed by
   `GlassPlateMotion`, with `GlassPace.First` on a new game and `Later` from the Vessel menu's
@@ -777,7 +779,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   it reveals finishes it, BEGIN or Esc closes it once whole, and its drawings are fitted to the
   centre view so the sentences still fit at 1280x720.
 - **The lawyer's plate is `CampaignIntro` again, opened mid-campaign** (launch holoscreen spec, step C), and it
-  opens only in a campaign with story locks, which no shipped scenario has since the Introduction went,
+  opens only in a campaign with story locks that is not the demo's (Campaign's lawyer is its own beat),
   with three constructor parameters the intro leaves at their defaults: `closeText` (`CONTINUE`, where the
   intro says `BEGIN`), `commandText` (`GO TO LAUNCH PAD`, a button before the close button that raises
   `Commanded` and then closes the plate as CONTINUE does; with it present the footer's gap widens, or the
@@ -908,13 +910,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   **Its content is hidden, not merely transparent, while the glass rises**: the craft, the thumbnails and
   the site are drawn through the projection shader, which writes its own colour and ignores a modulate.
   **A mission type the story still holds back is drawn, dashed, and cannot be pressed** (step C): in
-  a campaign with story locks before the lawyer asks (no shipped scenario has them), Investigation is a `DashedPanel` (the glass with a dashed
+  Campaign before the lawyer's plate is acknowledged, Investigation is a `DashedPanel` (the glass with a dashed
   `ProjectionLine` outline, a lock, the type's name, `AWAITING A REQUEST` and the composer's reason in a
   wrapped sentence, `Opens when the lawyer asks for evidence.`), `Render` choosing it over the type's button
   by `LaunchComposer.KindLock`, and it takes no press. A locked site inside an open type is a disabled
   dashed button whose detail lines say the same two things and whose tooltip carries the reason; that case
   is unreachable on shipped content. The screen is built afresh on each opening, so one opened before the
-  flag shows Investigation locked and one opened after it shows it open, and in free play and the demo no
+  flag shows Investigation locked and one opened after it shows it open, and in free play no
   lock is ever drawn, because `KindLock` is null there.
   The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a
   `FrameArtSerializer` sidecar, as a loadout frame's is, naming each bay's anchor and its box, and

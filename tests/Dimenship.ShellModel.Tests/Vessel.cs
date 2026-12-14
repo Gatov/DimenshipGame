@@ -26,8 +26,7 @@ internal sealed class Vessel
     }
 
     /// <summary>
-    /// A new game of a scenario the test built, such as <see cref="Locked"/>, which no content
-    /// file holds.
+    /// A new game of <paramref name="opening"/>, which a test may have built itself.
     /// </summary>
     public Vessel(Scenario opening)
     {
@@ -45,12 +44,11 @@ internal sealed class Vessel
     public static Scenario Scenario => Content.Scenarios.Single(s => s.Id == "default_vessel");
 
     /// <summary>
-    /// The shipped vessel with the story's locks on, as a guided scenario would fly it. No shipped
-    /// scenario has locks since the Introduction was removed (start screen spec, Decision 1), so a
-    /// test that needs them builds this one, as the loader's tests build an intro.
+    /// Campaign's scenario: the shipped vessel with the story's locks on, so the Native Strata
+    /// Archive waits for the lawyer's request. The demo's playthrough and checkpoints run on it,
+    /// because Campaign is the demo.
     /// </summary>
-    public static Scenario Locked { get; } =
-        Content.Scenarios.Single(s => s.Id == "default_vessel") with { Id = "story_locked", StoryLocks = true };
+    public static Scenario Campaign => Content.Scenarios.Single(s => s.Id == "campaign");
 
     public ComposerModel Model { get; }
 

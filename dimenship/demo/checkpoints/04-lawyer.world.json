@@ -3,7 +3,7 @@
   "contentVersion": "0.2.0",
   "savedAtTick": 773,
   "state": {
-    "scenarioId": "default_vessel",
+    "scenarioId": "campaign",
     "clock": {
       "tick": 773,
       "autoPauseOnCriticalAlert": false
@@ -5766,7 +5766,7 @@
       "robots": []
     },
     "claims": [],
-    "storyLocks": false,
+    "storyLocks": true,
     "storyFlags": []
   }
 }

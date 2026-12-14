@@ -164,7 +164,8 @@ public partial class StartScreen : Control
     /// </summary>
     private void AddScenarioButtons()
     {
-        foreach (var scenario in ShellContent.Scenarios)
+        // Campaign's own scenario is the Campaign door's, never a button of its own.
+        foreach (var scenario in ShellContent.Scenarios.Where(s => s.Id != ShellContent.CampaignId))
         {
             var button = Command(scenario.Label);
             button.Pressed += () => OnScenarioPressed(scenario);
@@ -327,14 +328,14 @@ public partial class StartScreen : Control
     }
 
     /// <summary>
-    /// The story's guided start: the director's beats over the shipped vessel, as Free play opens
-    /// it. The only difference is the note the shell reads on opening. It records the default
-    /// vessel as the game to start, which has no intro of its own, so the scenario's campaign intro
-    /// never opens over the director's intro plate.
+    /// The story's guided start: the director's beats over the campaign scenario, which is Free
+    /// play's vessel with the story's locks on, so the Archive opens when the lawyer's plate is
+    /// acknowledged. The scenario has no intro of its own, so no campaign intro opens over the
+    /// director's intro plate.
     /// </summary>
     private void OnCampaignPressed()
     {
-        ShellLaunch.NewGame(ShellContent.DefaultVessel);
+        ShellLaunch.NewGame(ShellContent.Campaign);
         DemoSession.Request();
         OpenShell();
     }

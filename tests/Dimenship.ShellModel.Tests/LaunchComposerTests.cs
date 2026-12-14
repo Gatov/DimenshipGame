@@ -480,10 +480,10 @@ public class LaunchComposerTests
         Assert.That(LaunchComposer.NotFor(MissionKind.Investigation), Is.EqualTo("NOT FOR INVESTIGATION"));
     }
 
-    /// <summary>A built pad with an extraction bot in the hangar, on a new game with the story's locks on.</summary>
-    private static Vessel LockedVessel()
+    /// <summary>A built pad with an extraction bot in the hangar, on a new Campaign, whose story locks are on.</summary>
+    private static Vessel CampaignVessel()
     {
-        var vessel = new Vessel(Vessel.Locked);
+        var vessel = new Vessel(Vessel.Campaign);
         vessel.Commission(DockA);
         vessel.PutInHangar(ExtractionBot);
         vessel.Engine.Advance(1);
@@ -493,8 +493,8 @@ public class LaunchComposerTests
     [Test]
     public void WithStoryLocks_InvestigationIsLocked_WithTheLawyersReason_AndCannotBeChosen()
     {
-        var vessel = LockedVessel();
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
+        var vessel = CampaignVessel();
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, DockA);
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null, "nothing is locked before the first refresh");
 
         composer.Refresh(vessel.Engine.Snapshot);
@@ -514,8 +514,8 @@ public class LaunchComposerTests
     [Test]
     public void WithStoryLocks_AChoiceMadeBeforeTheFirstRefresh_MovesToTheFirstOpenKind_OnceItReadsLocked()
     {
-        var vessel = LockedVessel();
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
+        var vessel = CampaignVessel();
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, DockA);
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True, "nothing is locked before the first refresh");
 
         composer.Refresh(vessel.Engine.Snapshot);
@@ -528,10 +528,10 @@ public class LaunchComposerTests
     [Test]
     public void WithStoryLocks_AfterTheFlag_ANewComposerOpensInvestigation()
     {
-        var vessel = LockedVessel();
+        var vessel = CampaignVessel();
         var result = vessel.Engine.Execute(new RecordStoryFlag("lawyer_request"));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, DockA);
 
         composer.Refresh(vessel.Engine.Snapshot);
 

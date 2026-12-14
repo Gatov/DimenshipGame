@@ -153,7 +153,14 @@ public static class DemoPlaythrough
 
                 Step(() => director.Observe(engine.Snapshot, shown, ProgramOpen()));
                 if (director.Stage == DirectorStage.Briefing)
+                {
+                    // The acknowledge records the beat's story flag first, as the overlay's does, so
+                    // the lawyer's plate opens the Archive before the evidence bot's beat is entered.
+                    if (director.Current.FlagToRecord(engine.Snapshot) is { } flag
+                        && engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
+                        throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the kernel refused the story flag '{flag}': {refused.Reason}");
                     Step(director.Acknowledge);
+                }
 
                 moved = (director.Visit, director.Stage) != before;
             }

@@ -80,7 +80,7 @@ public static class PublisherDemo
             "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
-        Plate("lawyer", StoryPlates.Lawyer),
+        Plate("lawyer", StoryPlates.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "The archive needs a different kind of bot. Have the factory make an evidence bot.",

@@ -330,7 +330,14 @@ public sealed partial class ShellRoot : Control
         RaiseConsole: RaiseConsole,
         FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad),
         KeysHeldElsewhere: KeysHeldElsewhere,
-        MakeWay: () => _launch?.Close());
+        MakeWay: () => _launch?.Close(),
+        RecordStoryFlag: flag =>
+        {
+            if (_actions.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
+            {
+                GD.PushWarning($"The story flag '{flag}' was not recorded: {refused.Reason}");
+            }
+        });
 
     /// <summary>
     /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign

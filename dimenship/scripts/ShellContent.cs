@@ -30,6 +30,17 @@ public static class ShellContent
         Scenarios.FirstOrDefault(s => s.Id == "default_vessel")
         ?? Scenarios[0];
 
+    /// <summary>
+    /// The scenario the start screen's Campaign door starts: Free play's vessel with the story's
+    /// locks on, so the Native Strata Archive waits for the lawyer's request. It is never offered as
+    /// a button of its own; a content tree without it plays Campaign on the default vessel, unlocked.
+    /// </summary>
+    public static Scenario Campaign =>
+        Scenarios.FirstOrDefault(s => s.Id == CampaignId) ?? DefaultVessel;
+
+    /// <summary>The campaign scenario's id, which the start screen leaves out of its scenario buttons.</summary>
+    public const string CampaignId = "campaign";
+
     /// <summary>A new game of <paramref name="scenario"/>, or of the default vessel when none is named.</summary>
     public static SimulationEngine NewGame(Scenario? scenario = null) =>
         SimulationEngine.NewGame(Catalog, scenario ?? DefaultVessel);

@@ -1,0 +1,7 @@
+{
+  "id": "campaign",
+  "label": "Campaign",
+  "basedOn": "default_vessel",
+  "storyLocks": true,
+  "notes": "The story's campaign: the start screen's Campaign door starts it under the director's beats (PublisherDemo), and it is never offered as a button of its own. basedOn takes default_vessel's vessel whole, so a layout edit there reaches this scenario too; beside it only id, label, notes, intro and storyLocks may be given, one level only. It has no intro, because the director's first plate tells the story's opening. storyLocks is true: the sites that name an 'unlock' flag (the Native Strata Archive waits for lawyer_request) are closed to launches until the story records it, which the director's lawyer plate does as it is acknowledged (Beat.RecordsFlag). Free play shares the catalog and has no locks. See docs/superpowers/specs/2026-12-14-start-screen-design.md."
+}

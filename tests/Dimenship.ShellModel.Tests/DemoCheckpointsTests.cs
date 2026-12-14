@@ -1,6 +1,7 @@
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State.Save;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -22,7 +23,7 @@ public class DemoCheckpointsTests
     internal static IReadOnlyList<RecordedCheckpoint> Recorded() => Shared.Value;
 
     private static readonly Lazy<IReadOnlyList<RecordedCheckpoint>> Shared =
-        new(() => DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario));
+        new(() => DemoCheckpoints.Record(Vessel.Catalog, Vessel.Campaign));
 
     [Test]
     public void Recording_GivesOneCheckpointPerBeatEntered_NamedByVisitAndBeat()
@@ -37,7 +38,7 @@ public class DemoCheckpointsTests
     [Test]
     public void Recording_Twice_IsByteIdentical()
     {
-        var fresh = DemoCheckpoints.Record(Vessel.Catalog, Vessel.Scenario);
+        var fresh = DemoCheckpoints.Record(Vessel.Catalog, Vessel.Campaign);
         Assert.That(fresh, Is.EqualTo(Recorded()));
         Assert.That(fresh.All(c => !c.World.Contains('\r') && !c.Demo.Contains('\r')));
     }
@@ -47,7 +48,7 @@ public class DemoCheckpointsTests
     {
         foreach (var recorded in Recorded())
         {
-            var load = WorldSave.Read(recorded.World, Vessel.Catalog, new[] { Vessel.Scenario });
+            var load = WorldSave.Read(recorded.World, Vessel.Catalog, new[] { Vessel.Campaign });
             Assert.That(load.Succeeded, Is.True, $"{recorded.Stem} world: {string.Join("; ", load.Errors)}");
 
             var read = DemoCheckpointFile.Read(recorded.Demo);
@@ -60,7 +61,7 @@ public class DemoCheckpointsTests
             var engine = new SimulationEngine(Vessel.Catalog, load.State!);
 
             var debriefs = new List<OutcomeKind>();
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director, checkpoint.Program,
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, checkpoint.Program,
                 DemoPlaythrough.AuthoredFix,
                 e =>
                 {
@@ -72,6 +73,20 @@ public class DemoCheckpointsTests
             Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered), recorded.Stem);
             if (checkpoint.Director.Visit < 8)
                 Assert.That(debriefs[0], Is.EqualTo(OutcomeKind.Scorched), $"{recorded.Stem} first debrief");
+        }
+    }
+
+    [Test]
+    public void EveryCheckpoint_IsACampaign_AndTheLawyersRequestIsRecordedFromTheBeatAfterHers()
+    {
+        foreach (var recorded in Recorded())
+        {
+            var state = WorldSave.Read(recorded.World, Vessel.Catalog, new[] { Vessel.Campaign }).State!;
+            var afterTheLawyer = string.CompareOrdinal(recorded.Stem, "05") >= 0;
+
+            Assert.That(state.ScenarioId, Is.EqualTo("campaign"), recorded.Stem);
+            Assert.That(state.StoryLocks, Is.True, recorded.Stem);
+            Assert.That(state.StoryFlags, afterTheLawyer ? Is.EqualTo(new[] { LawyerRequest.Flag }) : Is.Empty, recorded.Stem);
         }
     }
 

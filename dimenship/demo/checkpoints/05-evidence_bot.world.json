@@ -3,7 +3,7 @@
   "contentVersion": "0.2.0",
   "savedAtTick": 773,
   "state": {
-    "scenarioId": "default_vessel",
+    "scenarioId": "campaign",
     "clock": {
       "tick": 773,
       "autoPauseOnCriticalAlert": false
@@ -4877,7 +4877,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 95,
+      "totalEmitted": 96,
       "events": [
         {
           "tick": 0,
@@ -5757,6 +5757,13 @@
           "code": "PostponeInsufficientSource",
           "subject": "extractor_out",
           "data": {}
+        },
+        {
+          "tick": 773,
+          "category": "Planning",
+          "code": "StoryFlagRecorded",
+          "subject": "lawyer_request",
+          "data": {}
         }
       ]
     },
@@ -5766,7 +5773,9 @@
       "robots": []
     },
     "claims": [],
-    "storyLocks": false,
-    "storyFlags": []
+    "storyLocks": true,
+    "storyFlags": [
+      "lawyer_request"
+    ]
   }
 }

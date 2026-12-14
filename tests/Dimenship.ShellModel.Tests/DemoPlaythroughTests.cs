@@ -2,6 +2,8 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Launch;
+using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -15,10 +17,10 @@ public class DemoPlaythroughTests
     private static IReadOnlyList<string> PlayFresh(
         MissionProgram program, MissionProgram fix, List<(int Visit, string Id)> entered, out DemoDirector director)
     {
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(Vessel.Campaign).Engine;
         var played = PublisherDemo.CreateDirector();
         director = played;
-        return DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, played, program, fix,
+        return DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, played, program, fix,
             e => entered.Add((e.Visit, e.BeatId)));
     }
 
@@ -42,18 +44,42 @@ public class DemoPlaythroughTests
     }
 
     [Test]
-    public void ThePlaythrough_WithStoryLocks_FailsAloudAtTheLockedArchive_AndNeverLaunchesTheWrongTrip()
+    public void OnTheCampaign_TheArchiveIsLocked_UntilTheLawyersPlateIsAcknowledged()
     {
-        // With story locks on, the Archive waits for the lawyer's flag, which the demo's path never records.
-        // A playthrough that ignored the composer's refusal would send the Rift's bot again and carry on.
-        var engine = new Vessel(Vessel.Locked).Engine;
+        // Campaign has the story's locks on: Investigation is closed through the Rift's trip and the
+        // lawyer's plate, and the acknowledge that closes her plate records her request, which opens
+        // it for the evidence bot's beat. Read at each beat's entry, as the presenter meets it.
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var locked = new Dictionary<string, bool>();
 
-        var thrown = Assert.Throws<InvalidOperationException>(() =>
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Locked, PublisherDemo.CreateDirector(),
-                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix));
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
+            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+            e =>
+            {
+                var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, new ExecutorId("dock_a"));
+                composer.Refresh(e.Engine.Snapshot);
+                locked.TryAdd(e.BeatId, composer.KindLock(MissionKind.Investigation) is not null);
+            });
 
-        Assert.That(thrown!.Message, Does.Contain("Investigation"));
-        Assert.That(engine.Snapshot.Missions.Select(m => m.Site.Value), Is.All.EqualTo("shallow_rift"));
+        Assert.That(locked["rift"], Is.True);
+        Assert.That(locked["lawyer"], Is.True);
+        Assert.That(locked["evidence_bot"], Is.False);
+        Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag }));
+    }
+
+    [Test]
+    public void OnFreePlaysVessel_ThePlaythroughRecordsTheRequestToo_AndNothingWaitedForIt()
+    {
+        // The flag is the lawyer beat's whatever the scenario, so a demo over a vessel with no locks
+        // records it as harmlessly as Campaign does, and finishes the same way.
+        var engine = new Vessel().Engine;
+        var director = PublisherDemo.CreateDirector();
+
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
+            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix);
+
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished));
+        Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag }));
     }
 
     [Test]
@@ -75,9 +101,9 @@ public class DemoPlaythroughTests
     public void TheProgramOnScreen_IsThePresetAtTheFixBeat_AndTheFixOnceThePresenterHasMadeIt()
     {
         var seen = new List<(string Id, bool IsFix)>();
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(Vessel.Campaign).Engine;
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
             ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
             e => seen.Add((e.BeatId, ReferenceEquals(e.Program, DemoPlaythrough.AuthoredFix))));
 
@@ -104,10 +130,10 @@ public class DemoPlaythroughTests
     [Test]
     public void TheBeatAfterEachBot_OpensOnlyOnceTheBotsAssemblyOrderHasFinished()
     {
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(Vessel.Campaign).Engine;
         var open = new List<(string Beat, bool Extraction, bool Evidence)>();
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
             ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
             e =>
             {
@@ -127,9 +153,9 @@ public class DemoPlaythroughTests
     [Test]
     public void ThePresentersPath_MakesOneBotOfEachKind()
     {
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(Vessel.Campaign).Engine;
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
             ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix);
 
         long Made(string bot) =>

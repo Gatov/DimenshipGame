@@ -26,7 +26,8 @@ if (!content.Succeeded)
     return 1;
 }
 
-var scenario = content.Scenarios.Single(s => s.Id == "default_vessel");
+// Campaign is the demo: Free play's vessel with the story's locks on, so the checkpoints carry them.
+var scenario = content.Scenarios.Single(s => s.Id == "campaign");
 var recorded = DemoCheckpoints.Record(content.Catalog!, scenario);
 
 Directory.CreateDirectory(args[1]);

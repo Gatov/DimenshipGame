@@ -69,7 +69,11 @@ public enum BeatKind { Plate, Directive, Debrief }
 /// <see cref="Next"/> names the beat to go to after this one (null, or a null result, means the
 /// following beat), which is what lets the demo loop through a fix without a second director.
 /// <see cref="OpensProgram"/> is a program key the overlay opens in the Programs view on
-/// acknowledge; the director does nothing with it.
+/// acknowledge; the director does nothing with it. <see cref="RecordsFlag"/> is a story flag recorded
+/// through the kernel's <c>RecordStoryFlag</c> on the acknowledge that closes the beat's briefing or
+/// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with it
+/// either. Only the lawyer's plate carries one: Campaign has the story's locks on, and her request is
+/// what opens the Native Strata Archive.
 /// </para>
 /// </summary>
 public sealed record Beat(
@@ -82,4 +86,16 @@ public sealed record Beat(
     string? Hint,
     IReadOnlyList<string> Art,
     Func<DemoState, string?>? Next = null,
-    string? OpensProgram = null);
+    string? OpensProgram = null,
+    string? RecordsFlag = null)
+{
+    /// <summary>
+    /// The flag this beat's acknowledge records, or null when it records none or the world already
+    /// holds it. The overlay and the playthrough both ask this, so neither records twice: a second
+    /// <c>RecordStoryFlag</c> is a refusal, which the shell would log and the playthrough would fail on.
+    /// A world already holding it is reachable, by a jump back to the lawyer from a later checkpoint
+    /// that the presenter acknowledges again.
+    /// </summary>
+    public string? FlagToRecord(WorldSnapshot snapshot) =>
+        RecordsFlag is { } flag && !snapshot.StoryFlags.Contains(flag) ? flag : null;
+}
