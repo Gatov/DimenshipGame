@@ -72,11 +72,15 @@ public sealed partial class MissionScene : Control
     /// </summary>
     public const int LocatorPx = 12;
 
+    /// <summary>The square every pebble is drawn on (<c>assets/missions/rocks/</c>), scaled to each rock's size.</summary>
+    private const int RockCanvas = 32;
+
     /// <summary>
-    /// How far a stand-off is from its rock's outline, in scene units: the rift's sidecar places
-    /// each <c>stand_k</c> this far off, so the laser stops here and the spall streams from here.
+    /// How long the rocks take to fade in at the end of the trace, in frame milliseconds: the belt
+    /// arrives with the station and never pops in after the craft (rift mining animation spec,
+    /// Decision 4).
     /// </summary>
-    private const int StandOff = 50;
+    private const int RockFadeMs = 150;
 
     /// <summary>How many spall dots stream into the collector while it gathers.</summary>
     private const int SpallDots = 12;
@@ -110,6 +114,23 @@ public sealed partial class MissionScene : Control
 
     /// <summary>Whether the bot is drawn as the locator at the current scale, set by <see cref="Layout"/>.</summary>
     private bool _locating;
+
+    /// <summary>The scene's rocks, drawn as actors under the craft (rift mining animation spec, Decision 4).</summary>
+    private readonly RockField _rocks;
+
+    /// <summary>The rocks' own projection material, whose tint carries their fade; null with no shader.</summary>
+    private readonly ShaderMaterial? _rockGlow;
+
+    /// <summary>The rocks' fade last set, in permille, so an unchanged one is not set again.</summary>
+    private int _rockShown = -1;
+
+    /// <summary>
+    /// Frame milliseconds the rocks have turned for since <see cref="Bind"/>, the sum of
+    /// <see cref="FrameClock.StepMs"/>: frame time and never the trip's clock, which would spin them
+    /// five times faster at ×5 (<see cref="RockSpin"/>). It restarts on a bind, which traces the scene
+    /// on again, so the jump is never seen.
+    /// </summary>
+    private long _spinMs;
 
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
@@ -169,6 +190,14 @@ public sealed partial class MissionScene : Control
         _scene.ProblemFound += CheckScene;
         AddChild(_scene);
 
+        // Over the scene's art and under everything that moves through the belt.
+        // Their own material, because the rocks fade in and the projection shader writes its colour
+        // from its tint and discards a modulate, so the fade goes through the tint's alpha.
+        _rockGlow = ProjectionGlow.Create();
+        _rocks = new RockField { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        ProjectionGlow.Apply(_rocks, _rockGlow);
+        AddChild(_rocks);
+
         // Over the scene and under every actor, so a plume trails behind the glyph it leaves.
         _marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_marks);
@@ -198,6 +227,13 @@ public sealed partial class MissionScene : Control
     /// before one: flipping it mid-trace would leave a half-drawn scene with no one to finish it.
     /// </summary>
     public bool Traced { get; set; } = true;
+
+    /// <summary>
+    /// Whether the rocks turn (<see cref="RockSpin"/>). The featured feed sets it; a card does not,
+    /// because a card is calm and is a still (mission monitor spec, Decision 4). Reduce motion holds
+    /// them at their starting angles either way, read each frame so a change in settings applies at once.
+    /// </summary>
+    public bool Spinning { get; set; }
 
     /// <summary>
     /// Why the scene cannot be drawn, worded by site file and artwork name, or null while it can.
@@ -275,7 +311,7 @@ public sealed partial class MissionScene : Control
             return null;
         }
 
-        return PointOfInterest.Frame(canvas, Focus ?? (canvas.Width / 2, canvas.Height / 2), shape);
+        return PointOfInterest.Frame(canvas, Focus ?? (canvas.Width / 2, canvas.Height / 2), shape, _art?.ViewHeight);
     }
 
     private static (int X, int Y, int Width, int Height)? Usable((int X, int Y, int Width, int Height)? crop) =>
@@ -343,6 +379,7 @@ public sealed partial class MissionScene : Control
         _pose = null;
         _presented = null;
         _traceMs = 0;
+        _spinMs = 0;
         _sceneWhole = false;
         HideActors();
 
@@ -376,7 +413,7 @@ public sealed partial class MissionScene : Control
         {
             _sceneWhole = true;
             _scene.Trace(1000);
-            SetProcess(false);
+            SetProcess(Spinning);
         }
 
         Layout();
@@ -390,21 +427,66 @@ public sealed partial class MissionScene : Control
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_art is null || _sceneWhole || !IsVisibleInTree())
+        if (_art is null || !IsVisibleInTree())
         {
             return;
         }
 
-        _traceMs += FrameClock.StepMs(delta);
-        _sceneWhole = _traceMs >= SceneTraceMs;
-        _scene.Trace(_sceneWhole ? 1000 : ShellMath.Permille(_traceMs, SceneTraceMs));
+        var step = FrameClock.StepMs(delta);
 
-        if (_sceneWhole)
+        if (!_sceneWhole)
         {
-            // A paused trip presents no new moment, so nothing else would stand the actors up.
-            // Nothing is left to trace until the next Bind, which switches processing back on.
-            Place();
+            _traceMs += step;
+            _sceneWhole = _traceMs >= SceneTraceMs;
+            _scene.Trace(_sceneWhole ? 1000 : ShellMath.Permille(_traceMs, SceneTraceMs));
+            Fade();
+
+            if (_sceneWhole)
+            {
+                // A paused trip presents no new moment, so nothing else would stand the actors up.
+                Place();
+            }
+        }
+        else if (Spinning && _rocks.Count > 0 && !Settings.Current.Graphics.ReduceMotion)
+        {
+            _spinMs += step;
+            _rocks.SpinMs = _spinMs;
+            _rocks.QueueRedraw();
+        }
+
+        // Nothing is left to do until the next Bind, which switches processing back on, unless the
+        // rocks turn.
+        if (_sceneWhole && !(Spinning && _rocks.Count > 0))
+        {
             SetProcess(false);
+        }
+    }
+
+    /// <summary>
+    /// The rocks' share of the trace's last <see cref="RockFadeMs"/>: hidden before it, whole once the
+    /// scene is, so they arrive with the station and the actors stand on a belt already there.
+    /// </summary>
+    private void Fade()
+    {
+        var shown = _sceneWhole ? 1000 : ShellMath.Permille(Math.Max(0, _traceMs - (SceneTraceMs - RockFadeMs)), RockFadeMs);
+        _rocks.Visible = shown > 0 && _rocks.Count > 0;
+
+        // Place calls this every frame a moment is presented; the tint is set only when it changes.
+        if (shown == _rockShown)
+        {
+            return;
+        }
+
+        _rockShown = shown;
+        var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * shown / 1000f);
+
+        if (_rockGlow is not null)
+        {
+            _rockGlow.SetShaderParameter("tint", tint);
+        }
+        else
+        {
+            _rocks.SelfModulate = tint;
         }
     }
 
@@ -478,6 +560,7 @@ public sealed partial class MissionScene : Control
         _ring.Visible = false;
         _marks.Visible = false;
         _locator.Visible = false;
+        _rocks.Visible = false;
     }
 
     /// <summary>The scene and the glyph textures at the control's current size and crop.</summary>
@@ -517,6 +600,9 @@ public sealed partial class MissionScene : Control
 
         _marks.Position = Vector2.Zero;
         _marks.Size = Size;
+        _rocks.Position = Vector2.Zero;
+        _rocks.Size = Size;
+        LayOutRocks();
 
         if (_art is null)
         {
@@ -554,7 +640,44 @@ public sealed partial class MissionScene : Control
 
         _fit = WindowFit(crop, ((int)Size.X, (int)Size.Y));
         _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+        _rocks.Fit = _fit;
+        _rocks.QueueRedraw();
         Place();
+    }
+
+    /// <summary>
+    /// The rocks at the current fit: each one's texture, rasterised at its own size, and where and
+    /// how large it is drawn. A rock whose pebble will not load is left out: the art library has
+    /// already refused a scene naming a pebble that is not there, so this is a drawing that would
+    /// not rasterise, which costs that rock and not the scene.
+    /// </summary>
+    private void LayOutRocks()
+    {
+        _rocks.Clear();
+        _rocks.Fit = _fit;
+        _rocks.SpinMs = _spinMs;
+
+        if (_art is null)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _art.Rocks.Count; i++)
+        {
+            var rock = _art.Rocks[i];
+            var scale = (int)((long)_fit.ScalePermille * rock.Size / RockCanvas);
+            var texture = MissionArtLibrary.Rock(rock.Shape) is { } svg
+                ? SvgRaster.Rasterise($"rock:{rock.Shape}", svg, scale)
+                : null;
+
+            if (texture is not null)
+            {
+                _rocks.Add(new RockField.Rock(i, _art.Places[rock.Place], rock.Size, texture));
+            }
+        }
+
+        Fade();
+        _rocks.QueueRedraw();
     }
 
     /// <summary>The fit that shows <paramref name="crop"/> of the canvas filling a control of <paramref name="size"/>.</summary>
@@ -582,8 +705,11 @@ public sealed partial class MissionScene : Control
         if (!_sceneWhole)
         {
             HideActors();
+            Fade();
             return;
         }
+
+        Fade();
 
         Put(_craft, _pose.Craft);
         Put(_bot, _pose.Bot);
@@ -680,14 +806,13 @@ public sealed partial class MissionScene : Control
 
         if (pose.Doing == TimelineEventKind.Cut && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
         {
-            var (x, y) = StageMarks.Toward(at, _art.Places[facing.Toward], StandOff);
+            var target = _art.Places[facing.Toward];
+            var (x, y) = StageMarks.Toward(at, target, StageMarks.Distance(at, target) - RadiusOf(facing.Toward));
             _marks.Beam = (nose, Stage(x, y));
         }
-        else if (pose.Doing == TimelineEventKind.Collect
-            && _art.Places[facing.Toward] is var rock
-            && StageMarks.Distance(at, rock) - StandOff is var reach and > 0f)
+        else if (pose.Doing == TimelineEventKind.Collect && _art.Places[facing.Toward] is var rock)
         {
-            var sources = StageMarks.SpallSources(rock, at, reach);
+            var sources = StageMarks.SpallSources(rock, at, RadiusOf(facing.Toward));
 
             for (var i = 0; i < SpallDots; i++)
             {
@@ -697,6 +822,24 @@ public sealed partial class MissionScene : Control
         }
 
         _marks.QueueRedraw();
+    }
+
+    /// <summary>
+    /// The radius of the rock standing on <paramref name="place"/>, in scene units, where the laser
+    /// stops and the spall starts; zero for a place no rock actor stands on, so a scene that names
+    /// none cuts at the place itself.
+    /// </summary>
+    private int RadiusOf(string place)
+    {
+        foreach (var rock in _art!.Rocks)
+        {
+            if (rock.Place == place)
+            {
+                return rock.Radius;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
@@ -823,6 +966,47 @@ public sealed partial class MissionScene : Control
 
         /// <summary>A point of the miner's own frame, in permille of its side, turned to its heading and put on the stage.</summary>
         private Vector2 Point(float x, float y, float unit) => Centre + new Vector2(x * unit, y * unit).Rotated(Heading);
+    }
+
+    /// <summary>
+    /// The scene's rocks, every one drawn from this one node through the projection material, each
+    /// turned about its centre by <see cref="RockSpin"/> (rift mining animation spec, Decisions 4 and
+    /// 6). One node and not a rect per rock, because thirty rotated rects would each need laying out
+    /// on every slide of the camera, and here a slide is one redraw.
+    /// </summary>
+    private sealed partial class RockField : Control
+    {
+        /// <summary>One rock: its index in the sidecar's list (its spin), where it stands, its size across, its texture.</summary>
+        public sealed record Rock(int Index, (int X, int Y) At, int Size, Texture2D Texture);
+
+        private readonly List<Rock> _rocks = new();
+
+        /// <summary>How scene units land in this control's pixels.</summary>
+        public StageFit Fit { get; set; }
+
+        /// <summary>Frame milliseconds of turning, which <see cref="RockSpin.Angle"/> reads.</summary>
+        public long SpinMs { get; set; }
+
+        public int Count => _rocks.Count;
+
+        public void Clear() => _rocks.Clear();
+
+        public void Add(Rock rock) => _rocks.Add(rock);
+
+        public override void _Draw()
+        {
+            var scale = Fit.ScalePermille / 1000f;
+
+            foreach (var rock in _rocks)
+            {
+                var centre = new Vector2(Fit.OffsetX + (rock.At.X * scale), Fit.OffsetY + (rock.At.Y * scale));
+                var side = rock.Size * scale;
+                DrawSetTransform(centre, (float)RockSpin.Angle(rock.Index, SpinMs), Vector2.One);
+                DrawTextureRect(rock.Texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);
+            }
+
+            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+        }
     }
 
     /// <summary>

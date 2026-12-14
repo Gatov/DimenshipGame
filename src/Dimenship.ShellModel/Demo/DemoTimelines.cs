@@ -30,8 +30,13 @@ public static class DemoTimelines
     /// <summary>Where the miner leaves the craft and comes back to unload, beside the landing.</summary>
     private const string Dock = "dock";
 
-    /// <summary>How many rocks the Rift's scene places, as <c>rock_1</c>..<c>rock_6</c> with a <c>stand_k</c> before each.</summary>
-    public const int RiftRocks = 6;
+    /// <summary>
+    /// How many worked rocks the Rift's scene places, as <c>rock_1</c>..<c>rock_8</c> with a
+    /// <c>stand_k</c> before each: one per sortie up to the most a site may have, so sortie <c>k</c>
+    /// works rock <c>k</c> and no rock is worked twice in a trip, which is what lets a rock be
+    /// collected away (rift mining animation spec, Decision 3).
+    /// </summary>
+    public const int RiftRocks = SiteWork.MaxSorties;
 
     /// <summary>
     /// A sortie's steps, as cumulative shares of its slot in permille: fly out, cut, collect, fly
@@ -75,9 +80,9 @@ public static class DemoTimelines
     }
 
     /// <summary>
-    /// The Shallow Rift: the space miner flies one sortie per load the kernel counts, each to the
-    /// next rock in turn (rock <c>k mod 6 + 1</c>), and ends the work at the dock. There is no
-    /// patrol.
+    /// The Shallow Rift: the space miner flies one sortie per load the kernel counts, sortie <c>k</c>
+    /// (from zero) to <c>rock_{k + 1}</c>, nearest the dock first, and ends the work at the dock.
+    /// There is no patrol.
     /// </summary>
     /// <remarks>
     /// Sortie <c>k</c> occupies <c>[SlotStart(k), SlotStart(k + 1))</c>, the kernel's own boundaries
@@ -92,8 +97,8 @@ public static class DemoTimelines
         var events = new List<TimelineEvent>(SortieShares.Length * work.Sorties);
         for (var k = 0; k < work.Sorties; k++)
         {
-            var rock = $"rock_{(k % RiftRocks) + 1}";
-            var stand = $"stand_{(k % RiftRocks) + 1}";
+            var rock = $"rock_{k + 1}";
+            var stand = $"stand_{k + 1}";
             var start = work.SlotStart(k);
             var length = work.SlotStart(k + 1) - start;
             var at = start;

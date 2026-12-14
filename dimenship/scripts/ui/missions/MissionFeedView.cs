@@ -111,7 +111,7 @@ public sealed partial class MissionFeedView : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += Relayout;
 
-        _scene = new MissionScene { Traced = true };
+        _scene = new MissionScene { Traced = true, Spinning = true };
         _scene.ProblemFound += FallBack;
         AddChild(_scene);
 

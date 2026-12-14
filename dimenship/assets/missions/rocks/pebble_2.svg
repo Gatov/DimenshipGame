@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- pebble_2: a long one, lying across. One of the Rift's rocks, drawn as a stage actor so it can be cut apart,
+       collected away and turned (2026-12-14-rift-mining-animation-design.md, Decisions 4 to 6):
+       an outline and two facet edges, and nothing finer (a crater read as an eye at this size), because a rock is drawn 6 to 28
+       scene units across and detail below that is a smudge. A sidecar names it by file name and
+       gives its size; the stage rasterises it at that size and turns it about the centre (16, 16).
+       Line art only, inside the traceable subset: colour and glow are the shader's. -->
+  <path d="M3 15 L7 10 L15 8 L24 9 L29 13 L28 19 L22 23 L12 24 L5 21 Z"/>
+  <path d="M7 10 L13 15 L22 23" stroke-width="1.5"/>
+  <path d="M22 23 L24 17" stroke-width="1.5"/>
+</svg>

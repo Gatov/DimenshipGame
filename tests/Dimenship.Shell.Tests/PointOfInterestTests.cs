@@ -16,4 +16,13 @@ public class PointOfInterestTests
         Assert.That(PointOfInterest.Frame((1600, 400), (820, 390), (870, 110)), Is.EqualTo((0, 198, 1600, 202)));
     [Test] public void AnEmptyShape_IsTheWholeCanvas() =>
         Assert.That(PointOfInterest.Frame((1600, 400), (820, 178), (0, 110)), Is.EqualTo((0, 0, 1600, 400)));
+    [Test] public void AViewHeight_FramesAShorterWindow_CentredOnTheFocus() =>
+        Assert.That(PointOfInterest.Frame((1600, 300), (500, 150), (1100, 210), viewHeight: 200), Is.EqualTo((0, 50, 1047, 200)));
+    [Test] public void AViewHeight_FramesACardsSquare_AsTallAsIt() =>
+        Assert.That(PointOfInterest.Frame((1600, 300), (500, 150), (180, 180), viewHeight: 200), Is.EqualTo((400, 50, 200, 200)));
+    [Test] public void AViewHeightNearTheBottom_IsStillMovedInsideTheCanvas() =>
+        Assert.That(PointOfInterest.Frame((1600, 300), (500, 290), (180, 180), viewHeight: 200), Is.EqualTo((400, 100, 200, 200)));
+    [Test] public void AViewHeightAsTallAsTheCanvas_FramesAsWithoutOne() =>
+        Assert.That(PointOfInterest.Frame((1600, 400), (800, 200), (180, 180), viewHeight: 400),
+            Is.EqualTo(PointOfInterest.Frame((1600, 400), (800, 200), (180, 180))));
 }
