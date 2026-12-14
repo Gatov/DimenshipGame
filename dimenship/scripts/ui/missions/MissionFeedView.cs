@@ -19,11 +19,15 @@ namespace Dimenship.Ui;
 /// is <see cref="PointOfInterest.Frame"/> of the view's own shape around the scene's
 /// <see cref="MissionScene.Focus"/>, so a tall console pans along the scene's whole height and a short
 /// one is a full-width slice around the drone. A fitted scene was rejected by the owner's mock: in
-/// the default console it used a third of the width and the readings sat on the art. The camera
-/// eases toward its target, closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per
-/// frame of <see cref="FrameClock"/> time, so a focus passing from the bot to the craft is a pan and
-/// never a cut; a new trip (<see cref="MissionScene.Bind"/>) snaps it, because easing in from the
-/// last trip's rock would pan across a scene the player never saw.
+/// the default console it used a third of the width and the readings sat on the art. A new trip
+/// (<see cref="MissionScene.Bind"/>) snaps the window centred on the focus, because easing in from
+/// the last trip's rock would pan across a scene the player never saw. After that <b>the camera
+/// stands still while the focus is comfortably in view</b> and follows only when it comes within
+/// <see cref="FollowMarginPermille"/> of an edge (<see cref="PointOfInterest.Follow"/>, the owner's
+/// direction): a camera that kept the drone centred moved with every step it took. It eases toward
+/// where it follows to, closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per frame
+/// of <see cref="FrameClock"/> time, so a focus passing from the bot to the craft is a pan and never
+/// a cut.
 /// </para>
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, sortie,
@@ -43,6 +47,13 @@ public sealed partial class MissionFeedView : Control
 {
     /// <summary>The camera's half-life toward its target, in frame milliseconds: a pan of a few hundred.</summary>
     public const int EaseHalfLifeMs = 120;
+
+    /// <summary>
+    /// How near an edge of the window the focus may come before the camera follows it, in permille
+    /// of the window's width and height: a quarter, so the drone works anywhere in the middle half
+    /// of the view with the scene standing still around it.
+    /// </summary>
+    public const int FollowMarginPermille = 250;
 
     /// <summary>The most of the view's height the overlays may cover, in permille.</summary>
     public const int OverlayPermille = 200;
@@ -397,6 +408,12 @@ public sealed partial class MissionFeedView : Control
         }
         else if (_camera is { } at && stepMs > 0)
         {
+            // Where the camera follows to from where it stands, which is where it stands while the
+            // focus is far enough from every edge: the target centred on the focus is only a snap's.
+            var focus = _scene.Focus ?? (canvas.Width / 2, canvas.Height / 2);
+            var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
+            target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
+
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);
             y = at.Y + ((target.Y - at.Y) * share);

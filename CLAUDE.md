@@ -968,8 +968,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   out of. The log itself is unchanged and shows everything, in its own terms. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
-  own shape around `MissionScene.Focus`, and the camera eases toward it by
-  `1 - 0.5^(StepMs / 120)` of the gap per frame, snapping on a new trip. On a resize the window takes
+  own shape, centred on `MissionScene.Focus` as a trip is bound. **After that the camera stands still
+  while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
+  only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
+  by `1 - 0.5^(StepMs / 120)` of the gap per frame: a camera that kept the drone centred moved with
+  every step it took. A card is still `Frame`, centred, because it is a still. On a resize the window takes
   the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
   HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
