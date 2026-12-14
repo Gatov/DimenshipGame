@@ -1,0 +1,47 @@
+# The replay harness
+
+Loaded when working in `tools/Dimenship.Replay/` (and, by import, `tests/Dimenship.Replay.Tests/`).
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+`tools/Dimenship.Replay` is the scheduling plan's M2: the measuring instrument every later
+scheduling ticket reports against. It references `Dimenship.Core` only.
+
+- A script (`scripts/*.json`) names a scenario, an `endTick` and a list of demands `(id, tick,
+  item, quantity, destination?, assemble?)`. It is parsed and linked like content: unknown fields
+  and fractional numbers are refused, and errors are collected rather than stopping at the first.
+- A demand goes through `PlanDraftEditor.Create` → `Approve` → `Execute(CommitPlan)`, which is
+  the composer's APPROVE path, because `SimulationDriver.Draft` and `Approve` are thin wrappers
+  over the first two. A construction demand (`assemble`) with no destination delivers into the
+  slot's own buffer, as build mode does. Without that the unit lands in the hold, the plan still
+  reads ready, and the facility never builds.
+- The engine is stepped **one tick at a time** and events are drained against
+  `TotalEventsEmitted` every tick, because the journal and task registry are bounded. A tick that
+  emitted more than the journal holds throws instead of reporting from a partial record.
+- The report is integers only, written in the invariant culture, ending every line in `\n`, with no
+  path or clock in it. It ends with a SHA-256 of the final save. Two runs of one script are
+  byte-identical, and `OneScript_RunTwice_GivesByteIdenticalReports` pins it.
+- A script may carry `commands` (C0): priority, hold, release, cancel, amend, relinquish,
+  reassign and move, each at a tick and naming a demand, never a plan id. `reassign` moves held
+  stock between plans. `move` (K6d) moves work to a facility, and takes a `schematic` and a
+  `facility`, linked as `assign` is. They follow the demands of the
+  same tick and go through `SimulationEngine.Execute`. Accepted ones are interventions; a refused
+  one is listed with the kernel's reason and counts for nothing. A field given to a kind that has
+  no use for it is a parse error.
+- **A controller (E2) is `IController`, called once per tick** after that tick's scripted demands
+  and commands. It reads the snapshot and acts only through `ControllerContext.Execute` and
+  `Order`, which is the draft, approve and commit path. Both are counted as interventions.
+  It is C#, not a program, and must be deterministic: no clock, no random source, no hash-order
+  iteration. `Order` takes the same `assign` list a scripted demand does (E4). Each move counts
+  as an intervention, and an assignment the draft cannot honour makes approval refuse the order. The replay's third argument picks one of `Policies.Names`: `queue-order` (the
+  default, which decides nothing, so every pre-E2 hash still holds), `replenishment` or
+  `improved`. Results are in `docs/reviews/2026-10-10-e2-reference-controllers.md`.
+- The experiment's fixtures are the `e1-*.json` scripts (E1): A, B with its `-alone` control, and
+  C. **C is held out**: no controller is tuned on it, or it stops measuring whether a policy
+  carries. The `situation-*.json` scripts are the M3–K5b record, and predate the chain.
+- **A demand may carry `assign`** (E3), a list of `{ schematic, facility }` pairs. Before
+  approval, each pair moves the draft's steps to that facility by `SetExecutor`, the composer
+  picker's edit. Each move counts as an intervention. A facility that cannot run the schematic is
+  a parse error, because the picker never offers one. `e1-a-manual.json` and `e1-b-manual.json`
+  are the design's manual-scheduling policy on A and B. The go/no-go is
+  `docs/reviews/2026-10-10-e3-experiment-report.md`.

@@ -1,0 +1,44 @@
+# The rehearsal autopilot
+
+Loaded when working under `dimenship/scripts/rehearsal/`. The report's rules are `src/Dimenship.ShellModel/Demo/Rehearsal/`.
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+- **`--rehearse` is the only way the autopilot runs** (Plan 7, `docs/superpowers/plans/2026-12-12-publisher-demo-7-rehearsal-kit.md`).
+  The start screen's `RehearsalArguments.Parse` over the user args (after the bare `--`) calls
+  `RehearsalSession.Begin`, a static flag never cleared, because it is the life of the process and a
+  spent one would let the shell's second read find the presenter's own layout and save over it. An
+  `Autopilot` node on the tree's root then presses Campaign and plays beats 0 to 8 the way a presenter does,
+  and without the switch no such node exists. **It never reads or writes `layout.json`**: `ShellRoot` uses
+  its Defaults while `RehearsalSession.Active`, so a rehearsal on the meeting laptop moves nobody's
+  panels and two reports of one build start from one layout. **All its time is frame time**, the sum of
+  process deltas and never a wall clock, so a `--fixed-fps` or `--write-movie` run reports what a live
+  one does. It judges the run against D1 through `RehearsalReport` and writes `report.md` into
+  `--rehearse-out`; **its exit codes are 0 clean, 1 findings, 2 incomplete**, with a 120 s wait timeout
+  and a 20-minute cap. **A step it cannot take stops the run and names itself** (`could not press
+  CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
+  and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
+  motion, press and release, or with keys, so a button a card covers is not reached past the cover;
+  **one move is made through handlers and not input**. `DropBefore` calls
+  the palette entry's `_GetDragData` and the block's `_CanDropData` and `_DropData`, because a pushed
+  mouse drag is not a reliable Godot drag gesture and a move that sometimes failed would make a
+  report that cannot be believed either way; it costs one harmless engine `gui_is_dragging` error
+  line per run. The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
+  to settle** (`LaunchHoloscreen.Revealing`, the one read-only property it needed, because a click
+  during the rise is consumed by the skip and an early press would be a press that did nothing), then
+  the mission type and the site by their text, then `ConfirmLaunch`, **its own move**: it presses CONFIRM
+  LAUNCH and takes the screen's closing as the launch's acceptance, and a launch the kernel refused leaves
+  the screen up and the move fails there and says so, where a bare press would wait out the beat's whole
+  timeout for a craft that never left. The site `OptionButton`'s `PickSite`, LOAD and the retry of LAUNCH
+  after F8 are gone, because nothing waits now. A move answers its own reason when it fails, never a
+  caller's guess. One workaround remains, and it prints a `rehearsal:` line when it acts, so a regression
+  shows on the console and is not absorbed: it presses Space when the clock reads PAUSED. It reads a demo overlay that has freed itself as the demo finishing
+  only when the last beat was on screen, and one gone earlier stops the run (`the demo overlay closed
+  in rift`), and it honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
+  because the settings applier overwrites the window size at startup. `tools/rehearse.sh OUT_DIR
+  [--movie]` runs the exported build at 1920x1080 and prints the report's path, and `--movie` records
+  the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
+  record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo rehearses
+  clean in 5:22 at 1920x1080 through Mara's reply (before the wait was added it was 4:30 at 1920x1080 and at 1280x720), and it lists what is open for the owner, among it that a plan finishing during a demo
+  trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
+  page is `docs/publisher-demo-rehearsal-sheet.md`.

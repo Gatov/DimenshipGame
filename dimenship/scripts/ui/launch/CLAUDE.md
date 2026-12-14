@@ -1,0 +1,51 @@
+# The launch holoscreen
+
+Loaded when working under `dimenship/scripts/ui/launch/`. Its model is `LaunchComposer` in `src/Dimenship.ShellModel/Launch/`.
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+- **A pad's LAUNCH opens the launch holoscreen, and the launch is chosen and confirmed there**
+  (`LaunchHoloscreen`, `scripts/ui/launch/`; `docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md`
+  Decisions 3 and 12). It renders `LaunchComposer` as `OperationsFocus` renders `ComposerModel`: a choice
+  sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
+  The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
+  the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  so the bar and the trip cannot disagree), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
+  through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
+  kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
+  a double-click on a built pad's card, and opens it only for a built pad with no craft under way. The
+  screen is a `Control` over the shell, never a `Window` (the frost samples `SCREEN_UV`), on the demo's
+  projector glass at `GlassPace.Later` (reduce motion opens it whole), framed over the centre view and
+  the console so the inspector stays visible. **It holds the accelerators and does not pause the
+  vessel**, because the spec asks only that it hold the keys; Space does nothing while it is up, because a focused button
+  would take it as a press, and Esc closes the bay picker, then the screen. A key or click during the rise
+  finishes it and is spent there, the presenter's keys excepted, and `Revealing` says it is still rising.
+  **Its content is hidden, not merely transparent, while the glass rises**: the craft, the thumbnails and
+  the site are drawn through the projection shader, which writes its own colour and ignores a modulate.
+  **A mission type the story still holds back is drawn, dashed, and cannot be pressed** (step C): in
+  Campaign before the lawyer's plate is acknowledged, Investigation is a `DashedPanel` (the glass with a dashed
+  `ProjectionLine` outline, a lock, the type's name, `AWAITING A REQUEST` and the composer's reason in a
+  wrapped sentence, `Opens when the lawyer asks for evidence.`), `Render` choosing it over the type's button
+  by `LaunchComposer.KindLock`, and it takes no press. A locked site inside an open type is a disabled
+  dashed button whose detail lines say the same two things and whose tooltip carries the reason; that case
+  is unreachable on shipped content. The screen is built afresh on each opening, so one opened before the
+  flag shows Investigation locked and one opened after it shows it open, and in free play no
+  lock is ever drawn, because `KindLock` is null there.
+  The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a
+  `FrameArtSerializer` sidecar, as a loadout frame's is, naming each bay's anchor and its box, and
+  `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
+  one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`), an empty
+  open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
+  `CLOSED · SITE LIMIT 1`, and a picker row says `NONE IN HANGAR` or `ALL IN BAYS` for a bot it cannot
+  give; an emptied bay and an untouched one read alike (Ruling TB5-2). The view's own spare count only
+  chooses copy and `Fill` stays the arbiter. The route's ring draws one segment per round, thick for a
+  round with one lane and n thin concentric arcs for n, and `TripBar` scales to the one-bot trip when
+  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 3:30`. The hangar's
+  rows say `IN BAY 1` or `IN BAYS 1, 2`. `FlightPlanStage` takes the composer's bay count, and a bay the
+  sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
+  **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a
+  column starboard of them and the shipped boxes would put that column over the hull. **`ShellRoot.KeysHeld()` is the one predicate for releasing the
+  accelerators**: the settings menu, the intro, the holoscreen and the demo overlay each used to release
+  them alone, so closing one under another handed the keys back while a briefing was still up. Every close
+  asks it, and the overlay asks `DemoPorts.KeysHeldElsewhere`, which is it without the overlay's own
+  hold, or the overlay would block its own release.

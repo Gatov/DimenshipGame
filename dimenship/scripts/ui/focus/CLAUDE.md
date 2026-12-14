@@ -1,0 +1,122 @@
+# The base graph
+
+Loaded when working under `dimenship/scripts/ui/focus/`: cards, routes, belts, camera, the hangar's clamps.
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+- An edge's colour band reads a line's **intake** (`LoadedLastTick`), not what it delivered:
+  intake is what working at a fraction of throughput means for a conveyor, and it is the reading
+  that is right on the first tick of a haul. Beside each arrowhead, in that direction's own band
+  colour, `GraphCanvas` draws how full that direction's belt is — per side, with no merged figure,
+  because the worse-of-two rule that suits the shared stroke would report a jam on the side that
+  has none.
+- **Cargo on a line draws where the kernel says it is** (`BeltLayer`, the first child of
+  `GraphCanvas`, so it draws over the routes and under the cards). `TransportExecutorState.Parcels`
+  lists a belt's occupied slots, head first, beside the summed `Cargo`. Each parcel is a small
+  ringed pip in its direction's band colour (a draining, idle-band belt draws in `FlowLow`). Between
+  ticks it glides by `SimulationDriver.TickPhase`, which is zero while paused, so a paused graph
+  shows the kernel's exact positions. A parcel is in flight for exactly `LengthTicks` ticks, so a
+  parcel at slot `p` sits `p + 1 - phase` slots from the head: loaded at the source end, arriving
+  at the destination on the tick before it unloads. Slot centres (`p + 0.5`) were tried and are
+  wrong: they drop the first and last half slot, which on a two-tick line carrying one load at a
+  time puts the cargo in the middle of the route. A frozen belt (`AllQueuedTasksBlocked`) does not
+  glide, and its parcels wait at `p`, the head at the destination it cannot unload into: its pips
+  stand still while working lines flow, which is how a jam reads at a glance. Every line's
+  pips ride a few pixels to the right of travel, a one-way line's included, so a merged pair's two
+  directions pass each other and no line's cargo looks different from the rest. Item icons replace pips only
+  on the selected edge or above the resting zoom step. The layer redraws per frame only while some
+  belt is free to move.
+- **The base graph's camera rules are `Dimenship.Shell`'s `GraphCamera`**, tested there: fixed
+  zoom steps, zoom in anchored on the cursor, zoom out never below the largest step at which the
+  whole scheme fits, each step out blending the pan from the cursor's anchor towards the scheme
+  centred by one over the steps left, and a step out at that floor re-centring. `F` is
+  `GraphCamera.Fit`, and it is also the session's first view (`ShellContext.GraphFramed`), because
+  the resting step left both Launch Pads under the event log on a 1080p window. `GraphCamera.Centre`
+  pans a card to the middle of the view and **keeps the step**, because a command that points at a card
+  has no business changing how much of the scheme the player chose to see. `BaseGraphFocus`
+  only holds the step and pan and applies them. **A fitted camera stays fitted**
+  (`ShellContext.GraphFitted`): while the camera is the fit and the player has not zoomed, panned or
+  pointed it at a card since, a change of the view's size fits again, so the console rising for a demo
+  trip, the inspector opening and a window resize keep the whole vessel in view, and a camera the
+  player moved is kept. Before it, the raised console hid both Launch Pads for the length of a trip.
+- **Edges are routed all together, by `GraphRouting.Route`, once per layout** (`BaseGraphFocus`
+  caches the polylines by line id; they never depend on what a line carries). An edge never draws
+  through a card, the two it joins included. Each card side spreads its endpoints by
+  `PortSpacing`, in the order of where they head, centred on any level edge so a same-row route
+  stays straight; edges heading one way nest, the farthest-reaching outermost. An elbow's leg goes
+  at the midpoint or a gutter, wherever it crosses no card and the fewest other edges, and legs on
+  one x are spread into lanes in the order that crosses least. Then a **detour candidate**: each elbow
+  in turn is offered the way round its source, leaving by the side facing away from the target and
+  turning in a gutter beyond it, and **keeps it only if the whole layout then crosses strictly fewer**
+  and runs through no more cards, so a graph with no reason to go round routes exactly as it did. The
+  facing sides alone could not reach the hangar under the Launch Pads from the factory column without
+  16 crossings, and the hangar's three lines now go round the factory column. **The shipped vessel
+  is four rows of five columns** (reactors over the power core on the left, the factories on the right,
+  Resource Storage in the middle with the extractor under it between the Launch Pads, and the hangar under
+  those), chosen by routing every layout that keeps that reading order with the real router: it crosses
+  twice (the six-row vessel before it crossed 5, the per-edge router 11), and at 1292 by 632 it reads at
+  the 75% step at 1080p with the console default, where the six rows fit only at 50%. Under the demo's
+  raised console it fits at 65%, a step `GraphCamera.Steps` gained for that fit alone (75% is too tall
+  there, and at 50% the cards could not be read); tests name a step by its percentage, never its index.
+  `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes` holds the bound at 2. Fix a crossing in the
+  router before moving a card, and a moved card keeps its routes' lengths (the Gotchas). The
+  detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
+  freed and remounted on every view change, so it asks **`GraphRouting.Remembered`**, which answers
+  from memory when the layout equals the last one routed (compared by value, because a remount builds
+  its lists afresh; one layout is remembered, since a process shows one vessel, and the first mount of
+  a process still pays the full route).
+- An unbuilt facility draws dimmed on the base graph, through `ShellPalette.UnbuiltModulate` — an
+  alpha-only modulate, not a second colour ramp, applied to a card's contents at once
+  (`NodeCard.SetBuilt`, body and badge) or a whole edge (`GraphCanvas.Edge.Built`) rather than to
+  each reading inside it separately. **Never to a card's frame**: the slot's fill is an opaque,
+  recessed `BgSlot` (a built card's is a raised `BgCard`), so dimmed text reads against a flat
+  surface and not through to the routes and nebula behind it.
+- **The graph's contrast order is cards, then slots, then wiring.** An idle route draws in
+  `FlowIdle` (its own quiet colour, aliasing nothing), at `IdleLineWidth`, with no `IDLE` word
+  unless selected; any load brings back the band colour, full width and the word. The graph pane
+  frosts with `BgGlassDeep` (`PanelBase(glass)`) so the nebula is a hint behind it, not a texture
+  under the micro text. A palette alias must be declared **below** its source, or it initialises
+  to transparent black. An
+  edge reaching an unbuilt facility is dimmed too (`Edge.EndsBuilt`) while it is idle and empty
+  (`Edge.Faded`), so a feed carrying the construction unit keeps its live colour. Only an unbuilt
+  line is dashed. Double-clicking an unbuilt card opens Operations on building it (its plan while
+  `ConstructionProgress.ActivePlan` names one, else the Build composer on that slot) through
+  `OperationsRequested`. `ActivePlan`, not `For(...).Plan`, is what a control navigates by: `For`
+  keeps attributing a cancelled plan, which is right for a phase and a dead end for a button.
+  `ExecutorCard.Refresh` reads `ExecutorState.Built` off every snapshot delivery, which is what
+  re-chromes a card the tick commissioning sets it — there is no separate `FacilityBuilt` event
+  handler, because the snapshot already carries the flag on every delivery there is one to read.
+- **The hangar is a card on the base graph, docked to the pads by clamps, and the selected card has a
+  halo.** `StorageCard` says HANGAR rather than HOLD for exactly the storage some executor names as its
+  hangar (read off the snapshot, so a renamed archetype changes nothing) and lists bots alone, counted
+  (`EXTRACTION BOT ×2`), because the snapshot lists every item in every storage and a hangar's first
+  rows were matter mix, hydrogen and basic metals at nothing, which it can never hold. A pad is joined
+  to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
+  that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),
+  routed with the belts by `GraphRouting`, drawn in `ShellPalette.ClampLine` at `ClampWidth` (twice a
+  working route's), dimmed with its pad while the pad is unbuilt and skipped by the belt layer. The halo
+  is `NodeCard`'s: drawn outside the frame in `ShellPalette.Projection` (`HaloWidth`) at
+  `SelectionHalo.StrengthPermille`, with elapsed time summed from `FrameClock.StepMs` and processing on
+  only while the pulse runs. **It pulses once on a change of selection and is settled on a restore**: a
+  graph remounted with the selection it already had draws the halo steady, so a view change does not
+  pulse again. A selection made anywhere reaches the graph through `PanelBase.OnSelectionChanged`,
+  because every selection goes through `ShellRoot`'s one handler. An unbuilt card keeps its dashed
+  outline inside the halo.
+- **An unbuilt slot reads as unbuilt without a second colour.** `UnbuiltModulate` above is still the
+  whole of the colour story — one alpha silhouette, no parallel ramp — and the two signals added
+  beside it are deliberately not colours. `ExecutorCard` spends an unbuilt card's schematic line on
+  the construction phase instead (`UNBUILT`, `QUEUED`, `PRODUCING`, `IN TRANSIT`,
+  `BLOCKED — {root cause}`, `COMMISSIONING`), read off `Presentation/ConstructionProgress.For` rather
+  than re-derived, so the card, the inspector and the Operations detail cannot name one condition
+  three ways. Before any plan the card writes `DOUBLE-CLICK TO BUILD` there instead of
+  `UNBUILT`, because its headline already reads Not built; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
+  constants `DashLength` and `DashGap` — outlines an unbuilt card (`NodeCard._Draw`, over a frame
+  whose stylebox gives its border up) and strokes an unbuilt route (`GraphCanvas`), both, because
+  `factory_link_ab` and `factory_link_bc` ship unbuilt and a vocabulary covering cards but not the
+  lines between them would say two different things about one state. Godot's own `DrawDashedLine` is
+  **not** used and should not be swapped back in: it spends one length on the mark and the gap alike,
+  and it restarts its pattern per call, which over the eight short segments of a `GraphCanvas` elbow
+  arc draws a rounded corner solid. Selection stays a border colour and nothing else, so a selected
+  unbuilt card is a dashed outline in the accent — the signals compose rather than contend for one
+  channel. Anything that reads `_built`, `_selected` or `_focused` must `QueueRedraw()`, which is why
+  `NodeCard.ApplyChrome` does it once for all three.

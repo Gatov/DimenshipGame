@@ -1,0 +1,148 @@
+# The Godot shell — chrome, theme, commands, inspector and status bar
+
+Loaded when working anywhere under `dimenship/scripts/ui/`; each view's own notes are in the nested `CLAUDE.md` beside it (`focus/`, `focus/programs/`, `focus/loadouts/`, `focus/operations/`, `intro/`, `demo/`, `launch/`, `missions/`), and the autopilot's in `dimenship/scripts/rehearsal/`.
+
+These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
+
+- **`WorldSnapshot` is replaced wholesale, never mutated**, so `ShellRoot._Process` uses reference
+  inequality as an exact change test — no dirty flags, no per-field comparison.
+- **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Three carry
+  historical names on purpose: the centre view is `"overview"` although it draws the base graph, the
+  programming view is `"doctrine"` although it is titled Programs, and the Operations view is
+  `"processes"` although its title moved on from Processes once it stopped being a placeholder.
+  Renaming any of them would silently reset every player's layout to gain nothing.
+- Focus views are ordered by **title** for the `Ctrl+1..9` accelerators, so retitling a view moves
+  its shortcut.
+- All commands route through `ShellActions`; accelerators and buttons never bind handlers directly.
+  Every handler is a required init-only property, built once in `ShellRoot.WireActions`, so one
+  left unwired is a compile error rather than a button that does nothing; `ShellContext`'s
+  `ComposeDraft` and `AdjustDraft` are required the same way. A refusal is worded by
+  `Labels.Refusal` and nowhere else, beside `Labels.Issue`.
+  Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
+  inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
+  them while a modal surface is up — the flag lives beside the table so a modal never has to carry
+  its own copy of which keys to swallow.
+- **Settings are the second `user://` file**, `user://settings.json`, and follow the layout file's
+  conventions exactly: `SettingsState` / `SettingsSerializer` in `Dimenship.Shell` (engine-free and
+  unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
+  exception, and a bad file quarantined to `.bad` rather than deleted. Every DTO field there is
+  nullable, unlike the layout's — a missing volume must be reported, not deserialize to silence.
+  `GraphicsSettings.ReduceMotion` turns decorative motion off (the campaign intro opens whole;
+  the demo's glass ignores it, because a presenter shows that motion on purpose);
+  the belt pips' glide is information and ignores it.
+  `Settings` is the only way to change one, and `SettingsApplier` the only place one reaches
+  `DisplayServer`, `AudioServer` or the root viewport. See
+  `docs/superpowers/specs/2026-08-20-settings-design.md`.
+- `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
+  samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, so it
+  never depends on the scene it opens over having one. Its Gameplay tab is a deliberate, labelled stub.
+- **The audio buses are `Master`, `Music` and `SFX`; only Music has a source.**
+  `default_bus_layout.tres` and `AudioBuses` give the Sound settings somewhere real to land.
+  `MusicPlayer` is a Godot **autoload** — the only one in the project — looping
+  `assets/audio/gravity_between_stars.mp3` into the Music bus for the life of the process, because
+  the start screen and the shell are separate scenes and the track has to survive
+  `ChangeSceneToFile`. Being the first node in the tree, it applies the settings before it plays,
+  so the track never sounds for a frame at the engine's default volume. Disabling music **mutes
+  the bus and leaves the track running**, which is why nothing in the audio path subscribes to
+  `Settings.Changed`. Nothing plays into SFX yet, and the tab says so.
+- **Nothing in the shell may hard-code a colour.** `ShellPalette` is the single source of truth for
+  colours, spacing and type sizes; `ShellTheme` builds the Godot theme and supplies the box
+  vocabulary (pane, box, card, chip, meter, divider) by name. A new control type is themed there,
+  not at the call site — `HSlider` is the worked example, including the handle texture, which is
+  generated from a palette colour because Godot draws it from a texture rather than a stylebox.
+  `OptionButton` needs no entry: theme items resolve through the class chain, so it inherits
+  `Button`'s.
+- **The console has three type roles, and a site marks its role, never a font**
+  (`docs/superpowers/specs/2026-10-20-console-typeface-design.md`, issue #3). Labels are IBM Plex
+  Sans Condensed SemiBold and the theme's default font, so a caption needs nothing. A reading
+  (clock, count, quantity, percentage) sets `ThemeTypeVariation = ShellTheme.Value` and draws in
+  IBM Plex Mono Medium, whose fixed-width digits are the shell's tabular numerals. A sentence sets
+  `ShellTheme.Prose` (Sans Condensed Regular), and those stay rare. A label's colour and size are
+  one of six named styles set the same way (R6): `Caption` (dim, micro), `Note` (faint, micro),
+  `Micro` (primary, micro), `Tag` (title, micro), `Strong` (title, body) and `Heading` (title,
+  heading), built in `ShellTheme.Build`. `ShellTheme.Text(text, style)` is the label factory. A
+  colour that changes with state stays an override set where the state is read, and an override
+  wins over the style beneath it; a `font_size` of `FontBody` is the theme default and is never
+  set by hand. A label can carry one variation, so a `Value` reading keeps its colour and size as
+  overrides. `RichTextLabel`, which is only
+  the event log, draws in the Mono. The paths live in `ShellPalette` and only `ShellTheme.Build`
+  loads them. A face that fails to load is a warning and Godot's own font, never fatal. The fonts
+  ship unmodified with `assets/fonts/OFL.txt`, and their `.import` sidecars come from the editor,
+  never by hand.
+- Icons go through `IconSlot`, which reserves its space whether or not a file is present and tints
+  every glyph from the palette — an icon with a colour of its own would be a literal outside the
+  palette. Domains: `facility`, `item`, `status`, `control` under `res://assets/icons`. They import
+  at `svg/scale=2.0`, which is why button icons are capped at row size in the theme.
+- **The start screen is projector glass over a slow sky**
+  (`docs/superpowers/specs/2026-12-14-start-screen-design.md`, Decisions 3 and 4). `SpaceBackdrop` is
+  one rect under `assets/space_backdrop.gdshader`: the shell's nebula panning over minutes, three
+  depths of twinkling stars, and a dimensional-shift ripple every 24 s from one of five authored
+  origins. The shader reads no clock: `Dimenship.Shell`'s `BackdropMotion` answers the pan and the
+  ripple from the summed `FrameClock.StepMs`, reduce motion holds that sum at zero (the centred
+  still frame), and the Backdrop setting off swaps the nebula for the flat floor. The menu takes the
+  shell's theme and stands on `ProjectorGlass`, its commands `ShellTheme.ApplyProjected` in
+  capitals, and rises as a briefing does (`GlassPace.First` once per process, `Later` after, whole
+  under reduce motion); a press while it rises finishes it and is consumed. Along the foot of the sky, outside
+  the glass and still from the first frame, `StartScreen.PrototypeNotice` says the game is a proof of
+  concept whose art, music and voice are mostly AI-generated placeholders.
+- **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu and by
+  the lawyer's plate** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
+  beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their
+  ACKNOWLEDGE and carry no such button (spec Decision 3), because the command would change the
+  rehearsal's route. It picks the pad by `LaunchPadChoice.For`, parks the node in
+  `ShellContext.PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
+  change, so the mounted graph has built its cards and the halo pulses (a selection made before would
+  draw settled, as a restored one does), clearing the selection first if the pad is already selected,
+  because a card pulses only on a change, and opens the inspector. The graph centres the card one frame
+  later with `GraphCamera.Centre`, once the inspector's narrowing has taken effect, so the card is centred
+  in the view the player then sees. It never opens the holoscreen: it points at the pad, and LAUNCH is
+  the player's to press.
+- **A production facility is blocked only by output it cannot put down** (U3), the same rule as a
+  transport line. The card, the inspector and the status bar's alert count read
+  `Presentation/ExecutorCondition`, never `ExecutorStatus.AllQueuedTasksBlocked` directly: that
+  status also covers missing input (waiting), short energy (throttled) and holds (held), and
+  only blocked takes the fault colour. A postpone reason is worded by `Conditions.Describe` and
+  nowhere else, and coloured by `Conditions.Colour` wherever it is shown alone (a task row, a log
+  line), which reads the same `UtilizationWindow.CategoryOf` standing the card does.
+- **The status bar keeps time and health apart, and shows the kernel's alerts** (UX-04,
+  `docs/superpowers/specs/2026-10-19-ux-review-adoption-design.md`). Time is PAUSED or RUNNING ×N;
+  health is NOMINAL, ATTENTION, BLOCKED, CRITICAL or the driver's fault. The attention summary
+  counts blocked facilities and lines (U3) plus `WorldSnapshot.Alerts`, skipping an
+  `ExecutorBlocked` alert the derived reading already covers, and each press opens the next item.
+  Before it, `Alerts` was read nowhere in the shell and `PlanWaiting` reached no screen. That spec
+  also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
+  `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
+  headings no longer use `StateWarn`. A new campaign starts paused, and a concept view's
+  `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
+- **The inspector builds an unbuilt slot itself** (U4,
+  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`). It composes
+  the draft through `ShellContext.ComposeDraft`, renders `BuildQuote`, and commits through
+  `ShellActions.PlanApproved` on a second press (BUILD, then CONFIRM BUILD). Any other selection
+  disarms it. This reverses construction-interface Decision 3, which kept feasibility in
+  Operations. A built facility's QUEUE renders `FacilityQueue`. A `DetailRow` whose line names a
+  plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
+  plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
+  are worded by `Labels.Issue` and nowhere else. **The side zone is a fixed width**
+  (`ShellRoot.InspectorWidth`, 320, as its minimum), because it is as wide as its content's minimum
+  and the inspector once set it: a pad with a craft away stood wider than a factory, so each
+  selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
+  takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
+  cut with an ellipsis and a tooltip, and the title and the pad's readings wrap. A Launch Pad's
+  standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
+  `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
+  line reading WORKING; the card and the inspector both read it.
+- **`ShellActions.OperationsRequested` is the inspector's VIEW PLAN and queue-row action**, carrying a
+  `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
+  same reason `CurrentSelection` is parked there, since the panel that will read it does not exist
+  when the button is pressed. It is a separate command from `FocusRequested`, not a widening of it:
+  one says "show me that view" and the other "show me that view opened on this slot", and merging
+  them would put a payload on every focus switch that only one of them ever has. The base graph's
+  camera moved to `ShellContext.GraphZoom` / `GraphPan` for the round trip that button starts, since
+  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
+  **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
+  writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting
+  camera. Session-lifetime state, deliberately not in `user://layout.json`. Alongside it,
+  `FacilityArchetype.purpose` is a required one-sentence player-facing string in the catalog, read by
+  both the inspector's PURPOSE row and the construction preview's capability line — content, never
+  derived from `FacilityType`, so a fifth facility kind is a content edit and not a code change. See
+  `docs/superpowers/specs/2026-09-13-vessel-construction-interface-design.md`.
