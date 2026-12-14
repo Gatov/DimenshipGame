@@ -201,7 +201,11 @@ public static class DemoPlaythrough
         // demo by a path the screen does not take. The press waits while the screen has no command,
         // which is while the site's bot is not free in the hangar (a bot still held for the plan that
         // made it is not), and the screen's CONFIRM LAUNCH stands disabled.
-        void Launch(StratumDefinition site)
+        // The wait's crew trip goes through it too: the screen opens with the crew last sent, one bot,
+        // and the presenter puts the second in bay 2 (bays count from 1). Fill refuses while the second
+        // bot is not free in the hangar, and then nothing is pressed, as CONFIRM LAUNCH would have
+        // launched one.
+        void Launch(StratumDefinition site, int bots = 1)
         {
             var composer = new LaunchComposer(catalog, scenario, Pad);
             composer.Refresh(engine.Snapshot);
@@ -212,30 +216,19 @@ public static class DemoPlaythrough
                 throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the {site.Kind} kind for '{site.Id}': {composer.KindLock(site.Kind) ?? "it is not offered"}.");
             if (!composer.ChooseSite(site.Id))
                 throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id) ?? "it is not offered"}.");
-            if (composer.Command is { } launch)
+            for (var bay = 2; bay <= bots; bay++)
+            {
+                if (!composer.Fill(bay, ExtractionBot))
+                    return;
+            }
+
+            if (composer.Command is { } launch && launch.Bots == bots)
                 Press(launch);
         }
 
-        // The wait's crew trip, on the same screen: it opens with the crew last sent, one bot, and the
-        // presenter puts the second in bay 2 (bays count from 1). Fill refuses while the second bot is
-        // not free in the hangar, and then nothing is pressed, as CONFIRM LAUNCH would have launched one.
-        void LaunchCrew()
-        {
-            var composer = new LaunchComposer(catalog, scenario, Pad);
-            composer.Refresh(engine.Snapshot);
-            if (!composer.ChooseKind(rift.Kind) || !composer.ChooseSite(rift.Id))
-                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the Shallow Rift.");
-            if (composer.Fill(2, ExtractionBot) && composer.Command is { Bots: 2 } launch)
-                Press(launch);
-        }
-
-        // While Mara checks: the Rift trip flown since the lead went in, if any. The rift beat's
-        // one-bot trip left before it, so it is never mistaken for the crew's.
+        // While Mara checks: the crew's Rift trip, by the objective's own rule.
         MissionState? CrewTrip(WorldSnapshot snapshot) =>
-            snapshot.Missions.LastOrDefault(m => m.Site == Rift && m.DepartedAtTick >= director.LeadSubmittedAt);
-
-        long ExtractionBotsAboard(WorldSnapshot snapshot) =>
-            snapshot.Storages.Sum(s => s.Items.Where(i => i.Id == ExtractionBot).Sum(i => i.Amount));
+            PublisherDemo.CrewTrips(snapshot, director.LeadSubmittedAt).LastOrDefault();
 
         // The first beat's entry is the run's own start: the director has not moved to reach it.
         Enter();
@@ -283,13 +276,13 @@ public static class DemoPlaythrough
 
                     // While Mara checks: a second extraction bot, then both to the Rift, then unload.
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null
-                                        && ExtractionBotsAboard(snapshot) < 2_000:
+                                        && PublisherDemo.BotsAboard(snapshot, ExtractionBot) < 2_000:
                         if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
                             Press(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Order);
                         break;
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:
-                        LaunchCrew();
+                        Launch(rift, bots: 2);
                         break;
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is { Phase: MissionPhase.Delivered }:

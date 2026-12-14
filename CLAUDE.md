@@ -152,7 +152,7 @@ through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat s
 `res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
-path. The intro, lawyer and evidence plates carry the story's sentences, copied from
+path. The intro, lawyer, lead and reply plates carry the story's sentences, copied from
 `docs/Story v0.1.md`, which is where a change to them starts (the lawyer's is `StoryPlates.Lawyer`, one copy that the demo's lawyer beat and the campaign's plate both draw, below); no placeholder ships, and
 `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies, hints,
 trace lines and outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
@@ -165,7 +165,7 @@ version-checked JSON file read the way a save is), `DemoPlaythrough` (plays the 
 real engine by the commands the shell issues, deriving each move from the snapshot), `DemoCheckpoints`
 (records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
 to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
-checkpoint a jump lands on, by beat and recovered state, never by visit alone).
+checkpoint a jump lands on, by beat and whether the recording is made, never by visit alone).
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
@@ -1173,7 +1173,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   scene's sidecar `canvas` must equal its SVG's `viewBox` (the stage fits the viewBox, the actors
   fit the sidecar), which `EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` holds. It is enforced in two places and not by
   discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
-  except the icons and the mission glyphs (35 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
+  except the icons and the mission glyphs (34 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
   beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
   refuses fails the build and does not draw an empty frame in front of an audience. **The mission
   glyphs are held to their own rule**: a glyph stands on a scene as a rasterised actor and is never

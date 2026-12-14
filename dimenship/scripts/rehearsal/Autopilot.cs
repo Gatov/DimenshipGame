@@ -190,8 +190,7 @@ public partial class Autopilot : Node
                 return
                 [
                     .. Launch("MINING", "SHALLOW RIFT"),
-                    new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
-                    Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
+                    .. LandAndUnload(),
                     FastForward(),
                 ];
 
@@ -215,16 +214,10 @@ public partial class Autopilot : Node
                 return
                 [
                     .. Assemble("Extraction Bot"),
-                    .. SelectPad(),
-                    Press("press LAUNCH", "LAUNCH"),
-                    new("see the launch screen settle", WaitForLaunchScreen),
-                    Press("choose MINING", "MINING"),
-                    Press("choose SHALLOW RIFT", "SHALLOW RIFT"),
-                    ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
-                    new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot")),
-                    new("press CONFIRM LAUNCH", ConfirmLaunch),
-                    new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
-                    Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
+                    .. Launch("MINING", "SHALLOW RIFT",
+                        ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
+                        new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
+                    .. LandAndUnload(),
                     new("fast-forward (F8) to Mara's reply", FastForwardOutOf),
                 ];
 
@@ -240,13 +233,13 @@ public partial class Autopilot : Node
     /// </summary>
     private async Task<string?> PickInBayPicker(string name)
     {
+        // The engine's own walk, as PresenterHands' lookups use, and not a managed recursion, which
+        // marshals a child array per node on every frame of the poll.
         Control? Row()
         {
-            var picker = LaunchScreen() is { } screen ? Descendants(screen).OfType<FittingPicker>().FirstOrDefault() : null;
-            return picker is null
-                ? null
-                : Descendants(picker).OfType<Label>()
-                    .FirstOrDefault(label => label.IsVisibleInTree() && string.Equals(label.Text, name, StringComparison.OrdinalIgnoreCase));
+            var picker = LaunchScreen()?.FindChildren("*", "Control", true, false).OfType<FittingPicker>().FirstOrDefault();
+            return picker?.FindChildren("*", "Label", true, false).OfType<Label>()
+                .FirstOrDefault(label => label.IsVisibleInTree() && string.Equals(label.Text, name, StringComparison.OrdinalIgnoreCase));
         }
 
         if (await Hands.Until(Row, PresenterHands.UiWaitMs) is not { } row)
@@ -258,18 +251,6 @@ public partial class Autopilot : Node
         return null;
     }
 
-    private static IEnumerable<Node> Descendants(Node node)
-    {
-        foreach (var child in node.GetChildren())
-        {
-            yield return child;
-            foreach (var below in Descendants(child))
-            {
-                yield return below;
-            }
-        }
-    }
-
     /// <summary>
     /// F8 until the beat moves on, as a presenter presses it again when a fast-forward stops short:
     /// it stops where a wait ends (the unload finishing) as well as where an objective ticks, and the
@@ -279,7 +260,7 @@ public partial class Autopilot : Node
     private async Task<string?> FastForwardOutOf()
     {
         var beat = FindOverlay()?.Glance?.BeatId;
-        for (var press = 0; press < 5; press++)
+        for (var press = 0; press < MaxFastForwardPresses; press++)
         {
             await KeyAndPause(Key.F8);
             if (FindOverlay()?.Glance is not { } glance || glance.BeatId != beat || glance.Briefing || glance.Plate)
@@ -288,8 +269,10 @@ public partial class Autopilot : Node
             }
         }
 
-        return $"still on {beat} after five presses";
+        return $"still on {beat} after {MaxFastForwardPresses} presses";
     }
+
+    private const int MaxFastForwardPresses = 5;
 
     /// <summary>
     /// Presses Space if the status bar reads PAUSED, as a presenter would on seeing the game stop
@@ -342,14 +325,22 @@ public partial class Autopilot : Node
     /// let settle before its first press, as a presenter waits for the glass to rise, because a press
     /// while it reveals only finishes the reveal and would leave the type unchosen.
     /// </summary>
-    private List<PresenterMove> Launch(string kind, string site) =>
+    private List<PresenterMove> Launch(string kind, string site, params PresenterMove[] beforeConfirm) =>
     [
         .. SelectPad(),
         Press("press LAUNCH", "LAUNCH"),
         new("see the launch screen settle", WaitForLaunchScreen),
         Press($"choose {kind}", kind),
         Press($"choose {site}", site),
+        .. beforeConfirm,
         new("press CONFIRM LAUNCH", ConfirmLaunch),
+    ];
+
+    /// <summary>The craft home and its cargo sent to the hold, as both Rift trips end.</summary>
+    private List<PresenterMove> LandAndUnload() =>
+    [
+        new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
+        Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
     ];
 
     private LaunchHoloscreen? LaunchScreen() =>

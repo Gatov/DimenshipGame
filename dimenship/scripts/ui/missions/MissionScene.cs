@@ -1727,11 +1727,6 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The ring around a bot that set the alarm off, in the fault colour. Drawn rather than
-    /// authored, because it is a state of the trip and not of the site, and an SVG would arrive
-    /// white and glowing like the rest of the art and read as part of the drawing.
-    /// </summary>
-    /// <summary>
     /// The Record step's viewfinder: four lit corner brackets around its rect and a lamp in its top
     /// left corner, at <see cref="LampPermille"/> of full strength. Drawn in the projection colour,
     /// because it is the bot's own sight and not a fault.
@@ -1760,6 +1755,11 @@ public sealed partial class MissionScene : Control
         }
     }
 
+    /// <summary>
+    /// The ring around a bot that set the alarm off, in the fault colour. Drawn rather than
+    /// authored, because it is a state of the trip and not of the site, and an SVG would arrive
+    /// white and glowing like the rest of the art and read as part of the drawing.
+    /// </summary>
     private sealed partial class AlarmRing : Control
     {
         private const float LineWidth = 2f;

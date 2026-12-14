@@ -143,8 +143,8 @@ public static class PublisherDemo
             new[]
             {
                 new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot), Suggested: true),
-                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d).Any(), Suggested: true),
-                new Objective("The craft is home", d => CrewTrips(d).Any(m => m.Phase == MissionPhase.Delivered), Suggested: true),
+                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(), Suggested: true),
+                new Objective("The craft is home", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered), Suggested: true),
                 new Objective("Mara's reply arrives", ReplyArrived),
             },
             "Robotics: ASSEMBLE an Extraction Bot. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
@@ -265,30 +265,38 @@ public static class PublisherDemo
         Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));
 
     /// <summary>
-    /// Two whole extraction bots aboard, in a storage or a craft's manifest, with no order for one
-    /// under way: <see cref="Assembled"/>'s rule for a second bot, counting the first wherever it is,
-    /// because the presenter may have sent it mining again before making the second. It lasts, since a
-    /// bot sent is still counted in its craft and one landed is back in the hangar. A craft unloading is
-    /// not counted: its bots land in the hangar in the tick it lands, and counting both would read one
-    /// bot as two.
+    /// Two whole extraction bots aboard with no order for one under way: <see cref="Assembled"/>'s
+    /// rule for a second bot, counting the first wherever it is (<see cref="BotsAboard"/>), because
+    /// the presenter may have sent it mining again before making the second.
     /// </summary>
     private static bool SecondBotAssembled(WorldSnapshot snapshot)
     {
         var bot = new ItemId(ExtractionBot);
-        var aboard = snapshot.Storages.Sum(s => s.Items.Where(i => i.Id == bot).Sum(i => i.Amount))
-            + snapshot.Missions.Where(m => m.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound).Sum(m => m.Manifest.Where(a => a.Item == bot).Sum(a => a.Quantity));
-        return aboard >= 2_000 && !RecipeOrder.UnderWay(snapshot, bot);
+        return BotsAboard(snapshot, bot) >= 2_000 && !RecipeOrder.UnderWay(snapshot, bot);
     }
+
+    /// <summary>
+    /// How much of a bot the vessel has, in milli-units: in its storages and in the manifest of every
+    /// craft away. It lasts, since a bot sent is still counted in its craft and one landed is back in
+    /// the hangar. A craft unloading is not counted, the one phase of <see cref="MissionPhases.IsUnderWay"/>
+    /// left out: its bots land in the hangar in the tick it lands, and counting both would read one bot
+    /// as two. The playthrough counts with it too, so it and the objective cannot disagree.
+    /// </summary>
+    internal static long BotsAboard(WorldSnapshot snapshot, ItemId bot) =>
+        snapshot.Storages.Sum(s => s.Items.Where(i => i.Id == bot).Sum(i => i.Amount))
+        + snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase) && m.Phase != MissionPhase.Unloading)
+            .Sum(m => m.Manifest.Where(a => a.Item == bot).Sum(a => a.Quantity));
 
     /// <summary>
     /// The Rift trips a crew of two or more flew after the lead went to Mara. The launch time is what
     /// keeps the rift beat's one-bot trip, still on the ledger and delivered, from ticking a line about
-    /// a crew; the manifest is what keeps a later one-bot trip from doing so.
+    /// a crew; the manifest is what keeps a later one-bot trip from doing so. The playthrough reads its
+    /// crew trip here as well.
     /// </summary>
-    private static IEnumerable<MissionState> CrewTrips(DemoState d) =>
-        d.LeadSubmittedAt is not { } submitted
+    internal static IEnumerable<MissionState> CrewTrips(WorldSnapshot snapshot, long? leadSubmittedAt) =>
+        leadSubmittedAt is not { } submitted
             ? Enumerable.Empty<MissionState>()
-            : d.Snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted
+            : snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted
                 && m.Manifest.Where(a => a.Item.Value == ExtractionBot).Sum(a => a.Quantity) >= 2_000);
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
