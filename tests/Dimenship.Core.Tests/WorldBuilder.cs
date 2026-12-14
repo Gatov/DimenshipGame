@@ -46,6 +46,14 @@ internal sealed class WorldBuilder
 
     private long _energyCapacity = 1_000_000;
     private int _cell;
+    private bool _storyLocks;
+
+    /// <summary>Turns the scenario's story locks on, so a site with an <c>unlock</c> waits for its flag.</summary>
+    public WorldBuilder StoryLocks()
+    {
+        _storyLocks = true;
+        return this;
+    }
 
     public WorldBuilder Energy(long capacity)
     {
@@ -169,9 +177,10 @@ internal sealed class WorldBuilder
     /// </summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks, int botLimit = 1)
+        IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks, int botLimit = 1, string? unlock = null)
     {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0, botLimit));
+        _strata.Add(new StratumDefinition(
+            id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0, botLimit, Unlock: unlock));
         return this;
     }
 
@@ -222,7 +231,10 @@ internal sealed class WorldBuilder
             _vesselSinks,
             _unlocked,
             _tasks,
-            _transfers);
+            _transfers)
+        {
+            StoryLocks = _storyLocks,
+        };
 
     public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
 

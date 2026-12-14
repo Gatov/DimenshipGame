@@ -445,4 +445,12 @@ public enum EventCode
     /// subject is the pad, and it carries <c>mission</c>.
     /// </summary>
     ExpeditionCancelled,
+
+    /// <summary>
+    /// A command recorded a story flag (<see cref="RecordStoryFlag"/>). Category
+    /// <see cref="EventCategory.Planning"/>, the player's own decisions, since a plate the player
+    /// closed is one; the subject is the flag itself, because event data carries numbers only and
+    /// the flag is a name. Appended last: codes are never inserted.
+    /// </summary>
+    StoryFlagRecorded,
 }

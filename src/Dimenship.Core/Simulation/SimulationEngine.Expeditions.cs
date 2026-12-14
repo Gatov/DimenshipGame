@@ -131,6 +131,14 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No site '{site}' in the catalog.");
         }
 
+        // A site the story has not reached yet is closed whatever else holds, so it is said before
+        // the pad, the crew or the hold are asked about. StoryLock is the one question, and the
+        // launch holoscreen asks it too, so the screen and the kernel cannot disagree.
+        if (StoryLock.ClosedBy(stratum, State.StoryLocks, State.StoryFlags) is not null)
+        {
+            throw new ArgumentException($"{stratum.Label} is closed until the story reaches it.");
+        }
+
         // Under way covers a craft preparing or unloading on the pad as well as one away from it:
         // one craft per pad, and a second launch would have none to fly.
         if (State.Missions.Missions.Any(m => m.Dock == dock && m.IsUnderWay))

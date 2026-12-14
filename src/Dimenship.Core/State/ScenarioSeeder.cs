@@ -106,6 +106,10 @@ public static class ScenarioSeeder
             Programs = new ProgramLedger(),
             Robots = new RobotLedger(),
             Case = new CaseLedger(),
+
+            // Locks are the scenario's, and a new campaign has told the story nothing yet.
+            StoryLocks = scenario.StoryLocks,
+            StoryFlags = new SortedSet<string>(StringComparer.Ordinal),
         };
 
         foreach (var unlocked in scenario.UnlockedSchematics)

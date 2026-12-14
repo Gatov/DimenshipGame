@@ -224,7 +224,9 @@ internal sealed class SnapshotBuilder
                         ? m.ArrivesAtTick
                         : null,
                     m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m)))
-                .ToList());
+                .ToList(),
+            _state.StoryLocks,
+            _state.StoryFlags.ToList());
     }
 
     private static UtilizationReading Reading(UtilizationWindow window) =>

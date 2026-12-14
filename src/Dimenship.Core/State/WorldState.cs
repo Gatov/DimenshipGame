@@ -46,6 +46,35 @@ public sealed class WorldState
 
     public required JournalLedger Journal { get; init; }
 
+    /// <summary>
+    /// Whether this campaign's sites wait for their story flags, copied from
+    /// <see cref="Scenario.StoryLocks"/> when the world is seeded (launch holoscreen spec, step C).
+    /// <para>
+    /// It is held here, and saved, although the scenario can answer it, for the reason a dock's
+    /// <see cref="FacilityInstance.Hangar"/> is: the launch reads it on every press, and the engine is
+    /// built from <c>(catalog, state)</c> alone, with no scenario in reach. A save whose value
+    /// disagrees with its scenario is reported as drift, naming the scenario, so the copy cannot
+    /// quietly open or close the archive under a campaign; reading the scenario at load instead
+    /// would hand the engine a second source and make the save no longer sufficient on its own.
+    /// </para>
+    /// </summary>
+    public required bool StoryLocks { get; init; }
+
+    /// <summary>
+    /// The story flags this world has recorded, through <see cref="RecordStoryFlag"/> and nothing
+    /// else. The kernel never decides when a story beat happens; it only remembers that one did, so
+    /// a site's <see cref="StratumDefinition.Unlock"/> can be read against it
+    /// (<see cref="StoryLock.ClosedBy"/>).
+    /// <para>
+    /// Ordinal-sorted, so a save writes it in one order and the snapshot lists it in that order
+    /// without a sort of its own; a hash set would write two saves of one world differently. It is
+    /// kept apart from <see cref="ProgressLedger.Flags"/>, the older one-shot marks nothing sets yet,
+    /// because a flag here opens a site and is checked against the catalog's unlocks on every load,
+    /// and a mark that happened to share a flag's name would otherwise open the site.
+    /// </para>
+    /// </summary>
+    public required SortedSet<string> StoryFlags { get; init; }
+
     // Declared, deferred. Each is a domain of its own rather than a field to fill in here.
 
     public required ProgramLedger Programs { get; init; }

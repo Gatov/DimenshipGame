@@ -842,6 +842,77 @@ public class WorldSaveTests
         }
     }
 
+    [Test]
+    public void StoryFlagsAndLocks_SurviveASave_ByteForByte()
+    {
+        // The Introduction honours story locks, so the flag recorded at tick 100 is the one that
+        // opens its archive. Five hundred ticks, a save, a load, five hundred more, against a
+        // straight thousand: a flag or a lock the save dropped would differ here.
+        var catalog = Shipped.Catalog;
+        var introduction = Shipped.Scenarios.Single(s => s.Id == "introduction");
+        Assert.That(introduction.StoryLocks, Is.True, "the fixture needs a scenario with locks");
+
+        static SimulationEngine Flagged(ContentCatalog catalog, Core.Content.Scenario scenario)
+        {
+            var engine = SimulationEngine.NewGame(catalog, scenario);
+            engine.Advance(100);
+            Assert.That(engine.Execute(new RecordStoryFlag("lawyer_request")).Accepted, Is.True);
+            return engine;
+        }
+
+        var interrupted = Flagged(catalog, introduction);
+        interrupted.Advance(400);
+        var read = WorldSave.Read(WorldSave.Write(catalog, interrupted.State), catalog, Shipped.Scenarios);
+        Assert.That(read.Errors.Select(e => e.ToString()), Is.Empty, "the save did not load");
+        Assert.That(read.State!.StoryLocks, Is.True);
+        Assert.That(read.State.StoryFlags, Is.EqualTo(new[] { "lawyer_request" }));
+        var resumed = new SimulationEngine(catalog, read.State);
+        resumed.Advance(500);
+
+        var straight = Flagged(catalog, introduction);
+        straight.Advance(900);
+
+        Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));
+        Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
+        Assert.That(resumed.Snapshot.StoryFlags, Is.EqualTo(new[] { "lawyer_request" }));
+    }
+
+    [Test]
+    public void ASaveWhoseStoryLocksDifferFromItsScenario_IsReportedAsDrift()
+    {
+        // Whether a campaign's sites wait for the story is the scenario's to say. A save that
+        // disagrees would open or close the archive in silence, so the load names the scenario.
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        Assert.That(tree["state"]!["storyLocks"]!.GetValue<bool>(), Is.False);
+        tree["state"]!.AsObject()["storyLocks"] = true;
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        var error = result.Errors.Single();
+        Assert.That(error.Path, Is.EqualTo("storyLocks"));
+        Assert.That(error.Message, Does.Contain("default_vessel"));
+    }
+
+    [Test]
+    public void ASaveHoldingAFlagNoSiteWaitsFor_IsReportedAsDrift()
+    {
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        tree["state"]!.AsObject()["storyFlags"] = new System.Text.Json.Nodes.JsonArray("lawyer_request", "lost_flag", "other_flag");
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Select(e => e.Path), Is.All.EqualTo("storyFlags"));
+        Assert.That(result.Errors.Select(e => e.Message).ToList(), Has.Count.EqualTo(2)
+                .And.Some.Contains("'lost_flag'")
+                .And.Some.Contains("'other_flag'")
+                .And.None.Contains("lawyer_request"),
+            "every flag no site waits for is listed, and the one the archive waits for is not");
+    }
+
     /// <summary>
     /// Rewrites a current save into the shape version 1 had: priority on every task rather than on
     /// the plan, no held flag, and the version number that says so. Built from a real save rather
@@ -1242,6 +1313,8 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
+        Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
+        Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
 
         var silent = new List<string>();
         var refusedOptional = new List<string>();

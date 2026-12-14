@@ -6586,6 +6586,8 @@
       "nextRobotId": 0,
       "robots": []
     },
-    "claims": []
+    "claims": [],
+    "storyLocks": false,
+    "storyFlags": []
   }
 }

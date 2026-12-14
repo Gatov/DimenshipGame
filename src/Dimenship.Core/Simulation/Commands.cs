@@ -87,7 +87,8 @@ public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To)
 /// and the site's yields to the pad's hold (launch holoscreen spec Decision 7). Each part's room is
 /// held at its own destination from the launch on, so a bot assembled while its brother is away
 /// cannot take the room the returning one needs. Refused, changing nothing, for a facility that is
-/// not a built pad, a site the catalog lacks, a pad with a mission still under way, a pad with no
+/// not a built pad, a site the catalog lacks, a site the story has not reached yet in a campaign
+/// with story locks (<see cref="StoryLock"/>), a pad with a mission still under way, a pad with no
 /// hangar, a crew of <paramref name="Bots"/> outside what the pad and the site allow, a hangar short
 /// of free bots for the whole crew, or a pad's hold without room for what the site sends back.
 /// <para>
@@ -108,6 +109,20 @@ public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots 
 /// take the bots back.
 /// </summary>
 public sealed record CancelExpedition(MissionId Mission) : Command;
+
+/// <summary>
+/// Records that the story has reached <paramref name="Flag"/> (launch holoscreen spec, step C): the
+/// shell sends it when the player closes the story plate that carries the beat, and a site whose
+/// <c>unlock</c> names the flag opens in a campaign with story locks. The kernel never decides when
+/// a beat happens; this is how it is told that one did.
+/// <para>
+/// Refused, changing nothing, for a flag no site's <c>unlock</c> names (an id outside the catalog's
+/// pattern is one) and for a flag already recorded, because a second record would be a second
+/// event for one beat. It is checked against the catalog and not the campaign's locks, so a
+/// campaign without them may still record a flag; nothing in the shell sends one there.
+/// </para>
+/// </summary>
+public sealed record RecordStoryFlag(string Flag) : Command;
 
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)

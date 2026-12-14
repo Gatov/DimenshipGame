@@ -396,6 +396,11 @@ public static class WorldSave
             Item = c.Item.Value,
             Held = c.Held,
         }).ToList(),
+
+        // Written even when empty, and in the set's own ordinal order, so two saves of one world
+        // are byte-identical.
+        StoryLocks = state.StoryLocks,
+        StoryFlags = state.StoryFlags.ToList(),
         Robots = new RobotsDto
         {
             NextRobotId = state.Robots.NextRobotId,
@@ -960,6 +965,8 @@ public static class WorldSave
             {
                 NextRobotId = robotsDto is null ? 0 : read.Value(robotsDto.NextRobotId, "robots.nextRobotId"),
             },
+            StoryLocks = read.Value(dto.StoryLocks, "storyLocks"),
+            StoryFlags = StoryFlags(dto.StoryFlags, read, errors),
             Case = new CaseLedger(),
         };
 
@@ -1143,6 +1150,28 @@ public static class WorldSave
         }
 
         return state;
+    }
+
+    /// <summary>
+    /// The saved story flags, as the world keeps them. A flag with no name is reported rather than
+    /// kept, because nothing could ever have recorded it. Whether each flag is one a site waits for
+    /// is drift, checked once the world is whole (<see cref="CheckDrift"/>).
+    /// </summary>
+    private static SortedSet<string> StoryFlags(IReadOnlyList<string>? saved, SaveFields read, List<SaveError> errors)
+    {
+        var flags = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var flag in read.List(saved, "storyFlags"))
+        {
+            if (flag is null)
+            {
+                errors.Add(new SaveError("storyFlags", "a story flag needs a name."));
+                continue;
+            }
+
+            flags.Add(flag);
+        }
+
+        return flags;
     }
 
     private static EnergyLedger Budget(BudgetDto? dto, string path, SaveFields read) => new()
@@ -1343,6 +1372,19 @@ public static class WorldSave
             errors.Add(new SaveError(
                 "vessel.transports", $"the scenario has a route '{route.Id}' this save does not."));
         }
+
+        // Story locks are the scenario's to say, as a dock's hangar is. A save that disagreed would
+        // open the archive under a campaign that keeps it closed, or close it in free play, with
+        // nothing said, so the load names the scenario instead of taking either side.
+        if (state.StoryLocks != scenario.StoryLocks)
+        {
+            errors.Add(new SaveError(
+                "storyLocks",
+                $"this save has story locks {OnOff(state.StoryLocks)} where scenario '{scenario.Id}' " +
+                $"has them {OnOff(scenario.StoryLocks)}."));
+        }
+
+        static string OnOff(bool on) => on ? "on" : "off";
     }
 
     /// <summary>
@@ -1400,6 +1442,18 @@ public static class WorldSave
 
     private static void CheckDrift(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
+        // A flag no site waits for is one the catalog lost (an `unlock` renamed or removed). Each is
+        // listed, never dropped: dropping one would close again a site the player already opened
+        // the day the content puts the name back.
+        foreach (var flag in state.StoryFlags)
+        {
+            if (catalog.Strata.All(s => s.Unlock != flag))
+            {
+                errors.Add(new SaveError(
+                    "storyFlags", $"no site in the catalog loaded waits for the story flag '{flag}'."));
+            }
+        }
+
         for (var i = 0; i < state.Vessel.Storages.Count; i++)
         {
             var storage = state.Vessel.Storages[i];
