@@ -42,6 +42,21 @@ public class DemoPlaythroughTests
     }
 
     [Test]
+    public void ThePlaythrough_OnTheIntroduction_FailsAloudAtTheLockedArchive_AndNeverLaunchesTheWrongTrip()
+    {
+        // The Introduction keeps the Archive behind the lawyer's flag, which the demo's path never records.
+        // A playthrough that ignored the composer's refusal would send the Rift's bot again and carry on.
+        var engine = new Vessel("introduction").Engine;
+
+        var thrown = Assert.Throws<InvalidOperationException>(() =>
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Introduction, PublisherDemo.CreateDirector(),
+                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix));
+
+        Assert.That(thrown!.Message, Does.Contain("Investigation"));
+        Assert.That(engine.Snapshot.Missions.Select(m => m.Site.Value), Is.All.EqualTo("shallow_rift"));
+    }
+
+    [Test]
     public void ThePlaythrough_WithTheFixFromTheStart_GoesStraightToTheEvidence()
     {
         var entered = new List<(int Visit, string Id)>();

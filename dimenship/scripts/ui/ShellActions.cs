@@ -86,8 +86,9 @@ public sealed class ShellActions
     /// <summary>
     /// Take the player to the Launch Pad to use: the base graph focused, the pad selected with its
     /// halo and framed, and the inspector open on it. It never opens the holoscreen. Which pad is
-    /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s answer, so the Debug menu now and
-    /// a briefing's <see cref="Labels.GoToLaunchPad"/> later reach one implementation.
+    /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s answer, so the Debug menu and the
+    /// campaign's lawyer plate (<see cref="Labels.GoToLaunchPad"/>) reach one implementation. The demo's
+    /// directives keep their ACKNOWLEDGE and do not carry it (spec Decision 3).
     /// </summary>
     public required Action GoToLaunchPadRequested { get; init; }
 

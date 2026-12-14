@@ -1,7 +1,9 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
@@ -130,6 +132,34 @@ public class LawyerStoryTests
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         Assert.That(LawyerRequest.Due(vessel.Engine.Snapshot), Is.False);
+    }
+
+    private static SimulationEngine SavedAndLoaded(SimulationEngine engine)
+    {
+        var text = WorldSave.Write(Vessel.Catalog, engine.State);
+        var load = WorldSave.Read(text, Vessel.Catalog, new[] { Vessel.Introduction });
+        Assert.That(load.Succeeded, Is.True, string.Join("; ", load.Errors));
+        return new SimulationEngine(Vessel.Catalog, load.State!);
+    }
+
+    [Test]
+    public void TheLawyersRequest_SurvivesASaveAndLoad_DueUntilTheFlagIsRecorded_ThenTheArchiveIsOpen()
+    {
+        var vessel = Crewed("introduction");
+        LaunchToTheRift(vessel);
+        RunHome(vessel);
+
+        var loaded = SavedAndLoaded(vessel.Engine);
+        Assert.That(LawyerRequest.Due(loaded.Snapshot), Is.True, "a trip delivered and no flag, across a load");
+
+        var result = loaded.Execute(new RecordStoryFlag(LawyerRequest.Flag));
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        var reloaded = SavedAndLoaded(loaded);
+
+        Assert.That(LawyerRequest.Due(reloaded.Snapshot), Is.False, "the flag is saved with the world");
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        composer.Refresh(reloaded.Snapshot);
+        Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null);
     }
 
     [Test]

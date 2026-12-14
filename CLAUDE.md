@@ -456,7 +456,8 @@ site can forget the archetype fallback.
   a scenario's optional `storyLocks: true` makes the sites hold to them; it is a bool and not a number,
   and is allowed beside `basedOn`, so the Introduction is `basedOn: default_vessel` plus an `intro` plus
   `storyLocks: true`. **Only the Introduction has locks**, so Free play and the demo's vessel open every
-  site and are byte-identical to before it, and in the Introduction the Archive waits for
+  site and behave identically to before it (their saves gain the two fields, `storyLocks` and
+  `storyFlags`, which moved the replay SHA lines and the checkpoint world files once), and in the Introduction the Archive waits for
   `lawyer_request` while the Rift has no `unlock`. A malformed `unlock` is a collected loader error
   naming `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing
   in content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).

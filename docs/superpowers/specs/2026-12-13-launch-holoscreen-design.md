@@ -564,7 +564,7 @@ required fields, and Free play and the demo are unchanged.
 
 - **The save grew two fields, and the replay's reports moved by one line** (Ruling PC1). The final-save
   SHA-256 differs in every report because the save now writes `storyLocks` and `storyFlags`. The two
-  report sets, diffed with that one line stripped, are identical for all 48 scripts, and removing the two
+  report sets, diffed with that one line stripped, are identical for all 48 script and policy runs, and removing the two
   fields from a head save and hashing it gives the base's SHA exactly. A SHA-only diff could otherwise hide
   a real change in behaviour; the stripped diff rules that out.
 - **The checkpoints were re-recorded and changed by those two fields alone** (Ruling PC2). Content-only
