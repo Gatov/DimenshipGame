@@ -160,10 +160,17 @@ public static class PublisherDemo
     /// How long Mara takes to answer, in ticks from the press of SUBMIT TO MARA (demo design,
     /// Decision 6). Her clock and not the player's: the reply comes whatever the vessel has done, and
     /// it is tuned so a presenter who follows the suggestions brings the two-bot trip home a little
-    /// before it, which the autopilot measures. A constant and not a site's or a scenario's, because
-    /// the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
+    /// before it. A constant and not a site's or a scenario's, because the wait exists only in the demo;
+    /// the campaign's lag is the evidence spec's, not yet built.
+    /// <para>
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: the
+    /// lead is submitted at tick 1543 and the two-bot trip is home at 1896, 353 ticks on (a second bot
+    /// assembled, then the 130-tick crew trip). 353 plus 30 to spare, rounded up to ten, is 390, which
+    /// is 78 seconds at the demo's ×5. A content change that moves the gap moves this by hand, and
+    /// <c>ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply</c> fails until it does.
+    /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 600;
+    public const long ReplyLagTicks = 390;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.

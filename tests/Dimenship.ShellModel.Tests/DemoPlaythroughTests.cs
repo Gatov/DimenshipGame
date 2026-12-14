@@ -25,7 +25,7 @@ public class DemoPlaythroughTests
     }
 
     [Test]
-    public void ThePlaythrough_FromANewGame_EntersTwelveBeats_InThePresentersOrder()
+    public void ThePlaythrough_FromANewGame_EntersFourteenBeats_InThePresentersOrder()
     {
         var entered = new List<(int Visit, string Id)>();
 
@@ -35,12 +35,58 @@ public class DemoPlaythroughTests
         Assert.That(entered.Select(e => e.Id), Is.EqualTo(new[]
         {
             "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "watch",
-            "debrief", "fix", "debrief", "lead",
+            "debrief", "fix", "debrief", "lead", "prepare", "reply",
         }));
-        Assert.That(entered.Select(e => e.Visit), Is.EqualTo(Enumerable.Range(0, 12)));
-        Assert.That(transitions, Has.Count.EqualTo(12));
+        Assert.That(entered.Select(e => e.Visit), Is.EqualTo(Enumerable.Range(0, 14)));
+        Assert.That(transitions, Has.Count.EqualTo(14));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
-        Assert.That(transitions[^1], Does.EndWith("lead -> finished"));
+        Assert.That(transitions[^1], Does.EndWith("reply -> finished"));
+    }
+
+    /// <summary>
+    /// The wait is tuned so a presenter who takes every suggestion brings the two-bot trip home a
+    /// little before Mara answers (demo design, Decision 6): the reply then lands on a vessel that is
+    /// ready, and the trip is never cut short under a rising plate.
+    /// </summary>
+    [Test]
+    public void ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var director = PublisherDemo.CreateDirector();
+        long? home = null;
+
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
+            beforeObserve: (_, state) =>
+            {
+                home ??= state.Snapshot.Missions.Any(m => m.Site.Value == "shallow_rift" && m.Phase == MissionPhase.Delivered
+                    && m.Manifest.Sum(a => a.Quantity) == 2_000)
+                    ? state.Snapshot.Tick
+                    : null;
+            });
+
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
+        Assert.That(transitions[^1], Does.EndWith("reply -> finished"));
+        Assert.That(home, Is.Not.Null, "the two-bot trip never came home");
+        Assert.That(home, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20));
+    }
+
+    /// <summary>
+    /// The suggestions are suggestions: a presenter who takes none still reaches Mara's reply, on her
+    /// clock and no other.
+    /// </summary>
+    [Test]
+    public void ThePlaythrough_WithNoSuggestionsTaken_StillEndsOnTheReply()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var director = PublisherDemo.CreateDirector();
+
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix, takeSuggestions: false);
+
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
+        Assert.That(transitions, Does.Contain($"tick {director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks}: prepare -> reply"));
+        Assert.That(engine.Snapshot.Missions.Count(m => m.Site.Value == "shallow_rift"), Is.EqualTo(1));
     }
 
     [Test]
@@ -147,11 +193,12 @@ public class DemoPlaythroughTests
     }
 
     /// <summary>
-    /// The presenter's path makes one bot of each kind. Two of either means a LOAD ordered a bot the
-    /// vessel had already made, which is material spent on nothing and a plan finishing mid-trip.
+    /// The presenter's path makes one evidence bot and two extraction bots, the second while Mara
+    /// checks. A third of either means an order for a bot the vessel had already made, which is
+    /// material spent on nothing and a plan finishing mid-trip.
     /// </summary>
     [Test]
-    public void ThePresentersPath_MakesOneBotOfEachKind()
+    public void ThePresentersPath_MakesTwoExtractionBots_AndOneEvidenceBot()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
 
@@ -163,7 +210,7 @@ public class DemoPlaythroughTests
             + engine.Snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase))
                 .Sum(m => m.Manifest.Where(a => a.Item.Value == bot).Sum(a => a.Quantity));
 
-        Assert.That(Made("extraction_bot"), Is.EqualTo(1_000));
+        Assert.That(Made("extraction_bot"), Is.EqualTo(2_000));
         Assert.That(Made("evidence_bot"), Is.EqualTo(1_000));
     }
 }

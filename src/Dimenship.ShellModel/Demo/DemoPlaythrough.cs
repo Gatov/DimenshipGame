@@ -84,6 +84,12 @@ public static class DemoPlaythrough
     /// objective first showed done. <see cref="TickLimit"/> counts ticks from the state given, not
     /// from tick zero, so a resumed run gets the same budget as a fresh one.
     /// </para>
+    /// <para>
+    /// While Mara checks (<c>prepare</c>) the run takes the beat's suggestions as the hint words them:
+    /// ASSEMBLE a second extraction bot, launch both to the Shallow Rift with the second in bay 2, and
+    /// unload the craft when it is home. <paramref name="takeSuggestions"/> false skips them, which is
+    /// how a test shows the beat waits on her reply and nothing else.
+    /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
     public static IReadOnlyList<string> Run(
@@ -94,7 +100,8 @@ public static class DemoPlaythrough
         MissionProgram program,
         MissionProgram fix,
         Action<BeatEntered>? entered = null,
-        Action<DemoDirector, DemoState>? beforeObserve = null)
+        Action<DemoDirector, DemoState>? beforeObserve = null,
+        bool takeSuggestions = true)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
@@ -118,7 +125,7 @@ public static class DemoPlaythrough
 
         DemoState StateNow() => new(engine.Snapshot, shown, ProgramOpen(),
             engine.Snapshot.Missions.Where(m => m.Site == DayBehind && Retired(m)).Select(m => m.Id).ToHashSet(),
-            director.LastDebrief);
+            director.LastDebrief, director.LeadSubmittedAt);
 
         void Enter()
         {
@@ -209,6 +216,27 @@ public static class DemoPlaythrough
                 Press(launch);
         }
 
+        // The wait's crew trip, on the same screen: it opens with the crew last sent, one bot, and the
+        // presenter puts the second in bay 2 (bays count from 1). Fill refuses while the second bot is
+        // not free in the hangar, and then nothing is pressed, as CONFIRM LAUNCH would have launched one.
+        void LaunchCrew()
+        {
+            var composer = new LaunchComposer(catalog, scenario, Pad);
+            composer.Refresh(engine.Snapshot);
+            if (!composer.ChooseKind(rift.Kind) || !composer.ChooseSite(rift.Id))
+                throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the Shallow Rift.");
+            if (composer.Fill(2, ExtractionBot) && composer.Command is { Bots: 2 } launch)
+                Press(launch);
+        }
+
+        // While Mara checks: the Rift trip flown since the lead went in, if any. The rift beat's
+        // one-bot trip left before it, so it is never mistaken for the crew's.
+        MissionState? CrewTrip(WorldSnapshot snapshot) =>
+            snapshot.Missions.LastOrDefault(m => m.Site == Rift && m.DepartedAtTick >= director.LeadSubmittedAt);
+
+        long ExtractionBotsAboard(WorldSnapshot snapshot) =>
+            snapshot.Storages.Sum(s => s.Items.Where(i => i.Id == ExtractionBot).Sum(i => i.Amount));
+
         // The first beat's entry is the run's own start: the director has not moved to reach it.
         Enter();
         Settle();
@@ -251,6 +279,22 @@ public static class DemoPlaythrough
                     // The bot came home to the hangar: the fix relaunches it.
                     case "fix" when Undebriefed(DayBehind).Count == 0:
                         Launch(corridor);
+                        break;
+
+                    // While Mara checks: a second extraction bot, then both to the Rift, then unload.
+                    case "prepare" when takeSuggestions && CrewTrip(snapshot) is null
+                                        && ExtractionBotsAboard(snapshot) < 2_000:
+                        if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
+                            Press(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Order);
+                        break;
+
+                    case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:
+                        LaunchCrew();
+                        break;
+
+                    case "prepare" when takeSuggestions && CrewTrip(snapshot) is { Phase: MissionPhase.Delivered }:
+                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold))
+                            Press(unload);
                         break;
                 }
             }

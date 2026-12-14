@@ -31,8 +31,24 @@ public class DemoCheckpointsTests
         Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
         {
             "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-lawyer", "05-evidence_bot",
-            "06-program", "07-watch", "08-debrief", "09-fix", "10-debrief", "11-lead",
+            "06-program", "07-watch", "08-debrief", "09-fix", "10-debrief", "11-lead", "12-prepare", "13-reply",
         }));
+    }
+
+    /// <summary>
+    /// The tick SUBMIT TO MARA was pressed is the director's to remember, because her reply is timed
+    /// from it: a jump to the wait or the reply must restore it, or the presenter's F5 there would
+    /// wait on a reply that never comes. The lead's own checkpoint is recorded as the plate rises,
+    /// before the press, so it holds none.
+    /// </summary>
+    [Test]
+    public void EveryCheckpointFrom_Lead_On_RemembersTheSubmitTick()
+    {
+        var submitted = Recorded().ToDictionary(c => c.Stem, c => DemoCheckpointFile.Read(c.Demo).Checkpoint!.Director.LeadSubmittedAt);
+
+        Assert.That(submitted["12-prepare"], Is.Not.Null);
+        Assert.That(submitted["13-reply"], Is.EqualTo(submitted["12-prepare"]));
+        Assert.That(submitted.Where(s => s.Key is not ("12-prepare" or "13-reply")).Select(s => s.Value), Is.All.Null);
     }
 
     [Test]

@@ -342,16 +342,18 @@ public class PublisherDemoTests
         {
             "intro -> build_pad", "build_pad -> extraction_bot", "extraction_bot -> rift", "rift -> lawyer",
             "lawyer -> evidence_bot", "evidence_bot -> program", "program -> watch", "watch -> debrief",
-            "debrief -> fix", "fix -> debrief", "debrief -> lead", "lead -> finished",
+            "debrief -> fix", "fix -> debrief", "debrief -> lead", "lead -> prepare", "prepare -> reply", "reply -> finished",
         }));
 
-        // A directive is left on the tick its last objective first showed done, never before and never later.
+        // A directive is left on the tick its last required objective first showed done, never before
+        // and never later; on the presenter's path every suggested one has shown done too.
         foreach (var beat in PublisherDemo.Beats.Where(b => b.Objectives.Count > 0))
         {
             for (var i = 0; i < beat.Objectives.Count; i++)
                 Assert.That(played.FirstDone.ContainsKey((beat.Id, i)), Is.True, $"{beat.Id} objective {i}: {beat.Objectives[i].Text}");
 
-            var lastTicked = beat.Objectives.Select((_, i) => played.FirstDone[(beat.Id, i)]).Max();
+            var lastTicked = beat.Objectives.Select((o, i) => (o, i)).Where(x => !x.o.Suggested)
+                .Select(x => played.FirstDone[(beat.Id, x.i)]).Max();
             Assert.That(played.LeftAt[beat.Id], Is.EqualTo(lastTicked), beat.Id);
         }
 

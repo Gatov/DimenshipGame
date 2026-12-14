@@ -1,0 +1,228 @@
+{
+  "version": 2,
+  "beat": "reply",
+  "director": {
+    "visit": 13,
+    "index": 12,
+    "captured": [
+      {
+        "mission": 2,
+        "program": {
+          "rules": [
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "landing"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "alcove"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "alcove"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "corner"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "corner"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "Record",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "HoldingRecording",
+                "waypoint": null
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "ReturnToCraft",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            }
+          ]
+        }
+      },
+      {
+        "mission": 3,
+        "program": {
+          "rules": [
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "landing"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "alcove"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "alcove"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "MoveTo",
+                    "waypoint": "corner"
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "AtWaypoint",
+                "waypoint": "corner"
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "WaitForPatrol",
+                    "waypoint": null
+                  }
+                },
+                {
+                  "action": {
+                    "kind": "Record",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            },
+            {
+              "when": {
+                "kind": "HoldingRecording",
+                "waypoint": null
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "ReturnToCraft",
+                    "waypoint": null
+                  }
+                }
+              ],
+              "priority": 0
+            }
+          ]
+        }
+      }
+    ],
+    "debriefed": [
+      2,
+      3
+    ],
+    "attempts": 2,
+    "failures": 1,
+    "lastDebrief": 3,
+    "leadSubmittedAt": 1543
+  },
+  "program": {
+    "rules": [
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "landing"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "MoveTo",
+              "waypoint": "alcove"
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "alcove"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "MoveTo",
+              "waypoint": "corner"
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "AtWaypoint",
+          "waypoint": "corner"
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "WaitForPatrol",
+              "waypoint": null
+            }
+          },
+          {
+            "action": {
+              "kind": "Record",
+              "waypoint": null
+            }
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "when": {
+          "kind": "HoldingRecording",
+          "waypoint": null
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "ReturnToCraft",
+              "waypoint": null
+            }
+          }
+        ],
+        "priority": 0
+      }
+    ]
+  }
+}

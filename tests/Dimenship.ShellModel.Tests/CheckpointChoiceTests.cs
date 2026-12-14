@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// Which checkpoint a presenter's key lands on, over the twelve the shipped demo records. The
+/// Which checkpoint a presenter's key lands on, over the fourteen the shipped demo records. The
 /// director's visit counts beats entered, and only on the scripted path does it equal a stem's
 /// number, so a jump must be chosen by the beat on screen as well.
 /// </summary>
@@ -24,7 +24,7 @@ public class CheckpointChoiceTests
     public void OnThePresentersPath_EveryBeatResetsToItsOwnCheckpoint()
     {
         var entries = Entries();
-        Assert.That(entries, Has.Count.EqualTo(12));
+        Assert.That(entries, Has.Count.EqualTo(14));
 
         foreach (var entry in entries)
         {
@@ -46,6 +46,18 @@ public class CheckpointChoiceTests
     public void AnEarlyFix_ResetsTheEvidencePlateToTheEvidenceCheckpoint()
     {
         Assert.That(CheckpointChoice.For(Entries(), "lead", recorded: true, visit: 9)!.Visit, Is.EqualTo(11));
+    }
+
+    [Test]
+    public void AJumpToPrepare_LandsOnItsCheckpoint()
+    {
+        Assert.That(CheckpointChoice.For(Entries(), "prepare", recorded: true, visit: 12)!.Stem, Is.EqualTo("12-prepare"));
+    }
+
+    [Test]
+    public void AJumpToReply_LandsOnItsCheckpoint()
+    {
+        Assert.That(CheckpointChoice.For(Entries(), "reply", recorded: true, visit: 13)!.Stem, Is.EqualTo("13-reply"));
     }
 
     [Test]
