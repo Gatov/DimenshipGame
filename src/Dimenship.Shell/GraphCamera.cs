@@ -18,14 +18,19 @@ namespace Dimenship.Shell;
 /// </summary>
 public static class GraphCamera
 {
-    /// <summary>The zoom steps, in percent.</summary>
-    public static readonly IReadOnlyList<int> Steps = new[] { 50, 75, 100, 150, 200 };
+    /// <summary>
+    /// The zoom steps, in percent. 65 sits between 50 and 75 for the fit alone, in practice: the
+    /// shipped vessel under the demo's raised console at 1080p is too tall for 75%, and at 50% its
+    /// cards' text could not be read and most of the view stood empty. A step is a few known text
+    /// sizes, so a fit to any scale was rejected.
+    /// </summary>
+    public static readonly IReadOnlyList<int> Steps = new[] { 50, 65, 75, 100, 150, 200 };
 
     /// <summary>
     /// 100%: the camera before a session first frames the vessel, and the step above which cards
     /// draw in detail. A session opens on the whole vessel (BaseGraphFocus.FrameOnce), not here.
     /// </summary>
-    public const int RestingStep = 2;
+    public const int RestingStep = 3;
 
     /// <summary>A camera: the zoom step, and where the content's origin sits in the view.</summary>
     public readonly record struct View(int Step, float PanX, float PanY)

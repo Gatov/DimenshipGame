@@ -671,7 +671,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   Resource Storage in the middle with the extractor under it between the Launch Pads, and the hangar under
   those), chosen by routing every layout that keeps that reading order with the real router: it crosses
   twice (the six-row vessel before it crossed 5, the per-edge router 11), and at 1292 by 632 it reads at
-  the 75% step at 1080p with the console default or raised, where the six rows fit only at 50%.
+  the 75% step at 1080p with the console default, where the six rows fit only at 50%. Under the demo's
+  raised console it fits at 65%, a step `GraphCamera.Steps` gained for that fit alone (75% is too tall
+  there, and at 50% the cards could not be read); tests name a step by its percentage, never its index.
   `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes` holds the bound at 2. Fix a crossing in the
   router before moving a card, and a moved card keeps its routes' lengths (the Gotchas). The
   detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
