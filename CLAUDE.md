@@ -1265,6 +1265,10 @@ dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship
 # A refactor's behaviour check: every script under every policy, built at a base ref and in the
 # working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
 tools/replay-diff.sh master
+# Across a commit that adds a required content or script field, the base build refuses the working
+# tree's content, so every run fails. --base-content gives the base its own content and scripts; a
+# difference may then come from content as well as code, so it is never the check for a refactor.
+tools/replay-diff.sh --base-content master
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
 # and ask it whether its checkpoints load (twelve `ok` lines, exit 0).
