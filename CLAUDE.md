@@ -873,7 +873,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file, version 2). DIRECTIVE 8
   (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
   checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
-  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (390, measured on the
+  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (440: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
   F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply's plate. The debrief is a view of the overlay's briefing panel, bound to the

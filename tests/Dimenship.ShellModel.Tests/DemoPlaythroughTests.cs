@@ -46,7 +46,9 @@ public class DemoPlaythroughTests
     /// <summary>
     /// The wait is tuned so a presenter who takes every suggestion brings the two-bot trip home a
     /// little before Mara answers (demo design, Decision 6): the reply then lands on a vessel that is
-    /// ready, and the trip is never cut short under a rising plate.
+    /// ready, and the trip is never cut short under a rising plate. The playthrough presses ASSEMBLE on
+    /// the tick the lead goes in; a presenter first reads the wait's briefing with the clock running at
+    /// the demo's speed, which <see cref="PublisherDemo.PresenterTicks"/> stands for.
     /// </summary>
     [Test]
     public void ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply()
@@ -68,7 +70,8 @@ public class DemoPlaythroughTests
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
         Assert.That(transitions[^1], Does.EndWith("reply -> finished"));
         Assert.That(home, Is.Not.Null, "the two-bot trip never came home");
-        Assert.That(home, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20));
+        Assert.That(home + PublisherDemo.PresenterTicks, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20),
+            "a presenter who reads the wait's briefing and presses ASSEMBLE at the Calm pace must still bring the crew home first");
     }
 
     /// <summary>

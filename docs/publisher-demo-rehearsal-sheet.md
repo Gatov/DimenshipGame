@@ -49,7 +49,7 @@ Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and i
 | 8 While Mara checks | 1:00 | Enter. The checklist's faint lines are suggestions; only "Mara's reply arrives" holds the beat. Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick Extraction Bot, CONFIRM LAUNCH. When home, UNLOAD TO HOLD | After ASSEMBLE, and after UNLOAD until her reply comes. During the trip only to skip it |
 | 9 Mara's reply | 0:30 | Let the plate play, then Enter. The demo ends here | Nothing to wait for |
 
-Four trips fly, two to the Rift (42 s with one bot, 26 s with two) and two to the corridor (50 s each) at the demo's speed, and they are your time to talk. Mara answers on her own clock, 78 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she answers. The autopilot plays the whole demo in 5:22 with only reading pauses, so the rest of your ten minutes is talking.
+Four trips fly, two to the Rift (42 s with one bot, 26 s with two) and two to the corridor (50 s each) at the demo's speed, and they are your time to talk. Mara answers on her own clock, 88 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she answers. The autopilot plays the whole demo in 5:22 with only reading pauses, so the rest of your ten minutes is talking.
 
 ## If something goes wrong
 

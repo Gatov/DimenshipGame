@@ -165,12 +165,25 @@ public static class PublisherDemo
     /// <para>
     /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: the
     /// lead is submitted at tick 1543 and the two-bot trip is home at 1896, 353 ticks on (a second bot
-    /// assembled, then the 130-tick crew trip). 353 plus 30 to spare, rounded up to ten, is 390, which
-    /// is 78 seconds at the demo's ×5. A content change that moves the gap moves this by hand, and
+    /// assembled, then the 130-tick crew trip). A presenter adds <see cref="PresenterTicks"/> (50)
+    /// before ASSEMBLE, so 353 plus 50 plus 30 to spare, rounded up to ten, is 440, which is 88 seconds
+    /// at the demo's ×5. A presenter who talks longer over the briefing gets her reply sooner against
+    /// the trip, which the spec allows: the plate rises over the trip and the trip goes on. A content
+    /// change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 390;
+    public const long ReplyLagTicks = 440;
+
+    /// <summary>
+    /// The ticks a presenter spends between SUBMIT TO MARA and the fast-forwarded ASSEMBLE, which the
+    /// playthrough does not: the wait's briefing rising and being read, then Robotics, the bot,
+    /// ASSEMBLE and CONFIRM ASSEMBLE. The overlay does not pause the clock, which is still at the demo's
+    /// ×5 from the fix trip, so at <c>PresenterPace.Calm</c> (a 6 s read and four presses of 0.8 s,
+    /// about 10 s in all) it is 50 ticks. The final review found the first tuning had left it out, so
+    /// the rehearsal's crew landed a few seconds after Mara's reply.
+    /// </summary>
+    public const long PresenterTicks = 50;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.
