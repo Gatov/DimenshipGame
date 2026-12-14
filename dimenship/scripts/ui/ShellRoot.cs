@@ -866,8 +866,9 @@ public sealed partial class ShellRoot : Control
     /// over the centre column, the base graph and the console beneath it, as the mockup draws it: the
     /// inspector beside it stays in sight, on the pad the screen launches from. It holds the
     /// accelerators while it is up and does not pause the vessel; the spec asks only that it hold the
-    /// keys. Nothing happens while the settings menu, the intro or a screen is already up, or while
-    /// the pad is unbuilt or has a craft under way: there would be nothing to launch from it.
+    /// keys. Nothing happens for an executor that is not a Launch Pad, while the settings menu, the
+    /// intro or a screen is already up, or while the pad is unbuilt or has a craft under way: there
+    /// would be nothing to launch from it.
     /// </summary>
     private void OpenLaunch(ExecutorId pad)
     {
@@ -876,7 +877,11 @@ public sealed partial class ShellRoot : Control
             return;
         }
 
-        if (snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
+        // A pad, first: the composer is built over a Launch Pad, and handed any other executor it
+        // would plan a launch from a factory.
+        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+        if (!pads.Contains(pad)
+            || snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
             || PadMissions.For(snapshot, pad).UnderWay is not null)
         {
             return;

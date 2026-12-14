@@ -28,6 +28,13 @@ public sealed partial class LeaderLayer : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
+    /// <summary>
+    /// An unselected leader's colour. The console's dark stage takes the quiet
+    /// <see cref="ShellPalette.ProjectionGuide"/>; the launch holoscreen's lit glass all but hides
+    /// it, and sets <see cref="ShellPalette.ProjectionLine"/>.
+    /// </summary>
+    public Color Line { get; init; } = ShellPalette.ProjectionGuide;
+
     /// <summary>Index <c>i</c> of <paramref name="leaders"/> belongs to socket <c>i</c>; its last point is the anchor.</summary>
     public void Show(IReadOnlyList<IReadOnlyList<(int X, int Y)>> leaders, int selected)
     {
@@ -68,7 +75,7 @@ public sealed partial class LeaderLayer : Control
         if (points.Length > 1)
         {
             DrawPolyline(
-                points, selected ? ShellPalette.Accent : ShellPalette.ProjectionGuide, LineWidth, antialiased: true);
+                points, selected ? ShellPalette.Accent : Line, LineWidth, antialiased: true);
         }
 
         var anchor = points[^1];

@@ -39,10 +39,20 @@ public sealed partial class FlightPlanStage : Control
     private const string OverlapNotice = "BAY BOXES OVERLAP AT THIS SIZE — WIDEN THE WINDOW";
 
     private const int BoxWidth = FittingBox.Width;
-    private const int BoxHeight = FittingBox.HeightWithSubline;
+
+    /// <summary>
+    /// A bay's picture fills the box's width under its name, as the mockup draws it: a bot's frame
+    /// drawing is wide, and in the socket box's 64px square it was a third of the box.
+    /// </summary>
+    private static readonly Vector2 BayArt = new(BoxWidth - (2 * ShellPalette.SpaceMd), 80);
+
+    private static readonly int BoxHeight = FittingBox.HeightFor(subline: true, (int)BayArt.Y);
 
     /// <summary>The shortest route between the craft's cradle and the ring, in pixels: a route any shorter is a dash, not a journey.</summary>
-    private const float RouteMin = 96f;
+    private const float RouteMin = 72f;
+
+    /// <summary>How far a leg's time stands off the route, in pixels, so the dots never run through it.</summary>
+    private const float RouteLabelGap = 6f;
 
     /// <summary>Room outside the ring for a round's label, in pixels.</summary>
     private const float RingLabelRoom = 22f;
@@ -113,7 +123,7 @@ public sealed partial class FlightPlanStage : Control
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
 
-        _entry = CraftBayArt.Load(LaunchComposer.DrawnBays);
+        _entry = CraftBayArt.Load();
 
         _craft = new TextureRect
         {
@@ -133,7 +143,8 @@ public sealed partial class FlightPlanStage : Control
         _lines = new FlightLines();
         AddChild(_lines);
 
-        _leaders = new LeaderLayer();
+        // The console stage's quiet guide colour all but vanishes on the lit glass.
+        _leaders = new LeaderLayer { Line = ShellPalette.ProjectionLine };
         AddChild(_leaders);
 
         _craftCaption = Caption(ShellTheme.Caption);
@@ -144,7 +155,7 @@ public sealed partial class FlightPlanStage : Control
 
         for (var bay = 0; bay < LaunchComposer.DrawnBays; bay++)
         {
-            var box = new FittingBox(bay, $"BAY {bay + 1}", subline: true)
+            var box = new FittingBox(bay, $"BAY {bay + 1}", subline: true, glass: true, artArea: BayArt)
             {
                 Chosen = index => BayChosen?.Invoke(index),
             };
@@ -417,8 +428,11 @@ public sealed partial class FlightPlanStage : Control
         var homeward = new Bezier(backStart, new Vector2((start.X + backStart.X) / 2, Mathf.Max(start.Y, backStart.Y) + lift), start + new Vector2(0, ShellPalette.SpaceSm));
         _lines.Route(outward, homeward);
 
-        Centre(_out, outward.At(0.5f) - new Vector2(0, ShellPalette.SpaceSm), below: false);
-        Centre(_back, homeward.At(0.5f) + new Vector2(0, ShellPalette.SpaceSm), below: true);
+        // Each leg's time stands clear of its curve, over the outward leg's highest point and under the
+        // homeward leg's lowest: at the curve's midpoint the dots, rising or falling across the
+        // label's width, ran straight through it.
+        Centre(_out, outward.Extreme(highest: true) - new Vector2(0, RouteLabelGap), below: false);
+        Centre(_back, homeward.Extreme(highest: false) + new Vector2(0, RouteLabelGap), below: true);
     }
 
     private void ShowNotice(string text, bool atTop)
@@ -467,6 +481,23 @@ public sealed partial class FlightPlanStage : Control
     {
         public Vector2 At(float t) =>
             ((1 - t) * (1 - t) * From) + (2 * (1 - t) * t * Control) + (t * t * To);
+
+        /// <summary>The curve's highest point on screen, or its lowest.</summary>
+        public Vector2 Extreme(bool highest)
+        {
+            const int samples = 32;
+            var best = From;
+            for (var k = 1; k <= samples; k++)
+            {
+                var point = At(k / (float)samples);
+                if (highest ? point.Y < best.Y : point.Y > best.Y)
+                {
+                    best = point;
+                }
+            }
+
+            return best;
+        }
     }
 
     /// <summary>

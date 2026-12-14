@@ -61,9 +61,16 @@ public sealed partial class LaunchHoloscreen : Control
     private const float Aspect = 1.6f;
 
     /// <summary>The left rail's width: the type and site buttons and the hangar's rows.</summary>
-    private const float RailWidth = 196f;
+    private const float RailWidth = 240f;
 
-    private const int ThumbSize = 32;
+    /// <summary>A bot's picture in the hangar's rows: about the mockup's, wide because the frames are.</summary>
+    private static readonly Vector2 BotThumb = new(80, 50);
+
+    /// <summary>A site's scene in its rail entry: a window as wide as the scenes are.</summary>
+    private static readonly Vector2 SiteThumb = new(64, 52);
+
+    /// <summary>The room under a site's name for its two detail lines.</summary>
+    private const int SiteDetailRoom = 30;
 
     /// <summary>Each bot's frame, found once: the presets are rebuilt by every call to the library.</summary>
     private static readonly Dictionary<ItemId, FrameDef?> BotFrames = new();
@@ -87,6 +94,7 @@ public sealed partial class LaunchHoloscreen : Control
     private Label _headline = null!;
     private VBoxContainer _kindList = null!;
     private Label _siteCaption = null!;
+    private VeiledRow _middle = null!;
     private VBoxContainer _siteList = null!;
     private VBoxContainer _stockList = null!;
     private FlightPlanStage _stage = null!;
@@ -317,6 +325,13 @@ public sealed partial class LaunchHoloscreen : Control
             {
                 control.Modulate = on ? Colors.White : Colors.Transparent;
             }
+
+            // The projection-shaded art ignores the modulate that flickers the row's text, so the
+            // middle row is veiled as well, and shows its craft, site and pictures with its words.
+            if (_rows[row].Contains(_middle))
+            {
+                _middle.Veil(lit: on, settled: moment.Stage == GlassStage.Settled);
+            }
         }
 
         var was = _revealing;
@@ -353,17 +368,15 @@ public sealed partial class LaunchHoloscreen : Control
         kickerRow.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _column.AddChild(kickerRow);
 
-        _kicker = ShellTheme.Text(_composer.Title, ShellTheme.Caption);
+        _kicker = ShellTheme.Text(_composer.Title, ShellTheme.Strong);
         _kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
-        _kicker.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         kickerRow.AddChild(_kicker);
         kickerRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
 
-        // A reading in the fixed-width face, so the seconds cannot jitter the line; the caption's
-        // colour and size as overrides, because a label carries one variation.
+        // A reading in the fixed-width face, so the seconds cannot jitter the line, at the theme's
+        // body size; dim as an override, because a label carries one variation.
         _clock = ShellTheme.Text("", ShellTheme.Value);
         _clock.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        _clock.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         kickerRow.AddChild(_clock);
 
         _headline = ShellTheme.Text("", ShellTheme.Headline);
@@ -382,17 +395,18 @@ public sealed partial class LaunchHoloscreen : Control
 
     private Control BuildMiddle()
     {
-        var middle = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        middle.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
-        _column.AddChild(middle);
+        _middle = new VeiledRow { SizeFlagsVertical = SizeFlags.ExpandFill };
+        _middle.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
+        _column.AddChild(_middle);
+        var middle = _middle;
 
         var rail = new VBoxContainer { CustomMinimumSize = new Vector2(RailWidth, 0) };
-        rail.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        rail.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         middle.AddChild(rail);
 
         rail.AddChild(RailCaption("MISSION"));
         _kindList = new VBoxContainer();
-        _kindList.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        _kindList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         rail.AddChild(_kindList);
 
         foreach (var kind in _composer.Kinds)
@@ -407,10 +421,12 @@ public sealed partial class LaunchHoloscreen : Control
         _siteCaption = RailCaption("SITE");
         rail.AddChild(_siteCaption);
         _siteList = new VBoxContainer();
-        _siteList.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        _siteList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         rail.AddChild(_siteList);
 
-        rail.AddChild(Spacer());
+        // The hangar stands at the foot of the rail, so the rail runs the stage's height as the
+        // mockup's does, and does not stop a third of the way down beside it.
+        rail.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         rail.AddChild(RailCaption("IN HANGAR"));
         _stockList = new VBoxContainer();
         _stockList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
@@ -565,7 +581,19 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>"1 BOT · 4 ROUNDS OF SORTIES · HAUL 80 MATTER MIX", or a timed site's time on site.</summary>
     private string TripLine(StratumDefinition site, TripEstimate estimate)
     {
-        var crew = _bays.Count(bay => bay.Bot is not null) is var bots && bots == 1 ? "1 BOT" : $"{bots} BOTS";
+        var bots = _bays.Count(bay => bay.Bot is not null);
+        if (bots == 0 && _bays.Any(bay => bay.Open))
+        {
+            // Nothing aboard is nothing to promise: no haul, no time on site, only what is missing.
+            return "NO BOT ABOARD · FILL BAY 1 TO LAUNCH";
+        }
+
+        var crew = bots switch
+        {
+            0 => "NO BOT NEEDED",
+            1 => "1 BOT",
+            _ => $"{bots} BOTS",
+        };
         if (site.Sortie is null)
         {
             return $"{crew} · {TripBar.Clock(estimate.Work)} ON SITE · NOTHING TO HAUL";
@@ -607,14 +635,55 @@ public sealed partial class LaunchHoloscreen : Control
         foreach (var site in sites)
         {
             var id = site.Id;
-            var button = RailButton(site.Label.ToUpperInvariant());
+            var button = SiteEntry(site);
             button.Pressed += () => ChooseSite(id);
             _siteList.AddChild(button);
             _siteButtons.Add((id, button));
-
-            var detail = Wrapped(SiteDetail(site));
-            _siteList.AddChild(detail);
         }
+    }
+
+    /// <summary>
+    /// A site as the rail offers it, as the mockup draws it: the site's own scene in a small window on
+    /// the left (a <see cref="MissionScene"/> with <see cref="MissionScene.Traced"/> off and nobody on
+    /// it, as a Missions card draws one, so the thumbnail is the place the craft will be watched at),
+    /// its name, and what it gives under the name. Still a plain <see cref="Button"/> whose text
+    /// starts with the site's name, so the rehearsal's hands find it as they find every command.
+    /// </summary>
+    private Button SiteEntry(StratumDefinition site)
+    {
+        var button = RailButton(site.Label.ToUpperInvariant(), inset: (int)SiteThumb.X + ShellPalette.SpaceMd, below: SiteDetailRoom);
+        button.CustomMinimumSize = new Vector2(0, SiteThumb.Y + (2 * ShellPalette.SpaceMd));
+        button.ClipText = true;
+
+        var scene = new MissionScene { Traced = false, MouseFilter = MouseFilterEnum.Ignore };
+        scene.Position = new Vector2(ShellPalette.SpaceMd, ShellPalette.SpaceMd);
+        button.AddChild(scene);
+
+        // Bound once it is in the tree, as a card binds its scene: bound before, it drew nothing.
+        // The window is about the middle of the drawing, where both shipped scenes have their work,
+        // as the flight plan's hex frames it.
+        scene.Ready += () =>
+        {
+            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()));
+            var shape = ((int)SiteThumb.X, (int)SiteThumb.Y);
+            scene.SetShape(
+                SiteThumb,
+                scene.Canvas is { } canvas ? PointOfInterest.Frame(canvas, (canvas.Width / 2, canvas.Height / 2), shape) : null);
+        };
+
+        var detail = ShellTheme.Text(SiteDetail(site), ShellTheme.Note);
+        detail.MouseFilter = MouseFilterEnum.Ignore;
+        detail.ClipText = true;
+        button.AddChild(detail);
+        button.Resized += () =>
+        {
+            var left = SiteThumb.X + (2 * ShellPalette.SpaceMd);
+            var height = detail.GetCombinedMinimumSize().Y;
+            detail.Position = new Vector2(left, button.Size.Y - ShellPalette.SpaceMd - height - ShellPalette.SpaceXs);
+            detail.Size = new Vector2(Mathf.Max(0, button.Size.X - left - ShellPalette.SpaceMd), height);
+        };
+
+        return button;
     }
 
     /// <summary>What a site gives and how it is worked, under its button.</summary>
@@ -622,8 +691,8 @@ public sealed partial class LaunchHoloscreen : Control
     {
         var work = SiteWork.Of(site, _craftHold);
         return work.Item is { } item
-            ? $"{Units.FormatCompact(work.Amount)} {Labels.Item(item)} · {work.Sorties} SORTIES"
-            : $"EVIDENCE · {TripBar.Clock(work.WorkTicks)} ON SITE";
+            ? $"{Units.FormatCompact(work.Amount)} {Labels.Item(item)}\n{work.Sorties} SORTIES"
+            : $"EVIDENCE\n{TripBar.Clock(work.WorkTicks)} ON SITE";
     }
 
     private void RebuildStock()
@@ -637,14 +706,21 @@ public sealed partial class LaunchHoloscreen : Control
         foreach (var bot in _stock)
         {
             var usable = bot.Taken && bot.Free > 0;
+
+            // A glass card per bot, as the mockup's hangar draws them, and a picture a player can
+            // tell a hauler from a rover by.
+            var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            card.AddThemeStyleboxOverride("panel", ShellTheme.GlassCard(selected: false));
+            _stockList.AddChild(card);
+
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-            _stockList.AddChild(row);
+            card.AddChild(row);
 
             var frame = BotFrame(bot.Item);
             row.AddChild(frame is null
-                ? new Control { CustomMinimumSize = new Vector2(ThumbSize, ThumbSize) }
-                : LineArtThumb.Create(FrameArt(frame), ThumbSize, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
+                ? new Control { CustomMinimumSize = BotThumb }
+                : LineArtThumb.Create(FrameArt(frame), BotThumb, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
 
             var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
             text.AddThemeConstantOverride("separation", 0);
@@ -654,16 +730,29 @@ public sealed partial class LaunchHoloscreen : Control
             name.AddThemeColorOverride("font_color", usable ? ShellPalette.TextTitle : ShellPalette.TextDim);
             text.AddChild(name);
 
-            text.AddChild(Wrapped(StockLine(bot)));
+            text.AddChild(RowNote($"×{bot.Free} FREE"));
+            if (StockStatus(bot) is { } status)
+            {
+                text.AddChild(RowNote(status));
+            }
         }
     }
 
-    /// <summary>"×1 FREE · IN BAY 1", "×0 FREE", or the reason a bot cannot go: "×2 FREE · NOT FOR MINING".</summary>
-    private string StockLine(HangarBot bot)
+    /// <summary>The reason a bot cannot go (NOT FOR MINING), or IN BAY 1 for the one aboard, or nothing.</summary>
+    private string? StockStatus(HangarBot bot) =>
+        bot.Note ?? (_bays.Any(bay => bay.Bot == bot.Item) ? "IN BAY 1" : null);
+
+    /// <summary>
+    /// A line of a hangar row, one fact per line and clipped, never wrapped: a wrapped label reports
+    /// its height only after its width is known, and the row it sat in was laid out a line short, so
+    /// the reason ran out under the card's border.
+    /// </summary>
+    private static Label RowNote(string text)
     {
-        var aboard = _bays.Any(bay => bay.Bot == bot.Item) ? " · IN BAY 1" : "";
-        var reason = bot.Note is null ? aboard : $" · {bot.Note}";
-        return $"×{bot.Free} FREE{reason}";
+        var label = ShellTheme.Text(text, ShellTheme.Note);
+        label.ClipText = true;
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        return label;
     }
 
     /// <summary>The bay picker's rows: every bot the hangar holds, greyed with its reason where the bay cannot take it, then LEAVE EMPTY.</summary>
@@ -709,7 +798,7 @@ public sealed partial class LaunchHoloscreen : Control
             return;
         }
 
-        var picker = new FittingPicker($"BAY {bay + 1} · CHOOSE A BOT", Choices())
+        var picker = new FittingPicker($"BAY {bay + 1} · CHOOSE A BOT", Choices(), glass: true)
         {
             Picked = index => Pick(index),
         };
@@ -806,40 +895,21 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>
     /// A type or site entry: a plain <see cref="Button"/> whose text starts with the entry's name in
-    /// capitals, so the rehearsal's hands find it as they find every command.
+    /// capitals, so the rehearsal's hands find it as they find every command, drawn as glass and
+    /// bracketed while chosen (<see cref="ShellTheme.ApplyGlassEntry"/>).
     /// </summary>
-    private static Button RailButton(string text)
+    private static Button RailButton(string text, int inset = 0, int below = 0)
     {
         var button = new Button
         {
             Text = text,
             ToggleMode = true,
             Alignment = HorizontalAlignment.Left,
-            CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight - ShellPalette.SpaceMd),
+            CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight - ShellPalette.SpaceSm),
         };
-        ShellTheme.ApplyGlass(button);
+        ShellTheme.ApplyGlassEntry(button, inset, below);
         button.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        button.Draw += () =>
-        {
-            if (button.ButtonPressed)
-            {
-                ProjectorGlass.DrawBrackets(button, new Rect2(Vector2.Zero, button.Size).Grow(-ShellPalette.SpaceSm));
-            }
-        };
         return button;
-    }
-
-    /// <summary>
-    /// A note in the rail that wraps rather than widen it: a reason such as NOT FOR INVESTIGATION
-    /// would otherwise push the rail, and with it the whole stage, sideways on a change of mission.
-    /// </summary>
-    private static Label Wrapped(string text)
-    {
-        var label = ShellTheme.Text(text, ShellTheme.Note);
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        label.MouseFilter = MouseFilterEnum.Ignore;
-        return label;
     }
 
     private static Label RailCaption(string text) => ShellTheme.Text(text, ShellTheme.Caption);
@@ -868,4 +938,51 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     private static string FrameArt(FrameDef frame) => $"res://assets/loadouts/frames/{frame.Id}.svg";
+
+    /// <summary>
+    /// The middle row, which carries the projection-shaded art: the craft, the site and the pictures.
+    /// That art ignores a modulate (the shader writes its own colour), so the row cannot be flickered on
+    /// by its modulate as the text rows are. While the screen reveals, the row clips its children to
+    /// what it draws itself (<see cref="CanvasItem.ClipChildren"/>), and draws nothing until its flicker
+    /// lights it, which hides the art without hiding the row, so nothing beside it moves. Once the
+    /// glass has settled the clip is switched off, because a clip renders the row through a canvas
+    /// group every frame for nothing.
+    /// </summary>
+    private sealed partial class VeiledRow : HBoxContainer
+    {
+        private bool _lit;
+        private bool _veiled = true;
+
+        public VeiledRow() => ClipChildren = ClipChildrenMode.Only;
+
+        public void Veil(bool lit, bool settled)
+        {
+            if (settled)
+            {
+                if (_veiled)
+                {
+                    _veiled = false;
+                    ClipChildren = ClipChildrenMode.Disabled;
+                    QueueRedraw();
+                }
+
+                return;
+            }
+
+            if (lit != _lit)
+            {
+                _lit = lit;
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw()
+        {
+            // The mask, and only while veiling: with the clip off this would be a white slab.
+            if (_veiled && _lit)
+            {
+                DrawRect(new Rect2(Vector2.Zero, Size), Colors.White);
+            }
+        }
+    }
 }

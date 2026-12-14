@@ -24,16 +24,29 @@ public sealed partial class LineArtThumb : Control
     private const string AssetsRoot = "res://assets/";
 
     private readonly string _path;
-    private readonly int _size;
+    private readonly Vector2 _box;
 
     private ImageTexture? _texture;
     private Rect2 _region;
 
+    /// <summary>
+    /// How strong the halo is under a thumbnail's strokes. Twice the full-size drawing's: a frame
+    /// rasterised at a third of its size has strokes under a pixel wide, which the filtering then thins
+    /// further, and at the shader's own strength a bot's picture read as a faint smudge.
+    /// </summary>
+    private const float HaloStrength = 0.7f;
+
     public LineArtThumb(string path, int size, Color tint)
+        : this(path, new Vector2(size, size), tint)
+    {
+    }
+
+    /// <param name="box">The area to fit the drawing's strokes into, keeping their proportions.</param>
+    public LineArtThumb(string path, Vector2 box, Color tint)
     {
         _path = path;
-        _size = size;
-        CustomMinimumSize = new Vector2(size, size);
+        _box = box;
+        CustomMinimumSize = box;
         MouseFilter = MouseFilterEnum.Ignore;
         SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -42,6 +55,7 @@ public sealed partial class LineArtThumb : Control
         // modulate: a thumbnail greyed by modulate would still draw lit.
         var glow = ProjectionGlow.Create();
         glow?.SetShaderParameter("tint", tint);
+        glow?.SetShaderParameter("halo_strength", HaloStrength);
         ProjectionGlow.Apply(this, glow);
         if (glow is null)
         {
@@ -70,9 +84,16 @@ public sealed partial class LineArtThumb : Control
     /// <paramref name="tint"/>.
     /// </summary>
     public static Control Create(string path, int size, Color tint) =>
+        Create(path, new Vector2(size, size), tint);
+
+    /// <summary>
+    /// <see cref="Create(string, int, Color)"/> in an area that need not be square: a wide frame drawing
+    /// fills a wide box. An icon keeps to the square its shorter side allows.
+    /// </summary>
+    public static Control Create(string path, Vector2 box, Color tint) =>
         LineArtRoots.Any(root => path.StartsWith(root, System.StringComparison.Ordinal))
-            ? new LineArtThumb(path, size, tint)
-            : IconSlot.FromPath(path, size, tint);
+            ? new LineArtThumb(path, box, tint)
+            : IconSlot.FromPath(path, (int)Mathf.Min(box.X, box.Y), tint);
 
     public override void _Ready()
     {
@@ -88,7 +109,7 @@ public sealed partial class LineArtThumb : Control
         var top = points.Min(p => p.Y) - pad;
         var width = points.Max(p => p.X) + pad - left;
         var height = points.Max(p => p.Y) + pad - top;
-        var scale = (int)(_size * 1000 / Mathf.Max(width, height));
+        var scale = (int)(1000 * Mathf.Min(_box.X / width, _box.Y / height));
 
         _texture = SvgRaster.Rasterise($"thumb:{_path}", svg, scale);
         if (_texture is null)

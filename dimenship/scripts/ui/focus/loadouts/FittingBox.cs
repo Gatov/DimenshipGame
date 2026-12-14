@@ -23,7 +23,8 @@ namespace Dimenship.Ui;
 /// that, and the launch holoscreen's craft bays use it directly (launch holoscreen spec,
 /// Decision 3), so a bay and a socket are one look and not two copies that drift. A box that is not
 /// open (a bay the trip cannot use) is drawn as an unbuilt slot is, a dashed outline over a recessed
-/// fill, with a crossed plate where the <c>+</c> would be, and takes no press.
+/// fill (on glass, over no fill at all), with a crossed plate where the <c>+</c> would be, and takes
+/// no press.
 /// </para>
 /// </summary>
 public sealed partial class FittingBox : PanelContainer
@@ -33,10 +34,10 @@ public sealed partial class FittingBox : PanelContainer
     /// <summary>Kind line, name line, a 64px image, the card's padding, and nothing to spare.</summary>
     public const int Height = 112;
 
-    /// <summary>The height with a subline under the image: a launch bay's, which says what its bot is or why it is empty.</summary>
-    public const int HeightWithSubline = 132;
-
     public const int ImageSize = 64;
+
+    /// <summary>What a subline under the image adds to the height: one line of note text and its gap.</summary>
+    private const int SublineHeight = 20;
 
     /// <summary>How far inside the frame a closed box's dashed outline runs, in pixels.</summary>
     private const float OutlineInset = 1f;
@@ -44,6 +45,8 @@ public sealed partial class FittingBox : PanelContainer
     private readonly int _index;
     private readonly string _title;
     private readonly bool _subline;
+    private readonly bool _glass;
+    private readonly Vector2 _artArea;
 
     private string? _name;
     private string? _sublineText;
@@ -60,18 +63,36 @@ public sealed partial class FittingBox : PanelContainer
 
     /// <param name="index">What <see cref="Chosen"/> and <see cref="Focused"/> report.</param>
     /// <param name="title">The line across the top: a socket's kind, a bay's number.</param>
-    /// <param name="subline">Whether the box has a line under its image, which makes it <see cref="HeightWithSubline"/> tall.</param>
-    public FittingBox(int index, string title, bool subline = false)
+    /// <param name="subline">Whether the box has a line under its image (see <see cref="HeightFor"/>).</param>
+    /// <param name="glass">
+    /// Drawn as glass (<see cref="ShellTheme.GlassCard"/>), for the launch holoscreen's lit pane, where
+    /// the console's opaque card read as a slab laid on it.
+    /// </param>
+    /// <param name="artArea">
+    /// The area the image fills, by default a <see cref="ImageSize"/> square. A launch bay's is as wide
+    /// as the box, because a bot's frame drawing is wide, and in a square it was a third of the box.
+    /// </param>
+    public FittingBox(int index, string title, bool subline = false, bool glass = false, Vector2? artArea = null)
     {
         _index = index;
         _title = title;
         _subline = subline;
+        _glass = glass;
+        _artArea = artArea ?? new Vector2(ImageSize, ImageSize);
 
         FocusMode = FocusModeEnum.All;
         MouseFilter = MouseFilterEnum.Stop;
-        CustomMinimumSize = new Vector2(Width, subline ? HeightWithSubline : Height);
+        CustomMinimumSize = new Vector2(Width, HeightFor(subline, (int)_artArea.Y));
         ClipContents = true;
     }
+
+    /// <summary>
+    /// A box's height for an image <paramref name="artHeight"/> tall, with or without a subline: the
+    /// kind line, the name line, the image, the card's padding, and nothing to spare. The stage places
+    /// boxes by this, so a box never grows past the rect its collisions were checked for.
+    /// </summary>
+    public static int HeightFor(bool subline, int artHeight) =>
+        Height - ImageSize + artHeight + (subline ? SublineHeight : 0);
 
     /// <summary>A loadout socket's box, titled by the socket's kind.</summary>
     public FittingBox(int index, SocketDef socket)
@@ -113,7 +134,7 @@ public sealed partial class FittingBox : PanelContainer
         };
         column.AddChild(_artHolder);
 
-        _empty = new EmptyMark();
+        _empty = new EmptyMark { Colour = _glass ? ShellPalette.ProjectionLine : ShellPalette.TextDim };
         _artHolder.AddChild(_empty);
 
         _sublineLabel = new Label
@@ -192,13 +213,14 @@ public sealed partial class FittingBox : PanelContainer
         ShellTheme.DrawDashedPolyline(
             this,
             new[] { near * Vector2.One, new Vector2(far.X, near), far, new Vector2(near, far.Y), near * Vector2.One },
-            ShellPalette.SlotOutline,
+            _glass ? ShellPalette.ProjectionLine : ShellPalette.SlotOutline,
             1f);
     }
 
     private void ApplyChrome()
     {
-        AddThemeStyleboxOverride("panel", ShellTheme.Card(_selected, built: _enabled));
+        AddThemeStyleboxOverride(
+            "panel", _glass ? ShellTheme.GlassCard(_selected, open: _enabled) : ShellTheme.Card(_selected, built: _enabled));
 
         _nameLabel.Text = _name ?? (_enabled ? "EMPTY" : "CLOSED");
         _nameLabel.AddThemeColorOverride(
@@ -227,7 +249,7 @@ public sealed partial class FittingBox : PanelContainer
 
         if (path is not null)
         {
-            _image = LineArtThumb.Create(path, ImageSize, ShellPalette.Projection);
+            _image = LineArtThumb.Create(path, _artArea, ShellPalette.Projection);
             _artHolder.AddChild(_image);
         }
     }
@@ -246,6 +268,8 @@ public sealed partial class FittingBox : PanelContainer
 
         public bool Closed { get; set; }
 
+        public Color Colour { get; init; } = ShellPalette.TextDim;
+
         public override void _Draw()
         {
             const float inset = ShellPalette.SpaceMd;
@@ -260,18 +284,18 @@ public sealed partial class FittingBox : PanelContainer
                     new Vector2(inset, inset), new Vector2(far, inset), new Vector2(far, far),
                     new Vector2(inset, far), new Vector2(inset, inset),
                 },
-                ShellPalette.TextDim,
+                Colour,
                 1f);
 
             if (Closed)
             {
-                DrawLine(new Vector2(inset, inset), new Vector2(far, far), ShellPalette.TextDim, 1f, true);
-                DrawLine(new Vector2(far, inset), new Vector2(inset, far), ShellPalette.TextDim, 1f, true);
+                DrawLine(new Vector2(inset, inset), new Vector2(far, far), Colour, 1f, true);
+                DrawLine(new Vector2(far, inset), new Vector2(inset, far), Colour, 1f, true);
                 return;
             }
 
-            DrawLine(new Vector2(mid - arm, mid), new Vector2(mid + arm, mid), ShellPalette.TextDim, 1f, true);
-            DrawLine(new Vector2(mid, mid - arm), new Vector2(mid, mid + arm), ShellPalette.TextDim, 1f, true);
+            DrawLine(new Vector2(mid - arm, mid), new Vector2(mid + arm, mid), Colour, 1f, true);
+            DrawLine(new Vector2(mid, mid - arm), new Vector2(mid, mid + arm), Colour, 1f, true);
         }
     }
 }

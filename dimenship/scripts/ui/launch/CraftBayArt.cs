@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Launch;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -29,8 +30,12 @@ public static class CraftBayArt
     public static IReadOnlyList<string> BayIds(int bays) =>
         Enumerable.Range(1, bays).Select(bay => $"bay_{bay}").ToList();
 
-    /// <summary>The sidecar and the drawing's source, or the warnings saying why not.</summary>
-    public static FrameArtEntry Load(int bays) => _entry ??= Read(bays);
+    /// <summary>
+    /// The sidecar and the drawing's source, or the warnings saying why not, checked against the
+    /// <see cref="LaunchComposer.DrawnBays"/> bays the screen draws. There is no count to pass: a cache
+    /// keyed on nothing would answer a second count with the first one's check.
+    /// </summary>
+    public static FrameArtEntry Load() => _entry ??= Read(LaunchComposer.DrawnBays);
 
     private static FrameArtEntry Read(int bays)
     {

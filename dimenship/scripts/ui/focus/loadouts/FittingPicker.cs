@@ -37,6 +37,9 @@ public sealed partial class FittingPicker : StagePopover
 {
     private const int ImageSize = 40;
 
+    /// <summary>A glass row's picture: a bot's frame drawing is wide, and in a 40px square it was a speck.</summary>
+    private static readonly Vector2 GlassImage = new(72, 44);
+
     private readonly bool _sublineOnHover;
     private readonly List<Row> _rows = new();
     private IReadOnlyList<PickerChoice> _choices;
@@ -50,11 +53,13 @@ public sealed partial class FittingPicker : StagePopover
     /// Whether a row's subline shows only while it is hovered or focused: a socket's stat change is a
     /// preview, where a bay's frame name is part of what the row is.
     /// </param>
-    public FittingPicker(string title, IReadOnlyList<PickerChoice> choices, bool sublineOnHover = false)
+    /// <param name="glass">Drawn as glass, popover and rows, for the launch holoscreen's lit pane.</param>
+    public FittingPicker(string title, IReadOnlyList<PickerChoice> choices, bool sublineOnHover = false, bool glass = false)
         : base(title)
     {
         _choices = choices;
         _sublineOnHover = sublineOnHover;
+        Glass = glass;
     }
 
     /// <summary>A loadout socket's picker: every fitting of its kind, then <c>CLEAR SOCKET</c>.</summary>
@@ -134,7 +139,7 @@ public sealed partial class FittingPicker : StagePopover
         for (var i = 0; i < _choices.Count; i++)
         {
             var index = i;
-            var row = new Row(_choices[i], _sublineOnHover)
+            var row = new Row(_choices[i], _sublineOnHover, Glass)
             {
                 Previewed = () => Hovered?.Invoke(index),
                 Left = () => HoverLeft?.Invoke(),
@@ -182,14 +187,16 @@ public sealed partial class FittingPicker : StagePopover
     {
         private readonly PickerChoice _choice;
         private readonly bool _sublineOnHover;
+        private readonly bool _glass;
 
         private Label? _subline;
         private bool _hot;
 
-        public Row(PickerChoice choice, bool sublineOnHover)
+        public Row(PickerChoice choice, bool sublineOnHover, bool glass)
         {
             _choice = choice;
             _sublineOnHover = sublineOnHover;
+            _glass = glass;
 
             FocusMode = choice.Enabled ? FocusModeEnum.All : FocusModeEnum.None;
             MouseFilter = MouseFilterEnum.Stop;
@@ -205,17 +212,26 @@ public sealed partial class FittingPicker : StagePopover
 
         public override void _Ready()
         {
-            AddThemeStyleboxOverride("panel", ShellTheme.Card(selected: false));
+            AddThemeStyleboxOverride("panel", Chrome(hot: false));
 
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             AddChild(row);
 
             // A bot the bay cannot take is greyed, its picture drawn in the faint text colour.
-            var image = _choice.Art is null
+            var area = _glass ? GlassImage : new Vector2(ImageSize, ImageSize);
+            Control image = _choice.Art is null
                 ? new IconSlot("control", "close", ImageSize, ShellPalette.TextDim)
                 : LineArtThumb.Create(
-                    _choice.Art, ImageSize, _choice.Enabled ? ShellPalette.Projection : ShellPalette.TextFaint);
+                    _choice.Art, area, _choice.Enabled ? ShellPalette.Projection : ShellPalette.TextFaint);
+            if (_choice.Art is null && _glass)
+            {
+                // The cross stands in the width a picture takes, so LEAVE EMPTY's name lines up with the bots'.
+                var holder = new CenterContainer { CustomMinimumSize = area, MouseFilter = MouseFilterEnum.Ignore };
+                holder.AddChild(image);
+                image = holder;
+            }
+
             row.AddChild(image);
 
             var column = new VBoxContainer
@@ -304,6 +320,9 @@ public sealed partial class FittingPicker : StagePopover
             AcceptEvent();
         }
 
+        private StyleBoxFlat Chrome(bool hot) =>
+            _glass ? ShellTheme.GlassCard(selected: hot) : ShellTheme.Card(selected: hot);
+
         private void Enter()
         {
             if (!_choice.Enabled)
@@ -312,7 +331,7 @@ public sealed partial class FittingPicker : StagePopover
             }
 
             _hot = true;
-            AddThemeStyleboxOverride("panel", ShellTheme.Card(selected: true));
+            AddThemeStyleboxOverride("panel", Chrome(hot: true));
             if (_sublineOnHover && _subline is not null)
             {
                 _subline.Visible = true;
@@ -329,7 +348,7 @@ public sealed partial class FittingPicker : StagePopover
             }
 
             _hot = false;
-            AddThemeStyleboxOverride("panel", ShellTheme.Card(selected: false));
+            AddThemeStyleboxOverride("panel", Chrome(hot: false));
             if (_sublineOnHover && _subline is not null)
             {
                 _subline.Visible = false;

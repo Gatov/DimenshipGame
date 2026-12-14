@@ -138,6 +138,15 @@ public static class ShellPalette
     public static readonly Color ProjectionGuide = Color.FromHtml("2E5A66");
 
     /// <summary>
+    /// A line drawn on the lit projector glass, where <see cref="ProjectionGuide"/> all but vanishes:
+    /// the launch holoscreen's leader lines, its glass boxes' borders and a closed bay's dashes. The
+    /// projection colour at a little over half strength, so it reads against the glass and still
+    /// stands back from the drawing and from a selected box's full <see cref="Projection"/> border.
+    /// Declared below <see cref="Projection"/>, as every alias of it must be.
+    /// </summary>
+    public static readonly Color ProjectionLine = new(Projection, 0.55f);
+
+    /// <summary>
     /// The projector glass's fill at its top edge (<see cref="ProjectorGlass"/>): a dark teal that
     /// lets the dimmed shell show faintly through, which is what makes it read as glass and not as
     /// a box. Lighter and more opaque toward the bottom (<see cref="GlassFillLit"/>), where the
