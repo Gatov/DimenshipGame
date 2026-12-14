@@ -35,13 +35,15 @@ public class BotPlanningTests
     /// on the hold-star but with no line to the hangar, so declaration order alone would pick it.
     /// <paramref name="holdToHangar"/> adds a line from the hold to the hangar, which nothing
     /// aboard should ever use, so that a draft can be asked to send ordinary stock down it.
+    /// <paramref name="hangarBots"/> is how many whole bots the hangar holds, which every storage
+    /// here, a full-sized one, holds as much of as the bot's own capacity.
     /// </summary>
-    private static WorldBuilder Vessel(bool unlinked = false, bool holdToHangar = false)
+    private static WorldBuilder Vessel(bool unlinked = false, bool holdToHangar = false, long hangarBots = 1_000)
     {
         var builder = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
-            .Item(Bot, bot: true)
+            .Item(Bot, holdCapacity: hangarBots * 1_000, bot: true)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100_000))
             .Storage(FactoryBuffer)
             .Storage(Hangar)
@@ -138,6 +140,82 @@ public class BotPlanningTests
             Is.EquivalentTo(new DraftStepId?[] { leg.Id, null }), "the leg and the goal");
         Assert.That(draft.Issues.Any(i => i.Kind == DraftIssueKind.WorkpieceNotAccepted), Is.False);
         Assert.That(draft.IsCommittable, Is.False);
+    }
+
+    [Test]
+    public void ABotGoal_TheHangarHasNoRoomLeftFor_IsHangarFull_AndCannotCommit()
+    {
+        // Ruling F-1: a hangar has no way out, so a bot ordered past its room would freeze at the
+        // factory line's head for good. The hangar holds two; two orders bound for it speak for
+        // both, though neither bot is made yet, and a third is refused at the order.
+        var engine = Vessel(hangarBots: 2).Engine();
+        var order = new OrderGoal(new ItemAmount(Bot, 1_000), Hangar);
+
+        Assert.That(engine.Execute(order), Is.InstanceOf<CommandAccepted>(), "the first bot fits");
+        Assert.That(engine.Execute(order), Is.InstanceOf<CommandAccepted>(), "the second fills the room exactly");
+
+        var draft = PlanDraftEditor.Create(new ItemAmount(Bot, 1_000), engine, destination: Hangar);
+
+        Assert.That(
+            draft.Issues.Count(i => i.Kind == DraftIssueKind.HangarFull && i.Item == Bot && i.Step is null),
+            Is.EqualTo(1), "the goal itself");
+        Assert.That(DraftIssueKind.HangarFull.IsStructural(), Is.True);
+        Assert.That(draft.IsCommittable, Is.False);
+        Assert.That(PlanDraftEditor.Approve(draft, engine), Is.InstanceOf<PlanApprovalRefused>());
+        Assert.That(engine.Execute(order), Is.InstanceOf<CommandRefused>());
+        Assert.That(engine.Snapshot.Plans, Has.Count.EqualTo(2), "the refused order places no plan");
+    }
+
+    [Test]
+    public void ABotsRoom_StaysSpokenFor_OnceItHasLanded()
+    {
+        // The two bots land and the room they were bound for becomes stock: the third is refused
+        // the same, and nothing waits on the hangar line meanwhile.
+        var engine = Vessel(hangarBots: 2).Engine();
+        var order = new OrderGoal(new ItemAmount(Bot, 1_000), Hangar);
+        engine.Execute(order);
+        engine.Execute(order);
+
+        for (var i = 0; i < 2_000 && engine.Available(Hangar, Bot) < 2_000; i++)
+        {
+            engine.Advance(1);
+            Assert.That(
+                engine.Snapshot.Transports.Single(t => t.Id == HangarLine).Status,
+                Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked), $"tick {engine.Snapshot.Tick}");
+        }
+
+        Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000), "both bots landed");
+        var draft = PlanDraftEditor.Create(new ItemAmount(Bot, 1_000), engine, destination: Hangar);
+        Assert.That(draft.Issues.Select(i => i.Kind), Does.Contain(DraftIssueKind.HangarFull));
+    }
+
+    [Test]
+    public void AnAmendedBotOrder_IsNotToldItsOwnDeliveryHasTakenItsRoom()
+    {
+        // An amend plans against its old work as cut, and the cut takes back a delivery not yet
+        // loaded. Read uncut, the plan's own bot would fill the room its replan is asking for.
+        var engine = Vessel(hangarBots: 2).Engine();
+        var order = new OrderGoal(new ItemAmount(Bot, 1_000), Hangar);
+        engine.Execute(order);
+        var second = (CommandAccepted)engine.Execute(order);
+
+        Assert.That(engine.Execute(new AmendPlan(second.Plan!.Value, 1_000)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(new AmendPlan(second.Plan!.Value, 2_000)), Is.InstanceOf<CommandRefused>(),
+            "past the room is refused all the same");
+    }
+
+    [Test]
+    public void ABotGoalWithRoomToSpare_CarriesNoHangarIssue()
+    {
+        var engine = Vessel(hangarBots: 2).Engine();
+
+        var draft = PlanDraftEditor.Create(new ItemAmount(Bot, 2_000), engine, destination: Hangar);
+
+        Assert.That(draft.IsCommittable, Is.True, string.Join("; ", draft.Issues));
+        Assert.That(draft.Issues.Any(i => i.Kind == DraftIssueKind.HangarFull), Is.False);
+        Assert.That(
+            PlanDraftEditor.Create(new ItemAmount(Bot, 3_000), engine, destination: Hangar).Issues.Select(i => i.Kind),
+            Does.Contain(DraftIssueKind.HangarFull), "one goal larger than the hangar is refused whole");
     }
 
     [Test]

@@ -100,6 +100,17 @@ public enum DraftIssueKind
     /// bot goes to the hangar, which is what the shell tells the player. Appended last.
     /// </summary>
     BotNotAccepted,
+
+    /// <summary>
+    /// A bot goal bound for a hangar that has no room left for it (Ruling F-1): its stock, the bots
+    /// of every mission away that will land there, and the bots every unfinished delivery is still
+    /// carrying there leave less than the goal. A hangar has no way out but a launch, which holds
+    /// its own return's room, so a bot ordered past it would be made and then wait at the head of
+    /// the factory's line for good, freezing every later bot behind it; cancelling cannot clear
+    /// cargo aboard. Structural, so the order is refused while nothing has been made, the one
+    /// state the player can recover from. Appended last.
+    /// </summary>
+    HangarFull,
 }
 
 /// <summary>
@@ -127,6 +138,7 @@ public static class DraftIssueKinds
         DraftIssueKind.NotCommandable => true,
         DraftIssueKind.WorkpieceNotAccepted => true,
         DraftIssueKind.BotNotAccepted => true,
+        DraftIssueKind.HangarFull => true,
         DraftIssueKind.MaterialShortage => false,
         DraftIssueKind.GoalShortfall => false,
         DraftIssueKind.LockedSchematic => false,

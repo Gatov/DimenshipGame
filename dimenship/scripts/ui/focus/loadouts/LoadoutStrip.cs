@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Godot;
@@ -18,6 +19,13 @@ public enum AssembleState
 
     /// <summary>An order for the item is under way: a reading, not a button.</summary>
     Assembling,
+
+    /// <summary>
+    /// The planner would refuse the order because the hangar has no room left for the bot (Ruling
+    /// F-1): the button reads HANGAR FULL and is disabled, rather than arming a press the kernel
+    /// would only refuse. Read off the draft, never re-derived here.
+    /// </summary>
+    HangarFull,
 }
 
 /// <summary>
@@ -177,9 +185,15 @@ public sealed partial class LoadoutStrip : PanelContainer
         {
             _assembleState = state;
             _assemble.Visible = state != AssembleState.Hidden;
-            _assembleButton.Visible = state is AssembleState.Ready or AssembleState.Armed;
+            _assembleButton.Visible = state is AssembleState.Ready or AssembleState.Armed or AssembleState.HangarFull;
+            _assembleButton.Disabled = state == AssembleState.HangarFull;
             _assembling.Visible = state == AssembleState.Assembling;
-            _assembleButton.Text = state == AssembleState.Armed ? "CONFIRM ASSEMBLE" : "ASSEMBLE";
+            _assembleButton.Text = state switch
+            {
+                AssembleState.Armed => "CONFIRM ASSEMBLE",
+                AssembleState.HangarFull => Labels.Issue(DraftIssueKind.HangarFull),
+                _ => "ASSEMBLE",
+            };
         }
 
         if (state == AssembleState.Assembling && progress != _assemblingProgress)

@@ -277,8 +277,16 @@ public sealed partial class SimulationEngine
     /// Lands a docked craft's cargo, each part at its own destination: the bots that went out
     /// (<see cref="StorageMath.ReturnedBots"/>) in the pad's hangar, and what the site yields
     /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
-    /// part is checked whole (<see cref="StorageMath.Fits"/>) without its own reservation, which is
-    /// the room held back for it. Cargo that does not fit stays aboard, the mission stays
+    /// part is checked whole (<see cref="StorageMath.Fits"/>) against the storage's stock alone,
+    /// with no reservation counted at all, not only this mission's own. That is safe because every
+    /// other way in respects every reservation: a line, a bot's into the hangar included, delivers
+    /// by <see cref="StorageMath.RoomForDelivery"/>, and a launch holds its yield's room only where
+    /// that room is free beside the reservations already held, and its bots' room by taking them
+    /// out of it. The only arrivals that pass the reservations by are a mission's own return and its
+    /// cancel, each into room held for it alone, so stock plus every room still held never exceeds
+    /// the storage, and a part that fits beside the stock lands in its own room and never in
+    /// another's. Counting the reservations here would count this part's own room against it, and
+    /// the return would wait for ever. Cargo that does not fit stays aboard, the mission stays
     /// <see cref="MissionPhase.Unloading"/>, nothing is deposited or emitted, and the landing is
     /// tried again every tick until both have room. Depositing what fits would drop the rest:
     /// material destroyed, which GDD §5.10 forbids, and there is no other place in the kernel to

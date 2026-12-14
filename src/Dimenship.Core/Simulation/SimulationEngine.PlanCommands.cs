@@ -123,9 +123,7 @@ public sealed partial class SimulationEngine
         // Planned against the cut, so the facilities' queued load the planner balances on is the
         // load that will exist.
         var cuts = CutPlan(committed.SpawnedTasks);
-        var afterCut = _view.AfterCut(cuts
-            .Where(c => c.Action is Produce)
-            .ToDictionary(c => c.Task.Id, c => (Produce)c.Action));
+        var afterCut = _view.AfterCut(cuts.ToDictionary(c => c.Task.Id, c => c.Action));
         var view = new AmendView(afterCut, State.Claims, committed.Id);
         var goal = new ItemAmount(committed.Goal.Item, quantity);
         var approval = PlanDraftEditor.Approve(PlanDraftEditor.Create(goal, view, committed.Destination), view);

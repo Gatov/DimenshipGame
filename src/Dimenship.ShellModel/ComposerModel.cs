@@ -178,7 +178,11 @@ public sealed class ComposerModel
             ? new ItemAmount(target.Item, QuantityUnits * Units.MilliPerUnit)
             : null;
 
-    private StorageId? Destination => BuildMode ? SelectedBuildTarget?.Destination : null;
+    /// <summary>
+    /// Where the draft delivers: a build target's own buffer, or a produce target's destination,
+    /// which is the hangar for a bot and the main hold for the rest (Ruling F-2).
+    /// </summary>
+    private StorageId? Destination => BuildMode ? SelectedBuildTarget?.Destination : SelectedProduceTarget?.Destination;
 
     private ExecutorId? AssemblyTarget => BuildMode ? SelectedBuildTarget?.Facility : null;
 

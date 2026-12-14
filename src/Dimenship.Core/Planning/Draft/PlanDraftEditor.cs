@@ -743,6 +743,7 @@ public static class PlanDraftEditor
             var covered = CoveredToward(goal);
             EmitGoalShortfall(goal, covered);
             MarkUnaccepted(goal, destination);
+            MarkHangarFull(goal, destination);
             var estimate = EstimateTicks();
             IReadOnlyList<DraftIssue> issues = _issues;
             if (_adjustment?.RejectionIssues.Count > 0)
@@ -778,6 +779,24 @@ public static class PlanDraftEditor
             if (!_world.Accepts(goalTo, goal.Item))
             {
                 MarkIssue(goal.Item, goal.Quantity, Unaccepted(goal.Item, goalTo));
+            }
+        }
+
+        /// <summary>
+        /// Flags a bot goal its hangar has no room left for as <see cref="DraftIssueKind.HangarFull"/>
+        /// (Ruling F-1), by <see cref="IWorldView.HangarHasRoom"/>, which counts what is already bound
+        /// there as well as what is in it. Only a goal the hangar accepts is asked: one it refuses is
+        /// <see cref="DraftIssueKind.BotNotAccepted"/> already, and a second issue over the same goal
+        /// would only say the same thing worse. Guarded here, at the order, and never at the belt,
+        /// because a bot refused at the belt head has already been made and freezes its line for
+        /// good. With no hangar aboard it marks nothing, so an ordinary draft is unchanged.
+        /// </summary>
+        private void MarkHangarFull(ItemAmount goal, StorageId? destination)
+        {
+            if (destination is { } to && _world.IsHangar(to) && _world.Accepts(to, goal.Item)
+                && !_world.HangarHasRoom(to, goal))
+            {
+                MarkIssue(goal.Item, goal.Quantity, DraftIssueKind.HangarFull);
             }
         }
 

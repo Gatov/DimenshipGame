@@ -33,6 +33,37 @@ public class ComposerModelTests
     }
 
     [Test]
+    public void ProducingABot_DeliversItToTheHangar_AndCommits()
+    {
+        // Ruling F-2: Produce has no destination picker, and a bot goal with none is a bot bound
+        // for the hold, which refuses it. The produce target takes the hangar RecipeOrder.For
+        // picks, so ordering a bot here works as ASSEMBLE does rather than only refusing.
+        var vessel = new Vessel();
+        var model = vessel.Model;
+        model.SetMode(build: false);
+        model.SelectProduceTarget(model.ProduceTargets.ToList().FindIndex(t => t.Item.Value == "extraction_bot"));
+        model.Refresh(vessel.Engine.Snapshot, freshCompose: true);
+
+        Assert.That(model.Draft, Is.Not.Null);
+        Assert.That(model.Draft!.Destination, Is.EqualTo(Vessel.Hangar));
+        Assert.That(model.Draft.IsCommittable, Is.True, string.Join("; ", model.Draft.Issues));
+        Assert.That(model.Approve(), Is.InstanceOf<PlanApprovalCommitted>());
+        Assert.That(vessel.Engine.Snapshot.Plans.Single().Destination, Is.EqualTo(Vessel.Hangar));
+    }
+
+    [Test]
+    public void ProducingAnythingButABot_StillDeliversToTheHold()
+    {
+        var vessel = new Vessel();
+        vessel.OrderComponents(vessel.Model);
+
+        Assert.That(vessel.Model.Draft!.Destination, Is.Null);
+        Assert.That(
+            vessel.Model.ProduceTargets.Where(t => t.Destination is not null).Select(t => t.Item.Value),
+            Is.EquivalentTo(new[] { "extraction_bot", "evidence_bot" }), "only the bots name the hangar");
+    }
+
+    [Test]
     public void AfterACommit_ReAdjustKeepsApproveLocked_ButAChangeOfSubstanceUnlocksIt()
     {
         var vessel = new Vessel();

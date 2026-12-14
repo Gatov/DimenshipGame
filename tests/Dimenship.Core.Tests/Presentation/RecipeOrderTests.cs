@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -163,26 +164,26 @@ public class RecipeOrderTests
     }
 
     [Test]
-    public void AFullHangar_HoldsTheNextBotAtTheFactorysBeltHead_AsAFullDestination()
+    public void AFullHangar_RefusesTheSeventhBot_AtTheOrder_AndNoBeltFreezes()
     {
-        // Six bots fill the hangar (capacityPermille 30 of a bot's 200000). The seventh is made and
-        // waits on the factory's line, at its head, where the line's card says DestinationFull.
+        // Six bots fill the hangar (capacityPermille 30 of a bot's 200000), and a bot never leaves
+        // it but on a launch that holds its room. A seventh, ordered anyway, used to be made and
+        // then wait at the head of the factory's line for good, holding every later bot behind it
+        // (Ruling F-1). It is refused at the order now, which is a state the player can recover from.
         var engine = Shipped.Engine();
         var bot = DefaultVessel.ExtractionBot;
         engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock.Add(new StoredItem(bot, 6_000));
 
-        Assert.That(engine.Execute(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Order),
-            Is.InstanceOf<CommandAccepted>());
+        var result = engine.Execute(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Order);
 
-        TransportExecutorState Line() => engine.Snapshot.Transports.Single(t => t.Id == DefaultVessel.FactoryAHangar);
-        for (var i = 0; i < 3_000 && Line().Status != ExecutorStatus.AllQueuedTasksBlocked; i++)
-        {
-            engine.Advance(1);
-        }
+        Assert.That(result, Is.InstanceOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Issues.Select(i => i.Kind), Does.Contain(DraftIssueKind.HangarFull));
+        Assert.That(engine.Snapshot.Plans, Is.Empty, "no plan is placed");
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False);
 
-        Assert.That(Line().Status, Is.EqualTo(ExecutorStatus.AllQueuedTasksBlocked), "the bot waits at the belt head");
-        Assert.That(Line().BlockReason, Is.EqualTo(PostponeReason.DestinationFull));
-        Assert.That(engine.Available(DefaultVessel.Hangar, bot), Is.EqualTo(6_000), "the hangar never goes over full");
-        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.True, "the order is still under way");
+        engine.Advance(500);
+        Assert.That(
+            engine.Snapshot.Transports.Single(t => t.Id == DefaultVessel.FactoryAHangar).Status,
+            Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
     }
 }

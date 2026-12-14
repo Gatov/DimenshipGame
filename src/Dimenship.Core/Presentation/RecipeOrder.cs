@@ -48,12 +48,21 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
             return null;
         }
 
-        var destination = catalog.Item(item) is { Bot: true }
+        return new RecipeOrder(recipe, new OrderGoal(recipe.Output, Destination(catalog, scenario, item)));
+    }
+
+    /// <summary>
+    /// Where an order for <paramref name="item"/> delivers when nobody chose: the hangar of the
+    /// scenario's first mission dock in declaration order for a bot, and null, the main hold, for
+    /// anything else. One answer for ASSEMBLE and for the Operations composer's Produce (Ruling
+    /// F-2), which has no destination picker: the composer once ordered a bot to the hold, which
+    /// refuses it, so a bot offered there could only be refused.
+    /// </summary>
+    public static StorageId? Destination(ContentCatalog catalog, Scenario scenario, ItemId item) =>
+        catalog.Item(item) is { Bot: true }
             ? scenario.Facilities
                 .FirstOrDefault(f => catalog.Facility(f.Archetype)?.Type == FacilityType.MissionDock)?.Hangar
             : null;
-        return new RecipeOrder(recipe, new OrderGoal(recipe.Output, destination));
-    }
 
     /// <summary>
     /// True while any plan for <paramref name="item"/> is still active, from the snapshot an

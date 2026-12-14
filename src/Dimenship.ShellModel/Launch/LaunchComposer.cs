@@ -76,8 +76,6 @@ public sealed class LaunchComposer
     /// <summary>The first bay's note at a site that takes no bot, where the launch still goes.</summary>
     public const string NoBotNeeded = "NO BOT NEEDED";
 
-    private const long WholeBot = 1_000;
-
     private readonly ContentCatalog _catalog;
     private readonly long? _craftHold;
     private readonly IReadOnlyList<ItemId> _bots;
@@ -248,6 +246,6 @@ public sealed class LaunchComposer
     private int FreeOf(ItemId bot)
     {
         var stock = _snapshot?.Storages.FirstOrDefault(s => s.Id == Hangar)?.Items.FirstOrDefault(i => i.Id == bot);
-        return stock is null ? 0 : (int)((stock.Amount - stock.Held) / WholeBot);
+        return stock is null ? 0 : (int)((stock.Amount - stock.Held) / Units.MilliPerUnit);
     }
 }

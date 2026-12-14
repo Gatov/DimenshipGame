@@ -43,7 +43,7 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). |
-| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, delivered to the main hold, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold. It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
+| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold; `RecipeOrder.Destination` is that choice alone, which the Operations composer's Produce reads too (Ruling F-2). It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph's resource strip gives each base material a standing tile and shows a made good only as a chip while the hold has some; workpieces and construction units are not on it. |
 
 ### `src/Dimenship.Shell` — engine-free shell types
 
@@ -640,8 +640,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
   command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) place the
   recipe's `OrderGoal` (`RecipeOrder`) through `ShellActions.Execute`, a planner order and never a
-  task queued by hand, and the bot is an ordinary stored item, with no robot created. QUEUE BUILD
-  is hidden for them because ASSEMBLE is the control that orders. Every other template is still
+  task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
+  robot created. While the order's draft carries `DraftIssueKind.HangarFull` the button reads
+  HANGAR FULL and is disabled rather than arming, read off the draft (`ShellContext.ComposeDraft`)
+  and never re-derived in the view. QUEUE BUILD is hidden for them because ASSEMBLE is the control
+  that orders. Every other template is still
   only composed. Its live reading is the build cost, which compares against
   `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. Its vocabulary is fixed and deliberate — **loadout
   template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
@@ -1031,7 +1034,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the snapshot still reports unbuilt — Reactor Beta, Factory Beta, Factory Gamma and both Launch
   Pads on a new campaign, since the opening build is only the Extractor, Reactor Alpha and Factory
   Alpha. The Alphas name a unit as well (it belongs to the archetype, not the slot) and drop out
-  because they open built. Pressing APPROVE clears the draft and disables the button until
+  because they open built. Produce has no destination picker: a produce target's destination is
+  `RecipeOrder.Destination`, the hangar for a bot and the main hold for the rest (Ruling F-2), so a
+  bot ordered here is planned as ASSEMBLE plans it and not refused as a bot bound for the hold.
+  Pressing APPROVE clears the draft and disables the button until
   the composer changes, which is what stops a second press from committing the same plan again.
   `Processes` was the last `PlaceholderPanel`; it is not one now. A committed plan's detail carries
   its controls (U1, `OperationsFocus.PlanControls.cs`): priority, hold/release, cancel with a
@@ -1320,7 +1326,15 @@ central decisions are ones an implementer would otherwise make differently and w
   ranked last**, as a workpiece's is; and a draft that sends anything else into a hangar says
   `DraftIssueKind.BotNotAccepted` (`IWorldView.IsHangar` chooses the hangar's sentence, because
   "workpiece not accepted there" on a hangar would mislead). A misplaced bot is refused at `Enqueue` and
-  in the draft, never at the belt head, and a save holding one is drift. A return deposits past `Enqueue`,
+  in the draft, never at the belt head, and a save holding one is drift. **A bot the hangar has no room
+  left for is refused at the order too** (Ruling F-1): a bot goal bound for a hangar is marked
+  `DraftIssueKind.HangarFull`, structural, when `IWorldView.HangarHasRoom` says its stock, the bots of
+  every expedition away and what every unfinished transfer into it has still to deliver leave less than
+  the goal. A hangar has no way out but a launch, which holds its own return's room, so a seventh bot
+  ordered on the shipped vessel used to be made and then freeze `factory_a_hangar` at its head for good
+  (cargo aboard always arrives, so a cancel could not clear it), holding every later bot of either kind
+  behind it. An amend reads its own old delivery as cut (`EngineWorldView.AfterCut` takes a transfer's cut
+  as well as a run's), so it is not told its own bot has taken its room. A return deposits past `Enqueue`,
   so the expedition's split return (the Gotchas) leans on `StorageMath.Fits` alone.
 - **An *objective* is a committed plan, and a *claim* is not a *reservation*.**
   `docs/superpowers/specs/2026-09-24-demand-objectives-and-material-claims-design.md` gives
@@ -1537,14 +1551,15 @@ central decisions are ones an implementer would otherwise make differently and w
     refused unless the yield fits the pad's hold as it stands, and the bot leaves the hangar at the
     launch and so frees the room it comes back to, which the reservation then holds back. A feed into
     the pad therefore freezes visibly at its belt head rather than taking the yield's room, and a bot
-    assembled while its brother is away waits at the factory's belt head rather than taking the
-    hangar's.
+    ordered while its brother is away is refused at the order when the brother's room is the last
+    (`DraftIssueKind.HangarFull`), and would otherwise wait at the factory's belt head rather than
+    take it.
   - **A mining site's work is a whole number of sorties, derived and never saved**
     (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold)`
     is the one answer: the amount is the least of the site's one yield and the pad's `craftHold`,
     the sorties are that amount over the sortie's `load`, rounded up, and the work is sorties times
     the sortie's `ticks`. A timed site answers its `workTicks` and no sorties. The engine, the return
-    cargo (`StorageMath.ReturnCargo`), the launch's room check, `MissionState.Work` on the snapshot
+    yield (`StorageMath.ReturnedYield`, beside `ReturnedBots` for the crew), the launch's room check, `MissionState.Work` on the snapshot
     and `TripClock` all read it, and a mission's pad is found for it in one place,
     `Resolver.WorkOf`, so nothing new is stored. The Rift is
     four sorties of 20 units in 40 ticks each, which keeps its 160 ticks of work and its 210-tick

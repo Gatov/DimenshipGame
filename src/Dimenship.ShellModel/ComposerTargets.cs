@@ -20,8 +20,12 @@ public readonly record struct BuildTarget(
     public StorageId Destination => Order.Destination;
 }
 
-/// <summary>One item the composer's Produce mode can order, with the label its picker shows.</summary>
-public readonly record struct ProduceTarget(ItemId Item, string Label);
+/// <summary>
+/// One item the composer's Produce mode can order, with the label its picker shows and where the
+/// order delivers: the hangar for a bot, which the hold refuses (Ruling F-2), and null, the main
+/// hold, for anything else. Produce has no destination picker, so this is the only answer.
+/// </summary>
+public readonly record struct ProduceTarget(ItemId Item, string Label, StorageId? Destination = null);
 
 /// <summary>
 /// The composer's two target lists, resolved once from content, because content does not change
@@ -59,7 +63,9 @@ public static class ComposerTargets
     /// output, which is the order the planner itself prefers a producer in. Reading the scenario's
     /// unlocked set rather than every schematic in the catalog is what keeps the list to what the
     /// player can plan today. <paramref name="label"/> is the shell's item wording, passed in
-    /// because it lives with the rest of the shell's words.
+    /// because it lives with the rest of the shell's words. Each target's destination is
+    /// <see cref="RecipeOrder.Destination"/>, the one ASSEMBLE delivers to, so a bot ordered here
+    /// lands in the hangar ASSEMBLE would have put it in.
     /// </summary>
     public static IReadOnlyList<ProduceTarget> Produce(
         ContentCatalog catalog, Scenario scenario, Func<ItemId, string> label)
@@ -73,7 +79,8 @@ public static class ComposerTargets
                 continue;
             }
 
-            targets.Add(new ProduceTarget(schematic.Output.Item, label(schematic.Output.Item)));
+            var item = schematic.Output.Item;
+            targets.Add(new ProduceTarget(item, label(item), RecipeOrder.Destination(catalog, scenario, item)));
         }
 
         return targets;

@@ -140,4 +140,16 @@ public interface IWorldView
     /// and from a save.
     /// </summary>
     bool IsHangar(StorageId storage);
+
+    /// <summary>
+    /// Whether <paramref name="hangar"/> has room for <paramref name="bots"/> beside everything
+    /// already bound for it: its stock, the bots of every expedition away that will land there, and
+    /// what every unfinished transfer into it has still to deliver. The draft asks it of a bot goal
+    /// and marks a goal that does not fit <see cref="Draft.DraftIssueKind.HangarFull"/> (Ruling
+    /// F-1). A hangar's room for delivery alone cannot answer it, because a bot bound there by a
+    /// plan is not in it until it lands, and two orders asked in turn would each be told about the
+    /// same room; a hangar has no way out, so the bot that finds it taken waits at its line's head
+    /// for good.
+    /// </summary>
+    bool HangarHasRoom(StorageId hangar, ItemAmount bots);
 }

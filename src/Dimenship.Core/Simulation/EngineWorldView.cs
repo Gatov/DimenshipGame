@@ -16,11 +16,13 @@ namespace Dimenship.Core.Simulation;
 /// a draft depend on when in a tick it was asked for.
 /// </para>
 /// <para>
-/// <paramref name="cut"/> is a cut not yet applied (<see cref="AfterCut"/>): the production tasks
-/// it names are read at their cut run counts. That is what lets an amend plan against the load the
-/// world will have once its old work is cut back, without cutting it first and undoing the cut on
-/// a refusal. Only a production task's run count reaches the planner; a cut transfer changes
-/// nothing it reads, because a line's load counts unfinished transfers and a cut finishes none.
+/// <paramref name="cut"/> is a cut not yet applied (<see cref="AfterCut"/>): the tasks it names are
+/// read as they will be cut, a production task at its cut run count and a transfer at its cut
+/// quantity. That is what lets an amend plan against the load the world will have once its old
+/// work is cut back, without cutting it first and undoing the cut on a refusal. A cut transfer
+/// changes nothing a line's load reads, because that counts unfinished transfers and a cut finishes
+/// none; it changes what a hangar still has bound for it (<see cref="HangarHasRoom"/>), which is
+/// why an amended bot order is not told its own old delivery has taken its room.
 /// </para>
 /// </summary>
 internal sealed class EngineWorldView(
@@ -29,11 +31,11 @@ internal sealed class EngineWorldView(
     Resolver resolve,
     StorageMath storages,
     ItemAcceptance acceptance,
-    IReadOnlyDictionary<TaskId, Produce>? cut = null)
+    IReadOnlyDictionary<TaskId, TaskAction>? cut = null)
     : IWorldView
 {
     /// <summary>This view as it will read once <paramref name="cuts"/> is applied.</summary>
-    public EngineWorldView AfterCut(IReadOnlyDictionary<TaskId, Produce> cuts) =>
+    public EngineWorldView AfterCut(IReadOnlyDictionary<TaskId, TaskAction> cuts) =>
         new(catalog, state, resolve, storages, acceptance, cuts);
 
     public SchematicCatalog Schematics => catalog.Schematics;
@@ -43,6 +45,49 @@ internal sealed class EngineWorldView(
     public bool IsBot(ItemId item) => acceptance.IsBot(item);
 
     public bool IsHangar(StorageId storage) => acceptance.IsHangar(storage);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// What is bound for the hangar is read off the task registry and not off the plans: every
+    /// unfinished transfer into it, at what it has still to deliver. That is a plan's delivery not
+    /// yet made, and also cargo a cancel left aboard a line (a cut transfer keeps what it loaded,
+    /// and its plan is no longer active), which lands all the same. A standing transfer has no
+    /// quantity, so only its cargo aboard is counted. The stock and the returning expeditions are
+    /// <see cref="StorageMath.Fits"/>'s, beside the reservations, so the one sum a landing and a
+    /// launch are measured by is the one an order is measured by too. Each item's amounts are
+    /// summed before they are measured, so several deliveries of one bot are not each rounded down
+    /// into room the hangar does not have.
+    /// </remarks>
+    public bool HangarHasRoom(StorageId hangar, ItemAmount bots)
+    {
+        var arriving = new List<ItemAmount> { bots };
+        foreach (var task in state.Tasks.All)
+        {
+            if (task.IsFinished || task.Script.Action is not Transfer { To: var to } transfer || to != hangar)
+            {
+                continue;
+            }
+
+            var delivering = cut?.GetValueOrDefault(task.Id) as Transfer ?? transfer;
+            var owed = (delivering.Quantity ?? task.LoadedQuantity) - task.MovedQuantity;
+            if (owed <= 0)
+            {
+                continue;
+            }
+
+            var at = arriving.FindIndex(a => a.Item == delivering.Item);
+            if (at < 0)
+            {
+                arriving.Add(new ItemAmount(delivering.Item, owed));
+            }
+            else
+            {
+                arriving[at] = arriving[at] with { Quantity = arriving[at].Quantity + owed };
+            }
+        }
+
+        return storages.Fits(hangar, arriving, besideReservations: true);
+    }
 
     public StorageId Hold => state.Vessel.Hold;
 
@@ -93,7 +138,7 @@ internal sealed class EngineWorldView(
                         continue;
                     }
 
-                    var produce = cut?.GetValueOrDefault(task.Id) ?? task.Produce;
+                    var produce = cut?.GetValueOrDefault(task.Id) as Produce ?? task.Produce;
                     if (!setups.Contains(produce.Schematic))
                     {
                         setups.Add(produce.Schematic);
@@ -197,4 +242,6 @@ internal sealed class AmendView(IWorldView inner, ClaimLedger claims, PlanId pla
     public bool IsBot(ItemId item) => inner.IsBot(item);
 
     public bool IsHangar(StorageId storage) => inner.IsHangar(storage);
+
+    public bool HangarHasRoom(StorageId hangar, ItemAmount bots) => inner.HangarHasRoom(hangar, bots);
 }

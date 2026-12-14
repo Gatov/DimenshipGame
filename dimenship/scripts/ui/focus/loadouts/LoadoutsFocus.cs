@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
@@ -525,9 +527,10 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     /// <summary>
     /// ASSEMBLE for the selected template: hidden unless it is recipe-bound and its recipe
-    /// resolves, a reading while an order for the item is under way, otherwise the two-press
-    /// button. An order under way also disarms the gate, so a press armed before another order
-    /// started cannot confirm into a second one.
+    /// resolves, a reading while an order for the item is under way, HANGAR FULL while the order's
+    /// draft says the hangar has no room left for the bot, otherwise the two-press button. An
+    /// order under way or a full hangar also disarms the gate, so a press armed before cannot
+    /// confirm into an order the kernel would refuse or a second one.
     /// </summary>
     private void RefreshAssemble()
     {
@@ -540,13 +543,18 @@ public sealed partial class LoadoutsFocus : PanelBase
         AssemblyProgress? progress = null;
 
         if (Current is { Recipe: { } recipe }
-            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is not null)
+            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
         {
             if (_snapshot is { } snapshot && RecipeOrder.Progress(snapshot, new ItemId(recipe)) is { } under)
             {
                 progress = under;
                 _assembleGate.Disarm();
                 state = AssembleState.Assembling;
+            }
+            else if (HangarFull(order))
+            {
+                _assembleGate.Disarm();
+                state = AssembleState.HangarFull;
             }
             else
             {
@@ -556,6 +564,16 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _strip.SetAssemble(state, _assembleRefusal, progress);
     }
+
+    /// <summary>
+    /// Whether the planner would refuse <paramref name="order"/> because the hangar is full (Ruling
+    /// F-1), read off the draft the order would be approved from rather than worked out here: the
+    /// kernel's rule counts the bots away and the bots already ordered, and a copy of it in the view
+    /// would be one more place for the two to disagree. False before the view is mounted.
+    /// </summary>
+    private bool HangarFull(RecipeOrder order) =>
+        _context?.ComposeDraft(order.Order.Goal, order.Order.Destination, order.Order.AssemblyTarget)
+            .Issues.Any(i => i.Kind == DraftIssueKind.HangarFull) == true;
 
     /// <summary>
     /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press places the recipe's order through

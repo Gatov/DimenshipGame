@@ -298,6 +298,8 @@ public sealed partial class SimulationEngine : IWorldView
 
     bool IWorldView.IsHangar(StorageId storage) => _view.IsHangar(storage);
 
+    bool IWorldView.HangarHasRoom(StorageId hangar, ItemAmount bots) => _view.HangarHasRoom(hangar, bots);
+
     StorageId IWorldView.Hold => _view.Hold;
 
     IReadOnlyList<PlannerFacility> IWorldView.Facilities => _view.Facilities;

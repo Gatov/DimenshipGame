@@ -881,7 +881,7 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void AVersionTwoSave_WithAPriorityOnAPlanTask_IsReported()
+    public void ASave_WithAPriorityOnAPlanTask_IsReported()
     {
         // Two answers to one question. The loader does not get to pick one.
         var catalog = Shipped.Catalog;
@@ -903,7 +903,7 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void AVersionTwoSave_WithAPlanlessTaskMissingItsPriority_IsReported()
+    public void ASave_WithAPlanlessTaskMissingItsPriority_IsReported()
     {
         var catalog = Shipped.Catalog;
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;

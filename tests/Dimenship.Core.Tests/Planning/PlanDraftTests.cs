@@ -677,7 +677,7 @@ public class PlanDraftTests
         {
             DraftIssueKind.IncompatibleExecutor, DraftIssueKind.NoSuchRoute, DraftIssueKind.UnknownEndpoint,
             DraftIssueKind.NonPositiveQuantity, DraftIssueKind.UnbuiltExecutor, DraftIssueKind.NotCommandable,
-            DraftIssueKind.WorkpieceNotAccepted, DraftIssueKind.BotNotAccepted,
+            DraftIssueKind.WorkpieceNotAccepted, DraftIssueKind.BotNotAccepted, DraftIssueKind.HangarFull,
         };
         var supply = new[]
         {
