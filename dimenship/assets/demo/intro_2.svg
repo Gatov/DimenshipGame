@@ -1,54 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Intro, second of four: four minutes. Outside the lab at night, enforcement drones close on the hangar dome where the Dimenship stands, their beams converging on it, and the countdown hangs in a heads-up frame. Line art only: colour and glow are the shader's. Drawn only inside x 320-640, the second quarter, so the four intro drawings overlay as one strip and none crosses another's strokes. The ground is at y 600. -->
-  <path d="M344 600 L616 600" stroke-width="2"/>
-  <!-- The lab at night: its block and windows, the hangar dome where the Dimenship stands, the antenna. -->
-  <path d="M470 470 L620 470 L620 600 L470 600 Z"/>
-  <path d="M486 500 L504 500 L504 516 L486 516 Z" stroke-width="2"/>
-  <path d="M516 500 L534 500 L534 516 L516 516 Z" stroke-width="2"/>
-  <path d="M546 500 L564 500 L564 516 L546 516 Z" stroke-width="2"/>
-  <path d="M576 500 L594 500 L594 516 L576 516 Z" stroke-width="2"/>
-  <path d="M470 548 L620 548" stroke-width="2"/>
-  <path d="M494 470 L494.2 464.9 L494.9 459.9 L496 455 L497.5 450.2 L499.4 445.5 L501.8 441 L504.5 436.7 L507.6 432.7 L511 429 L514.7 425.6 L518.7 422.5 L523 419.8 L527.5 417.4 L532.2 415.5 L537 414 L541.9 412.9 L546.9 412.2 L552 412 L557.1 412.2 L562.1 412.9 L567 414 L571.8 415.5 L576.5 417.4 L581 419.8 L585.3 422.5 L589.3 425.6 L593 429 L596.4 432.7 L599.5 436.7 L602.2 441 L604.6 445.5 L606.5 450.2 L608 455 L609.1 459.9 L609.8 464.9 L610 470" stroke-width="3"/>
-  <path d="M508 470 L508.2 466.2 L508.7 462.4 L509.5 458.6 L510.7 455 L512.1 451.4 L513.9 448 L516 444.8 L518.3 441.7 L520.9 438.9 L523.7 436.3 L526.8 434 L530 431.9 L533.4 430.1 L537 428.7 L540.6 427.5 L544.4 426.7 L548.2 426.2 L552 426 L555.8 426.2 L559.6 426.7 L563.4 427.5 L567 428.7 L570.6 430.1 L574 431.9 L577.2 434 L580.3 436.3 L583.1 438.9 L585.7 441.7 L588 444.8 L590.1 448 L591.9 451.4 L593.3 455 L594.5 458.6 L595.3 462.4 L595.8 466.2 L596 470" stroke-width="2" stroke-dasharray="10 8"/>
-  <path d="M552 412 L552 426" stroke-width="2"/>
-  <path d="M494 470 L494 380" stroke-width="2"/>
-  <path d="M486 392 L502 392" stroke-width="2"/>
-  <path d="M488 404 L500 404" stroke-width="2"/>
-  <!-- The enforcement drones: a hull, a rotor bar, a lamp each, and the beams converging on the lab. -->
-  <path d="M400 206 L399.9 207.6 L399.7 209.1 L399.4 210.7 L398.9 212.2 L398.3 213.6 L397.6 215 L396.7 216.3 L395.8 217.6 L394.7 218.7 L393.6 219.8 L392.3 220.7 L391 221.6 L389.6 222.3 L388.2 222.9 L386.7 223.4 L385.1 223.7 L383.6 223.9 L382 224 L380.4 223.9 L378.9 223.7 L377.3 223.4 L375.8 222.9 L374.4 222.3 L373 221.6 L371.7 220.7 L370.4 219.8 L369.3 218.7 L368.2 217.6 L367.3 216.3 L366.4 215 L365.7 213.6 L365.1 212.2 L364.6 210.7 L364.3 209.1 L364.1 207.6 L364 206 L364.1 204.4 L364.3 202.9 L364.6 201.3 L365.1 199.8 L365.7 198.4 L366.4 197 L367.3 195.7 L368.2 194.4 L369.3 193.3 L370.4 192.2 L371.7 191.3 L373 190.4 L374.4 189.7 L375.8 189.1 L377.3 188.6 L378.9 188.3 L380.4 188.1 L382 188 L383.6 188.1 L385.1 188.3 L386.7 188.6 L388.2 189.1 L389.6 189.7 L391 190.4 L392.3 191.3 L393.6 192.2 L394.7 193.3 L395.8 194.4 L396.7 195.7 L397.6 197 L398.3 198.4 L398.9 199.8 L399.4 201.3 L399.7 202.9 L399.9 204.4 L400 206" stroke-width="3"/>
-  <path d="M350 194 L414 194" stroke-width="2"/>
-  <path d="M382 188 L382 194" stroke-width="2"/>
-  <path d="M388 206 L388 206.5 L387.9 207 L387.8 207.6 L387.6 208.1 L387.4 208.5 L387.2 209 L386.9 209.4 L386.6 209.9 L386.2 210.2 L385.9 210.6 L385.4 210.9 L385 211.2 L384.5 211.4 L384.1 211.6 L383.6 211.8 L383 211.9 L382.5 212 L382 212 L381.5 212 L381 211.9 L380.4 211.8 L379.9 211.6 L379.5 211.4 L379 211.2 L378.6 210.9 L378.1 210.6 L377.8 210.2 L377.4 209.9 L377.1 209.4 L376.8 209 L376.6 208.5 L376.4 208.1 L376.2 207.6 L376.1 207 L376 206.5 L376 206 L376 205.5 L376.1 205 L376.2 204.4 L376.4 203.9 L376.6 203.5 L376.8 203 L377.1 202.6 L377.4 202.1 L377.8 201.8 L378.1 201.4 L378.6 201.1 L379 200.8 L379.5 200.6 L379.9 200.4 L380.4 200.2 L381 200.1 L381.5 200 L382 200 L382.5 200 L383 200.1 L383.6 200.2 L384.1 200.4 L384.5 200.6 L385 200.8 L385.4 201.1 L385.9 201.4 L386.2 201.8 L386.6 202.1 L386.9 202.6 L387.2 203 L387.4 203.5 L387.6 203.9 L387.8 204.4 L387.9 205 L388 205.5 L388 206" stroke-width="2"/>
-  <path d="M392 221 L546 468" stroke-width="2" stroke-dasharray="8 10"/>
-  <path d="M461.5 148 L461.4 149.2 L461.3 150.3 L461 151.5 L460.7 152.6 L460.2 153.7 L459.7 154.8 L459.1 155.7 L458.3 156.7 L457.5 157.5 L456.7 158.3 L455.7 159.1 L454.8 159.7 L453.7 160.2 L452.6 160.7 L451.5 161 L450.3 161.3 L449.2 161.4 L448 161.5 L446.8 161.4 L445.7 161.3 L444.5 161 L443.4 160.7 L442.3 160.2 L441.2 159.7 L440.3 159.1 L439.3 158.3 L438.5 157.5 L437.7 156.7 L436.9 155.7 L436.3 154.8 L435.8 153.7 L435.3 152.6 L435 151.5 L434.7 150.3 L434.6 149.2 L434.5 148 L434.6 146.8 L434.7 145.7 L435 144.5 L435.3 143.4 L435.8 142.3 L436.3 141.2 L436.9 140.3 L437.7 139.3 L438.5 138.5 L439.3 137.7 L440.3 136.9 L441.2 136.3 L442.3 135.8 L443.4 135.3 L444.5 135 L445.7 134.7 L446.8 134.6 L448 134.5 L449.2 134.6 L450.3 134.7 L451.5 135 L452.6 135.3 L453.7 135.8 L454.8 136.3 L455.7 136.9 L456.7 137.7 L457.5 138.5 L458.3 139.3 L459.1 140.3 L459.7 141.2 L460.2 142.3 L460.7 143.4 L461 144.5 L461.3 145.7 L461.4 146.8 L461.5 148" stroke-width="3"/>
-  <path d="M424 139 L472 139" stroke-width="2"/>
-  <path d="M448 134.5 L448 139" stroke-width="2"/>
-  <path d="M452.5 148 L452.5 148.4 L452.4 148.8 L452.3 149.2 L452.2 149.5 L452.1 149.9 L451.9 150.2 L451.7 150.6 L451.4 150.9 L451.2 151.2 L450.9 151.4 L450.6 151.7 L450.2 151.9 L449.9 152.1 L449.5 152.2 L449.2 152.3 L448.8 152.4 L448.4 152.5 L448 152.5 L447.6 152.5 L447.2 152.4 L446.8 152.3 L446.5 152.2 L446.1 152.1 L445.8 151.9 L445.4 151.7 L445.1 151.4 L444.8 151.2 L444.6 150.9 L444.3 150.6 L444.1 150.2 L443.9 149.9 L443.8 149.5 L443.7 149.2 L443.6 148.8 L443.5 148.4 L443.5 148 L443.5 147.6 L443.6 147.2 L443.7 146.8 L443.8 146.5 L443.9 146.1 L444.1 145.8 L444.3 145.4 L444.6 145.1 L444.8 144.8 L445.1 144.6 L445.4 144.3 L445.8 144.1 L446.1 143.9 L446.5 143.8 L446.8 143.7 L447.2 143.6 L447.6 143.5 L448 143.5 L448.4 143.5 L448.8 143.6 L449.2 143.7 L449.5 143.8 L449.9 143.9 L450.2 144.1 L450.6 144.3 L450.9 144.6 L451.2 144.8 L451.4 145.1 L451.7 145.4 L451.9 145.8 L452.1 146.1 L452.2 146.5 L452.3 146.8 L452.4 147.2 L452.5 147.6 L452.5 148" stroke-width="2"/>
-  <path d="M455.5 159.2 L538.5 468" stroke-width="2" stroke-dasharray="8 10"/>
-  <path d="M389.6 306 L389.5 307.9 L389.3 309.8 L388.9 311.6 L388.3 313.4 L387.6 315.1 L386.7 316.8 L385.7 318.4 L384.5 319.9 L383.3 321.3 L381.9 322.5 L380.4 323.7 L378.8 324.7 L377.1 325.6 L375.4 326.3 L373.6 326.9 L371.8 327.3 L369.9 327.5 L368 327.6 L366.1 327.5 L364.2 327.3 L362.4 326.9 L360.6 326.3 L358.9 325.6 L357.2 324.7 L355.6 323.7 L354.1 322.5 L352.7 321.3 L351.5 319.9 L350.3 318.4 L349.3 316.8 L348.4 315.1 L347.7 313.4 L347.1 311.6 L346.7 309.8 L346.5 307.9 L346.4 306 L346.5 304.1 L346.7 302.2 L347.1 300.4 L347.7 298.6 L348.4 296.9 L349.3 295.2 L350.3 293.6 L351.5 292.1 L352.7 290.7 L354.1 289.5 L355.6 288.3 L357.2 287.3 L358.9 286.4 L360.6 285.7 L362.4 285.1 L364.2 284.7 L366.1 284.5 L368 284.4 L369.9 284.5 L371.8 284.7 L373.6 285.1 L375.4 285.7 L377.1 286.4 L378.8 287.3 L380.4 288.3 L381.9 289.5 L383.3 290.7 L384.5 292.1 L385.7 293.6 L386.7 295.2 L387.6 296.9 L388.3 298.6 L388.9 300.4 L389.3 302.2 L389.5 304.1 L389.6 306" stroke-width="3"/>
-  <path d="M329.6 291.6 L406.4 291.6" stroke-width="2"/>
-  <path d="M368 284.4 L368 291.6" stroke-width="2"/>
-  <path d="M375.2 306 L375.2 306.6 L375.1 307.3 L375 307.9 L374.8 308.5 L374.5 309 L374.2 309.6 L373.9 310.1 L373.5 310.6 L373.1 311.1 L372.6 311.5 L372.1 311.9 L371.6 312.2 L371 312.5 L370.5 312.8 L369.9 313 L369.3 313.1 L368.6 313.2 L368 313.2 L367.4 313.2 L366.7 313.1 L366.1 313 L365.5 312.8 L365 312.5 L364.4 312.2 L363.9 311.9 L363.4 311.5 L362.9 311.1 L362.5 310.6 L362.1 310.1 L361.8 309.6 L361.5 309 L361.2 308.5 L361 307.9 L360.9 307.3 L360.8 306.6 L360.8 306 L360.8 305.4 L360.9 304.7 L361 304.1 L361.2 303.5 L361.5 303 L361.8 302.4 L362.1 301.9 L362.5 301.4 L362.9 300.9 L363.4 300.5 L363.9 300.1 L364.4 299.8 L365 299.5 L365.5 299.2 L366.1 299 L366.7 298.9 L367.4 298.8 L368 298.8 L368.6 298.8 L369.3 298.9 L369.9 299 L370.5 299.2 L371 299.5 L371.6 299.8 L372.1 300.1 L372.6 300.5 L373.1 300.9 L373.5 301.4 L373.9 301.9 L374.2 302.4 L374.5 303 L374.8 303.5 L375 304.1 L375.1 304.7 L375.2 305.4 L375.2 306" stroke-width="2"/>
-  <path d="M380 324 L552 468" stroke-width="2" stroke-dasharray="8 10"/>
-  <!-- The countdown, in a heads-up frame: 3:59. -->
-  <path d="M518 146 L506 146 L506 218 L518 218" stroke-width="2"/>
-  <path d="M604 146 L616 146 L616 218 L604 218" stroke-width="2"/>
-  <path d="M519 164 L529 164" stroke-width="4"/>
-  <path d="M532 167 L532 179" stroke-width="4"/>
-  <path d="M519 182 L529 182" stroke-width="4"/>
-  <path d="M532 185 L532 197" stroke-width="4"/>
-  <path d="M519 200 L529 200" stroke-width="4"/>
-  <path d="M546 174.8 L546 174.8" stroke-width="6"/>
-  <path d="M546 189.2 L546 189.2" stroke-width="6"/>
-  <path d="M557 164 L567 164" stroke-width="4"/>
-  <path d="M554 167 L554 179" stroke-width="4"/>
-  <path d="M557 182 L567 182" stroke-width="4"/>
-  <path d="M570 185 L570 197" stroke-width="4"/>
-  <path d="M557 200 L567 200" stroke-width="4"/>
-  <path d="M583 164 L593 164" stroke-width="4"/>
-  <path d="M596 167 L596 179" stroke-width="4"/>
-  <path d="M596 185 L596 197" stroke-width="4"/>
-  <path d="M583 200 L593 200" stroke-width="4"/>
-  <path d="M580 167 L580 179" stroke-width="4"/>
-  <path d="M583 182 L593 182" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Intro, second of four: four minutes. Outside the lab at night the sensor array sweeps the
+       sky, and enforcement closes on the hangar dome where the Dimenship stands: two fighters and
+       two pods coming in on dashed tracks, meteors of their approach burning behind them, and a
+       target reticle on the last track. Redrawn toward the artist's proposal of 2026-12-14: the
+       countdown moved to the first panel, a geodesic dome and a dish with its radar sweep in place
+       of the lab's block, and two weights, 3 for outlines and 1.5 for detail. Line art only: colour
+       and glow are the shader's. Drawn only inside x 320-640, the second quarter, so the four intro
+       drawings overlay as one strip and none crosses another's strokes. The ground is at y 600,
+       hatched beneath. Drawn ground first and the threat last, so the trace ends on the tracks. -->
+  <!-- The frame's share in this quarter, traced first: its top and bottom edges, and the first
+       half of the ruler over its middle. -->
+  <path d="M320 116 H640 M320 632 H640" stroke-width="1.5"/>
+  <path d="M560 106 H640 M560 106 V98 M570 106 V102 M580 106 V102 M590 106 V102 M600 106 V98 M610 106 V102 M620 106 V102 M630 106 V102 M640 106 V98" stroke-width="1.5"/>
+  <!-- The ground, hatched beneath. -->
+  <path d="M340 600 H620"/>
+  <path d="M350 600 l-6 8 M360 600 l-6 8 M370 600 l-6 8 M380 600 l-6 8 M390 600 l-6 8 M400 600 l-6 8 M410 600 l-6 8 M420 600 l-6 8 M430 600 l-6 8 M440 600 l-6 8 M450 600 l-6 8 M460 600 l-6 8 M470 600 l-6 8 M480 600 l-6 8 M490 600 l-6 8 M500 600 l-6 8 M510 600 l-6 8 M520 600 l-6 8 M530 600 l-6 8 M540 600 l-6 8 M550 600 l-6 8 M560 600 l-6 8 M570 600 l-6 8 M580 600 l-6 8 M590 600 l-6 8 M600 600 l-6 8 M610 600 l-6 8" stroke-width="1"/>
+  <!-- The hangar dome where the Dimenship stands: its plinth, its shell, the lattice of its panels
+       and their rings, broken where the door stands in front of them, its door, and a callout
+       pointing at it. -->
+  <path d="M352 600 V592 H512 V600"/>
+  <path d="M358 592 A74 72 0 0 1 506 592"/>
+  <path d="M358.0 592.0 L363.0 566.1 M363.0 566.1 L387.6 592.0 M387.6 592.0 L397.5 566.1 M397.5 566.1 L417.2 592.0 M417.2 592.0 L432.0 566.1 M432.0 566.1 L446.8 592.0 M501.0 566.1 L506.0 592.0 M363.0 566.1 L379.2 541.6 M379.2 541.6 L397.5 566.1 M397.5 566.1 L414.4 541.6 M414.4 541.6 L432.0 566.1 M432.0 566.1 L449.6 541.6 M484.8 541.6 L501.0 566.1 M379.2 541.6 L432.0 520.0 M414.4 541.6 L432.0 520.0 M449.6 541.6 L432.0 520.0 M484.8 541.6 L432.0 520.0" stroke-width="1.5"/>
+  <path d="M363.0 566.1 L447.0 566.1 M483.0 566.1 L501.0 566.1 M379.2 541.6 L484.8 541.6" stroke-width="1.5"/>
+  <path d="M450 592 V574 C450 560 480 560 480 574 V592"/>
+  <path d="M456 592 V576 C456 566 474 566 474 576 V592" stroke-width="1.5"/>
+  <path d="M396 530 L380 506 H350 M350 514 H370" stroke-width="1.5"/>
+  <!-- The sensor array: its plinth and base, the column, the pivot in its yoke, the cable down its
+       side, then the dish: the back of its bowl showing past the rim, the rim and its lip, the hub,
+       and the feed held out on three struts, where the sweep begins. -->
+  <path d="M536 600 V594 H604 V600"/>
+  <path d="M546 594 L554 566 H586 L594 594"/>
+  <path d="M562 590 V576 H578 V590" stroke-width="1.5"/>
+  <path d="M562 566 V552 M578 566 V552"/>
+  <circle cx="570" cy="544" r="9"/>
+  <circle cx="570" cy="544" r="4" stroke-width="1.5"/>
+  <path d="M580 548 C600 556 604 580 596 594" stroke-width="1.5"/>
+  <path d="M566 529 L568 535"/>
+  <path d="M590.6 470.2 A52 34 -35 0 1 505.4 529.8"/>
+  <ellipse cx="548" cy="500" rx="52" ry="22" transform="rotate(-35 548 500)"/>
+  <ellipse cx="548" cy="500" rx="47" ry="18.5" transform="rotate(-35 548 500)" stroke-width="1.5"/>
+  <path d="M526 498 C534 486 552 478 566 480" stroke-width="1"/>
+  <ellipse cx="546" cy="498" rx="5" ry="3.5" transform="rotate(-35 546 498)" stroke-width="2"/>
+  <path d="M509 448 L542 493" stroke-width="2"/>
+  <path d="M509 448 L558 470 M509 448 L517 535" stroke-width="1.5"/>
+  <circle cx="509" cy="448" r="5" stroke-width="2"/>
+  <!-- Its radar sweep: a fan from the feed, its edges, three rings and two radials. -->
+  <path d="M509 448 L383 414 M509 448 V318" stroke-width="2"/>
+  <path d="M383 414 A130 130 0 0 1 509 318" stroke-width="2"/>
+  <path d="M466 436 A45 45 0 0 1 509 403 M422 425 A90 90 0 0 1 509 358" stroke-width="1.5"/>
+  <path d="M509 448 L409 364 M509 448 L454 330" stroke-width="1"/>
+  <!-- Enforcement: two fighters, two pods, the meteors of their approach. -->
+  <g transform="translate(409 236) rotate(22) scale(1.35)">
+    <path d="M-22 0 L-14 -6 L10 -5 L28 0 L10 5 L-14 6 Z" stroke-width="2"/>
+    <ellipse cx="9" cy="0" rx="7" ry="2.5" stroke-width="1.5"/>
+    <path d="M-16 0 H1" stroke-width="1.5"/>
+    <path d="M-6 -5 L-8 -11 M-6 5 L-8 11" stroke-width="2"/>
+    <ellipse cx="-8" cy="-13" rx="10" ry="2.5" stroke-width="2"/>
+    <ellipse cx="-8" cy="13" rx="10" ry="2.5" stroke-width="2"/>
+  </g>
+  <g transform="translate(387 330) rotate(14) scale(1.15)">
+    <path d="M-22 0 L-14 -6 L10 -5 L28 0 L10 5 L-14 6 Z" stroke-width="2"/>
+    <ellipse cx="9" cy="0" rx="7" ry="2.5" stroke-width="1.5"/>
+    <path d="M-16 0 H1" stroke-width="1.5"/>
+    <path d="M-6 -5 L-8 -11 M-6 5 L-8 11" stroke-width="2"/>
+    <ellipse cx="-8" cy="-13" rx="10" ry="2.5" stroke-width="2"/>
+    <ellipse cx="-8" cy="13" rx="10" ry="2.5" stroke-width="2"/>
+  </g>
+  <g transform="translate(465 189) rotate(75)">
+    <rect x="-12" y="-6" width="24" height="12" rx="6" stroke-width="2"/>
+    <path d="M2 -5 V5 M6 -4 V4" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(548 240) rotate(-25)">
+    <rect x="-12" y="-6" width="24" height="12" rx="6" stroke-width="2"/>
+    <path d="M2 -5 V5 M6 -4 V4" stroke-width="1.5"/>
+  </g>
+  <path d="M378 202 l-16 -12 M394 194 l-14 -11 M360 312 l-16 -11 M372 304 l-12 -9 M450 168 l-8 -14 M570 220 l14 -6 M584 212 l12 -5" stroke-width="1"/>
+  <ellipse cx="380" cy="204" rx="4" ry="1.8" transform="rotate(-143 380 204)" stroke-width="1.5"/>
+  <ellipse cx="396" cy="196" rx="4" ry="1.8" transform="rotate(-142 396 196)" stroke-width="1.5"/>
+  <ellipse cx="362" cy="314" rx="4" ry="1.8" transform="rotate(-145 362 314)" stroke-width="1.5"/>
+  <ellipse cx="374" cy="306" rx="4" ry="1.8" transform="rotate(-143 374 306)" stroke-width="1.5"/>
+  <ellipse cx="452" cy="170" rx="4" ry="1.8" transform="rotate(-120 452 170)" stroke-width="1.5"/>
+  <ellipse cx="568" cy="222" rx="4" ry="1.8" transform="rotate(-23 568 222)" stroke-width="1.5"/>
+  <ellipse cx="582" cy="214" rx="4" ry="1.8" transform="rotate(-23 582 214)" stroke-width="1.5"/>
+  <!-- Their tracks: dashed lines from the fighters and the first pod down to the dish, the last
+       pod's track coming round to a reticle, its arrow cutting across, and a mark of its climb. -->
+  <path d="M426 250 L509 448 M404 340 L509 448 M468 202 L509 448" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <path d="M490 200 C540 196 570 250 566 306" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <path d="M532 252 L462 296" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <path d="M467 287 L458 298 L471 297" stroke-width="1.5"/>
+  <path d="M484 196 V184 M480 188 L484 184 L488 188" stroke-width="1.5"/>
+  <circle cx="566" cy="326" r="13" stroke-width="2"/>
+  <path d="M566 307 V317 M566 335 V345 M547 326 H557 M575 326 H585" stroke-width="1.5"/>
 </svg>

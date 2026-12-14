@@ -76,10 +76,10 @@ closing "at dawn, home time"; and Mara's next request, to find who sent the cour
 
 | # | Drawing (`dimenship/assets/demo/`) | Sentence |
 |---|---|---|
-| 1 | `intro_1.svg`: the Dimenship's control room; he stands at the console while the AI's warning and countdown fill the screen and the alarm lamp flashes | *I was tuning the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him.* |
-| 2 | `intro_2.svg`: outside the lab at night, enforcement drones closing on the hangar dome, their beams converging, the countdown 3:59 in a heads-up frame | *Enforcement was already on its way. It gave me four minutes.* |
-| 3 | `intro_3.svg`: the ring lifting off its cradle face-on, the world folding round it in ripples, a seam opening behind it | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.* |
-| 4 | `intro_4.svg`: the ring in the void, the shift's ripples settling, shards barely falling; its craft leaving for the strata hanging far off | *Here I can think. I can plan. I can't go back — but my machines can.* |
+| 1 | `intro_1.svg`: the researcher at the console in the Dimenship's control room, leaning to the keys under the alarm lamp, the AI's countdown 3:59 hanging over the screen where its warning shows | *I was tuning the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him.* |
+| 2 | `intro_2.svg`: the sensor array and the enforcement threat: the hangar dome and the dish sweeping the sky, fighters and pods coming in on dashed tracks, a reticle on the last | *Enforcement was already on its way. It gave me four minutes.* |
+| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.* |
+| 4 | `intro_4.svg`: the shift into the void: the ring riding a plane of the world as a sheet of it folds away below, and a craft dropping in a cone of light onto a rock of the stratum | *Here I can think. I can plan. I can't go back — but my machines can.* |
 
 ### Beat 4 — the lawyer (one sentence, about 0:30)
 
@@ -273,3 +273,10 @@ these are the ones that would change the most if the owner answers differently:
   acts follow hearings, each adjourned by an exhibit a witness contradicts; and the return is a
   hearing at which Ilan asks the questions. A replacement for beat 8's sentence is proposed in §2,
   not shipped, because the demo is built around the archive.
+- 2026-12-14, later: the four intro drawings are redrawn toward an artist's proposal, beat by beat
+  with the owner. The countdown moves into the first panel; the second shows the sensor array and
+  the enforcement threat; the third is the ring as a blueprint portrait, so the cradle and the
+  ripples go; and the shift moves to the fourth, the ring riding a folding plane of the world while
+  a craft drops onto a rock of the stratum. A HUD frame round the strip is shared out among the
+  four drawings. The sentences do not change. The artist's captions under each panel were left
+  out, because a drawing holds no words and the plate has no place for them yet.
