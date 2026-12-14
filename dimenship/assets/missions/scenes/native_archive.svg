@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <!-- The Native Strata Archive, a ruined hall seen side-on in a wide, thin strip, cut away so its
-       inside shows. Line art only: colour and glow are the shader's. The craft comes down the
-       corridor from the top edge (approach) into the pad's well (landing). The bot walks out along
+       inside shows. Line art only: colour and glow are the shader's. The craft shifts in and out
+       in place over the pad's well (landing). The bot walks out along
        the walkway, through the doorway in the hall's near wall (archive), to the floor before the
        bracketed slot low on the record shelf (record_shelf). The patrol walks its beat from its
        booth (patrol_post) to its watch before the shelf (patrol_watch, the small ring), whose
@@ -14,9 +14,6 @@
   <path d="M0 224 L92 224 M238 224 L1600 224"/>
   <path d="M0 230 L92 230 M238 230 L1600 230" stroke-width="1"/>
   <path d="M250 240 L290 240 L330 239 L370 239 L410 239 L450 238 L490 240 L530 241 L570 242 L610 242 L650 239 L690 239 L730 242 L770 242 L810 238 L850 240 L890 238 L930 241 L970 239 L1010 239 L1050 242 L1090 241 L1130 239 L1170 240 L1210 240 L1250 238 L1290 238 L1330 242 L1370 240 L1410 242 L1450 241 L1490 239 L1530 239 L1570 239 M0 250 L50 250 L100 252 L150 255 L200 254 L250 255 L300 255 L350 250 L400 250 L450 252 L500 253 L550 250 L600 250 L650 255 L700 254 L750 250 L800 255 L850 250 L900 253 L950 254 L1000 255 L1050 250 L1100 253 L1150 255 L1200 250 L1250 254 L1300 255 L1350 255 L1400 255 L1450 252 L1500 252 L1550 255 L1600 254" stroke-width="1" stroke-dasharray="18 8 4 8"/>
-  <!-- The approach corridor, down from the top edge onto the pad, its chevrons pointing down. -->
-  <path d="M103 0 L103 118 M227 0 L227 118"/>
-  <path d="M149 46 L165 58 L181 46 M149 78 L165 90 L181 78" stroke-width="1"/>
   <!-- The landing pad (landing): a well sunk in the ground with its deck, its centre mark and its
        corner brackets; the craft rests in it. -->
   <path d="M92 224 L92 252 L238 252 L238 224"/>

@@ -49,8 +49,14 @@ docs/                        GDD, transcribed specs, design specs, plans, review
 
 `PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
 `GraphSelection`, `FlowBands`, `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
-and named places, with `ScenePoint.Lerp` between two of them), `StageGeometry`, and `ShellMath` (a
-meter's share of its track, worked out once). Pure logic that the Godot
+and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the feed's
+camera frames no taller than, and the `rocks` the stage draws as actors), `StageGeometry`, and
+`ShellMath` (a meter's share of its track, worked out once). The Rift's animation
+(`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`) adds `MissionGlyphs` (each
+glyph's square: craft and its drive 128, the miner 24, a walker 64, and the craft's six emitter
+centres), `RockSpin` (a rock's slow turn, 30 to 90 s a lap, a hash of its index over frame time) and
+`RockPieces` (a worked rock's halves parting across the cut and its shards flying into the miner's
+mouth). Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
 `Dimenship.Core`. Plan 6's glass and story art are five rule types here. `SvgStrokes.Parse` reads one
 of the game's hand-written line-art SVGs into polylines in document order and, like
@@ -173,7 +179,16 @@ The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored
 `DemoTimelines.Rift(work)` lays sortie `k` in the kernel's own slot (`SiteWork.SlotStart`), so the
 pad card, the header and the drone never name two sorties, and in each slot the drone flies
 `dock` → `stand_k` (`Fly`), cuts (`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads
-(`Unload`), the four kinds appended after `Return`. Sortie `k` visits rock `k mod 6 + 1`, and
+(`Unload`), the four kinds appended after `Return`. Sortie `k` (from 0) visits `rock_{k+1}` from
+`stand_{k+1}`, and the Rift places one worked rock for each of the most sorties a site may have
+(`SiteWork.MaxSorties`, eight), all near the craft. `RockWear` is a worked rock's stage at a moment,
+whole, split, shards or gone, read from the sortie's work span (whole until the first cut ends, split to
+the midpoint of what is left, shards to the turn for home), never going back, with earlier sorties'
+rocks gone and later ones whole; `PacedSortie.Frame` answers the drawn moment and the wear from one
+reading of the sortie's time. `CraftShift` is the craft's presence at its station (absent, awaited,
+shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
+the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
+1.2 s. `StagePose.Craft` carries it, and
 `MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the archive. A `Fly` is a flip and
 burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
 toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
@@ -186,10 +201,12 @@ an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` tu
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
 moment alone. `TripHeader.Sortie` words the sortie under way, `SORTIE 2/4`, for the pad's card and
 the Missions feed's header alike (`WORKING · SORTIE 2/4`), and the feed's cargo bar shows what is mined.
-The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
-nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,
-which `EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn` holds). The miner's `dock` is outside its
-open starboard cradle.
+The craft does not fly; it moves by dimensional shift, so it appears at its station (`landing`) and
+leaves it in place, and no scene has an approach corridor or an `approach` place any more. Its glyph
+is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`,
+twice a walker's), split into the hull (`craft.svg`) and the drive (`craft_drive.svg`) so the drive can
+turn. The Rift's miner is a 24-unit silhouette, a lit body under a full-strength edge, about a fifth of
+the craft. The miner's `dock` is outside the craft's open starboard cradle.
 
 ### `dimenship/` — the Godot project
 
@@ -220,7 +237,8 @@ content/                     The JSON content tree: manifest.json, catalog/, sce
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
-assets/missions/glyphs/      The craft, bot and patrol glyphs the mission animation stands on a scene
+assets/missions/glyphs/      The craft (hull and drive), miner, bot and patrol glyphs the mission animation stands on a scene
+assets/missions/rocks/       The pebbles a scene's rock actors are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer, the evidence,
                              the launch pad and the program card, each with a Keep File sidecar
 ```
@@ -726,8 +744,22 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
   own shape around `MissionScene.Focus`, and the camera eases toward it by
-  `1 - 0.5^(StepMs / 120)` of the gap per frame, snapping on a new trip. On a resize the window takes
-  the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
+  `1 - 0.5^(StepMs / 120)` of the gap per frame, snapping on a new trip, and never taller than the
+  scene's `viewHeight` (the Rift's is 200 of its 300 units, so its small miner reads). On a resize the
+  window takes the new shape in the same frame and keeps its corner. The scene is traced on as the trip
+  is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
+  (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`): each sortie's rock is cut in two,
+  broken to shards that fly into the miner's mouth, and gone as the miner turns for home; the laser
+  cuts the piece nearest the mouth and the spall streams from the pieces; the collector's mouth glows
+  while it gathers, a load rides lit in the cone on the way home, and unloading ends with a pulse into
+  the craft (those three draw in a marks layer over the actors, the flame, laser and spall under them).
+  The craft shifts in at its station under a contracting ripple, the drive fading in before the hull,
+  and out the same way reversed; a lit arc turns on the station's ring while it waits or fades behind
+  the craft. On station the drive turns about once in 40 s, spinning up during a shift, and the six
+  emitters pulse one after another every 3 s. The rocks' turning, the drive, the arc and the emitters
+  run on the feed's frame time (`Spinning`), keep going while paused, hold still under reduce motion,
+  and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
+  about 100 square) is a locator, a lit dot in corner brackets, with no marks.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
   HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
   a timed site) and a ticker of the latest event whose subject is the pad. A trip with no
@@ -746,11 +778,12 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   **Outside a demo a mined sortie moves in real seconds, whatever the trip's length** (`PacedSortie`,
   spec Decision 7): the readings stay the kernel's, but the drone is drawn three seconds flying out, then
   a four-second loop of cut and collect, then, in the last three real seconds of the kernel's slot,
-  flying back and unloading. `ShellContext.MsPerTick` (`1000 / Speed`, 0 while paused) is what
+  flying back and unloading. `ShellContext.MsPerTick` (`1000 / Speed`, and the speed it will resume at
+  while paused, so a paused feed stands still where it was and never mends a half-mined rock) is what
   `MissionFeedView` hands it, with `TripClock.PhaseMilliTicks`, the milli-tick reading the phase
   permille is rounded from: the real time in a sortie is the kernel's time in its slot at that speed,
   a pure function, so a feed shown mid-sortie, a resume after a pause and a speed change all draw the
-  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, a paused clock, the archive
+  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, the archive
   (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
   out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
   tick-locked and timed for ×5. There is no beat queue: the departure and landing are the kernel's own
@@ -831,9 +864,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   scene's sidecar `canvas` must equal its SVG's `viewBox` (the stage fits the viewBox, the actors
   fit the sidecar), which `EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` holds. It is enforced in two places and not by
   discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
-  except the icons (33 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
+  except the icons and the mission glyphs (34 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
   beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
-  refuses fails the build and does not draw an empty frame in front of an audience. Art outside the
+  refuses fails the build and does not draw an empty frame in front of an audience. **The mission
+  glyphs are held to their own rule**: a glyph stands on a scene as a rasterised actor and is never
+  traced, so the miner's silhouette may fill in white, and
+  `EveryGlyph_IsWellFormed_OnTheSquareItsActorStandsIn_AndFilledOnlyInWhite` holds each to well-formed
+  XML, a viewBox of its `MissionGlyphs.Side` square and fills of none or white. Art outside the
   subset that reaches `LaserArt` anyway keeps its source and fades in rather than being traced.
   `DemoArtLibrary` reads each file once per process through `FileAccess` (an export packs `res://`),
   warns once, and a missing file is a problem the frame names (`ART UNAVAILABLE`) when every drawing

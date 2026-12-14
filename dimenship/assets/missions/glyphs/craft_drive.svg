@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke="#ffffff" stroke-width="2.67" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The craft's shift drive, the rings and the iris at the heart of craft.svg, on the same
+       128-unit square and drawn over it about the same centre (64, 64). Apart from the hull so the
+       stage can turn it: slowly while the craft holds station, fast while it shifts
+       (2026-12-14-rift-mining-animation-design.md, Decision 8). Line art only: colour and glow are
+       the shader's. -->
+  <!-- The shift drive: two rings, the iris of six vanes, its hexagonal core, and the heart. -->
+  <circle cx="64" cy="64" r="20.7" stroke-width="3"/>
+  <circle cx="64" cy="64" r="15.75" stroke-width="1.33" stroke-dasharray="4 3"/>
+  <path d="M68.05 56.99 L71.88 50.36 M72.1 64 L79.75 64 M68.05 71.01 L71.88 77.64 M59.95 71.01 L56.12 77.64 M55.9 64 L48.25 64 M59.95 56.99 L56.12 50.36" stroke-width="1.67"/>
+  <path d="M68.05 56.99 L72.1 64 L68.05 71.01 L59.95 71.01 L55.9 64 L59.95 56.99 Z" stroke-width="2"/>
+  <circle cx="64" cy="64" r="3.15" stroke-width="1.67"/>
+</svg>

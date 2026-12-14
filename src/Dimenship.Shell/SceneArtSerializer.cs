@@ -8,11 +8,36 @@ namespace Dimenship.Shell;
 /// </summary>
 /// <param name="Canvas">The artwork's <c>viewBox</c> size.</param>
 /// <param name="Places">Every named place, by the id a timeline uses for it.</param>
+/// <param name="ViewHeight">
+/// The tallest window of the canvas a viewer shows, in canvas units, or null for the whole height
+/// (<see cref="PointOfInterest.Frame"/>). The Rift sets it so a small miner is seen close
+/// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the archive does not.
+/// </param>
+/// <param name="Rocks">The scene's rocks the stage draws as actors, in the file's order, which is the order their spin is drawn from.</param>
 public sealed record SceneArt(
     string Scene,
     string Artwork,
     (int Width, int Height) Canvas,
-    IReadOnlyDictionary<string, (int X, int Y)> Places);
+    IReadOnlyDictionary<string, (int X, int Y)> Places,
+    int? ViewHeight = null,
+    IReadOnlyList<SceneRock>? Rocks = null)
+{
+    /// <summary>The scene's rocks, none if the file lists none.</summary>
+    public IReadOnlyList<SceneRock> Rocks { get; init; } = Rocks ?? Array.Empty<SceneRock>();
+}
+
+/// <summary>
+/// One rock the stage draws as an actor rather than as part of the scene's artwork, so it can be
+/// cut apart, collected away and turned (rift mining animation spec, Decision 4). It stands on
+/// <see cref="Place"/>, is drawn as the pebble <see cref="Shape"/> names
+/// (<c>assets/missions/rocks/{shape}.svg</c>) and is <see cref="Size"/> scene units across, whose
+/// half is the radius the laser stops at and the spall streams from.
+/// </summary>
+public sealed record SceneRock(string Place, string Shape, int Size)
+{
+    /// <summary>The rock's radius in scene units: the laser ends here, and the spall starts here.</summary>
+    public int Radius => Size / 2;
+}
 
 /// <summary>Outcome of reading one scene placement file. <see cref="Art"/> is null exactly when there are warnings.</summary>
 public sealed record SceneArtLoadResult(SceneArt? Art, IReadOnlyList<string> Warnings);
@@ -31,16 +56,16 @@ public sealed record SceneArtLoadResult(SceneArt? Art, IReadOnlyList<string> War
 /// Every DTO field is nullable so a missing one is reported rather than read as zero, unknown
 /// fields are rejected so a misspelt <c>lnading</c> coordinate is not silently ignored, and
 /// coordinates are integers so a fractional one fails parsing rather than being rounded somewhere
-/// nobody sees. Every scene must place <c>approach</c> and <c>landing</c>, because every trip's
-/// craft flies in along one and sets down on the other, whatever its site.
+/// nobody sees. Every scene must place <c>landing</c>, because every trip's craft shifts in and
+/// out there, whatever its site. There is no <c>approach</c> any more: a craft that moves by
+/// dimensional shift appears at its station and never flies in (rift mining animation spec,
+/// Decision 7), so a scene that still places one is placing a point nothing stands on, which is
+/// allowed and harmless.
 /// </para>
 /// </summary>
 public static class SceneArtSerializer
 {
-    /// <summary>The place every scene's craft flies in from.</summary>
-    public const string Approach = "approach";
-
-    /// <summary>The place every scene's craft sets down on, and every bot starts and ends at.</summary>
+    /// <summary>The place every scene's craft shifts in and holds station at, and every bot starts and ends at.</summary>
     public const string Landing = "landing";
 
     private sealed record Dto(
@@ -48,7 +73,11 @@ public static class SceneArtSerializer
         string? Scene,
         string? Artwork,
         ArtSidecar.SizeDto? Canvas,
-        Dictionary<string, ArtSidecar.PointDto?>? Places);
+        Dictionary<string, ArtSidecar.PointDto?>? Places,
+        int? ViewHeight,
+        List<RockDto?>? Rocks);
+
+    private sealed record RockDto(string? Place, string? Shape, int? Size);
 
     public static SceneArtLoadResult Load(string? json)
     {
@@ -62,10 +91,90 @@ public static class SceneArtSerializer
         var artwork = ArtSidecar.Required(dto.Artwork, "artwork", warnings);
         var canvas = ArtSidecar.ReadCanvas(dto.Canvas, warnings);
         var places = ReadPlaces(dto.Places, canvas, warnings);
+        var viewHeight = ReadViewHeight(dto.ViewHeight, canvas, warnings);
+        var rocks = ReadRocks(dto.Rocks, places, warnings);
 
         return warnings.Count > 0 || scene is null || artwork is null || canvas is null
             ? new SceneArtLoadResult(null, warnings)
-            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places), warnings);
+            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, rocks), warnings);
+    }
+
+    /// <summary>
+    /// The optional window height: absent is the whole canvas, and anything present must be a
+    /// positive height no taller than the canvas, because a window taller than the drawing would be
+    /// clamped to it somewhere nobody sees and the file would still read as correct.
+    /// </summary>
+    private static int? ReadViewHeight(int? viewHeight, (int Width, int Height)? canvas, List<string> warnings)
+    {
+        if (viewHeight is not { } height)
+        {
+            return null;
+        }
+
+        if (height <= 0 || (canvas is { } c && height > c.Height))
+        {
+            warnings.Add($"viewHeight {height} is not between 1 and the canvas's height");
+            return null;
+        }
+
+        return height;
+    }
+
+    /// <summary>
+    /// The optional rocks, in the file's order. Every problem is named and none is skipped, because
+    /// a rock dropped quietly is a sortie flying to empty space.
+    /// </summary>
+    private static IReadOnlyList<SceneRock> ReadRocks(
+        List<RockDto?>? dtos, IReadOnlyDictionary<string, (int X, int Y)> places, List<string> warnings)
+    {
+        var rocks = new List<SceneRock>();
+
+        if (dtos is null)
+        {
+            return rocks;
+        }
+
+        var stood = new HashSet<string>();
+
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            if (dtos[i] is not { } dto)
+            {
+                warnings.Add($"rock {i} is null");
+                continue;
+            }
+
+            var place = dto.Place;
+            var shape = dto.Shape;
+
+            if (place is null || !places.ContainsKey(place))
+            {
+                warnings.Add($"rock {i} stands on '{place}', which the scene does not place");
+                continue;
+            }
+
+            if (!stood.Add(place))
+            {
+                warnings.Add($"rock {i} stands on '{place}', where another rock already stands");
+                continue;
+            }
+
+            if (shape is null || !ArtSidecar.IdPattern.IsMatch(shape))
+            {
+                warnings.Add($"rock {i} ('{place}') names no valid shape");
+                continue;
+            }
+
+            if (dto.Size is not > 0)
+            {
+                warnings.Add($"rock {i} ('{place}') has no positive size");
+                continue;
+            }
+
+            rocks.Add(new SceneRock(place, shape, dto.Size.Value));
+        }
+
+        return rocks;
     }
 
     /// <summary>
@@ -106,12 +215,9 @@ public static class SceneArtSerializer
             places.Add(id, point);
         }
 
-        foreach (var required in new[] { Approach, Landing })
+        if (!dtos.ContainsKey(Landing))
         {
-            if (!dtos.ContainsKey(required))
-            {
-                warnings.Add($"scene places no {required}");
-            }
+            warnings.Add($"scene places no {Landing}");
         }
 
         return places;

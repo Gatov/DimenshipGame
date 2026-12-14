@@ -73,8 +73,8 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
     private const string Landing = SceneArtSerializer.Landing;
 
     /// <summary>
-    /// Every place an event starts or ends at or faces, each once. The craft's approach and landing are not
-    /// listed: a scene that lacks either is refused when its sidecar is read. Answered here, once,
+    /// Every place an event starts or ends at or faces, each once. The craft's landing is not
+    /// listed: a scene that lacks it is refused when its sidecar is read. Answered here, once,
     /// so the panel that refuses a scene missing one and the test that holds the shipped scenes to
     /// it read the same list.
     /// </summary>
@@ -156,43 +156,49 @@ public sealed record MissionTimeline(IReadOnlyList<TimelineEvent> Bot, IReadOnly
 }
 
 /// <summary>
-/// Where the craft, the bot and the patrol are at one moment of a trip, as legs the stage draws.
+/// Where the craft, the bot and the patrol are at one moment of a trip: the craft's presence at its
+/// station (it stands on <c>landing</c> whenever it is shown), and the bot and the patrol as legs.
 /// </summary>
 /// <remarks>
-/// The bot is null while it is aboard: until the craft has landed and after it has lifted, no bot
-/// stands on the ground, and drawing one anyway would put it in two places. The patrol keeps its
-/// place through the phases outside the work, at the start of its list before and at the end after,
-/// so it never pops in at the landing. <see cref="BotFacing"/> is set only while the bot flies, cuts,
-/// collects or unloads (see <see cref="FlightProfile"/>); a walker, and a bot standing between
-/// events, faces nothing and is drawn upright.
+/// The bot is null while it is aboard: until the craft has shifted in and after it has shifted out,
+/// no bot stands on the ground, and drawing one anyway would put it in two places. The patrol keeps
+/// its place through the phases outside the work, at the start of its list before and at the end
+/// after, so it never pops in at the landing. <see cref="BotFacing"/> is set only while the bot
+/// flies, cuts, collects or unloads (see <see cref="FlightProfile"/>); a walker, and a bot standing
+/// between events, faces nothing and is drawn upright. The craft was a leg from <c>approach</c> to
+/// <c>landing</c> until it moved by dimensional shift (rift mining animation spec, Decision 7).
 /// </remarks>
-public sealed record StagePose(Leg Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol, Facing? BotFacing = null)
+public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol, Facing? BotFacing = null)
 {
-    private const string Approach = SceneArtSerializer.Approach, Landing = SceneArtSerializer.Landing;
-
     /// <summary>The bot has set the alarm off, which is the ring and the header's <c>ALARM</c>.</summary>
     public bool Alarm => Doing == TimelineEventKind.Alarm;
 
     /// <summary>
-    /// The pose of a trip at <paramref name="moment"/>. A cancelled or lost trip has no moment (see
-    /// <see cref="TripClock"/>), so asking for one is a bug in the caller, not a pose to invent.
+    /// The pose of a trip at <paramref name="moment"/>, its craft shifting by the moment alone
+    /// (<see cref="CraftShift.Of"/>): a card's, or the demo's, which is tick-locked.
     /// </summary>
-    public static StagePose At(TripMoment moment, MissionTimeline timeline)
+    public static StagePose At(TripMoment moment, MissionTimeline timeline) => At(moment, timeline, CraftShift.Of(moment));
+
+    /// <summary>
+    /// The pose of a trip at <paramref name="moment"/> with its craft at <paramref name="craft"/>,
+    /// which the feed reads in real time (<see cref="CraftShift.At"/>). A cancelled or lost trip has
+    /// no moment (see <see cref="TripClock"/>), so asking for one is a bug in the caller, not a pose
+    /// to invent.
+    /// </summary>
+    public static StagePose At(TripMoment moment, MissionTimeline timeline, CraftShift craft)
     {
         switch (moment.Phase)
         {
             case MissionPhase.Preparing:
-                return new StagePose(new Leg(Approach, Approach, 0), null, null, timeline.PatrolAt(0));
             case MissionPhase.Outbound:
-                return new StagePose(new Leg(Approach, Landing, moment.PhasePermille), null, null, timeline.PatrolAt(0));
+                return new StagePose(craft, null, null, timeline.PatrolAt(0));
             case MissionPhase.Working:
                 var (where, doing, facing) = timeline.BotWithFacing(moment.PhasePermille);
-                return new StagePose(new Leg(Landing, Landing, 0), where, doing, timeline.PatrolAt(moment.PhasePermille), facing);
+                return new StagePose(craft, where, doing, timeline.PatrolAt(moment.PhasePermille), facing);
             case MissionPhase.Inbound:
-                return new StagePose(new Leg(Landing, Approach, moment.PhasePermille), null, null, timeline.PatrolAt(1000));
             case MissionPhase.Unloading:
             case MissionPhase.Delivered:
-                return new StagePose(new Leg(Approach, Approach, 0), null, null, timeline.PatrolAt(1000));
+                return new StagePose(craft, null, null, timeline.PatrolAt(1000));
             default:
                 throw new ArgumentOutOfRangeException(nameof(moment), moment.Phase, "A trip with no moment has no pose.");
         }

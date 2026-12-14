@@ -125,4 +125,16 @@ public static class StageMarks
     /// not of the frame, so a paused cut stands still, lit or dark.
     /// </summary>
     public static bool BeamOn(int phasePermille) => phasePermille / 7 % 3 != 0;
+
+    /// <summary>
+    /// How long the miner's flame is at <paramref name="phasePermille"/>, in permille of its full
+    /// reach: three lengths in turn, each held five permille of the phase, so it flickers as it
+    /// burns. A function of the moment like <see cref="BeamOn"/>, so a paused burn stands still.
+    /// </summary>
+    public static int FlamePermille(int phasePermille) => (phasePermille / 5 % 3) switch
+    {
+        0 => 1000,
+        1 => 760,
+        _ => 880,
+    };
 }

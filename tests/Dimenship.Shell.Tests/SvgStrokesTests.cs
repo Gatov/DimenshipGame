@@ -470,9 +470,19 @@ public class SvgStrokesTests
         Assert.That(good.Warnings, Is.Empty);
     }
 
-    private static IEnumerable<string> ShippedLineArt() =>
+    private static IEnumerable<string> ShippedSvgs() =>
         Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "assets"), "*.svg", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(AppContext.BaseDirectory, path));
+
+    private static bool IsGlyph(string file) => file.Replace('\\', '/').Contains("missions/glyphs/");
+
+    /// <summary>
+    /// Every shipped SVG but the mission glyphs. A glyph is rasterised and never traced: the scene
+    /// traces on and the actors stand on it once it is whole. So a glyph may leave the subset, and
+    /// the Rift's miner does, for the lit body that makes it read at 12 pixels
+    /// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 1). Its own rule is below.
+    /// </summary>
+    private static IEnumerable<string> ShippedLineArt() => ShippedSvgs().Where(file => !IsGlyph(file));
 
     [TestCaseSource(nameof(ShippedLineArt))]
     public void EveryShippedLineArt_TracesWithNoWarnings(string file)
@@ -482,30 +492,54 @@ public class SvgStrokesTests
         Assert.That(result.Drawing!.Strokes, Is.Not.Empty, file);
     }
 
-    private static IEnumerable<string> ShippedGlyphs() =>
-        ShippedLineArt().Where(file => file.Replace('\\', '/').Contains("missions/glyphs/"));
+    private static IEnumerable<string> ShippedGlyphs() => ShippedSvgs().Where(IsGlyph);
 
     /// <summary>
     /// A glyph is rasterised at its own size and stood in a square of its actor's size
-    /// (<c>MissionScene</c>'s <c>CraftCanvas</c> and <c>GlyphCanvas</c>), so a drawing on any other
-    /// square would be stretched soft or drawn off its place. The craft is drawn twice a bot's size
-    /// because it carries them.
+    /// (<see cref="MissionGlyphs.Side"/>), so a drawing on any other square would be stretched soft or
+    /// drawn off its place. It must be well-formed, because Godot's rasteriser takes the process down
+    /// on XML it cannot read (<see cref="SvgSource"/>), and its only fill is white: the projection
+    /// shader tints by alpha, so a colour of its own would be a literal outside the palette.
     /// </summary>
     [TestCaseSource(nameof(ShippedGlyphs))]
-    public void EveryGlyph_IsDrawnOnTheSquareItsActorStandsIn(string file)
+    public void EveryGlyph_IsWellFormed_OnTheSquareItsActorStandsIn_AndFilledOnlyInWhite(string file)
     {
-        var side = Path.GetFileNameWithoutExtension(file) == "craft" ? 128 : 64;
-        var result = SvgStrokes.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)));
-        Assert.That(result.Drawing!.Canvas, Is.EqualTo((side, side)), file);
+        var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
+        Assert.That(SvgSource.IsWellFormed(svg), Is.True, file);
+
+        var root = System.Xml.Linq.XDocument.Parse(svg).Root!;
+        var side = MissionGlyphs.Side(Path.GetFileNameWithoutExtension(file));
+        Assert.That(root.Attribute("viewBox")?.Value, Is.EqualTo($"0 0 {side} {side}"), file);
+
+        var fills = root.DescendantsAndSelf().Select(e => e.Attribute("fill")?.Value).OfType<string>();
+        Assert.That(fills, Is.All.AnyOf("none", "#ffffff"), file);
     }
 
     [Test]
-    public void TheShippedLineArt_IncludesTheFramesTheScenesAndTheGlyphs()
+    public void TheShippedArt_IncludesTheFramesAndTheScenes_AndTheGlyphsAreHeldToTheirOwnRule()
     {
-        var names = ShippedLineArt().Select(Path.GetFileNameWithoutExtension).ToList();
-        Assert.That(names, Is.SupersetOf(new[]
+        var art = ShippedLineArt().Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.That(art, Is.SupersetOf(new[] { "hauler_frame", "surveyor_frame", "shallow_rift", "native_archive" }));
+
+        var glyphs = ShippedGlyphs().Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.That(glyphs, Is.SupersetOf(new[] { "bot", "craft", "craft_drive", "patrol", "miner" }));
+    }
+
+    [Test]
+    public void EveryCraftEmitter_IsACircleOnTheCraftsCorner_InTheDrawing()
+    {
+        var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, ShippedGlyphs().Single(f => Path.GetFileName(f) == "craft.svg")));
+        var circles = System.Xml.Linq.XDocument.Parse(svg).Descendants().Where(e => e.Name.LocalName == "circle")
+            .Select(e => (X: float.Parse(e.Attribute("cx")!.Value, System.Globalization.CultureInfo.InvariantCulture),
+                          Y: float.Parse(e.Attribute("cy")!.Value, System.Globalization.CultureInfo.InvariantCulture),
+                          R: float.Parse(e.Attribute("r")!.Value, System.Globalization.CultureInfo.InvariantCulture)))
+            .ToList();
+
+        Assert.That(MissionGlyphs.CraftEmitters, Has.Count.EqualTo(6));
+        foreach (var (x, y) in MissionGlyphs.CraftEmitters)
         {
-            "hauler_frame", "surveyor_frame", "shallow_rift", "native_archive", "bot", "craft", "patrol",
-        }));
+            Assert.That(circles.Any(c => Math.Abs(c.X - x) < 0.01f && Math.Abs(c.Y - y) < 0.01f && Math.Abs(c.R - MissionGlyphs.CraftEmitterRadius) < 0.01f),
+                Is.True, $"no emitter circle at ({x}, {y})");
+        }
     }
 }

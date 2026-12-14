@@ -50,6 +50,13 @@ public sealed partial class SimulationDriver : Node
     public bool IsPaused => _speedIndex == 0;
 
     /// <summary>
+    /// The multiplier the clock runs at, or would resume at while paused: never 0, so a reading paced
+    /// by it (a mined sortie, <c>PacedSortie</c>) stands still through a pause where it was, rather
+    /// than falling back to the kernel's own moment for as long as the pause lasts.
+    /// </summary>
+    public int RunningSpeed => Speeds[IsPaused ? _resumeIndex : _speedIndex];
+
+    /// <summary>
     /// How far the wall clock has got towards the next tick, from <c>0</c> to just under <c>1</c>.
     /// Zero while paused or faulted, so anything drawn from it shows the kernel's own positions
     /// exactly whenever time is not moving. It is a reading for the eye only — the base graph's

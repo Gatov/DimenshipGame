@@ -54,16 +54,28 @@ public static class PacedSortie
     /// <summary>
     /// The moment to draw for <paramref name="kernel"/>, <paramref name="phaseMilliTicks"/> into its
     /// phase (<see cref="TripClock.PhaseMilliTicks"/>, the reading the kernel's permille was rounded
-    /// from) with a tick lasting <paramref name="msPerTick"/> (0 while paused, which draws the
-    /// kernel's exact moment). The result keeps the kernel's phase and trip share and moves only the
-    /// permille within the work, and never into another sortie, so the header's count and the drawn
-    /// slot stay one number.
+    /// from) with a tick lasting <paramref name="msPerTick"/> (0, a demo shell, draws the kernel's
+    /// exact moment). The result keeps the kernel's phase and trip share and moves only the permille
+    /// within the work, and never into another sortie, so the header's count and the drawn slot stay
+    /// one number. <see cref="Frame"/> is this and the rocks' wear together.
     /// </summary>
-    public static TripMoment Moment(TripMoment kernel, SiteWork work, MissionTimeline timeline, long phaseMilliTicks, int msPerTick)
+    public static TripMoment Moment(TripMoment kernel, SiteWork work, MissionTimeline timeline, long phaseMilliTicks, int msPerTick) =>
+        Frame(kernel, work, timeline, phaseMilliTicks, msPerTick).Moment;
+
+    /// <summary>
+    /// The moment to draw (<see cref="Moment"/>) and the rocks' wear at it (<see cref="RockWear"/>),
+    /// from one reading of the sortie's real time, so the drone and the rock it mines cannot be drawn
+    /// at two moments. A sortie drawn on the kernel's clock wears by the drawn moment; a paced one by
+    /// its real milliseconds through the work, which is what lets the loop repeat the miner's moves
+    /// while the rock goes on breaking up.
+    /// </summary>
+    public static (TripMoment Moment, RockWear Wear) Frame(TripMoment kernel, SiteWork work, MissionTimeline timeline, long phaseMilliTicks, int msPerTick)
     {
+        var unpaced = (kernel, RockWear.At(kernel, work, timeline));
+
         if (kernel.Phase != MissionPhase.Working || work.Sorties == 0 || msPerTick <= 0)
         {
-            return kernel;
+            return unpaced;
         }
 
         var sortie = work.SortieAt(kernel.PhasePermille);
@@ -71,37 +83,13 @@ public static class PacedSortie
         var slotEnd = work.SlotStart(sortie + 1);
 
         var slotMs = MsIntoSortie(work, slotStart, slotEnd * work.WorkTicks, msPerTick);
-        if (slotMs < OutboundMs + ReturnMs)
+        if (slotMs < OutboundMs + ReturnMs || SortieSteps.In(timeline, work, sortie) is not { } steps)
         {
-            return kernel;
+            return unpaced;
         }
 
         var msInSortie = MsIntoSortie(work, slotStart, phaseMilliTicks, msPerTick);
         var remainingMs = Math.Max(0, slotMs - msInSortie);
-
-        TimelineEvent? outbound = null, cut = null, collect = null, back = null, unload = null;
-        var flights = 0;
-        foreach (var e in timeline.Bot)
-        {
-            if (e.Start < slotStart || e.End > slotEnd)
-            {
-                continue;
-            }
-
-            switch (e.Kind)
-            {
-                case TimelineEventKind.Fly when flights++ == 0: outbound = e; break;
-                case TimelineEventKind.Fly: back = e; break;
-                case TimelineEventKind.Cut: cut = e; break;
-                case TimelineEventKind.Collect: collect = e; break;
-                case TimelineEventKind.Unload: unload = e; break;
-            }
-        }
-
-        if (outbound is null || cut is null || collect is null || back is null || unload is null)
-        {
-            return kernel;
-        }
 
         int start, end;
         long share;
@@ -110,24 +98,31 @@ public static class PacedSortie
         // the slot are the way home, so a loop is cut short and the drone is home as the slot ends.
         if (remainingMs < ReturnMs)
         {
-            (start, end) = (back.Start, unload.End);
+            (start, end) = (steps.Back.Start, steps.Unload.End);
             share = 1000 - (remainingMs * 1000 / ReturnMs);
         }
         else if (msInSortie < OutboundMs)
         {
-            (start, end) = (outbound.Start, outbound.End);
+            (start, end) = (steps.Out.Start, steps.Out.End);
             share = Math.Max(0, msInSortie) * 1000 / OutboundMs;
         }
         else
         {
-            (start, end) = (cut.Start, collect.End);
+            (start, end) = (steps.Cut.Start, steps.Collect.End);
             share = (msInSortie - OutboundMs) % WorkLoopMs * 1000 / WorkLoopMs;
         }
 
         // The last permille of a span is the next span's first, and for the sortie's own last span it
         // is the next sortie's: stop one short, so a drawn moment is always inside the kernel's slot.
         var drawn = Math.Clamp(start + ((end - start) * share / 1000), start, Math.Max(start, end - 1));
-        return kernel with { PhasePermille = (int)drawn };
+
+        // The work span in real time: from the end of the flight out to the turn for home, which is
+        // the first millisecond with less than ReturnMs left (hence the one added), and the first cut
+        // as long as the loop's cut is of one pass.
+        var cutMs = WorkLoopMs * (long)(steps.Cut.End - steps.Cut.Start) / Math.Max(1, steps.Collect.End - steps.Cut.Start);
+        var wear = RockWear.Span(sortie, msInSortie, OutboundMs, cutMs, slotMs - ReturnMs + 1);
+
+        return (kernel with { PhasePermille = (int)drawn }, wear);
     }
 
     /// <summary>
