@@ -177,7 +177,9 @@ lens toward the corridor) in place of the sample's take.
   numbers, set from the last rehearsal's actual times (4:52 in all): intro 0:45, build the pad 1:00,
   extraction bot 0:45, extraction mission 1:00, the lawyer 0:30, evidence bot 0:45, program it 0:45,
   fail/debrief/fix/succeed with the lead plate 2:15, while Mara checks 1:30, Mara's reply 0:30.
-  The run is expected near 7 minutes, under the 10-minute limit.
+  The run is expected near 7 minutes, under the 10-minute limit. *(Built: the first rehearsal ran the
+  fail/debrief/fix/succeed stretch in 2:34 and the wait in 0:42, so 30 s moved from the wait to the
+  stretch, 2:45 and 1:00, the total unchanged; the run took 5:22.)*
 - **The checkpoints** are re-recorded by the tool, with one more visit for `prepare` and one for
   `reply`, and `CheckpointChoice` learns the two beats.
 - **The presenter's sheet** (`docs/publisher-demo-rehearsal-sheet.md`) is rewritten for the new

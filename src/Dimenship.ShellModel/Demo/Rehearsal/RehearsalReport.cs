@@ -26,23 +26,31 @@ public sealed record RehearsalLimits(long TotalMs, long StillMs, int LateBriefin
 /// </summary>
 public sealed record RehearsalTarget(int Number, string Name, IReadOnlyList<string> BeatIds, long TargetMs);
 
-/// <summary>The D1 targets, verbatim, in the spec's order.</summary>
+/// <summary>The D1 targets, in the order the demo plays them.</summary>
 public static class RehearsalTargets
 {
     /// <summary>
-    /// The eight D1 rows, summing to 9:45. Beat 8 of the spec is "(in 7)" and so has no row: a
-    /// ninth row would count the debrief's time twice.
+    /// The ten rows, summing to the publisher demo spec's 9:45. The demo that watches the night again
+    /// (<c>docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md</c>, Decision 9)
+    /// added the wait for Mara and her reply and rebalanced the rest from the last rehearsal's actual
+    /// times to keep the total; its numbers are Claude's. Its first rehearsal ran the fail-and-fix stretch
+    /// in 2:34 against the spec's 2:15 and the wait in 0:42 against 1:30, so 30 s moved from the wait to
+    /// the stretch (2:45 and 1:00), the total unchanged. The debrief is part of the fix's stretch and
+    /// has no row of its own, because a row of its own would count its time twice; every beat is in
+    /// exactly one row (<c>D1_CountsEveryBeatOnce</c>).
     /// </summary>
     public static IReadOnlyList<RehearsalTarget> D1 { get; } = new[]
     {
         new RehearsalTarget(0, "Intro", new[] { "intro" }, 45_000),
-        new RehearsalTarget(1, "Build the first Launch Pad", new[] { "build_pad" }, 75_000),
-        new RehearsalTarget(2, "Assemble the extraction bot", new[] { "extraction_bot" }, 60_000),
-        new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 75_000),
+        new RehearsalTarget(1, "Build the first Launch Pad", new[] { "build_pad" }, 60_000),
+        new RehearsalTarget(2, "Assemble the extraction bot", new[] { "extraction_bot" }, 45_000),
+        new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 60_000),
         new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 30_000),
-        new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 60_000),
-        new RehearsalTarget(6, "Program it", new[] { "program" }, 60_000),
-        new RehearsalTarget(7, "Fail, debrief, fix, succeed", new[] { "watch", "debrief", "fix", "lead" }, 180_000),
+        new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 45_000),
+        new RehearsalTarget(6, "Program it", new[] { "program" }, 45_000),
+        new RehearsalTarget(7, "Fail, debrief, fix, succeed", new[] { "watch", "debrief", "fix", "lead" }, 165_000),
+        new RehearsalTarget(8, "While Mara checks", new[] { "prepare" }, 60_000),
+        new RehearsalTarget(9, "Mara's reply", new[] { "reply" }, 30_000),
     };
 }
 

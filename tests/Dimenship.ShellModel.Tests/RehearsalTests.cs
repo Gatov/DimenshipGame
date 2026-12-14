@@ -31,19 +31,32 @@ public class RehearsalTests
     }
 
     [Test]
-    public void TheD1Targets_AreTheSpecsTable_AndSumToNineFortyFive()
+    public void D1_HasTenRows_SummingToNineFortyFive()
     {
-        Assert.That(RehearsalTargets.D1.Select(t => t.Number), Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
+        Assert.That(RehearsalTargets.D1.Select(t => t.Number), Is.EqualTo(Enumerable.Range(0, 10)));
         Assert.That(RehearsalTargets.D1.Select(t => t.Name), Is.EqualTo(new[]
         {
             "Intro", "Build the first Launch Pad", "Assemble the extraction bot", "Extraction mission",
             "The lawyer", "Assemble the evidence bot", "Program it", "Fail, debrief, fix, succeed",
+            "While Mara checks", "Mara's reply",
         }));
         Assert.That(RehearsalTargets.D1.Select(t => t.TargetMs),
-            Is.EqualTo(new long[] { 45_000, 75_000, 60_000, 75_000, 30_000, 60_000, 60_000, 180_000 }));
+            Is.EqualTo(new long[] { 45_000, 60_000, 45_000, 60_000, 30_000, 45_000, 45_000, 165_000, 60_000, 30_000 }));
         Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(585_000));
-        Assert.That(RehearsalTargets.D1[0].BeatIds, Is.EqualTo(new[] { "intro" }));
-        Assert.That(RehearsalTargets.D1[7].BeatIds, Is.EqualTo(new[] { "watch", "debrief", "fix", "lead" }));
+        Assert.That(RehearsalTargets.D1.Select(t => t.BeatIds), Is.EqualTo(new[]
+        {
+            new[] { "intro" }, new[] { "build_pad" }, new[] { "extraction_bot" }, new[] { "rift" }, new[] { "lawyer" },
+            new[] { "evidence_bot" }, new[] { "program" }, new[] { "watch", "debrief", "fix", "lead" }, new[] { "prepare" },
+            new[] { "reply" },
+        }));
+    }
+
+    /// <summary>Every beat the demo has is in exactly one row, so no stretch of a run goes uncounted.</summary>
+    [Test]
+    public void D1_CountsEveryBeatOnce()
+    {
+        Assert.That(RehearsalTargets.D1.SelectMany(t => t.BeatIds),
+            Is.EquivalentTo(PublisherDemo.Beats.Select(b => b.Id).Distinct()));
     }
 
     [Test]
@@ -165,7 +178,7 @@ public class RehearsalTests
         var report = Judge(Finished(("watch", 60_000), ("debrief", 60_000), ("fix", 30_000), ("lead", 31_000)));
 
         Assert.That(report.Rows[7].RunMs, Is.EqualTo(181_000));
-        Assert.That(report.Findings, Has.Member("Beat 7 (Fail, debrief, fix, succeed) ran 3:01 against a target of 3:00"));
+        Assert.That(report.Findings, Has.Member("Beat 7 (Fail, debrief, fix, succeed) ran 3:01 against a target of 2:45"));
     }
 
     [Test]
@@ -202,14 +215,14 @@ public class RehearsalTests
     public void AStillRunOfThreeSeconds_IsAFinding_ButNotOfTwoPointNine()
     {
         var log = new RehearsalLog();
-        log.Observe(0, Beat("rift", trip: true), false);
-        log.Observe(65_000, Beat("rift"), true);
-        log.Observe(68_000, Beat("rift", trip: true), false);
-        log.Observe(70_000, Beat("rift"), true);
-        log.Observe(72_900, Beat("rift", finished: true), false);
+        log.Observe(0, Beat("watch", trip: true), false);
+        log.Observe(65_000, Beat("watch"), true);
+        log.Observe(68_000, Beat("watch", trip: true), false);
+        log.Observe(70_000, Beat("watch"), true);
+        log.Observe(72_900, Beat("watch", finished: true), false);
 
         Assert.That(log.Stills.Select(s => s.LengthMs), Is.EqualTo(new long[] { 3000, 2900 }));
-        Assert.That(Judge(log).Findings, Is.EqualTo(new[] { "Nothing moved for 3.0 s at 1:05 in rift" }));
+        Assert.That(Judge(log).Findings, Is.EqualTo(new[] { "Nothing moved for 3.0 s at 1:05 in watch" }));
     }
 
     [Test]

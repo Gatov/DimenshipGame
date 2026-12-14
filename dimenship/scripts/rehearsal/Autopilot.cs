@@ -209,9 +209,86 @@ public partial class Autopilot : Node
                     .. Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND"),
                 ];
 
+            // While Mara checks: the hint's suggestions, as a presenter takes them, then the wait for
+            // her reply, fast-forwarded. A crew of two at the Rift is the demo's one look at bays.
+            case "prepare":
+                return
+                [
+                    .. Assemble("Extraction Bot"),
+                    .. SelectPad(),
+                    Press("press LAUNCH", "LAUNCH"),
+                    new("see the launch screen settle", WaitForLaunchScreen),
+                    Press("choose MINING", "MINING"),
+                    Press("choose SHALLOW RIFT", "SHALLOW RIFT"),
+                    ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
+                    new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot")),
+                    new("press CONFIRM LAUNCH", ConfirmLaunch),
+                    new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
+                    Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
+                    new("fast-forward (F8) to Mara's reply", FastForwardOutOf),
+                ];
+
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Presses the row named <paramref name="name"/> in the launch screen's open bay picker. Looked
+    /// for inside the picker and nowhere else, because the same name stands on the hangar's card,
+    /// the inspector and bay 1's box, and a click on one of those would choose nothing.
+    /// </summary>
+    private async Task<string?> PickInBayPicker(string name)
+    {
+        Control? Row()
+        {
+            var picker = LaunchScreen() is { } screen ? Descendants(screen).OfType<FittingPicker>().FirstOrDefault() : null;
+            return picker is null
+                ? null
+                : Descendants(picker).OfType<Label>()
+                    .FirstOrDefault(label => label.IsVisibleInTree() && string.Equals(label.Text, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (await Hands.Until(Row, PresenterHands.UiWaitMs) is not { } row)
+        {
+            return "no bay picker with that row on screen";
+        }
+
+        await ClickAndPause(row);
+        return null;
+    }
+
+    private static IEnumerable<Node> Descendants(Node node)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            yield return child;
+            foreach (var below in Descendants(child))
+            {
+                yield return below;
+            }
+        }
+    }
+
+    /// <summary>
+    /// F8 until the beat moves on, as a presenter presses it again when a fast-forward stops short:
+    /// it stops where a wait ends (the unload finishing) as well as where an objective ticks, and the
+    /// wait for Mara's reply is one more press after that. Capped, so a reply that never comes is a
+    /// named stop and not a loop.
+    /// </summary>
+    private async Task<string?> FastForwardOutOf()
+    {
+        var beat = FindOverlay()?.Glance?.BeatId;
+        for (var press = 0; press < 5; press++)
+        {
+            await KeyAndPause(Key.F8);
+            if (FindOverlay()?.Glance is not { } glance || glance.BeatId != beat || glance.Briefing || glance.Plate)
+            {
+                return null;
+            }
+        }
+
+        return $"still on {beat} after five presses";
     }
 
     /// <summary>
