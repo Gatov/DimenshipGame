@@ -16,7 +16,7 @@ public class LaunchComposerTests
     private static readonly ExecutorId DockA = new("dock_a");
     private static readonly ExecutorId DockB = new("dock_b");
     private static readonly StratumId Rift = new("shallow_rift");
-    private static readonly StratumId Archive = new("native_archive");
+    private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
     private static readonly ItemId EvidenceBot = new("evidence_bot");
 
@@ -73,15 +73,15 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void ChoosingInvestigation_ChoosesTheArchive()
+    public void ChoosingInvestigation_ChoosesTheDayBehind()
     {
         var composer = Composer(DockA);
 
         composer.ChooseKind(MissionKind.Investigation);
 
         Assert.That(composer.Kind, Is.EqualTo(MissionKind.Investigation));
-        Assert.That(composer.Site.Id, Is.EqualTo(Archive));
-        Assert.That(composer.Sites.Select(s => s.Id), Is.EqualTo(new[] { Archive }));
+        Assert.That(composer.Site.Id, Is.EqualTo(DayBehind));
+        Assert.That(composer.Sites.Select(s => s.Id), Is.EqualTo(new[] { DayBehind }));
     }
 
     [Test]
@@ -97,7 +97,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void TheArchive_ClosesBayTwo_WithItsLimit()
+    public void TheDayBehind_ClosesBayTwo_WithItsLimit()
     {
         var vessel = VesselWith(EvidenceBot, EvidenceBot);
         var composer = Composer(DockA);
@@ -241,7 +241,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void SwitchingFromTheRiftWithTwo_ToTheArchive_SendsOne()
+    public void SwitchingFromTheRiftWithTwo_ToTheDayBehind_SendsOne()
     {
         var vessel = VesselWith(ExtractionBot, ExtractionBot, EvidenceBot, EvidenceBot);
         var composer = Composer(DockA);
@@ -252,7 +252,7 @@ public class LaunchComposerTests
         composer.ChooseKind(MissionKind.Investigation);
 
         Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { EvidenceBot, null }));
-        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, Archive, 1)));
+        Assert.That(composer.Command, Is.EqualTo(new LaunchExpedition(DockA, DayBehind, 1)));
     }
 
     [Test]
@@ -503,7 +503,7 @@ public class LaunchComposerTests
         Assert.That(composer.KindLock(MissionKind.Mining), Is.Null);
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.EqualTo("Opens when the lawyer asks for evidence."));
         Assert.That(composer.SiteLock(Rift), Is.Null);
-        Assert.That(composer.SiteLock(Archive), Is.EqualTo("Opens when the lawyer asks for evidence."));
+        Assert.That(composer.SiteLock(DayBehind), Is.EqualTo("Opens when the lawyer asks for evidence."));
 
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.False);
         Assert.That(composer.Kind, Is.EqualTo(MissionKind.Mining));
@@ -536,10 +536,10 @@ public class LaunchComposerTests
         composer.Refresh(vessel.Engine.Snapshot);
 
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null);
-        Assert.That(composer.SiteLock(Archive), Is.Null);
+        Assert.That(composer.SiteLock(DayBehind), Is.Null);
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True);
-        Assert.That(composer.Site.Id, Is.EqualTo(Archive));
-        Assert.That(composer.ChooseSite(Archive), Is.True);
+        Assert.That(composer.Site.Id, Is.EqualTo(DayBehind));
+        Assert.That(composer.ChooseSite(DayBehind), Is.True);
     }
 
     [Test]
@@ -553,6 +553,6 @@ public class LaunchComposerTests
         Assert.That(composer.Kinds.Select(composer.KindLock), Is.All.Null);
         Assert.That(Vessel.Catalog.Strata.Select(s => composer.SiteLock(s.Id)), Is.All.Null);
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True);
-        Assert.That(composer.Site.Id, Is.EqualTo(Archive));
+        Assert.That(composer.Site.Id, Is.EqualTo(DayBehind));
     }
 }

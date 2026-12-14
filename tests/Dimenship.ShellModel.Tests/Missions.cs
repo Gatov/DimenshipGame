@@ -29,7 +29,7 @@ internal static class Missions
         try
         {
             DemoPlaythrough.Run(vessel.Engine, Vessel.Catalog, Vessel.Scenario, director,
-                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (d, _) =>
                 {
                     if (d.Current.Id == "rift" && d.Stage == DirectorStage.Tracking)
@@ -64,7 +64,7 @@ internal static class Missions
 
     /// <summary>
     /// A second craft from Launch Pad 2, which is built directly and crewed with a bot put in the
-    /// hangar (<see cref="Vessel.PutInHangar"/>) as <see cref="Vessel.LaunchToTheArchive"/> does for
+    /// hangar (<see cref="Vessel.PutInHangar"/>) as <see cref="Vessel.LaunchToTheDayBehind"/> does for
     /// Launch Pad 1: the demo's own path builds one pad, and playing it through again for a second
     /// would test the demo and not the monitor.
     /// </summary>

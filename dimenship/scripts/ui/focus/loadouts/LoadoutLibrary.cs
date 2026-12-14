@@ -80,7 +80,7 @@ public static class LoadoutLibrary
     private static LoadoutDraft EvidenceBot() => new()
     {
         Name = "Evidence Bot",
-        Description = "Recovers samples from the Native Strata Archive. Built by the factory from its recipe.",
+        Description = "Watches the native strata unseen and records what it sees. Built by the factory from its recipe.",
         FrameId = LoadoutCatalog.Surveyor,
         Recipe = "evidence_bot",
         Fitted = new List<string?>

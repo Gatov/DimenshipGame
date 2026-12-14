@@ -687,8 +687,8 @@ public class ExpeditionTests
     {
         var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
 
-        AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeArchive, Bots: 2),
-            "'Launch Pad 1' can send only 1 bot to Native Strata Archive.", DefaultVessel.EvidenceBot);
+        AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, Bots: 2),
+            "'Launch Pad 1' can send only 1 bot to Native Strata · a day behind.", DefaultVessel.EvidenceBot);
     }
 
     [Test]

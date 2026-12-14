@@ -16,7 +16,7 @@ public class CheckpointChoiceTests
             {
                 var checkpoint = DemoCheckpointFile.Read(recorded.Demo).Checkpoint!;
                 return new CheckpointEntry(
-                    checkpoint.Director.Visit, checkpoint.BeatId, CheckpointChoice.Recovered(checkpoint.Director));
+                    checkpoint.Director.Visit, checkpoint.BeatId, CheckpointChoice.Recorded(checkpoint.Director));
             })
             .ToList();
 
@@ -28,31 +28,31 @@ public class CheckpointChoiceTests
 
         foreach (var entry in entries)
         {
-            var chosen = CheckpointChoice.For(entries, entry.BeatId, entry.Recovered, entry.Visit);
+            var chosen = CheckpointChoice.For(entries, entry.BeatId, entry.Recorded, entry.Visit);
             Assert.That(chosen, Is.EqualTo(entry), $"visit {entry.Visit} ({entry.BeatId})");
         }
     }
 
     [Test]
-    public void ASecondFailure_ResetsTheDebriefToTheScorchedOne_AndTheFixToTheFix()
+    public void ASecondFailure_ResetsTheDebriefToTheSpottedOne_AndTheFixToTheFix()
     {
         var entries = Entries();
 
-        Assert.That(CheckpointChoice.For(entries, "debrief", recovered: false, visit: 10)!.Visit, Is.EqualTo(8));
-        Assert.That(CheckpointChoice.For(entries, "fix", recovered: false, visit: 11)!.Visit, Is.EqualTo(9));
+        Assert.That(CheckpointChoice.For(entries, "debrief", recorded: false, visit: 10)!.Visit, Is.EqualTo(8));
+        Assert.That(CheckpointChoice.For(entries, "fix", recorded: false, visit: 11)!.Visit, Is.EqualTo(9));
     }
 
     [Test]
     public void AnEarlyFix_ResetsTheEvidencePlateToTheEvidenceCheckpoint()
     {
-        Assert.That(CheckpointChoice.For(Entries(), "evidence", recovered: true, visit: 9)!.Visit, Is.EqualTo(11));
+        Assert.That(CheckpointChoice.For(Entries(), "lead", recorded: true, visit: 9)!.Visit, Is.EqualTo(11));
     }
 
     [Test]
     public void SteppingFromAResolvedEntry_MovesOneVisitEitherWay()
     {
         var entries = Entries();
-        var fix = CheckpointChoice.For(entries, "fix", recovered: false, visit: 11)!;
+        var fix = CheckpointChoice.For(entries, "fix", recorded: false, visit: 11)!;
 
         Assert.That(CheckpointChoice.Step(entries, fix, -1)!.Visit, Is.EqualTo(8));
         Assert.That(CheckpointChoice.Step(entries, fix, +1)!.Visit, Is.EqualTo(10));
@@ -71,7 +71,7 @@ public class CheckpointChoiceTests
     [Test]
     public void ABeatWithNoCheckpoint_IsNull()
     {
-        Assert.That(CheckpointChoice.For(Entries(), "no_such_beat", recovered: false, visit: 3), Is.Null);
-        Assert.That(CheckpointChoice.For(Entries(), "intro", recovered: true, visit: 0), Is.Null);
+        Assert.That(CheckpointChoice.For(Entries(), "no_such_beat", recorded: false, visit: 3), Is.Null);
+        Assert.That(CheckpointChoice.For(Entries(), "intro", recorded: true, visit: 0), Is.Null);
     }
 }

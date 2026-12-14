@@ -68,11 +68,11 @@ public class ShippedExpeditionTests
     }
 
     [Test]
-    public void TheArchiveSite_NeedsTheEvidenceBot_AndYieldsNothing()
+    public void TheDayBehindSite_NeedsTheEvidenceBot_AndYieldsNothing()
     {
-        var archive = Shipped.Catalog.Stratum(DefaultVessel.NativeArchive)!;
+        var archive = Shipped.Catalog.Stratum(DefaultVessel.NativeDayBehind)!;
 
-        Assert.That(archive.Label, Is.EqualTo("Native Strata Archive"));
+        Assert.That(archive.Label, Is.EqualTo("Native Strata · a day behind"));
         Assert.That(archive.Kind, Is.EqualTo(MissionKind.Investigation));
         Assert.That(archive.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.EvidenceBot, 1_000) }));
         Assert.That(archive.Yields, Is.Empty);

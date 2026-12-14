@@ -42,7 +42,7 @@ public static class RehearsalTargets
         new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 30_000),
         new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 60_000),
         new RehearsalTarget(6, "Program it", new[] { "program" }, 60_000),
-        new RehearsalTarget(7, "Fail, debrief, fix, succeed", new[] { "archive", "debrief", "fix", "evidence" }, 180_000),
+        new RehearsalTarget(7, "Fail, debrief, fix, succeed", new[] { "watch", "debrief", "fix", "lead" }, 180_000),
     };
 }
 

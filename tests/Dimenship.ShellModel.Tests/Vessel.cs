@@ -45,7 +45,7 @@ internal sealed class Vessel
 
     /// <summary>
     /// Campaign's scenario: the shipped vessel with the story's locks on, so the Native Strata
-    /// Archive waits for the lawyer's request. The demo's playthrough and checkpoints run on it,
+    /// a day behind waits for the lawyer's request. The demo's playthrough and checkpoints run on it,
     /// because Campaign is the demo.
     /// </summary>
     public static Scenario Campaign => Content.Scenarios.Single(s => s.Id == "campaign");
@@ -101,12 +101,12 @@ internal sealed class Vessel
     }
 
     /// <summary>
-    /// Sends an evidence bot to the archive from a pad built directly, with a bot put in the
+    /// Sends an evidence bot to the corridor from a pad built directly, with a bot put in the
     /// hangar unless one is already there, as a presenter's first launch would be once the bot
     /// exists. The two files that fly trips share it, so a trip is launched one way and a clock and
     /// a director read the same craft.
     /// </summary>
-    public void LaunchToTheArchive()
+    public void LaunchToTheDayBehind()
     {
         var pad = new ExecutorId("dock_a");
         var evidenceBot = new ItemId("evidence_bot");
@@ -115,7 +115,7 @@ internal sealed class Vessel
         if (Engine.Available(Hangar, evidenceBot) < 1_000)
             PutInHangar(evidenceBot);
 
-        var result = Engine.Execute(new LaunchExpedition(pad, new StratumId("native_archive")));
+        var result = Engine.Execute(new LaunchExpedition(pad, new StratumId("native_day_behind")));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 

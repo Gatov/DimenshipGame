@@ -32,7 +32,7 @@ public static class ShellContent
 
     /// <summary>
     /// The scenario the start screen's Campaign door starts: Free play's vessel with the story's
-    /// locks on, so the Native Strata Archive waits for the lawyer's request. It is never offered as
+    /// locks on, so the Native Strata · a day behind waits for the lawyer's request. It is never offered as
     /// a button of its own; a content tree without it plays Campaign on the default vessel, unlocked.
     /// </summary>
     public static Scenario Campaign =>

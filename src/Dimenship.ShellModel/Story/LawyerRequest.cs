@@ -18,9 +18,9 @@ namespace Dimenship.ShellModel.Story;
 public static class LawyerRequest
 {
     /// <summary>
-    /// The story flag the lawyer's request records: the Native Strata Archive's <c>unlock</c> in
+    /// The story flag the lawyer's request records: the Native Strata · a day behind's <c>unlock</c> in
     /// <c>strata.json</c>. Carried as a string because this project names no content tree; a rename
-    /// in content fails <c>TheFlagTheShellRecords_IsTheOneTheArchiveWaitsFor</c>.
+    /// in content fails <c>TheFlagTheShellRecords_IsTheOneTheDayBehindWaitsFor</c>.
     /// </summary>
     public const string Flag = "lawyer_request";
 

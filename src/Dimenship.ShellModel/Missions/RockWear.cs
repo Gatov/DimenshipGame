@@ -68,7 +68,7 @@ public readonly record struct RockWear(int Round, WearStage Stage, int StagePerm
 
     /// <summary>
     /// The wear at <paramref name="drawn"/>, a moment drawn on the kernel's clock: a card's, the demo's,
-    /// a paused or too-fast feed's. A trip working a site with no sorties (the archive) is untouched.
+    /// a paused or too-fast feed's. A trip working a site with no sorties (the corridor) is untouched.
     /// </summary>
     public static RockWear At(TripMoment drawn, SiteWork work, MissionTimeline timeline)
     {

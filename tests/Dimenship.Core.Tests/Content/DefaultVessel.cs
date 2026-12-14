@@ -81,7 +81,7 @@ internal static class DefaultVessel
 
     /// <summary>The demo's investigation site: send the Evidence Bot, get it back. Its finding is
     /// authored outside the kernel, so it yields no item.</summary>
-    public static readonly StratumId NativeArchive = new("native_archive");
+    public static readonly StratumId NativeDayBehind = new("native_day_behind");
 
     /// <summary>The one global buffer. GDD §5.8: every route that is not a factory interconnect
     /// ends here.</summary>

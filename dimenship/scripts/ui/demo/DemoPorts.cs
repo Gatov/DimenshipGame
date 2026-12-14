@@ -6,8 +6,8 @@ using Dimenship.ShellModel.Missions;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What the demo overlay may read or change outside itself: the Programs mock's current Archive
-/// Retrieval, whether that program is on screen and a way to put it there, the speed a trip runs
+/// What the demo overlay may read or change outside itself: the Programs mock's current Corridor
+/// Watch, whether that program is on screen and a way to put it there, the speed a trip runs
 /// at, whether the Missions panel is showing a trip, which trip it features, and how tall the
 /// console stands. The overlay
 /// takes these as delegates rather than reaching for <see cref="ShellContext"/>, the layout or the
@@ -21,10 +21,10 @@ namespace Dimenship.Ui;
 /// </para>
 /// </summary>
 /// <param name="Program">
-/// Archive Retrieval as the player has it in the Programs mock, through <see cref="MissionDraftBridge.ToMission"/>;
+/// Corridor Watch as the player has it in the Programs mock, through <see cref="MissionDraftBridge.ToMission"/>;
 /// the preset while the mock has not been opened, because a program nobody has touched is the shipped one.
 /// </param>
-/// <param name="ProgramOpen">The active focus view is Programs and it is showing Archive Retrieval.</param>
+/// <param name="ProgramOpen">The active focus view is Programs and it is showing Corridor Watch.</param>
 /// <param name="OpenProgram">Selects the program with the given key in Programs and brings that view up.</param>
 /// <param name="RunTrip">
 /// Sets the vessel running at <see cref="MissionPace.DemoSpeed"/>, from a pause too. The overlay
@@ -68,7 +68,7 @@ namespace Dimenship.Ui;
 /// </param>
 /// <param name="RecordStoryFlag">
 /// Records a story flag through the shell's one command path, on the acknowledge of a beat that names
-/// one (<see cref="Beat.RecordsFlag"/>: the lawyer's plate, whose request opens the Archive in
+/// one (<see cref="Beat.RecordsFlag"/>: the lawyer's plate, whose request opens the day-behind site in
 /// Campaign). A refusal is the shell's to report; the overlay moves on either way, as a press does.
 /// </param>
 public sealed record DemoPorts(

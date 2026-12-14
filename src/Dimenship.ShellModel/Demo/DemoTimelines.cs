@@ -4,28 +4,28 @@ using Dimenship.ShellModel.Missions;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The demo's mission scenes as timelines: the Rift's space miners flying their sorties, and the archive's
+/// The demo's mission scenes as timelines: the Rift's space miners flying their sorties, and the corridor's
 /// bot laid out from the walk the debrief judges under one authored patrol.
 /// </summary>
 /// <remarks>
-/// The archive's bot is built from <see cref="ArchiveRetrieval.Walk"/> and from nothing else, so
+/// The corridor's bot is built from <see cref="CorridorWatch.Walk"/> and from nothing else, so
 /// what is drawn is what the bot did and never contradicts the debrief: an alarm exists exactly
-/// when the walk was scorched, a sample exactly when the walk took one, and the bot ends every trip
-/// at the landing. The trip reads as a homecoming with the sample only when it was recovered: a
-/// bot that took the sample and stalled stands idle where it stopped and is recalled at the end of
-/// the work, rather than walked home straight after the sample as a recovered one is. A walk whose
-/// own move takes the sample to the landing keeps that move, because it is what the bot did, and
-/// the debrief's trace says why that is still no sample. The patrol is the same list for every
+/// when the walk was spotted, a recording exactly when the walk recorded, and the bot ends every trip
+/// at the landing. The trip reads as a homecoming with the recording only when the night was recorded: a
+/// bot that recorded and stalled stands idle where it stopped and is recalled at the end of
+/// the work, rather than walked home straight after the recording as a recorded one is. A walk whose
+/// own move records to the landing keeps that move, because it is what the bot did, and
+/// the debrief's trace says why that is still no recording. The patrol is the same list for every
 /// program (publisher demo spec D2), which is what makes the second run replay the first with only
 /// the program different. What happens here is authored and confined to the far side of the
 /// launch (D6); none of it is read by the kernel.
 /// </remarks>
 public static class DemoTimelines
 {
-    /// <summary>The permille of the work span at which the patrol reaches the shelf and leaves it.</summary>
+    /// <summary>The permille of the work span at which the patrol reaches the corner and leaves it.</summary>
     public const int PatrolArrives = 350, PatrolLeaves = 650;
 
-    private const string Landing = ArchiveRetrieval.Landing;
+    private const string Landing = CorridorWatch.Landing;
 
     /// <summary>
     /// Where the first miner leaves the craft and comes back to unload, beside the landing; a further
@@ -53,7 +53,7 @@ public static class DemoTimelines
     };
     private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
-    private const int MoveLength = 200, WaitedLength = 50, SampleLength = 100, AlarmLength = 150, ReturnLength = 200;
+    private const int MoveLength = 200, WaitedLength = 50, RecordingLength = 100, AlarmLength = 150, ReturnLength = 200;
     private const int WorkSpan = 1000;
 
     /// <summary>The least a compressed step is given, so it is still seen to happen.</summary>
@@ -63,13 +63,13 @@ public static class DemoTimelines
     private const int StandLength = 50;
 
     private static readonly StratumId RiftSite = new("shallow_rift");
-    private static readonly StratumId ArchiveSite = new("native_archive");
+    private static readonly StratumId DayBehindSite = new("native_day_behind");
 
     /// <summary>The sites that have a scene. A trip to any other has nothing to animate.</summary>
-    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, ArchiveSite };
+    public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite };
 
     /// <summary>
-    /// The timeline of <paramref name="site"/>, or null for a site with no scene. The archive with
+    /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor with
     /// no program is the preset's trip, so a scene shown before any launch has something to show.
     /// </summary>
     /// <paramref name="work"/> is the trip's work as the snapshot carries it on the mission, which
@@ -78,8 +78,8 @@ public static class DemoTimelines
     {
         if (site == RiftSite)
             return Rift(work);
-        if (site == ArchiveSite)
-            return Archive(ArchiveRetrieval.Walk(program ?? ArchiveRetrieval.Preset));
+        if (site == DayBehindSite)
+            return DayBehind(CorridorWatch.Walk(program ?? CorridorWatch.Preset));
         return null;
     }
 
@@ -161,9 +161,9 @@ public static class DemoTimelines
     }
 
     /// <summary>
-    /// The Native Strata Archive for <paramref name="walk"/>. The patrol does not read the walk.
+    /// The Native Strata · a day behind for <paramref name="walk"/>. The patrol does not read the walk.
     /// </summary>
-    public static MissionTimeline Archive(MissionWalk walk) => new(BotEvents(walk), Patrol());
+    public static MissionTimeline DayBehind(MissionWalk walk) => new(BotEvents(walk), Patrol());
 
     private static IReadOnlyList<TimelineEvent> Patrol() => new[]
     {
@@ -176,21 +176,21 @@ public static class DemoTimelines
     /// Lays the walk's steps out in order, each beginning where the last ended, around the one step
     /// that meets the patrol: the first <see cref="TimelineEventKind.Wait"/> or the
     /// <see cref="TimelineEventKind.Alarm"/> (a walk has at most one of the two kinds, because any
-    /// wait clears the patrol for the rest of the walk and so no later sample can be scorched).
+    /// wait clears the patrol for the rest of the walk and so no later recording can be spotted).
     /// <list type="bullet">
-    /// <item>A wait ends as the patrol leaves (<see cref="PatrolLeaves"/>), so a sample after it is
-    /// taken with the shelf clear. The steps before it fit before
+    /// <item>A wait ends as the patrol leaves (<see cref="PatrolLeaves"/>), so a recording after it is
+    /// taken with the corner clear. The steps before it fit before
     /// <c>PatrolLeaves - WaitedLength</c>, so the wait is never shorter than a beat.</item>
     /// <item>An alarm sounds no earlier than the patrol arrives (<see cref="PatrolArrives"/>) and ends
-    /// by the time it leaves. A bot at the shelf early stands there, with no event, until the patrol
+    /// by the time it leaves. A bot at the corner early stands there, with no event, until the patrol
     /// is at its watch; the steps before it fit before <c>PatrolLeaves - AlarmLength</c>.</item>
     /// <item>The steps after the anchor, and a walk with no anchor at all, fit what is left of the
     /// span.</item>
     /// </list>
     /// Steps that do not fit are compressed, never cut, and each keeps at least
     /// <see cref="MinimumLength"/>. The whole layout was once scaled to the span instead, which
-    /// dragged the wait, the sample and the alarm off the patrol, which is not scaled: a long
-    /// recovered trip sampled in front of the patrol, and a short scorched one alarmed before it
+    /// dragged the wait, the recording and the alarm off the patrol, which is not scaled: a long
+    /// recorded trip recorded in front of the patrol, and a short spotted one alarmed before it
     /// had arrived. Only the steps before and after the anchor move, so it stays where the debrief
     /// says it was.
     /// <para>
@@ -198,8 +198,8 @@ public static class DemoTimelines
     /// brings it home either way and the craft must not leave without it. The recall is the last
     /// <see cref="ReturnLength"/> of the span, and the walk is laid out to end at least
     /// <see cref="StandLength"/> before it, so the bot stands idle where it stopped and the stall is
-    /// seen. Laid straight after the walk, a bot that stalled holding the sample walked it home
-    /// exactly as a recovered one does, and the animation told the debrief's "No sample" the other
+    /// seen. Laid straight after the walk, a bot that stalled holding the recording walked it home
+    /// exactly as a recorded one does, and the animation told the debrief's "Nothing recorded" the other
     /// way. A walk whose own move reaches the landing is not recalled and keeps that move: moving to
     /// the landing is not returning to the craft, and the debrief's trace says so.
     /// </para>
@@ -264,13 +264,13 @@ public static class DemoTimelines
                     break;
                 case WalkStepKind.WaitForPatrol:
                     // The first wait is stretched to the patrol's leaving when it is placed; a later
-                    // one finds the shelf already clear and is a short beat.
+                    // one finds the corner already clear and is a short beat.
                     Add(TimelineEventKind.Wait, at, WaitedLength);
                     break;
-                case WalkStepKind.TakeSample:
-                    Add(TimelineEventKind.Sample, at, SampleLength);
+                case WalkStepKind.Record:
+                    Add(TimelineEventKind.Record, at, RecordingLength);
                     break;
-                case WalkStepKind.Scorched:
+                case WalkStepKind.Spotted:
                     Add(TimelineEventKind.Alarm, at, AlarmLength);
                     Add(TimelineEventKind.Return, Landing, ReturnLength);
                     break;

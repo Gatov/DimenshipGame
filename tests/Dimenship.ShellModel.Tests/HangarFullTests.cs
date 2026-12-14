@@ -26,7 +26,7 @@ public class HangarFullTests
     public void TheSeventhBot_CountingOneAway_IsRefusedAtTheOrder_AndNoBeltFreezes()
     {
         var vessel = new Vessel();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         for (var i = 0; i < 4; i++)
         {
             vessel.PutInHangar(ExtractionBot);

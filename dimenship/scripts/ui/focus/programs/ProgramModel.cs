@@ -53,7 +53,7 @@ public enum ConditionKind
     // stored keeps meaning what it meant. These three read the bot's state at a mission site.
     AtWaypoint,
     PatrolInRange,
-    HoldingSample,
+    HoldingRecording,
 }
 
 /// <summary>
@@ -71,7 +71,7 @@ public enum ActionKind
     // The Mission domain, appended. What a bot does at a site, one step per block.
     MoveTo,
     WaitForPatrol,
-    TakeSample,
+    Record,
     ReturnToCraft,
 }
 
@@ -98,7 +98,7 @@ public enum SlotKind
     Toggle,
     Number,
 
-    /// <summary>A waypoint at a mission site, offered from <c>ArchiveRetrieval.Waypoints</c>.</summary>
+    /// <summary>A waypoint at a mission site, offered from <c>CorridorWatch.Waypoints</c>.</summary>
     Waypoint,
 }
 
@@ -289,7 +289,7 @@ public sealed class ProgramDraft
     /// <summary>
     /// A stable handle for a program the rest of the shell must be able to find again, or null for
     /// one the player made. Not the name, which the player can edit, and not the list index, which
-    /// shifts as programs are added: the demo director follows the Archive Retrieval program by this
+    /// shifts as programs are added: the demo director follows the Corridor Watch program by this
     /// key and nothing else.
     /// </summary>
     public string? Key { get; set; }

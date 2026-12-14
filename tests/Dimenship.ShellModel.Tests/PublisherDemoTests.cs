@@ -20,8 +20,8 @@ public class PublisherDemoTests
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
-            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "archive",
-            "debrief", "fix", "evidence",
+            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "watch",
+            "debrief", "fix", "lead",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
@@ -43,7 +43,7 @@ public class PublisherDemoTests
     [Test]
     public void OnlyTheLawyersPlate_RecordsAStoryFlag_AndItIsTheLawyersRequest()
     {
-        // Campaign has the story's locks on, and the Archive waits for this flag: acknowledging her
+        // Campaign has the story's locks on, and the day-behind site waits for this flag: acknowledging her
         // plate is what opens it, as the campaign's own lawyer plate does on its first close.
         Assert.That(
             PublisherDemo.Beats.Where(b => b.RecordsFlag is not null).Select(b => (b.Id, b.RecordsFlag)),
@@ -81,25 +81,25 @@ public class PublisherDemoTests
 
         Assert.That(Beat("program").Body, Is.EqualTo(new[]
         {
-            "The evidence bot runs Archive Retrieval: walk to the archive, find the record shelf, take a sample, come home.",
+            "The evidence bot runs Corridor Watch: walk to the corridor, find the corridor corner, record, come home.",
             "Read it through before the bot goes.",
         }));
-        Assert.That(Beat("program").Objectives.Single().Text, Is.EqualTo("Archive Retrieval is open in Programs"));
-        Assert.That(Beat("program").OpensProgram, Is.EqualTo(ArchiveRetrieval.Key));
-        Assert.That(Beat("program").Hint, Is.EqualTo("Programs, then Archive Retrieval in the list."));
+        Assert.That(Beat("program").Objectives.Single().Text, Is.EqualTo("Corridor Watch is open in Programs"));
+        Assert.That(Beat("program").OpensProgram, Is.EqualTo(CorridorWatch.Key));
+        Assert.That(Beat("program").Hint, Is.EqualTo("Programs, then Corridor Watch in the list."));
 
-        Assert.That(Beat("archive").Objectives.Select(o => o.Text), Is.EqualTo(new[]
+        Assert.That(Beat("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
-            "The evidence bot is in the hangar", "Launched to the Native Strata Archive", "The craft is home",
+            "The evidence bot is in the hangar", "Launched to the Native Strata · a day behind", "The craft is home",
         }));
-        Assert.That(Beat("archive").Body, Is.EqualTo(new[] { "Send the evidence bot to the Native Strata Archive and bring the craft home." }));
-        Assert.That(Beat("archive").Hint, Is.EqualTo(
-            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata Archive, then CONFIRM LAUNCH."));
+        Assert.That(Beat("watch").Body, Is.EqualTo(new[] { "Send the evidence bot to the Native Strata · a day behind and bring the craft home." }));
+        Assert.That(Beat("watch").Hint, Is.EqualTo(
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata · a day behind, then CONFIRM LAUNCH."));
 
         var debrief = Beat("debrief");
         Assert.That(debrief.Title, Is.EqualTo("Debrief"));
         Assert.That(debrief.Body, Is.Empty);
-        Assert.That(debrief.Hint, Is.EqualTo("In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before TAKE SAMPLE."));
+        Assert.That(debrief.Hint, Is.EqualTo("In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before RECORD."));
 
         var fix = Beat("fix");
         Assert.That(fix.Title, Is.EqualTo("Fix the program"));
@@ -107,8 +107,8 @@ public class PublisherDemoTests
         {
             "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
         }));
-        Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the archive", "The craft is home" }));
-        Assert.That(fix.Hint, Is.EqualTo("Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata Archive, CONFIRM LAUNCH."));
+        Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the corridor", "The craft is home" }));
+        Assert.That(fix.Hint, Is.EqualTo("Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata · a day behind, CONFIRM LAUNCH."));
         Assert.That(fix.Next!(StateOf(null!, null)), Is.EqualTo("debrief"));
     }
 
@@ -140,17 +140,17 @@ public class PublisherDemoTests
     }
 
     private static DemoState StateOf(WorldSnapshot snapshot, DebriefRecord? last) =>
-        new(snapshot, ArchiveRetrieval.Preset, false, new HashSet<MissionId>(), last);
+        new(snapshot, CorridorWatch.Preset, false, new HashSet<MissionId>(), last);
 
     [Test]
-    public void TheDebrief_GoesToTheEvidenceWhenRecovered_AndToTheFixOtherwise()
+    public void TheDebrief_GoesToTheEvidenceWhenRecorded_AndToTheFixOtherwise()
     {
         var debrief = PublisherDemo.Beats.Single(b => b.Id == "debrief");
         DebriefRecord Record(OutcomeKind kind) =>
-            new(new MissionId(1), new MissionOutcome(kind, "", Array.Empty<string>()), 1, kind == OutcomeKind.Recovered ? 0 : 1);
+            new(new MissionId(1), new MissionOutcome(kind, "", Array.Empty<string>()), 1, kind == OutcomeKind.Recorded ? 0 : 1);
 
-        Assert.That(debrief.Next!(StateOf(null!, Record(OutcomeKind.Recovered))), Is.EqualTo("evidence"));
-        Assert.That(debrief.Next!(StateOf(null!, Record(OutcomeKind.Scorched))), Is.EqualTo("fix"));
+        Assert.That(debrief.Next!(StateOf(null!, Record(OutcomeKind.Recorded))), Is.EqualTo("lead"));
+        Assert.That(debrief.Next!(StateOf(null!, Record(OutcomeKind.Spotted))), Is.EqualTo("fix"));
         Assert.That(debrief.Next!(StateOf(null!, Record(OutcomeKind.Stalled))), Is.EqualTo("fix"));
         Assert.That(debrief.Next!(StateOf(null!, null)), Is.EqualTo("fix"));
     }
@@ -167,7 +167,7 @@ public class PublisherDemoTests
     }
 
     [Test]
-    public void TheCreatedDirector_JudgesTheArchive_AndStartsOnTheIntro()
+    public void TheCreatedDirector_JudgesTheDayBehind_AndStartsOnTheIntro()
     {
         var director = PublisherDemo.CreateDirector();
 
@@ -235,18 +235,18 @@ public class PublisherDemoTests
     [Test]
     public void TheDemo_PlaysThroughOnTheShippedVessel()
     {
-        var played = PlayThrough(ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix);
+        var played = PlayThrough(CorridorWatch.Preset, DemoPlaythrough.AuthoredFix);
         var director = played.Director;
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id} at tick {played.Engine.Snapshot.Tick}");
         Assert.That(played.Engine.Snapshot.Tick, Is.LessThanOrEqualTo(Units.TicksPerHour * 2));
-        Assert.That(played.Debriefs, Is.EqualTo(new[] { OutcomeKind.Scorched, OutcomeKind.Recovered }));
+        Assert.That(played.Debriefs, Is.EqualTo(new[] { OutcomeKind.Spotted, OutcomeKind.Recorded }));
         Assert.That(played.LeftAt.Keys, Is.EquivalentTo(PublisherDemo.Beats.Select(b => b.Id)));
         Assert.That(played.Transitions.Select(t => t[(t.IndexOf(": ", StringComparison.Ordinal) + 2)..]), Is.EqualTo(new[]
         {
             "intro -> build_pad", "build_pad -> extraction_bot", "extraction_bot -> rift", "rift -> lawyer",
-            "lawyer -> evidence_bot", "evidence_bot -> program", "program -> archive", "archive -> debrief",
-            "debrief -> fix", "fix -> debrief", "debrief -> evidence", "evidence -> finished",
+            "lawyer -> evidence_bot", "evidence_bot -> program", "program -> watch", "watch -> debrief",
+            "debrief -> fix", "fix -> debrief", "debrief -> lead", "lead -> finished",
         }));
 
         // A directive is left on the tick its last objective first showed done, never before and never later.
@@ -280,7 +280,7 @@ public class PublisherDemoTests
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
-                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (d, _) =>
                 {
                     if (d.Current.Id == beatId && d.Stage == DirectorStage.Tracking)
@@ -292,7 +292,7 @@ public class PublisherDemoTests
         }
 
         var objective = PublisherDemo.Beats.Single(b => b.Id == beatId).Objectives.Single();
-        bool Done() => objective.Done(new DemoState(engine.Snapshot, ArchiveRetrieval.Preset, false,
+        bool Done() => objective.Done(new DemoState(engine.Snapshot, CorridorWatch.Preset, false,
             new HashSet<MissionId>(), null));
 
         Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, new ItemId(bot))!.Order), Is.Not.InstanceOf<CommandRefused>());

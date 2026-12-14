@@ -18,7 +18,7 @@
                 {
                   "action": {
                     "kind": "MoveTo",
-                    "waypoint": "archive"
+                    "waypoint": "alcove"
                   }
                 }
               ],
@@ -27,13 +27,13 @@
             {
               "when": {
                 "kind": "AtWaypoint",
-                "waypoint": "archive"
+                "waypoint": "alcove"
               },
               "then": [
                 {
                   "action": {
                     "kind": "MoveTo",
-                    "waypoint": "record_shelf"
+                    "waypoint": "corner"
                   }
                 }
               ],
@@ -42,12 +42,12 @@
             {
               "when": {
                 "kind": "AtWaypoint",
-                "waypoint": "record_shelf"
+                "waypoint": "corner"
               },
               "then": [
                 {
                   "action": {
-                    "kind": "TakeSample",
+                    "kind": "Record",
                     "waypoint": null
                   }
                 }
@@ -56,7 +56,7 @@
             },
             {
               "when": {
-                "kind": "HoldingSample",
+                "kind": "HoldingRecording",
                 "waypoint": null
               },
               "then": [
@@ -85,7 +85,7 @@
                 {
                   "action": {
                     "kind": "MoveTo",
-                    "waypoint": "archive"
+                    "waypoint": "alcove"
                   }
                 }
               ],
@@ -94,13 +94,13 @@
             {
               "when": {
                 "kind": "AtWaypoint",
-                "waypoint": "archive"
+                "waypoint": "alcove"
               },
               "then": [
                 {
                   "action": {
                     "kind": "MoveTo",
-                    "waypoint": "record_shelf"
+                    "waypoint": "corner"
                   }
                 }
               ],
@@ -109,7 +109,7 @@
             {
               "when": {
                 "kind": "AtWaypoint",
-                "waypoint": "record_shelf"
+                "waypoint": "corner"
               },
               "then": [
                 {
@@ -120,7 +120,7 @@
                 },
                 {
                   "action": {
-                    "kind": "TakeSample",
+                    "kind": "Record",
                     "waypoint": null
                   }
                 }
@@ -129,7 +129,7 @@
             },
             {
               "when": {
-                "kind": "HoldingSample",
+                "kind": "HoldingRecording",
                 "waypoint": null
               },
               "then": [
@@ -165,7 +165,7 @@
           {
             "action": {
               "kind": "MoveTo",
-              "waypoint": "archive"
+              "waypoint": "alcove"
             }
           }
         ],
@@ -174,13 +174,13 @@
       {
         "when": {
           "kind": "AtWaypoint",
-          "waypoint": "archive"
+          "waypoint": "alcove"
         },
         "then": [
           {
             "action": {
               "kind": "MoveTo",
-              "waypoint": "record_shelf"
+              "waypoint": "corner"
             }
           }
         ],
@@ -189,7 +189,7 @@
       {
         "when": {
           "kind": "AtWaypoint",
-          "waypoint": "record_shelf"
+          "waypoint": "corner"
         },
         "then": [
           {
@@ -200,7 +200,7 @@
           },
           {
             "action": {
-              "kind": "TakeSample",
+              "kind": "Record",
               "waypoint": null
             }
           }
@@ -209,7 +209,7 @@
       },
       {
         "when": {
-          "kind": "HoldingSample",
+          "kind": "HoldingRecording",
           "waypoint": null
         },
         "then": [

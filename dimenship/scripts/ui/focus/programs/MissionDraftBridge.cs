@@ -9,7 +9,7 @@ namespace Dimenship.Ui;
 /// The one place a Programs mock draft and a <see cref="MissionProgram"/> are converted into each
 /// other, and the only code that knows both shapes.
 /// <para>
-/// The bridge exists so the mock can stay a mock. <see cref="ArchiveRetrieval.Resolve"/> reads a
+/// The bridge exists so the mock can stay a mock. <see cref="CorridorWatch.Resolve"/> reads a
 /// neutral <see cref="MissionProgram"/> and never a <see cref="ProgramDraft"/>, because a resolver
 /// that read the draft would make the mutable, unsaved editor model the runtime by the back door.
 /// The draft lives in the Godot assembly and the neutral records in <c>Dimenship.ShellModel</c>,
@@ -95,7 +95,7 @@ public static class MissionDraftBridge
     {
         ActionKind.MoveTo => new MissionAction(MissionActionKind.MoveTo, WaypointOf(command.Slots)),
         ActionKind.WaitForPatrol => new MissionAction(MissionActionKind.WaitForPatrol),
-        ActionKind.TakeSample => new MissionAction(MissionActionKind.TakeSample),
+        ActionKind.Record => new MissionAction(MissionActionKind.Record),
         ActionKind.ReturnToCraft => new MissionAction(MissionActionKind.ReturnToCraft),
         _ => new MissionAction(MissionActionKind.Other),
     };
@@ -105,7 +105,7 @@ public static class MissionDraftBridge
         ConditionKind.AtWaypoint => new MissionCondition(
             MissionConditionKind.AtWaypoint, WaypointOf(condition.Slots)),
         ConditionKind.PatrolInRange => new MissionCondition(MissionConditionKind.PatrolInRange),
-        ConditionKind.HoldingSample => new MissionCondition(MissionConditionKind.HoldingSample),
+        ConditionKind.HoldingRecording => new MissionCondition(MissionConditionKind.HoldingRecording),
         _ => new MissionCondition(MissionConditionKind.Other),
     };
 
@@ -130,7 +130,7 @@ public static class MissionDraftBridge
         {
             MissionActionKind.MoveTo => ActionKind.MoveTo,
             MissionActionKind.WaitForPatrol => ActionKind.WaitForPatrol,
-            MissionActionKind.TakeSample => ActionKind.TakeSample,
+            MissionActionKind.Record => ActionKind.Record,
             MissionActionKind.ReturnToCraft => ActionKind.ReturnToCraft,
             _ => throw new ArgumentException(
                 $"A mission action of kind {action.Kind} has no block in the Programs mock.",
@@ -177,7 +177,7 @@ public static class MissionDraftBridge
         {
             MissionConditionKind.AtWaypoint => ConditionKind.AtWaypoint,
             MissionConditionKind.PatrolInRange => ConditionKind.PatrolInRange,
-            MissionConditionKind.HoldingSample => ConditionKind.HoldingSample,
+            MissionConditionKind.HoldingRecording => ConditionKind.HoldingRecording,
             _ => throw new ArgumentException(
                 $"A mission condition of kind {condition.Kind} has no block in the Programs mock.",
                 nameof(condition)),

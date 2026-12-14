@@ -90,9 +90,9 @@ public sealed class ShellContext
     /// The program a trip is drawn by, for the Missions panel's feed and cards, which bind a trip's
     /// timeline (<see cref="DemoTimelines.For"/>) whenever it is featured or carded anew. In a demo
     /// shell it is the program the trip launched with (<see cref="DemoDirector.TripProgram"/>), the
-    /// one the debrief judges, so a presenter who edits Archive Retrieval mid-flight and then
+    /// one the debrief judges, so a presenter who edits Corridor Watch mid-flight and then
     /// features the trip again does not see a walk the debrief contradicts. In a campaign there is no
-    /// director and nothing judges a trip, so it is <see cref="ArchiveProgram"/>. Required, so the
+    /// director and nothing judges a trip, so it is <see cref="WatchProgram"/>. Required, so the
     /// panel never binds a trip by a program nobody chose.
     /// </summary>
     public required Func<MissionId, MissionProgram> TripProgram { get; init; }
@@ -199,15 +199,15 @@ public sealed class ShellContext
     public string? SelectedProgramKey { get; set; }
 
     /// <summary>
-    /// The program the evidence bot flies to the archive, as the Programs view has it: Archive
-    /// Retrieval's draft converted afresh (<see cref="MissionDraftBridge.ToMission"/>), else the
+    /// The program the evidence bot flies to the corridor, as the Programs view has it: Corridor
+    /// Watch's draft converted afresh (<see cref="MissionDraftBridge.ToMission"/>), else the
     /// preset while the view has never been opened. What the demo's director captures as a trip
     /// launches, and what <see cref="TripProgram"/> falls back to for a trip nobody captured. Converted on
     /// each call and never cached: a cached record would be the same object after the player edited
     /// the draft.
     /// </summary>
-    public MissionProgram ArchiveProgram() =>
-        Programs?.FirstOrDefault(one => one.Key == ArchiveRetrieval.Key) is { } draft
+    public MissionProgram WatchProgram() =>
+        Programs?.FirstOrDefault(one => one.Key == CorridorWatch.Key) is { } draft
             ? MissionDraftBridge.ToMission(draft)
-            : ArchiveRetrieval.Preset;
+            : CorridorWatch.Preset;
 }

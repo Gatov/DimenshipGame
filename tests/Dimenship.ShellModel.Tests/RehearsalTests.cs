@@ -43,7 +43,7 @@ public class RehearsalTests
             Is.EqualTo(new long[] { 45_000, 75_000, 60_000, 75_000, 30_000, 60_000, 60_000, 180_000 }));
         Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(585_000));
         Assert.That(RehearsalTargets.D1[0].BeatIds, Is.EqualTo(new[] { "intro" }));
-        Assert.That(RehearsalTargets.D1[7].BeatIds, Is.EqualTo(new[] { "archive", "debrief", "fix", "evidence" }));
+        Assert.That(RehearsalTargets.D1[7].BeatIds, Is.EqualTo(new[] { "watch", "debrief", "fix", "lead" }));
     }
 
     [Test]
@@ -162,7 +162,7 @@ public class RehearsalTests
     [Test]
     public void AStretchOfSeveralBeats_SumsThem()
     {
-        var report = Judge(Finished(("archive", 60_000), ("debrief", 60_000), ("fix", 30_000), ("evidence", 31_000)));
+        var report = Judge(Finished(("watch", 60_000), ("debrief", 60_000), ("fix", 30_000), ("lead", 31_000)));
 
         Assert.That(report.Rows[7].RunMs, Is.EqualTo(181_000));
         Assert.That(report.Findings, Has.Member("Beat 7 (Fail, debrief, fix, succeed) ran 3:01 against a target of 3:00"));

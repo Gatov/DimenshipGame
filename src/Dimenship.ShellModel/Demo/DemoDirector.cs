@@ -38,7 +38,7 @@ public enum DirectorStage
 /// <see cref="Observe"/> and the resolver it is given, which is the demo's stand-in for the real
 /// program runtime, and it asks nothing of the world beyond the snapshot. A beat names where to go
 /// next through <see cref="Beat.Next"/>, so a fix can loop back without a second director, and a
-/// <see cref="BeatKind.Debrief"/> beat judges the latest archive trip by the program that trip
+/// <see cref="BeatKind.Debrief"/> beat judges the latest watch trip by the program that trip
 /// launched with, never by the program on screen when it landed: a player who fixes the program
 /// while the craft is away has not yet tested the fix.
 /// </para>
@@ -50,7 +50,7 @@ public sealed class DemoDirector
     private readonly IReadOnlyList<Beat> _beats;
     private readonly DebriefSource? _debrief;
 
-    /// <summary>Each archive trip seen, with the program handed in on the call that first saw it.</summary>
+    /// <summary>Each watch trip seen, with the program handed in on the call that first saw it.</summary>
     private readonly SortedDictionary<long, (MissionId Id, MissionProgram Program)> _captured = new();
 
     private readonly HashSet<MissionId> _debriefed = new();
@@ -118,11 +118,11 @@ public sealed class DemoDirector
 
     /// <summary>
     /// Whether the fix hint is on offer: the latest trip failed and so did one before it. The first
-    /// failure is the demo's point and is left to the player to read in the trace, and a recovery
+    /// failure is the demo's point and is left to the player to read in the trace, and a clean recording
     /// needs no hint, so neither offers one.
     /// </summary>
     public bool DebriefHintAvailable =>
-        LastDebrief is { Failures: >= 2, Outcome.Kind: not OutcomeKind.Recovered };
+        LastDebrief is { Failures: >= 2, Outcome.Kind: not OutcomeKind.Recorded };
 
     /// <summary>
     /// The player has read the beat. A beat with nothing to track moves on, and one with
@@ -150,7 +150,7 @@ public sealed class DemoDirector
     }
 
     /// <summary>
-    /// Record any archive trip not seen before against <paramref name="program"/>, latch every
+    /// Record any watch trip not seen before against <paramref name="program"/>, latch every
     /// objective of the current beat the state shows done, and advance if the beat is being tracked
     /// and every one is now ticked. True only when this call advanced a beat.
     /// </summary>
@@ -303,7 +303,7 @@ public sealed class DemoDirector
         var outcome = _debrief.Resolve(_captured[latest.Value].Program);
 
         _attempts++;
-        if (outcome.Kind != OutcomeKind.Recovered)
+        if (outcome.Kind != OutcomeKind.Recorded)
             _failures++;
 
         foreach (var (key, trip) in _captured)

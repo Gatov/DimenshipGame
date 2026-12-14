@@ -160,7 +160,7 @@ public partial class Autopilot : Node
     /// answer from an empty list (nothing to press, wait for the game), and is how a beat added to
     /// the demo without a rehearsal for it shows up as a report and not as a silent wait. The
     /// plates and the debriefs are acknowledged by the loop and never reach here; the program beat
-    /// has nothing to press because acknowledging its briefing opens Programs on Archive Retrieval,
+    /// has nothing to press because acknowledging its briefing opens Programs on Corridor Watch,
     /// which is its objective.
     /// <para>
     /// Every move looks its control up afresh after waiting for it, and none holds a node, because
@@ -198,15 +198,15 @@ public partial class Autopilot : Node
             case "program":
                 return [];
 
-            case "archive":
-                return Launch("INVESTIGATION", "NATIVE STRATA ARCHIVE");
+            case "watch":
+                return Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND");
 
             case "fix":
                 return
                 [
                     Press("open Programs", "Programs"),
-                    new("drop Wait Until Clear before take a sample", DropFix),
-                    .. Launch("INVESTIGATION", "NATIVE STRATA ARCHIVE"),
+                    new("drop Wait Until Clear before record", DropFix),
+                    .. Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND"),
                 ];
 
             default:
@@ -326,10 +326,10 @@ public partial class Autopilot : Node
         return (string?)null;
     });
 
-    /// <summary>The fix beat's one edit: <i>Wait Until Clear</i> dropped ahead of <i>Take Sample</i>.</summary>
+    /// <summary>The fix beat's one edit: <i>Wait Until Clear</i> dropped ahead of <i>Record</i>.</summary>
     private async Task<string?> DropFix()
     {
-        var dropped = await Hands.DropBefore("Wait Until Clear", "take a sample");
+        var dropped = await Hands.DropBefore("Wait Until Clear", "record");
         await Hands.Pause(_pace.ActionMs);
         return dropped ? null : "not on screen, or the block refused the drop";
     }

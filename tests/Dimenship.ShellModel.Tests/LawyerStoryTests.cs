@@ -19,7 +19,7 @@ public class LawyerStoryTests
 {
     private static readonly ExecutorId DockA = new("dock_a");
     private static readonly StratumId Rift = new("shallow_rift");
-    private static readonly StratumId Archive = new("native_archive");
+    private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
 
     private static Beat DemoLawyer => PublisherDemo.Beats.Single(b => b.Id == "lawyer");
@@ -81,9 +81,9 @@ public class LawyerStoryTests
     }
 
     [Test]
-    public void TheFlagTheShellRecords_IsTheOneTheArchiveWaitsFor()
+    public void TheFlagTheShellRecords_IsTheOneTheDayBehindWaitsFor()
     {
-        Assert.That(LawyerRequest.Flag, Is.EqualTo(Vessel.Catalog.Strata.Single(s => s.Id == Archive).Unlock));
+        Assert.That(LawyerRequest.Flag, Is.EqualTo(Vessel.Catalog.Strata.Single(s => s.Id == DayBehind).Unlock));
     }
 
     [Test]
@@ -143,7 +143,7 @@ public class LawyerStoryTests
     }
 
     [Test]
-    public void TheLawyersRequest_SurvivesASaveAndLoad_DueUntilTheFlagIsRecorded_ThenTheArchiveIsOpen()
+    public void TheLawyersRequest_SurvivesASaveAndLoad_DueUntilTheFlagIsRecorded_ThenTheDayBehindIsOpen()
     {
         var vessel = Crewed(Vessel.Campaign);
         LaunchToTheRift(vessel);

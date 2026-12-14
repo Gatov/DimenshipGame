@@ -29,7 +29,7 @@ public sealed record SlotSpec(
 /// it under, and the slots it declares.
 /// <para>
 /// <see cref="Words"/> is the block's own sentence for a block that declares no slots (the Mission
-/// domain's <c>patrol in range</c>, <c>take a sample</c>). Without it such a block would be a bare
+/// domain's <c>patrol in range</c>, <c>record</c>). Without it such a block would be a bare
 /// keyword cap, and seven blocks all capped <c>MISSION</c> could not be told apart on the canvas.
 /// Null on every block that has slots, because its slots and their lead words already read as the
 /// sentence.
@@ -122,11 +122,11 @@ public static class ProgramVocabulary
     };
 
     /// <summary>
-    /// The waypoints of the Native Strata Archive, from the same list the demo's resolver walks, so a
+    /// The waypoints of the Native Strata · a day behind, from the same list the demo's resolver walks, so a
     /// program can never name a waypoint the resolver does not know.
     /// </summary>
     public static readonly IReadOnlyList<VocabularyOption> Waypoints =
-        ArchiveRetrieval.Waypoints.Select(one => new VocabularyOption(one.Id, one.Label)).ToList();
+        CorridorWatch.Waypoints.Select(one => new VocabularyOption(one.Id, one.Label)).ToList();
 
     public static readonly IReadOnlyList<VocabularyOption> Toggles = new[]
     {
@@ -226,9 +226,9 @@ public static class ProgramVocabulary
             Mission, "Mission : Patrol In Range", DomainMission, Array.Empty<SlotSpec>(),
             Words: "patrol in range"),
 
-        ConditionKind.HoldingSample => new BlockSpec(
-            Mission, "Mission : Holding Sample", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "holding a sample"),
+        ConditionKind.HoldingRecording => new BlockSpec(
+            Mission, "Mission : Holding Recording", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "holding a recording"),
 
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown condition kind."),
     };
@@ -284,9 +284,9 @@ public static class ProgramVocabulary
             Mission, "Mission : Wait Until Clear", DomainMission, Array.Empty<SlotSpec>(),
             Words: "wait until the patrol is out of range"),
 
-        ActionKind.TakeSample => new BlockSpec(
-            Mission, "Mission : Take Sample", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "take a sample"),
+        ActionKind.Record => new BlockSpec(
+            Mission, "Mission : Record", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "record"),
 
         ActionKind.ReturnToCraft => new BlockSpec(
             Mission, "Mission : Return To Craft", DomainMission, Array.Empty<SlotSpec>(),

@@ -7,7 +7,7 @@ namespace Dimenship.ShellModel.Demo;
 /// <summary>
 /// What the director shows an objective or a jump: the snapshot, the mission program as it stands
 /// in the Programs view, whether that view is on screen, and the director's own record of which
-/// archive trips it has judged. The program and the open flag are shell state the kernel does not
+/// watch trips it has judged. The program and the open flag are shell state the kernel does not
 /// have, which is why an objective can no longer be a function of the snapshot alone: "program the
 /// bot" is a thing the player does in a view, and the world cannot see it until the craft is sent.
 /// </summary>
@@ -32,13 +32,13 @@ public sealed record Objective(string Text, Func<DemoState, bool> Done);
 /// <summary>
 /// What the debrief judges: the site whose trips it watches, and the stand-in that resolves a
 /// program into an outcome. The resolver is handed in rather than named here so the director
-/// stays the durable part (D5) and only the demo knows there is an archive.
+/// stays the durable part (D5) and only the demo knows there is a corridor.
 /// </summary>
 public sealed record DebriefSource(StratumId Site, Func<MissionProgram, MissionOutcome> Resolve);
 
 /// <summary>
 /// One judged trip. <paramref name="Attempt"/> counts debriefs from 1 and
-/// <paramref name="Failures"/> the ones so far (this one included) that were not recovered; the
+/// <paramref name="Failures"/> the ones so far (this one included) that were not recorded; the
 /// fix hint is offered from the second failure, so a presenter who gets it right first or second
 /// time is never nagged.
 /// </summary>
@@ -48,7 +48,7 @@ public sealed record DebriefRecord(MissionId Mission, MissionOutcome Outcome, in
 /// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do. A
 /// <see cref="Directive"/> asks something of the vessel and is tracked until its objectives are
 /// done. A <see cref="Debrief"/> is read like a plate, but the director first judges the latest
-/// archive trip as it is entered. Members are appended, never inserted.
+/// watch trip as it is entered. Members are appended, never inserted.
 /// </summary>
 public enum BeatKind { Plate, Directive, Debrief }
 
@@ -73,7 +73,7 @@ public enum BeatKind { Plate, Directive, Debrief }
 /// through the kernel's <c>RecordStoryFlag</c> on the acknowledge that closes the beat's briefing or
 /// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with it
 /// either. Only the lawyer's plate carries one: Campaign has the story's locks on, and her request is
-/// what opens the Native Strata Archive.
+/// what opens the Native Strata · a day behind.
 /// </para>
 /// </summary>
 public sealed record Beat(

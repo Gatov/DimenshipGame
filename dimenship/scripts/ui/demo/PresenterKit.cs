@@ -18,8 +18,8 @@ namespace Dimenship.Ui;
 /// <c>System.IO</c> cannot see, which is the reason the content loader goes the same way.
 /// Checkpoints are indexed by the visit number in their stem, because the debrief beat is visited
 /// twice (once before the fix, once after) and two files carry its id. A jump is chosen by
-/// <see cref="CheckpointChoice"/> from the beat on screen and whether the sample has been
-/// recovered, and not from the director's visit count: that count equals a stem's number only on
+/// <see cref="CheckpointChoice"/> from the beat on screen and whether the night has been
+/// recorded, and not from the director's visit count: that count equals a stem's number only on
 /// the scripted path, and a second failure or an early fix moves it off.
 /// </para>
 /// <para>
@@ -157,7 +157,7 @@ public sealed class PresenterKit
             {
                 // An entry's stem is derived, so one whose file says otherwise would point a jump
                 // at files that are not there. Load refuses it too; this says so up front.
-                var entry = new CheckpointEntry(visit, checkpoint.BeatId, CheckpointChoice.Recovered(checkpoint.Director));
+                var entry = new CheckpointEntry(visit, checkpoint.BeatId, CheckpointChoice.Recorded(checkpoint.Director));
                 if (entry.Stem == stem)
                 {
                     _entries.Add(entry);
@@ -222,14 +222,14 @@ public sealed class PresenterKit
 
     /// <summary>
     /// Resolves the checkpoint for the beat on screen, steps from it by <paramref name="delta"/> (0
-    /// is a reset), and puts it in play. The recovered flag is read from the live director's memory
+    /// is a reset), and puts it in play. The recorded flag is read from the live director's memory
     /// by the rule that reads it from a file's, so the two cannot disagree.
     /// </summary>
     private void Jump(int delta)
     {
         var director = _director();
-        var recovered = CheckpointChoice.Recovered(director.Remember());
-        var here = CheckpointChoice.For(_entries, director.Current.Id, recovered, director.Visit);
+        var recorded = CheckpointChoice.Recorded(director.Remember());
+        var here = CheckpointChoice.For(_entries, director.Current.Id, recorded, director.Visit);
         var target = here is null || delta == 0 ? here : CheckpointChoice.Step(_entries, here, delta);
         if (target is null)
         {
@@ -303,7 +303,7 @@ public sealed class PresenterKit
         GD.PushError($"Presenter kit: checkpoint {stem} refused, and nothing was changed:\n  " + string.Join("\n  ", errors));
 
     /// <summary>
-    /// Lands a checkpoint's program in the Programs mock's Archive Retrieval entry. The library is
+    /// Lands a checkpoint's program in the Programs mock's Corridor Watch entry. The library is
     /// built through the view's own factory if it has not been yet, and the entry replaced, which
     /// also drops an edit the presenter had made, so a jump back to before the fix opens the preset
     /// and a jump to the fix beat opens the fix. Building it early for the preset changes nothing
@@ -313,8 +313,8 @@ public sealed class PresenterKit
     public static void PlaceProgram(ShellContext context, MissionProgram program)
     {
         var library = context.Programs ??= ProgramLibrary.Create();
-        var entry = ProgramLibrary.ArchiveRetrievalProgram(program);
-        var index = library.FindIndex(one => one.Key == ArchiveRetrieval.Key);
+        var entry = ProgramLibrary.CorridorWatchProgram(program);
+        var index = library.FindIndex(one => one.Key == CorridorWatch.Key);
         if (index >= 0)
         {
             library[index] = entry;

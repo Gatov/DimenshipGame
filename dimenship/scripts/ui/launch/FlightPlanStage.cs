@@ -463,7 +463,7 @@ public sealed partial class FlightPlanStage : Control
         _hex.QueueRedraw();
 
         // The window of the scene in the hex's shape, about the middle of the drawing, where both
-        // shipped scenes have their work: the rift's rocks, the archive's record shelf.
+        // shipped scenes have their work: the rift's rocks, the corridor's corner.
         var shape = ((int)_hex.Size.X, (int)_hex.Size.Y);
         (int X, int Y, int Width, int Height)? crop = _scene.Canvas is { } canvas && shape.Item1 > 0 && shape.Item2 > 0
             ? PointOfInterest.Frame(canvas, (canvas.Width / 2, canvas.Height / 2), shape)

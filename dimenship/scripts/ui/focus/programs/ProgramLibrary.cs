@@ -38,18 +38,18 @@ public static class ProgramLibrary
 
     public static List<ProgramDraft> Create() => new()
     {
-        ArchiveRetrievalProgram(ArchiveRetrieval.Preset),
+        CorridorWatchProgram(CorridorWatch.Preset),
         MetalsRecovery(),
         ReactorBufferGuard(),
         ExtractorIdleWatch(),
     };
 
     /// <summary>
-    /// The evidence bot's plan for the Native Strata Archive, first in the library because it is the
-    /// program the demo hands the presenter. It is built from <see cref="ArchiveRetrieval.Preset"/>
+    /// The evidence bot's plan for the Native Strata · a day behind, first in the library because it is the
+    /// program the demo hands the presenter. It is built from <see cref="CorridorWatch.Preset"/>
     /// rather than written out again here, so the draft the player edits and the program the
     /// resolver walks begin as one and the same program and cannot drift apart. Its four rules are
-    /// the walk to the shelf, the sample and the way home, and none of them checks for the patrol.
+    /// the walk to the corner, the recording and the way home, and none of them checks for the patrol.
     /// <para>
     /// It takes the program as a parameter, and is public, so the presenter kit can put a
     /// checkpoint's program (the fixed one, at the beats after the fix) in this entry's place with
@@ -57,14 +57,14 @@ public static class ProgramLibrary
     /// would be a second place for the two to drift.
     /// </para>
     /// </summary>
-    public static ProgramDraft ArchiveRetrievalProgram(MissionProgram program)
+    public static ProgramDraft CorridorWatchProgram(MissionProgram program)
     {
         var draft = MissionDraftBridge.ToDraft(
             program,
-            name: "Archive Retrieval",
-            description: "The evidence bot's plan for the Native Strata Archive.",
+            name: "Corridor Watch",
+            description: "The evidence bot's plan for the Native Strata · a day behind.",
             scope: "Evidence Bot",
-            key: ArchiveRetrieval.Key);
+            key: CorridorWatch.Key);
 
         draft.Tier = "Basic";
         draft.Reliability = "Untested";

@@ -26,7 +26,7 @@ public class FastForwardTests
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
-                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (_, state) =>
                 {
                     if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Preparing))
@@ -58,7 +58,7 @@ public class FastForwardTests
     /// <summary>The presenter's F8, as <c>PresenterKit</c> binds it: stop where the director would tick.</summary>
     private static long PressF8(SimulationEngine engine, DemoDirector director) =>
         FastForward.Run(() => engine.Snapshot, () => engine.Advance(1),
-            snapshot => director.WouldTick(snapshot, ArchiveRetrieval.Preset, programOpen: false));
+            snapshot => director.WouldTick(snapshot, CorridorWatch.Preset, programOpen: false));
 
     /// <summary>
     /// LOAD, F8, LAUNCH on the rift beat: the launch is taken at the first press, and no plan
@@ -88,7 +88,7 @@ public class FastForwardTests
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
-                ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (_, state) =>
                 {
                     if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered))
@@ -136,15 +136,15 @@ public class FastForwardTests
     public void AfterUnloadToHold_F8_StopsWhereTheRiftBeatsLastObjectiveTicks()
     {
         var (engine, director) = WithTheRiftCraftHome();
-        director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false);
+        director.Observe(engine.Snapshot, CorridorWatch.Preset, false);
         foreach (var unload in PadCargo.Unload(engine.Snapshot, Vessel.Scenario, new StorageId("dock_a_hold")))
             engine.Execute(unload);
 
         var ticks = PressF8(engine, director);
 
         Assert.That(ticks, Is.GreaterThan(0));
-        Assert.That(director.WouldTick(engine.Snapshot, ArchiveRetrieval.Preset, false), Is.True);
-        Assert.That(director.Observe(engine.Snapshot, ArchiveRetrieval.Preset, false), Is.True);
+        Assert.That(director.WouldTick(engine.Snapshot, CorridorWatch.Preset, false), Is.True);
+        Assert.That(director.Observe(engine.Snapshot, CorridorWatch.Preset, false), Is.True);
         Assert.That(director.Current.Id, Is.Not.EqualTo("rift"));
     }
 

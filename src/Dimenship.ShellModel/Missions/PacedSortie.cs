@@ -21,7 +21,7 @@ namespace Dimenship.ShellModel.Missions;
 /// Beats are the three passes and nothing queued: the return and unload are the sortie's beat, the
 /// departure and landing stay the kernel's <c>Preparing</c>, <c>Outbound</c> and <c>Inbound</c>
 /// moments (the craft moves there and does not crawl, since only the craft moves), and the alarm is
-/// the archive's, which is never paced. No beat is queued, so none can play stale at speed: a pass
+/// the corridor's, which is never paced. No beat is queued, so none can play stale at speed: a pass
 /// the clock has already left is simply not the one drawn. Only a sortie slot long enough in real
 /// time to hold an outbound and a return is paced at all, so at ×30 the kernel's moment is drawn.
 /// </para>
@@ -34,7 +34,7 @@ namespace Dimenship.ShellModel.Missions;
 /// round out aboard. With one bot a round is a sortie, and this is the pacing it always was.
 /// </para>
 /// <para>
-/// <b>The archive stays tick-locked everywhere.</b> Its walk is anchored to the patrol, and pacing it
+/// <b>The corridor stays tick-locked everywhere.</b> Its walk is anchored to the patrol, and pacing it
 /// would break the alarm's timing. A timed site has no sorties, so it is returned unchanged. Integers
 /// only, as everything here.
 /// </para>

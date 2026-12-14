@@ -314,12 +314,12 @@ public sealed partial class ShellRoot : Control
     /// <summary>
     /// The demo's reads of and writes to the shell, built once per overlay and closed over this
     /// shell. "Open" is the active focus view being Programs, which this shell already tracks as
-    /// <c>_layout.ActiveFocus</c>, and the program being Archive Retrieval, which the view writes on
+    /// <c>_layout.ActiveFocus</c>, and the program being Corridor Watch, which the view writes on
     /// every selection: a program selected and then left behind another view is not on screen.
     /// </summary>
     private DemoPorts BuildDemoPorts() => new(
-        Program: _context.ArchiveProgram,
-        ProgramOpen: () => _layout.ActiveFocus == DoctrineId && _context.SelectedProgramKey == ArchiveRetrieval.Key,
+        Program: _context.WatchProgram,
+        ProgramOpen: () => _layout.ActiveFocus == DoctrineId && _context.SelectedProgramKey == CorridorWatch.Key,
         OpenProgram: key =>
         {
             _context.PendingProgramKey = key;
@@ -452,7 +452,7 @@ public sealed partial class ShellRoot : Control
 
     /// <summary>
     /// The program the Missions panel draws <paramref name="mission"/> by: the one it launched with
-    /// (<see cref="DemoDirector.ProgramOf"/>), so a presenter who edits Archive Retrieval mid-flight
+    /// (<see cref="DemoDirector.ProgramOf"/>), so a presenter who edits Corridor Watch mid-flight
     /// and features the trip again still sees the walk the debrief judges. Reads the field and not a
     /// director captured once, because a presenter jump replaces the director (with the captured
     /// trips its checkpoint restored), and a closure over the old one would answer for a world that
@@ -462,7 +462,7 @@ public sealed partial class ShellRoot : Control
     /// no program.
     /// </summary>
     private MissionProgram TripProgram(MissionId mission) =>
-        _director?.ProgramOf(mission) ?? _context.ArchiveProgram();
+        _director?.ProgramOf(mission) ?? _context.WatchProgram();
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 
@@ -939,7 +939,7 @@ public sealed partial class ShellRoot : Control
     /// Closed either way, it first records <see cref="LawyerRequest.Flag"/> when <paramref name="record"/>
     /// (the plate fell due), then gives the keys back, then, if the player chose GO TO LAUNCH PAD, takes
     /// them to the pad: after the close, so the graph is pointed at with the glass gone and the halo
-    /// pulses in sight. Recording first means the Archive is open by the time the player reaches the pad.
+    /// pulses in sight. Recording first means the day-behind site is open by the time the player reaches the pad.
     /// A replay from the Vessel menu records nothing, because the kernel refuses a flag it already holds
     /// and a refusal in the log for re-reading a message would read as a fault.
     /// </para>

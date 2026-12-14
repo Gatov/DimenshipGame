@@ -33,7 +33,7 @@ public static class DemoPlaythrough
     private static readonly ExecutorId Pad = new("dock_a");
     private static readonly StorageId PadHold = new("dock_a_hold");
     private static readonly StratumId Rift = new("shallow_rift");
-    private static readonly StratumId Archive = new("native_archive");
+    private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
     private static readonly ItemId EvidenceBot = new("evidence_bot");
 
@@ -44,15 +44,15 @@ public static class DemoPlaythrough
     public const long TickLimit = 2 * Units.TicksPerHour;
 
     /// <summary>
-    /// The preset with rule 3 told to wait for the patrol before it takes the sample: the fix the
-    /// demo's debrief points at, and the only program that is recovered on the first trip.
+    /// The preset with rule 3 told to wait for the patrol before it records: the fix the
+    /// demo's debrief points at, and the only program that is recorded on the first trip.
     /// </summary>
-    public static MissionProgram AuthoredFix { get; } = new(ArchiveRetrieval.Preset.Rules
+    public static MissionProgram AuthoredFix { get; } = new(CorridorWatch.Preset.Rules
         .Select((rule, i) => i != 2
             ? rule
             : new MissionRule(rule.When, new MissionStatement[]
             {
-                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.TakeSample),
+                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.Record),
             }))
         .ToList());
 
@@ -97,7 +97,7 @@ public static class DemoPlaythrough
         Action<DemoDirector, DemoState>? beforeObserve = null)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
-        var archive = catalog.Stratum(Archive) ?? throw new ArgumentException($"The catalog has no site '{Archive}'.", nameof(catalog));
+        var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
         var slot = scenario.Facilities.Single(f => f.Id == Pad);
         var programIndex = IndexOf("program");
 
@@ -117,7 +117,7 @@ public static class DemoPlaythrough
             .ToList();
 
         DemoState StateNow() => new(engine.Snapshot, shown, ProgramOpen(),
-            engine.Snapshot.Missions.Where(m => m.Site == Archive && Retired(m)).Select(m => m.Id).ToHashSet(),
+            engine.Snapshot.Missions.Where(m => m.Site == DayBehind && Retired(m)).Select(m => m.Id).ToHashSet(),
             director.LastDebrief);
 
         void Enter()
@@ -155,7 +155,7 @@ public static class DemoPlaythrough
                 if (director.Stage == DirectorStage.Briefing)
                 {
                     // The acknowledge records the beat's story flag first, as the overlay's does, so
-                    // the lawyer's plate opens the Archive before the evidence bot's beat is entered.
+                    // the lawyer's plate opens the day-behind site before the evidence bot's beat is entered.
                     if (director.Current.FlagToRecord(engine.Snapshot) is { } flag
                         && engine.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
                         throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the kernel refused the story flag '{flag}': {refused.Reason}");
@@ -186,7 +186,7 @@ public static class DemoPlaythrough
             throw new InvalidOperationException($"The demo has no beat '{id}'.");
         }
 
-        // Launching the pad, shared by the rift, the archive and the fix, the way the presenter
+        // Launching the pad, shared by the rift, the corridor and the fix, the way the presenter
         // does it: LAUNCH opens the holoscreen, which is a composer built afresh, refreshed against
         // the snapshot, told the mission type and the site, and CONFIRM LAUNCH issues its command.
         // The playthrough issues the screen's command and never one of its own, so a composer that
@@ -244,13 +244,13 @@ public static class DemoPlaythrough
                             Press(unload);
                         break;
 
-                    case "archive" when Undebriefed(Archive).Count == 0:
-                        Launch(archive);
+                    case "watch" when Undebriefed(DayBehind).Count == 0:
+                        Launch(corridor);
                         break;
 
                     // The bot came home to the hangar: the fix relaunches it.
-                    case "fix" when Undebriefed(Archive).Count == 0:
-                        Launch(archive);
+                    case "fix" when Undebriefed(DayBehind).Count == 0:
+                        Launch(corridor);
                         break;
                 }
             }

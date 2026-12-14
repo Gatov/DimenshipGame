@@ -113,7 +113,7 @@ public class StoryLockLoaderTests
     [Test]
     public void TheShippedArchive_WaitsForTheLawyersRequest()
     {
-        Assert.That(Shipped.Catalog.Stratum(new StratumId("native_archive"))!.Unlock, Is.EqualTo("lawyer_request"));
+        Assert.That(Shipped.Catalog.Stratum(new StratumId("native_day_behind"))!.Unlock, Is.EqualTo("lawyer_request"));
         Assert.That(Shipped.Catalog.Stratum(new StratumId("shallow_rift"))!.Unlock, Is.Null);
     }
 

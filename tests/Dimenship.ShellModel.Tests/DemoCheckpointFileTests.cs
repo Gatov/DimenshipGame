@@ -6,15 +6,15 @@ namespace Dimenship.ShellModel.Tests;
 
 public class DemoCheckpointFileTests
 {
-    private static MissionAction Take => new(MissionActionKind.TakeSample);
+    private static MissionAction Take => new(MissionActionKind.Record);
     private static MissionAction Wait => new(MissionActionKind.WaitForPatrol);
     private static MissionCondition At(string w) => new(MissionConditionKind.AtWaypoint, w);
     private static MissionCondition Patrol => new(MissionConditionKind.PatrolInRange);
 
-    /// <summary>The preset with Wait Until Clear ahead of Take Sample in rule 3, the authored fix.</summary>
+    /// <summary>The preset with Wait Until Clear ahead of Record in rule 3, the authored fix.</summary>
     private static MissionProgram TheFixedProgram()
     {
-        var rules = ArchiveRetrieval.Preset.Rules.ToList();
+        var rules = CorridorWatch.Preset.Rules.ToList();
         rules[2] = new MissionRule(rules[2].When, new MissionStatement[] { Wait, Take });
         return new MissionProgram(rules);
     }
@@ -30,7 +30,7 @@ public class DemoCheckpointFileTests
             LastDebrief: 2);
 
     private static DemoCheckpoint TheFixCheckpoint() =>
-        new("fix", Memory(ArchiveRetrieval.Preset), TheFixedProgram());
+        new("fix", Memory(CorridorWatch.Preset), TheFixedProgram());
 
     /// <summary>Records hold lists by reference, so a program is compared by what it says.</summary>
     private static string Describe(MissionProgram program) =>
@@ -102,7 +102,7 @@ public class DemoCheckpointFileTests
             new[]
             {
                 new MissionArm(Patrol, new MissionStatement[] { Wait }),
-                new MissionArm(At("record_shelf"), new MissionStatement[] { Take }),
+                new MissionArm(At("corner"), new MissionStatement[] { Take }),
             },
             new MissionStatement[] { new MissionAction(MissionActionKind.ReturnToCraft) });
         var noElse = new MissionBranch(
@@ -110,7 +110,7 @@ public class DemoCheckpointFileTests
             null);
         var program = new MissionProgram(new[]
         {
-            new MissionRule(At("record_shelf"), new MissionStatement[] { branch, noElse }, 3),
+            new MissionRule(At("corner"), new MissionStatement[] { branch, noElse }, 3),
         });
         var checkpoint = new DemoCheckpoint("fix", Memory(program), program);
 
@@ -272,7 +272,7 @@ public class DemoCheckpointFileTests
     {
         var beats = PublisherDemo.Beats;
         var debrief = beats.ToList().FindIndex(b => b.Id == "debrief");
-        var checkpoint = new DemoCheckpoint("fix", Memory(ArchiveRetrieval.Preset) with { Index = debrief }, TheFixedProgram());
+        var checkpoint = new DemoCheckpoint("fix", Memory(CorridorWatch.Preset) with { Index = debrief }, TheFixedProgram());
 
         var errors = checkpoint.Check(beats);
 
@@ -283,7 +283,7 @@ public class DemoCheckpointFileTests
     [Test]
     public void ACheckpointWhoseIndexIsOutsideTheBeatList_IsReported()
     {
-        var checkpoint = new DemoCheckpoint("fix", Memory(ArchiveRetrieval.Preset) with { Index = 99 }, TheFixedProgram());
+        var checkpoint = new DemoCheckpoint("fix", Memory(CorridorWatch.Preset) with { Index = 99 }, TheFixedProgram());
 
         var errors = checkpoint.Check(PublisherDemo.Beats);
 
@@ -296,7 +296,7 @@ public class DemoCheckpointFileTests
     {
         var beats = PublisherDemo.Beats;
         var fix = beats.ToList().FindIndex(b => b.Id == "fix");
-        var checkpoint = new DemoCheckpoint("fix", Memory(ArchiveRetrieval.Preset) with { Index = fix }, TheFixedProgram());
+        var checkpoint = new DemoCheckpoint("fix", Memory(CorridorWatch.Preset) with { Index = fix }, TheFixedProgram());
 
         Assert.That(checkpoint.Check(beats), Is.Empty);
     }

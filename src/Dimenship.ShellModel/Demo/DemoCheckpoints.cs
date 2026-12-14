@@ -39,7 +39,7 @@ public static class DemoCheckpoints
         var recorded = new List<RecordedCheckpoint>();
         DemoPlaythrough.Run(
             SimulationEngine.NewGame(catalog, scenario), catalog, scenario, PublisherDemo.CreateDirector(),
-            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             entered =>
             {
                 var checkpoint = new DemoCheckpoint(entered.BeatId, entered.Director.Remember(), entered.Program);

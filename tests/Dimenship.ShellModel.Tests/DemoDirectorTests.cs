@@ -79,7 +79,7 @@ public class DemoDirectorTests
         _first = _second = true;
         var snapshot = Snapshot();
 
-        var advanced = director.Observe(snapshot, ArchiveRetrieval.Preset, false);
+        var advanced = director.Observe(snapshot, CorridorWatch.Preset, false);
 
         Assert.That(advanced, Is.False);
         Assert.That(director.Index, Is.EqualTo(1));
@@ -90,7 +90,7 @@ public class DemoDirectorTests
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Tracking));
         Assert.That(director.Index, Is.EqualTo(1), "acknowledging must not skip a beat that is already done");
 
-        Assert.That(director.Observe(snapshot, ArchiveRetrieval.Preset, false), Is.True);
+        Assert.That(director.Observe(snapshot, CorridorWatch.Preset, false), Is.True);
         Assert.That(director.Index, Is.EqualTo(2));
     }
 
@@ -103,9 +103,9 @@ public class DemoDirectorTests
         var snapshot = Snapshot();
 
         _first = true;
-        director.Observe(snapshot, ArchiveRetrieval.Preset, false);
+        director.Observe(snapshot, CorridorWatch.Preset, false);
         _first = false;
-        var advanced = director.Observe(snapshot, ArchiveRetrieval.Preset, false);
+        var advanced = director.Observe(snapshot, CorridorWatch.Preset, false);
 
         Assert.That(advanced, Is.False);
         Assert.That(director.Ticks, Is.EqualTo(new[] { true, false }));
@@ -122,9 +122,9 @@ public class DemoDirectorTests
         var snapshot = Snapshot();
 
         _first = true;
-        Assert.That(director.Observe(snapshot, ArchiveRetrieval.Preset, false), Is.False);
+        Assert.That(director.Observe(snapshot, CorridorWatch.Preset, false), Is.False);
         _second = true;
-        var advanced = director.Observe(snapshot, ArchiveRetrieval.Preset, false);
+        var advanced = director.Observe(snapshot, CorridorWatch.Preset, false);
 
         Assert.That(advanced, Is.True);
         Assert.That(director.Index, Is.EqualTo(2));
@@ -141,7 +141,7 @@ public class DemoDirectorTests
         director.Acknowledge();
         _first = _second = true;
         var snapshot = Snapshot();
-        director.Observe(snapshot, ArchiveRetrieval.Preset, false);
+        director.Observe(snapshot, CorridorWatch.Preset, false);
         director.Acknowledge();
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished));
@@ -150,7 +150,7 @@ public class DemoDirectorTests
 
         director.Acknowledge();
         director.ShowHint();
-        var advanced = director.Observe(snapshot, ArchiveRetrieval.Preset, false);
+        var advanced = director.Observe(snapshot, CorridorWatch.Preset, false);
 
         Assert.That(advanced, Is.False);
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished));
@@ -173,7 +173,7 @@ public class DemoDirectorTests
     public void Next_JumpsToTheNamedBeat()
     {
         var director = new DemoDirector(new[] { Plate("a", _ => "c"), Plate("b"), Plate("c") });
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
 
         director.Acknowledge();
 
@@ -185,7 +185,7 @@ public class DemoDirectorTests
     public void Next_CanJumpBack_SoTheDemoCanLoop()
     {
         var director = new DemoDirector(new[] { Plate("a"), Plate("b", _ => "a") });
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
         director.Acknowledge();
 
         director.Acknowledge();
@@ -198,7 +198,7 @@ public class DemoDirectorTests
     public void Next_ReturningNull_TakesTheFollowingBeat()
     {
         var director = new DemoDirector(new[] { Plate("a", _ => null), Plate("b"), Plate("c") });
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
 
         director.Acknowledge();
 
@@ -221,7 +221,7 @@ public class DemoDirectorTests
     public void Next_NamingNoBeat_Throws()
     {
         var director = new DemoDirector(new[] { Plate("a", _ => "nowhere"), Plate("b") });
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
 
         var thrown = Assert.Throws<InvalidOperationException>(() => director.Acknowledge());
 
@@ -234,28 +234,28 @@ public class DemoDirectorTests
         var director = new DemoDirector(new[]
         {
             new Beat("open", BeatKind.Directive, "K", "Open", new[] { "a" },
-                new[] { new Objective("the program is on screen", d => d.ProgramOpen && d.Program == ArchiveRetrieval.Preset) },
+                new[] { new Objective("the program is on screen", d => d.ProgramOpen && d.Program == CorridorWatch.Preset) },
                 null, Array.Empty<string>()),
             Plate("after"),
         });
         director.Acknowledge();
         var snapshot = Snapshot();
 
-        Assert.That(director.Observe(snapshot, ArchiveRetrieval.Preset, false), Is.False);
+        Assert.That(director.Observe(snapshot, CorridorWatch.Preset, false), Is.False);
         Assert.That(director.Ticks, Is.EqualTo(new[] { false }));
 
-        Assert.That(director.Observe(snapshot, ArchiveRetrieval.Preset, true), Is.True);
+        Assert.That(director.Observe(snapshot, CorridorWatch.Preset, true), Is.True);
         Assert.That(director.Current.Id, Is.EqualTo("after"));
     }
 
-    private static readonly StratumId Archive = new("native_archive");
+    private static readonly StratumId DayBehind = new("native_day_behind");
 
-    private static MissionProgram Recovering() => new(ArchiveRetrieval.Preset.Rules
+    private static MissionProgram Recovering() => new(CorridorWatch.Preset.Rules
         .Select((rule, i) => i != 2
             ? rule
             : new MissionRule(rule.When, new MissionStatement[]
             {
-                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.TakeSample),
+                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.Record),
             }))
         .ToList());
 
@@ -280,7 +280,7 @@ public class DemoDirectorTests
 
     private static Beat Debrief(string id = "debrief") => new(id, BeatKind.Debrief, "", id, new[] { id }, Array.Empty<Objective>(), null, Array.Empty<string>());
 
-    private static DebriefSource Source => new(Archive, ArchiveRetrieval.Resolve);
+    private static DebriefSource Source => new(DayBehind, CorridorWatch.Resolve);
 
     [Test]
     public void TheDebrief_JudgesTheProgramTheCraftLaunchedWith()
@@ -288,16 +288,16 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("end") }, Source);
         director.Acknowledge();
-        vessel.LaunchToTheArchive();
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+        vessel.LaunchToTheDayBehind();
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
 
         // The player fixes the program while the craft is away; the craft flew the preset.
         FlyHome(vessel, director, Recovering());
 
         Assert.That(director.Current.Id, Is.EqualTo("debrief"));
         Assert.That(director.LastDebrief, Is.Not.Null);
-        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Scorched));
-        Assert.That(director.LastDebrief.Outcome, Is.EqualTo(ArchiveRetrieval.Resolve(ArchiveRetrieval.Preset)));
+        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
+        Assert.That(director.LastDebrief.Outcome, Is.EqualTo(CorridorWatch.Resolve(CorridorWatch.Preset)));
         Assert.That(director.LastDebrief.Attempt, Is.EqualTo(1));
         Assert.That(director.LastDebrief.Failures, Is.EqualTo(1));
         Assert.That(director.LastDebrief.Mission, Is.EqualTo(vessel.Engine.Snapshot.Missions.Single().Id));
@@ -309,14 +309,14 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("end") }, Source);
         director.Acknowledge();
-        vessel.LaunchToTheArchive();
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+        vessel.LaunchToTheDayBehind();
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
         var mission = vessel.Engine.Snapshot.Missions.Single().Id;
 
         // The program on screen changes after the launch; the trip keeps the one it flew.
         director.Observe(vessel.Engine.Snapshot, Recovering(), false);
 
-        Assert.That(director.ProgramOf(mission), Is.SameAs(ArchiveRetrieval.Preset));
+        Assert.That(director.ProgramOf(mission), Is.SameAs(CorridorWatch.Preset));
         Assert.That(director.ProgramOf(new MissionId(mission.Value + 99)), Is.Null);
     }
 
@@ -326,7 +326,7 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), Plate("end") }, Source);
         director.Acknowledge();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         var mission = vessel.Engine.Snapshot.Missions.Single().Id;
 
         // The shell hands the launch to the Missions panel before the director sees it: until the
@@ -334,16 +334,16 @@ public class DemoDirectorTests
         // which is the one about to be captured.
         Assert.That(director.ProgramOf(mission), Is.Null);
 
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
 
         // The presenter adds the fix mid-flight and features the trip again: the feed rebinds, and
         // must still walk the preset the debrief will judge.
         var edited = Recovering();
         director.Observe(vessel.Engine.Snapshot, edited, false);
 
-        Assert.That(director.ProgramOf(mission), Is.SameAs(ArchiveRetrieval.Preset));
-        Assert.That(ArchiveRetrieval.Resolve(director.ProgramOf(mission)!).Kind, Is.EqualTo(OutcomeKind.Scorched));
-        Assert.That(ArchiveRetrieval.Resolve(edited).Kind, Is.EqualTo(OutcomeKind.Recovered));
+        Assert.That(director.ProgramOf(mission), Is.SameAs(CorridorWatch.Preset));
+        Assert.That(CorridorWatch.Resolve(director.ProgramOf(mission)!).Kind, Is.EqualTo(OutcomeKind.Spotted));
+        Assert.That(CorridorWatch.Resolve(edited).Kind, Is.EqualTo(OutcomeKind.Recorded));
     }
 
     [Test]
@@ -360,10 +360,10 @@ public class DemoDirectorTests
         var director = new DemoDirector(new[] { twoHome, Debrief(), spy }, Source);
         director.Acknowledge();
 
-        vessel.LaunchToTheArchive();
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
-        FlyHome(vessel, director, ArchiveRetrieval.Preset);
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
+        FlyHome(vessel, director, CorridorWatch.Preset);
+        vessel.LaunchToTheDayBehind();
         director.Observe(vessel.Engine.Snapshot, Recovering(), false);
         FlyHome(vessel, director, Recovering());
 
@@ -371,9 +371,9 @@ public class DemoDirectorTests
         Assert.That(director.Current.Id, Is.EqualTo("debrief"));
         Assert.That(missions, Has.Count.EqualTo(2));
         Assert.That(director.LastDebrief!.Mission, Is.EqualTo(missions.MaxBy(m => m.Id.Value)!.Id));
-        Assert.That(director.LastDebrief.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered));
+        Assert.That(director.LastDebrief.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
         Assert.That(director.LastDebrief.Attempt, Is.EqualTo(1));
-        Assert.That(director.LastDebrief.Failures, Is.EqualTo(0), "the earlier scorched trip was retired, not judged");
+        Assert.That(director.LastDebrief.Failures, Is.EqualTo(0), "the earlier spotted trip was retired, not judged");
 
         director.Acknowledge();
         director.Acknowledge();
@@ -390,13 +390,13 @@ public class DemoDirectorTests
             new[] { new Objective("never", d => { seen = d; return false; }) }, null, Array.Empty<string>());
         var director = new DemoDirector(new[] { TheTrip(), Debrief(), spy }, Source);
         director.Acknowledge();
-        vessel.LaunchToTheArchive();
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
-        FlyHome(vessel, director, ArchiveRetrieval.Preset);
+        vessel.LaunchToTheDayBehind();
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
+        FlyHome(vessel, director, CorridorWatch.Preset);
 
         director.Acknowledge();
         director.Acknowledge();
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
 
         Assert.That(seen!.Debriefed, Is.EqualTo(new[] { vessel.Engine.Snapshot.Missions.Single().Id }));
         Assert.That(seen.LastDebrief, Is.SameAs(director.LastDebrief));
@@ -418,7 +418,7 @@ public class DemoDirectorTests
             director.Acknowledge();
             Assert.That(director.Current.Id, Is.EqualTo("trip"));
             director.Acknowledge();
-            vessel.LaunchToTheArchive();
+            vessel.LaunchToTheDayBehind();
             director.Observe(vessel.Engine.Snapshot, program, false);
             FlyHome(vessel, director, program);
             Assert.That(director.Current.Id, Is.EqualTo("debrief"));
@@ -426,27 +426,27 @@ public class DemoDirectorTests
             Assert.That(director.Current.Id, Is.EqualTo("again"));
         }
 
-        Round(ArchiveRetrieval.Preset);
+        Round(CorridorWatch.Preset);
         Assert.That(director.LastDebrief!.Failures, Is.EqualTo(1));
         Assert.That(director.DebriefHintAvailable, Is.False, "one failure is not yet worth a hint");
 
-        Round(ArchiveRetrieval.Preset);
+        Round(CorridorWatch.Preset);
         Assert.That(director.LastDebrief!.Failures, Is.EqualTo(2));
         Assert.That(director.LastDebrief.Attempt, Is.EqualTo(2));
         Assert.That(director.DebriefHintAvailable, Is.True);
 
         Round(Recovering());
-        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered));
+        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
         Assert.That(director.LastDebrief.Attempt, Is.EqualTo(3));
         Assert.That(director.LastDebrief.Failures, Is.EqualTo(2));
-        Assert.That(director.DebriefHintAvailable, Is.False, "a recovered trip needs no fix");
+        Assert.That(director.DebriefHintAvailable, Is.False, "a recorded trip needs no fix");
     }
 
     [Test]
     public void ADebrief_WithNothingDelivered_LeavesTheLastOneAsItWas()
     {
         var director = new DemoDirector(new[] { Plate("a"), Debrief(), Plate("end") }, Source);
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
 
         director.Acknowledge();
 
@@ -459,15 +459,15 @@ public class DemoDirectorTests
     private static DemoDirector LoopDirector() =>
         new(new[] { TheTrip(), Debrief(), Plate("again", _ => "trip") }, Source);
 
-    /// <summary>One scorched trip flown, landed and judged, the director standing on the debrief beat.</summary>
-    private static (Vessel Vessel, DemoDirector Director) AfterOneScorchedTrip(IReadOnlyList<Beat>? beats = null)
+    /// <summary>One spotted trip flown, landed and judged, the director standing on the debrief beat.</summary>
+    private static (Vessel Vessel, DemoDirector Director) AfterOneSpottedTrip(IReadOnlyList<Beat>? beats = null)
     {
         var vessel = new Vessel();
         var director = beats is null ? LoopDirector() : new DemoDirector(beats, Source);
         director.Acknowledge();
-        vessel.LaunchToTheArchive();
-        director.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
-        FlyHome(vessel, director, ArchiveRetrieval.Preset);
+        vessel.LaunchToTheDayBehind();
+        director.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
+        FlyHome(vessel, director, CorridorWatch.Preset);
         Assert.That(director.Current.Id, Is.EqualTo("debrief"));
         return (vessel, director);
     }
@@ -478,7 +478,7 @@ public class DemoDirectorTests
         var director = new DemoDirector(new[] { Plate("a"), Plate("b", _ => "a"), Plate("c") });
         Assert.That(director.Visit, Is.EqualTo(0));
 
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
         director.Acknowledge();
         Assert.That(director.Current.Id, Is.EqualTo("b"));
         Assert.That(director.Visit, Is.EqualTo(1));
@@ -494,7 +494,7 @@ public class DemoDirectorTests
     [Test]
     public void Remember_ThenRestore_IntoAFreshDirector_GivesTheSameBeat_TheSameVisit_AndTheSameDebrief()
     {
-        var (_, director) = AfterOneScorchedTrip();
+        var (_, director) = AfterOneSpottedTrip();
         var memory = director.Remember();
         var fresh = LoopDirector();
 
@@ -514,19 +514,19 @@ public class DemoDirectorTests
     [Test]
     public void ARestoredDirector_CountsTheNextTripAsTheFollowingAttempt()
     {
-        var (vessel, director) = AfterOneScorchedTrip();
+        var (vessel, director) = AfterOneSpottedTrip();
         var restored = LoopDirector();
         restored.Restore(director.Remember());
-        restored.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
+        restored.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
 
         restored.Acknowledge();
         Assert.That(restored.Current.Id, Is.EqualTo("again"));
         restored.Acknowledge();
         Assert.That(restored.Current.Id, Is.EqualTo("trip"));
         restored.Acknowledge();
-        vessel.LaunchToTheArchive();
-        restored.Observe(vessel.Engine.Snapshot, ArchiveRetrieval.Preset, false);
-        FlyHome(vessel, restored, ArchiveRetrieval.Preset);
+        vessel.LaunchToTheDayBehind();
+        restored.Observe(vessel.Engine.Snapshot, CorridorWatch.Preset, false);
+        FlyHome(vessel, restored, CorridorWatch.Preset);
 
         Assert.That(restored.Current.Id, Is.EqualTo("debrief"));
         Assert.That(restored.LastDebrief!.Attempt, Is.EqualTo(2));
@@ -541,7 +541,7 @@ public class DemoDirectorTests
         director.Acknowledge();
         director.ShowHint();
         _first = true;
-        director.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        director.Observe(Snapshot(), CorridorWatch.Preset, false);
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Tracking));
         var memory = director.Remember();
 
@@ -570,7 +570,7 @@ public class DemoDirectorTests
     [Test]
     public void Restore_RefusesADebriefThatNamesNoCapturedTrip()
     {
-        var (_, director) = AfterOneScorchedTrip();
+        var (_, director) = AfterOneSpottedTrip();
         var memory = director.Remember();
         var index = director.Index;
         var visit = director.Visit;
@@ -593,14 +593,14 @@ public class DemoDirectorTests
         Assert.That(thrown!.Message, Does.Contain("'a'"));
     }
 
-    /// <summary>The demo's shape: a trip, a debrief that sends a recovery to the evidence and a failure to the fix.</summary>
+    /// <summary>The demo's shape: a trip, a debrief that sends a recording to the evidence and a failure to the fix.</summary>
     private static Beat[] DebriefFixEvidence() => new[]
     {
         TheTrip(),
         new Beat("debrief", BeatKind.Debrief, "", "debrief", new[] { "debrief" }, Array.Empty<Objective>(), null, Array.Empty<string>(),
-            d => d.LastDebrief!.Outcome.Kind == OutcomeKind.Recovered ? "evidence" : "fix"),
+            d => d.LastDebrief!.Outcome.Kind == OutcomeKind.Recorded ? "lead" : "fix"),
         Plate("fix", _ => "trip"),
-        Plate("evidence"),
+        Plate("lead"),
     };
 
     private static DirectorMemory MemoryAfterOneTripFlownWith(MissionProgram program)
@@ -608,7 +608,7 @@ public class DemoDirectorTests
         var vessel = new Vessel();
         var director = new DemoDirector(DebriefFixEvidence(), Source);
         director.Acknowledge();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         director.Observe(vessel.Engine.Snapshot, program, false);
         FlyHome(vessel, director, program);
         Assert.That(director.Current.Id, Is.EqualTo("debrief"));
@@ -616,28 +616,28 @@ public class DemoDirectorTests
     }
 
     [Test]
-    public void ARestoredDebrief_AfterARecovery_GoesToTheEvidence_OnceObserved()
+    public void ARestoredDebrief_AfterARecording_GoesToTheLead_OnceObserved()
     {
         var memory = MemoryAfterOneTripFlownWith(Recovering());
         var restored = new DemoDirector(DebriefFixEvidence(), Source);
         restored.Restore(memory);
-        Assert.That(restored.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered));
+        Assert.That(restored.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
 
         restored.Observe(Snapshot(), Recovering(), false);
         restored.Acknowledge();
 
-        Assert.That(restored.Current.Id, Is.EqualTo("evidence"));
+        Assert.That(restored.Current.Id, Is.EqualTo("lead"));
     }
 
     [Test]
-    public void ARestoredDebrief_AfterAScorching_GoesToTheFix_OnceObserved()
+    public void ARestoredDebrief_AfterASpotting_GoesToTheFix_OnceObserved()
     {
-        var memory = MemoryAfterOneTripFlownWith(ArchiveRetrieval.Preset);
+        var memory = MemoryAfterOneTripFlownWith(CorridorWatch.Preset);
         var restored = new DemoDirector(DebriefFixEvidence(), Source);
         restored.Restore(memory);
-        Assert.That(restored.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Scorched));
+        Assert.That(restored.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
 
-        restored.Observe(Snapshot(), ArchiveRetrieval.Preset, false);
+        restored.Observe(Snapshot(), CorridorWatch.Preset, false);
         restored.Acknowledge();
 
         Assert.That(restored.Current.Id, Is.EqualTo("fix"));

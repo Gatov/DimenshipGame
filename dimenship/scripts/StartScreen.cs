@@ -329,7 +329,7 @@ public partial class StartScreen : Control
 
     /// <summary>
     /// The story's guided start: the director's beats over the campaign scenario, which is Free
-    /// play's vessel with the story's locks on, so the Archive opens when the lawyer's plate is
+    /// play's vessel with the story's locks on, so the day-behind site opens when the lawyer's plate is
     /// acknowledged. The scenario has no intro of its own, so no campaign intro opens over the
     /// director's intro plate.
     /// </summary>

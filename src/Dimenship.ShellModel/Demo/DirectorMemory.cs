@@ -1,7 +1,7 @@
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// One archive trip the director saw launch, and the program it launched with. A checkpoint keeps
+/// One watch trip the director saw launch, and the program it launched with. A checkpoint keeps
 /// this pair, and not the outcome, because a trip is judged by the program it flew and the
 /// resolver is a pure function of that program: the outcome can be worked out again exactly,
 /// while one stored beside it could disagree with the program that is supposed to explain it.

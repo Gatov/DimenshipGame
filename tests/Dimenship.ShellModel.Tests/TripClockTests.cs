@@ -8,7 +8,7 @@ namespace Dimenship.ShellModel.Tests;
 
 public class TripClockTests
 {
-    private static readonly StratumId Archive = new("native_archive");
+    private static readonly StratumId DayBehind = new("native_day_behind");
 
     private static StratumDefinition Site(string id) => Vessel.Catalog.Strata.Single(s => s.Id.Value == id);
 
@@ -19,7 +19,7 @@ public class TripClockTests
     /// <summary>One tick at a time from the launch to the landing, each snapshot's moment at each sub-tick given.</summary>
     private static List<(long Tick, MissionState Mission, TripMoment Moment, int Sub)> Fly(Vessel vessel, params int[] subs)
     {
-        var site = Site("native_archive");
+        var site = Site("native_day_behind");
         var seen = new List<(long, MissionState, TripMoment, int)>();
         for (var i = 0; i < 1_000; i++)
         {
@@ -40,8 +40,8 @@ public class TripClockTests
     public void TheTrip_ReachesAThousand_OnTheTickItLands()
     {
         var vessel = new Vessel();
-        vessel.LaunchToTheArchive();
-        var site = Site("native_archive");
+        vessel.LaunchToTheDayBehind();
+        var site = Site("native_day_behind");
         var launched = TheTrip(vessel);
 
         // The trip is measured from DepartedAtTick, so that has to be the tick of the launch.
@@ -72,7 +72,7 @@ public class TripClockTests
     public void TheMoment_NeverGoesBackward_AsTicksAndSubTicksAdvance()
     {
         var vessel = new Vessel();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         var moments = Fly(vessel, 0, 250, 999);
 
         for (var i = 1; i < moments.Count; i++)
@@ -88,7 +88,7 @@ public class TripClockTests
     public void APhase_StartsAtZero_AndEndsAtAThousand()
     {
         var vessel = new Vessel();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         var moments = Fly(vessel, 0, 999);
 
         var firstOutbound = moments.First(m => m.Moment.Phase == MissionPhase.Outbound && m.Sub == 0);
@@ -102,35 +102,35 @@ public class TripClockTests
     public void ACancelledTrip_HasNoMoment_AndIsNotOnScreen()
     {
         var vessel = new Vessel();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         var mission = TheTrip(vessel);
 
         Assert.That(vessel.Engine.Execute(new CancelExpedition(mission.Id)), Is.InstanceOf<CommandAccepted>());
 
         var cancelled = TheTrip(vessel);
         Assert.That(cancelled.Phase, Is.EqualTo(MissionPhase.Cancelled));
-        Assert.That(TripClock.Of(cancelled, Site("native_archive"), vessel.Engine.Snapshot.Tick, 0), Is.Null);
-        Assert.That(TripOnScreen.Pick(vessel.Engine.Snapshot, new[] { Archive }), Is.Null);
+        Assert.That(TripClock.Of(cancelled, Site("native_day_behind"), vessel.Engine.Snapshot.Tick, 0), Is.Null);
+        Assert.That(TripOnScreen.Pick(vessel.Engine.Snapshot, new[] { DayBehind }), Is.Null);
     }
 
     [Test]
     public void ADeliveredTrip_IsNotOnScreen()
     {
         var vessel = new Vessel();
-        vessel.LaunchToTheArchive();
+        vessel.LaunchToTheDayBehind();
         Fly(vessel, 0);
 
         Assert.That(TheTrip(vessel).Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(TripOnScreen.Pick(vessel.Engine.Snapshot, new[] { Archive }), Is.Null);
+        Assert.That(TripOnScreen.Pick(vessel.Engine.Snapshot, new[] { DayBehind }), Is.Null);
     }
 
     [Test]
     public void OnScreen_IsTheNewestTripUnderWay_AtASiteWithAScene()
     {
         var vessel = new Vessel();
-        var template = new MissionState(new MissionId(3), Archive, new ExecutorId("dock_a"), MissionKind.Investigation,
+        var template = new MissionState(new MissionId(3), DayBehind, new ExecutorId("dock_a"), MissionKind.Investigation,
             MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new StorageId("dock_a_hold"),
-            SiteWork.Of(Site("native_archive"), DockCraftHold));
+            SiteWork.Of(Site("native_day_behind"), DockCraftHold));
         var rift = new StratumId("shallow_rift");
         var snapshot = vessel.Engine.Snapshot with
         {
@@ -143,8 +143,8 @@ public class TripClockTests
             },
         };
 
-        Assert.That(TripOnScreen.Pick(snapshot, new[] { Archive })!.Id, Is.EqualTo(new MissionId(5)));
-        Assert.That(TripOnScreen.Pick(snapshot, new[] { Archive, rift })!.Id, Is.EqualTo(new MissionId(7)));
+        Assert.That(TripOnScreen.Pick(snapshot, new[] { DayBehind })!.Id, Is.EqualTo(new MissionId(5)));
+        Assert.That(TripOnScreen.Pick(snapshot, new[] { DayBehind, rift })!.Id, Is.EqualTo(new MissionId(7)));
         Assert.That(TripOnScreen.Pick(snapshot, new[] { new StratumId("elsewhere") }), Is.Null);
     }
 

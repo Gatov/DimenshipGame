@@ -316,7 +316,7 @@ public sealed partial class MissionFeedView : Control
         var remaining = length - (moment.TripPermille * length / 1000);
 
         // The cargo landed in the craft of the site's amount, where the site is mined by sorties;
-        // a timed site (the archive) carries no amount, so its one bar is the trip's progress.
+        // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
         var cargo = sorties is not null && sorties.Amount > 0;
         var key = new Shown(moment.Phase, sorties?.Current, alarm, remaining, cargo ? sorties!.Mined : moment.TripPermille);
         if (key == _readings)

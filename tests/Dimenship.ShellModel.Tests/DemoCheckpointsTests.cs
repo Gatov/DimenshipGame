@@ -31,7 +31,7 @@ public class DemoCheckpointsTests
         Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
         {
             "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-lawyer", "05-evidence_bot",
-            "06-program", "07-archive", "08-debrief", "09-fix", "10-debrief", "11-evidence",
+            "06-program", "07-watch", "08-debrief", "09-fix", "10-debrief", "11-lead",
         }));
     }
 
@@ -70,9 +70,9 @@ public class DemoCheckpointsTests
                 });
 
             Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"{recorded.Stem} stuck on {director.Current.Id}");
-            Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered), recorded.Stem);
+            Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded), recorded.Stem);
             if (checkpoint.Director.Visit < 8)
-                Assert.That(debriefs[0], Is.EqualTo(OutcomeKind.Scorched), $"{recorded.Stem} first debrief");
+                Assert.That(debriefs[0], Is.EqualTo(OutcomeKind.Spotted), $"{recorded.Stem} first debrief");
         }
     }
 

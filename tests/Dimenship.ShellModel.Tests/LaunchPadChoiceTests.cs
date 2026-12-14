@@ -16,12 +16,12 @@ public class LaunchPadChoiceTests
 
     private static ExecutorId? Choice(Vessel vessel) => LaunchPadChoice.For(vessel.Engine.Snapshot, Pads);
 
-    /// <summary>Crews the pad with an evidence bot from the hangar and sends it to the archive.</summary>
+    /// <summary>Crews the pad with an evidence bot from the hangar and sends it to the corridor.</summary>
     private static void SendFrom(Vessel vessel, ExecutorId pad)
     {
         vessel.Commission(pad);
         vessel.PutInHangar(new ItemId("evidence_bot"));
-        var result = vessel.Engine.Execute(new LaunchExpedition(pad, new StratumId("native_archive")));
+        var result = vessel.Engine.Execute(new LaunchExpedition(pad, new StratumId("native_day_behind")));
         Assert.That(result, Is.Not.InstanceOf<CommandRefused>(), (result as CommandRefused)?.Reason);
     }
 

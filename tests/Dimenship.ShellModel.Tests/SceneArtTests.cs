@@ -18,7 +18,7 @@ public class SceneArtTests
     private static SceneArt Scene(string scene) => SceneArtSerializer.Load(SidecarOf(scene)).Art!;
 
     [TestCase("shallow_rift")]
-    [TestCase("native_archive")]
+    [TestCase("native_day_behind")]
     public void EveryShippedScene_Loads_WithNoWarnings(string scene)
     {
         var result = SceneArtSerializer.Load(SidecarOf(scene));
@@ -32,11 +32,11 @@ public class SceneArtTests
     public void EveryShippedScene_IsOnTheSharedCanvas()
     {
         Assert.That(Scene("shallow_rift").Canvas, Is.EqualTo((1600, 300)));
-        Assert.That(Scene("native_archive").Canvas, Is.EqualTo((1600, 300)));
+        Assert.That(Scene("native_day_behind").Canvas, Is.EqualTo((1600, 300)));
     }
 
     [TestCase("shallow_rift")]
-    [TestCase("native_archive")]
+    [TestCase("native_day_behind")]
     public void EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox(string scene)
     {
         // LaserArt fits the SVG's viewBox into the stage, while the actors are placed through the
@@ -52,13 +52,13 @@ public class SceneArtTests
     [Test]
     public void EveryPlaceATimelineNames_IsPlacedInItsScene()
     {
-        var archive = new StratumId("native_archive");
+        var corridor = new StratumId("native_day_behind");
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
             ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
             ("shallow_rift", "rift, two bots", DemoTimelines.Rift(WorkAt("shallow_rift", bots: 2))),
-            ("native_archive", "preset", DemoTimelines.For(archive, ArchiveRetrieval.Preset, WorkAt("native_archive"))!),
-            ("native_archive", "fix", DemoTimelines.For(archive, DemoPlaythrough.AuthoredFix, WorkAt("native_archive"))!),
+            ("native_day_behind", "preset", DemoTimelines.For(corridor, CorridorWatch.Preset, WorkAt("native_day_behind"))!),
+            ("native_day_behind", "fix", DemoTimelines.For(corridor, DemoPlaythrough.AuthoredFix, WorkAt("native_day_behind"))!),
         };
 
         foreach (var (scene, trip, timeline) in cases)

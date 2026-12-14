@@ -14,7 +14,7 @@ public class PacedSortieTests
         Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
         Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold);
 
-    private static SiteWork ArchiveWork => SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_archive"))!, craftHold: null);
+    private static SiteWork DayBehindWork => SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_day_behind"))!, craftHold: null);
 
     private const int AtOne = 1000, AtFive = 200, AtThirty = 33;
 
@@ -57,12 +57,12 @@ public class PacedSortieTests
     }
 
     [Test]
-    public void AtTheArchive_TheKernelsMomentIsDrawn()
+    public void AtTheDayBehind_TheKernelsMomentIsDrawn()
     {
-        var work = ArchiveWork;
+        var work = DayBehindWork;
         var kernel = Working(400);
 
-        var drawn = PacedSortie.Moment(kernel, work, DemoTimelines.Archive(ArchiveRetrieval.Walk(ArchiveRetrieval.Preset)), 1500, AtOne);
+        var drawn = PacedSortie.Moment(kernel, work, DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Preset)), 1500, AtOne);
 
         Assert.That(work.Sorties, Is.Zero);
         Assert.That(drawn, Is.EqualTo(kernel));

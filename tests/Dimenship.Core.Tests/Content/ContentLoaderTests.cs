@@ -1004,7 +1004,7 @@ public class ContentLoaderTests
     {
         Assert.That(Shipped.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftBays, Is.EqualTo(2));
         Assert.That(Shipped.Catalog.Stratum(new StratumId("shallow_rift"))!.BotLimit, Is.EqualTo(2));
-        Assert.That(Shipped.Catalog.Stratum(new StratumId("native_archive"))!.BotLimit, Is.EqualTo(1));
+        Assert.That(Shipped.Catalog.Stratum(new StratumId("native_day_behind"))!.BotLimit, Is.EqualTo(1));
     }
 
     [Test]

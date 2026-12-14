@@ -490,7 +490,7 @@ public sealed partial class DemoOverlay : Control
         var opens = _director.Stage == DirectorStage.Briefing ? _director.Current.OpensProgram : null;
 
         // The same press records the beat's story flag, before the director moves on, so the lawyer's
-        // request has opened the Archive by the time the next directive names it. Asked of the beat
+        // request has opened the day-behind site by the time the next directive names it. Asked of the beat
         // against the latest snapshot, which is what the playthrough asks, so neither records twice.
         if (_director.Stage == DirectorStage.Briefing && _snapshot is not null
             && _director.Current.FlagToRecord(_snapshot) is { } flag)
@@ -636,7 +636,7 @@ public sealed partial class DemoOverlay : Control
         {
             case View.Briefing:
                 // A debrief offers its hint only once the trip has failed twice: the first
-                // failure is the demo's point, and a recovery needs none.
+                // failure is the demo's point, and a clean recording needs none.
                 var hasHint = beat.Hint is not null
                               && (beat.Kind != BeatKind.Debrief || _director.DebriefHintAvailable);
                 _panel.Refresh(_director.Ticks, _director.HintShown, hasHint, _snapshot?.Tick);

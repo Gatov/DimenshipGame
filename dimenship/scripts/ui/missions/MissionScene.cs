@@ -91,7 +91,7 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The station ring's radius in scene units, where its arc turns and the shift's ripple settles:
-    /// the Rift's dashed ring, which the archive's craft shares (rift mining animation spec, Decision 7).
+    /// the Rift's dashed ring, which the corridor's craft shares (rift mining animation spec, Decision 7).
     /// </summary>
     private const int StationRadius = 78;
 
@@ -157,7 +157,7 @@ public sealed partial class MissionScene : Control
     /// because a mark is a function of one miner's pose and facing and two miners cutting two rocks
     /// need two beams. Built by <see cref="Bind"/> to the timeline's lane count and never per frame,
     /// so a one-bot trip has none and draws the nodes it drew before crews. The first lane is
-    /// <see cref="_bot"/>, which every trip has, so the archive's walker and its alarm ring are
+    /// <see cref="_bot"/>, which every trip has, so the corridor's walker and its alarm ring are
     /// untouched by a crew.
     /// </summary>
     private readonly List<CrewLane> _crew = new();
@@ -470,7 +470,7 @@ public sealed partial class MissionScene : Control
             _worked[place] = (sortie, stand);
         }
 
-        // The glyph is the timeline's (a walker at the archive, the funnel drone at the rift), and
+        // The glyph is the timeline's (a walker at the corridor, the funnel drone at the rift), and
         // Layout below rasterises it under its own name, which is its cache key, at its own size.
         _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
         SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
@@ -1304,7 +1304,7 @@ public sealed partial class MissionScene : Control
     /// not place, worded as a problem, or null. Checked once here rather than per frame, because a
     /// lookup that failed mid-trip would throw on every frame from the one where the bot set off
     /// for it; and refused as a whole scene rather than by skipping the actor, because a bot that
-    /// vanished on its way to the shelf would read as the program's doing.
+    /// vanished on its way to the corner would read as the program's doing.
     /// </summary>
     private static string? MissingPlace(StratumId site, SceneArt art, MissionTimeline timeline)
     {

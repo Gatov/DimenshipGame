@@ -19,7 +19,7 @@ public static class StoryPlates
 {
     /// <summary>
     /// The lawyer's request: Mara Quell asks for evidence, which is what opens the Native Strata
-    /// Archive in a campaign with story locks (<see cref="LawyerRequest"/>).
+    /// a day behind in a campaign with story locks (<see cref="LawyerRequest"/>).
     /// </summary>
     public static ScenarioIntro Lawyer { get; } = new(
         "A MESSAGE FROM HOME",

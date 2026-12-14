@@ -1,0 +1,13 @@
+{
+  "notes": "Placement for the artwork of the Native Strata a day behind (native_day_behind.svg), drawn for now as the old archive's ruined hall seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox, and each must match the drawing. The top and bottom 40 units hold no place, because the feed's header and its bar and ticker sit over them. landing is the pad's centre at the left, where the craft rests in its well; the four walkers' places stand 22 units above the walkway along the bottom, which is where a bot's and a patrol's feet stand, left to right: alcove the hall's doorway under its lintel, corner the floor mark before the bracketed slot low on the shelf, patrol_watch the small ring before the shelf at the centre of the dashed sightline arc, and patrol_post the booth's centre, so the patrol walks left from its post to look at the shelf. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place landing, where the craft shifts in and out (it has no approach: it moves by dimensional shift).",
+  "scene": "native_day_behind",
+  "artwork": "native_day_behind.svg",
+  "canvas": { "width": 1600, "height": 300 },
+  "places": {
+    "landing": { "x": 165, "y": 194 },
+    "alcove": { "x": 352, "y": 202 },
+    "corner": { "x": 858, "y": 202 },
+    "patrol_post": { "x": 1420, "y": 202 },
+    "patrol_watch": { "x": 1126, "y": 202 }
+  }
+}

@@ -333,7 +333,7 @@ public sealed partial class BriefingPanel : PanelContainer
     }
 
     /// <summary>
-    /// Lays the panel out as the debrief of the latest archive trip: the kicker counts the attempt,
+    /// Lays the panel out as the debrief of the latest watch trip: the kicker counts the attempt,
     /// the title is the outcome's headline, and the body is the rule trace, one line per rule that
     /// fired. A trace line is a reading and draws in the fixed-width face, so rule numbers line up;
     /// the last line is the conclusion and is a sentence, so it draws as one. With no

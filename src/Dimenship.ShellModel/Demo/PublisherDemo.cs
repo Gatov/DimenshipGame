@@ -27,9 +27,9 @@ namespace Dimenship.ShellModel.Demo;
 /// Introduction plays when its first mining trip is home, so one sentence serves both.
 /// </para>
 /// <para>
-/// The path is a loop. <c>archive</c> sends the evidence bot out, <c>debrief</c> judges the trip by
-/// the program it launched with, and a trip that was not recovered goes on to <c>fix</c>, which
-/// sends the bot again and returns to <c>debrief</c>. Only a recovery reaches <c>evidence</c>, so a
+/// The path is a loop. <c>corridor</c> sends the evidence bot out, <c>debrief</c> judges the trip by
+/// the program it launched with, and a trip that was not recorded goes on to <c>fix</c>, which
+/// sends the bot again and returns to <c>debrief</c>. Only a recording reaches <c>evidence</c>, so a
 /// presenter whose first program is already right is never walked through a fix they did not need.
 /// The beat list has no way to fail a presenter out of the demo: the loop ends when the program does.
 /// </para>
@@ -42,7 +42,7 @@ public static class PublisherDemo
     private const string ExtractionBot = "extraction_bot";
     private const string EvidenceBot = "evidence_bot";
     private const string ShallowRift = "shallow_rift";
-    private const string NativeArchive = "native_archive";
+    private const string NativeDayBehind = "native_day_behind";
     private const string MatterMix = "matter_mix";
 
     /// <summary>The beats, in the order the director walks them.</summary>
@@ -83,7 +83,7 @@ public static class PublisherDemo
         Plate("lawyer", StoryPlates.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
-            "The archive needs a different kind of bot. Have the factory make an evidence bot.",
+            "The corridor needs a different kind of bot. Have the factory make an evidence bot.",
             new[] { new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)) },
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
@@ -91,41 +91,41 @@ public static class PublisherDemo
         Directive(5, "program", "Program it",
             new[]
             {
-                "The evidence bot runs Archive Retrieval: walk to the archive, find the record shelf, take a sample, come home.",
+                "The evidence bot runs Corridor Watch: walk to the corridor, find the corridor corner, record, come home.",
                 "Read it through before the bot goes.",
             },
-            new[] { new Objective("Archive Retrieval is open in Programs", d => d.ProgramOpen) },
-            "Programs, then Archive Retrieval in the list.",
+            new[] { new Objective("Corridor Watch is open in Programs", d => d.ProgramOpen) },
+            "Programs, then Corridor Watch in the list.",
             "demo/program_card.svg",
-            opensProgram: ArchiveRetrieval.Key),
+            opensProgram: CorridorWatch.Key),
 
-        Directive(6, "archive", "Recover the evidence",
-            "Send the evidence bot to the Native Strata Archive and bring the craft home.",
+        Directive(6, "watch", "Recover the evidence",
+            "Send the evidence bot to the Native Strata · a day behind and bring the craft home.",
             new[]
             {
                 new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
-                new Objective("Launched to the Native Strata Archive", d => Undebriefed(d).Any()),
+                new Objective("Launched to the Native Strata · a day behind", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata Archive, then CONFIRM LAUNCH.",
-            "missions/scenes/native_archive.svg"),
+            "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and the Native Strata · a day behind, then CONFIRM LAUNCH.",
+            "missions/scenes/native_day_behind.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
-            "In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before TAKE SAMPLE.", Array.Empty<string>(),
-            Next: d => d.LastDebrief?.Outcome.Kind == OutcomeKind.Recovered ? "evidence" : "fix"),
+            "In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before RECORD.", Array.Empty<string>(),
+            Next: d => d.LastDebrief?.Outcome.Kind == OutcomeKind.Recorded ? "lead" : "fix"),
 
         Directive(7, "fix", "Fix the program",
             "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
             new[]
             {
-                new Objective("Relaunched to the archive", d => Undebriefed(d).Any()),
+                new Objective("Relaunched to the corridor", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Programs, Archive Retrieval. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata Archive, CONFIRM LAUNCH.",
+            "Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, the Native Strata · a day behind, CONFIRM LAUNCH.",
             "demo/program_card.svg",
             next: _ => "debrief"),
 
-        Plate("evidence", new[]
+        Plate("lead", new[]
         {
             "The archive kept the original: the door log that put me in Varn's lab was written three hours after he died.",
         }, "demo/evidence.svg"),
@@ -151,20 +151,20 @@ public static class PublisherDemo
         new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, body, objectives, hint, new[] { art }, next, opensProgram);
 
     /// <summary>
-    /// A director for the demo: these beats, judging trips to the Native Strata Archive by the
+    /// A director for the demo: these beats, judging trips to the Native Strata · a day behind by the
     /// stand-in resolver. The one place the two are put together, so the shell and the test that
     /// plays the demo through cannot build a director that judges differently.
     /// </summary>
     public static DemoDirector CreateDirector() =>
-        new(Beats, new DebriefSource(new StratumId(NativeArchive), ArchiveRetrieval.Resolve));
+        new(Beats, new DebriefSource(new StratumId(NativeDayBehind), CorridorWatch.Resolve));
 
     /// <summary>
-    /// The archive trips the director has not yet judged. "Undebriefed" is what lets the fix beat
+    /// The watch trips the director has not yet judged. "Undebriefed" is what lets the fix beat
     /// ask for a new launch: the first trip is still on the ledger and still delivered, and without
     /// the filter it would tick every objective of the beat the instant it opened.
     /// </summary>
     private static IEnumerable<MissionState> Undebriefed(DemoState d) =>
-        d.Snapshot.Missions.Where(m => m.Site.Value == NativeArchive && !d.Debriefed.Contains(m.Id));
+        d.Snapshot.Missions.Where(m => m.Site.Value == NativeDayBehind && !d.Debriefed.Contains(m.Id));
 
     private static bool Built(WorldSnapshot snapshot, string executor) =>
         snapshot.Executors.Any(e => e.Id.Value == executor && e.Built);

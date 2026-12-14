@@ -29,22 +29,22 @@ public class DemoPlaythroughTests
     {
         var entered = new List<(int Visit, string Id)>();
 
-        var transitions = PlayFresh(ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix, entered, out var director);
+        var transitions = PlayFresh(CorridorWatch.Preset, DemoPlaythrough.AuthoredFix, entered, out var director);
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
         Assert.That(entered.Select(e => e.Id), Is.EqualTo(new[]
         {
-            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "archive",
-            "debrief", "fix", "debrief", "evidence",
+            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "watch",
+            "debrief", "fix", "debrief", "lead",
         }));
         Assert.That(entered.Select(e => e.Visit), Is.EqualTo(Enumerable.Range(0, 12)));
         Assert.That(transitions, Has.Count.EqualTo(12));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
-        Assert.That(transitions[^1], Does.EndWith("evidence -> finished"));
+        Assert.That(transitions[^1], Does.EndWith("lead -> finished"));
     }
 
     [Test]
-    public void OnTheCampaign_TheArchiveIsLocked_UntilTheLawyersPlateIsAcknowledged()
+    public void OnTheCampaign_TheDayBehindIsLocked_UntilTheLawyersPlateIsAcknowledged()
     {
         // Campaign has the story's locks on: Investigation is closed through the Rift's trip and the
         // lawyer's plate, and the acknowledge that closes her plate records her request, which opens
@@ -53,7 +53,7 @@ public class DemoPlaythroughTests
         var locked = new Dictionary<string, bool>();
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             e =>
             {
                 var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, new ExecutorId("dock_a"));
@@ -76,7 +76,7 @@ public class DemoPlaythroughTests
         var director = PublisherDemo.CreateDirector();
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
-            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix);
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix);
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished));
         Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag }));
@@ -90,11 +90,11 @@ public class DemoPlaythroughTests
         var transitions = PlayFresh(DemoPlaythrough.AuthoredFix, DemoPlaythrough.AuthoredFix, entered, out var director);
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
-        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recovered));
+        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
         Assert.That(entered.Select(e => e.Id), Does.Not.Contain("fix"));
         Assert.That(transitions, Has.None.Contain("fix"));
         Assert.That(transitions.Select(t => t[(t.IndexOf(": ", StringComparison.Ordinal) + 2)..]),
-            Does.Contain("debrief -> evidence"));
+            Does.Contain("debrief -> lead"));
     }
 
     [Test]
@@ -104,7 +104,7 @@ public class DemoPlaythroughTests
         var engine = new Vessel(Vessel.Campaign).Engine;
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             e => seen.Add((e.BeatId, ReferenceEquals(e.Program, DemoPlaythrough.AuthoredFix))));
 
         Assert.That(seen.Where(s => s.Id == "fix").Select(s => s.IsFix), Is.EqualTo(new[] { false }));
@@ -112,14 +112,14 @@ public class DemoPlaythroughTests
     }
 
     [Test]
-    public void TheAuthoredFix_WaitsForThePatrolBeforeTakingTheSample_AndThePresetDoesNot()
+    public void TheAuthoredFix_WaitsForThePatrolBeforeTakingTheRecording_AndThePresetDoesNot()
     {
         var rule3 = DemoPlaythrough.AuthoredFix.Rules[2].Then;
 
         Assert.That(rule3.OfType<MissionAction>().Select(a => a.Kind),
-            Is.EqualTo(new[] { MissionActionKind.WaitForPatrol, MissionActionKind.TakeSample }));
-        Assert.That(ArchiveRetrieval.Resolve(DemoPlaythrough.AuthoredFix).Kind, Is.EqualTo(OutcomeKind.Recovered));
-        Assert.That(ArchiveRetrieval.Resolve(ArchiveRetrieval.Preset).Kind, Is.EqualTo(OutcomeKind.Scorched));
+            Is.EqualTo(new[] { MissionActionKind.WaitForPatrol, MissionActionKind.Record }));
+        Assert.That(CorridorWatch.Resolve(DemoPlaythrough.AuthoredFix).Kind, Is.EqualTo(OutcomeKind.Recorded));
+        Assert.That(CorridorWatch.Resolve(CorridorWatch.Preset).Kind, Is.EqualTo(OutcomeKind.Spotted));
     }
     /// <summary>
     /// A bot beat ends only once its ASSEMBLE order has finished. Ending it while the order was still
@@ -134,7 +134,7 @@ public class DemoPlaythroughTests
         var open = new List<(string Beat, bool Extraction, bool Evidence)>();
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix,
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             e =>
             {
                 if (e.BeatId is "rift" or "program")
@@ -156,7 +156,7 @@ public class DemoPlaythroughTests
         var engine = new Vessel(Vessel.Campaign).Engine;
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            ArchiveRetrieval.Preset, DemoPlaythrough.AuthoredFix);
+            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix);
 
         long Made(string bot) =>
             engine.Snapshot.Storages.Sum(s => s.Items.Where(i => i.Id.Value == bot).Sum(i => i.Amount))

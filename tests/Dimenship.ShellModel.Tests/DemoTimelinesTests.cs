@@ -9,53 +9,53 @@ namespace Dimenship.ShellModel.Tests;
 
 public class DemoTimelinesTests
 {
-    private const string Landing = ArchiveRetrieval.Landing, Archive = ArchiveRetrieval.Archive, Shelf = ArchiveRetrieval.Shelf;
+    private const string Landing = CorridorWatch.Landing, Alcove = CorridorWatch.Alcove, Corner = CorridorWatch.Corner;
 
     private static MissionCondition At(string w) => new(MissionConditionKind.AtWaypoint, w);
     private static MissionAction Move(string w) => new(MissionActionKind.MoveTo, w);
     private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
 
     private static MissionTimeline Of(MissionProgram program) =>
-        DemoTimelines.Archive(ArchiveRetrieval.Walk(program));
+        DemoTimelines.DayBehind(CorridorWatch.Walk(program));
 
     private static TimelineEvent E(TimelineEventKind kind, string from, string to, int start, int end) =>
         new(kind, from, to, start, end);
 
     private static MissionAction Do(MissionActionKind kind) => new(kind);
 
-    private static readonly MissionCondition Holding = new(MissionConditionKind.HoldingSample);
+    private static readonly MissionCondition Holding = new(MissionConditionKind.HoldingRecording);
 
-    /// <summary>The fix with its fourth rule, the one that brings the sample home, replaced or removed.</summary>
+    /// <summary>The fix with its fourth rule, the one that brings the recording home, replaced or removed.</summary>
     private static MissionProgram FixWithRuleFour(MissionRule? rule) => new(
         DemoPlaythrough.AuthoredFix.Rules.Take(3).Concat(rule is null ? Array.Empty<MissionRule>() : new[] { rule }).ToList());
 
-    /// <summary>The fix with no rule to bring the sample home: it stalls holding it.</summary>
-    private static MissionProgram StallsHoldingTheSample => FixWithRuleFour(null);
+    /// <summary>The fix with no rule to bring the recording home: it stalls holding it.</summary>
+    private static MissionProgram StallsHoldingTheRecording => FixWithRuleFour(null);
 
-    /// <summary>The fix whose fourth rule walks the sample to the landing rather than returning with it.</summary>
-    private static MissionProgram WalksTheSampleToTheLanding => FixWithRuleFour(Rule(Holding, Move(Landing)));
+    /// <summary>The fix whose fourth rule walks the recording to the landing rather than returning with it.</summary>
+    private static MissionProgram WalksTheRecordingToTheLanding => FixWithRuleFour(Rule(Holding, Move(Landing)));
 
-    /// <summary>The fix whose fourth rule detours by the hall before returning: Recovered, by a long tail.</summary>
+    /// <summary>The fix whose fourth rule detours by the hall before returning: Recorded, by a long tail.</summary>
     private static MissionProgram DetoursHome =>
-        FixWithRuleFour(Rule(Holding, Move(Archive), Move(Landing), Do(MissionActionKind.ReturnToCraft)));
+        FixWithRuleFour(Rule(Holding, Move(Alcove), Move(Landing), Do(MissionActionKind.ReturnToCraft)));
 
-    /// <summary>Straight to the shelf and a sample at once: at the shelf before the patrol is.</summary>
-    private static MissionProgram ScorchesOnOneMove =>
-        new(new[] { Rule(At(Landing), Move(Shelf), Do(MissionActionKind.TakeSample)) });
+    /// <summary>Straight to the corner and a recording at once: at the corner before the patrol is.</summary>
+    private static MissionProgram IsSpottedOnOneMove =>
+        new(new[] { Rule(At(Landing), Move(Corner), Do(MissionActionKind.Record)) });
 
-    /// <summary>To the shelf, back to the hall and to the shelf again before sampling: a long way to the alarm.</summary>
-    private static MissionProgram ScorchesAfterFourMoves => new(new[]
+    /// <summary>To the corner, back to the hall and to the corner again before recording: a long way to the alarm.</summary>
+    private static MissionProgram IsSpottedAfterFourMoves => new(new[]
     {
-        Rule(At(Landing), Move(Archive)),
-        Rule(At(Archive), Move(Shelf)),
-        Rule(At(Shelf), Move(Archive)),
-        Rule(At(Archive), Move(Shelf)),
-        Rule(At(Shelf), Do(MissionActionKind.TakeSample)),
+        Rule(At(Landing), Move(Alcove)),
+        Rule(At(Alcove), Move(Corner)),
+        Rule(At(Corner), Move(Alcove)),
+        Rule(At(Alcove), Move(Corner)),
+        Rule(At(Corner), Do(MissionActionKind.Record)),
     });
 
     /// <summary>
     /// Whether the craft has to recall the bot: the walk ran out of rules away from the landing. A
-    /// scorched walk is brought home by its alarm and a returned one by its own rule, so neither is.
+    /// spotted walk is brought home by its alarm and a returned one by its own rule, so neither is.
     /// </summary>
     private static bool NeedsARecall(MissionWalk walk) =>
         walk.Outcome.Kind == OutcomeKind.Stalled
@@ -65,49 +65,49 @@ public class DemoTimelinesTests
 
     /// <summary>
     /// The programs the animation has to cope with: the two the demo plays, four odd shapes, and
-    /// the final review's counter-examples (a sample held with no way home, a sample walked home, a
-    /// long tail after the sample, and an alarm reached too early and too late).
+    /// the final review's counter-examples (a recording held with no way home, a recording walked home, a
+    /// long tail after the recording, and an alarm reached too early and too late).
     /// </summary>
     private static IEnumerable<(string Name, MissionProgram Program)> Programs()
     {
-        yield return ("preset", ArchiveRetrieval.Preset);
+        yield return ("preset", CorridorWatch.Preset);
         yield return ("fix", DemoPlaythrough.AuthoredFix);
         yield return ("empty", new MissionProgram(Array.Empty<MissionRule>()));
-        yield return ("never reaches the shelf", new MissionProgram(new[] { Rule(At(Landing), Move(Archive)) }));
+        yield return ("never reaches the corner", new MissionProgram(new[] { Rule(At(Landing), Move(Alcove)) }));
         yield return ("returns empty", new MissionProgram(new[]
         {
-            Rule(At(Landing), Move(Archive)),
-            Rule(At(Archive), new MissionAction(MissionActionKind.ReturnToCraft)),
+            Rule(At(Landing), Move(Alcove)),
+            Rule(At(Alcove), new MissionAction(MissionActionKind.ReturnToCraft)),
         }));
         yield return ("bounces", new MissionProgram(new[]
         {
-            Rule(At(Landing), Move(Archive)),
-            Rule(At(Archive), Move(Shelf)),
-            Rule(At(Shelf), Move(Archive)),
-            Rule(At(Archive), Move(Shelf)),
-            Rule(At(Shelf), Move(Archive)),
-            Rule(At(Archive), Move(Shelf)),
-            Rule(At(Shelf), Move(Archive)),
-            Rule(At(Archive), Move(Shelf)),
+            Rule(At(Landing), Move(Alcove)),
+            Rule(At(Alcove), Move(Corner)),
+            Rule(At(Corner), Move(Alcove)),
+            Rule(At(Alcove), Move(Corner)),
+            Rule(At(Corner), Move(Alcove)),
+            Rule(At(Alcove), Move(Corner)),
+            Rule(At(Corner), Move(Alcove)),
+            Rule(At(Alcove), Move(Corner)),
         }));
-        yield return ("stalls holding the sample", StallsHoldingTheSample);
-        yield return ("walks the sample to the landing", WalksTheSampleToTheLanding);
+        yield return ("stalls holding the recording", StallsHoldingTheRecording);
+        yield return ("walks the recording to the landing", WalksTheRecordingToTheLanding);
         yield return ("detours home", DetoursHome);
-        yield return ("scorches on one move", ScorchesOnOneMove);
-        yield return ("scorches after four moves", ScorchesAfterFourMoves);
+        yield return ("is spotted on one move", IsSpottedOnOneMove);
+        yield return ("is spotted after four moves", IsSpottedAfterFourMoves);
     }
 
     [Test]
-    public void ThePresetsTrip_TripsTheAlarm_WhileThePatrolIsAtTheShelf()
+    public void ThePresetsTrip_TripsTheAlarm_WhileThePatrolIsAtTheCorner()
     {
-        var bot = Of(ArchiveRetrieval.Preset).Bot;
+        var bot = Of(CorridorWatch.Preset).Bot;
 
         Assert.That(bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Archive, 0, 200),
-            E(TimelineEventKind.Move, Archive, Shelf, 200, 400),
-            E(TimelineEventKind.Alarm, Shelf, Shelf, 400, 550),
-            E(TimelineEventKind.Return, Shelf, Landing, 550, 750),
+            E(TimelineEventKind.Move, Landing, Alcove, 0, 200),
+            E(TimelineEventKind.Move, Alcove, Corner, 200, 400),
+            E(TimelineEventKind.Alarm, Corner, Corner, 400, 550),
+            E(TimelineEventKind.Return, Corner, Landing, 550, 750),
         }));
         var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
         Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives));
@@ -115,26 +115,26 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheFixesTrip_WaitsThePatrolOut_ThenSamples()
+    public void TheFixesTrip_WaitsThePatrolOut_ThenRecordings()
     {
         var bot = Of(DemoPlaythrough.AuthoredFix).Bot;
 
         Assert.That(bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Archive, 0, 200),
-            E(TimelineEventKind.Move, Archive, Shelf, 200, 400),
-            E(TimelineEventKind.Wait, Shelf, Shelf, 400, 650),
-            E(TimelineEventKind.Sample, Shelf, Shelf, 650, 750),
-            E(TimelineEventKind.Return, Shelf, Landing, 750, 950),
+            E(TimelineEventKind.Move, Landing, Alcove, 0, 200),
+            E(TimelineEventKind.Move, Alcove, Corner, 200, 400),
+            E(TimelineEventKind.Wait, Corner, Corner, 400, 650),
+            E(TimelineEventKind.Record, Corner, Corner, 650, 750),
+            E(TimelineEventKind.Return, Corner, Landing, 750, 950),
         }));
-        Assert.That(bot.Single(e => e.Kind == TimelineEventKind.Sample).Start,
+        Assert.That(bot.Single(e => e.Kind == TimelineEventKind.Record).Start,
             Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves));
     }
 
     [Test]
     public void ThePatrol_IsTheSameForEveryProgram()
     {
-        var preset = Of(ArchiveRetrieval.Preset).Patrol;
+        var preset = Of(CorridorWatch.Preset).Patrol;
 
         Assert.That(preset, Is.Not.Empty);
         foreach (var (name, program) in Programs())
@@ -142,7 +142,7 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void EveryArchiveTrip_EndsWithTheBotAtTheLanding_InsideTheWorkSpan()
+    public void EveryDayBehindTrip_EndsWithTheBotAtTheLanding_InsideTheWorkSpan()
     {
         foreach (var (name, program) in Programs())
         {
@@ -171,8 +171,8 @@ public class DemoTimelinesTests
 
     /// <summary>
     /// The animation shows what the bot did and reads as the debrief does: an alarm exactly when
-    /// the walk was scorched, a sample exactly when the walk took one, and a sample carried home by
-    /// a return only when it was recovered. A walk that stalled away from the landing stands idle
+    /// the walk was spotted, a recording exactly when the walk recorded, and a recording carried home by
+    /// a return only when it was recorded. A walk that stalled away from the landing stands idle
     /// and is recalled at the very end, so a stall never looks like a homecoming.
     /// </summary>
     [Test]
@@ -180,15 +180,15 @@ public class DemoTimelinesTests
     {
         foreach (var (name, program) in Programs())
         {
-            var walk = ArchiveRetrieval.Walk(program);
-            var bot = DemoTimelines.Archive(walk).Bot;
+            var walk = CorridorWatch.Walk(program);
+            var bot = DemoTimelines.DayBehind(walk).Bot;
             var kinds = bot.Select(e => e.Kind).ToList();
-            var tookASample = walk.Steps.Any(s => s.Kind == WalkStepKind.TakeSample);
+            var tookARecording = walk.Steps.Any(s => s.Kind == WalkStepKind.Record);
 
-            Assert.That(kinds.Contains(TimelineEventKind.Alarm), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Scorched), name);
-            Assert.That(kinds.Contains(TimelineEventKind.Sample), Is.EqualTo(tookASample), name);
+            Assert.That(kinds.Contains(TimelineEventKind.Alarm), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Spotted), name);
+            Assert.That(kinds.Contains(TimelineEventKind.Record), Is.EqualTo(tookARecording), name);
 
-            if (walk.Outcome.Kind != OutcomeKind.Recovered && NeedsARecall(walk))
+            if (walk.Outcome.Kind != OutcomeKind.Recorded && NeedsARecall(walk))
             {
                 Assert.That(bot[^1].Kind, Is.EqualTo(TimelineEventKind.Return), $"{name}: recalled");
                 Assert.That(bot[^1].Start, Is.EqualTo(800), $"{name}: the recall waits for the end of the work");
@@ -200,7 +200,7 @@ public class DemoTimelinesTests
 
     /// <summary>
     /// The moments that meet the patrol sit on the patrol, whatever the route before them: a
-    /// sample taken on a recovered trip is taken after the patrol has left the shelf, and an alarm
+    /// recording taken on a recorded trip is taken after the patrol has left the corner, and an alarm
     /// sounds while the patrol stands at its watch. Scaling a long layout to the span once dragged
     /// both off the patrol, which is not scaled.
     /// </summary>
@@ -209,16 +209,16 @@ public class DemoTimelinesTests
     {
         foreach (var (name, program) in Programs())
         {
-            var walk = ArchiveRetrieval.Walk(program);
-            var bot = DemoTimelines.Archive(walk).Bot;
+            var walk = CorridorWatch.Walk(program);
+            var bot = DemoTimelines.DayBehind(walk).Bot;
 
-            if (walk.Outcome.Kind == OutcomeKind.Recovered)
+            if (walk.Outcome.Kind == OutcomeKind.Recorded)
             {
-                foreach (var sample in bot.Where(e => e.Kind == TimelineEventKind.Sample))
-                    Assert.That(sample.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves), $"{name}: sampled in front of the patrol");
+                foreach (var recording in bot.Where(e => e.Kind == TimelineEventKind.Record))
+                    Assert.That(recording.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves), $"{name}: recorded in front of the patrol");
             }
 
-            if (walk.Outcome.Kind == OutcomeKind.Scorched)
+            if (walk.Outcome.Kind == OutcomeKind.Spotted)
             {
                 var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
                 Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives), $"{name}: alarmed before the patrol arrived");
@@ -228,26 +228,26 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void AWalkThatStallsHoldingTheSample_StandsAtTheShelf_UntilTheCraftRecallsIt()
+    public void AWalkThatStallsHoldingTheRecording_StandsAtTheCorner_UntilTheCraftRecallsIt()
     {
-        Assert.That(Of(StallsHoldingTheSample).Bot, Is.EqualTo(new[]
+        Assert.That(Of(StallsHoldingTheRecording).Bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Archive, 0, 200),
-            E(TimelineEventKind.Move, Archive, Shelf, 200, 400),
-            E(TimelineEventKind.Wait, Shelf, Shelf, 400, 650),
-            E(TimelineEventKind.Sample, Shelf, Shelf, 650, 750),
-            E(TimelineEventKind.Return, Shelf, Landing, 800, 1000),
+            E(TimelineEventKind.Move, Landing, Alcove, 0, 200),
+            E(TimelineEventKind.Move, Alcove, Corner, 200, 400),
+            E(TimelineEventKind.Wait, Corner, Corner, 400, 650),
+            E(TimelineEventKind.Record, Corner, Corner, 650, 750),
+            E(TimelineEventKind.Return, Corner, Landing, 800, 1000),
         }));
     }
 
     [Test]
-    public void ABotAtTheShelfBeforeThePatrol_StandsThere_UntilThePatrolArrives_ThenTripsTheAlarm()
+    public void ABotAtTheCornerBeforeThePatrol_StandsThere_UntilThePatrolArrives_ThenTripsTheAlarm()
     {
-        Assert.That(Of(ScorchesOnOneMove).Bot, Is.EqualTo(new[]
+        Assert.That(Of(IsSpottedOnOneMove).Bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Shelf, 0, 200),
-            E(TimelineEventKind.Alarm, Shelf, Shelf, DemoTimelines.PatrolArrives, 500),
-            E(TimelineEventKind.Return, Shelf, Landing, 500, 700),
+            E(TimelineEventKind.Move, Landing, Corner, 0, 200),
+            E(TimelineEventKind.Alarm, Corner, Corner, DemoTimelines.PatrolArrives, 500),
+            E(TimelineEventKind.Return, Corner, Landing, 500, 700),
         }));
     }
 
@@ -256,8 +256,8 @@ public class DemoTimelinesTests
         Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
         Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold);
 
-    /// <summary>The archive's work: a timed site, with no sorties.</summary>
-    private static SiteWork ArchiveWork => SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_archive"))!, craftHold: null);
+    /// <summary>The corridor's work: a timed site, with no sorties.</summary>
+    private static SiteWork DayBehindWork => SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_day_behind"))!, craftHold: null);
 
     /// <summary>A Rift-shaped work of <paramref name="sorties"/> sorties.</summary>
     private static SiteWork Sorties(int sorties) => new(sorties * 40L, sorties, 20000, new ItemId("matter_mix"), sorties * 20000L);
@@ -324,10 +324,10 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheRiftsBot_IsTheMiner_AndTheArchivesTheWalker()
+    public void TheRiftsBot_IsTheMiner_AndTheCorridorsTheWalker()
     {
         Assert.That(DemoTimelines.Rift(RiftWork).BotGlyph, Is.EqualTo("miner"));
-        Assert.That(Of(ArchiveRetrieval.Preset).BotGlyph, Is.EqualTo("bot"));
+        Assert.That(Of(CorridorWatch.Preset).BotGlyph, Is.EqualTo("bot"));
     }
 
     [Test]
@@ -354,9 +354,9 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheArchivesBot_HasNoFacing()
+    public void TheCorridorsBot_HasNoFacing()
     {
-        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), Of(ArchiveRetrieval.Preset));
+        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), Of(CorridorWatch.Preset));
 
         Assert.That(pose.BotFacing, Is.Null);
     }
@@ -364,7 +364,7 @@ public class DemoTimelinesTests
     [Test]
     public void ThePose_HasTheBotAboard_UntilTheCraftHasShiftedIn()
     {
-        var timeline = Of(ArchiveRetrieval.Preset);
+        var timeline = Of(CorridorWatch.Preset);
         var post = new Leg("patrol_post", "patrol_post", 0);
 
         var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40), timeline);
@@ -375,7 +375,7 @@ public class DemoTimelinesTests
 
         var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400), timeline);
         Assert.That(working.Craft, Is.EqualTo(new CraftShift(CraftPresence.Present, 0)));
-        Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Archive, 500)));
+        Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Alcove, 500)));
         Assert.That(working.Doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(working.Patrol, Is.EqualTo(post));
 
@@ -392,7 +392,7 @@ public class DemoTimelinesTests
     [Test]
     public void ThePose_RaisesTheAlarm_OnlyDuringTheAlarm()
     {
-        var timeline = Of(ArchiveRetrieval.Preset);
+        var timeline = Of(CorridorWatch.Preset);
 
         Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 475, 0), timeline).Alarm, Is.True);
         Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 300, 0), timeline).Alarm, Is.False);
@@ -405,15 +405,15 @@ public class DemoTimelinesTests
         var timeline = new MissionTimeline(
             new[]
             {
-                E(TimelineEventKind.Move, Landing, Archive, 100, 200),
-                E(TimelineEventKind.Sample, Archive, Archive, 400, 500),
+                E(TimelineEventKind.Move, Landing, Alcove, 100, 200),
+                E(TimelineEventKind.Record, Alcove, Alcove, 400, 500),
             },
             Array.Empty<TimelineEvent>());
 
         Assert.That(timeline.BotAt(50), Is.EqualTo((new Leg(Landing, Landing, 0), TimelineEventKind.Hold)), "before the first");
-        Assert.That(timeline.BotAt(300), Is.EqualTo((new Leg(Archive, Archive, 0), TimelineEventKind.Hold)), "in a gap");
-        Assert.That(timeline.BotAt(900), Is.EqualTo((new Leg(Archive, Archive, 0), TimelineEventKind.Hold)), "after the last");
-        Assert.That(timeline.BotAt(450), Is.EqualTo((new Leg(Archive, Archive, 500), TimelineEventKind.Sample)), "inside one");
+        Assert.That(timeline.BotAt(300), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold)), "in a gap");
+        Assert.That(timeline.BotAt(900), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold)), "after the last");
+        Assert.That(timeline.BotAt(450), Is.EqualTo((new Leg(Alcove, Alcove, 500), TimelineEventKind.Record)), "inside one");
     }
 
     [Test]
@@ -429,7 +429,7 @@ public class DemoTimelinesTests
     public void ASiteWithNoScene_HasNoTimeline()
     {
         Assert.That(DemoTimelines.For(new StratumId("nowhere"), null, RiftWork), Is.Null);
-        Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_archive") }));
+        Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind") }));
         Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null, RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
     }
 
@@ -601,20 +601,20 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheArchive_HasOneLane()
+    public void TheDayBehind_HasOneLane()
     {
-        var archive = Of(ArchiveRetrieval.Preset);
+        var corridor = Of(CorridorWatch.Preset);
 
-        Assert.That(archive.Lanes, Has.Count.EqualTo(1));
-        Assert.That(archive.Lanes[0], Is.SameAs(archive.Bot));
-        Assert.That(archive.LaneAt(0, 900), Is.EqualTo(archive.BotWithFacing(900)), "lane 0 stands where the bot stands");
+        Assert.That(corridor.Lanes, Has.Count.EqualTo(1));
+        Assert.That(corridor.Lanes[0], Is.SameAs(corridor.Bot));
+        Assert.That(corridor.LaneAt(0, 900), Is.EqualTo(corridor.BotWithFacing(900)), "lane 0 stands where the bot stands");
     }
 
     [Test]
-    public void TheArchiveWithNoProgram_IsThePresetsTrip()
+    public void TheDayBehindWithNoProgram_IsThePresetsTrip()
     {
-        var none = DemoTimelines.For(new StratumId("native_archive"), null, ArchiveWork)!;
+        var none = DemoTimelines.For(new StratumId("native_day_behind"), null, DayBehindWork)!;
 
-        Assert.That(none.Bot, Is.EqualTo(Of(ArchiveRetrieval.Preset).Bot));
+        Assert.That(none.Bot, Is.EqualTo(Of(CorridorWatch.Preset).Bot));
     }
 }

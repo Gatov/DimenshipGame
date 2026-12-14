@@ -7,13 +7,13 @@ namespace Dimenship.ShellModel.Demo;
 /// a condition that never holds, rather than throwing on a block it was never taught. Members are
 /// appended, never inserted.
 /// </summary>
-public enum MissionConditionKind { AtWaypoint, PatrolInRange, HoldingSample, Other }
+public enum MissionConditionKind { AtWaypoint, PatrolInRange, HoldingRecording, Other }
 
 /// <summary>
 /// What a rule's action does in the field. <see cref="Other"/> is every action with no meaning at
 /// a mission site; it does nothing, and says so in the trace. Members are appended, never inserted.
 /// </summary>
-public enum MissionActionKind { MoveTo, WaitForPatrol, TakeSample, ReturnToCraft, Other }
+public enum MissionActionKind { MoveTo, WaitForPatrol, Record, ReturnToCraft, Other }
 
 /// <summary>
 /// One condition, neutral of the mock that authored it. <see cref="Waypoint"/> is a waypoint id and
@@ -46,7 +46,7 @@ public sealed record MissionBranch(IReadOnlyList<MissionArm> Arms, IReadOnlyList
 /// rule is written without inventing a fifth condition kind.
 /// <para>
 /// <see cref="Priority"/> is the number on the rule's header in the Programs mock, and a higher one
-/// is considered first (<see cref="ArchiveRetrieval"/> breaks a tie by list position). It is
+/// is considered first (<see cref="CorridorWatch"/> breaks a tie by list position). It is
 /// appended last and defaults to zero so every program written before it keeps its meaning. The
 /// canvas offers the field on every rule, and a field that offered a lever the resolver ignored
 /// would let a player raise a patrol rule to 100, watch the sample burn anyway, and be told by the

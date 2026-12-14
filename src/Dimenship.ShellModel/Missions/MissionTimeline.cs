@@ -7,7 +7,7 @@ namespace Dimenship.ShellModel.Missions;
 /// <see cref="Fly"/>, <see cref="Cut"/>, <see cref="Collect"/> and <see cref="Unload"/> are the
 /// space miner's sortie (the space mining bot spec): it flies to a rock, cuts it with its laser,
 /// gathers the spall on its collector, flies back and unloads into the craft.
-public enum TimelineEventKind { Move, Hold, Wait, Sample, Alarm, Mine, Return, Fly, Cut, Collect, Unload }
+public enum TimelineEventKind { Move, Hold, Wait, Record, Alarm, Mine, Return, Fly, Cut, Collect, Unload }
 
 /// <summary>
 /// One thing an actor does during the Working phase. <see cref="Start"/> and <see cref="End"/> are
@@ -64,13 +64,13 @@ public sealed record Leg(string From, string To, int Permille)
 /// The lists compare by reference, as every record holding a list does here; compare them by
 /// sequence. An empty bot list is a bot that never left the landing, which is what a program that
 /// does nothing at the site looks like, and the bot then stands at the landing for the whole span.
-/// <see cref="BotGlyph"/> names the glyph the stage stands the bot as: the archive's walker is
+/// <see cref="BotGlyph"/> names the glyph the stage stands the bot as: the corridor's walker is
 /// <c>bot</c> and the Rift's space miner <c>miner</c>, so a site's look is the timeline's to say.
 /// <para>
 /// <b>A crew is a lane per bot</b> (launch holoscreen spec, step B). <see cref="Bot"/> is the first
 /// lane, and <see cref="FurtherLanes"/> the rest, one per bot past the first, in the crew's order;
 /// <see cref="Lanes"/> is the whole crew. The further lanes are a defaulted parameter rather than a
-/// list replacing <see cref="Bot"/>, so every timeline built before crews (the archive's, the
+/// list replacing <see cref="Bot"/>, so every timeline built before crews (the corridor's, the
 /// launch screen's empty one) is the record it was, and a one-bot timeline has no further lanes at
 /// all, not an empty list that would compare differently. Every lane shares one bot glyph.
 /// </para>
@@ -122,7 +122,7 @@ public sealed record MissionTimeline(
     /// </summary>
     /// <remarks>
     /// Lane 0 is <see cref="BotWithFacing"/> exactly and is never aboard during the work, because it
-    /// is the bot every trip has: the archive's walker stands where its walk ended, and a timeline
+    /// is the bot every trip has: the corridor's walker stands where its walk ended, and a timeline
     /// with no events stands it at the landing. A further lane exists only for a crew member, and a
     /// crew member with no sortie in a round has nothing to do outside the craft: it is aboard before
     /// its first event and after its last, unless its last runs to the end of the work, when it

@@ -3,7 +3,7 @@ using Dimenship.Shell;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>How a walk ended. Members are appended, never inserted.</summary>
-public enum OutcomeKind { Recovered, Scorched, Stalled }
+public enum OutcomeKind { Recorded, Spotted, Stalled }
 
 /// <summary>
 /// What a walk found: the kind, a headline, and the rule trace that explains it.
@@ -32,7 +32,7 @@ public sealed record MissionOutcome(OutcomeKind Kind, string Headline, IReadOnly
 }
 
 /// <summary>What one recorded step of a walk did. Members are appended, never inserted.</summary>
-public enum WalkStepKind { MoveTo, WaitForPatrol, TakeSample, Scorched, ReturnToCraft }
+public enum WalkStepKind { MoveTo, WaitForPatrol, Record, Spotted, ReturnToCraft }
 
 /// <summary>
 /// One thing the bot did: the kind, where it stood afterwards, and the on-screen number of the rule
@@ -55,9 +55,9 @@ public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule);
 public sealed record MissionWalk(MissionOutcome Outcome, IReadOnlyList<WalkStep> Steps);
 
 /// <summary>
-/// The outcome resolver of the publisher demo's Archive Retrieval mission: it walks a bot's
-/// <see cref="MissionProgram"/> over an authored archive and says whether the sample was
-/// recovered, scorched, or never taken, with the rule trace that shows why.
+/// The outcome resolver of the publisher demo's Corridor Watch mission: it walks a bot's
+/// <see cref="MissionProgram"/> over an authored corridor a day behind home and says whether the
+/// night was recorded, the bot spotted, or nothing recorded at all, with the rule trace that shows why.
 /// </summary>
 /// <remarks>
 /// This is the outcome resolver the demo spec (D5) throws away. It is a stand-in: the real program
@@ -80,31 +80,31 @@ public sealed record MissionWalk(MissionOutcome Outcome, IReadOnlyList<WalkStep>
 /// trace by its on-screen number, which is its list position plus one, whatever its priority.
 /// </para>
 /// </remarks>
-public static class ArchiveRetrieval
+public static class CorridorWatch
 {
     /// <summary>The program's key in the Programs mock.</summary>
-    public const string Key = "archive_retrieval";
+    public const string Key = "corridor_watch";
 
-    public const string Landing = SceneArtSerializer.Landing, Archive = "archive", Shelf = "record_shelf";
+    public const string Landing = SceneArtSerializer.Landing, Alcove = "alcove", Corner = "corner";
 
     /// <summary>The waypoints a program can name, in the order the mock offers them.</summary>
     public static IReadOnlyList<(string Id, string Label)> Waypoints { get; } = new[]
     {
         (Landing, "Landing Zone"),
-        (Archive, "Archive Hall"),
-        (Shelf, "Record Shelf"),
+        (Alcove, "Alcove"),
+        (Corner, "Corridor Corner"),
     };
 
     /// <summary>
-    /// The program the player starts from: it walks to the shelf, takes the sample and comes home,
+    /// The program the player starts from: it walks to the corner, records and comes home,
     /// and never checks for the patrol, which is the whole point of the demo.
     /// </summary>
     public static MissionProgram Preset { get; } = new(new[]
     {
-        Rule(At(Landing), Move(Archive)),
-        Rule(At(Archive), Move(Shelf)),
-        Rule(At(Shelf), new MissionAction(MissionActionKind.TakeSample)),
-        Rule(new MissionCondition(MissionConditionKind.HoldingSample), new MissionAction(MissionActionKind.ReturnToCraft)),
+        Rule(At(Landing), Move(Alcove)),
+        Rule(At(Alcove), Move(Corner)),
+        Rule(At(Corner), new MissionAction(MissionActionKind.Record)),
+        Rule(new MissionCondition(MissionConditionKind.HoldingRecording), new MissionAction(MissionActionKind.ReturnToCraft)),
     });
 
     private static MissionCondition At(string waypoint) => new(MissionConditionKind.AtWaypoint, waypoint);
@@ -159,7 +159,7 @@ public static class ArchiveRetrieval
         {
             MissionConditionKind.AtWaypoint => $"at {LabelOf(condition.Waypoint)}",
             MissionConditionKind.PatrolInRange => "patrol in range",
-            MissionConditionKind.HoldingSample => "holding a sample",
+            MissionConditionKind.HoldingRecording => "holding a recording",
             _ => "(not a field condition)",
         };
 
@@ -174,7 +174,7 @@ public static class ArchiveRetrieval
         {
             MissionActionKind.MoveTo => $"move to {LabelOf(action.Waypoint)}",
             MissionActionKind.WaitForPatrol => "wait until the patrol is out of range",
-            MissionActionKind.TakeSample => "take a sample",
+            MissionActionKind.Record => "record",
             MissionActionKind.ReturnToCraft => "return to the craft",
             _ => "(does nothing in the field)",
         },
@@ -198,8 +198,8 @@ public static class ArchiveRetrieval
         private readonly HashSet<(int Rule, string At)> _fired = new();
         private string _at = Landing;
         private bool _waited;
-        private bool _sample;
-        private bool _reachedShelf;
+        private bool _recording;
+        private bool _reachedCorner;
         private bool _returnedEmpty;
         private OutcomeKind? _ended;
         private int _endingRule;
@@ -227,7 +227,7 @@ public static class ArchiveRetrieval
             return new MissionWalk(Finish(), _steps);
         }
 
-        private void Record(WalkStepKind kind) => _steps.Add(new WalkStep(kind, _at, _endingRule));
+        private void Note(WalkStepKind kind) => _steps.Add(new WalkStep(kind, _at, _endingRule));
 
         private int NextRule()
         {
@@ -247,8 +247,8 @@ public static class ArchiveRetrieval
             return condition.Kind switch
             {
                 MissionConditionKind.AtWaypoint => condition.Waypoint is not null && _at == condition.Waypoint,
-                MissionConditionKind.PatrolInRange => _at == Shelf && !_waited,
-                MissionConditionKind.HoldingSample => _sample,
+                MissionConditionKind.PatrolInRange => _at == Corner && !_waited,
+                MissionConditionKind.HoldingRecording => _recording,
                 _ => false,
             };
         }
@@ -280,24 +280,24 @@ public static class ArchiveRetrieval
                     if (action.Waypoint is not null)
                     {
                         _at = action.Waypoint;
-                        if (_at == Shelf) _reachedShelf = true;
-                        Record(WalkStepKind.MoveTo);
+                        if (_at == Corner) _reachedCorner = true;
+                        Note(WalkStepKind.MoveTo);
                     }
                     break;
                 case MissionActionKind.WaitForPatrol:
                     _waited = true;
-                    Record(WalkStepKind.WaitForPatrol);
+                    Note(WalkStepKind.WaitForPatrol);
                     break;
-                case MissionActionKind.TakeSample:
-                    if (_sample || _at != Shelf) break;
-                    if (!_waited) _ended = OutcomeKind.Scorched;
-                    else _sample = true;
-                    Record(_sample ? WalkStepKind.TakeSample : WalkStepKind.Scorched);
+                case MissionActionKind.Record:
+                    if (_recording || _at != Corner) break;
+                    if (!_waited) _ended = OutcomeKind.Spotted;
+                    else _recording = true;
+                    Note(_recording ? WalkStepKind.Record : WalkStepKind.Spotted);
                     break;
                 case MissionActionKind.ReturnToCraft:
-                    _returnedEmpty = !_sample;
-                    Record(WalkStepKind.ReturnToCraft);
-                    _ended = _sample ? OutcomeKind.Recovered : OutcomeKind.Stalled;
+                    _returnedEmpty = !_recording;
+                    Note(WalkStepKind.ReturnToCraft);
+                    _ended = _recording ? OutcomeKind.Recorded : OutcomeKind.Stalled;
                     break;
             }
         }
@@ -307,29 +307,29 @@ public static class ArchiveRetrieval
             var kind = _ended!.Value;
             switch (kind)
             {
-                case OutcomeKind.Scorched:
+                case OutcomeKind.Spotted:
                     // Which sentence is true depends on whether the program looks at the patrol at all:
                     // saying "nothing checks" of a program that does would send a player who tried
                     // the obvious fix away believing the game ignored it.
                     _trace.Add(ChecksForThePatrol(_program)
                         ? $"Rule {_endingRule} fired with the patrol in range, before any rule waited for it."
                         : $"Rule {_endingRule} fired with the patrol in range. Nothing in the program checks for the patrol.");
-                    return new MissionOutcome(kind, "Alarm: the sample was scorched", _trace);
-                case OutcomeKind.Recovered:
-                    _trace.Add("Sample taken clean and carried home.");
-                    return new MissionOutcome(kind, "Sample recovered", _trace);
+                    return new MissionOutcome(kind, "Spotted: the drone saw the bot, and nothing was recorded", _trace);
+                case OutcomeKind.Recorded:
+                    _trace.Add("Recorded clean and carried home.");
+                    return new MissionOutcome(kind, "Recording made", _trace);
                 default:
-                    // Home without a sample is a rule's doing and names it; the rest are a walk
+                    // Home without a recording is a rule's doing and names it; the rest are a walk
                     // that ran out of rules, worded by how far the bot got.
                     if (_returnedEmpty)
-                        _trace.Add($"Rule {_endingRule} sent the bot home without a sample.");
-                    else if (_sample)
-                        _trace.Add("The bot held the sample and no rule brought it home.");
-                    else if (_reachedShelf)
-                        _trace.Add("The bot reached the record shelf and no rule took a sample.");
+                        _trace.Add($"Rule {_endingRule} sent the bot home without a recording.");
+                    else if (_recording)
+                        _trace.Add("The bot held the recording and no rule brought it home.");
+                    else if (_reachedCorner)
+                        _trace.Add("The bot reached the corridor corner and no rule recorded.");
                     else
-                        _trace.Add("The bot never reached the record shelf.");
-                    return new MissionOutcome(kind, "No sample", _trace);
+                        _trace.Add("The bot never reached the corridor corner.");
+                    return new MissionOutcome(kind, "Nothing recorded", _trace);
             }
         }
     }

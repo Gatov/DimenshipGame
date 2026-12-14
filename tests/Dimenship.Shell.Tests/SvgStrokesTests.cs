@@ -519,7 +519,7 @@ public class SvgStrokesTests
     public void TheShippedArt_IncludesTheFramesAndTheScenes_AndTheGlyphsAreHeldToTheirOwnRule()
     {
         var art = ShippedLineArt().Select(Path.GetFileNameWithoutExtension).ToList();
-        Assert.That(art, Is.SupersetOf(new[] { "hauler_frame", "surveyor_frame", "shallow_rift", "native_archive" }));
+        Assert.That(art, Is.SupersetOf(new[] { "hauler_frame", "surveyor_frame", "shallow_rift", "native_day_behind" }));
 
         var glyphs = ShippedGlyphs().Select(Path.GetFileNameWithoutExtension).ToList();
         Assert.That(glyphs, Is.SupersetOf(new[] { "bot", "craft", "craft_drive", "patrol", "miner" }));

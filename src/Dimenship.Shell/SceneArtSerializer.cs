@@ -11,7 +11,7 @@ namespace Dimenship.Shell;
 /// <param name="ViewHeight">
 /// The tallest window of the canvas a viewer shows, in canvas units, or null for the whole height
 /// (<see cref="PointOfInterest.Frame"/>). The Rift sets it so a small miner is seen close
-/// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the archive does not.
+/// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the corridor does not.
 /// </param>
 /// <param name="Rocks">The scene's rocks the stage draws as actors, in the file's order, which is the order their spin is drawn from.</param>
 public sealed record SceneArt(

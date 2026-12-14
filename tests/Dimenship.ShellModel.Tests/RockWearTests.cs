@@ -136,10 +136,10 @@ public class RockWearTests
     }
 
     [Test]
-    public void TheArchive_HasNoRocksToWear()
+    public void TheDayBehind_HasNoRocksToWear()
     {
-        var work = SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_archive"))!, craftHold: null);
-        var timeline = DemoTimelines.Archive(ArchiveRetrieval.Walk(ArchiveRetrieval.Preset));
+        var work = SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_day_behind"))!, craftHold: null);
+        var timeline = DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Preset));
 
         Assert.That(RockWear.At(new TripMoment(MissionPhase.Working, 500, 500), work, timeline), Is.EqualTo(RockWear.Untouched));
         Assert.That(RockWear.Worked(timeline), Is.Empty);
