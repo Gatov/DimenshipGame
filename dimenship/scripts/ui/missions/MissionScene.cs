@@ -53,27 +53,24 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class MissionScene : Control
 {
-    /// <summary>
-    /// The bots' and the patrol's authored size: each is drawn on a 64-unit square viewBox about
-    /// its centre, in the scene's own units, so it scales with the drawing it walks.
-    /// </summary>
-    private const int GlyphCanvas = 64;
-
-    /// <summary>
-    /// The craft's authored size, a 128-unit square, twice a bot's because it carries them: drawn
-    /// at a bot's size it read as smaller than the miner beside it, whose strokes are heavier. It
-    /// still fits inside the archive's pad brackets and the rift's station ring.
-    /// </summary>
-    private const int CraftCanvas = 128;
-
     /// <summary>The alarm ring's diameter as a share of a glyph's size, in permille: clear of the bot's legs.</summary>
     private const int RingPermille = 1500;
 
     /// <summary>
-    /// How far ahead of its centre the miner's collector mouth is, in scene units: the mouth's
-    /// ellipse in <c>miner.svg</c>, which is where the laser leaves and the spall goes in.
+    /// How far ahead of its centre the miner's collector mouth is, as a share of the miner's side in
+    /// permille: the cone's open end in <c>miner.svg</c>, which is where the laser leaves and the
+    /// spall goes in. A share and not a length, so the marks follow the glyph if it is redrawn at
+    /// another size (rift mining animation spec, Decision 9).
     /// </summary>
-    private const int NoseReach = 23;
+    private const int NoseReachPermille = 420;
+
+    /// <summary>
+    /// Below this many pixels on screen the bot is drawn as a locator, a lit dot in corner brackets,
+    /// and not as its glyph (rift mining animation spec, Decision 10): a silhouette smaller than
+    /// this is a smudge, and a card under about 100 pixels square would lose the miner altogether.
+    /// Its marks are not drawn then either. A constant here so it can be tuned on the meeting laptop.
+    /// </summary>
+    public const int LocatorPx = 12;
 
     /// <summary>
     /// How far a stand-off is from its rock's outline, in scene units: the rift's sidecar places
@@ -107,6 +104,12 @@ public sealed partial class MissionScene : Control
     private readonly Marks _marks;
 
     private readonly AlarmRing _ring;
+
+    /// <summary>Stands in for the bot when its glyph would be smaller than <see cref="LocatorPx"/>.</summary>
+    private readonly Locator _locator;
+
+    /// <summary>Whether the bot is drawn as the locator at the current scale, set by <see cref="Layout"/>.</summary>
+    private bool _locating;
 
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
@@ -170,9 +173,9 @@ public sealed partial class MissionScene : Control
         _marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_marks);
 
-        _craft = new Actor("craft", Projected(glow), CraftCanvas);
-        _bot = new Actor("bot", Projected(glow), GlyphCanvas);
-        _patrol = new Actor("patrol", Projected(glow), GlyphCanvas);
+        _craft = new Actor("craft", Projected(glow), MissionGlyphs.CraftSide);
+        _bot = new Actor("bot", Projected(glow), MissionGlyphs.WalkerSide);
+        _patrol = new Actor("patrol", Projected(glow), MissionGlyphs.WalkerSide);
         _actors = new[] { _patrol, _craft, _bot };
 
         foreach (var actor in _actors)
@@ -183,6 +186,9 @@ public sealed partial class MissionScene : Control
         // Last, so the ring draws over the scene's strokes rather than under it.
         _ring = new AlarmRing { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_ring);
+
+        _locator = new Locator { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_locator);
     }
 
     /// <summary>
@@ -328,8 +334,8 @@ public sealed partial class MissionScene : Control
         Problem = null;
 
         // The glyph is the timeline's (a walker at the archive, the funnel drone at the rift), and
-        // Layout below rasterises it under its own name, which is its cache key.
-        _bot = _bot with { Name = timeline.BotGlyph };
+        // Layout below rasterises it under its own name, which is its cache key, at its own size.
+        _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
         _actors = new[] { _patrol, _craft, _bot };
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
@@ -471,6 +477,7 @@ public sealed partial class MissionScene : Control
 
         _ring.Visible = false;
         _marks.Visible = false;
+        _locator.Visible = false;
     }
 
     /// <summary>The scene and the glyph textures at the control's current size and crop.</summary>
@@ -525,9 +532,11 @@ public sealed partial class MissionScene : Control
                 : null;
         }
 
-        // The ring circles the bot, so it is a bot's size and not the craft's.
-        var ring = StageGeometry.Scale(StageGeometry.Scale(GlyphCanvas, _fit.ScalePermille), RingPermille);
+        // The ring circles the bot, so it is the bot's size and not the craft's.
+        var botPx = StageGeometry.Scale(_bot.Canvas, _fit.ScalePermille);
+        var ring = StageGeometry.Scale(botPx, RingPermille);
         _ring.Size = new Vector2(ring, ring);
+        _locating = botPx < LocatorPx;
 
         Place();
     }
@@ -579,6 +588,15 @@ public sealed partial class MissionScene : Control
         Put(_craft, _pose.Craft);
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
+
+        // Too small to read, the bot gives its place to the locator, and its marks and ring go with
+        // it: a laser from a dot reads as a line from nowhere.
+        _locator.Visible = _locating && _bot.Rect.Visible;
+        if (_locator.Visible)
+        {
+            _bot.Rect.Visible = false;
+            _locator.Position = _bot.Rect.Position + (_bot.Rect.Size / 2) - (_locator.Size / 2);
+        }
 
         var heading = Heading(_pose);
         _bot.Rect.PivotOffset = _bot.Rect.Size / 2;
@@ -647,13 +665,16 @@ public sealed partial class MissionScene : Control
         var scale = _fit.ScalePermille / 1000f;
         var direction = new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading));
         var centre = Stage(at.X, at.Y);
-        var mouth = (X: at.X + (direction.X * NoseReach), Y: at.Y + (direction.Y * NoseReach));
+        var noseReach = _bot.Canvas * NoseReachPermille / 1000f;
+        var mouth = (X: at.X + (direction.X * noseReach), Y: at.Y + (direction.Y * noseReach));
         var nose = Stage(mouth.X, mouth.Y);
 
         _marks.PixelScale = scale;
+        _marks.Side = _bot.Canvas;
         _marks.Centre = centre;
         _marks.Heading = (float)heading;
         _marks.Burning = facing.Burning;
+        _marks.FlamePermille = _presented is { } burning ? StageMarks.FlamePermille(burning.PhasePermille) : 1000;
         _marks.Beam = null;
         _marks.Spall.Clear();
 
@@ -736,20 +757,21 @@ public sealed partial class MissionScene : Control
     private sealed partial class Marks : Control
     {
         /// <summary>
-        /// The plume's strokes in the miner's own frame (scene units about its centre, nose along
-        /// +x): three from the aft engine and one from each outrigger pod, about a glyph long.
+        /// The flame's shape in the miner's own frame, as shares of its side in permille (nose along
+        /// +x): it leaves the aft engine, as wide as the engine, and reaches back about a side at
+        /// full length. One tapered stroke and not the dashes of the large glyph's plume, which at a
+        /// 24-unit miner would be a few dots (rift mining animation spec, Decision 9).
         /// </summary>
-        private static readonly (Vector2 From, Vector2 To)[] Plume =
-        {
-            (new Vector2(-25, -3), new Vector2(-89, -9)),
-            (new Vector2(-25, 0), new Vector2(-93, 0)),
-            (new Vector2(-25, 3), new Vector2(-89, 9)),
-            (new Vector2(-23, -20), new Vector2(-63, -22)),
-            (new Vector2(-23, 20), new Vector2(-63, 22)),
-        };
+        private const int EngineX = -375, EngineHalfWidth = 90, FlameReach = 900;
 
-        /// <summary>The plume's colour: the projection, faint, so it reads as exhaust and not as hull.</summary>
-        private static readonly Color PlumeColour = new(ShellPalette.Projection, 0.55f);
+        /// <summary>The flame's colour: the projection, faint, so it reads as exhaust and not as hull.</summary>
+        private static readonly Color FlameColour = new(ShellPalette.Projection, 0.7f);
+
+        /// <summary>The miner's side in scene units, which every mark is a share of.</summary>
+        public int Side { get; set; } = MissionGlyphs.MinerSide;
+
+        /// <summary>How long the flame is this moment, in permille of its full reach (<see cref="StageMarks.FlamePermille"/>).</summary>
+        public int FlamePermille { get; set; } = 1000;
 
         /// <summary>Stage pixels per scene unit.</summary>
         public float PixelScale { get; set; }
@@ -764,21 +786,27 @@ public sealed partial class MissionScene : Control
 
         public List<Vector2> Spall { get; } = new();
 
-        /// <summary>One plume stroke's two points, reused: the plume redraws every frame it burns.</summary>
-        private readonly Vector2[] _stroke = new Vector2[2];
+        /// <summary>The flame's three corners and its halo's, reused: the flame redraws every frame it burns.</summary>
+        private readonly Vector2[] _flame = new Vector2[3];
+        private readonly Vector2[] _halo = new Vector2[3];
 
         public override void _Draw()
         {
-            var width = Mathf.Max(1f, 2f * PixelScale);
+            var unit = Side * PixelScale / 1000f;
+            var width = Mathf.Max(1f, Side * PixelScale / 16f);
 
             if (Burning)
             {
-                foreach (var (from, to) in Plume)
-                {
-                    _stroke[0] = Centre + (from * PixelScale).Rotated(Heading);
-                    _stroke[1] = Centre + (to * PixelScale).Rotated(Heading);
-                    ShellTheme.DrawDashedPolyline(this, _stroke, PlumeColour, width);
-                }
+                var reach = EngineX - (FlameReach * FlamePermille / 1000f);
+                _halo[0] = Point(EngineX, -EngineHalfWidth * 1.8f, unit);
+                _halo[1] = Point(reach - 120, 0, unit);
+                _halo[2] = Point(EngineX, EngineHalfWidth * 1.8f, unit);
+                DrawColoredPolygon(_halo, ShellPalette.ProjectionHalo);
+
+                _flame[0] = Point(EngineX, -EngineHalfWidth, unit);
+                _flame[1] = Point(reach, 0, unit);
+                _flame[2] = Point(EngineX, EngineHalfWidth, unit);
+                DrawColoredPolygon(_flame, FlameColour);
             }
 
             if (Beam is { } beam)
@@ -789,7 +817,37 @@ public sealed partial class MissionScene : Control
 
             foreach (var dot in Spall)
             {
-                DrawCircle(dot, Mathf.Max(1.5f, 3f * PixelScale), ShellPalette.Projection);
+                DrawCircle(dot, Mathf.Max(1f, Side * PixelScale / 20f), ShellPalette.Projection);
+            }
+        }
+
+        /// <summary>A point of the miner's own frame, in permille of its side, turned to its heading and put on the stage.</summary>
+        private Vector2 Point(float x, float y, float unit) => Centre + new Vector2(x * unit, y * unit).Rotated(Heading);
+    }
+
+    /// <summary>
+    /// The bot when it is too small to draw (<see cref="LocatorPx"/>): a lit dot inside four corner
+    /// brackets, in the projection colour, so a card a few pixels across still says where the miner
+    /// is. Drawn rather than authored, because it is a size of the stage and not a drawing of the bot.
+    /// </summary>
+    private sealed partial class Locator : Control
+    {
+        private const float Box = 10f, Arm = 3f, Dot = 1.6f;
+
+        public Locator()
+        {
+            Size = new Vector2(Box, Box);
+        }
+
+        public override void _Draw()
+        {
+            var c = ShellPalette.Projection;
+            DrawCircle(Size / 2, Dot, c);
+
+            foreach (var (x, y, dx, dy) in new[] { (0f, 0f, 1f, 1f), (Box, 0f, -1f, 1f), (0f, Box, 1f, -1f), (Box, Box, -1f, -1f) })
+            {
+                DrawLine(new Vector2(x, y), new Vector2(x + (dx * Arm), y), c, 1f, antialiased: true);
+                DrawLine(new Vector2(x, y), new Vector2(x, y + (dy * Arm)), c, 1f, antialiased: true);
             }
         }
     }
