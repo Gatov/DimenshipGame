@@ -1,0 +1,10 @@
+{
+  "notes": "Bay placement for the craft's artwork (craft.svg), read by the launch holoscreen as a loadout frame's sockets are (FrameArtSerializer; launch holoscreen spec, Decision 6). Coordinates are SVG user units in the artwork's own 128x128 viewBox. anchor is the centre of a bay's hatch in the drawing: bay_1 the upper port-side hatch, bay_2 the lower one. box is the centre of the bay's box, whose size belongs to the theme and does not scale with the drawing; the boxes stand to the craft's port side, off the canvas, because the starboard side is the cradle and the start of the route to the site and never carries a box. Sockets are listed in bay order, which is the order the screen numbers and fills them. Placement only: how many bays a trip may use is the launch composer's. Keep the two boxes clear of each other at the smallest window (1280x720); the screen says so when they are not.",
+  "frame": "craft",
+  "artwork": "craft.svg",
+  "canvas": { "width": 128, "height": 128 },
+  "sockets": [
+    { "id": "bay_1", "anchor": { "x": 44, "y": 29 }, "box": { "x": -107, "y": 8 } },
+    { "id": "bay_2", "anchor": { "x": 44, "y": 99 }, "box": { "x": -107, "y": 120 } }
+  ]
+}

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Rehearsal;
@@ -83,6 +84,9 @@ public sealed partial class ShellRoot : Control
     private SettingsOverlay? _settings;
     private DemoOverlay? _demo;
     private CampaignIntro? _intro;
+
+    /// <summary>The launch holoscreen while it is up, null otherwise. One at a time, over one pad.</summary>
+    private LaunchHoloscreen? _launch;
 
     /// <summary>
     /// Set when this shell was opened on a new game of a scenario with an intro, and cleared when
@@ -213,6 +217,10 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void RestartDemo(WorldState state, MissionProgram program, DirectorMemory memory)
     {
+        // A launch screen was planning a trip in the world the jump is leaving, from a hangar that
+        // world had: it closes first, so it never launches into the restored one.
+        _launch?.Close();
+
         var director = PublisherDemo.CreateDirector();
         try
         {
@@ -289,7 +297,23 @@ public sealed partial class ShellRoot : Control
         RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
         TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
         RaiseConsole: RaiseConsole,
-        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad));
+        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad),
+        KeysHeldElsewhere: KeysHeldElsewhere);
+
+    /// <summary>
+    /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign
+    /// intro, a demo panel or plate, or the launch holoscreen. Every close writes this into
+    /// <see cref="ShellActions.Suspended"/> rather than false, because the flag has a writer per
+    /// surface, and one surface closing over another must not hand the keyboard to a vessel the player
+    /// cannot see. One predicate, so a surface added later is added once and every close knows it.
+    /// </summary>
+    private bool KeysHeld() => KeysHeldElsewhere() || (_demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput);
+
+    /// <summary>
+    /// <see cref="KeysHeld"/> without the demo overlay's own hold: what the overlay asks on its release
+    /// (<see cref="DemoPorts.KeysHeldElsewhere"/>), which would otherwise always find itself.
+    /// </summary>
+    private bool KeysHeldElsewhere() => _settings is not null || _intro is not null || _launch is not null;
 
     /// <summary>
     /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
@@ -425,6 +449,7 @@ public sealed partial class ShellRoot : Control
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
         _demo?.Deliver(snapshot);
+        _launch?.Deliver(snapshot);
     }
 
     private void RegisterPanels()
@@ -612,6 +637,8 @@ public sealed partial class ShellRoot : Control
             _actions.InspectRequested();
         },
 
+        LaunchRequested = OpenLaunch,
+
         // The menu is modal, so the accelerators are suspended for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
         SettingsRequested = () =>
@@ -627,10 +654,10 @@ public sealed partial class ShellRoot : Control
             {
                 _settings = null;
 
-                // Not simply false: the demo overlay is the other writer of this flag. If a beat
-                // completed under the menu, its briefing is up now and must keep the keys off.
-                // IsInstanceValid covers an overlay queued for free but not yet gone.
-                _actions.Suspended = (_demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput) || _intro is not null;
+                // Not simply false: the demo overlay, the intro and the launch screen write this
+                // flag too. If a beat completed under the menu, its briefing is up now and must keep
+                // the keys off.
+                _actions.Suspended = KeysHeld();
             };
         },
 
@@ -828,10 +855,44 @@ public sealed partial class ShellRoot : Control
         overlay.Closed += () =>
         {
             _intro = null;
-            _actions.Suspended = _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput;
+            _actions.Suspended = KeysHeld();
         };
         _intro = overlay;
         AddChild(overlay);
+    }
+
+    /// <summary>
+    /// Opens the launch holoscreen on <paramref name="pad"/> (launch holoscreen spec, Decision 3),
+    /// over the centre column, the base graph and the console beneath it, as the mockup draws it: the
+    /// inspector beside it stays in sight, on the pad the screen launches from. It holds the
+    /// accelerators while it is up and does not pause the vessel; the spec asks only that it hold the
+    /// keys. Nothing happens while the settings menu, the intro or a screen is already up, or while
+    /// the pad is unbuilt or has a craft under way: there would be nothing to launch from it.
+    /// </summary>
+    private void OpenLaunch(ExecutorId pad)
+    {
+        if (_settings is not null || _intro is not null || _launch is not null || _lastSnapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        if (snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
+            || PadMissions.For(snapshot, pad).UnderWay is not null)
+        {
+            return;
+        }
+
+        _actions.Suspended = true;
+
+        var screen = new LaunchHoloscreen(_context, pad, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
+        screen.Closed += () =>
+        {
+            _launch = null;
+            _actions.Suspended = KeysHeld();
+        };
+        _launch = screen;
+        AddChild(screen);
+        screen.Deliver(snapshot);
     }
 
     private Control BuildMenuBar()

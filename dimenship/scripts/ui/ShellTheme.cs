@@ -500,6 +500,19 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A reading set into the projector glass (the launch holoscreen's TRIP readout): no fill, so the
+    /// glass shows through, and a square hairline in <see cref="ShellPalette.ProjectionGuide"/>, the
+    /// colour the glass's own guides are drawn in. A <see cref="Briefing"/> box there would be an
+    /// opaque panel laid on the glass, which reads as a second window and not as part of the pane.
+    /// </summary>
+    public static StyleBoxFlat GlassWell()
+    {
+        var box = Surface(Colors.Transparent, 0, ShellPalette.ProjectionGuide);
+        box.SetContentMarginAll(ShellPalette.SpaceLg);
+        return box;
+    }
+
+    /// <summary>
     /// A command on the projector glass (ACKNOWLEDGE, BEGIN): lit glass with a lit border, square, at a
     /// command's size, with corner brackets drawn just outside it, as the owner's sketch draws
     /// INITIATE MISSION. The brackets are drawn on the button's draw signal, which Godot emits after

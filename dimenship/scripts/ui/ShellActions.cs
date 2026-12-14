@@ -91,6 +91,14 @@ public sealed class ShellActions
     /// </summary>
     public required Action GoToLaunchPadRequested { get; init; }
 
+    /// <summary>
+    /// Open the launch holoscreen on the given Launch Pad (launch holoscreen spec, Decision 3): a
+    /// double-click on a built pad's card on the base graph. It does nothing while another modal
+    /// surface is up or while the pad has a craft under way, because the screen launches from that
+    /// pad and a pad with its craft away has nothing to launch.
+    /// </summary>
+    public required Action<ExecutorId> LaunchRequested { get; init; }
+
     /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 

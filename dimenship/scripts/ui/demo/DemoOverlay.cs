@@ -659,6 +659,8 @@ public sealed partial class DemoOverlay : Control
         }
 
         _suspending = suspended;
-        _actions.Suspended = suspended;
+
+        // A release hands the keys back only if nothing else holds them (DemoPorts.KeysHeldElsewhere).
+        _actions.Suspended = suspended || _ports.KeysHeldElsewhere();
     }
 }

@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -779,8 +780,10 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// construction plan while one is still active, the same door the inspector's VIEW PLAN uses, and
     /// otherwise on the Build composer with the slot preselected. A slot whose archetype names no
     /// construction unit is not a build target, and Operations handed one would fall back to
-    /// whichever slot its list happens to start with, so it opens nothing. Every other card's
-    /// double-click is its single click, already handled.
+    /// whichever slot its list happens to start with, so it opens nothing. A double-click on a built
+    /// Launch Pad with no craft under way opens the launch holoscreen on it (launch holoscreen spec,
+    /// Decision 3), where a launch is planned. Every other card's double-click is its single click,
+    /// already handled.
     /// </summary>
     private void Activate(GraphSelection selection)
     {
@@ -791,8 +794,19 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         var id = new ExecutorId(selection.Id);
         var executor = snapshot.Executors.FirstOrDefault(e => e.Id == id);
-        if (executor is null || executor.Built)
+        if (executor is null)
         {
+            return;
+        }
+
+        if (executor.Built)
+        {
+            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+            if (pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
+            {
+                _context?.Actions.LaunchRequested.Invoke(id);
+            }
+
             return;
         }
 
