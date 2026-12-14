@@ -34,7 +34,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1 launched to the
   Shallow Rift`; on the pad's own feed, `Launched to the Shallow Rift`) and carries no tick. `LatestNews`
   is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
-  out of. The log itself is unchanged and shows everything, in its own terms. `event_log` stays
+  out of. **The log has two levels, and info is the default** (`ShellContext.Verbose`, session-lifetime, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so its id still stands on a working facility's card and in queues at either level. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
   own shape around `MissionScene.Focus` as a trip is bound, never taller than the scene's `viewHeight`
@@ -42,7 +42,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
   only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
-  drone centred moved with every step it took. A card is still `Frame`, centred, because it is a still.
+  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
   (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`): each sortie's rock is cut in two,
@@ -57,7 +57,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   run on the feed's frame time (`Spinning`), keep going while paused, hold still under reduce motion,
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
-  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, sortie, and
   HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
   a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no

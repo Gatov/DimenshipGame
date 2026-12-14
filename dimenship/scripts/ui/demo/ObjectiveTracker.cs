@@ -5,8 +5,8 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What an acknowledged directive still asks, kept in the top-right corner of the centre view while
-/// the player does it: a compact glass box with the beat's title and its checklist.
+/// What an acknowledged directive still asks, kept at the foot of the side column, under the
+/// inspector, while the player does it: a compact glass box with the beat's title and its checklist.
 /// <para>
 /// It takes no input, and neither does anything in it. Tracking is the stage in which the player
 /// works the vessel, and a box that caught clicks would be a patch of shell that stopped
@@ -34,9 +34,8 @@ public sealed partial class ObjectiveTracker : PanelContainer
         AddThemeStyleboxOverride("panel", ShellTheme.Briefing(compact: true));
         CustomMinimumSize = new Vector2(Width, 0);
 
-        // Placed by the overlay, against the top-right corner of the centre view (see
-        // DemoOverlay.PlaceTracker), never against the window's: the window's corner is the
-        // inspector's header, which is exactly what a player reads while tracking a beat.
+        // Placed by the overlay over a slot under the inspector that holds its height (see
+        // DemoOverlay.PlaceTracker), so it covers neither the centre view nor the inspector's rows.
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);

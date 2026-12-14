@@ -83,6 +83,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     public override string Title => "Facility Inspector";
 
+    /// <summary>
+    /// The schematic that makes a slot's unit, after the unit's name, at the verbose level only
+    /// (<see cref="ShellContext.Verbose"/>): it is an id (<c>ASSEMBLE_DOCK_UNIT</c>), which a
+    /// schematic has no player-facing name to replace, and the row already names what is required.
+    /// </summary>
+    private string SchematicNote(SchematicId schematic) =>
+        _context?.Verbose == true ? $" · {schematic.Value.ToUpperInvariant()}" : string.Empty;
+
     public override void OnMount(ShellContext context)
     {
         _context = context;
@@ -280,7 +288,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row(
                 "REQUIRES",
                 schematic is not null
-                    ? $"{Units.Format(order.Goal.Quantity)} {Labels.Item(unit)} · {schematic.Id.Value.ToUpperInvariant()}"
+                    ? $"{Units.Format(order.Goal.Quantity)} {Labels.Item(unit)}{SchematicNote(schematic.Id)}"
                     : $"{Labels.Item(unit)} · NO SCHEMATIC PRODUCES THIS",
                 ShellPalette.TextPrimary,
                 null,

@@ -670,4 +670,63 @@ public class DemoTimelinesTests
         Assert.That(pose with { Cleaner = new Leg("cleaner_in", "cleaner_out", 10) },
             Is.Not.EqualTo(pose with { Cleaner = new Leg("cleaner_in", "cleaner_out", 20) }));
     }
+
+    // The glance: the patrol is the point of interest for a moment when the bot meets it.
+
+    [Test]
+    public void TheSpottedTrip_LooksAtThePatrol_ForTheFirstHalfOfTheAlarm_ThenAtTheBotAgain()
+    {
+        var timeline = Of(CorridorWatch.Preset);
+        var alarm = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Alarm);
+        var half = (alarm.Start + alarm.End) / 2;
+
+        Assert.That(Working(timeline, alarm.Start - 1).PatrolInFocus, Is.False, "walking in");
+        Assert.That(Working(timeline, alarm.Start).PatrolInFocus, Is.True, "the alarm goes up");
+        Assert.That(Working(timeline, half - 1).PatrolInFocus, Is.True, "still the glance");
+        Assert.That(Working(timeline, half).PatrolInFocus, Is.False, "back to the bot");
+        Assert.That(Working(timeline, alarm.End).PatrolInFocus, Is.False, "fleeing");
+    }
+
+    [Test]
+    public void TheFixedTrip_LooksAtThePatrol_AsTheBotStartsToWait_AndNotWhileItRecords()
+    {
+        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
+        var record = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Record);
+
+        Assert.That(Working(timeline, wait.Start).PatrolInFocus, Is.True);
+        Assert.That(Working(timeline, wait.End - 1).PatrolInFocus, Is.False);
+        Assert.That(Working(timeline, record.Start).PatrolInFocus, Is.False);
+        Assert.That(Working(timeline, record.Start).Recording, Is.True);
+        Assert.That(Working(timeline, wait.Start).Recording, Is.False);
+    }
+
+    [Test]
+    public void TheGlance_FindsThePatrolAtItsWatch_OnEveryProgramThatMeetsIt()
+    {
+        // The glance is only worth a pan if the patrol is where the bot met it: at its watch, and
+        // not still on its way there or already gone.
+        foreach (var (name, program) in Programs())
+        {
+            var timeline = Of(program);
+            for (var p = 0; p <= 1000; p++)
+            {
+                var pose = Working(timeline, p);
+                if (pose.PatrolInFocus && pose.Alarm)
+                    Assert.That(pose.Patrol, Is.EqualTo(new Leg("patrol_watch", "patrol_watch", pose.Patrol!.Permille)), $"{name} p={p}");
+            }
+        }
+    }
+
+    [Test]
+    public void ASiteWithNoPatrol_AndABotAboard_NeverGlance()
+    {
+        var rift = DemoTimelines.Rift(RiftWork);
+        for (var p = 0; p <= 1000; p += 25)
+            Assert.That(Working(rift, p).PatrolInFocus, Is.False, $"rift p={p}");
+
+        var corridor = Of(CorridorWatch.Preset);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Outbound, 500, 100), corridor).PatrolInFocus, Is.False);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900), corridor).PatrolInFocus, Is.False);
+    }
 }

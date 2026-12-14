@@ -76,6 +76,10 @@ public sealed partial class ShellRoot : Control
     private Rail _rail = null!;
     private Zone _centre = null!;
     private Zone _inspector = null!;
+
+    /// <summary>The inspector zone's column, and the slot under the zone the demo's tracker stands in.</summary>
+    private VBoxContainer _side = null!;
+    private Control _trackerSlot = null!;
     private Zone _console = null!;
     private HSplitContainer _inspectorSplit = null!;
     private VSplitContainer _consoleSplit = null!;
@@ -216,7 +220,7 @@ public sealed partial class ShellRoot : Control
 
     private void AddDemoOverlay(DemoDirector director, DemoPorts ports)
     {
-        var overlay = new DemoOverlay(_actions, director, _centre, ports);
+        var overlay = new DemoOverlay(_actions, director, _centre, _trackerSlot, ports);
 
         // The overlay frees itself after the last beat. Dropping the reference as it leaves the
         // tree is what keeps _Process from delivering a snapshot to a freed node. Compared by
@@ -788,16 +792,28 @@ public sealed partial class ShellRoot : Control
         _console.CustomMinimumSize = new Vector2(0, 120);
         _consoleSplit.AddChild(_console);
 
-        _inspector = new Zone(ZoneKind.Panel, _registry, _context) { Name = "InspectorZone" };
-        _inspector.CustomMinimumSize = new Vector2(InspectorWidth, 0);
-        _inspectorSplit.AddChild(_inspector);
-        // Zone._Ready runs synchronously during AddChild and unconditionally claims ExpandFill on
-        // both axes. That is correct for the centre and console zones but wrong for the inspector,
-        // which must keep a fixed minimum instead of competing for surplus width, so it is reset
-        // here, after the child has entered the tree and _Ready has already run.
-        _inspector.SizeFlagsHorizontal = SizeFlags.Fill;
+        // The side column: the inspector zone, and under it a slot the demo's objective tracker
+        // reserves its height in (DemoOverlay.PlaceTracker). The slot is empty and of no height
+        // outside a demo, so the column is then the inspector zone exactly. The tracker stood over
+        // the centre view's top-right corner before, which is the base graph's empty corner but
+        // Robotics' header and the Programs palette's first blocks, the ones the demo's fix drags.
+        _side = new VBoxContainer { Name = "SideColumn" };
+        _side.AddThemeConstantOverride("separation", 0);
+        _side.CustomMinimumSize = new Vector2(InspectorWidth, 0);
+        _inspectorSplit.AddChild(_side);
 
-        column.AddChild(new StatusBar(_driver, _actions) { Name = "StatusBar" });
+        // The column keeps a fixed minimum instead of competing for surplus width: within the split
+        // the centre takes the rest. The zone inside it claims ExpandFill on both axes in its
+        // _Ready, which is right here: it fills the column above the slot.
+        _side.SizeFlagsHorizontal = SizeFlags.Fill;
+
+        _inspector = new Zone(ZoneKind.Panel, _registry, _context) { Name = "InspectorZone" };
+        _side.AddChild(_inspector);
+
+        _trackerSlot = new Control { Name = "TrackerSlot", MouseFilter = MouseFilterEnum.Ignore };
+        _side.AddChild(_trackerSlot);
+
+        column.AddChild(new StatusBar(_driver, _actions, () => _context.Verbose) { Name = "StatusBar" });
 
         _inspector.PanelChosen += id =>
         {
@@ -1136,7 +1152,7 @@ public sealed partial class ShellRoot : Control
 
     private void ApplyZoneVisibility()
     {
-        _inspector.Visible = !_layout.InspectorCollapsed;
+        _side.Visible = !_layout.InspectorCollapsed;
         _console.Visible = !_layout.ConsoleCollapsed;
     }
 

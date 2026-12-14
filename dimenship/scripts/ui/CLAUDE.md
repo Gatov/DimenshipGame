@@ -105,7 +105,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   nowhere else, and coloured by `Conditions.Colour` wherever it is shown alone (a task row, a log
   line), which reads the same `UtilizationWindow.CategoryOf` standing the card does.
 - **The status bar keeps time and health apart, and shows the kernel's alerts** (UX-04,
-  `docs/superpowers/specs/2026-10-19-ux-review-adoption-design.md`). Time is PAUSED or RUNNING ×N;
+  `docs/superpowers/specs/2026-10-19-ux-review-adoption-design.md`). Time is PAUSED or RUNNING ×N and the clock (the tick count and the stratum's code beside it are verbose-level readings, `ShellContext.Verbose`);
   health is NOMINAL, ATTENTION, BLOCKED, CRITICAL or the driver's fault. The attention summary
   counts blocked facilities and lines (U3) plus `WorldSnapshot.Alerts`, skipping an
   `ExecutorBlocked` alert the derived reading already covers, and each press opens the next item.
@@ -123,7 +123,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
   plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
   are worded by `Labels.Issue` and nowhere else. **The side zone is a fixed width**
-  (`ShellRoot.InspectorWidth`, 320, as its minimum), because it is as wide as its content's minimum
+  (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
   takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then

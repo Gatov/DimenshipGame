@@ -8,8 +8,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   intake is what working at a fraction of throughput means for a conveyor, and it is the reading
   that is right on the first tick of a haul. Beside each arrowhead, in that direction's own band
   colour, `GraphCanvas` draws how full that direction's belt is — per side, with no merged figure,
-  because the worse-of-two rule that suits the shared stroke would report a jam on the side that
-  has none.
+  because the worse-of-two rule that suits the shared stroke would report a jam on the side that has none. The band word at an edge's middle keeps clear of those readings (`GraphCanvas.CodeAnchor`: up-right of the middle corner, else the first of up-left, down-right and down-left that touches neither), because on a route a card's gap long, the extractor's line into Resource Storage, the word and `100%` were written over each other.
 - **Cargo on a line draws where the kernel says it is** (`BeltLayer`, the first child of
   `GraphCanvas`, so it draws over the routes and under the cards). `TransportExecutorState.Parcels`
   lists a belt's occupied slots, head first, beside the summed `Cargo`. Each parcel is a small

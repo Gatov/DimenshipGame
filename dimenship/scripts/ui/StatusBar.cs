@@ -32,6 +32,7 @@ public sealed partial class StatusBar : HBoxContainer
     private Button _step = null!;
     private Label _clock = null!;
     private Label _tick = null!;
+    private Label _stratum = null!;
     private IconSlot _alertIcon = null!;
     private Button _attention = null!;
     private readonly System.Collections.Generic.List<Button> _speedButtons = new();
@@ -50,11 +51,19 @@ public sealed partial class StatusBar : HBoxContainer
     /// problem is one press away rather than behind a search of the graph.</summary>
     private int _cursor;
 
-    public StatusBar(SimulationDriver driver, ShellActions actions)
+    /// <param name="verbose">
+    /// Whether the shell is at its verbose level (<see cref="ShellContext.Verbose"/>), read every
+    /// frame: the tick count and the stratum's code are the developer's readings and show only then.
+    /// The clock beside them is the player's and always shows.
+    /// </param>
+    public StatusBar(SimulationDriver driver, ShellActions actions, System.Func<bool> verbose)
     {
         _driver = driver;
         _actions = actions;
+        _verbose = verbose;
     }
+
+    private readonly System.Func<bool> _verbose;
 
     public override void _Ready()
     {
@@ -76,7 +85,7 @@ public sealed partial class StatusBar : HBoxContainer
         AddChild(new IconSlot("status", "time", IconSlot.RowSize, ShellPalette.TextDim));
         _clock = AddReading(Units.FormatSimTime(0));
         _tick = AddReading("tick 0");
-        AddLabel("STRATUM N-2 (fixed)");
+        _stratum = AddLabel("STRATUM N-2 (fixed)");
 
         var spacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         AddChild(spacer);
@@ -112,6 +121,7 @@ public sealed partial class StatusBar : HBoxContainer
 
         _clock.Text = Units.FormatSimTime(snapshot.Tick);
         _tick.Text = $"tick {snapshot.Tick}";
+        _tick.Visible = _stratum.Visible = _verbose();
         _time.Text = _driver.IsPaused ? "PAUSED" : $"RUNNING ×{_driver.Speed}";
 
         // The button shows what pressing it does, so a running sim offers PAUSE and a paused one

@@ -63,6 +63,7 @@ public sealed partial class DemoOverlay : Control
     private readonly ShellActions _actions;
     private readonly DemoDirector _director;
     private readonly Control _frame;
+    private readonly Control _trackerSlot;
     private readonly DemoPorts _ports;
 
     private ColorRect _scrim = null!;
@@ -111,20 +112,25 @@ public sealed partial class DemoOverlay : Control
     private bool _raised;
 
     /// <param name="frame">
-    /// The control whose top-right corner the tracker sits in: the shell's centre view. The overlay
-    /// covers the whole window and knows nothing else of the shell's layout, and the window's own
-    /// corner belongs to the inspector, whose header the tracker used to cover.
+    /// The shell's centre view, which a briefing is sized for and centred over, and whose top-right
+    /// corner the tracker falls back to when its slot is hidden. The overlay covers the whole window
+    /// and knows nothing else of the shell's layout.
+    /// </param>
+    /// <param name="trackerSlot">
+    /// The empty control under the inspector zone that the tracker stands over and reserves its own
+    /// height in, so it covers nothing (see <see cref="PlaceTracker"/>).
     /// </param>
     /// <param name="director">
     /// Built by the caller, because the demo's director carries the debrief's resolver
     /// (<see cref="PublisherDemo.CreateDirector"/>) and the overlay is not the place that knows which.
     /// </param>
     /// <param name="ports">The shell's Programs mock, as far as the director watches or opens it.</param>
-    public DemoOverlay(ShellActions actions, DemoDirector director, Control frame, DemoPorts ports)
+    public DemoOverlay(ShellActions actions, DemoDirector director, Control frame, Control trackerSlot, DemoPorts ports)
     {
         _actions = actions;
         _director = director;
         _frame = frame;
+        _trackerSlot = trackerSlot;
         _ports = ports;
         Name = "DemoOverlay";
     }
@@ -204,6 +210,11 @@ public sealed partial class DemoOverlay : Control
         _frame.ItemRectChanged += PlaceLayers;
         _panel.MinimumSizeChanged += PlaceBriefing;
         _tracker.MinimumSizeChanged += PlaceTracker;
+
+        // The slot is laid out a frame after the tracker asks it for room, and moves when the
+        // window does; the tracker's showing and hiding is what takes and gives back that room.
+        _trackerSlot.ItemRectChanged += PlaceTracker;
+        _tracker.VisibilityChanged += PlaceTracker;
         PlaceLayers();
 
         // Beat zero is on screen before the first snapshot arrives: the intro plate is the first
@@ -321,6 +332,10 @@ public sealed partial class DemoOverlay : Control
         // replaced on every presenter jump; a handler left on it would be called on a freed node
         // the next time a split moved.
         _frame.ItemRectChanged -= PlaceLayers;
+
+        // The slot outlives the overlay too, and must not keep the room of a tracker that is gone.
+        _trackerSlot.ItemRectChanged -= PlaceTracker;
+        _trackerSlot.CustomMinimumSize = Vector2.Zero;
     }
 
     /// <summary>Drives a reveal while one plays, by frame time (<see cref="FrameClock"/>).</summary>
@@ -438,8 +453,15 @@ public sealed partial class DemoOverlay : Control
     }
 
     /// <summary>
-    /// Puts the tracker in the centre view's top-right corner, inset as the briefing is from the
-    /// bottom edge, and grown leftward from there.
+    /// Puts the tracker over its slot at the foot of the side column, under the inspector, and has
+    /// the slot hold exactly the room it takes, so the tracker covers nothing in any view.
+    /// <para>
+    /// It stood in the centre view's top-right corner before. That corner is empty on the base graph,
+    /// but it is Robotics' header and the first blocks of the Programs palette, which the demo's fix
+    /// is dragged from, and no one corner of the centre view is free in all three. With the side
+    /// column hidden (the inspector collapsed) there is no slot to stand over, and the tracker goes
+    /// back to that corner, inset as the briefing is.
+    /// </para>
     /// </summary>
     private void PlaceTracker()
     {
@@ -448,10 +470,28 @@ public sealed partial class DemoOverlay : Control
         // alone, the tracker stayed the height of the whole centre view, a slab of glass over it.
         _tracker.ResetSize();
 
-        var frame = _frame.GetGlobalRect();
-        var corner = new Vector2(
-            frame.End.X - _tracker.Size.X - ShellPalette.Space2Xl,
-            frame.Position.Y + ShellPalette.Space2Xl);
+        // The room is the tracker's height and a margin either side while it shows, and nothing
+        // while a briefing or a plate is up. Setting a minimum to what it already is emits nothing,
+        // so the slot's own rect change, which calls this again, settles in one pass.
+        var room = _tracker.Visible ? _tracker.Size.Y + (2 * ShellPalette.SpaceMd) : 0f;
+        _trackerSlot.CustomMinimumSize = new Vector2(0, room);
+
+        Vector2 corner;
+        if (_trackerSlot.IsVisibleInTree())
+        {
+            var slot = _trackerSlot.GetGlobalRect();
+            corner = new Vector2(
+                slot.Position.X + Mathf.Max(0f, (slot.Size.X - _tracker.Size.X) / 2f),
+                slot.Position.Y + ShellPalette.SpaceMd);
+        }
+        else
+        {
+            var frame = _frame.GetGlobalRect();
+            corner = new Vector2(
+                frame.End.X - _tracker.Size.X - ShellPalette.Space2Xl,
+                frame.Position.Y + ShellPalette.Space2Xl);
+        }
+
         _tracker.Position = corner - GlobalPosition;
     }
 

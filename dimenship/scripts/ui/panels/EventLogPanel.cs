@@ -2,11 +2,23 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
 
-/// <summary>Structured telemetry, filterable by category, honest about what it dropped.</summary>
+/// <summary>
+/// The vessel's log, filterable by category, at one of two levels (<see cref="ShellContext.Verbose"/>).
+/// <para>
+/// <b>Info, the default, is news in words</b>: a launch, a landing, a facility built, an order done or
+/// short, an alert, a frozen belt (<see cref="EventNews.IsNews"/>), each as the sentence the Missions
+/// card and ticker already show, with its time. <b>Verbose is the structured telemetry</b>: every
+/// event in the kernel's own terms (<c>RUN FACTORY_A task=0.005 run=0.001</c>), honest about what it
+/// dropped, which is where an engineer reads a run. The log once showed only that, so the largest
+/// text surface in the console was ids and task numbers in front of whoever was watching; the
+/// VERBOSE button beside the filters brings it back, and nothing is lost by the default.
+/// </para>
+/// </summary>
 public sealed partial class EventLogPanel : PanelBase
 {
     /// <summary>
@@ -32,9 +44,16 @@ public sealed partial class EventLogPanel : PanelBase
 
     private readonly List<Button> _filterButtons = new();
 
+    private ShellContext? _context;
+    private Button _verboseButton = null!;
+
     private EventCategory? _filter;
     private long _lastTotal = -1;
     private EventCategory? _lastAppliedFilter;
+    private bool _lastAppliedVerbose;
+
+    /// <summary>The level in force: the context's, and info for a log mounted with none.</summary>
+    private bool Verbose => _context?.Verbose == true;
     private WorldSnapshot? _lastSnapshot;
     private RichTextLabel _output = null!;
 
@@ -54,6 +73,16 @@ public sealed partial class EventLogPanel : PanelBase
     public EventLogPanel(bool embedded)
         : base(embedded: embedded)
     {
+    }
+
+    /// <summary>
+    /// Keeps the context, whose <see cref="ShellContext.Verbose"/> is the level, and shows it on the
+    /// button. A mount follows <c>_Ready</c>, so the button exists.
+    /// </summary>
+    public override void OnMount(ShellContext context)
+    {
+        _context = context;
+        _verboseButton.SetPressedNoSignal(context.Verbose);
     }
 
     public override void _Ready()
@@ -89,6 +118,30 @@ public sealed partial class EventLogPanel : PanelBase
             filterRow.AddChild(button);
         }
 
+        // The level, apart from the category filters it combines with: pressed is verbose. A toggle
+        // and not a fifth filter, because a filter narrows what is shown and this changes its terms.
+        _verboseButton = new Button
+        {
+            Text = "verbose",
+            ToggleMode = true,
+            TooltipText = "Every event in the kernel's own terms. Off: news only, in words.",
+        };
+        _verboseButton.Toggled += pressed =>
+        {
+            if (_context is not null)
+            {
+                _context.Verbose = pressed;
+            }
+
+            // Rebuilt at once for the reason a filter press is: a paused vessel sends no snapshot.
+            if (_lastSnapshot is not null)
+            {
+                Rebuild(_lastSnapshot);
+            }
+        };
+        filterRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        filterRow.AddChild(_verboseButton);
+
         _output = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -112,10 +165,15 @@ public sealed partial class EventLogPanel : PanelBase
         // move is that its cost is bounded by MaxRenderedEvents rather than by how many events the
         // kernel is holding. The guard skips deliveries that carry nothing new: a tick with no
         // event, a redundant re-delivery of the same totals, or a filter already applied.
-        if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter)
+        // The level is the shell's and another log may have changed it (the console's and the
+        // inspector zone's can both show one), so it is compared like the filter and the button
+        // follows it.
+        if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter && Verbose == _lastAppliedVerbose)
         {
             return;
         }
+
+        _verboseButton.SetPressedNoSignal(Verbose);
 
         Rebuild(snapshot);
     }
@@ -124,9 +182,15 @@ public sealed partial class EventLogPanel : PanelBase
     {
         _lastTotal = snapshot.TotalEventsEmitted;
         _lastAppliedFilter = _filter;
+        var verbose = _lastAppliedVerbose = Verbose;
 
-        var dropped = snapshot.TotalEventsEmitted - snapshot.RecentEvents.Count;
-        var matched = snapshot.RecentEvents.Where(e => _filter is null || e.Category == _filter).ToList();
+        // What the kernel's window no longer holds is said at the verbose level only: at info it is
+        // a count of routine events nobody was shown, and the news it may include is still on the
+        // Missions card, which keeps the latest past the window.
+        var dropped = verbose ? snapshot.TotalEventsEmitted - snapshot.RecentEvents.Count : 0;
+        var matched = snapshot.RecentEvents
+            .Where(e => (_filter is null || e.Category == _filter) && (verbose || EventNews.IsNews(e)))
+            .ToList();
         var hiddenByCap = System.Math.Max(0, matched.Count - MaxRenderedEvents);
         var shown = hiddenByCap > 0 ? matched.Skip(hiddenByCap) : matched;
 
@@ -144,7 +208,7 @@ public sealed partial class EventLogPanel : PanelBase
 
         foreach (var e in shown)
         {
-            text.AppendLine(Render(e));
+            text.AppendLine(verbose ? Render(e) : RenderNews(e, snapshot));
         }
 
         if (matched.Count == 0 && dropped == 0)
@@ -177,7 +241,32 @@ public sealed partial class EventLogPanel : PanelBase
         }
 
         var name = Filters.First(f => f.Category == _filter).Label;
-        return $"No {name} events among the last {snapshot.RecentEvents.Count}.";
+        if (Verbose)
+        {
+            return $"No {name} events among the last {snapshot.RecentEvents.Count}.";
+        }
+
+        return _filter is null
+            ? "Nothing to report yet. VERBOSE shows every event."
+            : $"No {name} news yet. VERBOSE shows every event.";
+    }
+
+    /// <summary>
+    /// One event at the info level: its time, then <see cref="EventNews.Sentence"/>, in the colour
+    /// <see cref="Tag"/> gives the event, so a line here and the same news on the Missions card read
+    /// alike. Only called for news, which always has a sentence; the raw line is the fallback, never
+    /// an empty row.
+    /// </summary>
+    private static string RenderNews(SimEvent e, WorldSnapshot snapshot)
+    {
+        if (EventNews.Sentence(e, snapshot, ShellContent.Catalog) is not { } sentence)
+        {
+            return Render(e);
+        }
+
+        var faint = ShellPalette.TextFaint.ToHtml(false);
+        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
+               $"[color=#{Tag(e).Colour.ToHtml(false)}]{sentence}[/color]";
     }
 
     /// <summary>

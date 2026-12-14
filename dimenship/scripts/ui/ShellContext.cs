@@ -199,6 +199,21 @@ public sealed class ShellContext
     public string? SelectedProgramKey { get; set; }
 
     /// <summary>
+    /// Whether the shell shows its developer's readings: the event log's every event in the kernel's
+    /// own terms (<c>RUN FACTORY_A task=0.005</c>), the status bar's tick and stratum, and the
+    /// schematic id beside an unbuilt slot's requirement. False is the <b>info</b> level and the
+    /// default: the log then shows news alone, in words (<c>EventNews</c>), which is what a player
+    /// and an audience read. True is <b>verbose</b>, set by the log's own VERBOSE button.
+    /// <para>
+    /// One flag for the whole shell and not one per surface, so the level cannot read verbose in the
+    /// log and info on the bar under it. It is here for the reason every parked value is: the log is
+    /// freed on each console switch and would forget it. Session-lifetime and not a setting: it is an
+    /// engineer's switch, and a campaign should open at info whoever last looked at the log.
+    /// </para>
+    /// </summary>
+    public bool Verbose { get; set; }
+
+    /// <summary>
     /// The program the evidence bot flies to the corridor, as the Programs view has it: Corridor
     /// Watch's draft converted afresh (<see cref="MissionDraftBridge.ToMission"/>), else the
     /// preset while the view has never been opened. What the demo's director captures as a trip

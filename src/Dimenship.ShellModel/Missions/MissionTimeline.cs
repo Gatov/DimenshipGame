@@ -272,6 +272,37 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// <summary>The bot has set the alarm off, which is the ring and the header's <c>ALARM</c>.</summary>
     public bool Alarm => Doing == TimelineEventKind.Alarm;
 
+    /// <summary>The bot is recording, which is the viewfinder and the header's <c>RECORDING</c>.</summary>
+    public bool Recording => Doing == TimelineEventKind.Record;
+
+    /// <summary>
+    /// How far into a wait or an alarm the viewer looks at the patrol, in permille of that step: the
+    /// first half, so the glance is a moment and the rest of the step is the bot's again.
+    /// </summary>
+    public const int PatrolGlancePermille = 500;
+
+    /// <summary>
+    /// Whether the patrol is the point of interest at this moment, in place of the bot: through the
+    /// first <see cref="PatrolGlancePermille"/> of the step in which the bot meets it, a
+    /// <see cref="TimelineEventKind.Wait"/> or an <see cref="TimelineEventKind.Alarm"/>, and never
+    /// otherwise (the owner's direction, 2026-12-14).
+    /// </summary>
+    /// <remarks>
+    /// A camera that followed the bot alone kept the patrol at the window's edge or past it: on the
+    /// demo's spotted trip the audience saw a ring go up round the bot and read "the drone saw the
+    /// bot" in the debrief about a drone that had never been on screen, and on the fixed trip the bot
+    /// stood at the corner waiting for nothing they could see. The glance is the model's to decide
+    /// and not the view's, because which step meets the patrol is the timeline's knowledge, and a
+    /// view that guessed it from distances would look away from a bot that merely passed near. It is
+    /// a share of the step and not a length of time, so a pose stays a pure function of the moment.
+    /// A site with no patrol, and a bot aboard, never glance.
+    /// </remarks>
+    public bool PatrolInFocus =>
+        Patrol is not null
+        && Bot is { } bot
+        && Doing is TimelineEventKind.Wait or TimelineEventKind.Alarm
+        && bot.Permille < PatrolGlancePermille;
+
     /// <summary>
     /// Every lane's bot, in lane order, one entry per lane and null while that bot is aboard.
     /// <c>Crew[0]</c> is <see cref="Bot"/>, <see cref="Doing"/> and <see cref="BotFacing"/>.

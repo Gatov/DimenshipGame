@@ -462,6 +462,16 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
+    /// What a following viewer looks at: <see cref="Focus"/>, but the patrol for the moment the pose
+    /// says it is the point of interest (<see cref="StagePose.PatrolInFocus"/>: the start of the step
+    /// in which the bot meets it). The featured feed follows this and a card does not: a card is a
+    /// still cropped square around the bot, and one centred on the patrol would crop the bot out of
+    /// its own trip, where the feed's wide window pans to take the patrol in and still holds the bot.
+    /// </summary>
+    public (int X, int Y)? Interest =>
+        _art is not null && _pose is { PatrolInFocus: true, Patrol: { } patrol } ? At(patrol) : Focus;
+
+    /// <summary>
     /// The work of a scene bound with no trip (the launch screen's previews of a site): no sorties, so
     /// every rock stands whole and none is worn.
     /// </summary>
@@ -1030,12 +1040,29 @@ public sealed partial class MissionScene : Control
 
         if (_record.Visible)
         {
-            // The frame stands a bot's width east of the bot, down the corridor it watches, as tall as
-            // the bot and half again as wide; the lamp pulses three times over the step.
             var side = _bot.Rect.Size.X;
-            _record.Size = new Vector2(side * 1.5f, side);
-            _record.Position = _bot.Rect.Position + new Vector2(side * 0.9f, 0f);
+
+            if (_pose.Cleaner is not null && _cleaner.Rect.Visible)
+            {
+                // Someone is in the corridor: the frame closes on her and walks with her, so what the
+                // recording caught is seen being caught. Standing east of the bot it framed her for a
+                // third of the step and then an empty corridor, after she had passed the bot.
+                var subject = _cleaner.Rect;
+                var grow = subject.Size * RecordMark.SubjectGrow;
+                _record.Size = subject.Size + (grow * 2f);
+                _record.Position = subject.Position - grow;
+            }
+            else
+            {
+                // Nobody to frame: it stands a bot's width east of the bot, down the corridor it
+                // watches, as tall as the bot and half again as wide.
+                _record.Size = new Vector2(side * 1.5f, side);
+                _record.Position = _bot.Rect.Position + new Vector2(side * 0.9f, 0f);
+            }
+
+            // The lamp pulses three times over the step.
             _record.LampPermille = (int)(500 + (500 * Math.Cos(Math.PI * 6 * _pose.Bot!.Permille / 1000d)));
+            _record.Worded = side >= RecordMark.WordedSidePx;
             _record.QueueRedraw();
         }
     }
@@ -1727,16 +1754,32 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The Record step's viewfinder: four lit corner brackets around its rect and a lamp in its top
-    /// left corner, at <see cref="LampPermille"/> of full strength. Drawn in the projection colour,
-    /// because it is the bot's own sight and not a fault.
+    /// The Record step's viewfinder: four lit corner brackets around its rect, and over its top left
+    /// corner a lamp at <see cref="LampPermille"/> of full strength beside the word REC. Drawn in the
+    /// projection colour, because it is the bot's own sight and not a fault.
+    /// <para>
+    /// The word and the heavier stroke came from the demo's first review as a publisher would see it:
+    /// two thin brackets beside the bot were the whole of the moment the trip was sent for, and read
+    /// as part of the corridor's drawing. A card's bot is too small for a word
+    /// (<see cref="WordedSidePx"/>), so there it keeps the brackets and the lamp alone.
+    /// </para>
     /// </summary>
     private sealed partial class RecordMark : Control
     {
-        private const float LineWidth = 2f;
+        /// <summary>How far past its subject the frame stands on each side, as a share of the subject's size.</summary>
+        public const float SubjectGrow = 0.2f;
+
+        /// <summary>The least a bot may measure on screen, in pixels, for the frame to carry its word.</summary>
+        public const float WordedSidePx = 40f;
+
+        private const float LineWidth = 3f;
+        private const string Word = "REC";
 
         /// <summary>How bright the lamp is, 0 to 1000, read off the step's progress.</summary>
         public int LampPermille { get; set; } = 1000;
+
+        /// <summary>Whether the frame says REC beside its lamp: false where the scene is drawn too small to read it.</summary>
+        public bool Worded { get; set; } = true;
 
         public override void _Draw()
         {
@@ -1751,7 +1794,21 @@ public sealed partial class MissionScene : Control
             DrawPolyline(new[] { new Vector2(arm, h), new Vector2(0, h), new Vector2(0, h - arm) }, colour, LineWidth, antialiased: true);
 
             var lamp = new Color(colour, colour.A * LampPermille / 1000f);
-            DrawCircle(new Vector2(arm * 0.9f, arm * 0.9f), Mathf.Max(2f, arm / 4f), lamp);
+
+            if (!Worded)
+            {
+                DrawCircle(new Vector2(arm * 0.9f, arm * 0.9f), Mathf.Max(2f, arm / 4f), lamp);
+                return;
+            }
+
+            // The lamp and the word sit on the frame's top edge, outside it, so they never cover
+            // whoever the frame holds.
+            var font = GetThemeDefaultFont();
+            var size = ShellPalette.FontMicro;
+            var radius = size / 3f;
+            var baseline = -ShellPalette.SpaceSm;
+            DrawCircle(new Vector2(radius, baseline - radius), radius, lamp);
+            DrawString(font, new Vector2((radius * 2f) + ShellPalette.SpaceSm, baseline), Word, HorizontalAlignment.Left, -1, size, colour);
         }
     }
 

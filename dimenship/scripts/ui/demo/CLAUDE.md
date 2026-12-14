@@ -21,7 +21,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Robotics). A player's Campaign cannot be saved and resumed mid-story yet: the director's memory is
   not in `WorldState`, and only the checkpoints carry it. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
   `Window`, for the frost shader's sake) over the shipped vessel: glass briefings, a story
-  plate and a corner objective tracker, all built once. The overlay holds `ShellActions.Suspended`
+  plate and an objective tracker, all built once. The overlay holds `ShellActions.Suspended`
   while a panel or plate is up and releases it while tracking, and closing settings asks
   `DemoOverlay.HoldsInput` before it releases the flag. As it starts holding, the overlay calls
   `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
@@ -64,8 +64,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   **`TripFeatured`** is `MissionMonitorPanel.FeaturedTrip` on the mounted console panel (false
   while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
-  The tracker stays in the centre view's top-right corner, above the raised console, so "The craft
-  is home" ticks in sight. The base graph fits again as the console rises and falls, while the
+  **The tracker stands at the foot of the side column, under the inspector, in a slot that holds exactly its height** (`DemoOverlay.PlaceTracker` sets the slot's minimum while the tracker shows and zero otherwise; `ShellRoot._trackerSlot`), beside the raised console and not under it, so "The craft is home" ticks in sight and the tracker covers nothing. It stood in the centre view's top-right corner, which is empty on the base graph but is Robotics' header and the first blocks of the Programs palette, the ones the fix is dragged from. With the inspector collapsed there is no slot on screen and it falls back to that corner. The base graph fits again as the console rises and falls, while the
   camera is still the fit (`ShellContext.GraphFitted`), so the Launch Pads stay in view through the
   trip; a camera the presenter moved is kept, and the pad's inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;

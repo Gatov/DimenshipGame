@@ -27,7 +27,9 @@ namespace Dimenship.Ui;
 /// direction): a camera that kept the drone centred moved with every step it took. It eases toward
 /// where it follows to, closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per frame
 /// of <see cref="FrameClock"/> time, so a focus passing from the bot to the craft is a pan and never
-/// a cut.
+/// a cut. <b>What it follows is <see cref="MissionScene.Interest"/></b>: the bot, but the patrol for
+/// the first half of the step in which the bot meets it, so the drone that spots the bot is on
+/// screen when the alarm goes up (before, it stood at the window's edge or past it).
 /// </para>
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, sortie,
@@ -62,7 +64,7 @@ public sealed partial class MissionFeedView : Control
     private const int BarHeight = 4;
 
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
-    private readonly record struct Shown(MissionPhase Phase, int? Sortie, bool Alarm, long Remaining, long Bar);
+    private readonly record struct Shown(MissionPhase Phase, int? Sortie, bool Alarm, bool Recording, long Remaining, long Bar);
 
     private readonly Func<MissionId, MissionProgram> _program;
 
@@ -305,12 +307,14 @@ public sealed partial class MissionFeedView : Control
     /// <summary>
     /// The header, the bar and the ticker's caption for one moment. The phase word is the pad's own
     /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, so a
-    /// presenter reads the alarm in the header as the ring goes up on the scene; the sortie is <see cref="MissionSorties"/>' reading of the same working
+    /// presenter reads the alarm in the header as the ring goes up on the scene, and RECORDING while
+    /// the bot records, which before read WORKING over the one step the trip was sent for; the sortie is <see cref="MissionSorties"/>' reading of the same working
     /// permille the drone flies by, so the header never names a sortie the scene is not showing.
     /// </summary>
     private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
     {
         var alarm = _hasScene && _scene.Pose is { Alarm: true };
+        var recording = _hasScene && _scene.Pose is { Recording: true };
         var sorties = MissionSorties.Of(mission.Work, moment.Phase, moment.PhasePermille);
         var length = TripClock.TripLength(site, mission.Work);
         var remaining = length - (moment.TripPermille * length / 1000);
@@ -318,7 +322,7 @@ public sealed partial class MissionFeedView : Control
         // The cargo landed in the craft of the site's amount, where the site is mined by sorties;
         // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
         var cargo = sorties is not null && sorties.Amount > 0;
-        var key = new Shown(moment.Phase, sorties?.Current, alarm, remaining, cargo ? sorties!.Mined : moment.TripPermille);
+        var key = new Shown(moment.Phase, sorties?.Current, alarm, recording, remaining, cargo ? sorties!.Mined : moment.TripPermille);
         if (key == _readings)
         {
             return;
@@ -326,7 +330,7 @@ public sealed partial class MissionFeedView : Control
 
         _readings = key;
 
-        var title = Title(site.Id, alarm ? "ALARM" : Labels.Phase(moment.Phase));
+        var title = Title(site.Id, alarm ? "ALARM" : recording ? "RECORDING" : Labels.Phase(moment.Phase));
         if (moment.Phase == MissionPhase.Working && sorties is not null)
         {
             title += $" · {TripHeader.Sortie(sorties)}";
@@ -418,7 +422,10 @@ public sealed partial class MissionFeedView : Control
         {
             // Where the camera follows to from where it stands, which is where it stands while the
             // focus is far enough from every edge: the target centred on the focus is only a snap's.
-            var focus = _scene.Focus ?? (canvas.Width / 2, canvas.Height / 2);
+            // The patrol for a moment when the bot meets it, else the bot (MissionScene.Interest):
+            // the camera pans far enough to take the patrol in and, the bot still being well inside
+            // the window, stands there when the interest passes back.
+            var focus = _scene.Interest ?? (canvas.Width / 2, canvas.Height / 2);
             var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
             target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
 
