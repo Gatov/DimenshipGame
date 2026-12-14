@@ -18,13 +18,20 @@ internal sealed class Vessel
         new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content"))).Load();
 
     /// <summary>
-    /// A new game of <paramref name="scenario"/>: the free-play vessel unless a test names another,
-    /// such as the Introduction, which flies the same vessel with the story's locks on.
+    /// A new game of <paramref name="scenario"/>: the free-play vessel unless a test names another.
     /// </summary>
     public Vessel(string scenario = "default_vessel")
+        : this(Content.Scenarios.Single(s => s.Id == scenario))
+    {
+    }
+
+    /// <summary>
+    /// A new game of a scenario the test built, such as <see cref="Locked"/>, which no content
+    /// file holds.
+    /// </summary>
+    public Vessel(Scenario opening)
     {
         var catalog = Content.Catalog ?? throw new InvalidOperationException(string.Join("\n", Content.Errors));
-        var opening = Content.Scenarios.Single(s => s.Id == scenario);
         Engine = SimulationEngine.NewGame(catalog, opening);
         Model = Composer(catalog, opening);
     }
@@ -37,8 +44,13 @@ internal sealed class Vessel
     /// <summary>The shipped vessel's scenario, for the unload's route and the pad's slot.</summary>
     public static Scenario Scenario => Content.Scenarios.Single(s => s.Id == "default_vessel");
 
-    /// <summary>The Introduction: the shipped vessel with the story's locks on.</summary>
-    public static Scenario Introduction => Content.Scenarios.Single(s => s.Id == "introduction");
+    /// <summary>
+    /// The shipped vessel with the story's locks on, as a guided scenario would fly it. No shipped
+    /// scenario has locks since the Introduction was removed (start screen spec, Decision 1), so a
+    /// test that needs them builds this one, as the loader's tests build an intro.
+    /// </summary>
+    public static Scenario Locked { get; } =
+        Content.Scenarios.Single(s => s.Id == "default_vessel") with { Id = "story_locked", StoryLocks = true };
 
     public ComposerModel Model { get; }
 

@@ -14,6 +14,16 @@ Leave the laptop alone while steps 2 and 3 run: a real click or key lands in the
 
 The commands leave `--resolution` off: Settings opens at 1920x1080, the window you will present in. The report's Window line says what it ran at. To rehearse another size, add `--resolution WxH` before `--`.
 
+## In the meeting
+
+Start the build with the presenter switch, then press **Campaign** on the start screen:
+
+```
+.\Dimenship.exe -- --presenter
+```
+
+Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and it reads and saves your own panel layout. The rehearsal's `--rehearse` sets it by itself.
+
 ## The keys
 
 - **F5** resets this beat, **F6** goes back a beat, **F7** forward a beat, **F8** fast-forwards a wait to its end.

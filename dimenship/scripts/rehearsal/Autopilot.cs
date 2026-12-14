@@ -410,7 +410,7 @@ public partial class Autopilot : Node
 
     private async Task Play()
     {
-        if (!await PressDemo() || !await WaitForOverlay())
+        if (!await PressCampaign() || !await WaitForOverlay())
         {
             return;
         }
@@ -574,16 +574,23 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Presses the start screen's Demo button with a real click, as the presenter does, through the
-    /// same hands as every other move.
+    /// Presses the start screen's Campaign button with a real click, as the presenter does, through
+    /// the same hands as every other move, once the menu's glass has risen. The rehearsal switch
+    /// makes the process a presentation, so the Campaign it opens has the presenter's keys this
+    /// autopilot presses.
     /// </summary>
-    private async Task<bool> PressDemo()
+    private async Task<bool> PressCampaign()
     {
         await Hands.NextFrame();
 
-        if (await Hands.Until(() => Hands.Button("Demo"), PresenterHands.UiWaitMs) is not { } button)
+        // Once the menu's glass has settled, which is when its commands take clicks: a press on the
+        // rising glass only finishes the reveal, as a presenter's would, and would leave this waiting
+        // for an overlay nothing opened.
+        if (await Hands.Until(
+                () => Hands.Button("Campaign") is { MouseFilter: Control.MouseFilterEnum.Stop } settled ? settled : null,
+                PresenterHands.UiWaitMs) is not { } button)
         {
-            _log.Stop("press Demo", "not on screen");
+            _log.Stop("press Campaign", "not on screen");
             return false;
         }
 
@@ -592,7 +599,7 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Waits for the demo's overlay to exist, in frame time. A press of Demo that never produces one
+    /// Waits for the demo's overlay to exist, in frame time. A press of Campaign that never produces one
     /// (the shell failed to open, or the request was refused) must end the run with a reason inside
     /// the step's own timeout, and not spin to the twenty-minute cap with nothing on screen.
     /// </summary>

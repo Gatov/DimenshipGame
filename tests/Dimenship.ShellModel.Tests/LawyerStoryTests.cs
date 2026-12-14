@@ -11,7 +11,7 @@ namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
 /// The lawyer's request (launch holoscreen spec, step C): one copy of the plate, which the demo and
-/// the Introduction both show, and the pure rule that says when the campaign's plate is due. The
+/// a campaign with story locks both show, and the pure rule that says when the campaign's plate is due. The
 /// rule is driven over a real engine on the shipped content, a mining trip flown home, because
 /// "a mining trip was delivered" is a reading of the snapshot and nothing a test should write by hand.
 /// </summary>
@@ -25,7 +25,7 @@ public class LawyerStoryTests
     private static Beat DemoLawyer => PublisherDemo.Beats.Single(b => b.Id == "lawyer");
 
     /// <summary>A built pad with an extraction bot in the hangar, on a new game of <paramref name="scenario"/>.</summary>
-    private static Vessel Crewed(string scenario)
+    private static Vessel Crewed(Scenario scenario)
     {
         var vessel = new Vessel(scenario);
         vessel.Commission(DockA);
@@ -97,7 +97,7 @@ public class LawyerStoryTests
     [Test]
     public void Due_IsFalse_InFreePlay_EvenAfterAMiningTripLands()
     {
-        var vessel = Crewed("default_vessel");
+        var vessel = Crewed(Vessel.Scenario);
         LaunchToTheRift(vessel);
         RunHome(vessel);
 
@@ -105,9 +105,9 @@ public class LawyerStoryTests
     }
 
     [Test]
-    public void Due_IsTrue_InTheIntroduction_OnceAMiningTripIsDelivered_AndNotBefore()
+    public void Due_IsTrue_WithStoryLocks_OnceAMiningTripIsDelivered_AndNotBefore()
     {
-        var vessel = Crewed("introduction");
+        var vessel = Crewed(Vessel.Locked);
         Assert.That(LawyerRequest.Due(vessel.Engine.Snapshot), Is.False, "before any trip");
 
         LaunchToTheRift(vessel);
@@ -124,7 +124,7 @@ public class LawyerStoryTests
     [Test]
     public void Due_IsFalse_OnceTheFlagIsRecorded()
     {
-        var vessel = Crewed("introduction");
+        var vessel = Crewed(Vessel.Locked);
         LaunchToTheRift(vessel);
         RunHome(vessel);
 
@@ -137,7 +137,7 @@ public class LawyerStoryTests
     private static SimulationEngine SavedAndLoaded(SimulationEngine engine)
     {
         var text = WorldSave.Write(Vessel.Catalog, engine.State);
-        var load = WorldSave.Read(text, Vessel.Catalog, new[] { Vessel.Introduction });
+        var load = WorldSave.Read(text, Vessel.Catalog, new[] { Vessel.Locked });
         Assert.That(load.Succeeded, Is.True, string.Join("; ", load.Errors));
         return new SimulationEngine(Vessel.Catalog, load.State!);
     }
@@ -145,7 +145,7 @@ public class LawyerStoryTests
     [Test]
     public void TheLawyersRequest_SurvivesASaveAndLoad_DueUntilTheFlagIsRecorded_ThenTheArchiveIsOpen()
     {
-        var vessel = Crewed("introduction");
+        var vessel = Crewed(Vessel.Locked);
         LaunchToTheRift(vessel);
         RunHome(vessel);
 
@@ -157,7 +157,7 @@ public class LawyerStoryTests
         var reloaded = SavedAndLoaded(loaded);
 
         Assert.That(LawyerRequest.Due(reloaded.Snapshot), Is.False, "the flag is saved with the world");
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
         composer.Refresh(reloaded.Snapshot);
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null);
     }
@@ -165,7 +165,7 @@ public class LawyerStoryTests
     [Test]
     public void Due_IgnoresACancelledMiningTrip()
     {
-        var vessel = Crewed("introduction");
+        var vessel = Crewed(Vessel.Locked);
         var mission = LaunchToTheRift(vessel);
 
         var result = vessel.Engine.Execute(new CancelExpedition(mission));

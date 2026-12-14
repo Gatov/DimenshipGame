@@ -480,10 +480,10 @@ public class LaunchComposerTests
         Assert.That(LaunchComposer.NotFor(MissionKind.Investigation), Is.EqualTo("NOT FOR INVESTIGATION"));
     }
 
-    /// <summary>A built pad with an extraction bot in the hangar, on a new game of the Introduction.</summary>
-    private static Vessel IntroductionVessel()
+    /// <summary>A built pad with an extraction bot in the hangar, on a new game with the story's locks on.</summary>
+    private static Vessel LockedVessel()
     {
-        var vessel = new Vessel("introduction");
+        var vessel = new Vessel(Vessel.Locked);
         vessel.Commission(DockA);
         vessel.PutInHangar(ExtractionBot);
         vessel.Engine.Advance(1);
@@ -491,10 +491,10 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void InTheIntroduction_InvestigationIsLocked_WithTheLawyersReason_AndCannotBeChosen()
+    public void WithStoryLocks_InvestigationIsLocked_WithTheLawyersReason_AndCannotBeChosen()
     {
-        var vessel = IntroductionVessel();
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        var vessel = LockedVessel();
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null, "nothing is locked before the first refresh");
 
         composer.Refresh(vessel.Engine.Snapshot);
@@ -512,10 +512,10 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void InTheIntroduction_AChoiceMadeBeforeTheFirstRefresh_MovesToTheFirstOpenKind_OnceItReadsLocked()
+    public void WithStoryLocks_AChoiceMadeBeforeTheFirstRefresh_MovesToTheFirstOpenKind_OnceItReadsLocked()
     {
-        var vessel = IntroductionVessel();
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        var vessel = LockedVessel();
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
         Assert.That(composer.ChooseKind(MissionKind.Investigation), Is.True, "nothing is locked before the first refresh");
 
         composer.Refresh(vessel.Engine.Snapshot);
@@ -526,12 +526,12 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void InTheIntroduction_AfterTheFlag_ANewComposerOpensInvestigation()
+    public void WithStoryLocks_AfterTheFlag_ANewComposerOpensInvestigation()
     {
-        var vessel = IntroductionVessel();
+        var vessel = LockedVessel();
         var result = vessel.Engine.Execute(new RecordStoryFlag("lawyer_request"));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Introduction, DockA);
+        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Locked, DockA);
 
         composer.Refresh(vessel.Engine.Snapshot);
 

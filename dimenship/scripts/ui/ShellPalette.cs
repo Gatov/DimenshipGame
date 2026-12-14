@@ -188,6 +188,17 @@ public static class ShellPalette
     public static readonly Color GlassCommandHover = new(Projection, 0.26f);
 
     /// <summary>
+    /// The start screen's stars (<c>space_backdrop.gdshader</c>): most in <see cref="TextTitle"/>, the
+    /// screen's own white, and about a quarter leaning to <see cref="BackdropStarTint"/>, the
+    /// projection's cyan, so the sky and the glass in front of it read as lit by one light. A pure
+    /// white star would be the brightest thing on the screen and pull the eye off the menu.
+    /// </summary>
+    public static readonly Color BackdropStar = TextTitle;
+
+    /// <summary>The tint a share of the stars lean to; see <see cref="BackdropStar"/>.</summary>
+    public static readonly Color BackdropStarTint = Projection;
+
+    /// <summary>
     /// How hard a transport line is working, reading grey → green → blue → orange → red: idle,
     /// plenty of headroom, working, near capacity, stopped. Every one aliases another token and
     /// they are named separately anyway — an edge asking for <see cref="StateWarn"/> when it means
@@ -368,6 +379,17 @@ public static class ShellPalette
 
     /// <summary>The operational-time readout in the top bar. One instance, deliberately.</summary>
     public const int FontDisplay = 26;
+
+    /// <summary>The game's name on the start screen's glass, the one word on it read before anything else.</summary>
+    public const int FontTitle = 56;
+
+    /// <summary>
+    /// A start-screen command's least size: the briefing's projected command, larger, because these
+    /// are the screen's only controls and a column of them reads as a menu only when they are equal.
+    /// </summary>
+    public const int StartCommandWidth = 300;
+
+    public const int StartCommandHeight = 44;
 
     /// <summary>
     /// The console's three typefaces, IBM Plex under the SIL OFL 1.1 (<c>assets/fonts/OFL.txt</c>).

@@ -851,12 +851,13 @@ public class WorldSaveTests
     [Test]
     public void StoryFlagsAndLocks_SurviveASave_ByteForByte()
     {
-        // The Introduction honours story locks, so the flag recorded at tick 100 is the one that
-        // opens its archive. Five hundred ticks, a save, a load, five hundred more, against a
+        // A scenario with story locks, the shipped vessel with them turned on (no shipped scenario
+        // has them since the Introduction was removed), so the flag recorded at tick 100 is the one
+        // that opens its archive. Five hundred ticks, a save, a load, five hundred more, against a
         // straight thousand: a flag or a lock the save dropped would differ here.
         var catalog = Shipped.Catalog;
-        var introduction = Shipped.Scenarios.Single(s => s.Id == "introduction");
-        Assert.That(introduction.StoryLocks, Is.True, "the fixture needs a scenario with locks");
+        var locked = Shipped.DefaultVessel with { Id = "story_locked", StoryLocks = true };
+        var scenarios = new[] { locked };
 
         static SimulationEngine Flagged(ContentCatalog catalog, Core.Content.Scenario scenario)
         {
@@ -866,16 +867,16 @@ public class WorldSaveTests
             return engine;
         }
 
-        var interrupted = Flagged(catalog, introduction);
+        var interrupted = Flagged(catalog, locked);
         interrupted.Advance(400);
-        var read = WorldSave.Read(WorldSave.Write(catalog, interrupted.State), catalog, Shipped.Scenarios);
+        var read = WorldSave.Read(WorldSave.Write(catalog, interrupted.State), catalog, scenarios);
         Assert.That(read.Errors.Select(e => e.ToString()), Is.Empty, "the save did not load");
         Assert.That(read.State!.StoryLocks, Is.True);
         Assert.That(read.State.StoryFlags, Is.EqualTo(new[] { "lawyer_request" }));
         var resumed = new SimulationEngine(catalog, read.State);
         resumed.Advance(500);
 
-        var straight = Flagged(catalog, introduction);
+        var straight = Flagged(catalog, locked);
         straight.Advance(900);
 
         Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));

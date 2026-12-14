@@ -478,6 +478,9 @@ The intro is buildable before the UX adoption design's briefing, and better afte
 
 ### Decision 16. The Introduction is its own scenario, based on the shipped vessel
 
+*Superseded 2026-12-14* by `2026-12-14-start-screen-design.md`, Decision 1: the Introduction was
+removed, because the briefing it waited for was never built and Campaign tells the same opening.
+
 The intro and the briefing belong to a guided start, not to every game. A player who has done it
 once chooses Free play, and a player who wants it again chooses the Introduction. So they live on
 a scenario of their own, which also answers the UX adoption design's open question about where
@@ -507,6 +510,9 @@ the briefing lives.
   scenario and are unaffected.
 
 ### Decision 17. The start screen offers the scenarios
+
+*Superseded 2026-12-14*: the start screen now reads Campaign, Free play, Settings, Quit
+(`2026-12-14-start-screen-design.md`).
 
 - **PLAY is replaced by one button per scenario**, in manifest order, captioned by the scenario's
   label: **Introduction**, then **Free play**. The first takes focus, so a new player pressing
