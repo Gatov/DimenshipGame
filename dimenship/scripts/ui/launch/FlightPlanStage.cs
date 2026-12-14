@@ -16,16 +16,19 @@ public sealed record BayFace(string? Name, string? Subline, string? Art, bool Op
 
 /// <summary>
 /// The centre of the launch holoscreen, the flight plan of direction C (launch holoscreen spec,
-/// Decisions 3 and 6; mockup <c>C-flight-plan.png</c>): the craft, its bays as boxes on leader lines
-/// as the loadout console's sockets are, a dotted route out and back, and the site in a hex window
-/// inside a ring of one segment per round of sorties.
+/// Decisions 3 and 6; mockups <c>C-flight-plan.png</c> and <c>C4-flight-plan-4bays.png</c>): the
+/// craft, its bays as boxes on leader lines as the loadout console's sockets are, a dotted route out
+/// and back, and the site in a hex window inside a ring of one segment per round of sorties, each
+/// segment split into a lane per bot that flies in that round.
 /// <para>
-/// The bays are placed by the craft's sidecar (<see cref="CraftBayArt"/>), through
-/// <see cref="StageGeometry"/> as a frame's sockets are: box positions scale with the drawing and box
-/// sizes do not, and a collision is reported in one line by <see cref="StageGeometry.Problems"/> and
+/// The bays are placed by <see cref="BayLayout"/> over the craft's sidecar (<see cref="CraftBayArt"/>):
+/// bays 1 and 2 where the sidecar puts them, 3 and 4 in a second column to port, and past four a strip
+/// of slots under the craft. Box positions scale with the drawing and box sizes do not, as a frame's
+/// sockets' do, and a collision is reported in one line by <see cref="StageGeometry.Problems"/> and
 /// <b>never moved</b>, because an automatic layout would be a second, unauthored answer to where a box
-/// belongs. A sidecar that will not load costs the drawing and not the launch: the boxes stand in a
-/// plain column under a line naming the problem, as <see cref="LoadoutStage"/> falls back.
+/// belongs. A sidecar that will not load, or gives a bay no anchor, costs the drawing and not the
+/// launch: the boxes stand in a plain column under a line naming the problem, as
+/// <see cref="LoadoutStage"/> falls back.
 /// </para>
 /// <para>
 /// What is drawn is the craft's own glyph, the one the Missions feed stands on a scene, and the site's
@@ -39,6 +42,9 @@ public sealed partial class FlightPlanStage : Control
     private const string OverlapNotice = "BAY BOXES OVERLAP AT THIS SIZE — WIDEN THE WINDOW";
 
     private const int BoxWidth = FittingBox.Width;
+
+    /// <summary>The space between the two columns of bays, and between two slots in the strip, in pixels.</summary>
+    private const int BoxGap = ShellPalette.SpaceMd;
 
     /// <summary>
     /// A bay's picture fills the box's width under its name, as the mockup draws it: a bot's frame
@@ -62,6 +68,9 @@ public sealed partial class FlightPlanStage : Control
 
     /// <summary>The gap between two rounds on the ring, in radians: a ring of four reads as four.</summary>
     private const float RoundGap = 0.18f;
+
+    /// <summary>How far apart two lanes of one round run on the ring, in pixels: two bots read as two lines.</summary>
+    private const float LanePitch = 5f;
 
     /// <summary>The craft's largest share of the stage's height, so a tall window does not grow it past its bays.</summary>
     private const float CraftShare = 0.62f;
@@ -106,6 +115,7 @@ public sealed partial class FlightPlanStage : Control
     private FrameArtEntry _entry = null!;
     private StratumDefinition? _site;
     private TripEstimate _estimate;
+    private IReadOnlyList<int> _lanes = new[] { 1 };
     private int _selected = -1;
     private StageFit _fit;
     private float _craftCentreX;
@@ -126,7 +136,7 @@ public sealed partial class FlightPlanStage : Control
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
 
-        _entry = CraftBayArt.Load(Bays);
+        _entry = CraftBayArt.Load();
 
         _craft = new TextureRect
         {
@@ -176,11 +186,18 @@ public sealed partial class FlightPlanStage : Control
     }
 
     /// <summary>
-    /// Draws one refresh of the composer: the bays, the site and its trip. A bay whose face is
-    /// unchanged is not refreshed and a site already bound is not bound again, so a snapshot that
-    /// moved nothing on the screen redraws nothing.
+    /// Draws one refresh of the composer: the bays, the site and its trip. <paramref name="lanes"/> is
+    /// how many bots fly in each round, one entry per round (<see cref="SiteWork.SortiesIn"/>), which
+    /// the ring draws as lanes. A bay whose face is unchanged is not refreshed and a site already bound
+    /// is not bound again, so a snapshot that moved nothing on the screen redraws nothing.
     /// </summary>
-    public void Show(IReadOnlyList<BayFace> bays, StratumDefinition site, TripEstimate estimate, string craftCaption, int selected)
+    public void Show(
+        IReadOnlyList<BayFace> bays,
+        StratumDefinition site,
+        TripEstimate estimate,
+        IReadOnlyList<int> lanes,
+        string craftCaption,
+        int selected)
     {
         var relayout = selected != _selected;
         _selected = selected;
@@ -203,6 +220,12 @@ public sealed partial class FlightPlanStage : Control
 
             // The site's scene with nobody on it: a preview of where the craft goes, not a trip.
             _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()));
+            relayout = true;
+        }
+
+        if (!lanes.SequenceEqual(_lanes))
+        {
+            _lanes = lanes.ToList();
             relayout = true;
         }
 
@@ -278,7 +301,10 @@ public sealed partial class FlightPlanStage : Control
         _lines.Position = Vector2.Zero;
         _lines.Size = Size;
 
-        var cradle = _entry.Art is { } art ? PlaceCraft(art, w, h, ringPreferred) : Fallback();
+        var cradle = _entry.Art is not { } art ? Fallback(_entry.Warnings[0])
+            : Anchorless(art) is { } bay ? Fallback($"craft.json: bay {bay} has no anchor")
+            : Bays > BayLayout.MostBoxed ? PlaceStrip(art, w, h, ringPreferred)
+            : PlaceCraft(art, w, h, ringPreferred);
 
         var radius = Mathf.Max(
             Mathf.Min(ringPreferred, ((w - RingLabelRoom - (cradle.X + RouteMin)) / 2) - RingGap),
@@ -290,18 +316,36 @@ public sealed partial class FlightPlanStage : Control
         PlacePicker();
     }
 
-    /// <summary>The craft and its boxes at the scale the stage allows; answers the cradle, where the route leaves.</summary>
+    /// <summary>
+    /// The first bay the sidecar gives no anchor, or null. Which bays need one does not depend on the
+    /// scale, so the sizes handed in are only placeholders.
+    /// </summary>
+    private int? Anchorless(FrameArt art) =>
+        BayLayout.Place(art, Bays, BoxWidth, BoxHeight, BoxGap).Problems
+            .Where(problem => problem.Kind == StageProblemKind.NoAnchor)
+            .Select(problem => (int?)(problem.First + 1))
+            .FirstOrDefault();
+
+    /// <summary>
+    /// The craft and its boxes at the scale the stage allows; answers the cradle, where the route
+    /// leaves. The scale is set by bays 1 and 2, whose boxes the sidecar authors, with a second column's
+    /// width of room to port when the craft has bays 3 or 4.
+    /// </summary>
     private Vector2 PlaceCraft(FrameArt art, float w, float h, float ringPreferred)
     {
-        var left = art.Sockets.Min(socket => socket.Box.X);
-        var top = art.Sockets.Min(socket => socket.Box.Y);
-        var bottom = art.Sockets.Max(socket => socket.Box.Y);
+        var authored = art.Sockets
+            .Where(socket => Enumerable.Range(1, Math.Min(Bays, BayLayout.Authored)).Any(bay => socket.Id == BayLayout.SocketId(bay)))
+            .ToList();
+        var left = authored.Min(socket => socket.Box.X);
+        var top = authored.Min(socket => socket.Box.Y);
+        var bottom = authored.Max(socket => socket.Box.Y);
         var spread = Mathf.Max(bottom - top, 1);
+        var column = Bays > BayLayout.Authored ? BoxWidth + BoxGap : 0;
 
         // The boxes clear each other from this scale up; the stage's height and width set the most.
         var clear = (BoxHeight + ShellPalette.SpaceMd) / (float)spread;
         var tallest = Mathf.Min((h - BoxHeight - ShellPalette.SpaceMd) / spread, CraftShare * h / art.Canvas.H);
-        var widest = (w - (BoxWidth / 2f) - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / (art.Canvas.W - left);
+        var widest = (w - (BoxWidth / 2f) - column - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / (art.Canvas.W - left);
         var scale = Mathf.Min(widest, tallest);
         if (scale < clear)
         {
@@ -309,17 +353,11 @@ public sealed partial class FlightPlanStage : Control
         }
 
         var permille = Mathf.Max(1, (int)(scale * 1000));
-        _fit = new StageFit(
-            permille,
-            (BoxWidth / 2) - StageGeometry.Scale(left, permille),
-            (int)(h / 2) - StageGeometry.Scale(art.Canvas.H / 2, permille));
+        var size = FitCraft(art, permille, (BoxWidth / 2) + column - StageGeometry.Scale(left, permille), h);
 
-        var size = new Vector2(StageGeometry.Scale(art.Canvas.W, permille), StageGeometry.Scale(art.Canvas.H, permille));
-        _craft.Visible = true;
-        _craft.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
-        _craft.Size = size;
-        _craft.Texture = _entry.Svg is { } svg ? SvgRaster.Rasterise("glyph:craft", svg, permille) : null;
-        _craftCentreX = _fit.OffsetX + (size.X / 2);
+        // The plan in the drawing's units, the box and the gap converted at this scale, so the second
+        // column stands a box and a gap to port on screen.
+        var plan = BayLayout.Place(art, Bays, Unscale(BoxWidth, permille), Unscale(BoxHeight, permille), Unscale(BoxGap, permille));
 
         var stage = ((int)w, (int)h);
         var rects = new List<(int X, int Y, int W, int H)>();
@@ -327,35 +365,82 @@ public sealed partial class FlightPlanStage : Control
 
         for (var i = 0; i < _boxes.Count; i++)
         {
-            // CraftBayArt has already checked that the sidecar places exactly these bays.
-            var placement = art.Sockets.First(socket => socket.Id == CraftBayArt.BayIds(_boxes.Count)[i]);
-            var rect = StageGeometry.BoxRect(_fit, placement.Box, (BoxWidth, BoxHeight), stage);
+            // Anchorless has already checked that every bay here has a box and an anchor.
+            var placement = plan.Bays[i];
+            var rect = StageGeometry.BoxRect(_fit, placement.Box!.Value, (BoxWidth, BoxHeight), stage);
             Place(_boxes[i], rect);
             rects.Add(rect);
-            leaders.Add(StageGeometry.Leader(rect, StageGeometry.ToStage(_fit, placement.Anchor)));
+            leaders.Add(StageGeometry.Leader(rect, StageGeometry.ToStage(_fit, placement.Anchor!.Value)));
         }
 
         _leaders.Show(leaders, _selected);
-
-        var overlapping = StageGeometry.Problems(rects, leaders).Count > 0;
-        ShowNotice(overlapping ? OverlapNotice : string.Empty, atTop: false);
-        if (overlapping && !_warnedOverlap)
-        {
-            _warnedOverlap = true;
-            GD.PushWarning($"Craft art: bay boxes overlap or leaders cross at a {stage.Item1}x{stage.Item2} stage.");
-        }
+        WarnIfOverlapping(StageGeometry.Problems(rects, leaders).Count > 0, stage);
 
         Centre(_craftCaption, new Vector2(_craftCentreX, _fit.OffsetY + size.Y + ShellPalette.SpaceXs), below: true);
         return new Vector2(_fit.OffsetX + (size.X * CradleShare), h / 2);
     }
 
+    /// <summary>
+    /// Past four bays (<see cref="BayLayout"/>): the craft on the left with no leaders, and every bay a
+    /// slot in a strip under it, in bay order, as wide as the stage lets it run.
+    /// </summary>
+    private Vector2 PlaceStrip(FrameArt art, float w, float h, float ringPreferred)
+    {
+        var captionHeight = _craftCaption.GetCombinedMinimumSize().Y;
+        var room = h - BoxHeight - captionHeight - (3 * ShellPalette.SpaceMd);
+        var widest = (w - RouteMin - (2 * (ringPreferred + RingGap)) - RingLabelRoom) / art.Canvas.W;
+        var scale = Mathf.Max(0.1f, Mathf.Min(Mathf.Min(widest, room / art.Canvas.H), CraftShare * h / art.Canvas.H));
+        var permille = Mathf.Max(1, (int)(scale * 1000));
+        var size = FitCraft(art, permille, 0, room + ShellPalette.SpaceMd);
+
+        _leaders.Show(Array.Empty<IReadOnlyList<(int X, int Y)>>(), -1);
+        Centre(_craftCaption, new Vector2(_craftCentreX, _fit.OffsetY + size.Y + ShellPalette.SpaceXs), below: true);
+
+        var y = (int)(h - BoxHeight);
+        for (var i = 0; i < _boxes.Count; i++)
+        {
+            Place(_boxes[i], (i * (BoxWidth + BoxGap), y, BoxWidth, BoxHeight));
+        }
+
+        ShowNotice(string.Empty, atTop: false);
+        return new Vector2(_fit.OffsetX + (size.X * CradleShare), _fit.OffsetY + (size.Y / 2));
+    }
+
+    /// <summary>The craft's drawing at <paramref name="permille"/>, its left edge at <paramref name="x"/> and centred down a band <paramref name="height"/> tall; answers its size.</summary>
+    private Vector2 FitCraft(FrameArt art, int permille, int x, float height)
+    {
+        _fit = new StageFit(permille, x, (int)(height / 2) - StageGeometry.Scale(art.Canvas.H / 2, permille));
+
+        var size = new Vector2(StageGeometry.Scale(art.Canvas.W, permille), StageGeometry.Scale(art.Canvas.H, permille));
+        _craft.Visible = true;
+        _craft.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+        _craft.Size = size;
+        _craft.Texture = _entry.Svg is { } svg ? SvgRaster.Rasterise("glyph:craft", svg, permille) : null;
+        _craftCentreX = _fit.OffsetX + (size.X / 2);
+        _craftCaption.Visible = true;
+        return size;
+    }
+
+    /// <summary>A length in pixels as the drawing's units at <paramref name="permille"/>, the inverse of <see cref="StageGeometry.Scale"/>.</summary>
+    private static int Unscale(int pixels, int permille) => (int)((long)pixels * 1000 / permille);
+
+    private void WarnIfOverlapping(bool overlapping, (int W, int H) stage)
+    {
+        ShowNotice(overlapping ? OverlapNotice : string.Empty, atTop: false);
+        if (overlapping && !_warnedOverlap)
+        {
+            _warnedOverlap = true;
+            GD.PushWarning($"Craft art: bay boxes overlap or leaders cross at a {stage.W}x{stage.H} stage.");
+        }
+    }
+
     /// <summary>No drawing: the boxes in bay order down a column, under a line naming the problem.</summary>
-    private Vector2 Fallback()
+    private Vector2 Fallback(string problem)
     {
         _craft.Visible = false;
         _craft.Texture = null;
         _leaders.Show(Array.Empty<IReadOnlyList<(int X, int Y)>>(), -1);
-        ShowNotice($"CRAFT ART UNAVAILABLE — {_entry.Warnings[0]}", atTop: true);
+        ShowNotice($"CRAFT ART UNAVAILABLE — {problem}", atTop: true);
 
         var y = (ShellPalette.SpaceMd * 2) + (int)_notice.GetCombinedMinimumSize().Y;
         foreach (var box in _boxes)
@@ -386,8 +471,8 @@ public sealed partial class FlightPlanStage : Control
         _scene.Position = Vector2.Zero;
         _scene.SetShape(_hex.Size, crop);
 
-        var rounds = _site?.Sortie is null ? 1 : Math.Max(1, _estimate.Rounds);
-        _lines.Ring(centre, radius, hexRadius, rounds);
+        var rounds = _lanes.Count;
+        _lines.Ring(centre, radius, hexRadius, _lanes);
 
         Centre(_siteName, centre - new Vector2(0, radius + ShellPalette.SpaceXs), below: false);
         Centre(_work, centre + new Vector2(0, radius + ShellPalette.SpaceXs), below: true);
@@ -531,7 +616,7 @@ public sealed partial class FlightPlanStage : Control
         private Vector2 _centre;
         private float _radius;
         private float _hexRadius;
-        private int _rounds;
+        private IReadOnlyList<int> _lanes = Array.Empty<int>();
         private Bezier? _out;
         private Bezier? _back;
 
@@ -543,9 +628,10 @@ public sealed partial class FlightPlanStage : Control
 
         public static float RoundSpan(int rounds) => (Mathf.Tau / rounds) - RoundGap;
 
-        public void Ring(Vector2 centre, float radius, float hexRadius, int rounds)
+        /// <summary>The hex and the ring: one segment per entry of <paramref name="lanes"/>, split into that many lanes.</summary>
+        public void Ring(Vector2 centre, float radius, float hexRadius, IReadOnlyList<int> lanes)
         {
-            (_centre, _radius, _hexRadius, _rounds) = (centre, radius, hexRadius, rounds);
+            (_centre, _radius, _hexRadius, _lanes) = (centre, radius, hexRadius, lanes);
             QueueRedraw();
         }
 
@@ -564,11 +650,11 @@ public sealed partial class FlightPlanStage : Control
                 DrawPolyline(outline, ShellPalette.GlassGlow, 5f, antialiased: true);
                 DrawPolyline(outline, ShellPalette.Projection, 1.5f, antialiased: true);
 
-                for (var i = 0; i < _rounds; i++)
+                var rounds = _lanes.Count;
+                for (var i = 0; i < rounds; i++)
                 {
-                    var (from, span) = _rounds > 1 ? (RoundStart(i, _rounds), RoundSpan(_rounds)) : (0f, Mathf.Tau);
-                    DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.GlassGlow, 8f, antialiased: true);
-                    DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.Projection, 3f, antialiased: true);
+                    var (from, span) = rounds > 1 ? (RoundStart(i, rounds), RoundSpan(rounds)) : (0f, Mathf.Tau);
+                    Segment(from, span, Math.Max(1, _lanes[i]));
                 }
             }
 
@@ -580,6 +666,28 @@ public sealed partial class FlightPlanStage : Control
             if (_back is { } homeward)
             {
                 Dots(homeward);
+            }
+        }
+
+        /// <summary>
+        /// One round's segment: a single thick arc for one bot, or as many thin concentric arcs as bots
+        /// fly in the round, centred on the ring, so a crew reads as lanes and a short last round as
+        /// fewer of them (the 4-bay mockup's ring).
+        /// </summary>
+        private void Segment(float from, float span, int lanes)
+        {
+            if (lanes == 1)
+            {
+                DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.GlassGlow, 8f, antialiased: true);
+                DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.Projection, 3f, antialiased: true);
+                return;
+            }
+
+            DrawArc(_centre, _radius, from, from + span, 48, ShellPalette.GlassGlow, (lanes * LanePitch) + 4f, antialiased: true);
+            for (var lane = 0; lane < lanes; lane++)
+            {
+                var r = _radius + ((lane - ((lanes - 1) / 2f)) * LanePitch);
+                DrawArc(_centre, r, from, from + span, 48, ShellPalette.Projection, 1.5f, antialiased: true);
             }
         }
 

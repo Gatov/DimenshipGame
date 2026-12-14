@@ -33,7 +33,6 @@ public class LaunchComposerTests
         return vessel;
     }
 
-    /// <summary>Takes one <paramref name="bot"/> out of the hangar's state, as a test writes a crew.</summary>
     private static void RunHome(Vessel vessel)
     {
         for (var i = 0; i < 1_000 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
@@ -41,6 +40,7 @@ public class LaunchComposerTests
         Assert.That(vessel.Engine.Snapshot.Missions.Select(m => m.Phase), Is.All.EqualTo(MissionPhase.Delivered));
     }
 
+    /// <summary>Takes one <paramref name="bot"/> out of the hangar's state, as a test writes a crew.</summary>
     private static void TakeFromHangar(Vessel vessel, ItemId bot)
     {
         var hangar = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar);

@@ -14,8 +14,14 @@ namespace Dimenship.Ui;
 /// <para>
 /// The legs and the preparation are drawn in the glass's guide colour and the work in the projection
 /// colour: the work is what the trip is for, and the rest is getting there. The short phases share
-/// one caption at the left, the work's stands under its own span and the leg back's at the right
+/// one caption at the left, the work's stands under its own span and the leg back's at the trip's
 /// end, because a caption per phase would overlap under a ten-tick preparation.
+/// </para>
+/// <para>
+/// <b>A crew is drawn against the one-bot ghost</b> (Decision 3): when the bots aboard save time,
+/// the bar is scaled to the one-bot trip, the crew's trip ends short of it, and the rest of the
+/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 3:30</c>), so the
+/// saving is a length the player sees and not only a number in the readout.
 /// </para>
 /// </summary>
 public sealed partial class TripBar : Control
@@ -28,6 +34,7 @@ public sealed partial class TripBar : Control
     private readonly Label _lead;
     private readonly Label _work;
     private readonly Label _back;
+    private readonly Label _ghost;
 
     private TripEstimate _estimate;
 
@@ -39,9 +46,11 @@ public sealed partial class TripBar : Control
         _lead = Caption();
         _work = Caption();
         _back = Caption();
+        _ghost = Caption();
         AddChild(_lead);
         AddChild(_work);
         AddChild(_back);
+        AddChild(_ghost);
 
         Resized += Layout;
     }
@@ -66,9 +75,17 @@ public sealed partial class TripBar : Control
         _lead.Text = $"PREP {Clock(estimate.Prep)} · OUT {Clock(estimate.Out)}";
         _work.Text = $"WORK {Clock(estimate.Work)}";
         _back.Text = $"BACK {Clock(estimate.Back)}";
+        _ghost.Text = $"1 BOT {Clock(estimate.OneBotTotal)}";
+        _ghost.Visible = estimate.Saving > 0;
         Layout();
         QueueRedraw();
     }
+
+    /// <summary>The ticks the bar's width stands for: the one-bot trip when the crew beats it, else the trip.</summary>
+    private long Span => System.Math.Max(_estimate.Total, _estimate.OneBotTotal);
+
+    /// <summary>Where the crew's trip ends on the bar, in pixels.</summary>
+    private float TripEnd => Size.X * _estimate.Total / Span;
 
     public override void _Draw()
     {
@@ -88,11 +105,25 @@ public sealed partial class TripBar : Control
         }
 
         Segment(ref x, _estimate.Back, ShellPalette.ProjectionGuide);
+
+        if (_estimate.Saving > 0)
+        {
+            var (from, to) = (TripEnd + 0.5f, Size.X - 0.5f);
+            ShellTheme.DrawDashedPolyline(
+                this,
+                new[]
+                {
+                    new Vector2(from, 0.5f), new Vector2(to, 0.5f), new Vector2(to, BarHeight - 0.5f),
+                    new Vector2(from, BarHeight - 0.5f),
+                },
+                ShellPalette.ProjectionLine,
+                1f);
+        }
     }
 
     private void Segment(ref float x, long ticks, Color colour)
     {
-        var width = Size.X * ticks / _estimate.Total;
+        var width = Size.X * ticks / Span;
         if (width > SegmentGap)
         {
             DrawRect(new Rect2(x, 0, width - SegmentGap, BarHeight), colour);
@@ -107,14 +138,25 @@ public sealed partial class TripBar : Control
         _lead.Position = new Vector2(0, y);
         _lead.Size = _lead.GetCombinedMinimumSize();
 
+        _ghost.Size = _ghost.GetCombinedMinimumSize();
+        _ghost.Position = new Vector2(Size.X - _ghost.Size.X, y);
+
+        // The leg back's caption ends where the trip does, which is short of the bar's end when a
+        // ghost runs on past it, and never runs into the ghost's caption.
         _back.Size = _back.GetCombinedMinimumSize();
-        _back.Position = new Vector2(Size.X - _back.Size.X, y);
+        var backEnd = _estimate.Total > 0 ? TripEnd : Size.X;
+        if (_ghost.Visible)
+        {
+            backEnd = Mathf.Min(backEnd, _ghost.Position.X - ShellPalette.SpaceMd);
+        }
+
+        _back.Position = new Vector2(backEnd - _back.Size.X, y);
 
         _work.Size = _work.GetCombinedMinimumSize();
         if (_estimate.Total > 0)
         {
-            var start = Size.X * (_estimate.Prep + _estimate.Out) / _estimate.Total;
-            var span = Size.X * _estimate.Work / _estimate.Total;
+            var start = Size.X * (_estimate.Prep + _estimate.Out) / Span;
+            var span = Size.X * _estimate.Work / Span;
             // Kept clear of the captions at either end, the left one winning when the bar is too
             // short for both: a clamp would throw there, its least being past its most.
             var x = Mathf.Max(

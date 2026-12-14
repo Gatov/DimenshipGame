@@ -99,6 +99,7 @@ public sealed partial class LaunchHoloscreen : Control
     private VBoxContainer _stockList = null!;
     private FlightPlanStage _stage = null!;
     private Label _tripTotal = null!;
+    private Label _tripSaving = null!;
     private Label _tripLine = null!;
     private Label _tripFast = null!;
     private TripBar _tripBar = null!;
@@ -111,12 +112,13 @@ public sealed partial class LaunchHoloscreen : Control
     private readonly List<(StratumId Site, Button Button)> _siteButtons = new();
     private MissionKind? _shownKind;
     private IReadOnlyList<HangarBot> _shownStock = Array.Empty<HangarBot>();
-    private ItemId? _shownAboard;
+    private IReadOnlyList<ItemId?> _shownAboard = Array.Empty<ItemId?>();
 
     private IReadOnlyList<LaunchBay> _bays = Array.Empty<LaunchBay>();
     private IReadOnlyList<HangarBot> _stock = Array.Empty<HangarBot>();
     private WorldSnapshot? _snapshot;
     private FittingPicker? _picker;
+    private int _pickerBay;
 
     private long _elapsedMs;
     private bool _revealing = true;
@@ -467,10 +469,31 @@ public sealed partial class LaunchHoloscreen : Control
         row.AddChild(total);
 
         total.AddChild(ShellTheme.Text("TRIP AT ×1", ShellTheme.Caption));
+
+        // The trip, and beside it what the crew saves against the one-bot ghost: "2:10 −1:20".
+        var reading = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+        reading.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        total.AddChild(reading);
+
         _tripTotal = ShellTheme.Text("", ShellTheme.Value);
         _tripTotal.AddThemeFontSizeOverride("font_size", ShellPalette.FontDisplay);
         _tripTotal.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
-        total.AddChild(_tripTotal);
+        reading.AddChild(_tripTotal);
+
+        _tripSaving = ShellTheme.Text("", ShellTheme.Value);
+        _tripSaving.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+        _tripSaving.AddThemeColorOverride("font_color", ShellPalette.Projection);
+        _tripSaving.VerticalAlignment = VerticalAlignment.Bottom;
+        _tripSaving.SizeFlagsVertical = SizeFlags.Fill;
+        _tripSaving.Visible = false;
+        reading.AddChild(_tripSaving);
+
+        // On the trip's baseline: bottom-aligned, the smaller face's shorter descent stood it lower.
+        var face = _tripTotal.GetThemeFont("font");
+        _tripSaving.AddThemeStyleboxOverride("normal", new StyleBoxEmpty
+        {
+            ContentMarginBottom = face.GetDescent(ShellPalette.FontDisplay) - face.GetDescent(ShellPalette.FontHeading),
+        });
 
         var detail = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         detail.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
@@ -501,7 +524,7 @@ public sealed partial class LaunchHoloscreen : Control
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
         _column.AddChild(row);
 
-        _note = ShellTheme.Text($"On confirm the bot leaves the hangar and the craft lifts off from {Title(_padName)}.", ShellTheme.Note);
+        _note = ShellTheme.Text(Note(1), ShellTheme.Note);
         _note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _note.VerticalAlignment = VerticalAlignment.Center;
         _note.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -569,19 +592,25 @@ public sealed partial class LaunchHoloscreen : Control
             Mark(button, id == site.Id);
         }
 
-        // The rows say which bot is in bay 1, so a fill rebuilds them as a change of stock does.
-        var aboard = _bays.Count > 0 ? _bays[0].Bot : null;
-        if (!_stock.SequenceEqual(_shownStock) || aboard != _shownAboard)
+        // The rows say which bays hold a bot, so a fill rebuilds them as a change of stock does.
+        var aboard = _bays.Select(bay => bay.Bot).ToList();
+        if (!_stock.SequenceEqual(_shownStock) || !aboard.SequenceEqual(_shownAboard))
         {
             _shownStock = _stock;
             _shownAboard = aboard;
             RebuildStock();
         }
 
-        _stage.Show(_bays.Select(Face).ToList(), site, estimate, $"CRAFT · {_padName} · {_bays.Count} BAYS", PickerOpen ? 0 : -1);
-        _picker?.Refresh(Choices());
+        _stage.Show(_bays.Select(Face).ToList(), site, estimate, Lanes(site), CraftCaption(), PickerOpen ? _pickerBay : -1);
+        if (PickerOpen)
+        {
+            _picker!.Refresh(Choices());
+        }
 
         _tripTotal.Text = TripBar.Clock(estimate.Total);
+        _tripSaving.Visible = estimate.Saving > 0;
+        _tripSaving.Text = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
+        _note.Text = Note(_composer.Crew);
         _tripFast.Text = $"{TripBar.Clock(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
         _tripBar.Show(estimate);
@@ -618,7 +647,42 @@ public sealed partial class LaunchHoloscreen : Control
         return $"{crew} · {estimate.Rounds} ROUNDS OF SORTIES{haul}";
     }
 
-    /// <summary>A bay as its box draws it: its bot, or why it is empty (LEAVE EMPTY when the player emptied it), or why it is closed.</summary>
+    /// <summary>
+    /// How many bots fly in each round, one entry per round, for the ring's lanes: the crew aboard (one
+    /// when the bays are empty, as the estimate counts it) through <see cref="SiteWork.SortiesIn"/>, so a
+    /// short last round draws fewer lanes. A timed site is one round of one lane, the whole ring.
+    /// </summary>
+    private IReadOnlyList<int> Lanes(StratumDefinition site)
+    {
+        var work = SiteWork.Of(site, _craftHold, Math.Max(1, _composer.Crew));
+        return site.Sortie is null || work.Rounds == 0
+            ? new[] { 1 }
+            : Enumerable.Range(0, work.Rounds).Select(work.SortiesIn).ToList();
+    }
+
+    /// <summary>"CRAFT · PAD 1 · 2 BAYS", or "… · 1 OF 2 BAYS FILLED" once a bot is aboard, as the 4-bay mockup counts them.</summary>
+    private string CraftCaption()
+    {
+        var crew = _composer.Crew;
+        return crew == 0
+            ? $"CRAFT · {_padName} · {_bays.Count} BAYS"
+            : $"CRAFT · {_padName} · {crew} OF {_bays.Count} BAYS FILLED";
+    }
+
+    /// <summary>The line beside CANCEL, in the crew's number.</summary>
+    private string Note(int crew) => crew > 1
+        ? $"On confirm the bots leave the hangar and the craft lifts off from {Title(_padName)}."
+        : $"On confirm the bot leaves the hangar and the craft lifts off from {Title(_padName)}.";
+
+    /// <summary>Free bots of the site's type not already in a bay: what one more bay could take.</summary>
+    private int Spare => (_stock.FirstOrDefault(bot => bot.Taken)?.Free ?? 0) - _composer.Crew;
+
+    /// <summary>
+    /// A bay as its box draws it: its bot (with SAVES NO TIME under it when the bot adds no round), or
+    /// why it is closed, or, empty, what would fill it: ADD A BOT while a spare bot of the site's type
+    /// is free, and ASSEMBLE ONE IN ROBOTICS while none is. LEAVE EMPTY is the picker's choice and not
+    /// a face, because a bay the player emptied is still a bay a press can fill.
+    /// </summary>
     private BayFace Face(LaunchBay bay)
     {
         if (!bay.Open)
@@ -628,11 +692,11 @@ public sealed partial class LaunchHoloscreen : Control
 
         if (bay.Bot is not { } bot)
         {
-            return new BayFace(null, bay.Note ?? "LEAVE EMPTY", null, true);
+            return new BayFace(null, bay.Note ?? (Spare > 0 ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
         }
 
         var frame = BotFrame(bot);
-        return new BayFace(Labels.Item(bot), frame?.Label.ToUpperInvariant(), frame is null ? null : FrameArt(frame), true);
+        return new BayFace(Labels.Item(bot), bay.Note ?? frame?.Label.ToUpperInvariant(), frame is null ? null : FrameArt(frame), true);
     }
 
     private void RebuildSites(IReadOnlyList<StratumDefinition> sites)
@@ -752,9 +816,22 @@ public sealed partial class LaunchHoloscreen : Control
         }
     }
 
-    /// <summary>The reason a bot cannot go (NOT FOR MINING), or IN BAY 1 for the one aboard, or nothing.</summary>
-    private string? StockStatus(HangarBot bot) =>
-        bot.Note ?? (_bays.Any(bay => bay.Bot == bot.Item) ? "IN BAY 1" : null);
+    /// <summary>The reason a bot cannot go (NOT FOR MINING), or which bays hold it (IN BAY 1, IN BAYS 1, 2), or nothing.</summary>
+    private string? StockStatus(HangarBot bot)
+    {
+        if (bot.Note is { } note)
+        {
+            return note;
+        }
+
+        var bays = _bays.Where(bay => bay.Bot == bot.Item).Select(bay => bay.Number).ToList();
+        return bays.Count switch
+        {
+            0 => null,
+            1 => $"IN BAY {bays[0]}",
+            _ => $"IN BAYS {string.Join(", ", bays)}",
+        };
+    }
 
     /// <summary>
     /// A line of a hangar row, one fact per line and clipped, never wrapped: a wrapped label reports
@@ -769,22 +846,28 @@ public sealed partial class LaunchHoloscreen : Control
         return label;
     }
 
-    /// <summary>The bay picker's rows: every bot the hangar holds, greyed with its reason where the bay cannot take it, then LEAVE EMPTY.</summary>
+    /// <summary>
+    /// The open picker's rows, for its bay: every bot the hangar holds, greyed with its reason where
+    /// the bay cannot take it (another site's bot, none in the hangar, or every free one already in a
+    /// bay), then LEAVE EMPTY.
+    /// </summary>
     private IReadOnlyList<PickerChoice> Choices()
     {
-        var bay = _bays.Count > 0 ? _bays[0] : null;
+        var bay = _pickerBay < _bays.Count ? _bays[_pickerBay] : null;
         var choices = _stock.Select(bot =>
         {
             var frame = BotFrame(bot.Item);
-            var usable = bot.Taken && bot.Free > 0;
+            var current = bay?.Bot == bot.Item;
+            var spare = bot.Free - _bays.Count(b => b.Bot == bot.Item);
+            var usable = bot.Taken && (current || spare > 0);
             return new PickerChoice(
                 Labels.Item(bot.Item),
                 frame?.Label.ToUpperInvariant(),
                 frame is null ? null : FrameArt(frame),
                 usable,
-                bot.Note ?? (bot.Free > 0 ? "IN HANGAR" : "NONE IN HANGAR"),
+                bot.Note ?? (bot.Free == 0 ? "NONE IN HANGAR" : current || spare > 0 ? "IN HANGAR" : "ALL IN BAYS"),
                 $"×{bot.Free}",
-                bay?.Bot == bot.Item);
+                current);
         }).ToList();
 
         choices.Add(new PickerChoice(
@@ -812,6 +895,7 @@ public sealed partial class LaunchHoloscreen : Control
             return;
         }
 
+        _pickerBay = bay;
         var picker = new FittingPicker($"BAY {bay + 1} · CHOOSE A BOT", Choices(), glass: true)
         {
             Picked = index => Pick(index),
@@ -831,10 +915,13 @@ public sealed partial class LaunchHoloscreen : Control
         Render();
     }
 
-    /// <summary>Row <paramref name="index"/> of the picker: a bot from the hangar, or LEAVE EMPTY after the last.</summary>
+    /// <summary>
+    /// Row <paramref name="index"/> of the picker, for the bay it opened on: a bot from the hangar, or
+    /// LEAVE EMPTY after the last. A fill the composer refuses changes nothing, and the picker closes.
+    /// </summary>
     private void Pick(int index)
     {
-        _composer.Fill(1, index < _stock.Count ? _stock[index].Item : null);
+        _composer.Fill(_pickerBay + 1, index < _stock.Count ? _stock[index].Item : null);
         ClearRefusal();
         _picker?.Close();
         Render();

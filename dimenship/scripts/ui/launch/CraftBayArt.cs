@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Launch;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -12,11 +11,13 @@ namespace Dimenship.Ui;
 /// loadout frame's sockets are, beside the <c>craft.svg</c> the Missions feed stands on a scene. One
 /// drawing for both, so the craft the player crews is the craft they then watch fly.
 /// <para>
-/// The Godot half of the sidecar's check, as <see cref="FrameArtLibrary"/> is for a frame: the bay
-/// ids against the bays the screen draws, and whether the artwork exists. Any warning means no art:
-/// the screen stacks the bay boxes in a column and names the first problem, and the launch still
-/// works, because nothing in the composer depends on the drawing. Read once per process and warned
-/// once, as a broken file does not mend itself.
+/// The Godot half of the sidecar's check, as <see cref="FrameArtLibrary"/> is for a frame: that the
+/// placement is the craft's and that the artwork exists. Whether every bay the screen draws has an
+/// anchor is <see cref="BayLayout"/>'s question, because it depends on how many bays the pad's craft
+/// has and which of them stand on leaders (a bay in the strip past four needs none), and the screen
+/// asks it there. Any warning means no art: the screen stacks the bay boxes in a column and names the
+/// first problem, and the launch still works, because nothing in the composer depends on the drawing.
+/// Read once per process and warned once, as a broken file does not mend itself.
 /// </para>
 /// </summary>
 public static class CraftBayArt
@@ -24,30 +25,12 @@ public static class CraftBayArt
     private const string Folder = "res://assets/missions/glyphs";
     private const string SidecarFile = "craft.json";
 
-    private static readonly Dictionary<int, FrameArtEntry> Entries = new();
+    private static FrameArtEntry? _entry;
 
-    /// <summary>The bay sockets the screen draws, in bay order: <c>bay_1</c>, <c>bay_2</c>.</summary>
-    public static IReadOnlyList<string> BayIds(int bays) =>
-        Enumerable.Range(1, bays).Select(bay => $"bay_{bay}").ToList();
+    /// <summary>The sidecar and the drawing's source, or the warnings saying why not.</summary>
+    public static FrameArtEntry Load() => _entry ??= Read();
 
-    /// <summary>
-    /// The sidecar and the drawing's source, or the warnings saying why not, checked against the
-    /// <paramref name="bays"/> bays the screen draws (<see cref="LaunchComposer.Bays"/>, one per bay of
-    /// the pad's craft). Cached by that count, because a cache keyed on nothing would answer a second
-    /// count with the first one's check.
-    /// </summary>
-    public static FrameArtEntry Load(int bays)
-    {
-        if (!Entries.TryGetValue(bays, out var entry))
-        {
-            entry = Read(bays);
-            Entries[bays] = entry;
-        }
-
-        return entry;
-    }
-
-    private static FrameArtEntry Read(int bays)
+    private static FrameArtEntry Read()
     {
         var path = $"{Folder}/{SidecarFile}";
         var warnings = new List<string>();
@@ -65,7 +48,10 @@ public static class CraftBayArt
 
             if (result.Art is { } parsed)
             {
-                warnings.AddRange(FrameArtSerializer.Check(parsed, "craft", BayIds(bays)));
+                if (parsed.Frame != "craft")
+                {
+                    warnings.Add($"placement is for frame '{parsed.Frame}', not 'craft'");
+                }
 
                 var artwork = $"{Folder}/{parsed.Artwork}";
                 if (FileAccess.FileExists(artwork))
