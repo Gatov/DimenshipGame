@@ -650,7 +650,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the resting step left both Launch Pads under the event log on a 1080p window. `GraphCamera.Centre`
   pans a card to the middle of the view and **keeps the step**, because a command that points at a card
   has no business changing how much of the scheme the player chose to see. `BaseGraphFocus`
-  only holds the step and pan and applies them.
+  only holds the step and pan and applies them. **A fitted camera stays fitted**
+  (`ShellContext.GraphFitted`): while the camera is the fit and the player has not zoomed, panned or
+  pointed it at a card since, a change of the view's size fits again, so the console rising for a demo
+  trip, the inspector opening and a window resize keep the whole vessel in view, and a camera the
+  player moved is kept. Before it, the raised console hid both Launch Pads for the length of a trip.
 - **Edges are routed all together, by `GraphRouting.Route`, once per layout** (`BaseGraphFocus`
   caches the polylines by line id; they never depend on what a line carries). An edge never draws
   through a card, the two it joins included. Each card side spreads its endpoints by
@@ -662,10 +666,14 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   turning in a gutter beyond it, and **keeps it only if the whole layout then crosses strictly fewer**
   and runs through no more cards, so a graph with no reason to go round routes exactly as it did. The
   facing sides alone could not reach the hangar under the Launch Pads from the factory column without
-  16 crossings, and the hangar's three lines now go round the factory column. The shipped vessel
-  crosses 5 times (it was 11) and still does with the hangar; `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes`
-  holds that bound. Fix a crossing in the router, not by moving a card: placement is also route
-  length, and moving the hangar off the pads to hold the bound was the rejected alternative. The
+  16 crossings, and the hangar's three lines now go round the factory column. **The shipped vessel
+  is four rows of five columns** (reactors over the power core on the left, the factories on the right,
+  Resource Storage in the middle with the extractor under it between the Launch Pads, and the hangar under
+  those), chosen by routing every layout that keeps that reading order with the real router: it crosses
+  twice (the six-row vessel before it crossed 5, the per-edge router 11), and at 1292 by 632 it reads at
+  the 75% step at 1080p with the console default or raised, where the six rows fit only at 50%.
+  `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes` holds the bound at 2. Fix a crossing in the
+  router before moving a card, and a moved card keeps its routes' lengths (the Gotchas). The
   detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
   freed and remounted on every view change, so it asks **`GraphRouting.Remembered`**, which answers
   from memory when the layout equals the last one routed (compared by value, because a remount builds
@@ -827,9 +835,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
   The tracker stays in the centre view's top-right corner, above the raised console, so "The craft
-  is home" ticks in sight. The base graph keeps its camera while the console is raised, so its
-  lowest cards (the Launch Pads) may stand under the console until the trip lands; the pad's
-  inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
+  is home" ticks in sight. The base graph fits again as the console rises and falls, while the
+  camera is still the fit (`ShellContext.GraphFitted`), so the Launch Pads stay in view through the
+  trip; a camera the presenter moved is kept, and the pad's inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
@@ -1519,8 +1527,11 @@ central decisions are ones an implementer would otherwise make differently and w
 
 - A route's `lengthTicks` lives on the **scenario route**, not on the transport archetype: it is
   physical distance, and the four hold-star legs share two archetypes without sharing a distance.
-  The shipped vessel's lengths are the Manhattan distance in grid cells between the two cards a
-  route joins. It is optional and defaults to `1`; below `1` is rejected.
+  The shipped vessel's lengths were the Manhattan distance in grid cells between the two cards a
+  route joins on the six-row layout, and **the four-row layout kept every length**: the schematic is
+  a diagram, not a map to scale, and re-deriving the lengths would have moved the economy, the demo's
+  checkpoints and every replay hash for a change of drawing. It is optional and defaults to `1`;
+  below `1` is rejected.
 - Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.

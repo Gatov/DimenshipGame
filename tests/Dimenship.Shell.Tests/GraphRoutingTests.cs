@@ -10,22 +10,25 @@ public class GraphRoutingTests
         GraphRouting.Route(new[] { (from, to) })[0];
 
     /// <summary>
-    /// The shipped vessel's cards, by cell: power, the extractor, Resource Storage, both reactors,
-    /// the three factories, both pads and the hangar under them.
+    /// The shipped vessel's cards, by cell, on its four rows: power under the reactors, the
+    /// extractor under Resource Storage and between the pads, both reactors, the three factories,
+    /// both pads and the hangar under them.
     /// </summary>
     private static readonly (int X, int Y, int W, int H)[] Cards =
-        new[] { (4, 0), (2, 0), (2, 2), (0, 2), (0, 3), (4, 1), (4, 2), (4, 3), (1, 4), (3, 4), (2, 5) }
+        new[] { (0, 2), (2, 2), (2, 1), (0, 0), (0, 1), (4, 0), (4, 1), (4, 2), (1, 2), (3, 2), (2, 3) }
             .Select(cell => Cell(cell.Item1, cell.Item2))
             .ToArray();
 
-    private static readonly (int X, int Y, int W, int H) Storage = Cell(2, 2);
-    private static readonly (int X, int Y, int W, int H) ReactorAlpha = Cell(0, 2);
-    private static readonly (int X, int Y, int W, int H) FactoryAlpha = Cell(4, 1);
-    private static readonly (int X, int Y, int W, int H) FactoryBeta = Cell(4, 2);
-    private static readonly (int X, int Y, int W, int H) FactoryGamma = Cell(4, 3);
-    private static readonly (int X, int Y, int W, int H) PadOne = Cell(1, 4);
-    private static readonly (int X, int Y, int W, int H) PadTwo = Cell(3, 4);
-    private static readonly (int X, int Y, int W, int H) Hangar = Cell(2, 5);
+    private static readonly (int X, int Y, int W, int H) Extractor = Cell(2, 2);
+    private static readonly (int X, int Y, int W, int H) Storage = Cell(2, 1);
+    private static readonly (int X, int Y, int W, int H) ReactorAlpha = Cell(0, 0);
+    private static readonly (int X, int Y, int W, int H) ReactorBeta = Cell(0, 1);
+    private static readonly (int X, int Y, int W, int H) FactoryAlpha = Cell(4, 0);
+    private static readonly (int X, int Y, int W, int H) FactoryBeta = Cell(4, 1);
+    private static readonly (int X, int Y, int W, int H) FactoryGamma = Cell(4, 2);
+    private static readonly (int X, int Y, int W, int H) PadOne = Cell(1, 2);
+    private static readonly (int X, int Y, int W, int H) PadTwo = Cell(3, 2);
+    private static readonly (int X, int Y, int W, int H) Hangar = Cell(2, 3);
 
     /// <summary>
     /// The shipped vessel's drawn edges, as the base graph merges them: one per route, except an
@@ -34,9 +37,9 @@ public class GraphRoutingTests
     /// </summary>
     private static readonly ((int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)[] Edges =
     {
-        (Cell(2, 0), Storage),          // extractor out
+        (Extractor, Storage),           // extractor out
         (Storage, ReactorAlpha),        // reactor alpha feed and return
-        (Storage, Cell(0, 3)),          // reactor beta feed and return
+        (Storage, ReactorBeta),         // reactor beta feed and return
         (Storage, FactoryAlpha),        // factory alpha feed and return
         (Storage, FactoryBeta),         // factory beta feed and return
         (FactoryAlpha, FactoryBeta),    // link a-b
@@ -44,7 +47,7 @@ public class GraphRoutingTests
         (FactoryGamma, Storage),        // factory gamma return and feed
         (Storage, FactoryBeta),         // factory beta component feed
         (FactoryAlpha, ReactorAlpha),   // reactor alpha treatment pair
-        (FactoryAlpha, Cell(0, 3)),     // reactor beta treatment pair
+        (FactoryAlpha, ReactorBeta),    // reactor beta treatment pair
         (FactoryAlpha, Hangar),         // factory alpha to the hangar
         (FactoryBeta, Hangar),          // factory beta to the hangar
         (FactoryGamma, Hangar),         // factory gamma to the hangar
@@ -178,7 +181,7 @@ public class GraphRoutingTests
     {
         var routes = Vessel();
 
-        foreach (var i in new[] { 1, 4, 8 })
+        foreach (var i in new[] { 2, 4, 8, 9 })
         {
             Assert.That(routes[i].Select(point => point.Y).Distinct().Count(), Is.EqualTo(1), $"edge {i}");
         }
@@ -199,8 +202,9 @@ public class GraphRoutingTests
 
     /// <summary>
     /// The number the router exists to lower. The per-edge route it replaced crossed itself 11
-    /// times on this vessel, counting a touch as one and an overlap as two. A change that raises this
-    /// has made the graph harder to read; one that lowers it should lower the bound with it.
+    /// times on the six-row vessel, counting a touch as one and an overlap as two, and the router 5;
+    /// the four-row layout that replaced it crosses twice. A change that raises this has made the
+    /// graph harder to read; one that lowers it should lower the bound with it.
     /// </summary>
     [Test]
     public void OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes()
@@ -219,7 +223,7 @@ public class GraphRoutingTests
         Assert.That(crossings, Is.LessThanOrEqualTo(MaxCrossings));
     }
 
-    private const int MaxCrossings = 5;
+    private const int MaxCrossings = 2;
 
     /// <summary>
     /// The vessel before the hangar, routed by the router before the detour existed. Nothing on it
@@ -232,13 +236,19 @@ public class GraphRoutingTests
         var cards = new[] { (4, 0), (2, 0), (2, 2), (0, 2), (0, 3), (4, 1), (4, 2), (4, 3), (1, 4), (3, 4) }
             .Select(cell => Cell(cell.Item1, cell.Item2))
             .ToArray();
+        // The six-row vessel's own cells, which this test is pinned to, not the shipped ones.
+        var storage = Cell(2, 2);
+        var reactorAlpha = Cell(0, 2);
         var reactorBeta = Cell(0, 3);
+        var factoryAlpha = Cell(4, 1);
+        var factoryBeta = Cell(4, 2);
+        var factoryGamma = Cell(4, 3);
         var edges = new[]
         {
-            (Cell(2, 0), Storage), (Storage, ReactorAlpha), (Storage, reactorBeta), (Storage, FactoryAlpha),
-            (Storage, FactoryBeta), (FactoryAlpha, FactoryBeta), (FactoryBeta, FactoryGamma), (FactoryGamma, Storage),
-            (Storage, FactoryBeta), (FactoryAlpha, ReactorAlpha), (FactoryAlpha, reactorBeta), (Storage, PadOne),
-            (Storage, PadTwo),
+            (Cell(2, 0), storage), (storage, reactorAlpha), (storage, reactorBeta), (storage, factoryAlpha),
+            (storage, factoryBeta), (factoryAlpha, factoryBeta), (factoryBeta, factoryGamma), (factoryGamma, storage),
+            (storage, factoryBeta), (factoryAlpha, reactorAlpha), (factoryAlpha, reactorBeta), (storage, Cell(1, 4)),
+            (storage, Cell(3, 4)),
         };
 
         var before = new[]
