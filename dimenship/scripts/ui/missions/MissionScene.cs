@@ -30,6 +30,13 @@ namespace Dimenship.Ui;
 /// <see cref="ShellPalette.StateFault"/>.
 /// </para>
 /// <para>
+/// <b>A crew draws a miner per lane</b> (launch holoscreen spec, step B): one glyph per lane of
+/// <see cref="MissionTimeline.Lanes"/>, built when the timeline is bound, each stood on its own
+/// <see cref="StagePose.Crew"/> pose, hidden while that bot is aboard, and given its own laser,
+/// spall and plume. A one-bot trip builds no further glyph, so it draws exactly the nodes it drew
+/// before crews.
+/// </para>
+/// <para>
 /// <b>The scene traces itself on as it is bound</b> (publisher demo plan 6), over
 /// <see cref="SceneTraceMs"/> of frame time, and the actors stand hidden until it is whole. It runs on
 /// the frame's own delta and not on ticks, so a paused trip still shows its scene drawn in, where a
@@ -100,11 +107,33 @@ public sealed partial class MissionScene : Control
     /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
     private Actor _bot;
 
-    /// <summary>The three actors in drawing order, patrol under craft under bot.</summary>
+    /// <summary>
+    /// The actors in drawing order: patrol under craft under bot, then a crew's further miners
+    /// (<see cref="_crew"/>) in lane order over the first.
+    /// </summary>
     private Actor[] _actors;
 
-    /// <summary>The plume, the laser and the spall, under the actors.</summary>
+    /// <summary>The plume, the laser and the spall of the first lane's bot, under the actors.</summary>
     private readonly Marks _marks;
+
+    /// <summary>
+    /// One glyph per lane past the first (<see cref="MissionTimeline.FurtherLanes"/>), in lane order:
+    /// a crew's second miner and any after it. Built by <see cref="Bind"/> to the timeline's lane
+    /// count and never per frame, so a one-bot trip has none and draws the nodes it drew before crews.
+    /// The first lane is <see cref="_bot"/>, which every trip has, so the archive's walker and its
+    /// alarm ring are untouched by a crew.
+    /// </summary>
+    private readonly List<Actor> _crew = new();
+
+    /// <summary>
+    /// Each further lane's own plume, laser and spall, beside <see cref="_crew"/> by index: a mark
+    /// is a function of one miner's pose and facing, and two miners cutting two rocks need two
+    /// beams. Under every actor, as <see cref="_marks"/> is.
+    /// </summary>
+    private readonly List<Marks> _crewMarks = new();
+
+    /// <summary>The glyphs' shared projection material, kept so a crew's glyphs built at a later bind glow as the first ones do.</summary>
+    private readonly ShaderMaterial? _glow;
 
     private readonly AlarmRing _ring;
 
@@ -158,7 +187,7 @@ public sealed partial class MissionScene : Control
 
         // One material for every glyph (the scene's LaserArt makes its own): the halo is measured in
         // each texture's own pixels, so sharing it costs nothing, and the actors glow as the drawing does.
-        var glow = ProjectionGlow.Create();
+        var glow = _glow = ProjectionGlow.Create();
 
         // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
         // the sidecar is the same point of the drawing.
@@ -330,7 +359,8 @@ public sealed partial class MissionScene : Control
         // The glyph is the timeline's (a walker at the archive, the funnel drone at the rift), and
         // Layout below rasterises it under its own name, which is its cache key.
         _bot = _bot with { Name = timeline.BotGlyph };
-        _actors = new[] { _patrol, _craft, _bot };
+        SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
+        _actors = new[] { _patrol, _craft, _bot }.Concat(_crew).ToArray();
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
         // actors are not left where its pose put them.
@@ -375,6 +405,46 @@ public sealed partial class MissionScene : Control
 
         Layout();
         CheckScene();
+    }
+
+    /// <summary>
+    /// Holds <paramref name="further"/> glyphs for the lanes past the first, each named
+    /// <paramref name="glyph"/> (every lane shares the timeline's one), with a marks layer apiece.
+    /// Nodes are added or freed only when the count changes, so binding trip after trip of one crew
+    /// builds nothing, and a one-bot trip after a crew's frees what the crew had.
+    /// <para>
+    /// A further miner is drawn over the first and its marks under every actor, as the first's are,
+    /// so a plume never covers a hull. The ring stays last: it belongs to the first lane alone.
+    /// </para>
+    /// </summary>
+    private void SetCrew(int further, string glyph)
+    {
+        while (_crew.Count > further)
+        {
+            var last = _crew.Count - 1;
+            _crew[last].Rect.QueueFree();
+            _crewMarks[last].QueueFree();
+            _crew.RemoveAt(last);
+            _crewMarks.RemoveAt(last);
+        }
+
+        for (var i = 0; i < _crew.Count; i++)
+        {
+            _crew[i] = _crew[i] with { Name = glyph };
+        }
+
+        while (_crew.Count < further)
+        {
+            var marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+            AddChild(marks);
+            MoveChild(marks, _patrol.Rect.GetIndex());
+            _crewMarks.Add(marks);
+
+            var actor = new Actor(glyph, Projected(_glow), GlyphCanvas);
+            AddChild(actor.Rect);
+            MoveChild(actor.Rect, _ring.GetIndex());
+            _crew.Add(actor);
+        }
     }
 
     /// <summary>
@@ -471,6 +541,11 @@ public sealed partial class MissionScene : Control
 
         _ring.Visible = false;
         _marks.Visible = false;
+
+        foreach (var marks in _crewMarks)
+        {
+            marks.Visible = false;
+        }
     }
 
     /// <summary>The scene and the glyph textures at the control's current size and crop.</summary>
@@ -510,6 +585,12 @@ public sealed partial class MissionScene : Control
 
         _marks.Position = Vector2.Zero;
         _marks.Size = Size;
+
+        foreach (var marks in _crewMarks)
+        {
+            marks.Position = Vector2.Zero;
+            marks.Size = Size;
+        }
 
         if (_art is null)
         {
@@ -580,10 +661,25 @@ public sealed partial class MissionScene : Control
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
 
-        var heading = Heading(_pose);
-        _bot.Rect.PivotOffset = _bot.Rect.Size / 2;
-        _bot.Rect.Rotation = (float)(heading ?? 0d);
-        Mark(_pose, heading);
+        var heading = Heading(_pose.Bot, _pose.BotFacing);
+        Turn(_bot, heading);
+        Mark(_marks, _bot, _pose.Bot, _pose.Doing, _pose.BotFacing, heading);
+
+        if (_crew.Count > 0)
+        {
+            // Read once: Crew allocates a list on every read. Lane i + 1 is _crew[i], and a lane
+            // past the pose's crew (never, while one timeline bound both) stands aboard.
+            var crew = _pose.Crew;
+
+            for (var i = 0; i < _crew.Count; i++)
+            {
+                var member = i + 1 < crew.Count ? crew[i + 1] : null;
+                Put(_crew[i], member?.Where);
+                var turned = Heading(member?.Where, member?.Facing);
+                Turn(_crew[i], turned);
+                Mark(_crewMarks[i], _crew[i], member?.Where, member?.Doing, member?.Facing, turned);
+            }
+        }
 
         _ring.Visible = _pose.Alarm && _bot.Rect.Visible;
 
@@ -623,21 +719,30 @@ public sealed partial class MissionScene : Control
     /// looked at from the place its leg names (<see cref="Leg.Viewpoint"/>) and never from where
     /// the bot is drawn, which is rounded and made the flip's half turn swing both ways by turns.
     /// </summary>
-    private double? Heading(StagePose pose) =>
-        pose.Bot is { } leg && pose.BotFacing is { } facing && _art is not null
-            ? StageMarks.FacingAngle(_art.Places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille)
+    private double? Heading(Leg? where, Facing? facing) =>
+        where is { } leg && facing is { } toward && _art is not null
+            ? StageMarks.FacingAngle(_art.Places, leg.Viewpoint, toward.Toward, toward.TurningFrom, toward.TurnPermille)
             : null;
 
-    /// <summary>
-    /// Hands the marks layer what the bot is doing at <paramref name="pose"/>, in control pixels: a
-    /// plume while it burns, the laser while it cuts and the spall while it gathers. Every mark is
-    /// worked out from the pose and the scene's places, so it is the moment's and never a frame's.
-    /// </summary>
-    private void Mark(StagePose pose, double? facingAngle)
+    /// <summary>Draws <paramref name="actor"/> at <paramref name="heading"/> about its centre, or upright with none.</summary>
+    private static void Turn(Actor actor, double? heading)
     {
-        _marks.Visible = _bot.Rect.Visible && facingAngle is not null;
+        actor.Rect.PivotOffset = actor.Rect.Size / 2;
+        actor.Rect.Rotation = (float)(heading ?? 0d);
+    }
 
-        if (!_marks.Visible || _art is null || pose.Bot is not { } leg || pose.BotFacing is not { } facing)
+    /// <summary>
+    /// Hands <paramref name="marks"/> what one bot (<paramref name="actor"/>, standing on
+    /// <paramref name="where"/>) is doing, in control pixels: a plume while it burns, the laser while
+    /// it cuts and the spall while it gathers. Every mark is worked out from that bot's pose and the
+    /// scene's places, so it is the moment's and never a frame's, and called once per lane, because
+    /// each miner cuts and gathers at its own rock.
+    /// </summary>
+    private void Mark(Marks marks, Actor actor, Leg? where, TimelineEventKind? doing, Facing? toward, double? facingAngle)
+    {
+        marks.Visible = actor.Rect.Visible && facingAngle is not null;
+
+        if (!marks.Visible || _art is null || where is not { } leg || toward is not { } facing)
         {
             return;
         }
@@ -650,19 +755,19 @@ public sealed partial class MissionScene : Control
         var mouth = (X: at.X + (direction.X * NoseReach), Y: at.Y + (direction.Y * NoseReach));
         var nose = Stage(mouth.X, mouth.Y);
 
-        _marks.PixelScale = scale;
-        _marks.Centre = centre;
-        _marks.Heading = (float)heading;
-        _marks.Burning = facing.Burning;
-        _marks.Beam = null;
-        _marks.Spall.Clear();
+        marks.PixelScale = scale;
+        marks.Centre = centre;
+        marks.Heading = (float)heading;
+        marks.Burning = facing.Burning;
+        marks.Beam = null;
+        marks.Spall.Clear();
 
-        if (pose.Doing == TimelineEventKind.Cut && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
+        if (doing == TimelineEventKind.Cut && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
         {
             var (x, y) = StageMarks.Toward(at, _art.Places[facing.Toward], StandOff);
-            _marks.Beam = (nose, Stage(x, y));
+            marks.Beam = (nose, Stage(x, y));
         }
-        else if (pose.Doing == TimelineEventKind.Collect
+        else if (doing == TimelineEventKind.Collect
             && _art.Places[facing.Toward] is var rock
             && StageMarks.Distance(at, rock) - StandOff is var reach and > 0f)
         {
@@ -671,11 +776,11 @@ public sealed partial class MissionScene : Control
             for (var i = 0; i < SpallDots; i++)
             {
                 var (x, y) = StageMarks.SpallDot(sources[i % sources.Count], mouth, i, leg.Permille);
-                _marks.Spall.Add(Stage(x, y));
+                marks.Spall.Add(Stage(x, y));
             }
         }
 
-        _marks.QueueRedraw();
+        marks.QueueRedraw();
     }
 
     /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
