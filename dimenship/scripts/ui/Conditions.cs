@@ -147,6 +147,24 @@ public static class Conditions
         };
 
     /// <summary>
+    /// <see cref="Standing(ExecutorCondition)"/>, except that a Launch Pad whose craft is under way
+    /// (<paramref name="underWay"/>, <see cref="PadMissions"/>'s) says so: a pad runs no tasks, so
+    /// its condition reads Idle for the whole trip, and "Idle" beside a mission line reading WORKING
+    /// told the player the pad was doing nothing while its craft was at the site. Preparing and
+    /// unloading are the two phases the pad itself is busy in, so they name themselves; the rest is
+    /// the craft away. The card and the inspector both read it, so they cannot word the pad apart.
+    /// </summary>
+    public static (string Text, Color Color, string Glyph) Standing(ExecutorCondition condition, MissionState? underWay) =>
+        underWay is null
+            ? Standing(condition)
+            : (underWay.Phase switch
+            {
+                MissionPhase.Preparing => "Preparing launch",
+                MissionPhase.Unloading => "Unloading",
+                _ => "Craft away",
+            }, ShellPalette.StateOk, "active");
+
+    /// <summary>
     /// The setup line: what the facility is set up for, and while a changeover runs, what it is
     /// loading. <c>Configured</c> holds until the changeover completes, so the arrow is what tells
     /// the player the old setup is on its way out.

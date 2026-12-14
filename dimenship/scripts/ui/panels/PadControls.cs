@@ -215,7 +215,6 @@ public sealed partial class PadControls : VBoxContainer
         AddChild(row);
 
         row.AddChild(ShellTheme.Text(name, ShellTheme.Caption));
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         return row;
     }
 
@@ -225,7 +224,13 @@ public sealed partial class PadControls : VBoxContainer
     /// </summary>
     private static Label Reading(Control row)
     {
+        // The rest of the row, right-aligned, wrapping rather than widening the inspector: a trip's
+        // line (NATIVE STRATA ARCHIVE · WORKING · 0:38 LEFT) is the longest reading it shows, and it
+        // pushed the panel wider for as long as a craft was away.
         var reading = ShellTheme.Text(string.Empty, ShellTheme.Value);
+        reading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        reading.HorizontalAlignment = HorizontalAlignment.Right;
+        reading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         reading.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         reading.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
         row.AddChild(reading);

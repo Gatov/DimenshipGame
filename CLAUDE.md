@@ -1255,7 +1255,15 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   Operations. A built facility's QUEUE renders `FacilityQueue`. A `DetailRow` whose line names a
   plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
   plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
-  are worded by `Labels.Issue` and nowhere else.
+  are worded by `Labels.Issue` and nowhere else. **The side zone is a fixed width**
+  (`ShellRoot.InspectorWidth`, 320, as its minimum), because it is as wide as its content's minimum
+  and the inspector once set it: a pad with a craft away stood wider than a factory, so each
+  selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
+  takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
+  cut with an ellipsis and a tooltip, and the title and the pad's readings wrap. A Launch Pad's
+  standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
+  `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
+  line reading WORKING; the card and the inspector both read it.
 - **`ShellActions.OperationsRequested` is the inspector's VIEW PLAN and queue-row action**, carrying a
   `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
   same reason `CurrentSelection` is parked there, since the panel that will read it does not exist
