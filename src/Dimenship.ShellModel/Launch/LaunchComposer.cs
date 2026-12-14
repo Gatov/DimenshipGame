@@ -87,6 +87,7 @@ public sealed class LaunchComposer
     private readonly ContentCatalog _catalog;
     private readonly long? _craftHold;
     private readonly int _craftBays;
+    private readonly FacilityArchetype? _dock;
     private readonly IReadOnlyList<ItemId> _bots;
 
     private readonly ItemId?[] _aboard;
@@ -110,6 +111,7 @@ public sealed class LaunchComposer
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
         Title = $"LAUNCH · PAD {index + 1}";
         var archetype = catalog.Facility(facility.Archetype);
+        _dock = archetype;
         _craftHold = archetype?.CraftHold;
 
         // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).
@@ -158,10 +160,12 @@ public sealed class LaunchComposer
     public StratumDefinition Site { get; private set; }
 
     /// <summary>
-    /// The bays a trip to the chosen site may fill: the least of the site's <c>botLimit</c> and the
-    /// pad's <c>craftBays</c>, which is the most the kernel lets one launch carry.
+    /// The bays a trip to the chosen site may fill: <see cref="SiteWork.MostBots"/>, the very number
+    /// the kernel checks a launch against (the least of the site's <c>botLimit</c> and the pad's
+    /// <c>craftBays</c>, and one where the site takes no bot), so the screen and the kernel cannot
+    /// count the most one launch may carry two ways.
     /// </summary>
-    public int OpenBays => Math.Min(Site.BotLimit, _craftBays);
+    public int OpenBays => SiteWork.MostBots(Site, _dock);
 
     /// <summary>"CLOSED · SITE LIMIT 1": a bay the site's limit closes.</summary>
     public static string ClosedSiteLimit(int n) => $"CLOSED · SITE LIMIT {n}";
@@ -175,8 +179,7 @@ public sealed class LaunchComposer
     {
         get
         {
-            // The kernel's limit: one at a site that takes no bot, where a second bay carries nothing.
-            var limit = SiteBot is null ? 1 : OpenBays;
+            var limit = OpenBays;
             var spare = SiteBot is { } bot ? FreeOf(bot) - Crew : 0;
             var bays = new List<LaunchBay>(_craftBays);
             var ordinal = 0;
@@ -332,10 +335,12 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// The crew last sent on a trip of the chosen kind, from any pad: the bots in the manifest of the
-    /// latest such mission (the greatest departure tick, then the greatest id), whatever its phase,
-    /// because a trip called back while preparing still says what the player meant to send. One when
-    /// no trip of the kind has flown, or when the last took no bot.
+    /// The crew last sent on a trip of the chosen kind, from any pad: <c>Work.Bots</c> of the latest
+    /// such mission (the greatest departure tick, then the greatest id), whatever its phase, because
+    /// a trip called back while preparing still says what the player meant to send. It is read off the
+    /// mission's work, the one place the crew is read from, and not summed from the manifest a second
+    /// way. One when no trip of the kind has flown, or when the last took no bot (the work's crew is
+    /// never below one).
     /// </summary>
     private int Remembered()
     {
@@ -349,8 +354,7 @@ public sealed class LaunchComposer
             return 1;
         }
 
-        var bots = last.Manifest.Where(a => _catalog.Item(a.Item)?.Bot == true).Sum(a => a.Quantity) / Units.MilliPerUnit;
-        return (int)Math.Max(1, bots);
+        return Math.Max(1, last.Work.Bots);
     }
 
     /// <summary>

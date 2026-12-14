@@ -154,6 +154,32 @@ public class SiteWorkTests
         Assert.That(two.RoundAt(500), Is.Zero);
     }
 
+    private static FacilityArchetype Dock(int? bays) => new(
+        new FacilityArchetypeId("dock"), "Dock", FacilityType.MissionDock, 0, 0, 0, 0, false, null, "A dock.",
+        CraftHold: 100000, CraftBays: bays);
+
+    [Test]
+    public void MostBots_IsTheLeastOfTheSitesLimitAndTheCraftsBays()
+    {
+        Assert.That(SiteWork.MostBots(Rift(), Dock(4)), Is.EqualTo(2), "the site's botLimit is the lower");
+        Assert.That(SiteWork.MostBots(Rift(), Dock(2)), Is.EqualTo(2));
+        Assert.That(SiteWork.MostBots(Rift(), Dock(1)), Is.EqualTo(1), "the craft's one bay is the lower");
+    }
+
+    [Test]
+    public void MostBots_IsOneForADockThatNeverAuthoredBays()
+    {
+        Assert.That(SiteWork.MostBots(Rift(), Dock(null)), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MostBots_IsOneAtASiteThatRequiresNoBot_WhateverTheBays()
+    {
+        var site = Archive() with { BotLimit = 3 };
+
+        Assert.That(SiteWork.MostBots(site, Dock(4)), Is.EqualTo(1), "a second bay would carry nothing");
+    }
+
     [Test]
     public void ACrewBelowOne_IsACrewOfOne()
     {

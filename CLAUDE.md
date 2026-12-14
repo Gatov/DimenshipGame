@@ -182,9 +182,10 @@ is not scaled; a bot that stalls away from the landing stands idle and is recall
 so a stall holding the sample never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:
 `DemoTimelines.Rift(work)` lays each **round** in the kernel's own slot (`SiteWork.RoundStart`), so the
-pad card, the header and the drone never name two rounds, and **a crew has a lane per bot**
+pad card, the header and the drone never name two rounds, and **a crew has a lane per bot that flies**
 (`MissionTimeline.Lanes`: `Bot` first, then `FurtherLanes`, null for one bot so a one-bot timeline is the
-record it was). Lane `b` flies sortie `k = r × Bots + b` in round `r` while `k < Sorties`, so a short last
+record it was; `Lanes.Count` is `min(Bots, Sorties)`, not the crew, because a bot with no sortie to fly in any
+round gets no lane). Lane `b` flies sortie `k = r × Bots + b` in round `r` while `k < Sorties`, so a short last
 round leaves the further lanes aboard, and in its slot a lane flies `dock` → `stand_k` (`Fly`), cuts
 (`Cut`), gathers (`Collect`), flies back (`Fly`) and unloads (`Unload`), the four kinds appended after
 `Return`; lane 0 docks at `dock` and lane `b` at `dock_{b+1}`. Sortie `k` visits rock `k mod 6 + 1`, and
@@ -209,8 +210,8 @@ shipped trip for a jump. `MissionTimeline.Places` includes the places the bot on
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
 moment alone. `TripHeader.Sortie` words the sortie under way, `SORTIE 2/4`, for the pad's card and
-the Missions feed's header alike (`WORKING · SORTIE 2/4`), and past one bot `SORTIE 3/4 · 2 BOTS` (the
-sortie is the highest under way, because a round flies `Bots` at once), and the feed's cargo bar shows
+the Missions feed's header alike (`WORKING · SORTIE 2/4`), and past one bot `SORTIE 2/4 · 2 BOTS` (the
+sortie is the highest under way, because a round flies `Bots` at once, so two bots read 2/4 and then 4/4), and the feed's cargo bar shows
 what is mined.
 The craft does not fly; it moves by dimensional shift, so its glyph is a hexagonal hull with no
 nose or tail, never rotated, on a 128-unit canvas (`MissionScene.CraftCanvas`, twice a bot's,

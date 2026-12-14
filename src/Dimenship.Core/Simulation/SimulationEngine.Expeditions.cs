@@ -144,7 +144,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{name}' has no hangar to launch from.");
         }
 
-        var most = stratum.Requires.Count == 0 ? 1 : Math.Min(stratum.BotLimit, Archetype(pad).CraftBays ?? 1);
+        var most = SiteWork.MostBots(stratum, Archetype(pad));
         if (bots < 1 || bots > most)
         {
             throw new ArgumentException(most == 1

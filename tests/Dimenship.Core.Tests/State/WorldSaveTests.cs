@@ -494,18 +494,22 @@ public class WorldSaveTests
     [Test]
     public void ASaveMadeWithTwoBotsAway_LandsBothInTheHangar_AfterLoading()
     {
-        // The crew is read off the saved manifest and nowhere else, so a load that lost the count
-        // would fly the work a round at a time with one bot and land on another tick.
+        // The save is made in Outbound, before the work has a length: the Working phase's end is
+        // worked out when the craft arrives, from the crew the reloaded manifest names and nowhere
+        // else. A load that lost the count would fly the work a round at a time with one bot and
+        // land on another tick (four rounds, 210 ticks, and not two, 130).
         var catalog = Shipped.Catalog;
         var original = Launched(bots: 2);
         var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
-        while (original.State.Missions.Missions.Single().Phase != MissionPhase.Working)
+        while (original.State.Missions.Missions.Single().Phase != MissionPhase.Outbound)
         {
             original.Advance(1);
         }
 
         var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
+        Assert.That(loaded.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: saved before the work");
         Assert.That(loaded.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
+        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(80), "two rounds of forty");
 
         foreach (var engine in new[] { original, loaded })
         {

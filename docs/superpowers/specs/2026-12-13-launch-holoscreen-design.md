@@ -288,7 +288,7 @@ which already reads the mission's pad, also reads its manifest's bot count.
 **Readings.**
 
 - `MissionSorties` reports rounds and the sorties each carries.
-- The Missions feed's header reads sorties mined so far, `SORTIE 3/4 · 2 BOTS`.
+- The Missions feed's header reads sorties mined so far, `SORTIE 2/4 · 2 BOTS`.
 - The cargo bar still shows what has been mined.
 
 **The Missions feed draws one miner per bot.** In each round, bot `b` flies sortie

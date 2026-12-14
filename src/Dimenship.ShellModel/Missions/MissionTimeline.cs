@@ -88,8 +88,10 @@ public sealed record MissionTimeline(
     private const int WorkEnd = 1000;
 
     /// <summary>
-    /// Every bot's events, one list per bot: <see cref="Bot"/> first, then <see cref="FurtherLanes"/>.
-    /// <c>Lanes.Count</c> is the crew, and is one for every timeline with no further lanes.
+    /// Every flying bot's events, one list per bot: <see cref="Bot"/> first, then
+    /// <see cref="FurtherLanes"/>. <c>Lanes.Count</c> is <c>min(Bots, Sorties)</c>, not always the crew:
+    /// a bot aboard with no sortie to fly in any round (two bots on a single sortie) has nothing to
+    /// draw, so the timeline gives it no lane. It is one for every timeline with no further lanes.
     /// </summary>
     /// <remarks>
     /// Worked out on each read, not stored, so a <c>with</c> that replaces <see cref="Bot"/> cannot
@@ -104,10 +106,12 @@ public sealed record MissionTimeline(
     /// so the panel that refuses a scene missing one and the test that holds the shipped scenes to
     /// it read the same list.
     /// </summary>
+    /// <remarks>
     /// A place only faced counts: the stage looks it up as surely as a place stood on, and a
     /// sidecar missing a rock would otherwise pass this guard and fail on every frame of a sortie.
     /// A second lane's dock counts for the same reason: a scene placing only the first would
     /// stand the second miner nowhere.
+    /// </remarks>
     public IEnumerable<string> Places => Bot.Concat(Patrol).Concat((FurtherLanes ?? Array.Empty<IReadOnlyList<TimelineEvent>>()).SelectMany(l => l))
         .SelectMany(e => new[] { e.From, e.To, e.Face }.OfType<string>())
         .Distinct();
