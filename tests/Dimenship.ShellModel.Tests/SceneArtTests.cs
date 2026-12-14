@@ -56,6 +56,7 @@ public class SceneArtTests
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
             ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
+            ("shallow_rift", "rift, two bots", DemoTimelines.Rift(WorkAt("shallow_rift", bots: 2))),
             ("native_archive", "preset", DemoTimelines.For(archive, ArchiveRetrieval.Preset, WorkAt("native_archive"))!),
             ("native_archive", "fix", DemoTimelines.For(archive, DemoPlaythrough.AuthoredFix, WorkAt("native_archive"))!),
         };
@@ -72,8 +73,24 @@ public class SceneArtTests
         }
     }
 
+    /// <summary>
+    /// The second miner leaves from the craft's other side: <c>dock</c> mirrored across the craft's
+    /// station (<c>landing</c>), because the craft's glyph is symmetric about its centre and its open
+    /// starboard cradle has a port twin in the same place on the other face.
+    /// </summary>
+    [Test]
+    public void TheRiftScene_PlacesASecondDock()
+    {
+        var places = Scene("shallow_rift").Places;
+
+        Assert.That(places.ContainsKey("dock_2"), Is.True);
+        var (landing, dock, dock2) = (places["landing"], places["dock"], places["dock_2"]);
+        Assert.That(dock2, Is.EqualTo((2 * landing.X - dock.X, 2 * landing.Y - dock.Y)), "the first dock mirrored across the craft");
+    }
+
     /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
-    private static SiteWork WorkAt(string site) => SiteWork.Of(
+    private static SiteWork WorkAt(string site, int bots = 1) => SiteWork.Of(
         Vessel.Catalog.Stratum(new StratumId(site))!,
-        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold);
+        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
+        bots);
 }

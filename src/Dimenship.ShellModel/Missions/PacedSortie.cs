@@ -26,6 +26,14 @@ namespace Dimenship.ShellModel.Missions;
 /// time to hold an outbound and a return is paced at all, so at ×30 the kernel's moment is drawn.
 /// </para>
 /// <para>
+/// <b>It paces the round, and so the whole crew.</b> A crew flies one sortie per bot in each round
+/// (<see cref="SiteWork.Rounds"/>), and every lane of the timeline lays its sortie out at the same
+/// shares of the round (<see cref="Demo.DemoTimelines.Rift"/>), so the first lane's five steps are
+/// every lane's: the one drawn permille found from them puts every miner on the same step of its own
+/// sortie. The first lane is read because it flies in every round; a further lane may sit the last
+/// round out aboard. With one bot a round is a sortie, and this is the pacing it always was.
+/// </para>
+/// <para>
 /// <b>The archive stays tick-locked everywhere.</b> Its walk is anchored to the patrol, and pacing it
 /// would break the alarm's timing. A timed site has no sorties, so it is returned unchanged. Integers
 /// only, as everything here.
@@ -81,6 +89,7 @@ public static class PacedSortie
 
         TimelineEvent? outbound = null, cut = null, collect = null, back = null, unload = null;
         var flights = 0;
+        // The first lane flies in every round, and every lane shares its steps' shares of the round.
         foreach (var e in timeline.Bot)
         {
             if (e.Start < slotStart || e.End > slotEnd)

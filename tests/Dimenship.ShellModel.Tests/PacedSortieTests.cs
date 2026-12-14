@@ -182,6 +182,41 @@ public class PacedSortieTests
         }
     }
 
+    /// <summary>
+    /// A crew of two on the shipped Rift: two rounds of 40 ticks. The round is paced, not a lane, and
+    /// every lane shares its shares, so one drawn permille stays in the kernel's round and moves both
+    /// miners through the same step. At ×5 a round is eight real seconds and is paced; at ×30 it is
+    /// not, and the kernel's moment is drawn.
+    /// </summary>
+    [TestCase(AtFive)]
+    [TestCase(AtThirty)]
+    public void PacedTwoBots_StayInTheirRoundSlot(int msPerTick)
+    {
+        var work = SiteWork.Of(
+            Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
+            Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
+            bots: 2);
+        var timeline = DemoTimelines.Rift(work);
+        Assert.That(work.Rounds, Is.EqualTo(2));
+        Assert.That(timeline.Lanes, Has.Count.EqualTo(2));
+
+        var paced = 0;
+        for (var milliTicks = 0L; milliTicks < work.WorkTicks * 1000; milliTicks += 100)
+        {
+            var kernel = Working((int)(milliTicks / work.WorkTicks));
+            var drawn = PacedSortie.Moment(kernel, work, timeline, milliTicks, msPerTick);
+            var name = $"{milliTicks} milli-ticks, {msPerTick} ms a tick";
+
+            Assert.That(work.RoundAt(drawn.PhasePermille), Is.EqualTo(work.RoundAt(kernel.PhasePermille)), name);
+            var lead = timeline.LaneAt(0, drawn.PhasePermille)!.Value;
+            Assert.That(timeline.LaneAt(1, drawn.PhasePermille)!.Value.Doing, Is.EqualTo(lead.Doing), $"{name}: both miners on one step");
+            if (drawn != kernel)
+                paced++;
+        }
+
+        Assert.That(paced > 0, Is.EqualTo(msPerTick == AtFive), "paced at ×5, the kernel's moment at ×30");
+    }
+
     [Test]
     public void TheDrawnMoment_NeverLeavesTheKernelsSortie()
     {

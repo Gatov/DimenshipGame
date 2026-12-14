@@ -4,7 +4,7 @@ using Dimenship.ShellModel.Missions;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The demo's mission scenes as timelines: the Rift's space miner flying its sorties, and the archive's
+/// The demo's mission scenes as timelines: the Rift's space miners flying their sorties, and the archive's
 /// bot laid out from the walk the debrief judges under one authored patrol.
 /// </summary>
 /// <remarks>
@@ -27,15 +27,18 @@ public static class DemoTimelines
 
     private const string Landing = ArchiveRetrieval.Landing;
 
-    /// <summary>Where the miner leaves the craft and comes back to unload, beside the landing.</summary>
+    /// <summary>
+    /// Where the first miner leaves the craft and comes back to unload, beside the landing; a further
+    /// miner's dock is this with its lane's number after it (<c>dock_2</c>), on the craft's other side.
+    /// </summary>
     private const string Dock = "dock";
 
     /// <summary>How many rocks the Rift's scene places, as <c>rock_1</c>..<c>rock_6</c> with a <c>stand_k</c> before each.</summary>
     public const int RiftRocks = 6;
 
     /// <summary>
-    /// A sortie's steps, as cumulative shares of its slot in permille: fly out, cut, collect, fly
-    /// home, unload. The flights are the longest because a flip-and-burn is the thing to watch.
+    /// A sortie's steps, as cumulative shares of its round in permille: fly out, cut, collect, fly
+    /// home, unload. Every lane uses the same shares, so a crew is always on one step. The flights are the longest because a flip-and-burn is the thing to watch.
     /// </summary>
     private static readonly (TimelineEventKind Kind, int Until)[] SortieShares =
     {
@@ -75,46 +78,80 @@ public static class DemoTimelines
     }
 
     /// <summary>
-    /// The Shallow Rift: the space miner flies one sortie per load the kernel counts, each to the
-    /// next rock in turn (rock <c>k mod 6 + 1</c>), and ends the work at the dock. There is no
-    /// patrol.
+    /// The Shallow Rift: a crew of space miners flies the kernel's sorties in rounds, one lane per
+    /// bot, each sortie to the next rock in turn (rock <c>k mod 6 + 1</c>), and every lane ends its
+    /// last round at its own dock. There is no patrol.
     /// </summary>
     /// <remarks>
-    /// Round <c>k</c> occupies <c>[RoundStart(k), RoundStart(k + 1))</c>, the kernel's own boundaries
-    /// (<see cref="SiteWork.RoundStart"/>), and not <c>k × 1000 / n</c>: the pad's card and the
-    /// panel's header read the round under way through <see cref="SiteWork.RoundAt"/>, and a slot
-    /// laid out by a second rounding would have the header say sortie 3 while the bot still unloads
-    /// sortie 2. Each step ends at its cumulative share of the slot rounded down, and the last at
-    /// the slot's end exactly, so the events tile the work with no gap and no overlap.
+    /// <para>
+    /// Round <c>r</c> occupies <c>[RoundStart(r), RoundStart(r + 1))</c>, the kernel's own boundaries
+    /// (<see cref="SiteWork.RoundStart"/>), and not <c>r × 1000 / n</c>: the pad's card and the
+    /// panel's header read the round under way through <see cref="SiteWork.RoundAt"/>, and a round
+    /// laid out by a second rounding would have the header count the next sorties while the miners
+    /// still unload the last. In it, lane <c>b</c> flies sortie <c>k = r × Bots + b</c> while
+    /// <c>k</c> is below the sortie count, so the round's sorties go to neighbouring rocks at once
+    /// and the next round takes the rocks after them; a lane with no sortie left (the last round of
+    /// three sorties for two bots) has no events there, and its bot is aboard
+    /// (<see cref="MissionTimeline.LaneAt"/>).
+    /// </para>
+    /// <para>
+    /// Every lane's sortie is the same five steps at the same cumulative shares of the round, each
+    /// ending at its share rounded down and the last at the round's end exactly, so each lane tiles
+    /// its rounds with no gap and no overlap and every lane is on the same step at any permille,
+    /// which is what lets <see cref="PacedSortie"/> pace the round once for the whole crew. Lane 0
+    /// leaves from and unloads at <c>dock</c>, the craft's open starboard cradle, and lane <c>b</c>
+    /// past it at <c>dock_{b + 1}</c>, so two miners never stand on one place. With one bot a round
+    /// is a sortie and there is one lane, which is the timeline every trip had before crews, event
+    /// for event.
+    /// </para>
     /// </remarks>
     public static MissionTimeline Rift(SiteWork work)
     {
-        // One lane, flown by rounds: with one bot a round is a sortie, so this is the timeline it
-        // always was. A crew's further lanes are not drawn yet.
-        var events = new List<TimelineEvent>(SortieShares.Length * work.Rounds);
-        for (var k = 0; k < work.Rounds; k++)
+        var lanes = new List<TimelineEvent>[Math.Max(1, Math.Min(work.Bots, work.Sorties))];
+        for (var b = 0; b < lanes.Length; b++)
+            lanes[b] = new List<TimelineEvent>(SortieShares.Length * work.Rounds);
+
+        for (var r = 0; r < work.Rounds; r++)
         {
-            var rock = $"rock_{(k % RiftRocks) + 1}";
-            var stand = $"stand_{(k % RiftRocks) + 1}";
-            var start = work.RoundStart(k);
-            var length = work.RoundStart(k + 1) - start;
-            var at = start;
-            foreach (var (kind, until) in SortieShares)
+            var start = work.RoundStart(r);
+            var length = work.RoundStart(r + 1) - start;
+            for (var b = 0; b < lanes.Length; b++)
             {
-                var end = start + (length * until / 1000);
-                var (from, to, face) = kind switch
-                {
-                    TimelineEventKind.Fly when at == start => (Dock, stand, rock),
-                    TimelineEventKind.Fly => (stand, Dock, Landing),
-                    TimelineEventKind.Unload => (Dock, Dock, Landing),
-                    _ => (stand, stand, rock),
-                };
-                events.Add(new TimelineEvent(kind, from, to, at, end, face));
-                at = end;
+                var k = (r * work.Bots) + b;
+                if (k >= work.Sorties)
+                    break;
+
+                Sortie(lanes[b], b == 0 ? Dock : $"{Dock}_{b + 1}", k, start, length);
             }
         }
 
-        return new MissionTimeline(events, Array.Empty<TimelineEvent>(), BotGlyph: "miner");
+        var further = lanes.Length > 1 ? lanes.Skip(1).ToArray() : null;
+        return new MissionTimeline(lanes[0], Array.Empty<TimelineEvent>(), BotGlyph: "miner", FurtherLanes: further);
+    }
+
+    /// <summary>
+    /// Appends sortie <paramref name="k"/>'s five steps, flown from and back to
+    /// <paramref name="dock"/> in the round that begins at <paramref name="start"/> and lasts
+    /// <paramref name="length"/> permille.
+    /// </summary>
+    private static void Sortie(List<TimelineEvent> lane, string dock, int k, int start, int length)
+    {
+        var rock = $"rock_{(k % RiftRocks) + 1}";
+        var stand = $"stand_{(k % RiftRocks) + 1}";
+        var at = start;
+        foreach (var (kind, until) in SortieShares)
+        {
+            var end = start + (length * until / 1000);
+            var (from, to, face) = kind switch
+            {
+                TimelineEventKind.Fly when at == start => (dock, stand, rock),
+                TimelineEventKind.Fly => (stand, dock, Landing),
+                TimelineEventKind.Unload => (dock, dock, Landing),
+                _ => (stand, stand, rock),
+            };
+            lane.Add(new TimelineEvent(kind, from, to, at, end, face));
+            at = end;
+        }
     }
 
     /// <summary>
