@@ -39,8 +39,17 @@ public class MissionMonitorModelTests
         Assert.That(model.FeaturedChosen, Is.False);
     }
 
+    /// <summary>The news among the events emitted after the first <paramref name="since"/>, read off the snapshot's recent events.</summary>
+    private static List<SimEvent> NewsSince(WorldSnapshot snapshot, long since)
+    {
+        var firstIndex = snapshot.TotalEventsEmitted - snapshot.RecentEvents.Count;
+        return snapshot.RecentEvents
+            .Where((e, i) => firstIndex + i >= since && EventNews.IsNews(e))
+            .ToList();
+    }
+
     [Test]
-    public void UnseenEvents_CountFromTheLastLookAtTheLog_AndClearWhenTheLogIsChosen()
+    public void UnseenEvents_CountTheNewsSinceTheLastLookAtTheLog_AndClearWhenTheLogIsChosen()
     {
         var vessel = new Vessel();
         vessel.Engine.Advance(5);
@@ -51,10 +60,11 @@ public class MissionMonitorModelTests
         var lastSeen = vessel.Engine.Snapshot.TotalEventsEmitted;
 
         // The launch takes the main space from the log, so from here on the log is a card and counts.
+        // Getting to the rift beat builds the pad and orders a bot, so there is news before the launch.
         Missions.LaunchFromDockA(vessel);
         model.Observe(vessel.Engine.Snapshot);
         Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockA)));
-        Assert.That(model.UnseenEvents, Is.EqualTo(vessel.Engine.Snapshot.TotalEventsEmitted - lastSeen));
+        Assert.That(model.UnseenEvents, Is.EqualTo(NewsSince(vessel.Engine.Snapshot, lastSeen).Count));
         Assert.That(model.UnseenEvents, Is.Positive);
 
         model.Choose(FeedKey.Events);
@@ -63,8 +73,34 @@ public class MissionMonitorModelTests
 
         model.Choose(new FeedKey(DockA));
         AdvanceUntilAllHome(vessel, model);
-        Assert.That(model.UnseenEvents, Is.EqualTo(vessel.Engine.Snapshot.TotalEventsEmitted - lastSeen));
-        Assert.That(model.UnseenEvents, Is.Positive, "a landing is an event, counted while the log is a card");
+        Assert.That(model.UnseenEvents, Is.EqualTo(NewsSince(vessel.Engine.Snapshot, lastSeen).Count));
+        Assert.That(model.UnseenEvents, Is.Positive, "a landing is news, counted while the log is a card");
+        Assert.That(model.UnseenEvents, Is.LessThan(vessel.Engine.Snapshot.TotalEventsEmitted - lastSeen),
+            "the extractor's runs and the belts' hauls during the trip are not news");
+    }
+
+    [Test]
+    public void LatestNews_IsTheLastNewsEvent_AndOutlivesTheRoutineWorkAfterIt()
+    {
+        var vessel = new Vessel();
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+
+        Missions.LaunchFromDockA(vessel);
+        model.Observe(vessel.Engine.Snapshot);
+        Assert.That(model.LatestNews?.Code, Is.EqualTo(EventCode.ExpeditionLaunched));
+
+        AdvanceUntilAllHome(vessel, model);
+        Assert.That(model.LatestNews?.Code, Is.EqualTo(EventCode.ExpeditionReturned));
+
+        // Long after, with only routine work since, the card still has the landing to show.
+        for (var i = 0; i < 600; i++)
+        {
+            vessel.Engine.Advance(1);
+            model.Observe(vessel.Engine.Snapshot);
+        }
+
+        Assert.That(model.LatestNews?.Code, Is.EqualTo(EventCode.ExpeditionReturned));
     }
 
     [Test]

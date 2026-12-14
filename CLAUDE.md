@@ -946,8 +946,16 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   graph reports a click on the pad already selected). The events feed in the main space is an
   `EventLogPanel` built `embedded`, which gives it no frost or chrome of its own. As a card
   it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
-  model so a console panel switch does not restart it) and the latest line, worded by
-  `EventLogPanel.Plain` and coloured by `EventLogPanel.Tag`, the log's own table. `event_log` stays
+  model so a console panel switch does not restart it) and `LatestNews`, worded by `EventNews.Sentence`
+  and coloured by `EventLogPanel.Tag`, the log's own table. **The card and a pad feed's ticker show news
+  in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built,
+  an order done or short, an alert, the story moving on and a frozen belt, and nothing routine (runs,
+  hauls, queued tasks, claims, waits), and the count is of news only. They once showed the log's own
+  line, `T+00:06:43 LAUNC DOCK_A mission=0.001`, under a count of every event, which read `76 NEW` over
+  the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1 launched to the
+  Shallow Rift`; on the pad's own feed, `Launched to the Shallow Rift`) and carries no tick. `LatestNews`
+  is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
+  out of. The log itself is unchanged and shows everything, in its own terms. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
   own shape around `MissionScene.Focus`, and the camera eases toward it by
@@ -955,7 +963,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   the new shape in the same frame and keeps its corner. The scene is traced on as the trip is bound.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM, sortie, and
   HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
-  a timed site) and a ticker of the latest event whose subject is the pad. A trip with no
+  a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
   HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
   no header or ticker outlives its trip. Together they take at most

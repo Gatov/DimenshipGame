@@ -87,10 +87,13 @@ public sealed class MissionMonitorModel
     private readonly HashSet<MissionId> _unwatched = new();
     private bool _observed;
 
-    /// <summary><see cref="WorldSnapshot.TotalEventsEmitted"/> as of the last observation.</summary>
+    /// <summary><see cref="WorldSnapshot.TotalEventsEmitted"/> as of the last observation, which says which recent events are new.</summary>
+    private long _emitted;
+
+    /// <summary>The news events (<see cref="EventNews.IsNews"/>) counted since the first observation.</summary>
     private long _eventsTotal;
 
-    /// <summary>The total as of the last observation with the events feed featured.</summary>
+    /// <summary>That count as of the last observation with the events feed featured.</summary>
     private long _eventsSeen;
 
     public MissionMonitorModel(IReadOnlyList<ExecutorId> pads)
@@ -137,14 +140,23 @@ public sealed class MissionMonitorModel
         && _readings.TryGetValue(pad, out var reading) && reading.UnderWay is not null;
 
     /// <summary>
-    /// The events emitted since the events feed was last featured, which the events card counts
-    /// (spec Decision 4: the count of events not yet seen). Kept here and not by the panel, because the
-    /// panel is freed on every switch and a count it kept would restart at zero each time the player
-    /// looked at another console panel; a demo jump, which clears the model, clears it with the rest.
-    /// Zero before the first observation, and counted from the first one, so a monitor opened on a
-    /// vessel that has already run does not call its whole history new.
+    /// The news events (<see cref="EventNews.IsNews"/>) emitted since the events feed was last
+    /// featured, which the events card counts (spec Decision 4: the count of events not yet seen).
+    /// Routine work is not counted: every event once was, so a quiet vessel's extractor runs made the
+    /// card read <c>76 NEW</c> through a demo in which nothing new had happened. Kept here and not by
+    /// the panel, because the panel is freed on every switch and a count it kept would restart at zero
+    /// each time the player looked at another console panel; a demo jump, which clears the model,
+    /// clears it with the rest. Zero before the first observation, and counted from the first one, so
+    /// a monitor opened on a vessel that has already run does not call its whole history new.
     /// </summary>
     public long UnseenEvents => _eventsTotal - _eventsSeen;
+
+    /// <summary>
+    /// The latest news event observed, which the events card words. Kept here rather than read off
+    /// the snapshot's recent events, because those are a bounded window that an hour of routine work
+    /// would scroll a landing out of, and the card would then go blank with nothing new to show.
+    /// </summary>
+    public SimEvent? LatestNews { get; private set; }
 
     /// <summary>The feeds as of the last observation: the pads that have one in declaration order, then events.</summary>
     public IReadOnlyList<MonitorFeed> Feeds
@@ -226,10 +238,41 @@ public sealed class MissionMonitorModel
 
         // After the featured feed is settled, so a pad that gave the main space back this tick has its
         // events counted as seen: the log is what the player is looking at now.
-        _eventsTotal = snapshot.TotalEventsEmitted;
+        CountNews(snapshot, first);
         if (first || Featured.IsEvents)
         {
             _eventsSeen = _eventsTotal;
+        }
+    }
+
+    /// <summary>
+    /// Counts the news among the events emitted since the last observation, which are the newest of
+    /// the snapshot's recent events, and keeps the latest. On the first observation nothing is counted
+    /// (history is not news) but the latest news in it is kept, so the card has a line to show. Should
+    /// more events have been emitted between two observations than the window holds, the ones that
+    /// scrolled out go uncounted; a panel observes every delivered snapshot, so that needs one frame to
+    /// emit hundreds of events.
+    /// </summary>
+    private void CountNews(WorldSnapshot snapshot, bool first)
+    {
+        var recent = snapshot.RecentEvents;
+        var fresh = first
+            ? recent.Count
+            : (int)Math.Clamp(snapshot.TotalEventsEmitted - _emitted, 0, recent.Count);
+        _emitted = snapshot.TotalEventsEmitted;
+
+        for (var i = recent.Count - fresh; i < recent.Count; i++)
+        {
+            if (!EventNews.IsNews(recent[i]))
+            {
+                continue;
+            }
+
+            LatestNews = recent[i];
+            if (!first)
+            {
+                _eventsTotal++;
+            }
         }
     }
 

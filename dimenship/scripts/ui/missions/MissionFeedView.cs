@@ -163,11 +163,11 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// Shows <paramref name="mission"/> from the pad <paramref name="padWord"/> names, with
-    /// <paramref name="latest"/>, the latest event naming that pad, on the ticker. Called per
-    /// snapshot; a mission it has not shown before is bound afresh, which snaps the camera and traces
-    /// the scene on.
+    /// <paramref name="latest"/>, the latest news naming that pad, on the ticker in
+    /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
+    /// bound afresh, which snaps the camera and traces the scene on.
     /// </summary>
-    public void Show(string padWord, MissionState mission, SimEvent? latest)
+    public void Show(string padWord, MissionState mission, SimEvent? latest, string? sentence)
     {
         _padWord = padWord;
 
@@ -181,7 +181,7 @@ public sealed partial class MissionFeedView : Control
         if (!ReferenceEquals(latest, _lastEvent))
         {
             _lastEvent = latest;
-            EventLogPanel.ShowLatest(_ticker, latest);
+            EventLogPanel.ShowNews(_ticker, latest, sentence);
         }
     }
 

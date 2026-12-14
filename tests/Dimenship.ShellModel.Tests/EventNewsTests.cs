@@ -1,0 +1,125 @@
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Story;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+public class EventNewsTests
+{
+    private static readonly ExecutorId DockA = new("dock_a");
+
+    private static SimEvent Last(Vessel vessel, EventCode code) =>
+        vessel.Engine.Snapshot.RecentEvents.Last(e => e.Code == code);
+
+    private static void AdvanceUntilAllHome(Vessel vessel)
+    {
+        while (vessel.Engine.Snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
+        {
+            vessel.Engine.Advance(1);
+        }
+    }
+
+    [Test]
+    public void ALaunch_IsNews_AndNamesThePadAndTheSite_OrTheSiteAloneOnThePadsOwnFeed()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var launched = Last(vessel, EventCode.ExpeditionLaunched);
+        var snapshot = vessel.Engine.Snapshot;
+
+        Assert.That(EventNews.IsNews(launched), Is.True);
+        Assert.That(EventNews.Sentence(launched, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 launched to the Shallow Rift"));
+        Assert.That(EventNews.Sentence(launched, snapshot, Vessel.Catalog, about: DockA), Is.EqualTo("Launched to the Shallow Rift"));
+    }
+
+    [Test]
+    public void ALanding_IsNews_AndSaysTheCraftIsHome()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        AdvanceUntilAllHome(vessel);
+        var returned = Last(vessel, EventCode.ExpeditionReturned);
+        var snapshot = vessel.Engine.Snapshot;
+
+        Assert.That(EventNews.IsNews(returned), Is.True);
+        Assert.That(EventNews.Sentence(returned, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1's craft is home from the Shallow Rift"));
+        Assert.That(EventNews.Sentence(returned, snapshot, Vessel.Catalog, about: DockA), Is.EqualTo("Home from the Shallow Rift"));
+    }
+
+    [Test]
+    public void ACancelledTrip_IsNews_AndSaysWhereItWasNotGoing()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var mission = vessel.Engine.Snapshot.Missions.Last().Id;
+        var cancel = vessel.Engine.Execute(new CancelExpedition(mission));
+        Assert.That(cancel, Is.Not.InstanceOf<CommandRefused>(), (cancel as CommandRefused)?.Reason);
+        var cancelled = Last(vessel, EventCode.ExpeditionCancelled);
+
+        Assert.That(EventNews.IsNews(cancelled), Is.True);
+        Assert.That(EventNews.Sentence(cancelled, vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1's trip to the Shallow Rift was cancelled"));
+        Assert.That(EventNews.Sentence(cancelled, vessel.Engine.Snapshot, Vessel.Catalog, about: DockA), Is.EqualTo("Trip to the Shallow Rift cancelled"));
+    }
+
+    [Test]
+    public void ABuiltFacility_AndAFinishedOrder_AreNews_InWords()
+    {
+        // The rift beat's own history: the pad is built and the extraction bot's order is done.
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var snapshot = vessel.Engine.Snapshot;
+
+        var built = snapshot.RecentEvents.Last(e => e.Code == EventCode.FacilityBuilt && e.Subject == "dock_a");
+        Assert.That(EventNews.IsNews(built), Is.True);
+        Assert.That(EventNews.Sentence(built, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 is built"));
+
+        var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.PlanCompleted && e.Subject == "extraction_bot");
+        Assert.That(EventNews.IsNews(done), Is.True);
+        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: 1 Extraction Bot"));
+    }
+
+    [Test]
+    public void TheLawyersFlag_IsNews_AndSaysWhatHappenedInTheStory()
+    {
+        var flag = new SimEvent(10, EventCategory.Planning, EventCode.StoryFlagRecorded, LawyerRequest.Flag, SimEvent.NoData);
+        var other = flag with { Subject = "some_later_beat" };
+        var snapshot = new Vessel().Engine.Snapshot;
+
+        Assert.That(EventNews.IsNews(flag), Is.True);
+        Assert.That(EventNews.Sentence(flag, snapshot, Vessel.Catalog), Is.EqualTo("The lawyer asked for evidence"));
+        Assert.That(EventNews.Sentence(other, snapshot, Vessel.Catalog), Is.EqualTo("The story moved on"));
+    }
+
+    [Test]
+    public void RoutineWork_IsNotNews()
+    {
+        // A vessel running its standing orders: the extractor's runs and the belt's hauls are the
+        // log's business, and the card that counted them read "76 NEW" through a quiet demo.
+        var vessel = new Vessel();
+        vessel.Engine.Advance(300);
+        var routine = vessel.Engine.Snapshot.RecentEvents
+            .Where(e => e.Code is EventCode.RunStarted or EventCode.RunCompleted or EventCode.TransferStarted
+                or EventCode.TransferCompleted or EventCode.TaskQueued or EventCode.TaskCompleted)
+            .ToList();
+
+        Assert.That(routine, Is.Not.Empty, "the vessel did some routine work to judge");
+        Assert.That(routine.Where(EventNews.IsNews), Is.Empty);
+    }
+
+    [Test]
+    public void EveryNewsEvent_OnTheRiftTrip_HasASentence()
+    {
+        // A news event with no words would put an empty line on the card in front of an audience.
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        AdvanceUntilAllHome(vessel);
+        var snapshot = vessel.Engine.Snapshot;
+
+        foreach (var e in snapshot.RecentEvents.Where(EventNews.IsNews))
+        {
+            Assert.That(EventNews.Sentence(e, snapshot, Vessel.Catalog), Is.Not.Null.And.Not.Empty, $"{e.Code} {e.Subject}");
+        }
+    }
+}
