@@ -233,11 +233,14 @@ these are the ones that would change the most if the owner answers differently:
 5. **The time rate** (a minute at home to a day in the refuge stratum): it sets how long the
    campaign is allowed to take in the story, and could set the game's own clock.
 6. **The ending's last choice.**
-7. **The evidence model** (2026-12-14): lagging strata, sampling for trust and hearings as the clock
-   are the owner's direction, written up in
-   `docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`. Still open there:
-   what a lost hearing does, how many exhibits the frame has, and whether Hask has an AI advisor
-   behind him (as the owner's older vision document has it).
+7. **The evidence model** (2026-12-14): lagging strata, and leads the lawyer verifies with
+   witnesses at home, are the owner's direction, written up in
+   `docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`. No hearing is
+   lost, the lawyer's lag between a submitted lead and her reply is the clock, and sampling several
+   strata is for much later. Still open there: the lag and the trust slip, how many exhibits the
+   frame has, and whether Hask has an AI advisor behind him (as the owner's older vision document
+   has it). Acts 1 and 2 below still speak of sampling and of hearings as the clock, and follow the
+   spec when it is settled.
 
 ## 5. Revision notes
 
