@@ -397,10 +397,11 @@ public static class WorldSave
             Held = c.Held,
         }).ToList(),
 
-        // Written even when empty, and in the set's own ordinal order, so two saves of one world
-        // are byte-identical.
+        // Written even when empty, and sorted here rather than left to the set's comparer, as
+        // progress.flags is, so two saves of one world are byte-identical whatever the set was
+        // built with.
         StoryLocks = state.StoryLocks,
-        StoryFlags = state.StoryFlags.ToList(),
+        StoryFlags = state.StoryFlags.OrderBy(s => s, StringComparer.Ordinal).ToList(),
         Robots = new RobotsDto
         {
             NextRobotId = state.Robots.NextRobotId,

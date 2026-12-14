@@ -104,6 +104,8 @@ public class WorldSaveTests
             $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} "
             + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}]"));
 
+        lines.Add($"story locks={snapshot.StoryLocks} flags=[{string.Join(",", snapshot.StoryFlags)}]");
+
         lines.AddRange(snapshot.RecentEvents.Select(e =>
             $"event {e.Tick}|{e.Category}|{e.Code}|{e.Subject}|"
             + string.Join(",", e.Data.OrderBy(p => p.Key, StringComparer.Ordinal)
@@ -733,6 +735,10 @@ public class WorldSaveTests
         // programs evaluate against the previous tick's snapshot.
         var catalog = Shipped.Catalog;
         var engine = Busy();
+
+        // A recorded flag, so the story half of the snapshot is compared with something in it. The
+        // default vessel has no locks, and the command does not ask them.
+        Assert.That(engine.Execute(new RecordStoryFlag("lawyer_request")).Accepted, Is.True);
 
         var direct = Describe(engine.Snapshot);
         var rebuilt = Describe(

@@ -171,7 +171,12 @@ public sealed class ProgressLedger
     /// <summary>What the codex may show.</summary>
     public HashSet<ItemId> DiscoveredItems { get; } = new();
 
-    /// <summary>One-shot story and tutorial marks.</summary>
+    /// <summary>
+    /// One-shot tutorial marks. Story flags are not kept here: they are
+    /// <see cref="WorldState.StoryFlags"/>, which opens the sites that wait for them and is
+    /// drift-checked against the catalog's unlocks on every load. A story mark written here would open
+    /// nothing and be checked by nothing.
+    /// </summary>
     public HashSet<string> Flags { get; } = new();
 }
 
