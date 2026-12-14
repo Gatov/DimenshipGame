@@ -56,16 +56,16 @@ public sealed record SceneArtLoadResult(SceneArt? Art, IReadOnlyList<string> War
 /// Every DTO field is nullable so a missing one is reported rather than read as zero, unknown
 /// fields are rejected so a misspelt <c>lnading</c> coordinate is not silently ignored, and
 /// coordinates are integers so a fractional one fails parsing rather than being rounded somewhere
-/// nobody sees. Every scene must place <c>approach</c> and <c>landing</c>, because every trip's
-/// craft flies in along one and sets down on the other, whatever its site.
+/// nobody sees. Every scene must place <c>landing</c>, because every trip's craft shifts in and
+/// out there, whatever its site. There is no <c>approach</c> any more: a craft that moves by
+/// dimensional shift appears at its station and never flies in (rift mining animation spec,
+/// Decision 7), so a scene that still places one is placing a point nothing stands on, which is
+/// allowed and harmless.
 /// </para>
 /// </summary>
 public static class SceneArtSerializer
 {
-    /// <summary>The place every scene's craft flies in from.</summary>
-    public const string Approach = "approach";
-
-    /// <summary>The place every scene's craft sets down on, and every bot starts and ends at.</summary>
+    /// <summary>The place every scene's craft shifts in and holds station at, and every bot starts and ends at.</summary>
     public const string Landing = "landing";
 
     private sealed record Dto(
@@ -215,12 +215,9 @@ public static class SceneArtSerializer
             places.Add(id, point);
         }
 
-        foreach (var required in new[] { Approach, Landing })
+        if (!dtos.ContainsKey(Landing))
         {
-            if (!dtos.ContainsKey(required))
-            {
-                warnings.Add($"scene places no {required}");
-            }
+            warnings.Add($"scene places no {Landing}");
         }
 
         return places;

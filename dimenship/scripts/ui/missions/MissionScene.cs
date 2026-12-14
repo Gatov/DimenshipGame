@@ -82,6 +82,18 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private const int RockFadeMs = 150;
 
+    /// <summary>
+    /// The station ring's radius in scene units, where its arc turns and the shift's ripple settles:
+    /// the Rift's dashed ring, which the archive's craft shares (rift mining animation spec, Decision 7).
+    /// </summary>
+    private const int StationRadius = 78;
+
+    /// <summary>Frame milliseconds for one lap of the station's arc, of the emitters' pulse, and of the drive on station and mid-shift.</summary>
+    private const int ArcLapMs = 8000, EmitterLapMs = 3000, DriveLapMs = 40_000, DriveShiftLapMs = 1000;
+
+    /// <summary>The hull's and the drive's fade last set, in permille, so an unchanged one is not set again.</summary>
+    private int _hullShown = -1, _driveShown = -1;
+
     /// <summary>The place a miner flies home to and unloads at, beside the craft's cradle.</summary>
     private const string DockPlace = "dock";
 
@@ -99,6 +111,22 @@ public sealed partial class MissionScene : Control
 
     private readonly LaserArt _scene;
     private readonly Actor _craft;
+
+    /// <summary>The craft's drive (<c>craft_drive.svg</c>), drawn over its hull and turned on its own (Decision 8).</summary>
+    private readonly Actor _drive;
+
+    /// <summary>The hull's and the drive's own projection materials, whose tints carry the shift's fade; null with no shader.</summary>
+    private readonly ShaderMaterial? _hullGlow, _driveGlow;
+
+    /// <summary>The station's arc, the shift's ripple and the emitters' pulses, over the craft and under the bot.</summary>
+    private readonly Station _station;
+
+    /// <summary>
+    /// The drive's angle in radians, summed from frame time at a rate that spins up during a shift
+    /// (<see cref="DriveRate"/>), so a change of rate never jumps the drive. Frame time and never the
+    /// trip's clock, as the rocks' turning is, and held still under reduce motion and on a card.
+    /// </summary>
+    private double _driveAngle;
     private readonly Actor _patrol;
 
     /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
@@ -226,15 +254,24 @@ public sealed partial class MissionScene : Control
         _marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_marks);
 
-        _craft = new Actor("craft", Projected(glow), MissionGlyphs.CraftSide);
+        // The hull and the drive fade on their own as the craft shifts, through their tints, so each
+        // has its own material: a modulate is discarded by the projection shader.
+        _hullGlow = ProjectionGlow.Create();
+        _driveGlow = ProjectionGlow.Create();
+        _craft = new Actor("craft", Projected(_hullGlow ?? glow), MissionGlyphs.CraftSide);
+        _drive = new Actor("craft_drive", Projected(_driveGlow ?? glow), MissionGlyphs.CraftSide);
         _bot = new Actor("bot", Projected(glow), MissionGlyphs.WalkerSide);
         _patrol = new Actor("patrol", Projected(glow), MissionGlyphs.WalkerSide);
-        _actors = new[] { _patrol, _craft, _bot };
+        _actors = new[] { _patrol, _craft, _drive, _bot };
 
-        foreach (var actor in _actors)
-        {
-            AddChild(actor.Rect);
-        }
+        _station = new Station { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+
+        // Patrol under craft, the drive on the hull, the station's marks over both, and the bot on top.
+        AddChild(_patrol.Rect);
+        AddChild(_craft.Rect);
+        AddChild(_drive.Rect);
+        AddChild(_station);
+        AddChild(_bot.Rect);
 
         _cargo = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Cargo = true };
         AddChild(_cargo);
@@ -352,9 +389,9 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// Where the action is, in canvas units, for a viewer to frame: the bot if it is on the scene,
-    /// else the craft, else the place <c>dock</c>, else <c>landing</c>; null if the scene has none
-    /// of the four (or no scene). A bot aboard the craft has no leg, so the craft is the focus then,
-    /// and a trip not yet presented rests on the dock where its craft will first stand.
+    /// else the craft at its station, else the place <c>dock</c>, else <c>landing</c>; null if the
+    /// scene has none of them (or no scene). A bot aboard the craft has no leg, so the craft is the
+    /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
     public (int X, int Y)? Focus
     {
@@ -370,9 +407,9 @@ public sealed partial class MissionScene : Control
                 return At(bot);
             }
 
-            if (_pose?.Craft is { } craft)
+            if (_pose?.Craft.Shown == true && _art.Places.TryGetValue(SceneArtSerializer.Landing, out var station))
             {
-                return At(craft);
+                return station;
             }
 
             if (_art.Places.TryGetValue("dock", out var dock))
@@ -409,7 +446,7 @@ public sealed partial class MissionScene : Control
         // The glyph is the timeline's (a walker at the archive, the funnel drone at the rift), and
         // Layout below rasterises it under its own name, which is its cache key, at its own size.
         _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
-        _actors = new[] { _patrol, _craft, _bot };
+        _actors = new[] { _patrol, _craft, _drive, _bot };
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
         // actors are not left where its pose put them.
@@ -418,6 +455,7 @@ public sealed partial class MissionScene : Control
         _wear = RockWear.Untouched;
         _traceMs = 0;
         _spinMs = 0;
+        _driveAngle = 0;
         _sceneWhole = false;
         HideActors();
 
@@ -485,16 +523,20 @@ public sealed partial class MissionScene : Control
                 Place();
             }
         }
-        else if (Spinning && _rocks.Count > 0 && !Settings.Current.Graphics.ReduceMotion)
+        else if (Spinning && !Settings.Current.Graphics.ReduceMotion)
         {
+            // The rocks turn, the drive turns and the emitters pulse, all on frame time, which keeps
+            // running while the vessel is paused (rift mining animation spec, Decisions 6 and 8).
             _spinMs += step;
+            _driveAngle = (_driveAngle + (Mathf.Tau * step * DriveRate(_pose?.Craft))) % Mathf.Tau;
             _rocks.SpinMs = _spinMs;
             _rocks.QueueRedraw();
+            Alive();
         }
 
-        // Nothing is left to do until the next Bind, which switches processing back on, unless the
-        // rocks turn.
-        if (_sceneWhole && !(Spinning && _rocks.Count > 0))
+        // Nothing is left to do until the next Bind, which switches processing back on, unless
+        // something turns.
+        if (_sceneWhole && !Spinning)
         {
             SetProcess(false);
         }
@@ -542,26 +584,27 @@ public sealed partial class MissionScene : Control
     {
         if (_timeline is not null)
         {
-            Present(moment, RockWear.At(moment, _work, _timeline));
+            Present(moment, RockWear.At(moment, _work, _timeline), CraftShift.Of(moment));
         }
     }
 
     /// <summary>
-    /// Draws <paramref name="moment"/> with the rocks worn to <paramref name="wear"/>: the feed's
-    /// paced sortie, whose wear is read from its real time and not from the moment it draws
-    /// (<see cref="PacedSortie.Frame"/>), which is what lets its loop repeat the miner's moves while
-    /// the rock goes on breaking up.
+    /// Draws <paramref name="moment"/> with the rocks worn to <paramref name="wear"/> and the craft at
+    /// <paramref name="craft"/>: the feed's, whose wear and shift are read from real time and not from
+    /// the moment it draws (<see cref="PacedSortie.Frame"/>, <see cref="CraftShift.At"/>), which is what
+    /// lets its loop repeat the miner's moves while the rock goes on breaking up, and a shift last
+    /// 1.2 real seconds whatever the transit's length.
     /// </summary>
-    public void Present(TripMoment moment, RockWear wear)
+    public void Present(TripMoment moment, RockWear wear, CraftShift craft)
     {
-        if (_timeline is null || (moment == _presented && wear == _wear))
+        if (_timeline is null || (moment == _presented && wear == _wear && _pose?.Craft == craft))
         {
             return;
         }
 
         _presented = moment;
         _wear = wear;
-        _pose = StagePose.At(moment, _timeline);
+        _pose = StagePose.At(moment, _timeline, craft);
         Place();
     }
 
@@ -615,6 +658,7 @@ public sealed partial class MissionScene : Control
         _cargo.Visible = false;
         _locator.Visible = false;
         _rocks.Visible = false;
+        _station.Visible = false;
     }
 
     /// <summary>The scene and the glyph textures at the control's current size and crop.</summary>
@@ -656,6 +700,8 @@ public sealed partial class MissionScene : Control
         _marks.Size = Size;
         _cargo.Position = Vector2.Zero;
         _cargo.Size = Size;
+        _station.Position = Vector2.Zero;
+        _station.Size = Size;
         _rocks.Position = Vector2.Zero;
         _rocks.Size = Size;
         LayOutRocks();
@@ -827,7 +873,10 @@ public sealed partial class MissionScene : Control
         Fade();
         Wear();
 
-        Put(_craft, _pose.Craft);
+        var station = _pose.Craft.Shown ? new Leg(SceneArtSerializer.Landing, SceneArtSerializer.Landing, 0) : null;
+        Put(_craft, station);
+        Put(_drive, station);
+        Shift(_pose.Craft);
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
 
@@ -851,6 +900,126 @@ public sealed partial class MissionScene : Control
         {
             _ring.Position = _bot.Rect.Position + ((_bot.Rect.Size - _ring.Size) / 2);
         }
+    }
+
+    /// <summary>
+    /// The craft at <paramref name="craft"/>: the hull and the drive faded in from the centre out as it
+    /// shifts in (the drive first, then the hull) and out the same way reversed, and the station's
+    /// arc and ripple laid out on its ring (rift mining animation spec, Decisions 7 and 8).
+    /// </summary>
+    private void Shift(CraftShift craft)
+    {
+        var shift = craft.Presence switch
+        {
+            CraftPresence.ShiftingIn => craft.Permille,
+            CraftPresence.ShiftingOut => 1000 - craft.Permille,
+            _ => 1000,
+        };
+
+        _hullShown = Tint(_hullGlow, _craft.Rect, Math.Clamp((shift - 400) * 1000 / 600, 0, 1000), _hullShown);
+        _driveShown = Tint(_driveGlow, _drive.Rect, Math.Clamp(shift * 1000 / 600, 0, 1000), _driveShown);
+
+        _station.Visible = craft.StationAwake && _art!.Places.TryGetValue(SceneArtSerializer.Landing, out _);
+        if (!_station.Visible)
+        {
+            return;
+        }
+
+        var landing = _art!.Places[SceneArtSerializer.Landing];
+        var radius = StationRadius * _fit.ScalePermille / 1000f;
+        _station.Centre = Stage(landing.X, landing.Y);
+        _station.Radius = radius;
+        _station.Width = Mathf.Max(1f, 2f * _fit.ScalePermille / 1000f);
+        _station.ArcAlpha = craft.Presence switch
+        {
+            CraftPresence.Awaited => 1f,
+            CraftPresence.ShiftingIn or CraftPresence.Departed => 1f - (craft.Permille / 1000f),
+            CraftPresence.ShiftingOut => craft.Permille / 1000f,
+            _ => 0f,
+        };
+
+        // The ripple contracts onto the ring, then rings out once as the craft settles; a shift out is
+        // the same, played backwards.
+        _station.Ripple = null;
+        if (craft.Presence is CraftPresence.ShiftingIn or CraftPresence.ShiftingOut)
+        {
+            _station.Ripple = shift < 700
+                ? (radius * (2.2f - (1.2f * shift / 700f)), 0.2f + (0.6f * shift / 700f))
+                : (radius * (1f + (0.6f * (shift - 700) / 300f)), 0.8f * (1f - ((shift - 700) / 300f)));
+        }
+
+        // The emitters sit on the hull's corners, which never turns; they are as lit as the hull is.
+        var hull = _craft.Rect;
+        _station.Emitters.Clear();
+        foreach (var (x, y) in MissionGlyphs.CraftEmitters)
+        {
+            _station.Emitters.Add(hull.Position + new Vector2(x, y) * (hull.Size.X / MissionGlyphs.CraftSide));
+        }
+
+        _station.EmitterRadius = MissionGlyphs.CraftEmitterRadius * hull.Size.X / MissionGlyphs.CraftSide;
+        _station.EmitterAlpha = craft.Shown ? _hullShown / 1000f : 0f;
+        _station.AllLit = craft.Presence is CraftPresence.ShiftingIn or CraftPresence.ShiftingOut;
+
+        Alive();
+    }
+
+    /// <summary>
+    /// The motions of a craft on station that run on frame time and not on the trip's clock: the
+    /// drive's angle, the station arc's, and which emitter is lit. Called each frame the feed's scene
+    /// processes, and from <see cref="Shift"/>, so a card draws them still at their first frame.
+    /// </summary>
+    private void Alive()
+    {
+        _drive.Rect.PivotOffset = _drive.Rect.Size / 2;
+        _drive.Rect.Rotation = (float)_driveAngle;
+
+        if (_station.Visible)
+        {
+            _station.ArcAngle = Mathf.Tau * (_spinMs % ArcLapMs) / ArcLapMs;
+            _station.Lap = (_spinMs % EmitterLapMs) * MissionGlyphs.CraftEmitters.Count / (float)EmitterLapMs;
+            _station.QueueRedraw();
+        }
+    }
+
+    /// <summary>
+    /// The drive's rate in turns per frame millisecond: about one turn in 40 seconds on station,
+    /// spinning up to about one a second at the height of a shift and back down as it ends.
+    /// </summary>
+    private static double DriveRate(CraftShift? craft)
+    {
+        const double onStation = 1d / DriveLapMs, shifting = 1d / DriveShiftLapMs;
+
+        if (craft is not { Presence: CraftPresence.ShiftingIn or CraftPresence.ShiftingOut } c)
+        {
+            return onStation;
+        }
+
+        return onStation + ((shifting - onStation) * Math.Sin(Math.PI * c.Permille / 1000d));
+    }
+
+    /// <summary>
+    /// Sets <paramref name="item"/>'s tint to the projection colour at <paramref name="permille"/> of its
+    /// strength, through <paramref name="material"/>'s tint (the shader discards a modulate) or, with no
+    /// shader, its own modulate; only when it differs from <paramref name="was"/>. Answers what it set.
+    /// </summary>
+    private static int Tint(ShaderMaterial? material, CanvasItem item, int permille, int was)
+    {
+        if (permille == was)
+        {
+            return was;
+        }
+
+        var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * permille / 1000f);
+        if (material is not null)
+        {
+            material.SetShaderParameter("tint", tint);
+        }
+        else
+        {
+            item.SelfModulate = tint;
+        }
+
+        return permille;
     }
 
     /// <summary>A leg's point in canvas units: the leg's two places blended by how far along it is.</summary>
@@ -1281,6 +1450,80 @@ public sealed partial class MissionScene : Control
             var side = size * scale;
             DrawSetTransform(new Vector2(Fit.OffsetX + (x * scale), Fit.OffsetY + (y * scale)), (float)RockSpin.Angle(spin, SpinMs), Vector2.One);
             DrawTextureRect(texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);
+        }
+    }
+
+    /// <summary>
+    /// The craft's station: a lit arc turning on its ring while the station waits for the craft or
+    /// fades behind it, the ripple of a shift, and the six emitters pulsing one after another round
+    /// the hull, all lit at once during a shift (rift mining animation spec, Decisions 7 and 8). Drawn
+    /// rather than authored, because each is a state of the trip and of frame time, not of the drawing.
+    /// </summary>
+    private sealed partial class Station : Control
+    {
+        /// <summary>How far round the ring the arc reaches.</summary>
+        private const float ArcSweep = 1.2f;
+
+        public Vector2 Centre { get; set; }
+
+        public float Radius { get; set; }
+
+        public float Width { get; set; } = 1f;
+
+        public float ArcAngle { get; set; }
+
+        public float ArcAlpha { get; set; }
+
+        /// <summary>The shift's ripple, its radius in pixels and its strength, or null with no shift.</summary>
+        public (float Radius, float Alpha)? Ripple { get; set; }
+
+        public List<Vector2> Emitters { get; } = new();
+
+        public float EmitterRadius { get; set; }
+
+        /// <summary>How lit the emitters may be at all, with the hull's fade.</summary>
+        public float EmitterAlpha { get; set; }
+
+        /// <summary>Where the pulse is round the emitters, from 0 up to their count.</summary>
+        public float Lap { get; set; }
+
+        public bool AllLit { get; set; }
+
+        public override void _Draw()
+        {
+            var c = ShellPalette.Projection;
+            var halo = ShellPalette.ProjectionHalo;
+
+            if (ArcAlpha > 0f && Radius > 0f)
+            {
+                DrawArc(Centre, Radius, ArcAngle, ArcAngle + ArcSweep, 24, new Color(halo, halo.A * ArcAlpha), Width * LaserArt.HaloWidths, antialiased: true);
+                DrawArc(Centre, Radius, ArcAngle, ArcAngle + ArcSweep, 24, new Color(c, c.A * ArcAlpha), Width, antialiased: true);
+            }
+
+            if (Ripple is { } ripple && ripple.Radius > 0f)
+            {
+                DrawArc(Centre, ripple.Radius, 0f, Mathf.Tau, 64, new Color(halo, halo.A * ripple.Alpha), Width * LaserArt.HaloWidths, antialiased: true);
+                DrawArc(Centre, ripple.Radius, 0f, Mathf.Tau, 64, new Color(c, c.A * ripple.Alpha), Width, antialiased: true);
+            }
+
+            if (EmitterAlpha <= 0f || EmitterRadius <= 0f)
+            {
+                return;
+            }
+
+            for (var i = 0; i < Emitters.Count; i++)
+            {
+                // The pulse's distance from emitter i, the short way round the six.
+                var gap = Mathf.Abs(Lap - i);
+                gap = Mathf.Min(gap, Emitters.Count - gap);
+                var lit = (AllLit ? 1f : Mathf.Max(0f, 1f - (gap / 1.2f))) * EmitterAlpha;
+
+                if (lit > 0f)
+                {
+                    DrawCircle(Emitters[i], EmitterRadius * 1.8f, new Color(halo, halo.A * lit));
+                    DrawCircle(Emitters[i], EmitterRadius * 0.8f, new Color(c, c.A * lit));
+                }
+            }
         }
     }
 

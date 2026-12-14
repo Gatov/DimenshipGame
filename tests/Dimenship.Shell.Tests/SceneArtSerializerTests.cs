@@ -15,7 +15,6 @@ public class SceneArtSerializerTests
           "artwork": "test_scene.svg",
           "canvas": { "width": 1200, "height": 720 },
           "places": {
-            "approach": { "x": 40, "y": 360 },
             "landing": { "x": 240, "y": 380 },
             "seam": { "x": 900, "y": 300 }
           }
@@ -34,7 +33,6 @@ public class SceneArtSerializerTests
         Assert.That(result.Art.Canvas, Is.EqualTo((1200, 720)));
         Assert.That(result.Art.Places, Is.EquivalentTo(new Dictionary<string, (int X, int Y)>
         {
-            ["approach"] = (40, 360),
             ["landing"] = (240, 380),
             ["seam"] = (900, 300),
         }));
@@ -55,7 +53,7 @@ public class SceneArtSerializerTests
     [Test]
     public void AnUnknownField_IsRefused()
     {
-        var result = SceneArtSerializer.Load(Valid.Replace("\"x\": 40,", "\"x\": 40, \"z\": 0,"));
+        var result = SceneArtSerializer.Load(Valid.Replace("\"x\": 240,", "\"x\": 240, \"z\": 0,"));
 
         Assert.That(result.Art, Is.Null);
         Assert.That(result.Warnings, Has.Count.EqualTo(1));
@@ -91,14 +89,22 @@ public class SceneArtSerializerTests
         Assert.That(result.Warnings, Is.EqualTo(new[] { "place id 'Seam' is not a valid id" }));
     }
 
-    [TestCase("approach")]
-    [TestCase("landing")]
-    public void ASceneWithoutAnApproachOrALanding_IsWarned(string place)
+    [Test]
+    public void ASceneWithoutALanding_IsWarned()
     {
-        var result = SceneArtSerializer.Load(Valid.Replace($"\"{place}\"", "\"elsewhere\""));
+        var result = SceneArtSerializer.Load(Valid.Replace("\"landing\"", "\"elsewhere\""));
 
         Assert.That(result.Art, Is.Null);
-        Assert.That(result.Warnings, Is.EqualTo(new[] { $"scene places no {place}" }));
+        Assert.That(result.Warnings, Is.EqualTo(new[] { "scene places no landing" }));
+    }
+
+    [Test]
+    public void ASceneNeedsNoApproach_BecauseTheCraftShiftsInAtItsStation()
+    {
+        var result = SceneArtSerializer.Load(Valid);
+
+        Assert.That(result.Warnings, Is.Empty);
+        Assert.That(result.Art!.Places.ContainsKey("approach"), Is.False);
     }
 
     [TestCase(null)]

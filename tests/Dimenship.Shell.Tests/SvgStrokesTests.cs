@@ -522,6 +522,24 @@ public class SvgStrokesTests
         Assert.That(art, Is.SupersetOf(new[] { "hauler_frame", "surveyor_frame", "shallow_rift", "native_archive" }));
 
         var glyphs = ShippedGlyphs().Select(Path.GetFileNameWithoutExtension).ToList();
-        Assert.That(glyphs, Is.SupersetOf(new[] { "bot", "craft", "patrol", "miner" }));
+        Assert.That(glyphs, Is.SupersetOf(new[] { "bot", "craft", "craft_drive", "patrol", "miner" }));
+    }
+
+    [Test]
+    public void EveryCraftEmitter_IsACircleOnTheCraftsCorner_InTheDrawing()
+    {
+        var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, ShippedGlyphs().Single(f => Path.GetFileName(f) == "craft.svg")));
+        var circles = System.Xml.Linq.XDocument.Parse(svg).Descendants().Where(e => e.Name.LocalName == "circle")
+            .Select(e => (X: float.Parse(e.Attribute("cx")!.Value, System.Globalization.CultureInfo.InvariantCulture),
+                          Y: float.Parse(e.Attribute("cy")!.Value, System.Globalization.CultureInfo.InvariantCulture),
+                          R: float.Parse(e.Attribute("r")!.Value, System.Globalization.CultureInfo.InvariantCulture)))
+            .ToList();
+
+        Assert.That(MissionGlyphs.CraftEmitters, Has.Count.EqualTo(6));
+        foreach (var (x, y) in MissionGlyphs.CraftEmitters)
+        {
+            Assert.That(circles.Any(c => Math.Abs(c.X - x) < 0.01f && Math.Abs(c.Y - y) < 0.01f && Math.Abs(c.R - MissionGlyphs.CraftEmitterRadius) < 0.01f),
+                Is.True, $"no emitter circle at ({x}, {y})");
+        }
     }
 }

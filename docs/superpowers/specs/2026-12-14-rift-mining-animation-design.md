@@ -399,6 +399,24 @@ Steps 1 to 3:
   own `RockSpin` index, and the laser cuts the piece nearest the mouth, at its outline
   (`RockPieces.Nearest`, `RockPieces.Face`).
 
+Step 4:
+
+- **A paused clock shifts in real time too.** Decision 7 listed a pause among the cases with no
+  real-time reading; since a pause now keeps the clock's speed (above), a shift paused half way
+  stands still half way, and does not jump to the 300-permille fallback.
+- **"From the centre out" is the drive leading the hull**: the drive fades in over the shift's first
+  600 permille and the hull over its last 600, and a shift out is the same reversed. A radial mask
+  would need a shader of its own for one second of motion; the drive at the craft's heart already
+  reads as the centre.
+- **The station's arc marks an empty station**: lit while the craft is awaited, fading out as it
+  shifts in, hidden while it holds station (when the drive and the emitters say it is alive), fading
+  back in as it shifts out and away over the rest of the transit home. It turns once in 8 seconds,
+  on the Rift's dashed ring (78 units), and the archive's craft uses the same radius over its pad.
+- **A sidecar that still places `approach` is accepted.** Nothing stands on it, so it is harmless,
+  and refusing it would turn a stale point into a scene that does not draw.
+- **The drive, the station and the emitters process with the rocks**, on the feed's frame time, at
+  both sites; a card shows them at their first frame, and reduce motion holds them there.
+
 ## Verification
 
 - **Dimenship.Shell.Tests:**

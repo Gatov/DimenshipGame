@@ -92,8 +92,8 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The kernel's moment the readings were last worked out for, and the moment the scene last drew (paced, outside a demo).</summary>
     private TripMoment? _shown;
 
-    /// <summary>The drawn moment and wear last handed to the scene.</summary>
-    private (TripMoment Moment, RockWear Wear)? _shownScene;
+    /// <summary>The drawn moment, wear and shift last handed to the scene.</summary>
+    private (TripMoment Moment, RockWear Wear, CraftShift Craft)? _shownScene;
 
     /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
     private Shown? _readings;
@@ -216,16 +216,18 @@ public sealed partial class MissionFeedView : Control
         else
         {
             // The drawn moment and the rocks' wear come from one reading of the sortie's time, so the
-            // drone and the rock it mines are never drawn at two moments.
-            (TripMoment Moment, RockWear Wear) drawn = _timeline is null
+            // drone and the rock it mines are never drawn at two moments; the craft's shift is read
+            // from the same clock, so it lasts its real time whatever the transit's length.
+            var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
+            (TripMoment Moment, RockWear Wear) paced = _timeline is null
                 ? (moment, RockWear.Untouched)
-                : PacedSortie.Frame(moment, _mission.Work, _timeline,
-                    TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille) ?? 0, msPerTick);
+                : PacedSortie.Frame(moment, _mission.Work, _timeline, milliTicks ?? 0, msPerTick);
+            var drawn = (paced.Moment, paced.Wear, Craft: CraftShift.At(moment, _site.TransitTicks, milliTicks, msPerTick));
 
             if (_hasScene && drawn != _shownScene)
             {
                 _shownScene = drawn;
-                _scene.Present(drawn.Moment, drawn.Wear);
+                _scene.Present(drawn.Moment, drawn.Wear, drawn.Craft);
             }
 
             // The readings follow the kernel's moment and not the drawn one: the sortie is the same

@@ -63,7 +63,7 @@ public class SceneArtTests
         foreach (var (scene, trip, timeline) in cases)
         {
             var places = Scene(scene).Places;
-            var named = timeline.Places.Append(SceneArtSerializer.Approach).Append(SceneArtSerializer.Landing);
+            var named = timeline.Places.Append(SceneArtSerializer.Landing);
 
             foreach (var place in named)
             {
