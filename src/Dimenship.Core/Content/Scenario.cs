@@ -52,6 +52,18 @@ public sealed record Scenario(
     /// </para>
     /// </summary>
     public ScenarioIntro? Intro { get; init; }
+
+    /// <summary>
+    /// Whether this campaign's sites wait for their story flags (<see cref="StratumDefinition.Unlock"/>).
+    /// False for free play, so the same catalog opens every site there.
+    /// <para>
+    /// It belongs to the scenario and not the catalog because the catalog is shared by every world of
+    /// a process: a lock honoured everywhere would close the archive in free play and in the demo,
+    /// which must stay as they are. Like <see cref="Intro"/> it is an init property with a default, so
+    /// no scenario built in a test has to name a value it does not use.
+    /// </para>
+    /// </summary>
+    public bool StoryLocks { get; init; }
 }
 
 /// <summary>

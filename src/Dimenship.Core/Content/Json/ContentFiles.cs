@@ -281,6 +281,9 @@ public sealed record StratumDto
     /// <summary>Required and positive on every site: the most bots one trip here may carry.</summary>
     public long? BotLimit { get; init; }
 
+    /// <summary>Optional: the story flag this site waits for, an id matching the catalog pattern.</summary>
+    public string? Unlock { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -423,6 +426,12 @@ public sealed record ScenarioFile
     public string? BasedOn { get; init; }
 
     public ScenarioIntroDto? Intro { get; init; }
+
+    /// <summary>
+    /// Optional, false when absent: whether the campaign's sites wait for their story flags. Allowed
+    /// beside <c>basedOn</c>, as <c>intro</c> is, because it is the campaign's and not the vessel's.
+    /// </summary>
+    public bool? StoryLocks { get; init; }
 
     public long? EnergyCapacity { get; init; }
 

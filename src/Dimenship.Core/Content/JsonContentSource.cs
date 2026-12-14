@@ -680,6 +680,13 @@ public sealed class JsonContentSource : IContentSource
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
             var botLimit = Count(dto.BotLimit, path, $"{at}.botLimit", errors);
+            var unlockValid = true;
+            if (dto.Unlock is { } unlock && !IdPattern.IsMatch(unlock))
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.unlock", $"'{unlock}' does not match {ContentCatalog.IdPattern}; it names a story flag."));
+                unlockValid = false;
+            }
 
             // Required, though it may be empty: a site that asks for nothing should say so, and an
             // omitted field defaulting to nothing would launch an expedition with no one aboard.
@@ -727,14 +734,14 @@ public sealed class JsonContentSource : IContentSource
             }
 
             if (id is null || label is null || kind is null || dto.Requires is null || transit is null
-                || !workValid || energy is null || hazard is null || botLimit is null)
+                || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, requires, yields, transit.Value,
-                work, energy.Value, hazard.Value, botLimit.Value, sortie));
+                work, energy.Value, hazard.Value, botLimit.Value, sortie, dto.Unlock));
         }
 
         return result;
@@ -882,7 +889,7 @@ public sealed class JsonContentSource : IContentSource
     /// <summary>
     /// A scenario that names another's vessel instead of authoring one: the Introduction is the
     /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
-    /// label and intro, so nothing downstream (the seeder, the engine, a save, the replay harness)
+    /// label, intro and <c>storyLocks</c> (the campaign's, not the vessel's), so nothing downstream (the seeder, the engine, a save, the replay harness)
     /// knows it was based on anything.
     /// <para>
     /// Copying the vessel instead was rejected: two copies of one vessel drift, a layout edit
@@ -934,7 +941,7 @@ public sealed class JsonContentSource : IContentSource
             return null;
         }
 
-        return vessel with { Id = id, Label = label, Intro = intro };
+        return vessel with { Id = id, Label = label, Intro = intro, StoryLocks = file.StoryLocks ?? false };
     }
 
     /// <summary>Every scenario field that authors a vessel, and whether this file gives it.</summary>
@@ -1673,6 +1680,7 @@ public sealed class JsonContentSource : IContentSource
             sinks, unlocked, tasks, transfers)
         {
             Intro = intro,
+            StoryLocks = file.StoryLocks ?? false,
         };
     }
 
