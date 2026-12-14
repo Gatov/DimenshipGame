@@ -1055,7 +1055,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   glass never also acknowledges. Space finishes it and still pauses, and F5 to F8 pass through to the
   presenter kit untouched. A plate draws each path in `Beat.Art` as a `LaserArt` stacked in one
   720x405 frame, so the intro's four drawings, each in its own quarter of the canvas, build up into
-  one strip, and plays `PlateSequence`'s steps: drawing `i` traced, then sentence `i` flickered on,
+  one strip. **The demo's opaque plate scales with the window** (`StoryPlate.Fit`): frame, column and
+  type are laid out for 1280x720 and grow with it up to twice that, and the drawing gives up height
+  (to half) before the sentences or CONTINUE leave the screen, because at a fixed 720x405 and 20-pixel
+  type the lawyer and the evidence filled a third of a 1080p screen. It plays `PlateSequence`'s
+  steps: drawing `i` traced, then sentence `i` flickered on,
   later sentences kept transparent so nothing moves as they arrive. CONTINUE is transparent and lets
   clicks through until the plate is done but keeps the focus, and a press before the end finishes
   the plate and does not skip it. **`LaserArt` draws a trace as vectors from `StrokeTrace.At`** (each
