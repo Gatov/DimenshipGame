@@ -25,6 +25,17 @@ public static class DemoTimelines
     /// <summary>The permille of the work span at which the patrol reaches the corner and leaves it.</summary>
     public const int PatrolArrives = 350, PatrolLeaves = 650;
 
+    /// <summary>
+    /// The permille of the work span at which the cleaner comes out of Varn's lab and leaves by the
+    /// stairwell. Her walk spans the fixed program's recording (650 to 750) with 40 to spare either
+    /// side, so the corner sees her pass while it records. Like the patrol, she is the same for every
+    /// program (publisher demo D2: the second run is the same world), so on the spotted trip she walks
+    /// past a bot that is already fleeing, and the recording that names her is the fixed one.
+    /// </summary>
+    public const int CleanerEnters = 610, CleanerLeaves = 790;
+
+    private const string CleanerIn = "cleaner_in", CleanerOut = "cleaner_out";
+
     private const string Landing = CorridorWatch.Landing;
 
     /// <summary>
@@ -161,9 +172,14 @@ public static class DemoTimelines
     }
 
     /// <summary>
-    /// The Native Strata · a day behind for <paramref name="walk"/>. The patrol does not read the walk.
+    /// The corridor a day behind for <paramref name="walk"/>. The patrol and the cleaner do not read the walk.
     /// </summary>
-    public static MissionTimeline DayBehind(MissionWalk walk) => new(BotEvents(walk), Patrol());
+    public static MissionTimeline DayBehind(MissionWalk walk) => new(BotEvents(walk), Patrol(), Cleaner: CleanersWalk);
+
+    private static readonly IReadOnlyList<TimelineEvent> CleanersWalk = new[]
+    {
+        new TimelineEvent(TimelineEventKind.Move, CleanerIn, CleanerOut, CleanerEnters, CleanerLeaves),
+    };
 
     private static IReadOnlyList<TimelineEvent> Patrol() => new[]
     {

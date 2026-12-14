@@ -617,4 +617,57 @@ public class DemoTimelinesTests
 
         Assert.That(none.Bot, Is.EqualTo(Of(CorridorWatch.Preset).Bot));
     }
+
+    // The cleaner: the witness the recording names, walking the corridor once (demo design, Decision 8).
+
+    private static StagePose Working(MissionTimeline timeline, int permille) =>
+        StagePose.At(new TripMoment(MissionPhase.Working, permille, 500), timeline);
+
+    [Test]
+    public void TheCleanerWalksPastTheCorner_WhileTheFixedProgramRecords()
+    {
+        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var record = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Record);
+        var walk = timeline.Cleaner!.Single();
+
+        Assert.That(walk.Kind, Is.EqualTo(TimelineEventKind.Move));
+        Assert.That(walk.Start, Is.LessThanOrEqualTo(record.Start - 40));
+        Assert.That(walk.End, Is.GreaterThanOrEqualTo(record.End + 40));
+        Assert.That((walk.From, walk.To), Is.EqualTo(("cleaner_in", "cleaner_out")));
+    }
+
+    [Test]
+    public void TheCleanersWalk_IsTheSameForEveryProgram()
+    {
+        Assert.That(Of(CorridorWatch.Preset).Cleaner, Is.EqualTo(Of(DemoPlaythrough.AuthoredFix).Cleaner));
+    }
+
+    [Test]
+    public void TheCleaner_StandsOnlyWhileSheWalks()
+    {
+        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var walk = timeline.Cleaner!.Single();
+
+        Assert.That(Working(timeline, walk.Start - 1).Cleaner, Is.Null);
+        Assert.That(Working(timeline, (walk.Start + walk.End) / 2).Cleaner, Is.EqualTo(new Leg("cleaner_in", "cleaner_out", 500)));
+        Assert.That(Working(timeline, walk.End).Cleaner, Is.Null);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900), timeline).Cleaner, Is.Null);
+    }
+
+    [Test]
+    public void ATimelineWithNoCleaner_PosesNoCleaner()
+    {
+        var rift = DemoTimelines.Rift(RiftWork);
+        Assert.That(rift.Cleaner, Is.Null);
+        for (var p = 0; p <= 1000; p += 50)
+            Assert.That(Working(rift, p).Cleaner, Is.Null, $"p={p}");
+    }
+
+    [Test]
+    public void TwoPosesDifferingOnlyInTheCleaner_AreNotEqual()
+    {
+        var pose = Working(Of(CorridorWatch.Preset), 700);
+        Assert.That(pose with { Cleaner = new Leg("cleaner_in", "cleaner_out", 10) },
+            Is.Not.EqualTo(pose with { Cleaner = new Leg("cleaner_in", "cleaner_out", 20) }));
+    }
 }

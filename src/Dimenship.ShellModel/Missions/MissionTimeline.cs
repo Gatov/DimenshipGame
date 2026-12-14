@@ -79,7 +79,8 @@ public sealed record MissionTimeline(
     IReadOnlyList<TimelineEvent> Bot,
     IReadOnlyList<TimelineEvent> Patrol,
     string BotGlyph = "bot",
-    IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null)
+    IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
+    IReadOnlyList<TimelineEvent>? Cleaner = null)
 {
     /// <summary>Where a bot with no events stands: every scene places the craft's landing.</summary>
     private const string Landing = SceneArtSerializer.Landing;
@@ -113,6 +114,7 @@ public sealed record MissionTimeline(
     /// stand the second miner nowhere.
     /// </remarks>
     public IEnumerable<string> Places => Bot.Concat(Patrol).Concat((FurtherLanes ?? Array.Empty<IReadOnlyList<TimelineEvent>>()).SelectMany(l => l))
+        .Concat(Cleaner ?? Array.Empty<TimelineEvent>())
         .SelectMany(e => new[] { e.From, e.To, e.Face }.OfType<string>())
         .Distinct();
 
@@ -193,6 +195,17 @@ public sealed record MissionTimeline(
     public Leg? PatrolAt(int permille) => Patrol.Count == 0 ? null : Resolve(Patrol, permille).Where;
 
     /// <summary>
+    /// Where the cleaner is at <paramref name="permille"/>, and null outside her walk or on a timeline
+    /// with none. Unlike the patrol she has no post to stand at between events: she comes into the
+    /// corridor, walks it once and leaves it, and a witness drawn standing at the door before she came
+    /// would be someone the recording never saw.
+    /// </summary>
+    public Leg? CleanerAt(int permille) =>
+        Cleaner?.FirstOrDefault(e => e.Start <= permille && permille < e.End) is { } walk
+            ? LegIn(walk, ShellMath.Permille(permille - walk.Start, walk.End - walk.Start))
+            : null;
+
+    /// <summary>
     /// Inside an event, the way through it. Between events or after the last, standing at the
     /// previous event's end; before the first, at its start. Standing is <see cref="TimelineEventKind.Hold"/>
     /// whatever the neighbouring event was, so a bot that has finished mining is not drawn mining.
@@ -254,7 +267,7 @@ public sealed record CrewPose(Leg Where, TimelineEventKind Doing, Facing? Facing
 /// </para>
 /// </remarks>
 public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Doing, Leg? Patrol, Facing? BotFacing = null,
-    IReadOnlyList<CrewPose?>? FurtherCrew = null)
+    IReadOnlyList<CrewPose?>? FurtherCrew = null, Leg? Cleaner = null)
 {
     /// <summary>The bot has set the alarm off, which is the ring and the header's <c>ALARM</c>.</summary>
     public bool Alarm => Doing == TimelineEventKind.Alarm;
@@ -279,11 +292,11 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     public bool Equals(StagePose? other) =>
         other is not null
         && Craft == other.Craft && Bot == other.Bot && Doing == other.Doing && Patrol == other.Patrol
-        && BotFacing == other.BotFacing
+        && BotFacing == other.BotFacing && Cleaner == other.Cleaner
         && (FurtherCrew is null ? other.FurtherCrew is null : other.FurtherCrew is not null && FurtherCrew.SequenceEqual(other.FurtherCrew));
 
     /// <summary>A hash over the members <see cref="Equals(StagePose?)"/> compares, the further crew by count.</summary>
-    public override int GetHashCode() => HashCode.Combine(Craft, Bot, Doing, Patrol, BotFacing, FurtherCrew?.Count);
+    public override int GetHashCode() => HashCode.Combine(Craft, Bot, Doing, Patrol, BotFacing, FurtherCrew?.Count, Cleaner);
 
     /// <summary>The further lanes' poses at <paramref name="permille"/>, or every one aboard when null; null with no further lane.</summary>
     private static IReadOnlyList<CrewPose?>? Further(MissionTimeline timeline, int? permille)
@@ -323,7 +336,7 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
             case MissionPhase.Working:
                 var (where, doing, facing) = timeline.BotWithFacing(moment.PhasePermille);
                 return new StagePose(craft, where, doing, timeline.PatrolAt(moment.PhasePermille), facing,
-                    Further(timeline, moment.PhasePermille));
+                    Further(timeline, moment.PhasePermille), timeline.CleanerAt(moment.PhasePermille));
             case MissionPhase.Inbound:
             case MissionPhase.Unloading:
             case MissionPhase.Delivered:

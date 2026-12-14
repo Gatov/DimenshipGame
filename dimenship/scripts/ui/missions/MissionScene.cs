@@ -136,10 +136,24 @@ public sealed partial class MissionScene : Control
     private double _driveAngle;
     private readonly Actor _patrol;
 
+    /// <summary>
+    /// The cleaner, the witness the corridor's recording names (demo design, Decision 8). She stands
+    /// only while she walks (<see cref="StagePose.Cleaner"/>), drawn over the bot because she walks
+    /// in front of it, and is hidden on every timeline without her.
+    /// </summary>
+    private readonly Actor _cleaner;
+
+    /// <summary>
+    /// The viewfinder the bot's Record step draws: lit corner brackets on the corridor in front of the
+    /// bot and a lamp that pulses with the step's progress, so the recording is seen being made. A
+    /// moment's reading and no clock of its own, so a card shows it still.
+    /// </summary>
+    private readonly RecordMark _record;
+
     /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
     private Actor _bot;
 
-    /// <summary>The three actors in drawing order, patrol under craft under bot.</summary>
+    /// <summary>The actors in drawing order, patrol under craft under bot under cleaner, then any further lane.</summary>
     private Actor[] _actors;
 
     /// <summary>The plume, the laser and the spall, under the actors.</summary>
@@ -283,7 +297,8 @@ public sealed partial class MissionScene : Control
         _drive = new Actor("craft_drive", Projected(_driveGlow ?? glow), MissionGlyphs.CraftSide);
         _bot = new Actor("bot", Projected(glow), MissionGlyphs.WalkerSide);
         _patrol = new Actor("patrol", Projected(glow), MissionGlyphs.WalkerSide);
-        _actors = new[] { _patrol, _craft, _drive, _bot };
+        _cleaner = new Actor("cleaner", Projected(glow), MissionGlyphs.Side("cleaner"));
+        _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner };
 
         _station = new Station { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
 
@@ -293,6 +308,10 @@ public sealed partial class MissionScene : Control
         AddChild(_drive.Rect);
         AddChild(_station);
         AddChild(_bot.Rect);
+        AddChild(_cleaner.Rect);
+
+        _record = new RecordMark { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_record);
 
         _cargo = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Cargo = true };
         AddChild(_cargo);
@@ -474,7 +493,7 @@ public sealed partial class MissionScene : Control
         // Layout below rasterises it under its own name, which is its cache key, at its own size.
         _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
         SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
-        _actors = new[] { _patrol, _craft, _drive, _bot }.Concat(_crew.Select(c => c.Actor)).ToArray();
+        _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner }.Concat(_crew.Select(c => c.Actor)).ToArray();
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
         // actors are not left where its pose put them.
@@ -731,6 +750,7 @@ public sealed partial class MissionScene : Control
         }
 
         _ring.Visible = false;
+        _record.Visible = false;
         _marks.Visible = false;
         _cargo.Visible = false;
         _locator.Visible = false;
@@ -971,6 +991,7 @@ public sealed partial class MissionScene : Control
         Shift(_pose.Craft);
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
+        Put(_cleaner, _pose.Cleaner);
 
         // Too small to read, the bot gives its place to the locator, and its marks and ring go with
         // it: a laser from a dot reads as a line from nowhere.
@@ -1003,6 +1024,19 @@ public sealed partial class MissionScene : Control
         if (_ring.Visible)
         {
             _ring.Position = _bot.Rect.Position + ((_bot.Rect.Size - _ring.Size) / 2);
+        }
+
+        _record.Visible = _pose.Doing == TimelineEventKind.Record && _bot.Rect.Visible && _pose.Bot is not null;
+
+        if (_record.Visible)
+        {
+            // The frame stands a bot's width east of the bot, down the corridor it watches, as tall as
+            // the bot and half again as wide; the lamp pulses three times over the step.
+            var side = _bot.Rect.Size.X;
+            _record.Size = new Vector2(side * 1.5f, side);
+            _record.Position = _bot.Rect.Position + new Vector2(side * 0.9f, 0f);
+            _record.LampPermille = (int)(500 + (500 * Math.Cos(Math.PI * 6 * _pose.Bot!.Permille / 1000d)));
+            _record.QueueRedraw();
         }
     }
 
@@ -1697,6 +1731,35 @@ public sealed partial class MissionScene : Control
     /// authored, because it is a state of the trip and not of the site, and an SVG would arrive
     /// white and glowing like the rest of the art and read as part of the drawing.
     /// </summary>
+    /// <summary>
+    /// The Record step's viewfinder: four lit corner brackets around its rect and a lamp in its top
+    /// left corner, at <see cref="LampPermille"/> of full strength. Drawn in the projection colour,
+    /// because it is the bot's own sight and not a fault.
+    /// </summary>
+    private sealed partial class RecordMark : Control
+    {
+        private const float LineWidth = 2f;
+
+        /// <summary>How bright the lamp is, 0 to 1000, read off the step's progress.</summary>
+        public int LampPermille { get; set; } = 1000;
+
+        public override void _Draw()
+        {
+            var arm = Mathf.Min(Size.X, Size.Y) / 4f;
+            var w = Size.X;
+            var h = Size.Y;
+            var colour = ShellPalette.Projection;
+
+            DrawPolyline(new[] { new Vector2(0, arm), Vector2.Zero, new Vector2(arm, 0) }, colour, LineWidth, antialiased: true);
+            DrawPolyline(new[] { new Vector2(w - arm, 0), new Vector2(w, 0), new Vector2(w, arm) }, colour, LineWidth, antialiased: true);
+            DrawPolyline(new[] { new Vector2(w, h - arm), new Vector2(w, h), new Vector2(w - arm, h) }, colour, LineWidth, antialiased: true);
+            DrawPolyline(new[] { new Vector2(arm, h), new Vector2(0, h), new Vector2(0, h - arm) }, colour, LineWidth, antialiased: true);
+
+            var lamp = new Color(colour, colour.A * LampPermille / 1000f);
+            DrawCircle(new Vector2(arm * 0.9f, arm * 0.9f), Mathf.Max(2f, arm / 4f), lamp);
+        }
+    }
+
     private sealed partial class AlarmRing : Control
     {
         private const float LineWidth = 2f;

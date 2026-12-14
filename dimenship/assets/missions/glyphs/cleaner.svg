@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The cleaner: a figure walking, pushing her cart before her. Line art only: colour and glow
+       are the shader's. Drawn about the centre (32, 32), which is where a scene places her. -->
+  <circle cx="38" cy="12" r="5"/>
+  <path d="M38 17 L36 36"/>
+  <path d="M37 22 L28 30 L22 30"/>
+  <path d="M36 36 L42 46 L40 56 M36 36 L30 46 L30 56"/>
+  <path d="M8 30 L22 30 M10 30 L10 48 L22 48 L22 30" stroke-width="2"/>
+  <circle cx="12" cy="54" r="2" stroke-width="2"/>
+  <circle cx="20" cy="54" r="2" stroke-width="2"/>
+</svg>

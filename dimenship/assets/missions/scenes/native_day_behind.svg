@@ -1,88 +1,85 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The Native Strata Archive, a ruined hall seen side-on in a wide, thin strip, cut away so its
-       inside shows. Line art only: colour and glow are the shader's. The craft shifts in and out
-       in place over the pad's well (landing). The bot walks out along
-       the walkway, through the doorway in the hall's near wall (archive), to the floor before the
-       bracketed slot low on the record shelf (record_shelf). The patrol walks its beat from its
-       booth (patrol_post) to its watch before the shelf (patrol_watch, the small ring), whose
-       dashed arc is its sightline. Every walker's place is 22 units above the walkway, which is
-       where a bot's and a patrol's feet stand. The top and bottom 40 units hold nothing that
-       matters: the feed's header and its bar and ticker sit over them. Place centres must match
-       native_archive.json. -->
-  <!-- The ground: the walkway's slab along the bottom, from the pad through the hall, and the
-       native strata under it, dashed. -->
+  <!-- The corridor outside Varn's lab at night, a day behind home: a long institute corridor seen
+       side-on in a wide, thin strip, cut away so its inside shows. Line art only: colour and glow
+       are the shader's. The craft shifts in and out in place at the corridor's broken west end
+       (landing). The bot walks in to the alcove in the back wall (alcove) and on to the corner of
+       the pillar, whose shadow it records the corridor from (corner). The security drone keeps its
+       dock east of the lab (patrol_post) and sweeps to its watch before the lab door
+       (patrol_watch, the small ring), whose dashed arc is its sightline. The cleaner comes out of
+       the lab door (cleaner_in) and leaves by the stairwell door (cleaner_out). Every walker's
+       place is 22 units above the floor, which is where a bot's and a drone's feet stand; the
+       cleaner walks 4 units nearer, in front of the bot. The top and bottom 40 units hold nothing
+       that matters: the feed's header and its bar and ticker sit over them. Place centres must
+       match native_day_behind.json. -->
+  <!-- The floor: its line along the bottom, from the broken end through the corridor, and the
+       floor slab under it, dashed. -->
   <path d="M0 224 L92 224 M238 224 L1600 224"/>
   <path d="M0 230 L92 230 M238 230 L1600 230" stroke-width="1"/>
-  <path d="M250 240 L290 240 L330 239 L370 239 L410 239 L450 238 L490 240 L530 241 L570 242 L610 242 L650 239 L690 239 L730 242 L770 242 L810 238 L850 240 L890 238 L930 241 L970 239 L1010 239 L1050 242 L1090 241 L1130 239 L1170 240 L1210 240 L1250 238 L1290 238 L1330 242 L1370 240 L1410 242 L1450 241 L1490 239 L1530 239 L1570 239 M0 250 L50 250 L100 252 L150 255 L200 254 L250 255 L300 255 L350 250 L400 250 L450 252 L500 253 L550 250 L600 250 L650 255 L700 254 L750 250 L800 255 L850 250 L900 253 L950 254 L1000 255 L1050 250 L1100 253 L1150 255 L1200 250 L1250 254 L1300 255 L1350 255 L1400 255 L1450 252 L1500 252 L1550 255 L1600 254" stroke-width="1" stroke-dasharray="18 8 4 8"/>
-  <!-- The landing pad (landing): a well sunk in the ground with its deck, its centre mark and its
-       corner brackets; the craft rests in it. -->
+  <path d="M250 240 L1600 240 M0 250 L1600 250" stroke-width="1" stroke-dasharray="18 8 4 8"/>
+  <!-- The craft's station (landing): the breach in the west end, its sill sunk below the floor,
+       its centre mark and its corner brackets; the craft holds station in it. -->
   <path d="M92 224 L92 252 L238 252 L238 224"/>
   <path d="M100 246 L230 246" stroke-width="1"/>
   <path d="M143 249 L187 249" stroke-width="1"/>
   <path d="M80 150 L80 136 L94 136 M236 136 L250 136 L250 150 M80 212 L80 218 M250 212 L250 218" stroke-width="1"/>
-  <!-- Outside the hall: boulders and rubble on the ground either side of the pad. -->
-  <path d="M18 224 L22 210 L34 204 L48 207 L56 224 M262 224 L266 214 L276 211 L284 224" stroke-width="1.5"/>
-  <path d="M30 212 L40 216 M270 218 L278 216" stroke-width="1"/>
-  <path d="M64 222 L69 218 L73 222 Z M296 222 L300 217 L305 222 Z M6 222 L10 219 L13 222 Z" stroke-width="1"/>
-  <!-- The hall, cut away so its inside shows: the near wall with the doorway (archive) the bot
-       walks through, its jambs dashed and its threshold under them, the roof breached in two
-       places, and the far wall breached low. -->
-  <path d="M326 136 L326 54 M348 60 L348 136"/>
-  <path d="M320 150 L354 150 M320 136 L354 136 M320 136 L320 150 M354 136 L354 150" stroke-width="1.5"/>
-  <path d="M322 224 L322 220 L352 220 L352 224" stroke-width="1"/>
-  <path d="M326 150 L326 220 M348 150 L348 220" stroke-width="1" stroke-dasharray="3 5"/>
-  <path d="M310 54 L690 54 L697 58 L692 63 M742 62 L748 56 L756 54 L1180 54 L1186 59 L1182 64 M1238 63 L1244 54 L1520 54"/>
-  <path d="M348 60 L686 60 M760 60 L1176 60 M1250 60 L1500 60" stroke-width="1"/>
-  <path d="M700 68 L706 76 L712 70 M1192 70 L1197 79 L1203 72" stroke-width="1"/>
-  <path d="M1500 60 L1500 172 L1494 180 M1520 54 L1520 166 L1527 176"/>
-  <path d="M1500 224 L1500 212 L1506 206 M1520 224 L1520 208"/>
-  <path d="M1503 196 L1510 190 L1517 196 L1510 200 Z M1530 220 L1536 213 L1543 218 Z M1548 222 L1552 217 L1557 222 Z" stroke-width="1"/>
-  <path d="M1540 224 L1548 214 L1566 210 L1580 216 L1588 224" stroke-width="1.5"/>
-  <!-- Columns: two standing under the roof, one broken off at the stump with its drums fallen on
-       the floor. -->
-  <path d="M511 68 L511 216 M529 68 L529 216"/>
-  <rect x="505" y="60" width="30" height="8" stroke-width="1.5"/>
-  <rect x="505" y="216" width="30" height="8" stroke-width="1.5"/>
-  <path d="M1291 68 L1291 216 M1309 68 L1309 216"/>
-  <rect x="1285" y="60" width="30" height="8" stroke-width="1.5"/>
-  <rect x="1285" y="216" width="30" height="8" stroke-width="1.5"/>
-  <rect x="705" y="216" width="30" height="8" stroke-width="1.5"/>
-  <path d="M711 216 L711 176 L716 170 L722 178 L729 168 L729 216"/>
-  <path d="M744 224 h28 v-15 h-28 Z M780 224 l5 -14 l15 5 l-5 14 Z" stroke-width="1"/>
-  <path d="M758 209 L758 224" stroke-width="1"/>
-  <!-- The back wall's shelves, unmarked, and cracks across the wall. -->
-  <rect x="560" y="88" width="150" height="34" rx="2" stroke-width="1"/>
-  <path d="M578 93 L578 117 M596 93 L596 117 M614 93 L614 117 M632 93 L632 117 M650 93 L650 117 M668 93 L668 117 M686 93 L686 117" stroke-width="1"/>
-  <rect x="1340" y="92" width="130" height="30" rx="2" stroke-width="1"/>
-  <path d="M1356 97 L1356 117 M1372 97 L1372 117 M1388 97 L1388 117 M1404 97 L1404 117 M1420 97 L1420 117 M1436 97 L1436 117 M1452 97 L1452 117" stroke-width="1"/>
-  <path d="M420 90 L436 112 L430 128 L446 152 M1060 80 L1072 100 L1066 118 M620 150 L646 166 L640 184 L664 200 M1210 120 L1226 140 L1218 160 L1236 176" stroke-width="1"/>
-  <!-- A shelf toppled across the floor against the far column, its records spilt. -->
-  <g transform="rotate(-9 1236 206)">
-    <rect x="1170" y="184" width="130" height="30" rx="2" stroke-width="1"/>
-    <path d="M1188 189 V209 M1206 189 V209 M1224 189 V209 M1242 189 V209 M1260 189 V209 M1278 189 V209 M1296 189 V209" stroke-width="1"/>
-  </g>
-  <path d="M1176 222 L1186 222 L1186 214 L1176 214 Z M1150 222 L1158 218 L1162 224 Z M1262 222 L1272 222 L1272 216 L1262 216 Z" stroke-width="1"/>
-  <!-- The record shelf: a freestanding rack of four rows of record slots; the slot the bot is sent
-       for is bracketed, low on the near end, and the bot stands on the floor before it
-       (record_shelf), over the floor mark. -->
-  <path d="M880 224 L880 90 M1040 90 L1040 224"/>
-  <path d="M874 90 L1046 90"/>
-  <path d="M880 128 L1040 128 M880 160 L1040 160 M880 192 L1040 192 M880 222 L1040 222" stroke-width="1"/>
-  <path d="M896 102 L896 122 M912 102 L912 122 M928 102 L928 122 M944 102 L944 122 M960 102 L960 122 M976 102 L976 122 M992 102 L992 122 M1008 102 L1008 122 M1024 102 L1024 122 M896 134 L896 154 M912 134 L912 154 M928 134 L928 154 M944 134 L944 154 M960 134 L960 154 M976 134 L976 154 M992 134 L992 154 M1008 134 L1008 154 M1024 134 L1024 154 M896 166 L896 186 M912 166 L912 186 M928 166 L928 186 M944 166 L944 186 M960 166 L960 186 M976 166 L976 186 M992 166 L992 186 M1008 166 L1008 186 M1024 166 L1024 186 M896 198 L896 218 M912 198 L912 218 M928 198 L928 218 M944 198 L944 218 M960 198 L960 218 M976 198 L976 218 M992 198 L992 218 M1008 198 L1008 218 M1024 198 L1024 218" stroke-width="1"/>
-  <path d="M887 169 L887 162 L894 162 M898 162 L905 162 L905 169 M905 183 L905 190 L898 190 M894 190 L887 190 L887 183"/>
-  <path d="M850 227 L858 221 L866 227" stroke-width="1"/>
-  <!-- The guard post (patrol_post): a booth with its roof, its posts and an octagonal port; the
-       patrol stands in it. -->
-  <path d="M1374 142 L1466 142 M1382 142 L1382 224 M1458 142 L1458 224"/>
-  <path d="M1378 136 L1462 136 M1378 136 L1374 142 M1462 136 L1466 142" stroke-width="1.5"/>
-  <path d="M1428.3 161.4 L1423.4 166.3 L1416.6 166.3 L1411.7 161.4 L1411.7 154.6 L1416.6 149.7 L1423.4 149.7 L1428.3 154.6 Z" stroke-width="1"/>
-  <!-- The patrol's beat along the floor, from the post to its watch before the shelf
-       (patrol_watch), marked by the small ring; the dashed arc is its sightline, turned on the
-       bracketed slot. -->
-  <path d="M1372 220 L1142 220" stroke-width="1" stroke-dasharray="2 10"/>
-  <circle cx="1126" cy="202" r="10" stroke-width="1"/>
-  <path d="M1060 206.7 A66 66 0 0 1 1073.6 165.9" stroke-dasharray="10 8"/>
-  <path d="M1110 206.2 L1060 206.7 M1113.3 196.3 L1073.6 165.9" stroke-width="1" stroke-dasharray="3 7"/>
-  <!-- Cracks across the walkway. -->
-  <path d="M470 224 L476 232 L490 236 M1080 224 L1088 233 L1100 235 M1370 224 L1366 234" stroke-width="1"/>
+  <!-- The broken west end wall: torn off ragged above the breach, its stub standing at the corridor's end. -->
+  <path d="M262 70 L262 112 L270 120 L258 132 L266 146 L262 158"/>
+  <path d="M262 190 L262 224"/>
+  <path d="M248 166 L256 172 M252 182 L260 178" stroke-width="1"/>
+  <!-- The ceiling, and its night lights: a fitting every two hundred units, each throwing a dim
+       cone, dashed. -->
+  <path d="M262 70 L1600 70"/>
+  <path d="M262 78 L1600 78" stroke-width="1"/>
+  <rect x="380" y="78" width="40" height="6" rx="1" stroke-width="1"/>
+  <rect x="580" y="78" width="40" height="6" rx="1" stroke-width="1"/>
+  <rect x="780" y="78" width="40" height="6" rx="1" stroke-width="1"/>
+  <rect x="980" y="78" width="40" height="6" rx="1" stroke-width="1"/>
+  <rect x="1180" y="78" width="40" height="6" rx="1" stroke-width="1"/>
+  <rect x="1380" y="78" width="40" height="6" rx="1" stroke-width="1"/>
+  <path d="M384 84 L356 150 M416 84 L444 150 M584 84 L556 150 M616 84 L644 150 M784 84 L756 150 M816 84 L844 150 M984 84 L956 150 M1016 84 L1044 150 M1184 84 L1156 150 M1216 84 L1244 150 M1384 84 L1356 150 M1416 84 L1444 150" stroke-width="1" stroke-dasharray="4 10"/>
+  <!-- The back wall's skirting and its rail at hand height. -->
+  <path d="M262 214 L316 214 M388 214 L444 214 M500 214 L1250 214 M1330 214 L1600 214" stroke-width="1"/>
+  <path d="M262 150 L316 150 M388 150 L444 150 M500 150 L620 150 M680 150 L880 150 M910 150 L1250 150 M1330 150 L1600 150" stroke-width="1"/>
+  <!-- The alcove (alcove): a recess in the back wall, its depth drawn in, where the bot waits out
+       of the corridor's line. -->
+  <path d="M316 224 L316 140 L388 140 L388 224"/>
+  <path d="M324 224 L324 148 L380 148 L380 224" stroke-width="1"/>
+  <path d="M316 140 L324 148 M388 140 L380 148" stroke-width="1"/>
+  <!-- The stairwell door (cleaner_out), with its push bar and the exit lamp over it. -->
+  <path d="M444 224 L444 124 L500 124 L500 224"/>
+  <path d="M452 176 L492 176" stroke-width="1"/>
+  <rect x="460" y="108" width="24" height="10" rx="1" stroke-width="1"/>
+  <!-- An office door, shut, its glazing dark. -->
+  <path d="M620 224 L620 128 L680 128 L680 224"/>
+  <rect x="632" y="140" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="672" cy="180" r="2" stroke-width="1"/>
+  <!-- The pillar where the corridor turns (corner): the bot stands in its shadow, west of it, on
+       the floor mark between the brackets. -->
+  <path d="M880 78 L880 224 M910 78 L910 224"/>
+  <path d="M880 96 L910 96 M880 206 L910 206" stroke-width="1"/>
+  <path d="M836 232 L836 236 L844 236 M872 236 L880 236 L880 232" stroke-width="1"/>
+  <!-- A noticeboard between the pillar and the lab, its notices unmarked. -->
+  <rect x="980" y="108" width="90" height="34" rx="2" stroke-width="1"/>
+  <path d="M988 116 L1010 116 L1010 134 L988 134 Z M1018 116 L1040 116 L1040 126 L1018 126 Z M1046 120 L1062 120 L1062 136 L1046 136 Z" stroke-width="1"/>
+  <!-- Varn's lab (cleaner_in): the double door with its two lights, the keypad beside it and the
+       plate over it. -->
+  <path d="M1250 224 L1250 110 L1330 110 L1330 224 M1290 110 L1290 224"/>
+  <rect x="1260" y="124" width="22" height="30" rx="1" stroke-width="1"/>
+  <rect x="1298" y="124" width="22" height="30" rx="1" stroke-width="1"/>
+  <path d="M1284 180 L1284 192 M1296 180 L1296 192" stroke-width="1"/>
+  <rect x="1340" y="160" width="12" height="18" rx="2" stroke-width="1"/>
+  <rect x="1262" y="94" width="56" height="10" rx="1" stroke-width="1"/>
+  <!-- The drone's watch before the lab (patrol_watch), marked by the small ring; the dashed arc is
+       its sightline, turned west down the corridor toward the pillar. -->
+  <circle cx="1126" cy="232" r="5" stroke-width="1"/>
+  <path d="M1126 186 A120 70 0 0 0 1006 140 M1126 186 A190 110 0 0 0 936 120" stroke-width="1" stroke-dasharray="6 8"/>
+  <!-- The drone's dock (patrol_post): a cradle in the wall east of the lab, its charging arms and
+       the lamp over it. -->
+  <path d="M1390 224 L1390 150 L1450 150 L1450 224"/>
+  <path d="M1398 170 L1408 160 M1442 170 L1432 160" stroke-width="1"/>
+  <circle cx="1420" cy="140" r="4" stroke-width="1"/>
+  <!-- The corridor running on east beyond the dock, dashed where the dark takes it. -->
+  <path d="M1500 224 L1500 140 M1540 224 L1540 120" stroke-width="1" stroke-dasharray="10 8"/>
+  <!-- Scuffs along the floor. -->
+  <path d="M560 224 L566 232 L580 236 M1080 224 L1088 233 L1100 235 M1370 224 L1366 234" stroke-width="1"/>
 </svg>
