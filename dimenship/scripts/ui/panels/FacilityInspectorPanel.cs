@@ -232,7 +232,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // inspector and the card it was opened from must not name the same kind two ways.
         Head(
             executor.Label,
-            $"FACILITY · {executor.Type.ToString().ToUpperInvariant()}",
+            $"FACILITY · {Labels.FacilityKind(executor.Type)}",
             new IconRef("facility", executor.Type.ToString().ToLowerInvariant()));
 
         // An unbuilt facility has no run history, no queue and no configured schematic, and every row
@@ -336,13 +336,27 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var condition = ExecutorCondition.For(snapshot, executor.Id);
         var (status, color, glyph) = Conditions.Standing(condition);
         Row("STATUS", status, color, null, new IconRef("status", glyph));
+
+        // A pad runs no schematic and is never queued work, so a factory's SETUP, RUN and QUEUE would
+        // read UNCONFIGURED, a dash and NOTHING QUEUED for ever. What a pad has is its hold, the
+        // cargo a trip lands, and its controls, which say where its craft is.
+        if (executor.Type == FacilityType.MissionDock)
+        {
+            Power(executor);
+            Heading("PAD HOLD", new IconRef("facility", "storage"));
+            Contents(snapshot, executor.LocalStorage, presentOnly: true);
+
+            if (_padControls is not null)
+            {
+                _showPad = true;
+                _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
+            }
+
+            return;
+        }
+
         Row("SETUP", Conditions.Setup(condition));
-        Row(
-            "POWER",
-            $"{Units.Format(executor.PowerDraw)} MW",
-            ShellPalette.TextPrimary,
-            null,
-            new IconRef("status", "energy"));
+        Power(executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
         {
@@ -370,7 +384,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             Row(
                 "OUTPUT",
-                $"{output.Item.Value.ToUpperInvariant()} {Units.Format(output.Quantity)}",
+                $"{Labels.Item(output.Item)} {Units.Format(output.Quantity)}",
                 ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", output.Item.Value));
@@ -394,19 +408,18 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row($"+{queue.Count - MaxQueueRows} MORE", "SEE OPERATIONS", ShellPalette.TextFaint);
         }
 
-        Heading(
-            $"LOCAL STORAGE · {executor.LocalStorage.Value.ToUpperInvariant()}",
-            new IconRef("facility", "storage"));
+        Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
         Contents(snapshot, executor.LocalStorage);
-
-        // A pad's own hold is its local storage: the bots a launch takes and the cargo a return
-        // lands are both there, so the rows just above show what the controls below act on.
-        if (executor.Type == FacilityType.MissionDock && _padControls is not null)
-        {
-            _showPad = true;
-            _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
-        }
     }
+
+    /// <summary>A facility's standing draw, the one row a pad and a factory share past STATUS.</summary>
+    private void Power(ExecutorState executor) =>
+        Row(
+            "POWER",
+            $"{Units.Format(executor.PowerDraw)} MW",
+            ShellPalette.TextPrimary,
+            null,
+            new IconRef("status", "energy"));
 
     private void Transport(WorldSnapshot snapshot, string id)
     {
@@ -435,7 +448,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var carrying = line.Cargo.Count switch
         {
             0 => "NOTHING",
-            1 => $"{line.Cargo[0].Id.Value.ToUpperInvariant()} {Units.Format(line.Cargo[0].Amount)}",
+            1 => $"{Labels.Item(line.Cargo[0].Id)} {Units.Format(line.Cargo[0].Amount)}",
             _ => $"{line.Cargo.Count} ITEMS {Units.Format(line.Cargo.Sum(c => c.Amount))}",
         };
 
@@ -563,7 +576,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         Heading("ELSEWHERE ABOARD", new IconRef("facility", "storage"));
         foreach (var (item, text) in rows)
         {
-            Row(item.Value.ToUpperInvariant(), text, ShellPalette.TextDim, null, new IconRef("item", item.Value));
+            Row(Labels.Item(item), text, ShellPalette.TextDim, null, new IconRef("item", item.Value));
         }
     }
 
@@ -606,7 +619,13 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             new IconRef("status", "alert"));
     }
 
-    private void Contents(WorldSnapshot snapshot, StorageId id)
+    /// <summary>
+    /// A storage's items, one row each with its fill. With <paramref name="presentOnly"/>, only what
+    /// is there or held there, and EMPTY when nothing is: a pad's hold is listed against every item in
+    /// the catalog, and fourteen rows at nothing, bots among them though a pad's hold can take none,
+    /// buried the one line a returning craft adds.
+    /// </summary>
+    private void Contents(WorldSnapshot snapshot, StorageId id, bool presentOnly = false)
     {
         var storage = snapshot.Storages.FirstOrDefault(s => s.Id == id);
         if (storage is null)
@@ -615,14 +634,22 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             return;
         }
 
-        foreach (var item in storage.Items)
+        var items = presentOnly
+            ? storage.Items.Where(item => item.Amount > 0 || item.Held > 0).ToList()
+            : storage.Items.ToList();
+        if (items.Count == 0)
+        {
+            Row("—", "EMPTY", ShellPalette.TextFaint);
+        }
+
+        foreach (var item in items)
         {
             // The held part is said beside the amount (U2), because it is the part a plan-less
             // task or another plan cannot take: without it, a full-looking buffer whose work
             // postpones with MATERIAL_CLAIMED reads as a contradiction.
             var held = item.Held > 0 ? $" · {Units.Format(item.Held)} HELD" : string.Empty;
             Row(
-                item.Id.Value.ToUpperInvariant(),
+                Labels.Item(item.Id),
                 $"{Units.Format(item.Amount)} / {Units.Format(item.Capacity)}{held}",
                 item.Amount > 0 ? ShellPalette.TextPrimary : ShellPalette.TextFaint,
                 ShellMath.Fill(item.Amount, item.Capacity),
@@ -681,7 +708,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             var how = arriving.Place == StockPlace.Belt ? "ON BELT" : "IN RUN";
             Row(
                 from ?? arriving.From.Value,
-                $"{arriving.Item.Value.ToUpperInvariant()} {Units.Format(arriving.Amount)} · {how}",
+                $"{Labels.Item(arriving.Item)} {Units.Format(arriving.Amount)} · {how}",
                 ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", arriving.Item.Value));
