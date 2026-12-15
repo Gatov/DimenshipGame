@@ -1,7 +1,7 @@
 {
   "id": "default_vessel",
   "label": "Free play",
-  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage in the middle as a star hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. Four treatment lines join Factory Alpha to both reactors and carry the revisit chain's workpieces, which never enter the hold (D2, K4). The vessel opens quiet: no standing production or haul except the extractor's out-line. Missions do not exist, so the vessel starts stocked with the Matter Mix they would have recovered. One Hangar sits under the two Launch Pads, which both name it, and each factory has a Hangar Line to it (Beta's and Gamma's unbuilt with their factories). The three lines draw 100 each standing, which keeps the vessel built out at 9800 of its 10000: the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are authored travel distance and the schematic is a diagram, not a map drawn to scale: they were the Manhattan distance between two cards on a six-row layout, and the four-row layout that replaced it, so the whole vessel reads at 75% on a 1080p screen with the console raised, kept every length rather than move the economy, the demo's checkpoints and every replay hash with it. The star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free.",
+  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage as the hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. It is drawn as two hubs with the facilities standing against them: the reactors and the extractor in a row over Resource Storage, which spans the vessel's five columns, and the factories and the Launch Pads in a row between it and the Hangar, which spans the same five, so every line to a hub is a short straight stub. A new facility takes the next column of its row, and both spans are lengthened in the same edit: the loader refuses a card standing against a spanning one outside its span. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. Four treatment lines join Factory Alpha to both reactors and carry the revisit chain's workpieces, which never enter the hold (D2, K4). The vessel opens quiet: no standing production or haul except the extractor's out-line. Missions do not exist, so the vessel starts stocked with the Matter Mix they would have recovered. One Hangar sits under the factories and the two Launch Pads, which both name it, and each factory has a Hangar Line to it (Beta's and Gamma's unbuilt with their factories). The three lines draw 100 each standing, which keeps the vessel built out at 9800 of its 10000: the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are authored travel distance and the schematic is a diagram, not a map drawn to scale: they were the Manhattan distance between two cards on a six-row layout, and neither the four-row layout that replaced it nor the hub layout that replaced that changed one, rather than move the economy, the demo's checkpoints and every replay hash for a change of drawing. The star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free.",
 
   "energyCapacity": 10000,
 
@@ -12,7 +12,7 @@
       "id": "resource_storage",
       "archetype": "global_hold",
       "nameOverride": null,
-      "placement": { "column": 2, "row": 1, "badge": "2" },
+      "placement": { "column": 0, "row": 1, "badge": "2", "span": 5 },
       "initial": [
         { "item": "matter_mix", "quantity": 3600000 },
         { "item": "basic_metals", "quantity": 40000 }
@@ -24,9 +24,9 @@
       "id": "hangar",
       "archetype": "hangar",
       "nameOverride": "Hangar",
-      "placement": { "column": 2, "row": 3, "badge": "6" },
+      "placement": { "column": 0, "row": 3, "badge": "6", "span": 5 },
       "initial": [],
-      "notes": "Under the Launch Pads and between them, which is where both pads name it: one hangar for the vessel, not one per pad. Placed, because unlike a buffer it belongs to no facility's card. Factories deliver bots to it by hangar_link, and a pad draws its crew from it."
+      "notes": "Under the factories and the Launch Pads and as wide as their five columns, so each factory's hangar line and each pad's docking clamp drops straight onto it: one hangar for the vessel, not one per pad. Placed, because unlike a buffer it belongs to no facility's card. Factories deliver bots to it by hangar_link, and a pad draws its crew from it. Its span grows with the row above it: a pad added at column 5 needs it one column longer, and the loader says so."
     },
 
     {
@@ -88,8 +88,8 @@
       "localStorage": "extractor_buffer",
       "initialSchematic": "extract_hydrogen",
       "builtAtStart": true,
-      "placement": { "column": 2, "row": 2, "badge": "1" },
-      "notes": "Directly below Resource Storage, between the Launch Pads, so the one route that brings anything aboard without a mission is a straight line rather than an elbow crossing the reactors' lines; above storage it would stand in the top row, where the treatment lines run straight from Factory Alpha to Reactor Alpha. It carries no queued task and cannot: its archetype is not commandable, and what it produces is what it is configured with. That configuration is its standing order."
+      "placement": { "column": 2, "row": 0, "badge": "1" },
+      "notes": "In the row over Resource Storage, beside the reactors, so the one route that brings anything aboard without a mission is a straight stub down onto the storage like every other line to it. It carries no queued task and cannot: its archetype is not commandable, and what it produces is what it is configured with. That configuration is its standing order."
     },
 
     {
@@ -109,7 +109,7 @@
       "localStorage": "reactor_b_buffer",
       "initialSchematic": "separate_technical",
       "builtAtStart": false,
-      "placement": { "column": 0, "row": 1, "badge": "3B" },
+      "placement": { "column": 1, "row": 0, "badge": "3B" },
       "notes": "Authored unbuilt: commissions with one matter_reactor_construction_unit in local storage, the same path Launch Pads use."
     },
 
@@ -120,7 +120,7 @@
       "localStorage": "factory_a_buffer",
       "initialSchematic": "press_components",
       "builtAtStart": true,
-      "placement": { "column": 4, "row": 0, "badge": "4A" }
+      "placement": { "column": 0, "row": 2, "badge": "4A" }
     },
     {
       "id": "factory_b",
@@ -129,7 +129,7 @@
       "localStorage": "factory_b_buffer",
       "initialSchematic": "assemble_modules",
       "builtAtStart": false,
-      "placement": { "column": 4, "row": 1, "badge": "4B" },
+      "placement": { "column": 1, "row": 2, "badge": "4B" },
       "notes": "Authored unbuilt: commissions with one factory_construction_unit in local storage."
     },
     {
@@ -139,7 +139,7 @@
       "localStorage": "factory_c_buffer",
       "initialSchematic": "assemble_frames",
       "builtAtStart": false,
-      "placement": { "column": 4, "row": 2, "badge": "4C" },
+      "placement": { "column": 2, "row": 2, "badge": "4C" },
       "notes": "Authored unbuilt: commissions with one factory_construction_unit in local storage."
     },
 
@@ -150,7 +150,7 @@
       "localStorage": "dock_a_hold",
       "initialSchematic": null,
       "builtAtStart": false,
-      "placement": { "column": 1, "row": 2, "badge": "5A" },
+      "placement": { "column": 3, "row": 2, "badge": "5A" },
       "hangar": "hangar"
     },
     {
@@ -160,7 +160,7 @@
       "localStorage": "dock_b_hold",
       "initialSchematic": null,
       "builtAtStart": false,
-      "placement": { "column": 3, "row": 2, "badge": "5B" },
+      "placement": { "column": 4, "row": 2, "badge": "5B" },
       "hangar": "hangar"
     }
   ],
@@ -306,7 +306,7 @@
       "to": "reactor_a_buffer",
       "lengthTicks": 5,
       "builtAtStart": true,
-      "notes": "A treatment line (D2 Decision 3): Plate Blanks from Factory Alpha to a reactor, Hardened Blanks back. The only way a workpiece moves, since the hold accepts none. Built at start because nothing builds a line, and five ticks because treatment crosses the vessel: Factory Alpha and Reactor Alpha stand at its opposite ends."
+      "notes": "A treatment line (D2 Decision 3): Plate Blanks from Factory Alpha to a reactor, Hardened Blanks back. The only way a workpiece moves, since the hold accepts none. Built at start because nothing builds a line, and five ticks because treatment crossed the vessel when the line was authored, Factory Alpha and Reactor Alpha standing at its opposite ends. Factory Alpha is now drawn under Reactor Alpha, with Resource Storage between them, and the line goes round the storage's left end; its length is authored distance and was not redrawn with the layout."
     },
     {
       "id": "reactor_a_treat_return",
@@ -355,7 +355,7 @@
       "to": "hangar",
       "lengthTicks": 5,
       "builtAtStart": false,
-      "notes": "Unbuilt with its factory, as factory_link_ab is: one tick shorter than Factory Alpha's line, as Beta stands one row nearer the Hangar."
+      "notes": "Unbuilt with its factory, as factory_link_ab is: one tick shorter than Factory Alpha's line, as Beta stood one row nearer the Hangar when the lines were authored."
     },
     {
       "id": "factory_c_hangar",
@@ -365,7 +365,7 @@
       "to": "hangar",
       "lengthTicks": 4,
       "builtAtStart": false,
-      "notes": "One tick shorter again, as Gamma stands one row nearer still."
+      "notes": "One tick shorter again, as Gamma stood one row nearer still. All three factories now stand directly over the Hangar, and the three lengths are kept as authored."
     },
 
     {
@@ -406,7 +406,7 @@
     }
   ],
 
-  "power": { "column": 0, "row": 2, "badge": "P" },
+  "power": { "column": 4, "row": 0, "badge": "P" },
 
   "sinks": [ "stabilization_field" ],
 

@@ -49,15 +49,37 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   turning in a gutter beyond it, and **keeps it only if the whole layout then crosses strictly fewer**
   and runs through no more cards, so a graph with no reason to go round routes exactly as it did. The
   facing sides alone could not reach the hangar under the Launch Pads from the factory column without
-  16 crossings, and the hangar's three lines now go round the factory column. **The shipped vessel
-  is four rows of five columns** (reactors over the power core on the left, the factories on the right,
-  Resource Storage in the middle with the extractor under it between the Launch Pads, and the hangar under
-  those), chosen by routing every layout that keeps that reading order with the real router: it crosses
-  twice (the six-row vessel before it crossed 5, the per-edge router 11), and at 1292 by 632 it reads at
-  the 75% step at 1080p with the console default, where the six rows fit only at 50%. Under the demo's
-  raised console it fits at 65%, a step `GraphCamera.Steps` gained for that fit alone (75% is too tall
-  there, and at 50% the cards could not be read); tests name a step by its percentage, never its index.
-  `OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes` holds the bound at 2. Fix a crossing in the
+  16 crossings on the four-row vessel that had one. **The shipped vessel is two hubs drawn as wide
+  cards with the facilities standing against them**
+  (`docs/superpowers/specs/2026-12-15-base-graph-bus-layout-design.md`): the reactors, the extractor
+  and the power core in row 0, Resource Storage across all five columns in row 1, the factories and
+  the Launch Pads in row 2, and the Hangar across the five in row 3. A placement's `span` (content,
+  default 1) is what makes a card wide, and `GraphGrid` turns cells into rectangles: a row whose every
+  card spans is `GraphGrid.WideHeight` (72) tall, so the vessel is 1292 by 520 in grid space. The
+  router gives every edge a way first. Two cards one over the other, the narrower inside the wider's
+  columns, are a **stub**: top to bottom, the wide card's port standing on the narrow card's, so
+  every hub link and docking clamp is one vertical line and two lines between a pair are a port
+  apart. Two cards with a card between them covering both their columns go **round** its nearer end,
+  in the gutter beyond it. A card standing over a stub's own columns is a barrier to that stub in
+  the same way. Each end of a way round picks its side by one rule: the side nearer the barrier's
+  end where the run to the lane is clear, the top or bottom facing away from the barrier where a
+  row neighbour stands in it, and for a wide card the lane runs over, the side facing the barrier,
+  met straight off the lane. So the drawing does not depend on which of an opposing pair of routes
+  the scenario declares first. Where no gutter beyond the barrier is clear at all the router falls
+  back to a straight line through it, and nothing reports that: it is the engine-free layer, so a
+  new layout's routes are checked by a test of that layout, as the shipped one's are. Factory Alpha's two treatment lines go round the left end of Resource Storage that way,
+  Reactor Beta's over the top of Reactor Alpha. For a barrier that starts at column 0 that gutter is
+  left of the origin, so **the router works in grid space and a route may hold negative
+  coordinates**, within `GraphGrid.LaneMarginX` and `LaneMarginY`; `BaseGraphFocus` moves every card
+  and every route point by that margin as it reaches the canvas, in `Place` and `Routes` and nowhere
+  else, so the belts, the hit test and the camera read canvas coordinates that start at zero. A
+  wide `StorageCard` lays its contents across as cells, a name over a quantity, two a column. The
+  vessel crosses nowhere (the four-row vessel before it crossed twice, the six-row one 5, the
+  per-edge router 11) and `OnTheShippedVessel_NoTwoEdgesCross` holds that. **To add a facility, give
+  it the next column of its row and lengthen both spans in the same edit**; the loader refuses a
+  card standing against a spanning one outside its span, because the stub would miss it. The 65%
+  step `GraphCamera.Steps` gained for the four-row vessel under the demo's raised console stays;
+  tests name a step by its percentage, never its index. Fix a crossing in the
   router before moving a card, and a moved card keeps its routes' lengths (the Gotchas). The
   detour makes a route cost a few hundred milliseconds where it cost a few, and the base graph is
   freed and remounted on every view change, so it asks **`GraphRouting.Remembered`**, which answers

@@ -37,7 +37,21 @@ public sealed partial class BaseGraphFocus : PanelBase
     // business and never the layout's.
     private readonly BaseGraphLayout _placements = BaseGraphLayout.For(ShellContent.DefaultVessel);
     private readonly List<NodeCard> _cards = new();
-    private readonly Dictionary<StorageId, (int Column, int Row)> _storageCells = new();
+    // The card each storage is drawn on, as its rectangle in grid space: its own, or the card of the
+    // facility that works it. A rectangle and not a cell, because a card may span columns and an
+    // edge is routed between the rectangles it joins.
+    private readonly Dictionary<StorageId, (int X, int Y, int W, int H)> _storageRects = new();
+
+    // Cells to rectangles for this vessel, built once with the cards. See GraphGrid.
+    private GraphGrid _grid = GraphGrid.For(System.Array.Empty<(int, int, int)>());
+
+    /// <summary>
+    /// Where grid space's origin stands on the canvas. The router works in grid space, where a
+    /// route round the first column or over the first row runs at a negative coordinate; every
+    /// card and every route point is moved by this as it is put on the canvas, so the canvas, the
+    /// belts, the hit test and the camera all go on working in coordinates that start at zero.
+    /// </summary>
+    private static readonly Vector2 Origin = new(GraphGrid.LaneMarginX, GraphGrid.LaneMarginY);
 
     // Every card's rectangle, so an elbow can keep clear of the cards it does not join.
     private readonly List<(int X, int Y, int W, int H)> _cardRects = new();
@@ -260,11 +274,17 @@ public sealed partial class BaseGraphFocus : PanelBase
     {
         var used = new HashSet<(int, int)>();
         var maxRow = _placements.Power.Row;
+        var placed = _placements.Producers.Values
+            .Concat(_placements.Storages.Values)
+            .Append(_placements.Power)
+            .ToList();
 
-        foreach (var cell in _placements.Producers.Values.Concat(_placements.Storages.Values))
+        foreach (var cell in placed)
         {
             maxRow = Mathf.Max(maxRow, cell.Row);
         }
+
+        _grid = GraphGrid.For(placed.Select(cell => (cell.Column, cell.Row, cell.Span)));
 
         // The unplaced strip runs along the bottom, one clear row below everything authored.
         var strayColumn = 0;
@@ -275,13 +295,13 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         foreach (var executor in snapshot.Executors)
         {
-            (int Column, int Row) cell;
+            (int Column, int Row, int Span) cell;
             string badge;
 
-            if (_placements.Producers.TryGetValue(executor.Id, out var placed))
+            if (_placements.Producers.TryGetValue(executor.Id, out var at))
             {
-                cell = (placed.Column, placed.Row);
-                badge = placed.Badge;
+                cell = (at.Column, at.Row, at.Span);
+                badge = at.Badge;
             }
             else
             {
@@ -296,12 +316,12 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         foreach (var storage in snapshot.Storages)
         {
-            if (_placements.Storages.TryGetValue(storage.Id, out var placed))
+            if (_placements.Storages.TryGetValue(storage.Id, out var at))
             {
-                _storageCells[storage.Id] = (placed.Column, placed.Row);
+                _storageRects[storage.Id] = _grid.Rect(at.Column, at.Row, at.Span);
                 Place(
-                    new StorageCard(storage.Id, storage.Label, placed.Badge),
-                    (placed.Column, placed.Row),
+                    new StorageCard(storage.Id, storage.Label, at.Badge, at.Span),
+                    (at.Column, at.Row, at.Span),
                     used);
                 continue;
             }
@@ -310,12 +330,12 @@ public sealed partial class BaseGraphFocus : PanelBase
             // an edge to it lands on that card.
             if (drawn.TryGetValue(storage.Id, out var owner))
             {
-                _storageCells[storage.Id] = (owner.Column, owner.Row);
+                _storageRects[storage.Id] = _grid.Rect(owner.Column, owner.Row, owner.Span);
                 continue;
             }
 
             var (cell, badge) = Stray(storage.Id.Value, ref strayColumn, strayRow);
-            _storageCells[storage.Id] = cell;
+            _storageRects[storage.Id] = _grid.Rect(cell.Column, cell.Row, cell.Span);
             Place(new StorageCard(storage.Id, storage.Label, badge), cell, used);
         }
 
@@ -323,11 +343,14 @@ public sealed partial class BaseGraphFocus : PanelBase
         // lines to the facilities that draw from it would be a lie about how it works.
         Place(
             new PowerCard(_placements.Power.Badge),
-            (_placements.Power.Column, _placements.Power.Row),
+            (_placements.Power.Column, _placements.Power.Row, _placements.Power.Span),
             used);
 
-        _cardRects.AddRange(used.Select(cell => GraphGeometry.CellRect(cell.Item1, cell.Item2)));
-        _content = Content(used);
+        // The cards' own extent plus the lane margin either side of the origin: the left and top
+        // margins are Origin, and the routes grow the right and bottom if any runs beyond a card.
+        _content = Origin + new Vector2(
+            _cardRects.Max(rect => rect.X + rect.W),
+            _cardRects.Max(rect => rect.Y + rect.H));
         _canvas.CustomMinimumSize = _content;
         _canvas.Size = _content;
     }
@@ -337,21 +360,21 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// a question mark, because a card carrying no badge at all would look like a design choice
     /// rather than the content error it is.
     /// </summary>
-    private ((int Column, int Row) Cell, string Badge) Stray(string id, ref int column, int row)
+    private ((int Column, int Row, int Span) Cell, string Badge) Stray(string id, ref int column, int row)
     {
         // Never silently hidden: an unplaced node is drawn where it can be seen and said out loud.
         GD.PushWarning(
             $"Base graph: '{id}' has no authored placement and is drawn in the unplaced strip.");
 
-        return ((column++, row), "?");
+        return ((column++, row, 1), "?");
     }
 
-    private void Place(NodeCard card, (int Column, int Row) cell, HashSet<(int, int)> used)
+    private void Place(NodeCard card, (int Column, int Row, int Span) cell, HashSet<(int, int)> used)
     {
-        var rect = GraphGeometry.CellRect(cell.Column, cell.Row);
+        var rect = _grid.Rect(cell.Column, cell.Row, cell.Span);
         var offset = Vector2.Zero;
 
-        if (!used.Add(cell))
+        if (!used.Add((cell.Column, cell.Row)))
         {
             // Both drawn, one nudged, and the collision reported. Hiding either would leave a
             // node missing from the graph with nothing to say why.
@@ -361,19 +384,20 @@ public sealed partial class BaseGraphFocus : PanelBase
             offset = new Vector2(GraphGeometry.CellWidth / 2f, GraphGeometry.CellHeight / 2f);
         }
 
-        card.Position = new Vector2(rect.X, rect.Y) + offset;
+        card.Position = Origin + new Vector2(rect.X, rect.Y) + offset;
+
+        // The grid decides a card's size, its minimum included. A control is never smaller than
+        // its minimum and a card's own is a whole cell, so a card in a wide row, left alone,
+        // would stand 128 tall in a row of 72 and cover the stubs under it.
+        card.CustomMinimumSize = new Vector2(rect.W, rect.H);
         card.Size = new Vector2(rect.W, rect.H);
         card.Chosen += chosen => Select(chosen);
         card.Activated += Activate;
 
+        // In grid space, which is the router's: an elbow keeps clear of these.
+        _cardRects.Add(rect);
         _cards.Add(card);
         _canvas.AddChild(card);
-    }
-
-    private static Vector2 Content(IEnumerable<(int Column, int Row)> cells)
-    {
-        var (width, height) = GraphGeometry.ContentSize(cells);
-        return new Vector2(width, height);
     }
 
     /// <summary>
@@ -383,7 +407,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// </summary>
     private List<GraphCanvas.Edge> BuildEdges(WorldSnapshot snapshot)
     {
-        var pending = new List<(TransportExecutorState Line, TransportExecutorState? Back, (int Column, int Row) From, (int Column, int Row) To)>(snapshot.Transports.Count);
+        var pending = new List<(TransportExecutorState Line, TransportExecutorState? Back, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)>(snapshot.Transports.Count);
         var merged = new HashSet<ExecutorId>();
 
         // The buffers of facilities not yet built. An edge into one is dimmed with the card it
@@ -400,8 +424,8 @@ public sealed partial class BaseGraphFocus : PanelBase
                 continue;
             }
 
-            if (!_storageCells.TryGetValue(line.From, out var from) ||
-                !_storageCells.TryGetValue(line.To, out var to))
+            if (!_storageRects.TryGetValue(line.From, out var from) ||
+                !_storageRects.TryGetValue(line.To, out var to))
             {
                 continue;
             }
@@ -499,16 +523,16 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// line's: a catalog id never holds a colon. <c>Built</c> is the pad's, so the clamp to an
     /// empty slot dims with it.
     /// </summary>
-    private List<(string Id, (int Column, int Row) From, (int Column, int Row) To, bool Built)> Clamps(
+    private List<(string Id, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To, bool Built)> Clamps(
         WorldSnapshot snapshot)
     {
-        var clamps = new List<(string, (int, int), (int, int), bool)>();
+        var clamps = new List<(string, (int, int, int, int), (int, int, int, int), bool)>();
 
         foreach (var executor in snapshot.Executors)
         {
             if (executor.Hangar is not { } hangar ||
-                !_storageCells.TryGetValue(executor.LocalStorage, out var from) ||
-                !_storageCells.TryGetValue(hangar, out var to) ||
+                !_storageRects.TryGetValue(executor.LocalStorage, out var from) ||
+                !_storageRects.TryGetValue(hangar, out var to) ||
                 from == to)
             {
                 continue;
@@ -535,18 +559,23 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// a gap.
     /// </summary>
     private IReadOnlyDictionary<string, IReadOnlyList<(int X, int Y)>> Routes(
-        IReadOnlyList<(string Id, (int Column, int Row) From, (int Column, int Row) To)> edges)
+        IReadOnlyList<(string Id, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)> edges)
     {
         if (_routes is not null && edges.All(edge => _routes.ContainsKey(edge.Id)) && _routes.Count == edges.Count)
         {
             return _routes;
         }
 
+        // Routed in grid space and moved onto the canvas here, once, so everything that reads a
+        // route afterwards (the strokes, the belts, the hit test) reads canvas coordinates. A new
+        // list per route: what Remembered hands back is shared and must not be written into.
         var polylines = GraphRouting.Remembered(
-            edges.Select(edge => (
-                GraphGeometry.CellRect(edge.From.Column, edge.From.Row),
-                GraphGeometry.CellRect(edge.To.Column, edge.To.Row))).ToList(),
-            _cardRects);
+                edges.Select(edge => (edge.From, edge.To)).ToList(),
+                _cardRects)
+            .Select(route => (IReadOnlyList<(int X, int Y)>)route
+                .Select(point => (point.X + (int)Origin.X, point.Y + (int)Origin.Y))
+                .ToList())
+            .ToList();
 
         _routes = edges.Select((edge, i) => (edge.Id, Route: polylines[i]))
             .ToDictionary(pair => pair.Id, pair => pair.Route);

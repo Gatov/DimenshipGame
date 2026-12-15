@@ -7,14 +7,34 @@ using Godot;
 
 namespace Dimenship.Ui;
 
-/// <summary>One storage: how full it is, and the first few things in it.</summary>
+/// <summary>
+/// One storage: how full it is, and the first few things in it.
+/// <para>
+/// A storage that spans columns is a hub the facilities using it stand against, and it draws in a
+/// wide form: its header and fill at the left, in the width one cell's card has, and its contents
+/// across the rest as cells, a name over a quantity. Stacked rows there would need the height of a
+/// facility card for a card whose whole point is to be a low bar, and would leave four fifths of
+/// its width empty.
+/// </para>
+/// </summary>
 public sealed partial class StorageCard : NodeCard
 {
     /// <summary>A card is a glance, not a manifest. The inspector lists every row.</summary>
-    private const int VisibleItems = 3;
+    private const int NarrowItems = 3;
+
+    /// <summary>
+    /// The wide form's header column: a cell's width less the frame's padding either side, so the
+    /// header reads as the one-cell card it would have been and the cells start at a fixed x.
+    /// </summary>
+    private const int HeadWidth = GraphGeometry.CellWidth - (2 * ShellPalette.SpaceMd);
 
     private readonly StorageId _id;
-    private readonly List<IconRow> _items = new(VisibleItems);
+    private readonly int _span;
+    private readonly List<IconRow> _items = new();
+
+    // The wide form's quantities, one under each name. Empty in the narrow form, whose rows carry
+    // the name and the quantity on one line.
+    private readonly List<Label> _amounts = new();
 
     private CardMeter _fill = null!;
 
@@ -29,14 +49,51 @@ public sealed partial class StorageCard : NodeCard
     private static bool IsBot(ItemId id) =>
         ShellContent.Catalog.Items.FirstOrDefault(item => item.Id == id)?.Bot ?? false;
 
-    public StorageCard(StorageId id, string label, string badge)
-        : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage") =>
+    public StorageCard(StorageId id, string label, string badge, int span = 1)
+        : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage")
+    {
         _id = id;
+        _span = span;
+    }
+
+    private bool Wide => _span > 1;
+
+    /// <summary>
+    /// Two cells a column across the columns the header does not take: eight on the shipped
+    /// vessel's five, where a narrow card has room for three rows.
+    /// </summary>
+    private int VisibleItems => Wide ? (2 * _span) - 2 : NarrowItems;
 
     protected override void BuildBody(VBoxContainer column)
     {
         // No percentage: the headline above says "80% FULL", and the meter said "80%" a line below.
         _fill = Meter(column, ShellPalette.Accent, percent: false);
+
+        if (Wide)
+        {
+            column.SizeFlagsHorizontal = SizeFlags.Fill;
+            column.CustomMinimumSize = new Vector2(HeadWidth, 0);
+
+            var cells = Aside();
+            for (var i = 0; i < VisibleItems; i++)
+            {
+                // Every cell takes an equal share whether or not it holds anything, so an item
+                // keeps its place across the card as the stock around it comes and goes.
+                var cell = new VBoxContainer
+                {
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    Alignment = BoxContainer.AlignmentMode.Center,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                };
+                cell.AddThemeConstantOverride("separation", 0);
+                cells.AddChild(cell);
+
+                _items.Add(Row(cell, "item", ShellPalette.TextDim));
+                _amounts.Add(Row(cell, ShellPalette.TextPrimary, reading: true));
+            }
+
+            return;
+        }
 
         for (var i = 0; i < VisibleItems; i++)
         {
@@ -81,6 +138,11 @@ public sealed partial class StorageCard : NodeCard
             if (i >= items.Count)
             {
                 _items[i].Set(string.Empty, string.Empty);
+                if (Wide)
+                {
+                    _amounts[i].Text = string.Empty;
+                }
+
                 continue;
             }
 
@@ -90,6 +152,16 @@ public sealed partial class StorageCard : NodeCard
             // rather than divided, so a part-made bot, which nothing makes, would still show its
             // fraction instead of rounding to a bot that is not there.
             var item = items[i];
+            if (Wide)
+            {
+                // The same two readings, the name over the quantity instead of beside it.
+                _items[i].Set(item.Id.Value, LabelOf(item.Id).ToUpperInvariant());
+                _amounts[i].Text = hangar
+                    ? $"×{Units.FormatCompact(item.Amount)}"
+                    : Units.FormatCompact(item.Amount);
+                continue;
+            }
+
             _items[i].Set(
                 item.Id.Value,
                 hangar
