@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "beat": "lead",
   "director": {
     "visit": 11,
@@ -10,64 +10,37 @@
         "program": {
           "rules": [
             {
-              "when": {
-                "kind": "AtWaypoint",
-                "waypoint": "landing"
-              },
+              "when": null,
               "then": [
                 {
                   "action": {
-                    "kind": "MoveTo",
-                    "waypoint": "alcove"
+                    "kind": "Target",
+                    "subject": {
+                      "selector": "Nearest",
+                      "class": "Objective"
+                    }
                   }
                 }
               ],
-              "priority": 0
+              "priority": 10
             },
             {
               "when": {
-                "kind": "AtWaypoint",
-                "waypoint": "alcove"
-              },
-              "then": [
-                {
-                  "action": {
-                    "kind": "MoveTo",
-                    "waypoint": "corner"
-                  }
-                }
-              ],
-              "priority": 0
-            },
-            {
-              "when": {
-                "kind": "AtWaypoint",
-                "waypoint": "corner"
-              },
-              "then": [
-                {
-                  "action": {
-                    "kind": "Record",
-                    "waypoint": null
-                  }
-                }
-              ],
-              "priority": 0
-            },
-            {
-              "when": {
-                "kind": "HoldingRecording",
-                "waypoint": null
+                "kind": "SelfHolds",
+                "subject": null,
+                "comparison": "GreaterOrEqual",
+                "value": 1,
+                "cargo": "recording"
               },
               "then": [
                 {
                   "action": {
                     "kind": "ReturnToCraft",
-                    "waypoint": null
+                    "subject": null
                   }
                 }
               ],
-              "priority": 0
+              "priority": 50
             }
           ]
         }
@@ -77,66 +50,54 @@
         "program": {
           "rules": [
             {
-              "when": {
-                "kind": "AtWaypoint",
-                "waypoint": "landing"
-              },
+              "when": null,
               "then": [
                 {
                   "action": {
-                    "kind": "MoveTo",
-                    "waypoint": "alcove"
+                    "kind": "Target",
+                    "subject": {
+                      "selector": "Nearest",
+                      "class": "Objective"
+                    }
                   }
                 }
               ],
-              "priority": 0
+              "priority": 10
             },
             {
               "when": {
-                "kind": "AtWaypoint",
-                "waypoint": "alcove"
-              },
-              "then": [
-                {
-                  "action": {
-                    "kind": "MoveTo",
-                    "waypoint": "corner"
-                  }
-                }
-              ],
-              "priority": 0
-            },
-            {
-              "when": {
-                "kind": "AtWaypoint",
-                "waypoint": "corner"
-              },
-              "then": [
-                {
-                  "action": {
-                    "kind": "WaitForPatrol",
-                    "waypoint": null
-                  }
-                },
-                {
-                  "action": {
-                    "kind": "Record",
-                    "waypoint": null
-                  }
-                }
-              ],
-              "priority": 0
-            },
-            {
-              "when": {
-                "kind": "HoldingRecording",
-                "waypoint": null
+                "kind": "SelfHolds",
+                "subject": null,
+                "comparison": "GreaterOrEqual",
+                "value": 1,
+                "cargo": "recording"
               },
               "then": [
                 {
                   "action": {
                     "kind": "ReturnToCraft",
-                    "waypoint": null
+                    "subject": null
+                  }
+                }
+              ],
+              "priority": 50
+            },
+            {
+              "when": {
+                "kind": "ContactDistance",
+                "subject": {
+                  "selector": "Nearest",
+                  "class": "Hostile"
+                },
+                "comparison": "LessThan",
+                "value": 25,
+                "cargo": null
+              },
+              "then": [
+                {
+                  "action": {
+                    "kind": "HoldPosition",
+                    "subject": null
                   }
                 }
               ],
@@ -158,66 +119,54 @@
   "program": {
     "rules": [
       {
-        "when": {
-          "kind": "AtWaypoint",
-          "waypoint": "landing"
-        },
+        "when": null,
         "then": [
           {
             "action": {
-              "kind": "MoveTo",
-              "waypoint": "alcove"
+              "kind": "Target",
+              "subject": {
+                "selector": "Nearest",
+                "class": "Objective"
+              }
             }
           }
         ],
-        "priority": 0
+        "priority": 10
       },
       {
         "when": {
-          "kind": "AtWaypoint",
-          "waypoint": "alcove"
-        },
-        "then": [
-          {
-            "action": {
-              "kind": "MoveTo",
-              "waypoint": "corner"
-            }
-          }
-        ],
-        "priority": 0
-      },
-      {
-        "when": {
-          "kind": "AtWaypoint",
-          "waypoint": "corner"
-        },
-        "then": [
-          {
-            "action": {
-              "kind": "WaitForPatrol",
-              "waypoint": null
-            }
-          },
-          {
-            "action": {
-              "kind": "Record",
-              "waypoint": null
-            }
-          }
-        ],
-        "priority": 0
-      },
-      {
-        "when": {
-          "kind": "HoldingRecording",
-          "waypoint": null
+          "kind": "SelfHolds",
+          "subject": null,
+          "comparison": "GreaterOrEqual",
+          "value": 1,
+          "cargo": "recording"
         },
         "then": [
           {
             "action": {
               "kind": "ReturnToCraft",
-              "waypoint": null
+              "subject": null
+            }
+          }
+        ],
+        "priority": 50
+      },
+      {
+        "when": {
+          "kind": "ContactDistance",
+          "subject": {
+            "selector": "Nearest",
+            "class": "Hostile"
+          },
+          "comparison": "LessThan",
+          "value": 25,
+          "cargo": null
+        },
+        "then": [
+          {
+            "action": {
+              "kind": "HoldPosition",
+              "subject": null
             }
           }
         ],

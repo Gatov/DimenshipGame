@@ -19,11 +19,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover;
-  **one move is made through handlers and not input**. `DropBefore` calls
-  the palette entry's `_GetDragData` and the block's `_CanDropData` and `_DropData`, because a pushed
-  mouse drag is not a reliable Godot drag gesture and a move that sometimes failed would make a
-  report that cannot be believed either way; it costs one harmless engine `gui_is_dragging` error
-  line per run. The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
+  **one move is made through handlers and not input**. `Drop` calls
+  the palette entry's `_GetDragData` (from either tab) and the target's `_CanDropData` and `_DropData`
+  (a block, a rule's condition row or an empty body's strip, found by `Last<T>(text)`, the last match
+  because a rule just added is at the bottom), because a pushed mouse drag is not a reliable Godot drag
+  gesture and a move that sometimes failed would make a report that cannot be believed either way; it
+  costs one harmless engine `gui_is_dragging` error line per drop. The fix beat is three moves:
+  + ADD NEW RULE pressed as input, CONTACT dropped on the last EVERY TICK, and HOLD POSITION dropped
+  into the one empty body. The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
   to settle** (`LaunchHoloscreen.Revealing`, the one read-only property it needed, because a click
   during the rise is consumed by the skip and an early press would be a press that did nothing), then
   the mission type and the site by their text, then `ConfirmLaunch`, **its own move**: it presses CONFIRM

@@ -204,7 +204,13 @@ public partial class Autopilot : Node
                 return
                 [
                     Press("open Programs", "Programs"),
-                    new("drop Wait Until Clear before record", DropFix),
+                    Press("add a rule", "+ ADD NEW RULE"),
+                    // The fix: CONTACT at its defaults (nearest hostile less than 25 m) on the rule
+                    // just added, the last EVERY TICK, and HOLD POSITION into its body, the one empty one.
+                    DropOnto("drop CONTACT on the new rule's EVERY TICK", "CONDITIONS", "Contact Distance",
+                        () => Hands.Last<Dimenship.Ui.BlockView>("EVERY TICK"), "the rule refused the condition"),
+                    DropOnto("drop HOLD POSITION in the new rule's body", "ACTIONS", "Hold Position",
+                        () => Hands.Last<Dimenship.Ui.BlockDropStrip>("EMPTY"), "the body refused the block"),
                     .. Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND"),
                 ];
 
@@ -394,13 +400,18 @@ public partial class Autopilot : Node
         return (string?)null;
     });
 
-    /// <summary>The fix beat's one edit: <i>Wait Until Clear</i> dropped ahead of <i>Record</i>.</summary>
-    private async Task<string?> DropFix()
-    {
-        var dropped = await Hands.DropBefore("Wait Until Clear", "record");
-        await Hands.Pause(_pace.ActionMs);
-        return dropped ? null : "not on screen, or the block refused the drop";
-    }
+    /// <summary>
+    /// A move that drops a palette entry from <paramref name="tab"/> onto what
+    /// <paramref name="target"/> finds, then lets a presenter's beat pass, and fails naming
+    /// <paramref name="refusal"/> when either is missing or the drop is refused.
+    /// </summary>
+    private PresenterMove DropOnto(string step, string tab, string entry, Func<Control?> target, string refusal) =>
+        new(step, async () =>
+        {
+            var dropped = await Hands.Drop(tab, entry, target);
+            await Hands.Pause(_pace.ActionMs);
+            return dropped ? null : $"not on screen, or {refusal}";
+        });
 
     /// <summary>Waits for a button to be on screen and enabled, then clicks it, then lets a presenter's beat pass.</summary>
     private PresenterMove Press(string step, string prefix) => ClickWhen(step, () => Hands.Button(prefix));

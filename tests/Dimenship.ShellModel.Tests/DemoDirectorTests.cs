@@ -250,14 +250,7 @@ public class DemoDirectorTests
 
     private static readonly StratumId DayBehind = new("native_day_behind");
 
-    private static MissionProgram Recovering() => new(CorridorWatch.Preset.Rules
-        .Select((rule, i) => i != 2
-            ? rule
-            : new MissionRule(rule.When, new MissionStatement[]
-            {
-                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.Record),
-            }))
-        .ToList());
+    private static MissionProgram Recovering() => DemoPlaythrough.AuthoredFix;
 
     private static bool AllHome(WorldSnapshot snapshot) =>
         snapshot.Missions.All(m => m.Phase == MissionPhase.Delivered);

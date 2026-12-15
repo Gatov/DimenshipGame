@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using System.Text.Json.Nodes;
 using Dimenship.ShellModel.Demo;
 using NUnit.Framework;
@@ -6,18 +7,14 @@ namespace Dimenship.ShellModel.Tests;
 
 public class DemoCheckpointFileTests
 {
-    private static MissionAction Take => new(MissionActionKind.Record);
-    private static MissionAction Wait => new(MissionActionKind.WaitForPatrol);
-    private static MissionCondition At(string w) => new(MissionConditionKind.AtWaypoint, w);
-    private static MissionCondition Patrol => new(MissionConditionKind.PatrolInRange);
+    private static MissionAction Take => new(MissionActionKind.Target, new MissionSubject(MissionSelector.Farthest, ContactClass.Objective));
+    private static MissionAction Wait => new(MissionActionKind.HoldPosition);
+    private static MissionCondition Holding => new(MissionConditionKind.SelfHolds, Comparison: Comparison.NotEqual, Value: 2, Cargo: CorridorWatch.Recording);
+    private static MissionCondition Hostile => CorridorWatch.HoldWhileHostileNear.When!;
 
-    /// <summary>The preset with Wait Until Clear ahead of Record in rule 3, the authored fix.</summary>
-    private static MissionProgram TheFixedProgram()
-    {
-        var rules = CorridorWatch.Preset.Rules.ToList();
-        rules[2] = new MissionRule(rules[2].When, new MissionStatement[] { Wait, Take });
-        return new MissionProgram(rules);
-    }
+    /// <summary>The preset with the hold rule added at the bottom, the authored fix.</summary>
+    private static MissionProgram TheFixedProgram() =>
+        new(CorridorWatch.Preset.Rules.Append(CorridorWatch.HoldWhileHostileNear).ToList());
 
     private static DirectorMemory Memory(MissionProgram flown) =>
         new(
@@ -37,17 +34,20 @@ public class DemoCheckpointFileTests
         string.Join(" | ", program.Rules.Select(DescribeRule));
 
     private static string DescribeRule(MissionRule rule) =>
-        $"when={(rule.When is null ? "null" : $"{rule.When.Kind}:{rule.When.Waypoint ?? "null"}")} "
+        $"when={(rule.When is null ? "null" : DescribeCondition(rule.When))} "
         + $"priority={rule.Priority} then=[{DescribeAll(rule.Then)}]";
+
+    private static string DescribeCondition(MissionCondition condition) =>
+        $"{condition.Kind}:{condition.Subject?.ToString() ?? "null"}:{condition.Comparison}:{condition.Value}:{condition.Cargo ?? "null"}";
 
     private static string DescribeAll(IReadOnlyList<MissionStatement> statements) =>
         string.Join(", ", statements.Select(DescribeStatement));
 
     private static string DescribeStatement(MissionStatement statement) => statement switch
     {
-        MissionAction action => $"{action.Kind}:{action.Waypoint ?? "null"}",
+        MissionAction action => $"{action.Kind}:{action.Subject?.ToString() ?? "null"}",
         MissionBranch branch =>
-            $"branch(arms=[{string.Join("; ", branch.Arms.Select(a => $"{a.When.Kind}:{a.When.Waypoint ?? "null"} -> [{DescribeAll(a.Then)}]"))}]"
+            $"branch(arms=[{string.Join("; ", branch.Arms.Select(a => $"{DescribeCondition(a.When)} -> [{DescribeAll(a.Then)}]"))}]"
             + $" otherwise={(branch.Otherwise is null ? "null" : $"[{DescribeAll(branch.Otherwise)}]")})",
         _ => throw new InvalidOperationException(statement.ToString()),
     };
@@ -83,8 +83,8 @@ public class DemoCheckpointFileTests
     {
         var program = new MissionProgram(new[]
         {
-            new MissionRule(null, new MissionStatement[] { new MissionAction(MissionActionKind.MoveTo, "landing") }, 7),
-            new MissionRule(Patrol, new MissionStatement[] { new MissionAction(MissionActionKind.Other) }),
+            new MissionRule(null, new MissionStatement[] { new MissionAction(MissionActionKind.MoveToward, new MissionSubject(MissionSelector.Nearest, ContactClass.Cover)) }, 7),
+            new MissionRule(Hostile, new MissionStatement[] { new MissionAction(MissionActionKind.Other) }),
         });
         var checkpoint = new DemoCheckpoint("fix", Memory(program) with { LastDebrief = null }, program);
 
@@ -101,16 +101,16 @@ public class DemoCheckpointFileTests
         var branch = new MissionBranch(
             new[]
             {
-                new MissionArm(Patrol, new MissionStatement[] { Wait }),
-                new MissionArm(At("corner"), new MissionStatement[] { Take }),
+                new MissionArm(Hostile, new MissionStatement[] { Wait }),
+                new MissionArm(Holding, new MissionStatement[] { Take }),
             },
             new MissionStatement[] { new MissionAction(MissionActionKind.ReturnToCraft) });
         var noElse = new MissionBranch(
-            new[] { new MissionArm(Patrol, new MissionStatement[] { Wait }) },
+            new[] { new MissionArm(Hostile, new MissionStatement[] { Wait }) },
             null);
         var program = new MissionProgram(new[]
         {
-            new MissionRule(At("corner"), new MissionStatement[] { branch, noElse }, 3),
+            new MissionRule(Holding, new MissionStatement[] { branch, noElse }, 3),
         });
         var checkpoint = new DemoCheckpoint("fix", Memory(program), program);
 
@@ -149,18 +149,44 @@ public class DemoCheckpointFileTests
     }
 
     [Test]
-    public void AMissingWaypoint_IsAnError_WhereAnExplicitNullIsNot()
+    public void AMissingSubject_IsAnError_WhereAnExplicitNullIsNot()
     {
         var json = Written(TheFixCheckpoint());
         var action = json["program"]!["rules"]![2]!["then"]![0]!["action"]!.AsObject();
-        Assert.That(action.ContainsKey("waypoint"), Is.True, "the writer states a null waypoint outright");
-        action.Remove("waypoint");
+        Assert.That(action.ContainsKey("subject"), Is.True, "the writer states a null subject outright");
+        action.Remove("subject");
 
         var read = ReadBack(json);
 
         Assert.That(read.Succeeded, Is.False);
         Assert.That(read.Errors, Has.Count.EqualTo(1));
-        Assert.That(read.Errors[0], Does.Contain("program.rules[2].then[0].action.waypoint"));
+        Assert.That(read.Errors[0], Does.Contain("program.rules[2].then[0].action.subject"));
+    }
+
+    [Test]
+    public void AMissingCargo_IsAnError_WhereAnExplicitNullIsNot()
+    {
+        var json = Written(TheFixCheckpoint());
+        var when = json["program"]!["rules"]![2]!["when"]!.AsObject();
+        Assert.That(when.ContainsKey("cargo"), Is.True, "the writer states a null cargo outright");
+        when.Remove("cargo");
+
+        var read = ReadBack(json);
+
+        Assert.That(read.Errors, Has.Count.EqualTo(1));
+        Assert.That(read.Errors[0], Does.Contain("program.rules[2].when.cargo"));
+    }
+
+    [Test]
+    public void AnUnknownClass_IsRefused_ByItsPath()
+    {
+        var json = Written(TheFixCheckpoint());
+        json["program"]!["rules"]![2]!["when"]!["subject"]!.AsObject()["class"] = "Patrol";
+
+        var read = ReadBack(json);
+
+        Assert.That(read.Errors, Has.Count.EqualTo(1));
+        Assert.That(read.Errors[0], Does.Contain("program.rules[2].when.subject.class").And.Contain("'Patrol'"));
     }
 
     [Test]
@@ -207,13 +233,13 @@ public class DemoCheckpointFileTests
     public void AnEnumWrittenAsANumber_IsRefused()
     {
         var json = Written(TheFixCheckpoint());
-        json["program"]!["rules"]![0]!["when"]!.AsObject()["kind"] = "42";
+        json["program"]!["rules"]![1]!["when"]!.AsObject()["kind"] = "42";
 
         var read = ReadBack(json);
 
         Assert.That(read.Succeeded, Is.False);
         Assert.That(read.Errors, Has.Count.EqualTo(1));
-        Assert.That(read.Errors[0], Does.Contain("program.rules[0].when.kind"));
+        Assert.That(read.Errors[0], Does.Contain("program.rules[1].when.kind"));
         Assert.That(read.Errors[0], Does.Contain("42"));
     }
 
@@ -221,7 +247,7 @@ public class DemoCheckpointFileTests
     public void AnEnumInTheWrongCase_IsRefused()
     {
         var json = Written(TheFixCheckpoint());
-        json["program"]!["rules"]![0]!["when"]!.AsObject()["kind"] = "atwaypoint";
+        json["program"]!["rules"]![1]!["when"]!.AsObject()["kind"] = "selfholds";
 
         var read = ReadBack(json);
 
@@ -232,15 +258,15 @@ public class DemoCheckpointFileTests
     public void ANewerVersion_IsRefused_RatherThanHalfRead()
     {
         var json = Written(TheFixCheckpoint());
-        json["version"] = 3;
-        json["somethingVersionThreeAdded"] = true;
+        json["version"] = 4;
+        json["somethingVersionFourAdded"] = true;
 
         var read = ReadBack(json);
 
         Assert.That(read.Succeeded, Is.False);
         Assert.That(read.Checkpoint, Is.Null);
         Assert.That(read.Errors, Has.Count.EqualTo(1));
-        Assert.That(read.Errors[0], Does.Contain("version 3"));
+        Assert.That(read.Errors[0], Does.Contain("version 4"));
     }
 
     [Test]
@@ -299,6 +325,19 @@ public class DemoCheckpointFileTests
         var checkpoint = new DemoCheckpoint("fix", Memory(CorridorWatch.Preset) with { Index = fix }, TheFixedProgram());
 
         Assert.That(checkpoint.Check(beats), Is.Empty);
+    }
+
+    [Test]
+    public void AVersionTwoFile_TheOldVocabulary_IsRefused_NotMisread()
+    {
+        var json = Written(TheFixCheckpoint());
+        json["version"] = 2;
+
+        var read = ReadBack(json);
+
+        Assert.That(read.Succeeded, Is.False);
+        Assert.That(read.Errors, Has.Count.EqualTo(1));
+        Assert.That(read.Errors[0], Does.Contain("version 2"));
     }
 
     [Test]

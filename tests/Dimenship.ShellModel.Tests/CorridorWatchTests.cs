@@ -1,211 +1,313 @@
+using Dimenship.Core.Programs;
 using Dimenship.ShellModel.Demo;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
+/// <summary>
+/// The stand-in resolver in the general vocabulary. Every control the Programs mock shows must be read
+/// here and change the outcome when it should, so most tests below move one control and watch the
+/// outcome move with it (docs/superpowers/specs/2026-12-15-general-mission-vocabulary-design.md).
+/// </summary>
 public class CorridorWatchTests
 {
-    private static MissionCondition At(string w) => new(MissionConditionKind.AtWaypoint, w);
-    private static MissionCondition Patrol => new(MissionConditionKind.PatrolInRange);
-    private static MissionCondition Holding => new(MissionConditionKind.HoldingRecording);
-    private static MissionAction Move(string w) => new(MissionActionKind.MoveTo, w);
-    private static MissionAction Wait => new(MissionActionKind.WaitForPatrol);
-    private static MissionAction Take => new(MissionActionKind.Record);
-    private static MissionAction Home => new(MissionActionKind.ReturnToCraft);
-    private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
+    private static MissionSubject Nearest(ContactClass of) => new(MissionSelector.Nearest, of);
+    private static MissionSubject Farthest(ContactClass of) => new(MissionSelector.Farthest, of);
 
-    private static MissionProgram With(Func<List<MissionRule>, List<MissionRule>> edit) =>
-        new(edit(CorridorWatch.Preset.Rules.ToList()));
+    private static MissionCondition Distance(MissionSubject subject, Comparison comparison, int metres) =>
+        new(MissionConditionKind.ContactDistance, subject, comparison, metres);
+
+    private static MissionCondition Hostile(Comparison comparison, int metres) =>
+        Distance(Nearest(ContactClass.Hostile), comparison, metres);
+
+    private static MissionCondition Holds(Comparison comparison, int count) =>
+        new(MissionConditionKind.SelfHolds, Comparison: comparison, Value: count, Cargo: CorridorWatch.Recording);
+
+    private static MissionAction Target(MissionSubject subject) => new(MissionActionKind.Target, subject);
+    private static MissionAction Toward(MissionSubject subject) => new(MissionActionKind.MoveToward, subject);
+    private static MissionAction Hold => new(MissionActionKind.HoldPosition);
+    private static MissionAction Home => new(MissionActionKind.ReturnToCraft);
+
+    private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
+    private static MissionRule Rule(int priority, MissionCondition? when, params MissionStatement[] then) => new(when, then, priority);
+
+    /// <summary>The preset with <paramref name="added"/> appended, as the canvas adds a rule.</summary>
+    private static MissionProgram PresetAnd(params MissionRule[] added) =>
+        new(CorridorWatch.Preset.Rules.Concat(added).ToList());
+
+    private static MissionProgram HoldBelow(Comparison comparison, int metres) =>
+        PresetAnd(Rule(Hostile(comparison, metres), Hold));
 
     [Test]
-    public void ThePreset_IsSpotted_AndItsHeadlineSaysSo()
+    public void ThePreset_IsSpotted_AndTheDebriefSaysWhoSawIt_FromHowFar_AndThatNothingReacted()
     {
         var outcome = CorridorWatch.Resolve(CorridorWatch.Preset);
 
         Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
-        Assert.That(outcome.Headline, Is.EqualTo("Spotted: the drone saw the bot, and nothing was recorded"));
-        Assert.That(outcome.Trace.Last(), Is.EqualTo("Rule 3 fired with the patrol in range. Nothing in the program checks for the patrol."));
+        Assert.That(outcome.Headline, Is.EqualTo("Spotted by the Security Drone: nothing recorded"));
+        Assert.That(outcome.Trace, Is.EqualTo(new[]
+        {
+            "Rule 1 · always → target nearest objective: Lab Door",
+            "Evidence Collector closes on Lab Door: the bot walks to Corridor Corner.",
+            "Security Drone detected at 30 m.",
+            "Spotted by the Security Drone at 20 m, at Corridor Corner, while the Evidence Collector was recording. No rule fired on a hostile.",
+        }));
     }
 
     [Test]
-    public void TheAuthoredFix_IsRecorded()
+    public void TheAuthoredFix_HoldsAt24Metres_LetsGoAt25_Records_AndGoesHome()
     {
         var outcome = CorridorWatch.Resolve(DemoPlaythrough.AuthoredFix);
 
         Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
         Assert.That(outcome.Headline, Is.EqualTo("Recording made"));
-        Assert.That(outcome.Trace.Last(), Is.EqualTo("Recorded clean and carried home."));
-    }
-
-    [Test]
-    public void ThePreset_IsSpotted_AtRuleThree()
-    {
-        var outcome = CorridorWatch.Resolve(CorridorWatch.Preset);
-
-        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
-        Assert.That(outcome.Headline, Is.EqualTo("Spotted: the drone saw the bot, and nothing was recorded"));
         Assert.That(outcome.Trace, Is.EqualTo(new[]
         {
-            "Rule 1 · at Landing Zone → move to Alcove",
-            "Rule 2 · at Alcove → move to Corridor Corner",
-            "Rule 3 · at Corridor Corner → record",
-            "Rule 3 fired with the patrol in range. Nothing in the program checks for the patrol.",
+            "Rule 1 · always → target nearest objective: Lab Door",
+            "Evidence Collector closes on Lab Door: the bot walks to Corridor Corner.",
+            "Security Drone detected at 30 m.",
+            "Rule 3 · nearest hostile distance less than 25 m → hold position: Security Drone at 24 m",
+            "Hold released with the Security Drone at 25 m.",
+            "Evidence Collector recorded Lab Door.",
+            "Rule 2 · holds recording at least 1 → return to the craft",
+            "Recorded clean and carried home.",
         }));
     }
 
     [Test]
-    public void ThePreset_WithAWaitBeforeTheRecording_IsRecorded()
+    public void TheAuthoredFix_IsThePresetWithOneRuleAdded_AtTheCanvassDefaults()
     {
-        var program = With(rules =>
+        Assert.That(DemoPlaythrough.AuthoredFix.Rules.Count, Is.EqualTo(CorridorWatch.Preset.Rules.Count + 1));
+        Assert.That(DemoPlaythrough.AuthoredFix.Rules[^1], Is.EqualTo(CorridorWatch.HoldWhileHostileNear));
+        Assert.That(CorridorWatch.HoldWhileHostileNear.Priority, Is.Zero, "a rule the canvas adds starts at priority 0");
+    }
+
+    [TestCase(30, OutcomeKind.Recorded)]
+    [TestCase(25, OutcomeKind.Recorded)]
+    [TestCase(21, OutcomeKind.Recorded)]
+    [TestCase(20, OutcomeKind.Spotted)]
+    [TestCase(15, OutcomeKind.Spotted)]
+    public void TheDistance_Matters_TheHoldMustComeBeforeTheDroneSeesAt20Metres(int metres, OutcomeKind expected)
+    {
+        Assert.That(CorridorWatch.Resolve(HoldBelow(Comparison.LessThan, metres)).Kind, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void AHoldThatNeverFired_IsToldNoRuleFiredOnAHostile()
+    {
+        var outcome = CorridorWatch.Resolve(HoldBelow(Comparison.LessThan, 15));
+
+        Assert.That(outcome.Trace[^1], Is.EqualTo(
+            "Spotted by the Security Drone at 20 m, at Corridor Corner, while the Evidence Collector was recording. No rule fired on a hostile."));
+    }
+
+    [Test]
+    public void TheComparison_Matters_AtMost20_HoldsAt20_WhereLessThan20_DoesNot()
+    {
+        Assert.That(CorridorWatch.Resolve(HoldBelow(Comparison.LessOrEqual, 20)).Kind, Is.EqualTo(OutcomeKind.Recorded));
+        Assert.That(CorridorWatch.Resolve(HoldBelow(Comparison.LessThan, 20)).Kind, Is.EqualTo(OutcomeKind.Spotted));
+    }
+
+    [Test]
+    public void AHoldThatLetsGoTooEarly_IsSpotted_AndTheTraceSaysWhenItLetGo_NotThatNothingReacted()
+    {
+        var outcome = CorridorWatch.Resolve(HoldBelow(Comparison.GreaterThan, 25));
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
+        Assert.That(outcome.Trace, Does.Contain("Rule 3 · nearest hostile distance greater than 25 m → hold position: Security Drone at 30 m"));
+        Assert.That(outcome.Trace, Does.Contain("Hold released with the Security Drone at 25 m."));
+        Assert.That(outcome.Trace[^1], Is.EqualTo(
+            "Spotted by the Security Drone at 20 m, at Corridor Corner, while the Evidence Collector was recording."));
+    }
+
+    [Test]
+    public void TheSelector_Matters_NearestCoverIsTheAlcove_FarthestIsTheCorner()
+    {
+        var nearest = CorridorWatch.Walk(new MissionProgram(new[] { Rule(null, Toward(Nearest(ContactClass.Cover))) }));
+        var farthest = CorridorWatch.Walk(new MissionProgram(new[] { Rule(null, Toward(Farthest(ContactClass.Cover))) }));
+
+        Assert.That(nearest.Steps[0], Is.EqualTo(new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Alcove, 1, 10)));
+        Assert.That(farthest.Steps[0], Is.EqualTo(new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Corner, 1, 36)));
+    }
+
+    [Test]
+    public void TheClass_Matters_TheRecorderOnCover_RecordsNothing()
+    {
+        var program = new MissionProgram(new[]
         {
-            rules[2] = Rule(At(CorridorWatch.Corner), Wait, Take);
-            return rules;
+            Rule(10, null, Target(Nearest(ContactClass.Cover))),
+            CorridorWatch.Preset.Rules[1],
         });
 
         var outcome = CorridorWatch.Resolve(program);
 
-        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
-        Assert.That(outcome.Headline, Is.EqualTo("Recording made"));
-        Assert.That(outcome.Trace, Does.Contain(
-            "Rule 3 · at Corridor Corner → wait until the patrol is out of range, record"));
-        Assert.That(outcome.Trace[^1], Is.EqualTo("Recorded clean and carried home."));
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(outcome.Trace[0], Is.EqualTo("Rule 1 · always → target nearest cover: Alcove"));
+        Assert.That(outcome.Trace[^1], Is.EqualTo("The Evidence Collector worked Alcove, which is not an objective, and recorded nothing."));
+    }
+
+    [TestCase(ContactClass.Resource)]
+    [TestCase(ContactClass.Crew)]
+    public void AClassThisSiteHasNone_Of_IsAnAbsentSubject_ThatDoesNothing_AndSaysSo(ContactClass of)
+    {
+        var outcome = CorridorWatch.Resolve(new MissionProgram(new[] { Rule(null, Target(Nearest(of))) }));
+        var name = of.ToString().ToLowerInvariant();
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(outcome.Trace[0], Is.EqualTo($"Rule 1 · always → target nearest {name}: no nearest {name} known."));
+        Assert.That(outcome.Trace[^1], Is.EqualTo("No rule gave the bot a target, and the Evidence Collector recorded nothing."));
     }
 
     [Test]
-    public void APatrolRule_BeforeTheRecording_Records_AndAfterIt_IsSpotted()
+    public void AHostile_IsKnownOnlyInsideTheSensorsRange()
     {
-        var patrolRule = Rule(Patrol, Wait);
+        // Out of range at the landing, a hostile condition never holds, whatever the comparison.
+        var program = new MissionProgram(new[] { Rule(Hostile(Comparison.GreaterThan, 0), Home) });
 
-        var before = CorridorWatch.Resolve(With(r => { r.Insert(2, patrolRule); return r; }));
-        var after = CorridorWatch.Resolve(With(r => { r.Add(patrolRule); return r; }));
+        var outcome = CorridorWatch.Resolve(program);
 
-        Assert.That(before.Kind, Is.EqualTo(OutcomeKind.Recorded));
-        Assert.That(after.Kind, Is.EqualTo(OutcomeKind.Spotted));
-        Assert.That(after.Trace[^1], Is.EqualTo(
-            "Rule 3 fired with the patrol in range, before any rule waited for it."));
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(outcome.Trace.Any(l => l.StartsWith("Rule 1 ")), Is.False);
     }
 
     [Test]
-    public void APatrolRule_AppendedLast_WithAHigherPriority_RunsFirst_AndRecords()
+    public void ThePriority_Matters_AReturnAboveTheHold_TakesTheBotHome_ABelowIt_Waits()
     {
-        var patrolRule = new MissionRule(Patrol, new MissionStatement[] { Wait }, Priority: 100);
+        var flee = Rule(60, Hostile(Comparison.LessThan, 25), Home);
+        var hide = Rule(Hostile(Comparison.LessThan, 25), Hold);
+        var fleeFirst = CorridorWatch.Resolve(PresetAnd(hide, flee));
+        var hideFirst = CorridorWatch.Resolve(PresetAnd(hide, flee with { Priority = -1 }));
 
-        var outcome = CorridorWatch.Resolve(With(r => { r.Add(patrolRule); return r; }));
-
-        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
-        var trace = outcome.Trace.ToList();
-        var waited = trace.IndexOf("Rule 5 · patrol in range → wait until the patrol is out of range");
-        var took = trace.IndexOf("Rule 3 · at Corridor Corner → record");
-        Assert.That(waited, Is.GreaterThanOrEqualTo(0));
-        Assert.That(waited, Is.LessThan(took));
+        Assert.That(fleeFirst.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(fleeFirst.Trace, Does.Contain("Rule 3 wanted to hold position; rule 4 had the bot returning."));
+        Assert.That(fleeFirst.Trace[^1], Is.EqualTo("Rule 4 sent the bot home without a recording."));
+        Assert.That(hideFirst.Kind, Is.EqualTo(OutcomeKind.Recorded));
+        Assert.That(hideFirst.Trace, Does.Contain("Rule 4 wanted to return to the craft; rule 3 had the bot holding position."));
     }
 
     [Test]
     public void ARuleWithTheSamePriority_KeepsItsListPosition()
     {
-        var first = new MissionRule(null, new MissionStatement[] { Move(CorridorWatch.Alcove) }, Priority: 7);
-        var second = new MissionRule(null, new MissionStatement[] { Move(CorridorWatch.Corner) }, Priority: 7);
+        var first = Rule(7, null, Toward(Nearest(ContactClass.Cover)));
+        var second = Rule(7, null, Toward(Farthest(ContactClass.Cover)));
 
-        var outcome = CorridorWatch.Resolve(new MissionProgram(new[] { first, second }));
+        var walk = CorridorWatch.Walk(new MissionProgram(new[] { first, second }));
 
-        Assert.That(outcome.Trace[0], Is.EqualTo("Rule 1 · always → move to Alcove"));
+        Assert.That(walk.Steps[0].Waypoint, Is.EqualTo(CorridorWatch.Alcove));
     }
 
     [Test]
-    public void ABranchThatChecksThePatrol_ButTakesTheRecordingAnyway_IsNotToldNothingChecks()
+    public void TheCargoCount_Matters_AtLeastTwoRecordings_NeverBringsTheBotHome()
     {
-        var branch = new MissionBranch(new[] { new MissionArm(Patrol, new MissionStatement[] { Take }) }, null);
-        var program = With(r =>
+        var program = new MissionProgram(new[]
         {
-            r[2] = new MissionRule(At(CorridorWatch.Corner), new MissionStatement[] { branch });
-            return r;
+            CorridorWatch.Preset.Rules[0],
+            Rule(50, Holds(Comparison.GreaterOrEqual, 2), Home),
+            CorridorWatch.HoldWhileHostileNear,
+        });
+
+        var outcome = CorridorWatch.Resolve(program);
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(outcome.Trace[^1], Is.EqualTo("The bot held the recording and no rule brought it home."));
+    }
+
+    [Test]
+    public void ABotSentTowardTheHostile_WalksIntoItsSight()
+    {
+        var outcome = CorridorWatch.Resolve(PresetAnd(Rule(20, Hostile(Comparison.LessThan, 30), Toward(Nearest(ContactClass.Hostile)))));
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
+        Assert.That(outcome.Trace[^1], Does.StartWith("Spotted by the Security Drone at 20 m, at Corridor Corner, walking toward it."));
+    }
+
+    [Test]
+    public void ABotSentToTheDoor_StandsInTheOpen_AndHoldingStillDoesNotHideIt()
+    {
+        var program = new MissionProgram(new[]
+        {
+            Rule(null, Toward(Nearest(ContactClass.Objective))),
+            Rule(Hostile(Comparison.LessThan, 30), Hold),
         });
 
         var outcome = CorridorWatch.Resolve(program);
 
         Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
-        Assert.That(outcome.Trace[^1], Is.EqualTo(
-            "Rule 3 fired with the patrol in range, before any rule waited for it."));
+        Assert.That(outcome.Trace[^1], Is.EqualTo("Spotted by the Security Drone at 20 m, at Lab Door, in the open."));
+    }
+
+    [Test]
+    public void AHoldThatNeverLetsGo_HidesTheBot_ButNothingIsRecorded()
+    {
+        var outcome = CorridorWatch.Resolve(PresetAnd(Rule(Distance(Nearest(ContactClass.Cover), Comparison.LessThan, 1), Hold)));
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(outcome.Trace[^1], Is.EqualTo("The bot held position at Corridor Corner, and nothing was recorded."));
+    }
+
+    [Test]
+    public void ATargetOnTheHostile_TakesTheTargetChannel_AndTheRecorderRecordsNothingWorthHaving()
+    {
+        var outcome = CorridorWatch.Resolve(PresetAnd(Rule(20, null, Target(Nearest(ContactClass.Hostile)))));
+
+        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Spotted));
+        Assert.That(outcome.Trace, Does.Contain("Rule 3 · always → target nearest hostile: Security Drone"));
+        Assert.That(outcome.Trace[^1], Does.StartWith(
+            "Spotted by the Security Drone at 20 m, at Corridor Corner, while the Evidence Collector worked Security Drone."));
     }
 
     [Test]
     public void WithoutTheReturnRule_TheBotHoldsTheRecordingAndStalls()
     {
-        var program = With(r =>
-        {
-            r[2] = Rule(At(CorridorWatch.Corner), Wait, Take);
-            r.RemoveAt(3);
-            return r;
-        });
-
-        var outcome = CorridorWatch.Resolve(program);
+        var outcome = CorridorWatch.Resolve(new MissionProgram(new[] { CorridorWatch.Preset.Rules[0], CorridorWatch.HoldWhileHostileNear }));
 
         Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(outcome.Headline, Is.EqualTo("Nothing recorded"));
         Assert.That(outcome.Trace[^1], Is.EqualTo("The bot held the recording and no rule brought it home."));
     }
 
     [Test]
-    public void WithoutTheFirstRule_TheBotNeverReachesTheCorner()
+    public void AnEmptyProgram_Stalls_AndSaysNoRuleGaveTheBotATarget()
     {
-        var outcome = CorridorWatch.Resolve(With(r => { r.RemoveAt(0); return r; }));
+        var walk = CorridorWatch.Walk(new MissionProgram(Array.Empty<MissionRule>()));
 
-        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(outcome.Trace, Is.EqualTo(new[] { "The bot never reached the corridor corner." }));
+        Assert.That(walk.Outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(walk.Outcome.Trace, Is.EqualTo(new[] { "No rule gave the bot a target, and the Evidence Collector recorded nothing." }));
+        Assert.That(walk.Steps, Is.Empty);
     }
 
     [Test]
-    public void AnEmptyProgram_Stalls()
+    public void AnUnconditionalHold_KeepsTheBotAtTheLanding()
     {
-        var outcome = CorridorWatch.Resolve(new MissionProgram(Array.Empty<MissionRule>()));
+        var walk = CorridorWatch.Walk(PresetAnd(Rule(null, Hold)));
 
-        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(outcome.Trace, Is.EqualTo(new[] { "The bot never reached the corridor corner." }));
-    }
-
-    [Test]
-    public void RulesThatSendTheBotBackAndForth_End()
-    {
-        var program = new MissionProgram(new[]
-        {
-            Rule(At(CorridorWatch.Landing), Move(CorridorWatch.Alcove)),
-            Rule(At(CorridorWatch.Alcove), Move(CorridorWatch.Landing)),
-        });
-
-        var outcome = CorridorWatch.Resolve(program);
-
-        Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(outcome.Trace, Has.Count.EqualTo(3));
-        Assert.That(outcome.Trace[^1], Is.EqualTo("The bot never reached the corridor corner."));
+        Assert.That(walk.Outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(walk.Steps, Is.EqualTo(new[] { new WalkStep(WalkStepKind.HoldPosition, CorridorWatch.Landing, 3, 0) }));
+        Assert.That(walk.Outcome.Trace[^1], Is.EqualTo("The bot held position at Landing Zone, and nothing was recorded."));
     }
 
     [Test]
     public void ReturningWithoutARecording_NamesTheRuleThatSentTheBotHome()
     {
-        var program = new MissionProgram(new[] { Rule(null, Home) });
-
-        var outcome = CorridorWatch.Resolve(program);
+        var outcome = CorridorWatch.Resolve(new MissionProgram(new[] { Rule(null, Home) }));
 
         Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(outcome.Trace, Is.EqualTo(new[]
-        {
-            "Rule 1 · always → return to the craft",
-            "Rule 1 sent the bot home without a recording.",
-        }));
+        Assert.That(outcome.Trace[^1], Is.EqualTo("Rule 1 sent the bot home without a recording."));
     }
 
     [Test]
-    public void ABotThatReachedTheCornerAndLeft_IsToldItReachedTheCorner()
+    public void RulesThatSendTheBotBackAndForth_End_WhenTheWorkSpanRunsOut()
     {
         var program = new MissionProgram(new[]
         {
-            Rule(At(CorridorWatch.Landing), Move(CorridorWatch.Corner)),
-            Rule(At(CorridorWatch.Corner), Move(CorridorWatch.Landing)),
+            Rule(Distance(Nearest(ContactClass.Cover), Comparison.LessThan, 1), Toward(Farthest(ContactClass.Cover))),
+            Rule(null, Toward(Nearest(ContactClass.Cover))),
         });
 
-        var outcome = CorridorWatch.Resolve(program);
+        var walk = CorridorWatch.Walk(program);
 
-        Assert.That(outcome.Trace[^1], Is.EqualTo("The bot reached the corridor corner and no rule recorded."));
+        Assert.That(walk.Outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
+        Assert.That(walk.Outcome.Trace[^1], Is.EqualTo($"The work span ran out after {CorridorWatch.MaxMoves} moves."));
+        Assert.That(walk.Steps.Count(s => s.Kind == WalkStepKind.MoveTo), Is.EqualTo(CorridorWatch.MaxMoves));
     }
 
     [Test]
@@ -216,45 +318,31 @@ public class CorridorWatchTests
         var program = new MissionProgram(new[]
         {
             Rule(other, nothing),
-            Rule(At(CorridorWatch.Landing), nothing, Move(CorridorWatch.Alcove)),
-            Rule(null, nothing),
+            Rule(null, nothing, Target(Nearest(ContactClass.Objective))),
             Rule(other, Home),
-            new MissionRule(At(CorridorWatch.Alcove), new MissionStatement[]
-            {
-                new MissionBranch(new[] { new MissionArm(other, new[] { nothing }) }, new[] { nothing }),
-            }),
-            Rule(new MissionCondition(MissionConditionKind.AtWaypoint, null), Home),
-            Rule(At(CorridorWatch.Alcove), new MissionAction(MissionActionKind.MoveTo, null)),
+            Rule(null, new MissionBranch(new[] { new MissionArm(other, new[] { nothing }) }, new[] { nothing })),
+            Rule(new MissionCondition(MissionConditionKind.ContactDistance, null), Home),
+            Rule(new MissionCondition(MissionConditionKind.SelfHolds, Cargo: null, Comparison: Comparison.LessThan, Value: 5), Home),
+            Rule(null, new MissionAction(MissionActionKind.MoveToward, null)),
         });
 
         MissionOutcome? outcome = null;
         Assert.DoesNotThrow(() => outcome = CorridorWatch.Resolve(program));
 
-        Assert.That(outcome!.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(outcome.Trace, Has.Some.EqualTo("Rule 7 · at Alcove → move to [?]"));
+        Assert.That(outcome!.Kind, Is.EqualTo(OutcomeKind.Spotted), "the target rule still walks the bot to the corner");
         Assert.That(outcome.Trace.Any(l => l.StartsWith("Rule 1 ")), Is.False, "an Other condition never holds");
-        Assert.That(outcome.Trace.Any(l => l.StartsWith("Rule 3 · always → (does nothing in the field)")), Is.True);
+        Assert.That(outcome.Trace.Any(l => l.StartsWith("Rule 5 ") || l.StartsWith("Rule 6 ")), Is.False, "a half-filled condition never holds");
+        Assert.That(outcome.Trace, Does.Contain("Rule 2 · always → (does nothing in the field), target nearest objective: nothing to do in the field."));
+        Assert.That(outcome.Trace, Does.Contain("Rule 7 · always → move toward [?]: no [?] known."));
     }
 
     [Test]
-    public void AWaypointTheVocabularyLacks_IsShownInBrackets()
+    public void ABranch_RunsItsFirstMatchingArm_AndElseItsOtherwise()
     {
-        var program = new MissionProgram(new[] { Rule(null, Move("cellar")) });
-
-        Assert.That(CorridorWatch.Resolve(program).Trace[0], Is.EqualTo("Rule 1 · always → move to [cellar]"));
-    }
-
-    [Test]
-    public void ABranch_RunsItsFirstMatchingArm()
-    {
-        var branch = new MissionBranch(
-            new[] { new MissionArm(Patrol, new MissionStatement[] { Wait, Take }) },
-            new MissionStatement[] { Take });
-        var program = With(r =>
-        {
-            r[2] = new MissionRule(At(CorridorWatch.Corner), new MissionStatement[] { branch });
-            return r;
-        });
+        var hideOrWork = new MissionBranch(
+            new[] { new MissionArm(Hostile(Comparison.LessThan, 25), new MissionStatement[] { Hold }) },
+            new MissionStatement[] { Target(Nearest(ContactClass.Objective)) });
+        var program = new MissionProgram(new[] { Rule(null, hideOrWork), CorridorWatch.Preset.Rules[1] });
 
         var outcome = CorridorWatch.Resolve(program);
 
@@ -262,30 +350,16 @@ public class CorridorWatchTests
     }
 
     [Test]
-    public void ABranchWithNoMatchingArm_RunsItsOtherwise()
-    {
-        var branch = new MissionBranch(
-            new[] { new MissionArm(Holding, new MissionStatement[] { Home }) },
-            new MissionStatement[] { Take });
-        var program = With(r =>
-        {
-            r[2] = new MissionRule(At(CorridorWatch.Corner), new MissionStatement[] { branch });
-            return r;
-        });
-
-        Assert.That(CorridorWatch.Resolve(program).Kind, Is.EqualTo(OutcomeKind.Spotted));
-    }
-
-    [Test]
     public void Resolve_IsAPureFunction()
     {
-        var first = CorridorWatch.Resolve(CorridorWatch.Preset);
-        var second = CorridorWatch.Resolve(CorridorWatch.Preset);
+        foreach (var program in new[] { CorridorWatch.Preset, DemoPlaythrough.AuthoredFix })
+        {
+            var first = CorridorWatch.Resolve(program);
+            var second = CorridorWatch.Resolve(program);
 
-        Assert.That(second, Is.EqualTo(first));
-        Assert.That(second.Headline, Is.EqualTo(first.Headline));
-        Assert.That(second.Trace.SequenceEqual(first.Trace), Is.True);
-        Assert.That(second.GetHashCode(), Is.EqualTo(first.GetHashCode()));
+            Assert.That(second, Is.EqualTo(first));
+            Assert.That(second.GetHashCode(), Is.EqualTo(first.GetHashCode()));
+        }
     }
 
     [Test]
@@ -300,87 +374,59 @@ public class CorridorWatchTests
     }
 
     [Test]
-    public void ThePresetsWalk_IsTwoMovesThenTheSpotting()
+    public void ThePresetsWalk_IsTheRecorderClosingIn_ThenTheSpotting()
     {
         var walk = CorridorWatch.Walk(CorridorWatch.Preset);
 
         Assert.That(walk.Steps, Is.EqualTo(new[]
         {
-            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Alcove, 1),
-            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Corner, 2),
-            new WalkStep(WalkStepKind.Spotted, CorridorWatch.Corner, 3),
+            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Corner, 1, 36),
+            new WalkStep(WalkStepKind.Spotted, CorridorWatch.Corner, 1, 36),
         }));
         Assert.That(walk.Outcome, Is.EqualTo(CorridorWatch.Resolve(CorridorWatch.Preset)));
     }
 
     [Test]
-    public void TheFixesWalk_WaitsTakesTheRecording_AndGoesHome()
+    public void TheFixesWalk_Holds_Records_AndGoesHome_EachStepNamingItsRule()
     {
-        Assert.That(CorridorWatch.Walk(DemoPlaythrough.AuthoredFix).Steps.Select(s => s.Kind), Is.EqualTo(new[]
-        {
-            WalkStepKind.MoveTo, WalkStepKind.MoveTo, WalkStepKind.WaitForPatrol,
-            WalkStepKind.Record, WalkStepKind.ReturnToCraft,
-        }));
-    }
-
-    [Test]
-    public void ARecordingMadeAwayFromTheCorner_IsNotAStep()
-    {
-        // Rule 1 takes a recording at the landing, where there is none to take, then moves on as the preset does.
-        var program = With(r =>
-        {
-            r[0] = Rule(At(CorridorWatch.Landing), Take, Move(CorridorWatch.Alcove));
-            return r;
-        });
-
-        var walk = CorridorWatch.Walk(program);
+        var walk = CorridorWatch.Walk(DemoPlaythrough.AuthoredFix);
 
         Assert.That(walk.Steps, Is.EqualTo(new[]
         {
-            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Alcove, 1),
-            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Corner, 2),
-            new WalkStep(WalkStepKind.Spotted, CorridorWatch.Corner, 3),
+            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Corner, 1, 36),
+            new WalkStep(WalkStepKind.HoldPosition, CorridorWatch.Corner, 3, 36),
+            new WalkStep(WalkStepKind.Record, CorridorWatch.Corner, 1, 36),
+            new WalkStep(WalkStepKind.ReturnToCraft, CorridorWatch.Corner, 2, 36),
         }));
     }
 
     [Test]
-    public void AMoveWithNoWaypoint_IsNotAStep()
+    public void ThePlaces_RunWestToEast_InTheDrawingsOrder_AndTheRangesAreTheSpecs()
     {
-        var program = new MissionProgram(new[]
+        Assert.That(CorridorWatch.Places.Select(p => p.Id), Is.EqualTo(new[]
         {
-            Rule(At(CorridorWatch.Landing), new MissionAction(MissionActionKind.MoveTo, null), Move(CorridorWatch.Alcove)),
-        });
-
-        Assert.That(CorridorWatch.Walk(program).Steps, Is.EqualTo(new[]
-        {
-            new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Alcove, 1),
+            CorridorWatch.Landing, CorridorWatch.Alcove, CorridorWatch.Corner, CorridorWatch.LabDoor,
         }));
-    }
-
-    [Test]
-    public void AWalkThatNeverReachesTheCorner_HasNoRecordingAndNoSpotting()
-    {
-        var walk = CorridorWatch.Walk(With(r => { r.RemoveAt(1); return r; }));
-
-        Assert.That(walk.Outcome.Kind, Is.EqualTo(OutcomeKind.Stalled));
-        Assert.That(walk.Steps.Select(s => s.Kind), Is.EqualTo(new[] { WalkStepKind.MoveTo }));
-    }
-
-    [Test]
-    public void EveryStepNamesTheRuleThatFiredIt()
-    {
-        Assert.That(CorridorWatch.Walk(CorridorWatch.Preset).Steps.Select(s => s.Rule),
-            Is.EqualTo(new[] { 1, 2, 3 }));
-        Assert.That(CorridorWatch.Walk(DemoPlaythrough.AuthoredFix).Steps.Select(s => s.Rule),
-            Is.EqualTo(new[] { 1, 2, 3, 3, 4 }));
-    }
-
-    [Test]
-    public void TheWaypoints_AreLandingDayBehindCorner_WithTheirLabels()
-    {
-        Assert.That(CorridorWatch.Waypoints, Is.EqualTo(new[]
+        Assert.That(CorridorWatch.Places.Select(p => p.Metres), Is.Ordered.Ascending);
+        Assert.That(CorridorWatch.Places.Select(p => p.Label), Is.EqualTo(new[]
         {
-            ("landing", "Landing Zone"), ("alcove", "Alcove"), ("corner", "Corridor Corner"),
+            "Landing Zone", "Alcove", "Corridor Corner", "Lab Door",
         }));
+        Assert.That((CorridorWatch.SensorRange, CorridorWatch.DroneSight, CorridorWatch.RecorderReach), Is.EqualTo((30, 20, 25)));
+    }
+
+    [Test]
+    public void TheCorner_IsTheOnlyCoverInTheDronesSight_AndInTheRecordersReachOfTheDoor()
+    {
+        var corner = CorridorWatch.Places.Single(p => p.Id == CorridorWatch.Corner);
+        var door = CorridorWatch.Places.Single(p => p.Id == CorridorWatch.LabDoor);
+
+        Assert.That(Math.Abs(CorridorWatch.DroneWatch - corner.Metres), Is.LessThanOrEqualTo(CorridorWatch.DroneSight));
+        Assert.That(Math.Abs(door.Metres - corner.Metres), Is.LessThanOrEqualTo(CorridorWatch.RecorderReach));
+        Assert.That(Math.Abs(CorridorWatch.DroneDock - corner.Metres), Is.GreaterThan(CorridorWatch.SensorRange),
+            "a docked drone the corner could read would make a hold rule hold for the whole trip");
+        Assert.That(corner.Metres, Is.GreaterThanOrEqualTo(CorridorWatch.SweepFrom));
+        Assert.That(CorridorWatch.Places.Where(p => p.Id != CorridorWatch.Corner && p.Class == ContactClass.Cover)
+            .All(p => Math.Abs(CorridorWatch.DroneWatch - p.Metres) > CorridorWatch.SensorRange), Is.True);
     }
 }

@@ -64,7 +64,15 @@ public static class DemoTimelines
     };
     private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
-    private const int MoveLength = 200, WaitedLength = 50, RecordingLength = 100, AlarmLength = 150, ReturnLength = 200;
+    /// <summary>
+    /// A walk's natural length per metre the step says it covered, in permille of the span. Eleven
+    /// puts the preset's one walk from the landing into reach at the corner (36 m) at 396, where its
+    /// two walks via the alcove ended at 400 before the Evidence Collector walked the bot in by
+    /// itself, so the trip keeps its timing.
+    /// </summary>
+    private const int MovePerMetre = 11;
+
+    private const int WaitedLength = 50, RecordingLength = 100, AlarmLength = 150, ReturnLength = 200;
     private const int WorkSpan = 1000;
 
     /// <summary>The least a compressed step is given, so it is still seen to happen.</summary>
@@ -190,11 +198,12 @@ public static class DemoTimelines
 
     /// <summary>
     /// Lays the walk's steps out in order, each beginning where the last ended, around the one step
-    /// that meets the patrol: the first <see cref="TimelineEventKind.Wait"/> or the
-    /// <see cref="TimelineEventKind.Alarm"/> (a walk has at most one of the two kinds, because any
-    /// wait clears the patrol for the rest of the walk and so no later recording can be spotted).
+    /// that meets the patrol: the <see cref="TimelineEventKind.Alarm"/> when the walk was spotted,
+    /// else its first <see cref="TimelineEventKind.Wait"/> (a hold). A walk can hold and still be
+    /// spotted, by a hold that let go while the drone could still see it, and then the alarm is the
+    /// anchor, because it has to sound while the patrol is at its watch, and the hold is drawn before it.
     /// <list type="bullet">
-    /// <item>A wait ends as the patrol leaves (<see cref="PatrolLeaves"/>), so a recording after it is
+    /// <item>A hold ends as the patrol leaves (<see cref="PatrolLeaves"/>), so a recording after it is
     /// taken with the corner clear. The steps before it fit before
     /// <c>PatrolLeaves - WaitedLength</c>, so the wait is never shorter than a beat.</item>
     /// <item>An alarm sounds no earlier than the patrol arrives (<see cref="PatrolArrives"/>) and ends
@@ -232,7 +241,8 @@ public static class DemoTimelines
         var end = recalled ? WorkSpan - ReturnLength - StandLength : WorkSpan;
 
         var events = new List<TimelineEvent>();
-        var anchor = steps.FindIndex(s => s.Kind is TimelineEventKind.Wait or TimelineEventKind.Alarm);
+        var anchor = steps.FindIndex(s => s.Kind == TimelineEventKind.Alarm);
+        if (anchor < 0) anchor = steps.FindIndex(s => s.Kind == TimelineEventKind.Wait);
 
         if (anchor < 0)
         {
@@ -264,6 +274,7 @@ public static class DemoTimelines
     {
         var steps = new List<Unplaced>();
         var at = Landing;
+        var metres = 0;
 
         void Add(TimelineEventKind kind, string to, int length)
         {
@@ -276,11 +287,12 @@ public static class DemoTimelines
             switch (step.Kind)
             {
                 case WalkStepKind.MoveTo:
-                    Add(TimelineEventKind.Move, step.Waypoint, MoveLength);
+                    Add(TimelineEventKind.Move, step.Waypoint, Math.Max(MinimumLength, Math.Abs(step.Metres - metres) * MovePerMetre));
+                    metres = step.Metres;
                     break;
-                case WalkStepKind.WaitForPatrol:
-                    // The first wait is stretched to the patrol's leaving when it is placed; a later
-                    // one finds the corner already clear and is a short beat.
+                case WalkStepKind.HoldPosition:
+                    // The first hold is stretched to the patrol's leaving when it is the anchor; any
+                    // other is a short beat.
                     Add(TimelineEventKind.Wait, at, WaitedLength);
                     break;
                 case WalkStepKind.Record:

@@ -49,11 +49,13 @@ public enum ConditionKind
     ExecutorQueueLength,
     EnergyReservePercent,
 
-    // The Mission domain, appended: an enum's members are never inserted, so a value anything has
-    // stored keeps meaning what it meant. These three read the bot's state at a mission site.
-    AtWaypoint,
-    PatrolInRange,
-    HoldingRecording,
+    // The Mission domain, appended after the vessel's members, which keep their numbers. Nothing
+    // stores these by number (the mock persists nothing, and the demo's checkpoint writes the
+    // neutral MissionProgram by name), so the situation-specific blocks they replaced were removed
+    // rather than kept as words no block can author. Each reads an instrument, never an actor of
+    // the scenario (docs/superpowers/specs/2026-12-15-general-mission-vocabulary-design.md).
+    ContactDistance,
+    SelfHolds,
 }
 
 /// <summary>
@@ -68,10 +70,11 @@ public enum ActionKind
     Hold,
     Reserve,
 
-    // The Mission domain, appended. What a bot does at a site, one step per block.
-    MoveTo,
-    WaitForPatrol,
-    Record,
+    // The Mission domain, appended as the conditions are. Each operates a capability of the bot;
+    // none names a fitting's effect, because a fitting works the bot's target by itself.
+    Target,
+    MoveToward,
+    HoldPosition,
     ReturnToCraft,
 }
 
@@ -98,8 +101,14 @@ public enum SlotKind
     Toggle,
     Number,
 
-    /// <summary>A waypoint at a mission site, offered from <c>CorridorWatch.Waypoints</c>.</summary>
-    Waypoint,
+    /// <summary>A subject's selector (<c>Nearest</c>, <c>Farthest</c>), offered from <c>CorridorWatch.Selectors</c>.</summary>
+    Selector,
+
+    /// <summary>A subject's class (<c>Hostile</c>, <c>Cover</c> …), offered from <c>CorridorWatch.Classes</c>.</summary>
+    ContactClass,
+
+    /// <summary>What a bot can carry home from a site, offered from <c>CorridorWatch.Cargo</c>.</summary>
+    Cargo,
 }
 
 /// <summary>

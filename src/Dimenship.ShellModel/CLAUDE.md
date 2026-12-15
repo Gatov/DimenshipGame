@@ -35,9 +35,21 @@ it right in one or two trips is never nagged. `MissionProgram` is a neutral reco
 program (rules of conditions and actions or branches, with an `Other` kind for any block with no
 meaning at a site), and `CorridorWatch.Resolve` reads it and never a Programs mock draft. It
 is a stand-in the real program runtime replaces, said so in its doc comment: a pure function of
-the program with no clock and no random source, walking an authored three-waypoint corridor (landing,
-alcove, corner) and answering Recorded, Spotted or Stalled with a rule trace; a rule fires at most once per
-(rule, waypoint), so it terminates whatever the program is. `CorridorWatch.Walk` is that walk
+the program with no clock and no random source, answering Recorded, Spotted or Stalled with a rule
+trace. It speaks the **general vocabulary** (`2026-12-15-general-mission-vocabulary-design.md`):
+conditions read a subject (a selector over a class) or the bot's cargo against a comparison and a
+number, verbs are TARGET, MOVE TOWARD, HOLD POSITION and RETURN TO CRAFT, and **every control the
+mock shows is read here** (a lever that did nothing is the fault `MissionRule.Priority`'s doc comment
+names). To honour them it holds a little authored truth and no site simulation: the corridor in whole
+metres (landing 0, alcove 10 and corner 36 as COVER, lab door 58 as OBJECTIVE, the drone's watch 52 and
+dock 80), the sensor's 30 m, the drone's 20 m sight and the recorder's 25 m reach. It reads the rules
+at moments: quiet ones, one per metre of the drone's one **sweep** (which finds the bot at the first
+place it stops at or past 30 m, the stand-in's one authored piece of timing), and the **pass**, once
+after it, when the cleaner gives the recorder something to record. Verbs claim the bot's target or
+movement channel by priority, list order breaking a tie; with movement free the Evidence Collector
+works the target (walks into reach, then records an objective). The drone sees a bot within 20 m
+that is not hidden (at cover and still). A walk ends when a quiet moment changes nothing, and takes
+at most `MaxMoves` (12) moves. `DemoCheckpointFile` is version 3 for this shape. `CorridorWatch.Walk` is that walk
 with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the debrief and the
 animation read one walk. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
@@ -87,8 +99,11 @@ and `StagePose.Cleaner`, which joins the hand-written equality): one walk from V
 (`cleaner_in`) to the stairwell (`cleaner_out`) over `DemoTimelines.CleanerEnters` to `CleanerLeaves`
 (610 to 790 permille), spanning the fixed program's recording with 40 to spare either side, the same
 for every program, and standing only while she walks (`CleanerAt` is null outside it); the stage draws
-her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`: heavy corner brackets with a pulsing lamp and the word REC, closed on the cleaner and walking with her while she is in the corridor, and standing east of the bot when nobody is; a bot under 40 pixels, a card's, keeps the brackets and lamp alone). `StagePose.Recording` is that step, which the feed's header words `RECORDING`, and **`StagePose.PatrolInFocus` is the camera's glance at the patrol**: true for the first half (`PatrolGlancePermille`, 500) of a step in which the bot waits the patrol out or is caught by it, so the feed shows what the bot is waiting for and then comes back to the bot. Before it the patrol's watch stood at the feed's right edge or past it, and the alarm rang over a drone nobody could see. The bot's first wait ends as the patrol leaves and its alarm sounds while the patrol is at its
-watch, with the steps around them compressed to fit and never the anchor moved, because the patrol
+her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`: heavy corner brackets with a pulsing lamp and the word REC, closed on the cleaner and walking with her while she is in the corridor, and standing east of the bot when nobody is; a bot under 40 pixels, a card's, keeps the brackets and lamp alone). `StagePose.Recording` is that step, which the feed's header words `RECORDING`, and **`StagePose.PatrolInFocus` is the camera's glance at the patrol**: true for the first half (`PatrolGlancePermille`, 500) of a step in which the bot waits the patrol out or is caught by it, so the feed shows what the bot is waiting for and then comes back to the bot. Before it the patrol's watch stood at the feed's right edge or past it, and the alarm rang over a drone nobody could see. The bot's alarm, when it has one, sounds while the patrol is at its watch, and otherwise its first
+hold ends as the patrol leaves, with the steps around that anchor compressed to fit and never the
+anchor moved (a walk's natural move length is 11 permille per metre walked, read from the metres
+each `WalkStep` carries, so the preset's walk into
+reach still reaches the corner at 396), because the patrol
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
 so a stall holding the recording never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
 The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:

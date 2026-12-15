@@ -71,6 +71,8 @@ every later reader; the checkpoints are re-recorded anyway. Its scene files are 
 
 ### 4. The program: Corridor Watch
 
+*Its blocks were later renamed to the general vocabulary by `2026-12-15-general-mission-vocabulary-design.md`, which replaces the table below for the block names, the preset and the fix; the story, the site and the outcomes are unchanged.*
+
 The same puzzle in new words. The bot enters the corridor in the lagging stratum from where the craft
 holds station, moves to a hiding place and then to the corner that sees the corridor, records, and
 returns. A **security drone** sweeps the corridor (the patrol, unchanged in timing): a bot that

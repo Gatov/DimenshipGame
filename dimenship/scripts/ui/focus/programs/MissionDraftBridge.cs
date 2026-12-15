@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.ShellModel.Demo;
+using KernelComparison = Dimenship.Core.Programs.Comparison;
 
 namespace Dimenship.Ui;
 
@@ -93,28 +94,70 @@ public static class MissionDraftBridge
 
     private static MissionAction MissionOf(CommandDraft command) => command.Kind switch
     {
-        ActionKind.MoveTo => new MissionAction(MissionActionKind.MoveTo, WaypointOf(command.Slots)),
-        ActionKind.WaitForPatrol => new MissionAction(MissionActionKind.WaitForPatrol),
-        ActionKind.Record => new MissionAction(MissionActionKind.Record),
+        ActionKind.Target => new MissionAction(MissionActionKind.Target, SubjectOf(ProgramVocabulary.Spec(command.Kind), command.Slots)),
+        ActionKind.MoveToward => new MissionAction(MissionActionKind.MoveToward, SubjectOf(ProgramVocabulary.Spec(command.Kind), command.Slots)),
+        ActionKind.HoldPosition => new MissionAction(MissionActionKind.HoldPosition),
         ActionKind.ReturnToCraft => new MissionAction(MissionActionKind.ReturnToCraft),
         _ => new MissionAction(MissionActionKind.Other),
     };
 
-    private static MissionCondition MissionOf(ConditionDraft condition) => condition.Kind switch
+    private static MissionCondition MissionOf(ConditionDraft condition)
     {
-        ConditionKind.AtWaypoint => new MissionCondition(
-            MissionConditionKind.AtWaypoint, WaypointOf(condition.Slots)),
-        ConditionKind.PatrolInRange => new MissionCondition(MissionConditionKind.PatrolInRange),
-        ConditionKind.HoldingRecording => new MissionCondition(MissionConditionKind.HoldingRecording),
-        _ => new MissionCondition(MissionConditionKind.Other),
-    };
+        var spec = ProgramVocabulary.Spec(condition.Kind);
+        var slots = condition.Slots;
+        return condition.Kind switch
+        {
+            ConditionKind.ContactDistance or ConditionKind.SelfHolds => new MissionCondition(
+                condition.Kind == ConditionKind.ContactDistance ? MissionConditionKind.ContactDistance : MissionConditionKind.SelfHolds,
+                SubjectOf(spec, slots),
+                Enum.TryParse<KernelComparison>(Slot(spec, slots, SlotKind.Comparison)?.Id, out var comparison) ? comparison : KernelComparison.LessThan,
+                (int)(Slot(spec, slots, SlotKind.Number)?.Number ?? 0),
+                Slot(spec, slots, SlotKind.Cargo)?.Id is { Length: > 0 } cargo ? cargo : null),
+            _ => new MissionCondition(MissionConditionKind.Other),
+        };
+    }
 
     /// <summary>
-    /// The waypoint a block's first slot names, or null when it names none. Null rather than an
-    /// empty string, so the resolver's "a half-filled block cannot match by accident" holds.
+    /// The value in the slot of <paramref name="kind"/>, found by the kind the block's spec declares
+    /// and never by position, so the vocabulary is the one declaration of a block's word order and
+    /// rewording a block cannot swap what the resolver reads. No Mission block has two slots of one
+    /// kind. Null when the block has no such slot.
     /// </summary>
-    private static string? WaypointOf(IReadOnlyList<SlotValue> slots) =>
-        slots.Count > 0 && slots[0].Id.Length > 0 ? slots[0].Id : null;
+    private static SlotValue? Slot(BlockSpec spec, IReadOnlyList<SlotValue> slots, SlotKind kind)
+    {
+        for (var i = 0; i < spec.Slots.Count && i < slots.Count; i++)
+        {
+            if (spec.Slots[i].Kind == kind)
+            {
+                return slots[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The subject the selector and class slots name, or null when the block has none or either
+    /// names nothing the neutral record knows. Null rather than a guess, so the resolver's "a
+    /// half-filled block cannot match by accident" holds.
+    /// </summary>
+    private static MissionSubject? SubjectOf(BlockSpec spec, IReadOnlyList<SlotValue> slots) =>
+        Enum.TryParse<MissionSelector>(Slot(spec, slots, SlotKind.Selector)?.Id, out var selector) && Enum.IsDefined(selector)
+        && Enum.TryParse<ContactClass>(Slot(spec, slots, SlotKind.ContactClass)?.Id, out var of) && Enum.IsDefined(of)
+            ? new MissionSubject(selector, of)
+            : null;
+
+    /// <summary>Writes <paramref name="subject"/> into the block's selector and class slots, the inverse of <see cref="SubjectOf"/>.</summary>
+    private static void WriteSubject(BlockSpec spec, IReadOnlyList<SlotValue> slots, MissionSubject? subject)
+    {
+        if (subject is null)
+        {
+            return;
+        }
+
+        if (Slot(spec, slots, SlotKind.Selector) is { } selector) selector.Id = subject.Selector.ToString();
+        if (Slot(spec, slots, SlotKind.ContactClass) is { } of) of.Id = subject.Class.ToString();
+    }
 
     private static StatementDraft DraftOf(MissionStatement statement) => statement switch
     {
@@ -128,9 +171,9 @@ public static class MissionDraftBridge
     {
         var kind = action.Kind switch
         {
-            MissionActionKind.MoveTo => ActionKind.MoveTo,
-            MissionActionKind.WaitForPatrol => ActionKind.WaitForPatrol,
-            MissionActionKind.Record => ActionKind.Record,
+            MissionActionKind.Target => ActionKind.Target,
+            MissionActionKind.MoveToward => ActionKind.MoveToward,
+            MissionActionKind.HoldPosition => ActionKind.HoldPosition,
             MissionActionKind.ReturnToCraft => ActionKind.ReturnToCraft,
             _ => throw new ArgumentException(
                 $"A mission action of kind {action.Kind} has no block in the Programs mock.",
@@ -138,11 +181,7 @@ public static class MissionDraftBridge
         };
 
         var command = ProgramVocabulary.NewCommand(kind);
-        if (kind == ActionKind.MoveTo && action.Waypoint is not null)
-        {
-            command.Slots[0].Id = action.Waypoint;
-        }
-
+        WriteSubject(ProgramVocabulary.Spec(kind), command.Slots, action.Subject);
         return command;
     }
 
@@ -175,20 +214,19 @@ public static class MissionDraftBridge
     {
         var kind = condition.Kind switch
         {
-            MissionConditionKind.AtWaypoint => ConditionKind.AtWaypoint,
-            MissionConditionKind.PatrolInRange => ConditionKind.PatrolInRange,
-            MissionConditionKind.HoldingRecording => ConditionKind.HoldingRecording,
+            MissionConditionKind.ContactDistance => ConditionKind.ContactDistance,
+            MissionConditionKind.SelfHolds => ConditionKind.SelfHolds,
             _ => throw new ArgumentException(
                 $"A mission condition of kind {condition.Kind} has no block in the Programs mock.",
                 nameof(condition)),
         };
 
+        var spec = ProgramVocabulary.Spec(kind);
         var made = ProgramVocabulary.NewCondition(kind);
-        if (kind == ConditionKind.AtWaypoint && condition.Waypoint is not null)
-        {
-            made.Slots[0].Id = condition.Waypoint;
-        }
-
+        WriteSubject(spec, made.Slots, condition.Subject);
+        if (Slot(spec, made.Slots, SlotKind.Comparison) is { } comparison) comparison.Id = condition.Comparison.ToString();
+        if (Slot(spec, made.Slots, SlotKind.Number) is { } number) number.Number = condition.Value;
+        if (condition.Cargo is not null && Slot(spec, made.Slots, SlotKind.Cargo) is { } cargo) cargo.Id = condition.Cargo;
         return made;
     }
 }

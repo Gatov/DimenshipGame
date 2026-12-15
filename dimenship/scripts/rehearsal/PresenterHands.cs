@@ -20,7 +20,7 @@ namespace Dimenship.Rehearsal;
 /// over a button no one could press.
 /// </para>
 /// <para>
-/// <b>There is one exception.</b> <see cref="DropBefore"/> calls the drag source's and the drop
+/// <b>There is one exception.</b> <see cref="Drop"/> calls the drag source's and the drop
 /// target's own handlers. A pushed mouse drag does not start a Godot drag
 /// reliably (the engine wants motion over several frames and a drag threshold the pushed events do
 /// not give it), and these are the very handlers a real drag ends in, so what is skipped is the
@@ -54,8 +54,15 @@ public sealed class PresenterHands
             && button.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The first visible label in tree order whose text contains <paramref name="text"/>, in any case.</summary>
-    public Control? Label(string text) =>
-        All<Godot.Label>("Label").FirstOrDefault(label =>
+    public Control? Label(string text) => LabelsWith(text).FirstOrDefault();
+
+    /// <summary>
+    /// Every visible label in tree order whose text contains <paramref name="text"/>, in any case:
+    /// the one matching rule every lookup by words uses, so a drag source and its drop target can
+    /// never be found by two different rules.
+    /// </summary>
+    private IEnumerable<Godot.Label> LabelsWith(string text) =>
+        All<Godot.Label>("Label").Where(label =>
             label.IsVisibleInTree() && label.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
@@ -109,28 +116,30 @@ public sealed class PresenterHands
     }
 
     /// <summary>
-    /// Opens the palette's ACTIONS tab, takes the entry whose label contains
-    /// <paramref name="paletteEntry"/>, and drops it on the top edge of the block whose label
-    /// contains <paramref name="blockText"/>, which the block reads as "before me". Answers false
-    /// when either is not on screen or the block refuses the drop: a refusal is the move failing,
-    /// never a drop forced past it.
+    /// Opens the palette's <paramref name="tab"/> (CONDITIONS or ACTIONS), takes the entry whose
+    /// label contains <paramref name="paletteEntry"/>, and drops it on the top edge of the control
+    /// <paramref name="target"/> finds: a block reads that as "before me", a condition row as "put me
+    /// here", an empty body as "append me". Answers false when either is not on screen or the target
+    /// refuses the drop: a refusal is the move failing, never a drop forced past it.
     /// </summary>
-    public async Task<bool> DropBefore(string paletteEntry, string blockText)
+    public async Task<bool> Drop(string tab, string paletteEntry, Func<Control?> target)
     {
-        if (await Until(() => Button("ACTIONS"), UiWaitMs) is not { } tab)
+        if (await Until(() => Button(tab), UiWaitMs) is not { } tabButton)
         {
             return false;
         }
 
-        await Click(tab);
+        await Click(tabButton);
         await Pause(300);
 
         // The entry class is private to the palette; its drag source is found as the panel above
-        // the label, which is all that is needed of it.
-        var entryLabel = await Until(() => Label(paletteEntry), UiWaitMs);
-        var entry = Ancestor<PanelContainer>(entryLabel, panel => panel.GetType().Name == "Entry");
-        var block = Ancestor<Dimenship.Ui.BlockView>(await Until(() => Label(blockText), UiWaitMs), _ => true);
-        if (entry is null || block is null)
+        // the label, which is all that is needed of it. Only labels inside an entry count, so a
+        // block on the canvas with the same words is never taken for the palette's.
+        var entry = await Until(() => LabelsWith(paletteEntry)
+            .Select(label => Ancestor<PanelContainer>(label, panel => panel.GetType().Name == "Entry"))
+            .FirstOrDefault(found => found is not null), UiWaitMs);
+        var onto = await Until(target, UiWaitMs);
+        if (entry is null || onto is null)
         {
             return false;
         }
@@ -140,15 +149,25 @@ public sealed class PresenterHands
         // added to the viewport by the refusal, so there is nothing to clear afterwards.
         var payload = entry._GetDragData(new Vector2(5, 5));
 
-        var at = new Vector2(block.Size.X / 2, 2);
-        if (payload.VariantType == Variant.Type.Nil || !block._CanDropData(at, payload))
+        var at = new Vector2(onto.Size.X / 2, 2);
+        if (payload.VariantType == Variant.Type.Nil || !onto._CanDropData(at, payload))
         {
             return false;
         }
 
-        block._DropData(at, payload);
+        onto._DropData(at, payload);
         return true;
     }
+
+    /// <summary>
+    /// The last visible <typeparamref name="T"/> in tree order holding a label that contains
+    /// <paramref name="text"/>, in any case: the last, because a rule just added is at the bottom of
+    /// the canvas and the preset's own rules above it can carry the same words (<c>EVERY TICK</c>).
+    /// </summary>
+    public T? Last<T>(string text) where T : Control =>
+        LabelsWith(text)
+            .Select(label => Ancestor<T>(label, _ => true))
+            .LastOrDefault(found => found is not null);
 
     /// <summary>
     /// Polls <paramref name="find"/> once a frame until it answers something or <paramref name="timeoutMs"/>

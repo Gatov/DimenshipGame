@@ -175,7 +175,7 @@ public class PublisherDemoTests
 
         Assert.That(Beat("program").Body, Is.EqualTo(new[]
         {
-            "The evidence bot runs Corridor Watch: walk in to the alcove, on to the corridor corner, record what passes, come home.",
+            "The evidence bot runs Corridor Watch: it targets the nearest objective, the lab door, and its Evidence Collector walks it into reach and records what passes. Holding a recording, it comes home.",
             "Read it through before the bot goes.",
         }));
         Assert.That(Beat("program").Objectives.Single().Text, Is.EqualTo("Corridor Watch is open in Programs"));
@@ -195,13 +195,13 @@ public class PublisherDemoTests
         var debrief = Beat("debrief");
         Assert.That(debrief.Title, Is.EqualTo("Debrief"));
         Assert.That(debrief.Body, Is.Empty);
-        Assert.That(debrief.Hint, Is.EqualTo("In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before RECORD."));
+        Assert.That(debrief.Hint, Is.EqualTo("+ ADD NEW RULE. Drop CONTACT on its EVERY TICK (nearest hostile distance less than 25 m) and HOLD POSITION under its THEN."));
 
         var fix = Beat("fix");
         Assert.That(fix.Title, Is.EqualTo("Fix the program"));
         Assert.That(fix.Body, Is.EqualTo(new[]
         {
-            "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
+            "The debrief says who saw the bot, from how far, and what the bot was doing. Change the program so the bot reacts in time, then send the bot again.",
         }));
         Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the corridor", "The craft is home" }));
         Assert.That(fix.Hint, Is.EqualTo("Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH."));
