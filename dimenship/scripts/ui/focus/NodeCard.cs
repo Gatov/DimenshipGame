@@ -82,7 +82,10 @@ public abstract partial class NodeCard : Control
         _icon = icon;
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.All;
-        CustomMinimumSize = new Vector2(GraphGeometry.CellWidth, GraphGeometry.CellHeight);
+
+        // No minimum size here: the graph gives a card its rectangle and its minimum with it. A
+        // whole-cell minimum set here and lowered afterwards left a wide card standing a cell
+        // tall over the facilities under it.
     }
 
     /// <summary>Raised when the player picks this card, by click or by Enter while focused.</summary>
