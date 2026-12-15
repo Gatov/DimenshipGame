@@ -2,7 +2,7 @@
 
 Date: 2026-12-15
 Status: Recommendations for the project owner. Nothing in `src/`, `dimenship/` or the other
-documents is changed by it. The owner's first answers to the open questions are recorded in *The
+documents is changed by it. The owner's answers to all nine open questions are recorded in *The
 owner's answers* near the end; the proposals above that section are as first written.
 Perspective: game designer, with the kernel's determinism contract in hand
 
@@ -671,7 +671,8 @@ charge levels, or variables.
 
 ## The owner's answers, 2026-12-15
 
-Given the same day, by question number. Question 5 is still open and says so.
+Given the same day, by question number. None is left open; question 5's numbers are a starting
+point and not yet tested.
 
 1. **A simulated site is a possible replacement, not a commitment.** Development is now on the
    presentation: a version of each part exists, and parts are enhanced or replaced to improve the
@@ -685,7 +686,9 @@ Given the same day, by question number. Question 5 is still open and says so.
    The filter form covers the third: `TARGET NEAREST HOSTILE with locks < 2` puts at most two
    more bots on a target before the next bot looks elsewhere.
 4. **One axis for now.** More is added when a site needs it.
-5. **Open: the owner asked for suggestions.** Offered, untested:
+5. **Metres, and the suggested speeds, for now.** The owner asked for suggestions and accepted
+   the unit and the speeds below as a starting point. They are untested, and the ranges and the
+   tuning rule beside them were offered with them and not ruled on:
    - **The unit is the metre, written `m`.** It needs no teaching, `hostile within 40 m` reads as
      a sentence, and one unit at every site is what lets a program travel. The Mission Monitor is
      a sensor reconstruction and need not be to scale, as the schematic is a diagram and not a
