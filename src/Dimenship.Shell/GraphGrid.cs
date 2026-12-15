@@ -29,7 +29,6 @@ public sealed class GraphGrid
     /// <summary>Kept above row 0 for the lane of a route that goes over it: one gutter.</summary>
     public const int LaneMarginY = GraphGeometry.GutterY;
 
-    private const int StrideX = GraphGeometry.CellWidth + GraphGeometry.GutterX;
 
     // The top of each row the cells reach, then one entry past the last: where the next row starts.
     private readonly int[] _tops;
@@ -96,7 +95,7 @@ public sealed class GraphGrid
             : GraphGeometry.CellHeight;
 
         return (
-            column * StrideX,
+            column * GraphGeometry.StrideX,
             top,
             (span * GraphGeometry.CellWidth) + ((span - 1) * GraphGeometry.GutterX),
             height);

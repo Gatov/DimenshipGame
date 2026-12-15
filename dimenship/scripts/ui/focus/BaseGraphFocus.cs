@@ -385,6 +385,11 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         card.Position = Origin + new Vector2(rect.X, rect.Y) + offset;
+
+        // The grid decides a card's size, its minimum included. A control is never smaller than
+        // its minimum and a card's own is a whole cell, so a card in a wide row, left alone,
+        // would stand 128 tall in a row of 72 and cover the stubs under it.
+        card.CustomMinimumSize = new Vector2(rect.W, rect.H);
         card.Size = new Vector2(rect.W, rect.H);
         card.Chosen += chosen => Select(chosen);
         card.Activated += Activate;
@@ -568,7 +573,7 @@ public sealed partial class BaseGraphFocus : PanelBase
                 edges.Select(edge => (edge.From, edge.To)).ToList(),
                 _cardRects)
             .Select(route => (IReadOnlyList<(int X, int Y)>)route
-                .Select(point => (point.X + GraphGrid.LaneMarginX, point.Y + GraphGrid.LaneMarginY))
+                .Select(point => (point.X + (int)Origin.X, point.Y + (int)Origin.Y))
                 .ToList())
             .ToList();
 

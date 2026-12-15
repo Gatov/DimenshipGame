@@ -102,7 +102,11 @@ public static class GraphRouting
     {
         var walls = cards ?? Array.Empty<Rect>();
         var detours = new bool[edges.Count];
-        var best = Lay(edges, walls, detours)!;
+
+        // Once, here: a way is a function of the two cards and the walls alone, and the port,
+        // the lay and the detour pass must all read the same one.
+        var ways = edges.Select(edge => WayOf(edge.From, edge.To, walls)).ToArray();
+        var best = Lay(edges, walls, ways, detours)!;
         var (bestHits, bestCrossings) = Score(edges, walls, best);
 
         // Each edge in turn is offered the other way, round its source or back to the facing
@@ -119,13 +123,13 @@ public static class GraphRouting
             {
                 // Only a facing-sides elbow has another way to offer. A stub has nowhere else to
                 // go, and an edge already going round a barrier is on the one way there is.
-                if (WayOf(edges[i].From, edges[i].To, walls).Kind != WayKind.Elbow)
+                if (ways[i].Kind != WayKind.Elbow)
                 {
                     continue;
                 }
 
                 detours[i] = !detours[i];
-                if (Lay(edges, walls, detours) is { } trial &&
+                if (Lay(edges, walls, ways, detours) is { } trial &&
                     Score(edges, walls, trial) is var (hits, crossings) &&
                     hits <= bestHits && crossings < bestCrossings)
                 {
@@ -196,10 +200,10 @@ public static class GraphRouting
     /// a layout at all.
     /// </summary>
     private static (int X, int Y)[][]? Lay(
-        IReadOnlyList<(Rect From, Rect To)> edges, IReadOnlyCollection<Rect> cards, bool[] detours)
+        IReadOnlyList<(Rect From, Rect To)> edges, IReadOnlyCollection<Rect> cards, Way[] ways, bool[] detours)
     {
         var count = edges.Count;
-        var ports = Ports(edges, cards, detours);
+        var ports = Ports(edges, ways, detours);
         var routes = new (int X, int Y)[count][];
         var elbows = new Elbow?[count];
 
@@ -213,7 +217,7 @@ public static class GraphRouting
                 var mid = (from.X + (from.W / 2), from.Y + (from.H / 2));
                 routes[i] = new[] { mid, mid };
             }
-            else if (WayOf(from, to, cards) is { Kind: not WayKind.Elbow } way)
+            else if (ways[i] is { Kind: not WayKind.Elbow } way)
             {
                 if (way.Kind == WayKind.Round && Round(from, to, way, ports[i], obstacles) is { } round)
                 {
@@ -305,7 +309,7 @@ public static class GraphRouting
     /// on the endpoints whose far end is level with this card, or on the whole group if none is.
     /// </summary>
     private static (int From, int To)[] Ports(
-        IReadOnlyList<(Rect From, Rect To)> edges, IReadOnlyCollection<Rect> cards, bool[] detours)
+        IReadOnlyList<(Rect From, Rect To)> edges, Way[] ways, bool[] detours)
     {
         var result = new (int From, int To)[edges.Count];
 
@@ -337,7 +341,7 @@ public static class GraphRouting
 
             // How far apart the two facing sides are: where an elbow can turn at the farthest. An
             // edge going round leaves by the source's far side, and reaches the whole way round.
-            var way = WayOf(from, to, cards);
+            var way = ways[i];
             var (leave, arrive) = (way.Leave, way.Arrive);
             int reach;
             if (way.Kind == WayKind.Stub)
@@ -480,7 +484,7 @@ public static class GraphRouting
         var midX = (leaveX + arriveX) / 2;
         var lo = Math.Min(leaveX, arriveX);
         var hi = Math.Max(leaveX, arriveX);
-        var stride = GraphGeometry.CellWidth + GraphGeometry.GutterX;
+        const int stride = GraphGeometry.StrideX;
 
         var gutters = Enumerable.Range(0, (hi / stride) + 1)
             .Select(column => (column * stride) + GraphGeometry.CellWidth + (GraphGeometry.GutterX / 2))
@@ -490,7 +494,7 @@ public static class GraphRouting
 
         var elbow = new Elbow(leaveX, y1, arriveX, y2, Array.Empty<int>());
         var clear = gutters.Prepend(midX)
-            .Where(x => !obstacles.Any(card => GraphGeometry.Crosses(elbow.At(x), card)))
+            .Where(x => Clear(elbow.At(x), obstacles))
             .ToArray();
 
         var candidates = clear.Length > 0 ? clear : new[] { midX };
@@ -522,7 +526,7 @@ public static class GraphRouting
         var y2 = to.Y + (to.H / 2) + ports.To;
         var right = leaveX > arriveX;
         var outermost = obstacles.Max(card => card.X + card.W) + (GraphGeometry.GutterX / 2);
-        var stride = GraphGeometry.CellWidth + GraphGeometry.GutterX;
+        const int stride = GraphGeometry.StrideX;
 
         var gutters = Enumerable.Range(0, (outermost / stride) + 1)
             .Select(column => (column * stride) + GraphGeometry.CellWidth + (GraphGeometry.GutterX / 2))
@@ -531,7 +535,7 @@ public static class GraphRouting
 
         var elbow = new Elbow(leaveX, y1, arriveX, y2, Array.Empty<int>());
         var clear = gutters
-            .Where(x => !obstacles.Any(card => GraphGeometry.Crosses(elbow.At(x), card)))
+            .Where(x => Clear(elbow.At(x), obstacles))
             .ToArray();
 
         return clear.Length == 0 ? null : elbow with { Candidates = clear, Leg = clear[0] };
@@ -852,7 +856,7 @@ public static class GraphRouting
     {
         var leftward = way.End == Side.Left;
         var below = to.Y > from.Y;
-        var stride = GraphGeometry.CellWidth + GraphGeometry.GutterX;
+        const int stride = GraphGeometry.StrideX;
         var end = leftward ? way.Barrier.X : way.Barrier.X + way.Barrier.W;
         var outermost = Math.Max(end, obstacles.Max(card => card.X + card.W)) + (GraphGeometry.GutterX / 2);
 
@@ -890,11 +894,15 @@ public static class GraphRouting
             .Where(x => !elbow.DropOut || (x > from.X && x < from.X + from.W))
             .Where(x => !elbow.DropIn || (x > to.X && x < to.X + to.W))
             .OrderBy(x => Math.Abs(x - end))
-            .Where(x => !obstacles.Any(card => GraphGeometry.Crosses(elbow.At(x), card)))
+            .Where(x => Clear(elbow.At(x), obstacles))
             .ToArray();
 
         return clear.Length == 0 ? null : elbow with { Candidates = clear, Leg = clear[0] };
     }
+
+    /// <summary>Whether a candidate route runs through none of the cards. The route is built once and asked of each.</summary>
+    private static bool Clear((int X, int Y)[] path, IReadOnlyList<Rect> obstacles) =>
+        !obstacles.Any(card => GraphGeometry.Crosses(path, card));
 
     /// <summary>A card's midpoint along a side's own axis: y for a left or right side, x for top or bottom.</summary>
     private static int Along(Side side, Rect card) =>

@@ -19,7 +19,11 @@ public static class GraphGeometry
     public const int GutterX = 48;
     public const int GutterY = 40;
 
-    private const int StrideX = CellWidth + GutterX;
+    /// <summary>
+    /// A column's width and the gutter after it: how far one column's left edge is from the next.
+    /// The grid's columns and the router's gutters are both counted in it, so it is said once.
+    /// </summary>
+    public const int StrideX = CellWidth + GutterX;
     private const int StrideY = CellHeight + GutterY;
 
     /// <summary>The pixel rectangle of a grid cell.</summary>

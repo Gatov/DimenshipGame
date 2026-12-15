@@ -54,13 +54,6 @@ public sealed partial class StorageCard : NodeCard
     {
         _id = id;
         _span = span;
-
-        // A control is never smaller than its minimum, and a card's is a whole cell: left alone,
-        // a wide card told to be 72 tall would stand 128 and cover the stubs under it.
-        if (Wide)
-        {
-            CustomMinimumSize = new Vector2(GraphGeometry.CellWidth, GraphGrid.WideHeight);
-        }
     }
 
     private bool Wide => _span > 1;
