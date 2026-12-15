@@ -3,6 +3,11 @@
 Date: 2026-08-20
 Status: Draft
 
+> **Note, 2026-12-15.** GDD §5.11 and §5.12 now bear on this document, and win where they differ. A
+> slot's space must be prepared before *New facilities* applies to it; a Launch Pad's upgrade is its
+> craft's upgrade; and an expedition can lose its robots, with whatever is fitted to them, so
+> "nothing in the design destroys a facility or a robot" below now holds for facilities only.
+
 ## Goal
 
 Describe how a component is replaced on a robot, and how a facility is built or upgraded, **without
