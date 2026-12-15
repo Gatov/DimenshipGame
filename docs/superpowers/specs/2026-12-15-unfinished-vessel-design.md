@@ -113,7 +113,14 @@ bulkheads in its buffer, up to what it still needs. This is also necessary: a bu
 bulkheads, so an order for 24 would freeze its line if nothing were consumed until the end.
 
 When the last is fitted, in the same tick: the space becomes `Ready`, its lines are built, and an
-event is emitted. Starting a space emits one too. Any surplus stays in the buffer.
+event is emitted. Starting a space emits one too.
+
+**A slot is never sent more bulkheads than it still needs.** Nothing else there consumes them, so a
+surplus would fill the buffer and freeze the one line its construction unit must arrive on. Until
+the facility is built, the kernel refuses a transfer of the material into its buffer beyond what is
+still owed: the price, less what is fitted, in the buffer, on the line and already ordered. Amending
+a preparation plan is refused outright, since cancelling and ordering the remainder does the same.
+Cargo still on the line after a cancel counts as delivered, so the remainder never double-orders it.
 
 ### 5. Preparation lays the lines
 
@@ -165,6 +172,14 @@ Recipes are shared by every scenario, so unit and bot prices stay as they are. O
 extractor alone in 3,750 ticks, about an hour, where it took over four. It is still a poor source
 beside a 210-tick trip that brings home 16 Basic Metals' worth. The demo never uses it.
 
+**The player needs a way to order it, and has none today.** The planner always takes the first
+recipe that makes an item, so every order short of metals waits for Matter Mix, and no control
+chooses another recipe. Without one, misspending the opening metals ends the game. A built reactor's
+inspector therefore gains **EMERGENCY SYNTHESIS**, shown only while the hold has no Matter Mix: it
+commits a fixed plan that carries the hold's Hydrogen to the reactor, up to one miner's worth,
+synthesizes, and returns the metals. A planner fallback was rejected because it would change plans
+and replays everywhere; a general recipe picker is more than this needs.
+
 ### 8. The graph lays out everything and draws what exists
 
 Routes are worked out once for every authored line, as now, and lines or clamps that touch an
@@ -176,10 +191,16 @@ the Mission Monitor's pads. Its plate uses the existing palette, with no new col
 
 ### 9. Saves
 
-The space, its price and its fitted amount are saved, as save version 6. A version 5 save is
+The engine reads its state and the catalog, never the scenario, so a new game copies what it needs:
+the price list, the material, each slot's supply line and the lines that stay unbuilt, as a pad's
+hangar is copied today. **Prices follow the opening stock's rule**: an edit reaches new games, and a
+game in progress keeps the prices it began with, without being reported as drift. Prices are expected
+to be retuned, and a retune must not refuse a save. A changed supply line or slot is drift.
+
+These, the number of spaces started, and each space with its fixed price and fitted amount are saved,
+as save version 6. A version 5 save is
 upgraded by giving every facility a `Ready` space, which is exactly what it had. Versions 1 to 4
-stay refused. A saved space that its scenario does not allow is reported as drift. The demo's
-checkpoints are re-recorded.
+stay refused. The demo's checkpoints are re-recorded.
 
 ## What the numbers come to
 
@@ -210,10 +231,23 @@ their work. Whether one first choice still dominates is measured, not assumed (b
 - A plan cancelled halfway keeps what was fitted, and the remainder can be ordered.
 - Two spaces started together take the first and second prices.
 - Saving and loading mid-preparation continues identically, and a version 5 save loads.
-- Existing replay reports are unchanged.
-- The replay harness can issue PREPARE. A script per first choice reports how long the whole vessel
-  takes, and the results go to the owner before the prices are called final.
+- The misspent-metals test goes through EMERGENCY SYNTHESIS's own plan, never a task queued by hand.
+- A slot cannot be sent surplus bulkheads by an amend, a second order or a cancel with cargo aboard.
+- Existing replay reports are unchanged **except the final save's hash**, which a new save version
+  always moves. The comparison script gains a way to ignore that one line.
+- The replay harness can prepare, build, launch, unload and synthesize. Today it can do none of the
+  mining, and this vessel opens with nothing to make a bulkhead from.
+- One script per first choice reports when each facility is finished, under two fixed ways of
+  playing: *attentive* (the craft relaunches as soon as it is unloaded) and *relaxed* (ten minutes
+  between trips). Both send one miner until a second is affordable, then two, and start the next
+  space when the last facility is built. The results go to the owner before prices are called final.
 - The owner plays the opening in the real game.
+
+## Calls made while writing
+
+Claude's, after a reviewer checked this design against the code, for the owner to correct: the
+EMERGENCY SYNTHESIS button, the refusal of surplus bulkheads, games in progress keeping their prices,
+and the two ways of playing the replays measure.
 
 ## Left to the builder
 
