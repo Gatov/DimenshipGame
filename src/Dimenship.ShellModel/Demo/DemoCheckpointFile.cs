@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -483,7 +484,7 @@ public static class DemoCheckpointFile
 
             var kind = Name<MissionConditionKind>(dto.Kind, $"{path}.kind");
             var subject = Subject(dto.Subject, dto.SubjectStated, $"{path}.subject");
-            var comparison = Name<MissionComparison>(dto.Comparison, $"{path}.comparison");
+            var comparison = Name<Comparison>(dto.Comparison, $"{path}.comparison");
             var value = Required(dto.Value, $"{path}.value");
             if (!dto.CargoStated)
             {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.ShellModel.Demo;
+using KernelComparison = Dimenship.Core.Programs.Comparison;
 
 namespace Dimenship.Ui;
 
@@ -93,52 +94,70 @@ public static class MissionDraftBridge
 
     private static MissionAction MissionOf(CommandDraft command) => command.Kind switch
     {
-        ActionKind.Target => new MissionAction(MissionActionKind.Target, SubjectOf(command.Slots)),
-        ActionKind.MoveToward => new MissionAction(MissionActionKind.MoveToward, SubjectOf(command.Slots)),
+        ActionKind.Target => new MissionAction(MissionActionKind.Target, SubjectOf(ProgramVocabulary.Spec(command.Kind), command.Slots)),
+        ActionKind.MoveToward => new MissionAction(MissionActionKind.MoveToward, SubjectOf(ProgramVocabulary.Spec(command.Kind), command.Slots)),
         ActionKind.HoldPosition => new MissionAction(MissionActionKind.HoldPosition),
         ActionKind.ReturnToCraft => new MissionAction(MissionActionKind.ReturnToCraft),
         _ => new MissionAction(MissionActionKind.Other),
     };
 
-    /// <summary>
-    /// The slots, in the order <see cref="ProgramVocabulary.Spec(ConditionKind)"/> declares them:
-    /// CONTACT is selector, class, comparison, metres; SELF is cargo, comparison, count.
-    /// </summary>
-    private static MissionCondition MissionOf(ConditionDraft condition) => condition.Kind switch
+    private static MissionCondition MissionOf(ConditionDraft condition)
     {
-        ConditionKind.ContactDistance => new MissionCondition(
-            MissionConditionKind.ContactDistance,
-            SubjectOf(condition.Slots),
-            ComparisonOf(condition.Slots, 2),
-            NumberOf(condition.Slots, 3)),
-        ConditionKind.SelfHolds => new MissionCondition(
-            MissionConditionKind.SelfHolds,
-            Comparison: ComparisonOf(condition.Slots, 1),
-            Value: NumberOf(condition.Slots, 2),
-            Cargo: condition.Slots.Count > 0 && condition.Slots[0].Id.Length > 0 ? condition.Slots[0].Id : null),
-        _ => new MissionCondition(MissionConditionKind.Other),
-    };
+        var spec = ProgramVocabulary.Spec(condition.Kind);
+        var slots = condition.Slots;
+        return condition.Kind switch
+        {
+            ConditionKind.ContactDistance or ConditionKind.SelfHolds => new MissionCondition(
+                condition.Kind == ConditionKind.ContactDistance ? MissionConditionKind.ContactDistance : MissionConditionKind.SelfHolds,
+                SubjectOf(spec, slots),
+                Enum.TryParse<KernelComparison>(Slot(spec, slots, SlotKind.Comparison)?.Id, out var comparison) ? comparison : KernelComparison.LessThan,
+                (int)(Slot(spec, slots, SlotKind.Number)?.Number ?? 0),
+                Slot(spec, slots, SlotKind.Cargo)?.Id is { Length: > 0 } cargo ? cargo : null),
+            _ => new MissionCondition(MissionConditionKind.Other),
+        };
+    }
 
     /// <summary>
-    /// The subject the first two slots name, or null when either names nothing the neutral record
-    /// knows. Null rather than a guess, so the resolver's "a half-filled block cannot match by
-    /// accident" holds.
+    /// The value in the slot of <paramref name="kind"/>, found by the kind the block's spec declares
+    /// and never by position, so the vocabulary is the one declaration of a block's word order and
+    /// rewording a block cannot swap what the resolver reads. No Mission block has two slots of one
+    /// kind. Null when the block has no such slot.
     /// </summary>
-    private static MissionSubject? SubjectOf(IReadOnlyList<SlotValue> slots) =>
-        slots.Count > 1
-        && Enum.TryParse<MissionSelector>(slots[0].Id, out var selector) && Enum.IsDefined(selector)
-        && Enum.TryParse<ContactClass>(slots[1].Id, out var of) && Enum.IsDefined(of)
+    private static SlotValue? Slot(BlockSpec spec, IReadOnlyList<SlotValue> slots, SlotKind kind)
+    {
+        for (var i = 0; i < spec.Slots.Count && i < slots.Count; i++)
+        {
+            if (spec.Slots[i].Kind == kind)
+            {
+                return slots[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The subject the selector and class slots name, or null when the block has none or either
+    /// names nothing the neutral record knows. Null rather than a guess, so the resolver's "a
+    /// half-filled block cannot match by accident" holds.
+    /// </summary>
+    private static MissionSubject? SubjectOf(BlockSpec spec, IReadOnlyList<SlotValue> slots) =>
+        Enum.TryParse<MissionSelector>(Slot(spec, slots, SlotKind.Selector)?.Id, out var selector) && Enum.IsDefined(selector)
+        && Enum.TryParse<ContactClass>(Slot(spec, slots, SlotKind.ContactClass)?.Id, out var of) && Enum.IsDefined(of)
             ? new MissionSubject(selector, of)
             : null;
 
-    /// <summary>The mock's comparison ids are the neutral enum's names, member for member.</summary>
-    private static MissionComparison ComparisonOf(IReadOnlyList<SlotValue> slots, int index) =>
-        slots.Count > index && Enum.TryParse<MissionComparison>(slots[index].Id, out var comparison)
-            ? comparison
-            : MissionComparison.LessThan;
+    /// <summary>Writes <paramref name="subject"/> into the block's selector and class slots, the inverse of <see cref="SubjectOf"/>.</summary>
+    private static void WriteSubject(BlockSpec spec, IReadOnlyList<SlotValue> slots, MissionSubject? subject)
+    {
+        if (subject is null)
+        {
+            return;
+        }
 
-    private static int NumberOf(IReadOnlyList<SlotValue> slots, int index) =>
-        slots.Count > index ? (int)slots[index].Number : 0;
+        if (Slot(spec, slots, SlotKind.Selector) is { } selector) selector.Id = subject.Selector.ToString();
+        if (Slot(spec, slots, SlotKind.ContactClass) is { } of) of.Id = subject.Class.ToString();
+    }
 
     private static StatementDraft DraftOf(MissionStatement statement) => statement switch
     {
@@ -162,12 +181,7 @@ public static class MissionDraftBridge
         };
 
         var command = ProgramVocabulary.NewCommand(kind);
-        if (action.Subject is not null && command.Slots.Count > 1)
-        {
-            command.Slots[0].Id = action.Subject.Selector.ToString();
-            command.Slots[1].Id = action.Subject.Class.ToString();
-        }
-
+        WriteSubject(ProgramVocabulary.Spec(kind), command.Slots, action.Subject);
         return command;
     }
 
@@ -207,29 +221,12 @@ public static class MissionDraftBridge
                 nameof(condition)),
         };
 
+        var spec = ProgramVocabulary.Spec(kind);
         var made = ProgramVocabulary.NewCondition(kind);
-        if (kind == ConditionKind.ContactDistance)
-        {
-            if (condition.Subject is not null)
-            {
-                made.Slots[0].Id = condition.Subject.Selector.ToString();
-                made.Slots[1].Id = condition.Subject.Class.ToString();
-            }
-
-            made.Slots[2].Id = condition.Comparison.ToString();
-            made.Slots[3].Number = condition.Value;
-        }
-        else
-        {
-            if (condition.Cargo is not null)
-            {
-                made.Slots[0].Id = condition.Cargo;
-            }
-
-            made.Slots[1].Id = condition.Comparison.ToString();
-            made.Slots[2].Number = condition.Value;
-        }
-
+        WriteSubject(spec, made.Slots, condition.Subject);
+        if (Slot(spec, made.Slots, SlotKind.Comparison) is { } comparison) comparison.Id = condition.Comparison.ToString();
+        if (Slot(spec, made.Slots, SlotKind.Number) is { } number) number.Number = condition.Value;
+        if (condition.Cargo is not null && Slot(spec, made.Slots, SlotKind.Cargo) is { } cargo) cargo.Id = condition.Cargo;
         return made;
     }
 }

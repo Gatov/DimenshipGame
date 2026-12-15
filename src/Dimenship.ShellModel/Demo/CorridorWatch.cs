@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Demo;
@@ -39,8 +40,9 @@ public sealed record MissionOutcome(OutcomeKind Kind, string Headline, IReadOnly
 public enum WalkStepKind { MoveTo, HoldPosition, Record, Spotted, ReturnToCraft }
 
 /// <summary>
-/// One thing the bot did: the kind, where it stood afterwards, and the on-screen number of the rule
-/// (list position plus one) behind it. A step the Evidence Collector took by itself (walking into
+/// One thing the bot did: the kind, where it stood afterwards (the place and its metres from the
+/// craft, so the animation can size a walk without a second copy of the corridor's map), and the
+/// on-screen number of the rule (list position plus one) behind it. A step the Evidence Collector took by itself (walking into
 /// reach, recording) names the rule that gave the bot its target, and a spotting the rule in charge
 /// of what the bot was doing, or zero when no rule was.
 /// </summary>
@@ -48,7 +50,7 @@ public enum WalkStepKind { MoveTo, HoldPosition, Record, Spotted, ReturnToCraft 
 /// A step is recorded only when the bot changes or the walk ends, so a mission animation laid out
 /// from these steps shows what happened and nothing the program merely attempted.
 /// </remarks>
-public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule);
+public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule, int Metres);
 
 /// <summary>
 /// A walk's outcome and the steps behind it. The steps are what the animation plays and the outcome
@@ -163,6 +165,24 @@ public static class CorridorWatch
         (ContactClass.Crew, "Crew"),
     };
 
+    /// <summary>
+    /// The kernel's comparisons with the words a block shows them in. The Programs mock's comparison
+    /// dropdown is built from this list and the trace reads it lowercased, so a block and the debrief
+    /// cannot word one comparison two ways.
+    /// </summary>
+    public static IReadOnlyList<(Comparison Id, string Label)> Comparisons { get; } = new[]
+    {
+        (Comparison.LessThan, "Less Than"),
+        (Comparison.LessOrEqual, "At Most"),
+        (Comparison.Equal, "Equals"),
+        (Comparison.NotEqual, "Not Equals"),
+        (Comparison.GreaterOrEqual, "At Least"),
+        (Comparison.GreaterThan, "Greater Than"),
+    };
+
+    /// <summary>The place an id names, or null for one the corridor does not have.</summary>
+    public static Place? PlaceOf(string? id) => Places.FirstOrDefault(p => p.Id == id);
+
     /// <summary>What a bot can carry home from this site, for the mock's cargo slot.</summary>
     public static IReadOnlyList<(string Id, string Label)> Cargo { get; } = new[] { (Recording, "Recording") };
 
@@ -175,7 +195,7 @@ public static class CorridorWatch
     {
         new MissionRule(null, new MissionStatement[] { new MissionAction(MissionActionKind.Target, Subject(ContactClass.Objective)) }, 10),
         new MissionRule(
-            new MissionCondition(MissionConditionKind.SelfHolds, Comparison: MissionComparison.GreaterOrEqual, Value: 1, Cargo: Recording),
+            new MissionCondition(MissionConditionKind.SelfHolds, Comparison: Comparison.GreaterOrEqual, Value: 1, Cargo: Recording),
             new MissionStatement[] { new MissionAction(MissionActionKind.ReturnToCraft) },
             50),
     });
@@ -185,7 +205,7 @@ public static class CorridorWatch
     /// 25 m. It holds before the drone, which sees 20 m, can see the bot in the pillar's shadow.
     /// </summary>
     public static MissionRule HoldWhileHostileNear { get; } = new(
-        new MissionCondition(MissionConditionKind.ContactDistance, Subject(ContactClass.Hostile), MissionComparison.LessThan, 25),
+        new MissionCondition(MissionConditionKind.ContactDistance, Subject(ContactClass.Hostile), Comparison.LessThan, 25),
         new MissionStatement[] { new MissionAction(MissionActionKind.HoldPosition) });
 
     private static MissionSubject Subject(ContactClass of) => new(MissionSelector.Nearest, of);
@@ -202,24 +222,16 @@ public static class CorridorWatch
     /// </summary>
     public static MissionWalk Walk(MissionProgram program) => new Walker(program).Run();
 
-    /// <summary>The words of a comparison, as the trace reads it.</summary>
-    public static string Words(MissionComparison comparison) => comparison switch
-    {
-        MissionComparison.LessThan => "less than",
-        MissionComparison.LessOrEqual => "at most",
-        MissionComparison.Equal => "equals",
-        MissionComparison.NotEqual => "not equals",
-        MissionComparison.GreaterOrEqual => "at least",
-        _ => "greater than",
-    };
+    private static string Words(Comparison comparison) =>
+        Comparisons.First(c => c.Id == comparison).Label.ToLowerInvariant();
 
-    private static bool Compare(int reading, MissionComparison comparison, int value) => comparison switch
+    private static bool Compare(int reading, Comparison comparison, int value) => comparison switch
     {
-        MissionComparison.LessThan => reading < value,
-        MissionComparison.LessOrEqual => reading <= value,
-        MissionComparison.Equal => reading == value,
-        MissionComparison.NotEqual => reading != value,
-        MissionComparison.GreaterOrEqual => reading >= value,
+        Comparison.LessThan => reading < value,
+        Comparison.LessOrEqual => reading <= value,
+        Comparison.Equal => reading == value,
+        Comparison.NotEqual => reading != value,
+        Comparison.GreaterOrEqual => reading >= value,
         _ => reading > value,
     };
 
@@ -227,13 +239,9 @@ public static class CorridorWatch
         ? "[?]"
         : $"{Selectors.First(s => s.Id == subject.Selector).Label} {Classes.First(c => c.Id == subject.Class).Label}".ToLowerInvariant();
 
-    private static string CargoLabel(string? cargo)
-    {
-        if (cargo is null) return "[?]";
-        foreach (var (id, label) in Cargo)
-            if (id == cargo) return label.ToLowerInvariant();
-        return $"[{cargo}]";
-    }
+    private static string CargoLabel(string? cargo) => cargo is null
+        ? "[?]"
+        : Cargo.FirstOrDefault(c => c.Id == cargo).Label?.ToLowerInvariant() ?? $"[{cargo}]";
 
     private static string Describe(MissionCondition? condition) => condition is null
         ? "always"
@@ -272,8 +280,15 @@ public static class CorridorWatch
         return $"({string.Join("; ", parts)})";
     }
 
-    /// <summary>A contact a subject picked: a place, or the drone, with its distance from the bot.</summary>
-    private sealed record Contact(string Id, string Label, int Distance, ContactClass Class);
+    /// <summary>Which of the three kinds of moment the rules are read at.</summary>
+    private enum MomentKind { Quiet, Sweep, Pass }
+
+    /// <summary>
+    /// A contact the bot knows at this moment, with its distance from the bot: a place on the map
+    /// (<see cref="Place"/> set), or the drone inside the sensor's range (no place, because it moves).
+    /// One list of these is what every subject picks from, so no reading asks which kind it has.
+    /// </summary>
+    private sealed record Contact(string Id, string Label, int Distance, ContactClass Class, Place? Place);
 
     /// <summary>A verb a holding rule offers at this moment, and the rule's list index.</summary>
     private sealed record Offer(int Rule, MissionAction Action);
@@ -288,20 +303,19 @@ public static class CorridorWatch
         private readonly HashSet<string> _said = new();
         private Place _at = Places[0];
         private string? _target;
+        private string _targetLabel = "";
         private int _targetRule;
         private bool _recording;
         private bool _swept;
-        private bool _passing;
         private bool _holding;
         private bool _droneKnown;
         private bool _firedOnHostile;
-        private bool _returnedEmpty;
-        private bool _ranOut;
         private int _moves;
         private int _drone = DroneDock;
         private OutcomeKind? _ended;
-        private int _endingRule;
-        private string? _spotted;
+
+        /// <summary>The trace's last line, written where the walk ended; null for a walk that ran out of things to do.</summary>
+        private string? _closing;
 
         public Walker(MissionProgram program)
         {
@@ -321,7 +335,7 @@ public static class CorridorWatch
                 {
                     foreach (var position in Sweep())
                     {
-                        Moment(position, sweep: true);
+                        Moment(MomentKind.Sweep, position);
                         if (_ended is not null) break;
                     }
 
@@ -329,14 +343,11 @@ public static class CorridorWatch
                     _droneKnown = false;
                     if (_ended is not null) break;
 
-                    _passing = true;
-                    Moment(DroneDock, sweep: false);
-                    _passing = false;
+                    Moment(MomentKind.Pass);
                     continue;
                 }
 
-                if (!Moment(DroneDock, sweep: false) && _ended is null)
-                    _ended = OutcomeKind.Stalled;
+                if (!Moment(MomentKind.Quiet)) _ended = OutcomeKind.Stalled;
             }
 
             _ended ??= OutcomeKind.Stalled;
@@ -362,7 +373,7 @@ public static class CorridorWatch
             if (_said.Add(line)) _trace.Add(line);
         }
 
-        private void Note(WalkStepKind kind, int rule) => _steps.Add(new WalkStep(kind, _at.Id, rule));
+        private void Note(WalkStepKind kind, int rule) => _steps.Add(new WalkStep(kind, _at.Id, rule, _at.Metres));
 
         private string RuleLine(int index, string? reading = null)
         {
@@ -371,8 +382,19 @@ public static class CorridorWatch
             return reading is null ? line : $"{line}: {reading}";
         }
 
+        /// <summary>Every contact the bot knows now: the classed places of the map, always, and the drone while the sensor has it.</summary>
+        private IEnumerable<Contact> Known()
+        {
+            foreach (var place in Places)
+                if (place.Class is { } of)
+                    yield return new Contact(place.Id, place.Label, Math.Abs(place.Metres - _at.Metres), of, place);
+
+            if (DroneDetected)
+                yield return new Contact(Drone, DroneName, DroneDistance, ContactClass.Hostile, null);
+        }
+
         /// <summary>One moment: the bot reads, its rules claim its channels, it acts, and in a sweep the drone looks. Answers whether anything changed.</summary>
-        private bool Moment(int drone, bool sweep)
+        private bool Moment(MomentKind kind, int drone = DroneDock)
         {
             _drone = drone;
             var changed = false;
@@ -380,10 +402,10 @@ public static class CorridorWatch
             if (DroneDetected && !_droneKnown) Say($"{DroneName} detected at {DroneDistance} m.");
             _droneKnown = DroneDetected;
 
-            if (_target == Drone && !DroneDetected)
+            if (_target is not null && Known().All(c => c.Id != _target))
             {
+                Say($"{_targetLabel} out of sensor range: the target is lost.");
                 _target = null;
-                Say($"{DroneName} out of sensor range: the target is lost.");
                 changed = true;
             }
 
@@ -410,15 +432,9 @@ public static class CorridorWatch
                 Contact? subject = null;
                 if (offer.Action.Kind == MissionActionKind.MoveToward)
                 {
-                    subject = Pick(offer.Action.Subject);
-                    if (subject is null)
-                    {
-                        SayOnce($"{RuleLine(offer.Rule)}: no {Describe(offer.Action.Subject)} known.");
-                        continue;
-                    }
-
                     // Toward where it already stands is nothing to do, and leaves the channel free.
-                    if (subject.Distance == 0) continue;
+                    subject = Claimant(offer);
+                    if (subject is null || subject.Distance == 0) continue;
                 }
 
                 if (winner is null)
@@ -450,38 +466,39 @@ public static class CorridorWatch
                 changed = true;
             }
 
-            // What the bot does with the channel: its rule's move or return, or, free and not
-            // holding, its Evidence Collector working the target.
-            Place? closeTo = null;
-            var recorder = false;
-            var targetPlace = Places.FirstOrDefault(p => p.Id == _target);
-            if (winner is null && _target is not null)
-            {
-                if (targetPlace is not null && Math.Abs(targetPlace.Metres - _at.Metres) > RecorderReach)
-                    closeTo = Places
-                        .Where(p => Math.Abs(p.Metres - targetPlace.Metres) <= RecorderReach)
-                        .OrderBy(p => Math.Abs(p.Metres - _at.Metres))
-                        .FirstOrDefault();
-                else
-                    recorder = true;
-            }
+            // With its movement free and not holding, the bot's Evidence Collector works the target:
+            // it walks the bot to the nearest place in reach first (there always is one, the target
+            // itself), then records.
+            var collecting = winner is null && _target is not null;
+            var targetPlace = PlaceOf(_target);
+            var closeTo = collecting && targetPlace is not null && Math.Abs(targetPlace.Metres - _at.Metres) > RecorderReach
+                ? Places
+                    .Where(p => Math.Abs(p.Metres - targetPlace.Metres) <= RecorderReach)
+                    .OrderBy(p => Math.Abs(p.Metres - _at.Metres))
+                    .First()
+                : null;
+            var recorder = collecting && closeTo is null;
 
-            var walksIntoDrone = toward?.Class == ContactClass.Hostile;
+            // A contact with no place moves, so walking toward it is walking into its sight.
+            var walksIntoIt = toward is { Place: null };
             var moving = winner?.Action.Kind is MissionActionKind.MoveToward or MissionActionKind.ReturnToCraft
                 || closeTo is not null;
+            var hidden = _at.Class == ContactClass.Cover && !moving && !recorder;
 
-            if (walksIntoDrone || (sweep && DroneDistance <= DroneSight && !(_at.Class == ContactClass.Cover && !moving && !recorder)))
+            if (walksIntoIt || (kind == MomentKind.Sweep && DroneDistance <= DroneSight && !hidden))
             {
-                var doing = walksIntoDrone ? "walking toward it"
+                var doing = walksIntoIt ? "walking toward it"
                     : moving ? "as it moved"
                     : recorder ? (targetPlace?.Class == ContactClass.Objective
                         ? $"while the {Collector} was recording"
-                        : $"while the {Collector} worked {LabelOf(_target)}")
+                        : $"while the {Collector} worked {_targetLabel}")
                     : "in the open";
-                var distance = walksIntoDrone ? Math.Min(DroneDistance, DroneSight) : DroneDistance;
-                _spotted = $"Spotted by the {DroneName} at {distance} m, at {_at.Label}, {doing}.";
-                _endingRule = winner is not null ? winner.Rule + 1 : recorder || closeTo is not null ? _targetRule : 0;
-                Note(WalkStepKind.Spotted, _endingRule);
+                var distance = walksIntoIt ? Math.Min(toward!.Distance, DroneSight) : DroneDistance;
+                var spotted = $"Spotted by the {DroneName} at {distance} m, at {_at.Label}, {doing}.";
+                // The second sentence is true only of a program that did not react at all; one that
+                // did has its hold and its letting go in the lines above.
+                _closing = _firedOnHostile ? spotted : $"{spotted} No rule fired on a hostile.";
+                Note(WalkStepKind.Spotted, winner is not null ? winner.Rule + 1 : collecting ? _targetRule : 0);
                 _ended = OutcomeKind.Spotted;
                 return true;
             }
@@ -490,16 +507,16 @@ public static class CorridorWatch
             {
                 case MissionActionKind.ReturnToCraft:
                     Say(RuleLine(winner.Rule));
-                    _endingRule = winner.Rule + 1;
-                    _returnedEmpty = !_recording;
-                    Note(WalkStepKind.ReturnToCraft, _endingRule);
+                    Note(WalkStepKind.ReturnToCraft, winner.Rule + 1);
+                    _closing = _recording
+                        ? "Recorded clean and carried home."
+                        : $"Rule {winner.Rule + 1} sent the bot home without a recording.";
                     _ended = _recording ? OutcomeKind.Recorded : OutcomeKind.Stalled;
                     return true;
-                case MissionActionKind.MoveToward when toward is not null:
-                    var place = Places.First(p => p.Id == toward.Id);
+                case MissionActionKind.MoveToward:
                     if (!Spend()) return true;
-                    Say(RuleLine(winner.Rule, place.Label));
-                    _at = place;
+                    Say(RuleLine(winner.Rule, toward!.Label));
+                    _at = toward.Place!;
                     Note(WalkStepKind.MoveTo, winner.Rule + 1);
                     return true;
             }
@@ -507,13 +524,13 @@ public static class CorridorWatch
             if (closeTo is not null)
             {
                 if (!Spend()) return true;
-                Say($"{Collector} closes on {LabelOf(_target)}: the bot walks to {closeTo.Label}.");
+                Say($"{Collector} closes on {_targetLabel}: the bot walks to {closeTo.Label}.");
                 _at = closeTo;
                 Note(WalkStepKind.MoveTo, _targetRule);
                 return true;
             }
 
-            if (recorder && _passing && !_recording && targetPlace?.Class == ContactClass.Objective)
+            if (recorder && kind == MomentKind.Pass && !_recording && targetPlace?.Class == ContactClass.Objective)
             {
                 Say($"{Collector} recorded {targetPlace.Label}.");
                 _recording = true;
@@ -533,36 +550,43 @@ public static class CorridorWatch
                 return true;
             }
 
-            _ranOut = true;
+            _closing = $"The work span ran out after {MaxMoves} moves.";
             _ended = OutcomeKind.Stalled;
             return false;
         }
 
-        /// <summary>The target channel: the first TARGET that names something present takes it.</summary>
+        /// <summary>
+        /// What an offer's subject picks, or null, said once in the trace, when nothing of its class
+        /// is known. Both channels ask it, so a claim is checked one way.
+        /// </summary>
+        private Contact? Claimant(Offer offer)
+        {
+            var picked = Pick(offer.Action.Subject);
+            if (picked is null) SayOnce($"{RuleLine(offer.Rule)}: no {Describe(offer.Action.Subject)} known.");
+            return picked;
+        }
+
+        /// <summary>The target channel: the first TARGET that names something known takes it.</summary>
         private bool TargetChannel(List<Offer> offers)
         {
-            Offer? winner = null;
+            int? winner = null;
             foreach (var offer in offers.Where(o => o.Action.Kind == MissionActionKind.Target))
             {
-                var picked = Pick(offer.Action.Subject);
-                if (picked is null)
-                {
-                    SayOnce($"{RuleLine(offer.Rule)}: no {Describe(offer.Action.Subject)} known.");
-                    continue;
-                }
+                if (Claimant(offer) is not { } picked) continue;
 
                 if (winner is null)
                 {
-                    winner = offer;
+                    winner = offer.Rule;
                     if (picked.Id == _target) continue;
                     _target = picked.Id;
+                    _targetLabel = picked.Label;
                     _targetRule = offer.Rule + 1;
                     Say(RuleLine(offer.Rule, picked.Label));
                     return true;
                 }
 
-                if (offer.Rule != winner.Rule)
-                    SayOnce($"Rule {offer.Rule + 1} wanted the target; rule {winner.Rule + 1} had it.");
+                if (offer.Rule != winner)
+                    SayOnce($"Rule {offer.Rule + 1} wanted the target; rule {winner + 1} had it.");
             }
 
             return false;
@@ -582,9 +606,6 @@ public static class CorridorWatch
             _ => "returning",
         };
 
-        private string LabelOf(string? id) =>
-            id == Drone ? DroneName : Places.FirstOrDefault(p => p.Id == id)?.Label ?? $"[{id}]";
-
         /// <summary>The reading behind a distance condition, for its trace line, or null for any other.</summary>
         private string? Reading(MissionCondition? condition) =>
             condition is { Kind: MissionConditionKind.ContactDistance } && Pick(condition.Subject) is { } contact
@@ -592,23 +613,15 @@ public static class CorridorWatch
                 : null;
 
         /// <summary>
-        /// The contact a subject picks from where the bot stands now, or null when nothing of its
-        /// class is known. Places are on the site's map and always known; the drone only inside the
-        /// sensor's range; this site has no resource and no other crew.
+        /// The known contact a subject picks from where the bot stands now, or null when nothing of
+        /// its class is known (this site has no resource and no other crew).
         /// </summary>
         private Contact? Pick(MissionSubject? subject)
         {
             if (subject is null) return null;
 
-            var candidates = subject.Class == ContactClass.Hostile
-                ? DroneDetected ? new[] { new Contact(Drone, DroneName, DroneDistance, ContactClass.Hostile) } : Array.Empty<Contact>()
-                : Places
-                    .Where(p => p.Class == subject.Class)
-                    .Select(p => new Contact(p.Id, p.Label, Math.Abs(p.Metres - _at.Metres), subject.Class))
-                    .ToArray();
-
             Contact? best = null;
-            foreach (var one in candidates)
+            foreach (var one in Known().Where(c => c.Class == subject.Class))
             {
                 // Strictly better only, so of equal distances the first in the list is kept.
                 if (best is null
@@ -658,37 +671,25 @@ public static class CorridorWatch
         private MissionOutcome Finish()
         {
             var kind = _ended!.Value;
-            switch (kind)
+            Say(_closing ?? Stall());
+            return new MissionOutcome(kind, kind switch
             {
-                case OutcomeKind.Spotted:
-                    // Who saw the bot, from how far, where and doing what: the instruments, never the
-                    // answer. The second sentence is true only of a program that did not react at
-                    // all; one that did has its hold and its letting go in the lines above.
-                    Say(_firedOnHostile ? _spotted! : $"{_spotted} No rule fired on a hostile.");
-                    return new MissionOutcome(kind, $"Spotted by the {DroneName}: nothing recorded", _trace);
-                case OutcomeKind.Recorded:
-                    Say("Recorded clean and carried home.");
-                    return new MissionOutcome(kind, "Recording made", _trace);
-                default:
-                    // Home without a recording is a rule's doing and names it; the rest are a walk
-                    // that stopped, worded by what the bot was doing when it did.
-                    var target = Places.FirstOrDefault(p => p.Id == _target);
-                    if (_ranOut)
-                        Say($"The work span ran out after {MaxMoves} moves.");
-                    else if (_returnedEmpty)
-                        Say($"Rule {_endingRule} sent the bot home without a recording.");
-                    else if (_recording)
-                        Say("The bot held the recording and no rule brought it home.");
-                    else if (_holding)
-                        Say($"The bot held position at {_at.Label}, and nothing was recorded.");
-                    else if (_target is null)
-                        Say($"No rule gave the bot a target, and the {Collector} recorded nothing.");
-                    else if (target?.Class != ContactClass.Objective)
-                        Say($"The {Collector} worked {LabelOf(_target)}, which is not an objective, and recorded nothing.");
-                    else
-                        Say($"Nothing passed {target.Label} while the {Collector} was on it.");
-                    return new MissionOutcome(kind, "Nothing recorded", _trace);
-            }
+                OutcomeKind.Spotted => $"Spotted by the {DroneName}: nothing recorded",
+                OutcomeKind.Recorded => "Recording made",
+                _ => "Nothing recorded",
+            }, _trace);
+        }
+
+        /// <summary>A walk that stopped by itself, worded by what the bot was doing when it did.</summary>
+        private string Stall()
+        {
+            if (_recording) return "The bot held the recording and no rule brought it home.";
+            if (_holding) return $"The bot held position at {_at.Label}, and nothing was recorded.";
+            if (_target is null) return $"No rule gave the bot a target, and the {Collector} recorded nothing.";
+            var target = PlaceOf(_target);
+            return target?.Class != ContactClass.Objective
+                ? $"The {Collector} worked {_targetLabel}, which is not an objective, and recorded nothing."
+                : $"Nothing passed {target.Label} while the {Collector} was on it.";
         }
     }
 }

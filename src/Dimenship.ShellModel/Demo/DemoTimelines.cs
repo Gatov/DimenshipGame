@@ -65,12 +65,12 @@ public static class DemoTimelines
     private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
     /// <summary>
-    /// A walk's natural length per metre of corridor, in permille of the span, and the length of a
-    /// move between places the corridor does not measure. Eleven puts the preset's one walk from the
-    /// landing into reach at the corner (36 m) at 396, where its two walks via the alcove ended at
-    /// 400 before the Evidence Collector walked the bot in by itself, so the trip keeps its timing.
+    /// A walk's natural length per metre the step says it covered, in permille of the span. Eleven
+    /// puts the preset's one walk from the landing into reach at the corner (36 m) at 396, where its
+    /// two walks via the alcove ended at 400 before the Evidence Collector walked the bot in by
+    /// itself, so the trip keeps its timing.
     /// </summary>
-    private const int MovePerMetre = 11, MoveLength = 200;
+    private const int MovePerMetre = 11;
 
     private const int WaitedLength = 50, RecordingLength = 100, AlarmLength = 150, ReturnLength = 200;
     private const int WorkSpan = 1000;
@@ -274,6 +274,7 @@ public static class DemoTimelines
     {
         var steps = new List<Unplaced>();
         var at = Landing;
+        var metres = 0;
 
         void Add(TimelineEventKind kind, string to, int length)
         {
@@ -286,7 +287,8 @@ public static class DemoTimelines
             switch (step.Kind)
             {
                 case WalkStepKind.MoveTo:
-                    Add(TimelineEventKind.Move, step.Waypoint, MoveLengthOf(at, step.Waypoint));
+                    Add(TimelineEventKind.Move, step.Waypoint, Math.Max(MinimumLength, Math.Abs(step.Metres - metres) * MovePerMetre));
+                    metres = step.Metres;
                     break;
                 case WalkStepKind.HoldPosition:
                     // The first hold is stretched to the patrol's leaving when it is the anchor; any
@@ -308,16 +310,6 @@ public static class DemoTimelines
 
         stoppedAt = at;
         return steps;
-    }
-
-    /// <summary>A move's natural length: by the metres between the two places, or a fixed beat where either is unmeasured.</summary>
-    private static int MoveLengthOf(string from, string to)
-    {
-        var a = CorridorWatch.Places.FirstOrDefault(p => p.Id == from);
-        var b = CorridorWatch.Places.FirstOrDefault(p => p.Id == to);
-        return a is null || b is null
-            ? MoveLength
-            : Math.Max(MinimumLength, Math.Abs(a.Metres - b.Metres) * MovePerMetre);
     }
 
     /// <summary>

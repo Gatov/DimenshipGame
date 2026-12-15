@@ -101,15 +101,13 @@ public static class ProgramVocabulary
         Catalog.Schematics.All.Select(one => new VocabularyOption(one.Id.Value, Title(one.Id.Value)))
             .ToList();
 
-    public static readonly IReadOnlyList<VocabularyOption> Comparisons = new[]
-    {
-        new VocabularyOption(nameof(Comparison.LessThan), "Less Than"),
-        new VocabularyOption(nameof(Comparison.LessOrEqual), "At Most"),
-        new VocabularyOption(nameof(Comparison.Equal), "Equals"),
-        new VocabularyOption(nameof(Comparison.NotEqual), "Not Equals"),
-        new VocabularyOption(nameof(Comparison.GreaterOrEqual), "At Least"),
-        new VocabularyOption(nameof(Comparison.GreaterThan), "Greater Than"),
-    };
+    /// <summary>
+    /// The comparisons, from the list the demo's resolver words its trace with, so a block and the
+    /// debrief cannot word one comparison two ways. Its ids are the kernel's <c>Comparison</c> names,
+    /// which this mock's own <see cref="Comparison"/> repeats member for member.
+    /// </summary>
+    public static readonly IReadOnlyList<VocabularyOption> Comparisons =
+        CorridorWatch.Comparisons.Select(one => new VocabularyOption(one.Id.ToString(), one.Label)).ToList();
 
     public static readonly IReadOnlyList<VocabularyOption> Statuses = new[]
     {

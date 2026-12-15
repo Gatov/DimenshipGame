@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -15,7 +16,7 @@ public class DemoTimelinesTests
     private static MissionSubject Farthest(ContactClass of) => new(MissionSelector.Farthest, of);
     private static MissionAction Toward(MissionSubject subject) => new(MissionActionKind.MoveToward, subject);
     private static MissionAction Target(MissionSubject subject) => new(MissionActionKind.Target, subject);
-    private static MissionCondition Distance(MissionSubject subject, MissionComparison comparison, int metres) =>
+    private static MissionCondition Distance(MissionSubject subject, Comparison comparison, int metres) =>
         new(MissionConditionKind.ContactDistance, subject, comparison, metres);
     private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
     private static MissionRule Rule(int priority, MissionCondition? when, params MissionStatement[] then) => new(when, then, priority);
@@ -29,10 +30,10 @@ public class DemoTimelinesTests
     private static MissionAction Do(MissionActionKind kind) => new(kind);
 
     private static readonly MissionCondition Holding =
-        new(MissionConditionKind.SelfHolds, Comparison: MissionComparison.GreaterOrEqual, Value: 1, Cargo: CorridorWatch.Recording);
+        new(MissionConditionKind.SelfHolds, Comparison: Comparison.GreaterOrEqual, Value: 1, Cargo: CorridorWatch.Recording);
 
     /// <summary>At cover: the alcove and the corner both are.</summary>
-    private static readonly MissionCondition AtCover = Distance(Nearest(ContactClass.Cover), MissionComparison.LessThan, 1);
+    private static readonly MissionCondition AtCover = Distance(Nearest(ContactClass.Cover), Comparison.LessThan, 1);
 
     /// <summary>The fix with its second rule, the one that brings the recording home, replaced or removed.</summary>
     private static MissionProgram FixWithRuleTwo(MissionRule? rule) => new(
@@ -50,7 +51,7 @@ public class DemoTimelinesTests
 
     /// <summary>The fix whose second rule detours by the alcove before returning: Recorded, by a long tail.</summary>
     private static MissionProgram DetoursHome => FixWithRuleTwo(Rule(50, Holding, new MissionBranch(
-        new[] { new MissionArm(Distance(Nearest(ContactClass.Objective), MissionComparison.LessThan, 30), new MissionStatement[] { Toward(Farthest(ContactClass.Cover)) }) },
+        new[] { new MissionArm(Distance(Nearest(ContactClass.Objective), Comparison.LessThan, 30), new MissionStatement[] { Toward(Farthest(ContactClass.Cover)) }) },
         new MissionStatement[] { Do(MissionActionKind.ReturnToCraft) })));
 
     /// <summary>The preset: straight into reach and recording at once, at the corner before the patrol is.</summary>
@@ -62,9 +63,9 @@ public class DemoTimelinesTests
     /// </summary>
     private static MissionProgram IsSpottedAfterManyMoves => new(new[]
     {
-        Rule(20, Distance(Nearest(ContactClass.Cover), MissionComparison.GreaterThan, 5), Toward(Nearest(ContactClass.Cover))),
+        Rule(20, Distance(Nearest(ContactClass.Cover), Comparison.GreaterThan, 5), Toward(Nearest(ContactClass.Cover))),
         Rule(10, null, Target(Nearest(ContactClass.Objective))),
-        Rule(30, Distance(Nearest(ContactClass.Hostile), MissionComparison.LessThan, 30), Toward(Farthest(ContactClass.Cover))),
+        Rule(30, Distance(Nearest(ContactClass.Hostile), Comparison.LessThan, 30), Toward(Farthest(ContactClass.Cover))),
     });
 
     /// <summary>
@@ -249,15 +250,14 @@ public class DemoTimelinesTests
     public void ABotAtTheCornerBeforeThePatrol_StandsThere_UntilThePatrolArrives_ThenTripsTheAlarm()
     {
         // No program reaches the corner that early now that a walk's length is its metres (the
-        // preset arrives at 396), so the walk is written by hand, to a place the corridor does not
-        // measure, which is drawn at the fixed beat of 200.
+        // preset arrives at 396), so the walk is written by hand: 18 m, drawn over 198.
         var early = new MissionWalk(
             new MissionOutcome(OutcomeKind.Spotted, "", Array.Empty<string>()),
-            new[] { new WalkStep(WalkStepKind.MoveTo, "cellar", 1), new WalkStep(WalkStepKind.Spotted, "cellar", 1) });
+            new[] { new WalkStep(WalkStepKind.MoveTo, "cellar", 1, 18), new WalkStep(WalkStepKind.Spotted, "cellar", 1, 18) });
 
         Assert.That(DemoTimelines.DayBehind(early).Bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, "cellar", 0, 200),
+            E(TimelineEventKind.Move, Landing, "cellar", 0, 198),
             E(TimelineEventKind.Alarm, "cellar", "cellar", DemoTimelines.PatrolArrives, 500),
             E(TimelineEventKind.Return, "cellar", Landing, 500, 700),
         }));

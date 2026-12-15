@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
@@ -46,9 +47,6 @@ public enum MissionSelector { Nearest, Farthest }
 /// </summary>
 public enum ContactClass { Hostile, Resource, Objective, Cover, Crew }
 
-/// <summary>How a reading is compared with a rule's number. The six the vessel blocks offer.</summary>
-public enum MissionComparison { LessThan, LessOrEqual, Equal, NotEqual, GreaterOrEqual, GreaterThan }
-
 /// <summary>
 /// One subject of a sentence: a selector over a class (<c>NEAREST HOSTILE</c>). A subject with
 /// nothing of its class present has no answer, and the condition reading it is false and the verb
@@ -61,12 +59,13 @@ public sealed record MissionSubject(MissionSelector Selector, ContactClass Class
 /// <see cref="MissionConditionKind.ContactDistance"/> and <see cref="Cargo"/> by
 /// <see cref="MissionConditionKind.SelfHolds"/>; null where read is a condition that never holds, so
 /// a half-filled block cannot match by accident. <see cref="Value"/> is whole metres for a distance and
-/// a count for a cargo.
+/// a count for a cargo. <see cref="Comparison"/> is the kernel's own (<c>Dimenship.Core.Programs</c>), the
+/// six the vessel blocks offer, so the mission and vessel languages compare with one enum.
 /// </summary>
 public sealed record MissionCondition(
     MissionConditionKind Kind,
     MissionSubject? Subject = null,
-    MissionComparison Comparison = MissionComparison.LessThan,
+    Comparison Comparison = Comparison.LessThan,
     int Value = 0,
     string? Cargo = null);
 

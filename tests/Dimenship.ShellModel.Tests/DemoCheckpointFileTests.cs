@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using System.Text.Json.Nodes;
 using Dimenship.ShellModel.Demo;
 using NUnit.Framework;
@@ -8,7 +9,7 @@ public class DemoCheckpointFileTests
 {
     private static MissionAction Take => new(MissionActionKind.Target, new MissionSubject(MissionSelector.Farthest, ContactClass.Objective));
     private static MissionAction Wait => new(MissionActionKind.HoldPosition);
-    private static MissionCondition Holding => new(MissionConditionKind.SelfHolds, Comparison: MissionComparison.NotEqual, Value: 2, Cargo: CorridorWatch.Recording);
+    private static MissionCondition Holding => new(MissionConditionKind.SelfHolds, Comparison: Comparison.NotEqual, Value: 2, Cargo: CorridorWatch.Recording);
     private static MissionCondition Hostile => CorridorWatch.HoldWhileHostileNear.When!;
 
     /// <summary>The preset with the hold rule added at the bottom, the authored fix.</summary>

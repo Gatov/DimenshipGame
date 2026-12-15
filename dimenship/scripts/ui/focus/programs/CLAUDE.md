@@ -24,7 +24,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   lists, their ids the neutral enums' names. **Corridor Watch**, first in the library, is the evidence
   bot's preset: `TARGET nearest objective` (priority 10) and `IF SELF holds Recording at least 1 THEN
   RETURN TO CRAFT` (priority 50). `MissionDraftBridge` is the one place a draft and a `MissionProgram`
-  are converted, by slot position, and it refuses a program holding an `Other`, because that has no
+  are converted, finding each slot by the kind the block's spec declares and never by position (so
+  rewording a block cannot swap what the resolver reads), and it refuses a program holding an `Other`, because that has no
   block to come back as. The player's edits survive a view change because the list is parked on
   `ShellContext.Programs` (`Zone.Show` frees the panel on every switch); `PendingProgramKey` is
   how the demo opens a program and `SelectedProgramKey` how the director learns which is showing.

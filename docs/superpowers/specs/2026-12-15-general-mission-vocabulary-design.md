@@ -62,7 +62,8 @@ wants from it, and for the demo it keeps the fix to drops and no typing (Decisio
 
 The code follows the words: `MissionConditionKind { ContactDistance, SelfHolds, Other }`,
 `MissionActionKind { Target, MoveToward, HoldPosition, ReturnToCraft, Other }`, a `MissionSubject`
-(selector and class), a `MissionComparison`, and in the mock `ConditionKind.ContactDistance`,
+(selector and class), the kernel's own `Dimenship.Core.Programs.Comparison` (one list,
+`CorridorWatch.Comparisons`, words it for the trace and the mock's dropdown alike), and in the mock `ConditionKind.ContactDistance`,
 `SelfHolds`, `ActionKind.Target`, `MoveToward`, `HoldPosition`, `ReturnToCraft`, appended after the
 vessel members, and `SlotKind.Selector`, `ContactClass`, `Cargo` where `Waypoint` was.
 `WalkStepKind.WaitForPatrol` becomes `HoldPosition` in place, keeping its number.
@@ -208,7 +209,8 @@ is the owner's "the job belongs to the equipment". The demo's fifth directive sa
 - **The animation** lays the bot out from the walk's steps, as before. A walk can now hold position
   and still be spotted (a hold that let go too early), so the alarm, when there is one, is the step
   anchored to the drone's watch, and a hold before it is drawn before it. A move's natural length is
-  now 11 permille per metre walked, where it was a flat 200 per move: the preset walks into reach in
+  now 11 permille per metre walked, read from the metres each walk step carries (so the timeline
+  needs no second copy of the corridor's map), where it was a flat 200 per move: the preset walks into reach in
   one move where it walked in two, and drawn at 200 it would have reached the corner twice as fast.
   At 11 it reaches the corner at 396 (it was 400), so the drone, the cleaner and the trip keep their
   timing.

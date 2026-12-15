@@ -101,7 +101,8 @@ and `StagePose.Cleaner`, which joins the hand-written equality): one walk from V
 for every program, and standing only while she walks (`CleanerAt` is null outside it); the stage draws
 her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`: heavy corner brackets with a pulsing lamp and the word REC, closed on the cleaner and walking with her while she is in the corridor, and standing east of the bot when nobody is; a bot under 40 pixels, a card's, keeps the brackets and lamp alone). `StagePose.Recording` is that step, which the feed's header words `RECORDING`, and **`StagePose.PatrolInFocus` is the camera's glance at the patrol**: true for the first half (`PatrolGlancePermille`, 500) of a step in which the bot waits the patrol out or is caught by it, so the feed shows what the bot is waiting for and then comes back to the bot. Before it the patrol's watch stood at the feed's right edge or past it, and the alarm rang over a drone nobody could see. The bot's alarm, when it has one, sounds while the patrol is at its watch, and otherwise its first
 hold ends as the patrol leaves, with the steps around that anchor compressed to fit and never the
-anchor moved (a walk's natural move length is 11 permille per metre walked, so the preset's walk into
+anchor moved (a walk's natural move length is 11 permille per metre walked, read from the metres
+each `WalkStep` carries, so the preset's walk into
 reach still reaches the corner at 396), because the patrol
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
 so a stall holding the recording never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.

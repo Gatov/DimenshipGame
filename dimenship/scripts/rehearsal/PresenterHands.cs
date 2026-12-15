@@ -54,8 +54,15 @@ public sealed class PresenterHands
             && button.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The first visible label in tree order whose text contains <paramref name="text"/>, in any case.</summary>
-    public Control? Label(string text) =>
-        All<Godot.Label>("Label").FirstOrDefault(label =>
+    public Control? Label(string text) => LabelsWith(text).FirstOrDefault();
+
+    /// <summary>
+    /// Every visible label in tree order whose text contains <paramref name="text"/>, in any case:
+    /// the one matching rule every lookup by words uses, so a drag source and its drop target can
+    /// never be found by two different rules.
+    /// </summary>
+    private IEnumerable<Godot.Label> LabelsWith(string text) =>
+        All<Godot.Label>("Label").Where(label =>
             label.IsVisibleInTree() && label.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
@@ -128,9 +135,7 @@ public sealed class PresenterHands
         // The entry class is private to the palette; its drag source is found as the panel above
         // the label, which is all that is needed of it. Only labels inside an entry count, so a
         // block on the canvas with the same words is never taken for the palette's.
-        var entry = await Until(() => All<Godot.Label>("Label")
-            .Where(label => label.IsVisibleInTree()
-                && label.Text.Contains(paletteEntry, StringComparison.OrdinalIgnoreCase))
+        var entry = await Until(() => LabelsWith(paletteEntry)
             .Select(label => Ancestor<PanelContainer>(label, panel => panel.GetType().Name == "Entry"))
             .FirstOrDefault(found => found is not null), UiWaitMs);
         var onto = await Until(target, UiWaitMs);
@@ -160,8 +165,7 @@ public sealed class PresenterHands
     /// the canvas and the preset's own rules above it can carry the same words (<c>EVERY TICK</c>).
     /// </summary>
     public T? Last<T>(string text) where T : Control =>
-        All<Godot.Label>("Label")
-            .Where(label => label.IsVisibleInTree() && label.Text.Contains(text, StringComparison.OrdinalIgnoreCase))
+        LabelsWith(text)
             .Select(label => Ancestor<T>(label, _ => true))
             .LastOrDefault(found => found is not null);
 
