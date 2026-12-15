@@ -84,9 +84,10 @@ closing "at dawn, home time"; and Mara's next request, to find who sent the cour
 ### Beat 4 — the lawyer (one sentence, about 0:30)
 
 *A message, stretched thin across the strata, from Mara Quell, my lawyer: "They close the case at
-dawn, home time. Bring me something real."* Drawing: `lawyer.svg`, Mara as a woman with
-shoulder-length hair, a jacket over an open blouse, holding the message up on a tablet. A figure
-and not a likeness, because the face is the owner's to decide.
+dawn, home time. Bring me something real."* Drawing: `lawyer.svg`, Mara standing full length
+in a high-collared long coat, belted, and riding boots, her hair up in a bun, reading the message
+on a tablet in her hand. Traced from the owner's reference, and still a figure and not a likeness:
+the reference leaves the face blank.
 
 At a minute to a day, a dawn some hours off at home is months in the refuge stratum: a deadline
 the player feels, and long enough to build, send and fail.
@@ -267,6 +268,10 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-13: `lawyer.svg` is redrawn as Mara. It predated the story and showed a man in a tie, and
   a black-box playtest read the plate as a different character from the Mara Quell the sentence
   names.
+- 2026-12-15: `lawyer.svg` is redrawn from the owner's reference drawing of Mara, full length in a
+  long coat, traced to strokes so it stays line art the laser draws. A tinted raster of the
+  reference was considered and rejected: the reference is itself line art, so a raster would only
+  lose the trace and the drawings' common halo.
 - 2026-12-14: §3 is redrafted to the owner's direction. The write-once archives are dropped as
   implausible: every record can be forged, and only what people saw cannot. Lagging strata, where
   the murder night can still be watched, replace them; the CCTV clip joins the forged records; the
