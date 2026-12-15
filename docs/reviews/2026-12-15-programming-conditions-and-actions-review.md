@@ -1,8 +1,9 @@
 # Programming — General Conditions and Actions
 
 Date: 2026-12-15
-Status: Recommendations for the project owner. Nothing here is decided, and nothing in `src/`,
-`dimenship/` or the other documents is changed by it.
+Status: Recommendations for the project owner. Nothing in `src/`, `dimenship/` or the other
+documents is changed by it. The owner's first answers to the open questions are recorded in *The
+owner's answers* near the end; the proposals above that section are as first written.
 Perspective: game designer, with the kernel's determinism contract in hand
 
 ## Goal
@@ -667,6 +668,57 @@ charge levels, or variables.
 9. **Hostile behaviour: authored timelines only, or hostiles that run programs of their own** in
    the same language? The second is elegant and makes "program archaeology" (Programming v0.1
    §4.3) literal. It also doubles what a site author has to test.
+
+## The owner's answers, 2026-12-15
+
+Given the same day, by question number. Two are still open and say so.
+
+1. **A simulated site is a possible replacement, not a commitment.** Development is now on the
+   presentation: a version of each part exists, and parts are enhanced or replaced to improve the
+   feel of the game. Replacing a scripted part with a simulated one is one of those replacements,
+   made where it improves the feel. So the stages of the Recommendation are candidates to take up
+   one at a time, and Stage 0's amendments to the other documents wait for the first one taken.
+2. **Activating the camouflage fitting freezes the bot** (reading (b)). The owner adds that the
+   fitting itself is a suggestion for making the first evidence mission generic, and not a hard
+   design requirement.
+3. **`locks` is for distributing fire**: focusing it, dispersing it, or a specific distribution.
+   The filter form covers the third: `TARGET NEAREST HOSTILE with locks < 2` puts at most two
+   more bots on a target before the next bot looks elsewhere.
+4. **One axis for now.** More is added when a site needs it.
+5. **Open: the owner asked for suggestions.** Offered, untested:
+   - **The unit is the metre, written `m`.** It needs no teaching, `hostile within 40 m` reads as
+     a sentence, and one unit at every site is what lets a program travel. The Mission Monitor is
+     a sensor reconstruction and need not be to scale, as the schematic is a diagram and not a
+     map. The kernel stores millimetres, by its own milli-unit convention, so `40000` is 40 m and a
+     speed is millimetres per tick, shown as m/s.
+   - **Starting speeds:** a walking bot 1 m/s, the security drone 1.5 m/s, a thruster miner
+     10 m/s. On an 80 m corridor the evidence bot then walks about 35 s to the corner and 35 s
+     back out of the site's 200 ticks of work, which leaves room to hide and to record.
+   - **Starting ranges:** the drone sees 20 m; a basic sensor array sees 30 m and a deep scan
+     array 45 m; a recorder reaches 10 m and a mining laser 15 m; camouflage runs 10 s and
+     recharges for 5 s.
+   - **One rule to tune by:** warning time is `(our sense range - their sense range) / closing
+     speed`, and a rule can only react inside it. With the numbers above it is 4 s, and a site
+     where it is zero or less is one no program can pass, whatever its cards.
+6. **A SIMULATE button, giving an estimate of the time and a success rate.** It runs the same
+   code and shows less, and may deliberately leave out what is not known. This fits Proposal 3.7
+   and answers its worry about the first failure: the estimate runs against what the vessel
+   *knows* of the site, and the launch against the site as it is. A rate that is not a roll
+   follows from that: run the site as known under each way its unknowns could turn out, and
+   report the share that succeed. A surveyed site then reads 100% or 0%, and an unsurveyed one
+   reads the honest spread (the review's P6: unknown site properties supply the uncertainty that
+   dice would).
+7. **Open: the question was unclear as asked.** Restated: when none of the player's rules applies,
+   what makes a miner mine? Either the bot does it by itself, with the player's rules only
+   interrupting (a built-in job), or the preset program already holds ordinary low-priority cards
+   for it (`TARGET NEAREST RESOURCE`, `USE Mining Laser ON TARGET`, return when full) that the
+   player can read and edit. This review recommends the second.
+8. **The base will have programs; no craft program is in view.** The question was about the base
+   (this document's "vessel" is the Dimenship, not the mission craft): whether a base program
+   should be able to say `ANY FACTORY` where today it names one facility. Nothing needs it yet,
+   so it waits until base programs are built.
+9. **Hostiles will run the real simulation at some point, and it is not a priority.** Authored
+   timelines until then.
 
 ## What this review did not do
 
