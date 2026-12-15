@@ -78,7 +78,7 @@ closing "at dawn, home time"; and Mara's next request, to find who sent the cour
 |---|---|---|
 | 1 | `intro_1.svg`: the researcher at the console in the Dimenship's control room, leaning to the keys under the alarm lamp, the AI's countdown 3:59 hanging over the screen where its warning shows | *I was tuning the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him.* |
 | 2 | `intro_2.svg`: the sensor array and the enforcement threat: the hangar dome and the dish sweeping the sky, fighters and pods coming in on dashed tracks, a reticle on the last | *Enforcement was already on its way. It gave me four minutes.* |
-| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.* |
+| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts; once the sentence is read, the vessel folds edge-on and fades under a contracting ripple, and the blueprint stays round the place it stood | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.* |
 | 4 | `intro_4.svg`: the shift into the void: the ring riding a plane of the world as a sheet of it folds away below, and a craft dropping in a cone of light onto a rock of the stratum | *Here I can think. I can plan. I can't go back — but my machines can.* |
 
 ### Beat 4 — the lawyer (one sentence, about 0:30)

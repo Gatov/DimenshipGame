@@ -9,9 +9,11 @@ namespace Dimenship.Ui;
 /// the file is missing, and then <see cref="Problem"/> names the path. <see cref="Drawing"/> is the
 /// art read as strokes for a laser trace, null when the file is missing or reaches outside the
 /// traceable subset; art outside the subset is not a problem, because its finished picture is
-/// still whole, and it is faded in rather than traced.
+/// still whole, and it is faded in rather than traced. <see cref="Shift"/> is the drawing split at
+/// its shift layer (<see cref="SvgShiftLayer"/>), null for a drawing with none, which is every one
+/// but the intro's vessel; a plate lets that layer go once its sentence is read.
 /// </summary>
-public sealed record DemoArtEntry(string Path, string? Svg, SvgDrawing? Drawing, string? Problem);
+public sealed record DemoArtEntry(string Path, string? Svg, SvgDrawing? Drawing, string? Problem, SvgShiftLayer? Shift = null);
 
 /// <summary>
 /// Loads the line art a demo plate or briefing draws (<see cref="Dimenship.ShellModel.Demo.Beat.Art"/>),
@@ -69,6 +71,8 @@ public static class DemoArtLibrary
                 $"Demo art: '{path}' is outside the traceable subset ({parsed.Warnings[0]}); it fades in instead of being traced.");
         }
 
-        return new DemoArtEntry(path, svg, parsed.Drawing, null);
+        // A shift layer only for a drawing that traces: the shift begins on the finished trace.
+        var shift = parsed.Drawing is null ? null : SvgShiftLayer.Split(svg);
+        return new DemoArtEntry(path, svg, parsed.Drawing, null, shift);
     }
 }

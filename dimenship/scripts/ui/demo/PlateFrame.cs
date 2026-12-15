@@ -200,12 +200,15 @@ public sealed partial class PlateFrame : BoxContainer
     /// Draws one moment: steps before <see cref="PlateMoment.Step"/> whole, the step under way as
     /// far as it has got, and later steps not yet begun. A sentence not yet on is transparent
     /// rather than hidden, so it keeps its place and the lines above it do not move as it arrives.
+    /// A drawing with a shift layer lets it go in its step's hold (<see cref="PlateShift"/>), so a
+    /// plate finished at a press ends with the layer gone, as one played through does.
     /// </summary>
     public void Show(PlateMoment moment)
     {
         for (var i = 0; i < _arts.Count; i++)
         {
             _arts[i].Trace(i < moment.Step ? 1000 : i == moment.Step ? moment.TracePermille : 0);
+            _arts[i].Shift(PlateShift.Permille(moment, i));
         }
 
         for (var i = 0; i < _sentences.Count; i++)

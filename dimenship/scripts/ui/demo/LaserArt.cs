@@ -32,6 +32,14 @@ namespace Dimenship.Ui;
 /// trace and not the picture. A missing file, or art that will not rasterise, is a
 /// <see cref="Problem"/>, and the caller decides what to show in its place.
 /// </para>
+/// <para>
+/// <b>A drawing with a shift layer can let it go</b> (<see cref="Shift"/>, <see cref="SvgShiftLayer"/>):
+/// the whole drawing is traced and settles as one raster, and once a shift begins that raster gives
+/// way to two, the rest and the layer, which stacked are the same picture; the layer then folds
+/// edge-on and fades under the ripple <see cref="PlateShiftRipple"/> answers, drawn here as vectors
+/// in the projection colour over its halo, as a trace is. Each half has its own projection material,
+/// because the shader discards a modulate and the layer's fade goes through its tint.
+/// </para>
 /// </summary>
 public sealed partial class LaserArt : Control
 {
@@ -44,8 +52,19 @@ public sealed partial class LaserArt : Control
     /// <summary>The laser's head is a dot this many times the line's width across.</summary>
     private const float HeadWidths = 2f;
 
+    /// <summary>A ripple ring's width in drawing units, the intro's outline weight (its detail weight read as a hairline on screen), and how finely it is drawn.</summary>
+    private const float RippleWidth = 3f;
+    private const int RippleSegments = 64;
+
     private readonly TextureRect _raster;
     private readonly ShaderMaterial? _glow;
+
+    /// <summary>The drawing without its shift layer, and the layer alone: shown only while a shift is under way or done.</summary>
+    private readonly TextureRect _rest, _layer;
+    private readonly ShaderMaterial? _restGlow, _layerGlow;
+
+    /// <summary>How far the shift layer has gone, 0 to 1000; 0 for a drawing with none.</summary>
+    private int _shift;
 
     private DemoArtEntry? _entry;
     private int _permille;
@@ -79,6 +98,9 @@ public sealed partial class LaserArt : Control
         ProjectionGlow.Apply(_raster, _glow);
         AddChild(_raster);
 
+        _rest = Half(out _restGlow);
+        _layer = Half(out _layerGlow);
+
         Resized += Layout;
     }
 
@@ -109,6 +131,9 @@ public sealed partial class LaserArt : Control
         _entry = entry;
         Problem = entry.Problem;
         _permille = 0;
+        _shift = 0;
+        _rest.Texture = null;
+        _layer.Texture = null;
         _frame = null;
         _fadeMs = null;
         _canvas = entry.Drawing?.Canvas ?? (0, 0);
@@ -150,6 +175,23 @@ public sealed partial class LaserArt : Control
         ApplyTrace();
     }
 
+    /// <summary>
+    /// Lets the drawing's shift layer go to <paramref name="permille"/>, clamped to 0..1000: at 0 the
+    /// drawing is whole, at 1000 the layer is gone. A drawing with no shift layer, or one not yet
+    /// traced whole, ignores it, so a plate can hand every drawing its step's shift.
+    /// </summary>
+    public void Shift(int permille)
+    {
+        permille = _entry?.Shift is null ? 0 : Math.Clamp(permille, 0, 1000);
+        if (permille == _shift)
+        {
+            return;
+        }
+
+        _shift = permille;
+        ApplyTrace();
+    }
+
     public override void _Process(double delta)
     {
         // Redrawn every frame only while fading: a settled drawing is the raster alone, and
@@ -177,6 +219,8 @@ public sealed partial class LaserArt : Control
 
     public override void _Draw()
     {
+        DrawRipple();
+
         if (_frame is null || _fit.ScalePermille <= 0)
         {
             return;
@@ -238,8 +282,10 @@ public sealed partial class LaserArt : Control
         if (_entry.Drawing is { } drawing)
         {
             _frame = _permille >= 1000 && _fadeMs is null ? null : StrokeTrace.At(drawing, _permille);
-            _raster.Visible = _permille >= 1000 && _raster.Texture is not null;
+            var shifting = Shifting;
+            _raster.Visible = _permille >= 1000 && _raster.Texture is not null && !shifting;
             RasterAlpha(1f);
+            ApplyShift(shifting);
         }
         else
         {
@@ -296,6 +342,17 @@ public sealed partial class LaserArt : Control
             StageGeometry.Scale(_canvas.H, _fit.ScalePermille));
         _raster.Texture = texture;
 
+        if (_entry.Shift is { } shift)
+        {
+            // The halves at the whole drawing's fit, so stacked they stand exactly where it does.
+            foreach (var (half, svgHalf, name) in new[] { (_rest, shift.Rest, "rest"), (_layer, shift.Layer, "shift") })
+            {
+                half.Position = _raster.Position;
+                half.Size = _raster.Size;
+                half.Texture = SvgRaster.Rasterise($"{key}#{name}", svgHalf, _fit.ScalePermille);
+            }
+        }
+
         ApplyTrace();
     }
 
@@ -334,6 +391,93 @@ public sealed partial class LaserArt : Control
         else
         {
             _raster.SelfModulate = tint;
+        }
+    }
+
+    /// <summary>Whether the shift layer is going or gone: the drawing is whole and both halves rasterised.</summary>
+    private bool Shifting =>
+        _shift > 0 && _permille >= 1000 && _rest.Texture is not null && _layer.Texture is not null;
+
+    /// <summary>
+    /// The two halves for the current shift: hidden while the drawing is whole, the rest at full
+    /// strength and the layer folded and faded (<see cref="PlateShiftRipple.LayerAt"/>) about the
+    /// ring's centre while it goes, and the rest alone once it has gone.
+    /// </summary>
+    private void ApplyShift(bool shifting)
+    {
+        _rest.Visible = shifting;
+        _layer.Visible = shifting && _shift < 1000;
+
+        if (!shifting || _entry?.Shift is not { } shift)
+        {
+            return;
+        }
+
+        Tint(_restGlow, _rest, 1f);
+
+        var fold = PlateShiftRipple.LayerAt(_shift);
+        var scale = _fit.ScalePermille / 1000f;
+        _layer.PivotOffset = new Vector2(shift.Centre.X * scale, shift.Centre.Y * scale);
+        _layer.Scale = new Vector2(fold.ScaleX, fold.ScaleY);
+        Tint(_layerGlow, _layer, fold.Alpha);
+    }
+
+    /// <summary>The ripple's rings at the current shift, over the halves, in the trace's colours.</summary>
+    private void DrawRipple()
+    {
+        if (!Shifting || _entry?.Shift is not { } shift || _fit.ScalePermille <= 0)
+        {
+            return;
+        }
+
+        var scale = _fit.ScalePermille / 1000f;
+        var centre = ToStage(shift.Centre, scale);
+        var width = Mathf.Max(1f, RippleWidth * scale);
+
+        foreach (var ring in PlateShiftRipple.RingsAt(_shift))
+        {
+            var radius = ring.Radius * shift.Radius * scale;
+            if (radius <= width)
+            {
+                continue;
+            }
+
+            var line = new Color(ShellPalette.Projection, ShellPalette.Projection.A * ring.Alpha);
+            var halo = new Color(ShellPalette.ProjectionHalo, ShellPalette.ProjectionHalo.A * ring.Alpha);
+            DrawArc(centre, radius, 0f, Mathf.Tau, RippleSegments, halo, width * HaloWidths, antialiased: true);
+            DrawArc(centre, radius, 0f, Mathf.Tau, RippleSegments, line, width, antialiased: true);
+        }
+    }
+
+    /// <summary>A half's texture rect, drawn behind this control as the whole raster is, with its own material.</summary>
+    private TextureRect Half(out ShaderMaterial? glow)
+    {
+        var half = new TextureRect
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            ShowBehindParent = true,
+            Visible = false,
+        };
+        glow = ProjectionGlow.Create();
+        ProjectionGlow.Apply(half, glow);
+        AddChild(half);
+        return half;
+    }
+
+    /// <summary>A half's opacity, through its material's tint as <see cref="RasterAlpha"/> does the whole's.</summary>
+    private static void Tint(ShaderMaterial? glow, TextureRect half, float alpha)
+    {
+        var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * alpha);
+
+        if (glow is not null)
+        {
+            glow.SetShaderParameter("tint", tint);
+        }
+        else
+        {
+            half.SelfModulate = tint;
         }
     }
 

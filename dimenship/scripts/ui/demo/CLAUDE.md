@@ -147,7 +147,18 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   was rejected: a second rendering of the art, near but never the projection, would make the
   lawyer look different on the plate and in a briefing. It switches processing off in `_Ready`
   and not in its constructor, because Godot switches it back on at READY for any node overriding
-  `_Process`, and that one stray call cleared the trace's vectors halfway through a reveal. **The
+  `_Process`, and that one stray call cleared the trace's vectors halfway through a reveal.
+  **A drawing can let a layer go** (`SvgShiftLayer`, `PlateShift`, `PlateShiftRipple`): a `g` with
+  `id="shift"` that is a direct child of the root is split off when the art library reads the file, and
+  once the step's sentence is whole and `PlateShift.DelayMs` (250) more has passed, the plate hands its
+  `LaserArt` a shift over `ShiftMs` (1200) of that step's hold. The settled raster then gives way to two,
+  the rest and the layer, each its own projection material and at the whole drawing's fit, and the layer
+  folds edge-on and fades about its largest ring's centre under three contracting rings and one ringing
+  out, drawn as vectors as a trace is. It is the craft's station shift told for a still, so the vessel
+  leaves the intro the way the player then watches it arrive at every site. `intro_3.svg`'s vessel is
+  the only shift layer shipped; the blueprint's frame, construction and callouts stay. A plate finished
+  at a press ends with the layer gone (a finished plate's moment is `Done`). Two files named by the beat
+  were rejected: five drawings for four sentences would mispair them. **The
   traceable subset is what every shipped line art must stay inside**: elements `svg`, `g`, `path`,
   `line`, `polyline`, `polygon`, `rect` (with `rx`/`ry`), `circle` and `ellipse`; path commands
   `M L H V C S Q T A Z`, absolute and relative; attributes `viewBox` (on the root, `0 0 W H` with

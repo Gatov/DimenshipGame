@@ -15,8 +15,47 @@ public sealed record PlatePace(int TraceMs, int FlickerMs, int HoldMs)
 /// One instant of a plate's sequence. <see cref="Step"/> is the step under way, whose drawing and
 /// sentence are the current ones; earlier drawings are whole and earlier sentences on. When
 /// <see cref="Done"/> it is one past the last step and both permille read 1000.
+/// <see cref="HoldMs"/> is how far into the step's hold the moment is, 0 until its sentence is
+/// whole: what a drawing that acts after it is read (<see cref="PlateShift"/>) is timed from.
 /// </summary>
-public readonly record struct PlateMoment(int Step, int TracePermille, int FlickerPermille, bool Done);
+public readonly record struct PlateMoment(int Step, int TracePermille, int FlickerPermille, bool Done, long HoldMs = 0);
+
+/// <summary>
+/// The timing of a plate drawing's shift layer leaving (<see cref="SvgShiftLayer"/>): the intro's
+/// third drawing is the vessel, and its sentence says it shifted out of the world, so once the
+/// sentence is read the vessel goes, under the same contracting ripple the craft leaves a station by.
+/// It plays in the hold after its own sentence, so the plate's length does not change and a step's
+/// drawing is still traced before its sentence; a step already past, and a finished plate, show it
+/// gone.
+/// </summary>
+public static class PlateShift
+{
+    /// <summary>How long after the sentence is whole the shift begins, so the sentence is seen first.</summary>
+    public const int DelayMs = 250;
+
+    /// <summary>How long the shift takes, from the first ripple to the vessel gone.</summary>
+    public const int ShiftMs = 1200;
+
+    /// <summary>
+    /// How far a drawing <paramref name="drawing"/> is through its shift at <paramref name="moment"/>,
+    /// in permille: 1000 for a drawing whose step is past, 0 for one whose step is to come, and
+    /// read from the hold for the step under way.
+    /// </summary>
+    public static int Permille(PlateMoment moment, int drawing)
+    {
+        if (moment.Done || drawing < moment.Step)
+        {
+            return 1000;
+        }
+
+        if (drawing > moment.Step)
+        {
+            return 0;
+        }
+
+        return moment.HoldMs <= DelayMs ? 0 : Math.Min(1000, ShellMath.Permille(moment.HoldMs - DelayMs, ShiftMs));
+    }
+}
 
 /// <summary>
 /// The timing of a story plate's drawings and sentences, as pure functions of elapsed frame
@@ -85,7 +124,9 @@ public static class PlateSequence
                 var flicker = hasLine ? ShellMath.Duration(pace.FlickerMs) : 0;
                 var intoFlicker = into - trace;
 
-                return new PlateMoment(step, 1000, intoFlicker < flicker ? ShellMath.Permille(intoFlicker, flicker) : 1000, false);
+                return intoFlicker < flicker
+                    ? new PlateMoment(step, 1000, ShellMath.Permille(intoFlicker, flicker), false)
+                    : new PlateMoment(step, 1000, 1000, false, into - active);
             }
 
             start += active + hold;

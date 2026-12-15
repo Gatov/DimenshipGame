@@ -14,8 +14,38 @@ public class PlateSequenceTests
         Assert.That(PlateSequence.At(Pace, 4, 4, 700), Is.EqualTo(new PlateMoment(0, 1000, 0, false)));
         Assert.That(PlateSequence.At(Pace, 4, 4, 775), Is.EqualTo(new PlateMoment(0, 1000, 500, false)));
         Assert.That(PlateSequence.At(Pace, 4, 4, 850), Is.EqualTo(new PlateMoment(0, 1000, 1000, false)));
-        Assert.That(PlateSequence.At(Pace, 4, 4, 2649), Is.EqualTo(new PlateMoment(0, 1000, 1000, false)));
+        Assert.That(PlateSequence.At(Pace, 4, 4, 2649), Is.EqualTo(new PlateMoment(0, 1000, 1000, false, 1799)));
         Assert.That(PlateSequence.At(Pace, 4, 4, 2650), Is.EqualTo(new PlateMoment(1, 0, 0, false)));
+    }
+
+    [Test]
+    public void TheHold_IsCountedFromTheSentenceBeingWhole_AndNotBefore()
+    {
+        Assert.That(PlateSequence.At(Pace, 4, 4, 849).HoldMs, Is.EqualTo(0));
+        Assert.That(PlateSequence.At(Pace, 4, 4, 850).HoldMs, Is.EqualTo(0));
+        Assert.That(PlateSequence.At(Pace, 4, 4, 1850).HoldMs, Is.EqualTo(1000));
+        Assert.That(PlateSequence.At(Pace, 4, 4, 2650).HoldMs, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void AShift_PlaysInItsOwnStepsHold_AfterTheDelay_AndIsWholeOnceThatStepIsPast()
+    {
+        // The third drawing's step starts at two steps of 850 + 1800, and its sentence is whole 850 later.
+        var whole = (2 * 2650) + 850;
+
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, whole - 1), 2), Is.EqualTo(0));
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, whole + PlateShift.DelayMs), 2), Is.EqualTo(0));
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, whole + PlateShift.DelayMs + (PlateShift.ShiftMs / 2)), 2), Is.EqualTo(500));
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, whole + PlateShift.DelayMs + PlateShift.ShiftMs), 2), Is.EqualTo(1000));
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, 3 * 2650), 2), Is.EqualTo(1000));
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, whole), 3), Is.EqualTo(0));
+        Assert.That(PlateShift.Permille(PlateSequence.At(Pace, 4, 4, long.MaxValue), 2), Is.EqualTo(1000));
+    }
+
+    [Test]
+    public void TheDefaultHold_IsLongEnoughForAShiftToFinishBeforeTheNextStep()
+    {
+        Assert.That(PlatePace.Default.HoldMs, Is.GreaterThanOrEqualTo(PlateShift.DelayMs + PlateShift.ShiftMs));
     }
 
     [Test]

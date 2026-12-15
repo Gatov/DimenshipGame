@@ -7,7 +7,9 @@
        outlines and 1.5 for detail. Line art only: colour and glow are the shader's. Drawn only
        inside x 640-960, the third quarter, so the four intro drawings overlay as one strip and
        none crosses another's strokes. There is no floor: a blueprint stands on nothing. Drawn
-       construction first, then the ring from the outside in, so the trace ends on the core. -->
+       construction first, then the ring from the outside in, so the trace ends on the core. The
+       vessel is the group with id "shift": the plate traces the whole drawing, then lets the vessel
+       go once its sentence is read, so the panel ends as a blueprint of a ship that has left. -->
   <!-- The frame's share in this quarter, traced first: its top and bottom edges, and the second
        half of the ruler over its middle. -->
   <path d="M640 116 H960 M640 632 H960" stroke-width="1.5"/>
@@ -17,32 +19,37 @@
   <path d="M676 251 L728 303 M872 447 L924 499" stroke-width="1" stroke-dasharray="8 6"/>
   <circle cx="800" cy="375" r="145" stroke-width="1.5" stroke-dasharray="8 6"/>
   <circle cx="800" cy="375" r="132" stroke-width="1" stroke-dasharray="3 6"/>
-  <!-- The two blades, from the hub out through the ring above and below it, each with its spine. -->
-  <path d="M790 336 L785 270 L792 190 H808 L815 270 L810 336 M790 414 L785 480 L792 560 H808 L815 480 L810 414"/>
-  <path d="M800 198 V334 M800 416 V552" stroke-width="1.5"/>
-  <!-- The armoured outer ring, its plates' tabs, and its inner edge. -->
-  <circle cx="800" cy="375" r="107"/>
-  <path d="M904.6 397.9 L910.4 399.4 L907.9 409.1 L902.1 407.5 M879.2 447.1 L883.4 451.4 L876.4 458.4 L872.1 454.2 M832.5 477.1 L834.1 482.9 L824.4 485.4 L822.9 479.6 M777.1 479.6 L775.6 485.4 L765.9 482.9 L767.5 477.1 M727.9 454.2 L723.6 458.4 L716.6 451.4 L720.8 447.1 M697.9 407.5 L692.1 409.1 L689.6 399.4 L695.4 397.9 M695.4 352.1 L689.6 350.6 L692.1 340.9 L697.9 342.5 M720.8 302.9 L716.6 298.6 L723.6 291.6 L727.9 295.8 M767.5 272.9 L765.9 267.1 L775.6 264.6 L777.1 270.4 M822.9 270.4 L824.4 264.6 L834.1 267.1 L832.5 272.9 M872.1 295.8 L876.4 291.6 L883.4 298.6 L879.2 302.9 M902.1 342.5 L907.9 340.9 L910.4 350.6 L904.6 352.1 Z" stroke-width="1.5"/>
-  <circle cx="800" cy="375" r="96" stroke-width="1.5"/>
-  <!-- The light slots round its inner band, between their two rails, and the frame inside them. -->
-  <circle cx="800" cy="375" r="91" stroke-width="1"/>
-  <circle cx="800" cy="375" r="86" stroke-width="3" stroke-dasharray="12 7"/>
-  <circle cx="800" cy="375" r="81" stroke-width="1"/>
-  <circle cx="800" cy="375" r="76" stroke-width="2"/>
-  <!-- The spokes, in pairs, to the hub; the blades stand where the upright ones would. -->
-  <path d="M840.0 372.0 L878.0 372.0  M840.0 378.0 L878.0 378.0  M830.4 401.2 L857.3 428.0  M826.2 405.4 L853.0 432.3  M773.8 405.4 L747.0 432.3  M769.6 401.2 L742.7 428.0  M769.6 348.8 L742.7 322.0  M773.8 344.6 L747.0 317.7  M826.2 344.6 L853.0 317.7  M830.4 348.8 L857.3 322.0" stroke-width="1.5"/>
-  <!-- The prow to one side, its nozzle ribbed, and the core unit to the other. -->
-  <path d="M735 360 H695 L664 364 L656 368 V382 L664 386 L695 390 H735"/>
-  <path d="M695 360 V390 M672 365 V385 M664 368 V382" stroke-width="1.5"/>
-  <path d="M907 362 H915 V388 H907"/>
-  <path d="M911 368 V382" stroke-width="1.5"/>
-  <!-- The hub, its ring of sockets, and the core burning at its centre. -->
-  <circle cx="800" cy="375" r="40"/>
-  <path d="M827.0 375.0 L832.0 375.0 M819.1 394.1 L822.6 397.6 M800.0 402.0 L800.0 407.0 M780.9 394.1 L777.4 397.6 M773.0 375.0 L768.0 375.0 M780.9 355.9 L777.4 352.4 M800.0 348.0 L800.0 343.0 M819.1 355.9 L822.6 352.4" stroke-width="2"/>
-  <circle cx="800" cy="375" r="21" stroke-width="1.5"/>
-  <circle cx="800" cy="375" r="14"/>
-  <circle cx="800" cy="375" r="7" stroke-width="2"/>
-  <circle cx="800" cy="375" r="2.5" stroke-width="2"/>
+  <!-- The vessel itself, the shift layer (SvgShiftLayer): once the sentence that says it shifted
+       out of the world is read, it leaves under a contracting ripple, and the blueprint's
+       construction, frame and callouts stay round the place it stood. -->
+  <g id="shift">
+    <!-- The two blades, from the hub out through the ring above and below it, each with its spine. -->
+    <path d="M790 336 L785 270 L792 190 H808 L815 270 L810 336 M790 414 L785 480 L792 560 H808 L815 480 L810 414"/>
+    <path d="M800 198 V334 M800 416 V552" stroke-width="1.5"/>
+    <!-- The armoured outer ring, its plates' tabs, and its inner edge. -->
+    <circle cx="800" cy="375" r="107"/>
+    <path d="M904.6 397.9 L910.4 399.4 L907.9 409.1 L902.1 407.5 M879.2 447.1 L883.4 451.4 L876.4 458.4 L872.1 454.2 M832.5 477.1 L834.1 482.9 L824.4 485.4 L822.9 479.6 M777.1 479.6 L775.6 485.4 L765.9 482.9 L767.5 477.1 M727.9 454.2 L723.6 458.4 L716.6 451.4 L720.8 447.1 M697.9 407.5 L692.1 409.1 L689.6 399.4 L695.4 397.9 M695.4 352.1 L689.6 350.6 L692.1 340.9 L697.9 342.5 M720.8 302.9 L716.6 298.6 L723.6 291.6 L727.9 295.8 M767.5 272.9 L765.9 267.1 L775.6 264.6 L777.1 270.4 M822.9 270.4 L824.4 264.6 L834.1 267.1 L832.5 272.9 M872.1 295.8 L876.4 291.6 L883.4 298.6 L879.2 302.9 M902.1 342.5 L907.9 340.9 L910.4 350.6 L904.6 352.1 Z" stroke-width="1.5"/>
+    <circle cx="800" cy="375" r="96" stroke-width="1.5"/>
+    <!-- The light slots round its inner band, between their two rails, and the frame inside them. -->
+    <circle cx="800" cy="375" r="91" stroke-width="1"/>
+    <circle cx="800" cy="375" r="86" stroke-width="3" stroke-dasharray="12 7"/>
+    <circle cx="800" cy="375" r="81" stroke-width="1"/>
+    <circle cx="800" cy="375" r="76" stroke-width="2"/>
+    <!-- The spokes, in pairs, to the hub; the blades stand where the upright ones would. -->
+    <path d="M840.0 372.0 L878.0 372.0  M840.0 378.0 L878.0 378.0  M830.4 401.2 L857.3 428.0  M826.2 405.4 L853.0 432.3  M773.8 405.4 L747.0 432.3  M769.6 401.2 L742.7 428.0  M769.6 348.8 L742.7 322.0  M773.8 344.6 L747.0 317.7  M826.2 344.6 L853.0 317.7  M830.4 348.8 L857.3 322.0" stroke-width="1.5"/>
+    <!-- The prow to one side, its nozzle ribbed, and the core unit to the other. -->
+    <path d="M735 360 H695 L664 364 L656 368 V382 L664 386 L695 390 H735"/>
+    <path d="M695 360 V390 M672 365 V385 M664 368 V382" stroke-width="1.5"/>
+    <path d="M907 362 H915 V388 H907"/>
+    <path d="M911 368 V382" stroke-width="1.5"/>
+    <!-- The hub, its ring of sockets, and the core burning at its centre. -->
+    <circle cx="800" cy="375" r="40"/>
+    <path d="M827.0 375.0 L832.0 375.0 M819.1 394.1 L822.6 397.6 M800.0 402.0 L800.0 407.0 M780.9 394.1 L777.4 397.6 M773.0 375.0 L768.0 375.0 M780.9 355.9 L777.4 352.4 M800.0 348.0 L800.0 343.0 M819.1 355.9 L822.6 352.4" stroke-width="2"/>
+    <circle cx="800" cy="375" r="21" stroke-width="1.5"/>
+    <circle cx="800" cy="375" r="14"/>
+    <circle cx="800" cy="375" r="7" stroke-width="2"/>
+    <circle cx="800" cy="375" r="2.5" stroke-width="2"/>
+  </g>
   <!-- Callouts to the plates, above and below on the right, and a reticle on the construction. -->
   <path d="M865 296 L905 246 H950 M918 254 H950 M918 261 H940 M846 460 L888 518 H950 M912 526 H950 M912 533 H940" stroke-width="1.5"/>
   <circle cx="678" cy="502" r="9" stroke-width="1.5"/>
