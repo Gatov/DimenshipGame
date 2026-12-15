@@ -671,7 +671,7 @@ charge levels, or variables.
 
 ## The owner's answers, 2026-12-15
 
-Given the same day, by question number. One is still open and says so.
+Given the same day, by question number. Question 5 is still open and says so.
 
 1. **A simulated site is a possible replacement, not a commitment.** Development is now on the
    presentation: a version of each part exists, and parts are enhanced or replaced to improve the
@@ -713,9 +713,11 @@ Given the same day, by question number. One is still open and says so.
    tool mines its target, one fitted with a weapon attacks it, and so on: the fitting does its
    work, and no role and no built-in bot job is involved. This review adopts it over its own
    recommendation of visible low-priority cards, and it changes Proposal 2 in four ways:
-   - **A fitting declares the classes it works and its reach, in content.** A mining laser works
-     `RESOURCE`, a weapon `HOSTILE`, a recorder `OBJECTIVE`. While the bot's target is of a class
-     a fitting works, the bot closes to that fitting's reach and the fitting works it.
+   - **A fitting does its function on whatever the bot has named as its target.** The bot closes
+     to the fitting's reach and the fitting works. What that does to each kind of target is the
+     equipment type's own business, in its code, and not a gate in the language: a mining laser
+     turned on a hostile is a poor weapon, and a weapon turned on a rock collects nothing. The
+     owner notes this needs no design now, because it is contained in the equipment type.
    - **`USE <fitting> ON TARGET` is withdrawn**, leaving seven verbs. Every example above that
      ends in `USE` loses that card.
    - **`SWITCH <fitting> OFF` is "hold fire"**, and `RELEASE` stops work by dropping the target.
@@ -726,14 +728,16 @@ Given the same day, by question number. One is still open and says so.
 
    It is the bot composition spec's rule made literal ("loadout defines what a bot can do;
    doctrine decides when to use it"): a new fitting brings its behaviour with it and adds no
-   verb, which is Proposal 1's rule that content never adds a block. What it costs: a fitting
-   cannot be turned on something outside its classes, and the trace has to say what a fitting
-   did by itself ("Mining Laser began cutting Rock 3"), since no card says it.
+   verb, which is Proposal 1's rule that content never adds a block. What it costs: the trace has
+   to say what a fitting did by itself ("Mining Laser began cutting Rock 3"), since no card says
+   it, and a wrong target is now a mistake the player can make (a weapon aimed at the rock the
+   crew came to mine), which the same trace has to make plain.
 
-   **Still open under it:** whether a fitting also *chooses* a target when the bot has none, so
-   that a bot with an empty program still works. This review recommends not: a bot carrying a
-   mining laser and a weapon would need a rule for which fitting chooses, which is a hidden
-   priority, and target choice is the one decision the brief wants the player to own.
+   **A fitting never picks a target** (the owner, settling what this item first left open). It
+   works on what the bot has specified and on nothing else, so a bot with no target rule does
+   nothing. The owner's reason: it makes programming flexible, essential, and easier to
+   understand. One rule decides what every fitting aboard is pointed at, and there is no second
+   chooser to learn or to argue with.
 8. **The base will have programs; no craft program is in view.** The question was about the base
    (this document's "vessel" is the Dimenship, not the mission craft): whether a base program
    should be able to say `ANY FACTORY` where today it names one facility. Nothing needs it yet,
