@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built
 
 **Goal:** Redraw the shipped vessel's base graph with Resource Storage and the Hangar as wide cards, so every hub link is a short straight stub and a new facility is one content entry.
 

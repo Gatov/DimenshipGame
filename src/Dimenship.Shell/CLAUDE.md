@@ -5,6 +5,10 @@ Loaded when working in `src/Dimenship.Shell/` (and, by import, `tests/Dimenship.
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 
 `PanelId`, `PanelDescriptor`, `ZoneKind`, `LayoutState`, `LayoutSerializer`, `GraphGeometry`,
+`GraphGrid` (cells to rectangles where a card may span columns and a row of nothing but spanning
+cards is the shorter `WideHeight`; in grid space, origin at column 0 row 0, with `LaneMarginX` and
+`LaneMarginY` the room a view keeps left of and above it for routes that go round the first column
+or over the first row, which is why a route from `GraphRouting` may hold negative coordinates),
 `GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
 and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the feed's
 camera frames no taller than, and the `rocks` the stage draws as actors), `StageGeometry`, `BayLayout` and

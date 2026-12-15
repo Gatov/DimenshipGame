@@ -172,4 +172,18 @@ public class BaseGraphLayoutTests
             Assert.That(Vessel.Storages.Any(s => s.Id == placed), Is.True, $"'{placed}' is a ghost");
         }
     }
+
+    /// <summary>
+    /// The storage and the hangar are the vessel's two hubs, drawn as wide as the facilities that
+    /// stand against them. A span that stops short of one is a loader error; this pins the two
+    /// spans themselves, so shortening both at once is caught too.
+    /// </summary>
+    [Test]
+    public void OnTheShippedVessel_StorageAndTheHangar_SpanEveryFacilityThatUsesThem()
+    {
+        var layout = BaseGraphLayout.For(Vessel);
+
+        Assert.That(layout.Storages[DefaultVessel.ResourceStorage], Is.EqualTo(new NodePlacement(0, 1, "2", 5)));
+        Assert.That(layout.Storages[DefaultVessel.Hangar], Is.EqualTo(new NodePlacement(0, 3, "6", 5)));
+    }
 }

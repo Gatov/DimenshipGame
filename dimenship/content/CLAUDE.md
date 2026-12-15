@@ -79,10 +79,18 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - A route's `lengthTicks` lives on the **scenario route**, not on the transport archetype: it is
   physical distance, and the four hold-star legs share two archetypes without sharing a distance.
   The shipped vessel's lengths were the Manhattan distance in grid cells between the two cards a
-  route joins on the six-row layout, and **the four-row layout kept every length**: the schematic is
-  a diagram, not a map to scale, and re-deriving the lengths would have moved the economy, the demo's
+  route joins on the six-row layout, and **neither the four-row layout nor the hub layout that
+  replaced it changed a length**: the schematic is a diagram, not a map to scale, and re-deriving the lengths would have moved the economy, the demo's
   checkpoints and every replay hash for a change of drawing. It is optional and defaults to `1`;
   below `1` is rejected.
+- A placement may carry `span`, the columns its card covers from `column` rightward (optional,
+  default 1, below 1 rejected). It is how the shipped vessel draws Resource Storage and the Hangar
+  as wide cards the facilities stand against. A span claims every cell it covers, so a card inside
+  one is the same "both sit at" error as two in a cell. And the loader holds the **reach rule**: a
+  route between a spanning card and a card in the row directly above or below it, and a dock's
+  `hangar`, are refused when the narrow card's column lies outside the span, because the shell joins
+  those two by a straight stub and the stub would miss. Two rows apart is not held. So a facility
+  added at a new column fails the load until both spans are lengthened, which is the reminder.
 - Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.
