@@ -477,6 +477,19 @@ public abstract partial class NodeCard : Control
         return gauge;
     }
 
+    /// <summary>
+    /// A row beside the card's text column, taking the rest of the frame's width: where a card
+    /// wider than a cell lays its contents across. The column is the frame row's first child and
+    /// expands by default, so a card that asks for this also says how wide its column stays.
+    /// </summary>
+    protected HBoxContainer Aside()
+    {
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        _body.AddChild(row);
+        return row;
+    }
+
     /// <summary>The icon, then the title and the headline reading beside it.</summary>
     private Control Header()
     {
