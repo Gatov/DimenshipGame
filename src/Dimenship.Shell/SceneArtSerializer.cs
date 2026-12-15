@@ -14,13 +14,21 @@ namespace Dimenship.Shell;
 /// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the corridor does not.
 /// </param>
 /// <param name="Rocks">The scene's rocks the stage draws as actors, in the file's order, which is the order their spin is drawn from.</param>
+/// <param name="PatrolSight">
+/// How far the patrol sees, in canvas units along the floor either side of it, or null for a scene
+/// whose patrol draws no sight. The corridor sets it, so the audience sees the zone the bot is
+/// caught in on the first trip and waits out on the second. It is placement and not a rule: the
+/// drone's sight in metres is the resolver's (<c>CorridorWatch.DroneSight</c>), and this is that
+/// distance as the drawing shows it, which a test holds to the places either side of it.
+/// </param>
 public sealed record SceneArt(
     string Scene,
     string Artwork,
     (int Width, int Height) Canvas,
     IReadOnlyDictionary<string, (int X, int Y)> Places,
     int? ViewHeight = null,
-    IReadOnlyList<SceneRock>? Rocks = null)
+    IReadOnlyList<SceneRock>? Rocks = null,
+    int? PatrolSight = null)
 {
     /// <summary>The scene's rocks, none if the file lists none.</summary>
     public IReadOnlyList<SceneRock> Rocks { get; init; } = Rocks ?? Array.Empty<SceneRock>();
@@ -75,7 +83,8 @@ public static class SceneArtSerializer
         ArtSidecar.SizeDto? Canvas,
         Dictionary<string, ArtSidecar.PointDto?>? Places,
         int? ViewHeight,
-        List<RockDto?>? Rocks);
+        List<RockDto?>? Rocks,
+        int? PatrolSight);
 
     private sealed record RockDto(string? Place, string? Shape, int? Size);
 
@@ -93,10 +102,31 @@ public static class SceneArtSerializer
         var places = ReadPlaces(dto.Places, canvas, warnings);
         var viewHeight = ReadViewHeight(dto.ViewHeight, canvas, warnings);
         var rocks = ReadRocks(dto.Rocks, places, warnings);
+        var sight = ReadPatrolSight(dto.PatrolSight, canvas, warnings);
 
         return warnings.Count > 0 || scene is null || artwork is null || canvas is null
             ? new SceneArtLoadResult(null, warnings)
-            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, rocks), warnings);
+            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, rocks, sight), warnings);
+    }
+
+    /// <summary>
+    /// The optional patrol sight: absent draws none, and anything present must be positive and no
+    /// wider than the canvas, the same rule as <see cref="ReadViewHeight"/> and for its reason.
+    /// </summary>
+    private static int? ReadPatrolSight(int? sight, (int Width, int Height)? canvas, List<string> warnings)
+    {
+        if (sight is not { } units)
+        {
+            return null;
+        }
+
+        if (units <= 0 || (canvas is { } c && units > c.Width))
+        {
+            warnings.Add($"patrolSight {units} is not between 1 and the canvas's width");
+            return null;
+        }
+
+        return units;
     }
 
     /// <summary>

@@ -167,6 +167,26 @@ public class SceneArtSerializerTests
         Assert.That(result.Warnings, Has.Some.Contains("viewHeight"));
     }
 
+    [Test]
+    public void APatrolSight_IsRead_AndAbsentIsNone()
+    {
+        var art = SceneArtSerializer.Load(Valid.Replace("\"places\": {", "\"patrolSight\": 335, \"places\": {")).Art!;
+
+        Assert.That(art.PatrolSight, Is.EqualTo(335));
+        Assert.That(SceneArtSerializer.Load(Valid).Art!.PatrolSight, Is.Null);
+    }
+
+    [TestCase("0")]
+    [TestCase("-5")]
+    [TestCase("100000")]
+    public void APatrolSightOutsideTheCanvas_IsWarned(string sight)
+    {
+        var result = SceneArtSerializer.Load(Valid.Replace("\"places\": {", $"\"patrolSight\": {sight}, \"places\": {{"));
+
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Has.Some.Contains("patrolSight"));
+    }
+
     [TestCase("""[ { "place": "nowhere", "shape": "pebble_1", "size": 18 } ]""", "does not place")]
     [TestCase("""[ { "place": "seam", "shape": "pebble_1", "size": 18 }, { "place": "seam", "shape": "pebble_2", "size": 9 } ]""", "already stands")]
     [TestCase("""[ { "place": "seam", "shape": "Pebble 1", "size": 18 } ]""", "no valid shape")]

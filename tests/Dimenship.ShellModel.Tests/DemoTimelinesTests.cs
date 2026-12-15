@@ -2,6 +2,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -130,12 +131,28 @@ public class DemoTimelinesTests
         Assert.That(bot, Is.EqualTo(new[]
         {
             E(TimelineEventKind.Move, Landing, Corner, 0, 396),
-            E(TimelineEventKind.Wait, Corner, Corner, 396, 650),
-            E(TimelineEventKind.Record, Corner, Corner, 650, 750),
-            E(TimelineEventKind.Return, Corner, Landing, 750, 950),
+            E(TimelineEventKind.Wait, Corner, Corner, 396, 714),
+            E(TimelineEventKind.Record, Corner, Corner, 714, 809),
+            E(TimelineEventKind.Return, Corner, Landing, 809, 1000),
         }));
         Assert.That(bot.Single(e => e.Kind == TimelineEventKind.Record).Start,
             Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves));
+    }
+
+    [Test]
+    public void TheFixesWait_EndsWhereTheHoldLetGo_WithTheDroneOutOfSightOfTheCorner()
+    {
+        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
+
+        // The hold lets go with the drone at 61 m, 25 m from the corner, on its way home from 52 to
+        // 80 over 650 to 850: 650 + 9 x 200 / 28.
+        Assert.That(wait.End, Is.EqualTo(650 + (9 * 200 / 28)));
+
+        // Where the patrol then stands, as a share of its way home, is that far along it.
+        var patrol = timeline.PatrolAt(wait.End)!;
+        Assert.That(patrol.Permille, Is.EqualTo(ShellMath.Permille(wait.End - DemoTimelines.PatrolLeaves, DemoTimelines.PatrolHome - DemoTimelines.PatrolLeaves)));
+        Assert.That(61 - 36, Is.GreaterThan(CorridorWatch.DroneSight), "the bot is out of the drone's sight by then");
     }
 
     [Test]
@@ -240,8 +257,8 @@ public class DemoTimelinesTests
         Assert.That(Of(StallsHoldingTheRecording).Bot, Is.EqualTo(new[]
         {
             E(TimelineEventKind.Move, Landing, Corner, 0, 396),
-            E(TimelineEventKind.Wait, Corner, Corner, 396, 650),
-            E(TimelineEventKind.Record, Corner, Corner, 650, 750),
+            E(TimelineEventKind.Wait, Corner, Corner, 396, 714),
+            E(TimelineEventKind.Record, Corner, Corner, 714, 750),
             E(TimelineEventKind.Return, Corner, Landing, 800, 1000),
         }));
     }
@@ -646,6 +663,35 @@ public class DemoTimelinesTests
         Assert.That(walk.Start, Is.LessThanOrEqualTo(record.Start - 40));
         Assert.That(walk.End, Is.GreaterThanOrEqualTo(record.End + 40));
         Assert.That((walk.From, walk.To), Is.EqualTo(("cleaner_in", "cleaner_out")));
+    }
+
+    [Test]
+    public void TheBot_IsCamouflaged_OnlyWhileItHoldsAtCover_EasingInAndOut()
+    {
+        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
+        var middle = (wait.Start + wait.End) / 2;
+
+        Assert.That(timeline.HiddenPermille(Working(timeline, middle)), Is.EqualTo(1000));
+        Assert.That(timeline.HiddenPermille(Working(timeline, wait.Start)), Is.EqualTo(0));
+        Assert.That(timeline.HiddenPermille(Working(timeline, wait.Start + 10)), Is.InRange(1, 999));
+        Assert.That(timeline.HiddenPermille(Working(timeline, wait.Start - 50)), Is.EqualTo(0), "walking in");
+        Assert.That(timeline.HiddenPermille(Working(timeline, wait.End + 20)), Is.EqualTo(0), "recording");
+    }
+
+    [Test]
+    public void TheSpottedBot_IsNeverCamouflaged_BecauseItWasRecording()
+    {
+        var timeline = Of(CorridorWatch.Preset);
+
+        for (var p = 0; p < 1000; p += 5)
+            Assert.That(timeline.HiddenPermille(Working(timeline, p)), Is.EqualTo(0), $"at {p}");
+    }
+
+    [Test]
+    public void TheRift_HasNowhereToHide()
+    {
+        Assert.That(DemoTimelines.Rift(new SiteWork(160, 4, 20, null, 80)).Cover, Is.Null);
     }
 
     [Test]

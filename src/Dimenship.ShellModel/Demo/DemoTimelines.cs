@@ -25,14 +25,19 @@ public static class DemoTimelines
     /// <summary>The permille of the work span at which the patrol reaches the corner and leaves it.</summary>
     public const int PatrolArrives = 350, PatrolLeaves = 650;
 
+    /// <summary>The permille of the work span at which the patrol is back at its post.</summary>
+    public const int PatrolHome = 850;
+
     /// <summary>
     /// The permille of the work span at which the cleaner comes out of Varn's lab and leaves by the
-    /// stairwell. Her walk spans the fixed program's recording (650 to 750) with 40 to spare either
-    /// side, so the corner sees her pass while it records. Like the patrol, she is the same for every
-    /// program (publisher demo D2: the second run is the same world), so on the spotted trip she walks
-    /// past a bot that is already fleeing, and the recording that names her is the fixed one.
+    /// stairwell. Her walk spans the fixed program's recording (from 714, when the drone is 25 m off
+    /// and the hold lets go, to 809) with 40 to spare either side, and she passes the corner at about
+    /// 765, so the corner sees her pass while it records. Like the patrol, she is
+    /// the same for every program (publisher demo D2: the second run is the same world), so on the
+    /// spotted trip she comes out after the bot has fled, and the recording that names her is the
+    /// fixed one.
     /// </summary>
-    public const int CleanerEnters = 610, CleanerLeaves = 790;
+    public const int CleanerEnters = 670, CleanerLeaves = 850;
 
     private const string CleanerIn = "cleaner_in", CleanerOut = "cleaner_out";
 
@@ -182,7 +187,11 @@ public static class DemoTimelines
     /// <summary>
     /// The corridor a day behind for <paramref name="walk"/>. The patrol and the cleaner do not read the walk.
     /// </summary>
-    public static MissionTimeline DayBehind(MissionWalk walk) => new(BotEvents(walk), Patrol(), Cleaner: CleanersWalk);
+    public static MissionTimeline DayBehind(MissionWalk walk) => new(BotEvents(walk), Patrol(), Cleaner: CleanersWalk, Cover: CorridorCover);
+
+    /// <summary>The corridor's places a still bot hides at, the resolver's own COVER places.</summary>
+    private static readonly IReadOnlyCollection<string> CorridorCover =
+        CorridorWatch.Places.Where(p => p.Class == ContactClass.Cover).Select(p => p.Id).ToArray();
 
     private static readonly IReadOnlyList<TimelineEvent> CleanersWalk = new[]
     {
@@ -193,7 +202,7 @@ public static class DemoTimelines
     {
         new TimelineEvent(TimelineEventKind.Move, PatrolPost, PatrolWatch, 150, PatrolArrives),
         new TimelineEvent(TimelineEventKind.Hold, PatrolWatch, PatrolWatch, PatrolArrives, PatrolLeaves),
-        new TimelineEvent(TimelineEventKind.Move, PatrolWatch, PatrolPost, PatrolLeaves, 850),
+        new TimelineEvent(TimelineEventKind.Move, PatrolWatch, PatrolPost, PatrolLeaves, PatrolHome),
     };
 
     /// <summary>
@@ -203,8 +212,9 @@ public static class DemoTimelines
     /// spotted, by a hold that let go while the drone could still see it, and then the alarm is the
     /// anchor, because it has to sound while the patrol is at its watch, and the hold is drawn before it.
     /// <list type="bullet">
-    /// <item>A hold ends as the patrol leaves (<see cref="PatrolLeaves"/>), so a recording after it is
-    /// taken with the corner clear. The steps before it fit before
+    /// <item>A hold ends where it let go on the patrol's way home (<see cref="Released"/>), so a
+    /// recording after it is taken with the drone as far off as the program waited for, and never
+    /// before the patrol leaves (<see cref="PatrolLeaves"/>). The steps before it fit before
     /// <c>PatrolLeaves - WaitedLength</c>, so the wait is never shorter than a beat.</item>
     /// <item>An alarm sounds no earlier than the patrol arrives (<see cref="PatrolArrives"/>) and ends
     /// by the time it leaves. A bot at the corner early stands there, with no event, until the patrol
@@ -254,7 +264,7 @@ public static class DemoTimelines
             var waits = meets.Kind == TimelineEventKind.Wait;
             var before = Fit(events, steps.GetRange(0, anchor), 0, PatrolLeaves - (waits ? WaitedLength : AlarmLength));
             var start = waits ? before : Math.Max(before, PatrolArrives);
-            var stop = waits ? PatrolLeaves : start + AlarmLength;
+            var stop = waits ? Math.Max(start + WaitedLength, Released(meets.DroneReleasedAt)) : start + AlarmLength;
 
             events.Add(new TimelineEvent(meets.Kind, meets.From, meets.To, start, stop));
             Fit(events, steps.GetRange(anchor + 1, steps.Count - anchor - 1), stop, end);
@@ -291,9 +301,9 @@ public static class DemoTimelines
                     metres = step.Metres;
                     break;
                 case WalkStepKind.HoldPosition:
-                    // The first hold is stretched to the patrol's leaving when it is the anchor; any
-                    // other is a short beat.
-                    Add(TimelineEventKind.Wait, at, WaitedLength);
+                    // The first hold is stretched to its release on the patrol's way home when it is
+                    // the anchor; any other is a short beat.
+                    steps.Add(new Unplaced(TimelineEventKind.Wait, at, at, WaitedLength, step.DroneReleasedAt));
                     break;
                 case WalkStepKind.Record:
                     Add(TimelineEventKind.Record, at, RecordingLength);
@@ -354,6 +364,22 @@ public static class DemoTimelines
         return t;
     }
 
-    /// <summary>A step of the walk as an event with its natural length and no place in time yet.</summary>
-    private sealed record Unplaced(TimelineEventKind Kind, string From, string To, int Length);
+    /// <summary>
+    /// The permille at which a hold let go with the drone <paramref name="drone"/> metres from the
+    /// craft: on the patrol's way home from its watch (<see cref="PatrolLeaves"/>) to its post
+    /// (<see cref="PatrolHome"/>), where the drone is that far along, because the patrol is drawn at an
+    /// even pace and the resolver's sweep reads it a metre at a time. A hold with no release on the
+    /// sweep ends as the patrol leaves, as every hold did before the release was recorded.
+    /// </summary>
+    private static int Released(int? drone)
+    {
+        if (drone is not { } metres)
+            return PatrolLeaves;
+
+        var along = Math.Clamp(metres - CorridorWatch.DroneWatch, 0, CorridorWatch.DroneDock - CorridorWatch.DroneWatch);
+        return PatrolLeaves + (along * (PatrolHome - PatrolLeaves) / (CorridorWatch.DroneDock - CorridorWatch.DroneWatch));
+    }
+
+    /// <summary>A step of the walk as an event with its natural length and no place in time yet, and a hold's release.</summary>
+    private sealed record Unplaced(TimelineEventKind Kind, string From, string To, int Length, int? DroneReleasedAt = null);
 }

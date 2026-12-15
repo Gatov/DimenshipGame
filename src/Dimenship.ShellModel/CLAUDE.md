@@ -97,10 +97,17 @@ out from `CorridorWatch.Walk` beside one authored patrol that is the same for ev
 (D2). **The corridor has a third walker, the cleaner** (`MissionTimeline.Cleaner`, a defaulted list,
 and `StagePose.Cleaner`, which joins the hand-written equality): one walk from Varn's lab door
 (`cleaner_in`) to the stairwell (`cleaner_out`) over `DemoTimelines.CleanerEnters` to `CleanerLeaves`
-(610 to 790 permille), spanning the fixed program's recording with 40 to spare either side, the same
+(670 to 850 permille), spanning the fixed program's recording with 40 to spare either side, the same
 for every program, and standing only while she walks (`CleanerAt` is null outside it); the stage draws
 her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`: heavy corner brackets with a pulsing lamp and the word REC, closed on the cleaner and walking with her while she is in the corridor, and standing east of the bot when nobody is; a bot under 40 pixels, a card's, keeps the brackets and lamp alone). `StagePose.Recording` is that step, which the feed's header words `RECORDING`, and **`StagePose.PatrolInFocus` is the camera's glance at the patrol**: true for the first half (`PatrolGlancePermille`, 500) of a step in which the bot waits the patrol out or is caught by it, so the feed shows what the bot is waiting for and then comes back to the bot. Before it the patrol's watch stood at the feed's right edge or past it, and the alarm rang over a drone nobody could see. The bot's alarm, when it has one, sounds while the patrol is at its watch, and otherwise its first
-hold ends as the patrol leaves, with the steps around that anchor compressed to fit and never the
+hold ends **where the resolver let it go, on the patrol's way home** (`WalkStep.DroneReleasedAt`, the drone's
+metres as the hold released during the sweep, mapped onto the patrol's move from `PatrolLeaves` 650 to
+`PatrolHome` 850: the fix's < 25 m rule lets go at 61 m, so 714), never before the patrol leaves. It once ended
+as the patrol turned to go, 16 m from the corner and inside its 20 m sight, and the fixed trip's recording
+read as the same risk the first trip was caught taking. **A bot holding still at a place the timeline's
+`Cover` names is drawn camouflaged** (`MissionTimeline.HiddenPermille`: a `Wait` at cover, easing in and out
+over `CloakRampPermille` 80 of the hold; the corridor's cover is the resolver's own COVER places), which is
+the resolver's hidden rule, so a recording bot, the first trip's, is never drawn hidden. The steps around that anchor are compressed to fit and never the
 anchor moved (a walk's natural move length is 11 permille per metre walked, read from the metres
 each `WalkStep` carries, so the preset's walk into
 reach still reaches the corner at 396), because the patrol

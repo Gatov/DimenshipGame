@@ -74,14 +74,48 @@ public sealed record Leg(string From, string To, int Permille)
 /// launch screen's empty one) is the record it was, and a one-bot timeline has no further lanes at
 /// all, not an empty list that would compare differently. Every lane shares one bot glyph.
 /// </para>
+/// <para>
+/// <see cref="Cover"/> names the places a still bot is hidden at (the corridor's alcove and corner),
+/// so the stage can draw a bot that holds there camouflaged (<see cref="HiddenPermille"/>). It is
+/// the site's to say, as the resolver that decides spotting reads the same classes, and none for a
+/// site with nowhere to hide.
+/// </para>
 /// </remarks>
 public sealed record MissionTimeline(
     IReadOnlyList<TimelineEvent> Bot,
     IReadOnlyList<TimelineEvent> Patrol,
     string BotGlyph = "bot",
     IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
-    IReadOnlyList<TimelineEvent>? Cleaner = null)
+    IReadOnlyList<TimelineEvent>? Cleaner = null,
+    IReadOnlyCollection<string>? Cover = null)
 {
+    /// <summary>
+    /// How much of a hold at cover the bot takes to blend in at its start and to come out of hiding at
+    /// its end, in permille of the hold: about a second of the corridor's fixed wait at the demo's speed.
+    /// </summary>
+    public const int CloakRampPermille = 80;
+
+    /// <summary>
+    /// How hidden the first bot is at <paramref name="pose"/>, 0 (seen) to 1000 (camouflaged): it is
+    /// hidden while it holds position (<see cref="TimelineEventKind.Wait"/>) standing at a place in
+    /// <see cref="Cover"/>, which is the resolver's rule for a bot the drone cannot see (at cover and
+    /// still), easing in over the hold's first <see cref="CloakRampPermille"/> and out over its last.
+    /// <para>
+    /// Only a hold: a bot recording at cover is working the Evidence Collector, and the resolver sees
+    /// it, which is exactly the first trip's failure; drawn hidden there, the alarm would ring over a
+    /// bot the audience had been shown was invisible. Read from the pose and the step's own progress
+    /// and never from a clock, so a card and a feed shown mid-hold agree.
+    /// </para>
+    /// </summary>
+    public int HiddenPermille(StagePose pose)
+    {
+        if (Cover is null || pose is not { Doing: TimelineEventKind.Wait, Bot: { } bot } || bot.From != bot.To || !Cover.Contains(bot.From))
+            return 0;
+
+        var p = bot.Permille;
+        return Math.Clamp(Math.Min(p, 1000 - p) * 1000 / CloakRampPermille, 0, 1000);
+    }
+
     /// <summary>Where a bot with no events stands: every scene places the craft's landing.</summary>
     private const string Landing = SceneArtSerializer.Landing;
 

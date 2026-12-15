@@ -49,8 +49,16 @@ public enum WalkStepKind { MoveTo, HoldPosition, Record, Spotted, ReturnToCraft 
 /// <remarks>
 /// A step is recorded only when the bot changes or the walk ends, so a mission animation laid out
 /// from these steps shows what happened and nothing the program merely attempted.
+/// <para>
+/// A <see cref="WalkStepKind.HoldPosition"/> carries <see cref="DroneReleasedAt"/>, where the drone
+/// was, in metres from the craft, when the hold let go during its sweep: null for a hold still held
+/// when the walk ended, or let go while the drone was at its dock, which the sweep does not time. The animation ends the wait there, on the drone's way home, so the bot comes out of hiding
+/// once the drone has gone as far as the program waited for and not as the drone turns to go. A
+/// wait drawn to end as the drone left its watch had the bot record with the drone still a few
+/// pixels off, and a viewer could not see why the second trip was not spotted.
+/// </para>
 /// </remarks>
-public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule, int Metres);
+public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule, int Metres, int? DroneReleasedAt = null);
 
 /// <summary>
 /// A walk's outcome and the steps behind it. The steps are what the animation plays and the outcome
@@ -375,6 +383,16 @@ public static class CorridorWatch
 
         private void Note(WalkStepKind kind, int rule) => _steps.Add(new WalkStep(kind, _at.Id, rule, _at.Metres));
 
+        /// <summary>Marks the latest hold with where the drone is as it lets go.</summary>
+        private void Released()
+        {
+            var hold = _steps.FindLastIndex(s => s.Kind == WalkStepKind.HoldPosition);
+            if (hold >= 0)
+            {
+                _steps[hold] = _steps[hold] with { DroneReleasedAt = _drone };
+            }
+        }
+
         private string RuleLine(int index, string? reading = null)
         {
             var rule = _program.Rules[index];
@@ -455,6 +473,7 @@ public static class CorridorWatch
                     ? $"Hold released with the {DroneName} at {DroneDistance} m."
                     : "Hold released.");
                 _holding = false;
+                if (kind == MomentKind.Sweep) Released();
                 changed = true;
             }
 

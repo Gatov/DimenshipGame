@@ -92,6 +92,23 @@ public class SceneArtTests
         Assert.That(Math.Abs(dock2.Y - dock.Y), Is.GreaterThanOrEqualTo(MissionGlyphs.MinerSide), "a miner's side from the first dock");
     }
 
+    /// <summary>
+    /// The corridor draws the drone's sight as far along the floor as the resolver lets it see: its
+    /// <see cref="CorridorWatch.DroneSight"/> metres at the drawing's own scale, which is read from
+    /// the corner and the drone's watch, 16 m apart. A zone drawn short would show the fixed trip's
+    /// bot recording outside it while the first trip's is spotted outside it too.
+    /// </summary>
+    [Test]
+    public void TheCorridorsPatrolSight_IsTheDronesSight_AtTheDrawingsScale()
+    {
+        var corridor = Scene("native_day_behind");
+        var metres = CorridorWatch.DroneWatch - CorridorWatch.Places.Single(p => p.Id == CorridorWatch.Corner).Metres;
+        var units = corridor.Places["patrol_watch"].X - corridor.Places[CorridorWatch.Corner].X;
+
+        Assert.That(corridor.PatrolSight, Is.EqualTo(CorridorWatch.DroneSight * units / metres).Within(2));
+        Assert.That(Scene("shallow_rift").PatrolSight, Is.Null, "the Rift has no patrol");
+    }
+
     /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
     private static SiteWork WorkAt(string site, int bots = 1) => SiteWork.Of(
         Vessel.Catalog.Stratum(new StratumId(site))!,

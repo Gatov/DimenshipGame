@@ -394,7 +394,7 @@ public class CorridorWatchTests
         Assert.That(walk.Steps, Is.EqualTo(new[]
         {
             new WalkStep(WalkStepKind.MoveTo, CorridorWatch.Corner, 1, 36),
-            new WalkStep(WalkStepKind.HoldPosition, CorridorWatch.Corner, 3, 36),
+            new WalkStep(WalkStepKind.HoldPosition, CorridorWatch.Corner, 3, 36, DroneReleasedAt: 61),
             new WalkStep(WalkStepKind.Record, CorridorWatch.Corner, 1, 36),
             new WalkStep(WalkStepKind.ReturnToCraft, CorridorWatch.Corner, 2, 36),
         }));

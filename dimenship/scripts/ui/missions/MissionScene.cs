@@ -95,11 +95,33 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private const int StationRadius = 78;
 
+    /// <summary>The bot's strength while hidden at cover, and its shimmer's depth and period.</summary>
+    private const int CloakedPermille = 300, CloakShimmerPermille = 80, CloakShimmerMs = 1600;
+
+    /// <summary>
+    /// How far the drone's sight reaches above the patrol's place, and below it to the floor, in
+    /// canvas units: the corridor's walkers stand 22 units above the floor and are 64 tall.
+    /// </summary>
+    private const int SightAbove = 40, SightFloor = 22;
+
     /// <summary>Frame milliseconds for one lap of the station's arc, of the emitters' pulse, and of the drive on station and mid-shift.</summary>
     private const int ArcLapMs = 8000, EmitterLapMs = 3000, DriveLapMs = 40_000, DriveShiftLapMs = 1000;
 
     /// <summary>The hull's and the drive's fade last set, in permille, so an unchanged one is not set again.</summary>
     private int _hullShown = -1, _driveShown = -1;
+
+    /// <summary>
+    /// The bot's own projection material, so it can be drawn camouflaged at cover without fading the
+    /// patrol and the cleaner that share the glyphs' material, and the strength last set through it.
+    /// </summary>
+    private readonly ShaderMaterial? _botGlow;
+    private int _botShown = -1;
+
+    /// <summary>How hidden the bot is at the presented pose (<see cref="MissionTimeline.HiddenPermille"/>), 0 seen to 1000 hidden.</summary>
+    private int _hidden;
+
+    /// <summary>The drone's sight along the floor, under every actor.</summary>
+    private readonly Sight _sight;
 
     /// <summary>The place a miner flies home to and unloads at, beside the craft's cradle.</summary>
     private const string DockPlace = "dock";
@@ -295,12 +317,17 @@ public sealed partial class MissionScene : Control
         _driveGlow = ProjectionGlow.Create();
         _craft = new Actor("craft", Projected(_hullGlow ?? glow), MissionGlyphs.CraftSide);
         _drive = new Actor("craft_drive", Projected(_driveGlow ?? glow), MissionGlyphs.CraftSide);
-        _bot = new Actor("bot", Projected(glow), MissionGlyphs.WalkerSide);
+        _botGlow = ProjectionGlow.Create();
+        _bot = new Actor("bot", Projected(_botGlow ?? glow), MissionGlyphs.WalkerSide);
         _patrol = new Actor("patrol", Projected(glow), MissionGlyphs.WalkerSide);
         _cleaner = new Actor("cleaner", Projected(glow), MissionGlyphs.Side("cleaner"));
         _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner };
 
         _station = new Station { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+
+        // The drone's sight lies on the floor under every actor, so the bot is seen standing in it.
+        _sight = new Sight { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_sight);
 
         // Patrol under craft, the drive on the hull, the station's marks over both, and the bot on top.
         AddChild(_patrol.Rect);
@@ -766,6 +793,7 @@ public sealed partial class MissionScene : Control
         _locator.Visible = false;
         _rocks.Visible = false;
         _station.Visible = false;
+        _sight.Visible = false;
 
         foreach (var lane in _crew)
         {
@@ -824,6 +852,8 @@ public sealed partial class MissionScene : Control
         }
         _station.Position = Vector2.Zero;
         _station.Size = Size;
+        _sight.Position = Vector2.Zero;
+        _sight.Size = Size;
         _rocks.Position = Vector2.Zero;
         _rocks.Size = Size;
         LayOutRocks();
@@ -1002,6 +1032,9 @@ public sealed partial class MissionScene : Control
         Put(_bot, _pose.Bot);
         Put(_patrol, _pose.Patrol);
         Put(_cleaner, _pose.Cleaner);
+        See(_pose);
+        _hidden = _timeline?.HiddenPermille(_pose) ?? 0;
+        Cloak();
 
         // Too small to read, the bot gives its place to the locator, and its marks and ring go with
         // it: a laser from a dot reads as a line from nowhere.
@@ -1137,6 +1170,7 @@ public sealed partial class MissionScene : Control
     {
         _drive.Rect.PivotOffset = _drive.Rect.Size / 2;
         _drive.Rect.Rotation = (float)_driveAngle;
+        Cloak();
 
         if (_station.Visible)
         {
@@ -1144,6 +1178,50 @@ public sealed partial class MissionScene : Control
             _station.Lap = (_spinMs % EmitterLapMs) * MissionGlyphs.CraftEmitters.Count / (float)EmitterLapMs;
             _station.QueueRedraw();
         }
+    }
+
+    /// <summary>
+    /// The bot drawn camouflaged while it holds at cover (<see cref="_hidden"/>): faded to
+    /// <see cref="CloakedPermille"/> of its strength, the projection seen through it as an adaptive
+    /// skin would let the wall be, with a slow shimmer on the feed's frame time so a viewer reads it
+    /// as a bot hiding and not a bot gone. Translucency was chosen over an outline-only or dithered
+    /// glyph because it needs no second drawing of the bot and reads at a card's size too; a card,
+    /// which does not spin, and reduce motion hold the shimmer still. The resolver's rule is the
+    /// same one (hidden is at cover and still), so the bot the drone does not see is the bot drawn
+    /// hidden, and the first trip's bot, which records at cover, is never drawn so.
+    /// </summary>
+    private void Cloak()
+    {
+        var shimmer = _hidden > 0 && Spinning && !Settings.Current.Graphics.ReduceMotion
+            ? (int)(CloakShimmerPermille * Math.Sin(Mathf.Tau * (_spinMs % CloakShimmerMs) / CloakShimmerMs))
+            : 0;
+        var strength = 1000 - ((1000 - CloakedPermille) * _hidden / 1000) + (shimmer * _hidden / 1000);
+        _botShown = Tint(_botGlow, _bot.Rect, Math.Clamp(strength, 0, 1000), _botShown);
+    }
+
+    /// <summary>
+    /// Lays the drone's sight under it: <see cref="SceneArt.PatrolSight"/> canvas units either side
+    /// of the patrol, from its sensor down to the floor it stands on, in the waiting colour while the
+    /// corridor is quiet and the fault colour while the alarm rings. Shown only while the patrol
+    /// stands and the scene says how far it sees.
+    /// </summary>
+    private void See(StagePose pose)
+    {
+        _sight.Visible = pose.Patrol is not null && _patrol.Rect.Visible && _art?.PatrolSight is not null;
+        if (!_sight.Visible)
+        {
+            return;
+        }
+
+        var scale = _fit.ScalePermille / 1000f;
+        var (x, y) = StageGeometry.ToStage(_fit, At(pose.Patrol!));
+        var reach = _art!.PatrolSight!.Value * scale;
+        var top = y - (SightAbove * scale);
+        var floor = y + (SightFloor * scale);
+        _sight.Area = new Rect2(x - reach, top, reach * 2f, floor - top);
+        _sight.Colour = pose.Alarm ? ShellPalette.StateFault : ShellPalette.StateWarn;
+        _sight.Width = Mathf.Max(1f, 1.5f * scale);
+        _sight.QueueRedraw();
     }
 
     /// <summary>
@@ -1649,6 +1727,46 @@ public sealed partial class MissionScene : Control
             var side = size * scale;
             DrawSetTransform(new Vector2(Fit.OffsetX + (x * scale), Fit.OffsetY + (y * scale)), (float)RockSpin.Angle(spin, SpinMs), Vector2.One);
             DrawTextureRect(texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);
+        }
+    }
+
+    /// <summary>
+    /// The drone's sight: a faint wash over the stretch of corridor it sees, dashed at its two edges,
+    /// and a bracket on the floor between them, so the audience sees the bot caught standing in it on
+    /// the first trip and waiting outside it on the second. Drawn rather than authored, because it
+    /// moves with the drone and turns the fault colour with the alarm.
+    /// </summary>
+    private sealed partial class Sight : Control
+    {
+        private const float FillAlpha = 0.10f, EdgeAlpha = 0.55f, Dash = 6f;
+
+        public Rect2 Area { get; set; }
+
+        public Color Colour { get; set; } = ShellPalette.StateWarn;
+
+        public float Width { get; set; } = 1f;
+
+        public override void _Draw()
+        {
+            if (Area.Size.X <= 0f)
+            {
+                return;
+            }
+
+            DrawRect(Area, new Color(Colour, FillAlpha));
+
+            var edge = new Color(Colour, EdgeAlpha);
+            var (left, right) = (Area.Position.X, Area.End.X);
+            DrawDashedLine(new Vector2(left, Area.Position.Y), new Vector2(left, Area.End.Y), edge, Width, Dash * Width);
+            DrawDashedLine(new Vector2(right, Area.Position.Y), new Vector2(right, Area.End.Y), edge, Width, Dash * Width);
+
+            // The floor bracket: the stretch the drone sees, with its ends turned up.
+            var floor = Area.End.Y;
+            var tick = Mathf.Min(Area.Size.Y * 0.25f, 8f * Width);
+            DrawPolyline(new[]
+            {
+                new Vector2(left, floor - tick), new Vector2(left, floor), new Vector2(right, floor), new Vector2(right, floor - tick),
+            }, edge, Width, antialiased: true);
         }
     }
 
