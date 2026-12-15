@@ -671,7 +671,7 @@ charge levels, or variables.
 
 ## The owner's answers, 2026-12-15
 
-Given the same day, by question number. Two are still open and say so.
+Given the same day, by question number. One is still open and says so.
 
 1. **A simulated site is a possible replacement, not a commitment.** Development is now on the
    presentation: a version of each part exists, and parts are enhanced or replaced to improve the
@@ -708,11 +708,32 @@ Given the same day, by question number. Two are still open and say so.
    report the share that succeed. A surveyed site then reads 100% or 0%, and an unsurveyed one
    reads the honest spread (the review's P6: unknown site properties supply the uncertainty that
    dice would).
-7. **Open: the question was unclear as asked.** Restated: when none of the player's rules applies,
-   what makes a miner mine? Either the bot does it by itself, with the player's rules only
-   interrupting (a built-in job), or the preset program already holds ordinary low-priority cards
-   for it (`TARGET NEAREST RESOURCE`, `USE Mining Laser ON TARGET`, return when full) that the
-   player can read and edit. This review recommends the second.
+7. **The job belongs to the equipment** (the owner's proposal, after the question was restated:
+   when none of the player's rules applies, what makes a miner mine?). A bot fitted with a mining
+   tool mines its target, one fitted with a weapon attacks it, and so on: the fitting does its
+   work, and no role and no built-in bot job is involved. This review adopts it over its own
+   recommendation of visible low-priority cards, and it changes Proposal 2 in four ways:
+   - **A fitting declares the classes it works and its reach, in content.** A mining laser works
+     `RESOURCE`, a weapon `HOSTILE`, a recorder `OBJECTIVE`. While the bot's target is of a class
+     a fitting works, the bot closes to that fitting's reach and the fitting works it.
+   - **`USE <fitting> ON TARGET` is withdrawn**, leaving seven verbs. Every example above that
+     ends in `USE` loses that card.
+   - **`SWITCH <fitting> OFF` is "hold fire"**, and `RELEASE` stops work by dropping the target.
+     Frozen under camouflage, a fitting pauses, because camouflage holds the hardpoint channel.
+   - **The program's whole job is choosing the target, and the exceptions.** That is where all
+     three of the brief's examples already sit. A miner's preset is one card, `TARGET NEAREST
+     RESOURCE`, plus when to come home.
+
+   It is the bot composition spec's rule made literal ("loadout defines what a bot can do;
+   doctrine decides when to use it"): a new fitting brings its behaviour with it and adds no
+   verb, which is Proposal 1's rule that content never adds a block. What it costs: a fitting
+   cannot be turned on something outside its classes, and the trace has to say what a fitting
+   did by itself ("Mining Laser began cutting Rock 3"), since no card says it.
+
+   **Still open under it:** whether a fitting also *chooses* a target when the bot has none, so
+   that a bot with an empty program still works. This review recommends not: a bot carrying a
+   mining laser and a weapon would need a rule for which fitting chooses, which is a hidden
+   priority, and target choice is the one decision the brief wants the player to own.
 8. **The base will have programs; no craft program is in view.** The question was about the base
    (this document's "vessel" is the Dimenship, not the mission craft): whether a base program
    should be able to say `ANY FACTORY` where today it names one facility. Nothing needs it yet,
