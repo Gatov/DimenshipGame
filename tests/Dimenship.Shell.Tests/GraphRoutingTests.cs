@@ -167,6 +167,59 @@ public class GraphRoutingTests
         }
     }
 
+    /// <summary>
+    /// A way round has two ends, and either may be boxed in by its row's neighbours. The shipped
+    /// treatment lines start at column 0, whose side faces the open lane; these start or end in
+    /// the middle of a row, and one is a shipped line with its ends exchanged, so the drawing
+    /// cannot depend on which of an opposing pair the scenario declares first.
+    /// </summary>
+    [Test]
+    public void AWayRound_WhoseSourceHasANeighbourInTheWay_StillRunsThroughNoCard()
+    {
+        var pairs = new[]
+        {
+            (ReactorBeta, FactoryAlpha), (FactoryBeta, ReactorBeta), (FactoryGamma, Extractor),
+            (Extractor, FactoryGamma), (ReactorBeta, FactoryBeta),
+        };
+
+        foreach (var (from, to) in pairs)
+        {
+            var route = GraphRouting.Route(new[] { (from, to) }, Cards)[0];
+
+            Assert.That(Cards.Where(card => GraphGeometry.Crosses(route, card)), Is.Empty, $"{from} to {to}");
+            Assert.That(OnBorder(route[0], from), Is.True, $"{from} to {to} leaves its card");
+            Assert.That(OnBorder(route[^1], to), Is.True, $"{from} to {to} arrives at its card");
+            for (var k = 1; k < route.Count; k++)
+            {
+                Assert.That(route[k].X == route[k - 1].X || route[k].Y == route[k - 1].Y, Is.True, "axis-aligned");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A card one cell wide between a facility and the wide card two rows from it is in the way of
+    /// the stub, though it covers the columns of one end only. Read as "one over the other, so a
+    /// stub", the line went straight through it.
+    /// </summary>
+    [Test]
+    public void AStubToAWideCard_WithACardStandingInItsPath_GoesRoundThatCard()
+    {
+        var grid = GraphGrid.For(new[] { (1, 0, 1), (1, 1, 1), (0, 2, 3) });
+        var narrow = grid.Rect(1, 0);
+        var between = grid.Rect(1, 1);
+        var wide = grid.Rect(0, 2, 3);
+        var cards = new[] { narrow, between, wide };
+
+        foreach (var (from, to) in new[] { (narrow, wide), (wide, narrow) })
+        {
+            var route = GraphRouting.Route(new[] { (from, to) }, cards)[0];
+
+            Assert.That(cards.Where(card => GraphGeometry.Crosses(route, card)), Is.Empty);
+            Assert.That(OnBorder(route[0], from), Is.True, "leaves its card");
+            Assert.That(OnBorder(route[^1], to), Is.True, "arrives at its card");
+        }
+    }
+
     [Test]
     public void OnTheShippedVessel_EveryEdgeStartsAndEndsOnTheSideOfItsCard()
     {

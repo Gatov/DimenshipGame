@@ -60,8 +60,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   columns, are a **stub**: top to bottom, the wide card's port standing on the narrow card's, so
   every hub link and docking clamp is one vertical line and two lines between a pair are a port
   apart. Two cards with a card between them covering both their columns go **round** its nearer end,
-  in the gutter beyond it, arriving from above or below where the run in to the target's side is not
-  clear; Factory Alpha's two treatment lines go round the left end of Resource Storage that way,
+  in the gutter beyond it. A card standing over a stub's own columns is a barrier to that stub in
+  the same way. Each end of a way round picks its side by one rule: the side nearer the barrier's
+  end where the run to the lane is clear, the top or bottom facing away from the barrier where a
+  row neighbour stands in it, and for a wide card the lane runs over, the side facing the barrier,
+  met straight off the lane. So the drawing does not depend on which of an opposing pair of routes
+  the scenario declares first. Where no gutter beyond the barrier is clear at all the router falls
+  back to a straight line through it, and nothing reports that: it is the engine-free layer, so a
+  new layout's routes are checked by a test of that layout, as the shipped one's are. Factory Alpha's two treatment lines go round the left end of Resource Storage that way,
   Reactor Beta's over the top of Reactor Alpha. For a barrier that starts at column 0 that gutter is
   left of the origin, so **the router works in grid space and a route may hold negative
   coordinates**, within `GraphGrid.LaneMarginX` and `LaneMarginY`; `BaseGraphFocus` moves every card

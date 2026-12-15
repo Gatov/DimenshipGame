@@ -1773,8 +1773,8 @@ public sealed class JsonContentSource : IContentSource
     /// and which is which. Two cards in neighbouring rows, exactly one of them spanning, are joined
     /// by a straight stub from the narrow card's own column, so that column has to be one the wide
     /// card covers; outside it there is no stub to draw and the line would run sideways along the
-    /// card it is meant to drop onto. Cards in one row, or two rows and more apart, are joined
-    /// round whatever stands between and are not this rule's business, and nor are two spanning
+    /// card it is meant to drop onto. Cards in one row, or two rows and more apart, are the
+    /// router's to take round whatever stands between and are not this rule's business, and nor are two spanning
     /// cards, which no shipped layout joins.
     /// </summary>
     private static ((string Owner, NodePlacement Cell) Narrow, (string Owner, NodePlacement Cell) Wide)? Misses(

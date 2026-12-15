@@ -42,8 +42,9 @@ namespace Dimenship.Shell;
 /// line is one vertical run. Two cards with a card between them that covers both their columns,
 /// a <b>barrier</b> no gutter between them passes, go <b>round</b> its nearer end, in the gutter
 /// beyond it, which for a card starting at column 0 is the lane left of the origin. Every other
-/// edge is the facing-sides elbow it always was, and a graph of single cells meets no stub wider
-/// than a cell and no barrier, so it routes as it did.
+/// edge is the facing-sides elbow it always was. A graph of single cells meets no stub wider
+/// than a cell, and a barrier only where a card stands between two in one column, which was
+/// once drawn straight through; every other such graph routes as it did.
 /// </para>
 /// <para>
 /// Deterministic, integer, and dependent only on the edges in the order given and the cards. It
@@ -221,9 +222,10 @@ public static class GraphRouting
                 }
                 else
                 {
-                    // A stub, or a way round with no gutter clear beyond the barrier: straight
-                    // through is what the router did before it knew a barrier from a gap, and a
-                    // line through a card is at least a line the card tests will name.
+                    // A stub, or a way round with no leg clear beyond the barrier: straight is
+                    // what the router did before it knew a barrier from a gap. For a way round
+                    // that is a line through the barrier, which nothing here can report; it is
+                    // the layout's to avoid, and a test of the layout's to catch.
                     routes[i] = Vertical(from, to, ports[i]);
                 }
             }
@@ -734,26 +736,29 @@ public static class GraphRouting
 
     /// <summary>
     /// An edge's kind, the side it leaves by and the side it arrives at, and for one going round,
-    /// the card it goes round.
+    /// the card it goes round and which end of it.
     /// </summary>
-    private readonly record struct Way(WayKind Kind, Side Leave, Side Arrive, Rect Barrier);
+    private readonly record struct Way(WayKind Kind, Side Leave, Side Arrive, Rect Barrier, Side End);
 
     /// <summary>
     /// Which way an edge goes, from the two cards and what stands between them, and never from
     /// what any other edge does, so it is the same answer wherever it is asked.
     /// <para>
-    /// A <b>barrier</b> is a card wholly between the two in height that covers both their columns:
-    /// every gutter between them runs into it, so the edge goes round the end of it nearer them,
-    /// the left on a tie. It arrives at the same side it left by where the run in to that side is
-    /// clear, and otherwise at the side facing away from the barrier, coming along the gutter
-    /// beyond the target's row: a target with a neighbour between it and the lane has no side
-    /// that lane can reach. Before barriers were known, two cards in one column with a third
-    /// between them were joined straight through it.
+    /// Two cards one over the other, the narrower inside the wider's columns, are a stub, top to
+    /// bottom. For two cards of one width that is the same column, which is what this asked before
+    /// any card was wide.
     /// </para>
     /// <para>
-    /// With no barrier, two cards one over the other, the narrower inside the wider's columns, are
-    /// a stub, top to bottom. For two cards of one width that is the same column, which is what
-    /// this asked before any card was wide. Everything else presents its left and right sides.
+    /// A <b>barrier</b> is a card wholly between the two in height that no line between them gets
+    /// past: for a stub, one standing over any of the narrower card's columns, and for any other
+    /// pair, one covering both their columns, so that every gutter between them runs into it. The
+    /// edge goes round the end of it nearer them, the left on a tie. Each end of the edge then
+    /// chooses its own side, by one rule (<see cref="EndSide"/>), so the answer does not depend on
+    /// which of the two cards the edge is said to start at. Before barriers were known, two cards
+    /// in one column with a third between them were joined straight through it.
+    /// </para>
+    /// <para>
+    /// Everything else presents its left and right sides.
     /// </para>
     /// </summary>
     private static Way WayOf(Rect from, Rect to, IReadOnlyCollection<Rect> cards)
@@ -761,82 +766,130 @@ public static class GraphRouting
         var below = to.Y > from.Y;
         var (upper, lower) = below ? (from, to) : (to, from);
         var apart = upper.Y + upper.H <= lower.Y;
-        var left = Math.Min(from.X, to.X);
-        var right = Math.Max(from.X + from.W, to.X + to.W);
 
         if (apart)
         {
+            var stacked = (from.X >= to.X && from.X + from.W <= to.X + to.W) ||
+                          (to.X >= from.X && to.X + to.W <= from.X + from.W);
+            var narrow = from.W <= to.W ? from : to;
+            var left = stacked ? narrow.X : Math.Min(from.X, to.X);
+            var right = stacked ? narrow.X + narrow.W : Math.Max(from.X + from.W, to.X + to.W);
+
             foreach (var card in cards)
             {
-                if (card == from || card == to ||
-                    card.Y < upper.Y + upper.H || card.Y + card.H > lower.Y ||
-                    card.X > left || card.X + card.W < right)
+                if (card == from || card == to || card.Y < upper.Y + upper.H || card.Y + card.H > lower.Y)
                 {
                     continue;
                 }
 
-                var side = left - card.X <= card.X + card.W - right ? Side.Left : Side.Right;
-                var lane = side == Side.Left ? card.X - 1 : card.X + card.W + 1;
-                var edge = side == Side.Left ? to.X : to.X + to.W;
-                var level = to.Y + (to.H / 2);
-                var runIn = new[] { (lane, level), (edge, level) };
-                var open = !cards.Any(other => other != to && GraphGeometry.Crosses(runIn, other));
+                var inTheWay = stacked
+                    ? card.X < right && card.X + card.W > left
+                    : card.X <= left && card.X + card.W >= right;
+                if (!inTheWay)
+                {
+                    continue;
+                }
 
-                return new Way(WayKind.Round, side, open ? side : below ? Side.Bottom : Side.Top, card);
+                var end = left - card.X <= card.X + card.W - right ? Side.Left : Side.Right;
+                var lane = end == Side.Left ? card.X - 1 : card.X + card.W + 1;
+
+                return new Way(
+                    WayKind.Round,
+                    EndSide(from, lane, end, facing: below ? Side.Bottom : Side.Top, cards),
+                    EndSide(to, lane, end, facing: below ? Side.Top : Side.Bottom, cards),
+                    card,
+                    end);
             }
 
-            var stacked = (from.X >= to.X && from.X + from.W <= to.X + to.W) ||
-                          (to.X >= from.X && to.X + to.W <= from.X + from.W);
             if (stacked)
             {
                 return below
-                    ? new Way(WayKind.Stub, Side.Bottom, Side.Top, default)
-                    : new Way(WayKind.Stub, Side.Top, Side.Bottom, default);
+                    ? new Way(WayKind.Stub, Side.Bottom, Side.Top, default, default)
+                    : new Way(WayKind.Stub, Side.Top, Side.Bottom, default, default);
             }
         }
 
         return to.X > from.X
-            ? new Way(WayKind.Elbow, Side.Right, Side.Left, default)
-            : new Way(WayKind.Elbow, Side.Left, Side.Right, default);
+            ? new Way(WayKind.Elbow, Side.Right, Side.Left, default, default)
+            : new Way(WayKind.Elbow, Side.Left, Side.Right, default, default);
     }
 
     /// <summary>
-    /// The way round a barrier: leave by the side nearer its end, turn in a gutter beyond that
-    /// end, and arrive as <see cref="WayOf"/> said. The candidate legs are the gutters beyond the
-    /// barrier, nearest first, that cross no card; leftward they include the lane before column 0,
-    /// which exists for a barrier that starts there, and rightward one gutter past the barrier's
-    /// end. Null when none is clear.
+    /// The side one end of a way round uses, given the lane just beyond the barrier's end. A card
+    /// the lane runs over, a wide one reaching past the barrier, is met on the side that faces the
+    /// barrier, straight off the lane. Otherwise it is the side nearer the barrier's end where the
+    /// run between that side and the lane is clear, and the side facing away from the barrier
+    /// where a row neighbour stands in it: the gutter beyond the card's own row is the one way out
+    /// of a row that is full. Asked of the target alone, a source in the middle of its row had no
+    /// way to the lane, and the edge was drawn straight through the barrier.
+    /// </summary>
+    private static Side EndSide(Rect card, int lane, Side end, Side facing, IReadOnlyCollection<Rect> cards)
+    {
+        if (lane > card.X && lane < card.X + card.W)
+        {
+            return facing;
+        }
+
+        var level = card.Y + (card.H / 2);
+        var run = new[] { (lane, level), (end == Side.Left ? card.X : card.X + card.W, level) };
+        if (!cards.Any(other => other != card && GraphGeometry.Crosses(run, other)))
+        {
+            return end;
+        }
+
+        return facing == Side.Top ? Side.Bottom : Side.Top;
+    }
+
+    /// <summary>
+    /// The way round a barrier: turn in a gutter beyond the end <see cref="WayOf"/> chose, leaving
+    /// and arriving by the sides it chose. The candidate legs are the gutters beyond the barrier,
+    /// nearest first, that cross no card; leftward they include the lane before column 0, which
+    /// exists for a barrier that starts there, and rightward one gutter past the last card. An end
+    /// met straight off the lane has no port of its own to reach, so its leg must lie over that
+    /// card. Null when no leg is clear.
     /// </summary>
     private static Elbow? Round(Rect from, Rect to, Way way, (int From, int To) ports, IReadOnlyList<Rect> obstacles)
     {
-        var leftward = way.Leave == Side.Left;
+        var leftward = way.End == Side.Left;
+        var below = to.Y > from.Y;
         var stride = GraphGeometry.CellWidth + GraphGeometry.GutterX;
-        var leaveX = leftward ? from.X : from.X + from.W;
-        var y1 = from.Y + (from.H / 2) + ports.From;
         var end = leftward ? way.Barrier.X : way.Barrier.X + way.Barrier.W;
         var outermost = Math.Max(end, obstacles.Max(card => card.X + card.W)) + (GraphGeometry.GutterX / 2);
 
-        var gutters = Enumerable.Range(-1, (outermost / stride) + 2)
-            .Select(column => (column * stride) + GraphGeometry.CellWidth + (GraphGeometry.GutterX / 2))
-            .Where(x => leftward ? x < end : x > end && x <= outermost)
-            .OrderBy(x => Math.Abs(x - end));
+        var elbow = new Elbow(0, 0, 0, 0, Array.Empty<int>());
 
-        Elbow elbow;
-        if (way.Arrive == way.Leave)
+        if (way.Leave == way.End)
         {
-            elbow = new Elbow(leaveX, y1, leftward ? to.X : to.X + to.W, to.Y + (to.H / 2) + ports.To, Array.Empty<int>());
+            elbow = elbow with { LeaveX = leftward ? from.X : from.X + from.W, Y1 = from.Y + (from.H / 2) + ports.From };
+        }
+        else
+        {
+            var top = way.Leave == Side.Top;
+            elbow = elbow with { LeaveX = from.X + (from.W / 2) + ports.From, Y1 = top ? from.Y : from.Y + from.H };
+            elbow = top == below
+                ? elbow with { HeadY = top ? from.Y - (GraphGeometry.GutterY / 2) : from.Y + from.H + (GraphGeometry.GutterY / 2) }
+                : elbow with { DropOut = true };
+        }
+
+        if (way.Arrive == way.End)
+        {
+            elbow = elbow with { ArriveX = leftward ? to.X : to.X + to.W, Y2 = to.Y + (to.H / 2) + ports.To };
         }
         else
         {
             var top = way.Arrive == Side.Top;
-            var laneY = top ? to.Y - (GraphGeometry.GutterY / 2) : to.Y + to.H + (GraphGeometry.GutterY / 2);
-            elbow = new Elbow(leaveX, y1, to.X + (to.W / 2) + ports.To, top ? to.Y : to.Y + to.H, Array.Empty<int>())
-            {
-                LaneY = laneY,
-            };
+            elbow = elbow with { ArriveX = to.X + (to.W / 2) + ports.To, Y2 = top ? to.Y : to.Y + to.H };
+            elbow = top == below
+                ? elbow with { DropIn = true }
+                : elbow with { LaneY = top ? to.Y - (GraphGeometry.GutterY / 2) : to.Y + to.H + (GraphGeometry.GutterY / 2) };
         }
 
-        var clear = gutters
+        var clear = Enumerable.Range(-1, (outermost / stride) + 2)
+            .Select(column => (column * stride) + GraphGeometry.CellWidth + (GraphGeometry.GutterX / 2))
+            .Where(x => leftward ? x < end : x > end && x <= outermost)
+            .Where(x => !elbow.DropOut || (x > from.X && x < from.X + from.W))
+            .Where(x => !elbow.DropIn || (x > to.X && x < to.X + to.W))
+            .OrderBy(x => Math.Abs(x - end))
             .Where(x => !obstacles.Any(card => GraphGeometry.Crosses(elbow.At(x), card)))
             .ToArray();
 
@@ -855,18 +908,62 @@ public static class GraphRouting
         to.X > from.X ? (from.X, to.X) : (from.X + from.W, to.X + to.W);
 
     /// <summary>
-    /// An elbow between two ports, and the legs it may turn at. With a <see cref="LaneY"/> it
-    /// arrives from above or below: after its leg it runs along that lane to the target's port x
-    /// and turns in to the target's top or bottom, which is where <see cref="Y2"/> then is.
+    /// An elbow between two ports, and the legs it may turn at. The plain one leaves a side, turns
+    /// at its leg and arrives at a side. A way round may differ at either end: with a
+    /// <see cref="HeadY"/> it leaves a top or bottom and runs along that lane to its leg; with a
+    /// <see cref="LaneY"/> it runs from its leg along that lane and turns in to a top or bottom,
+    /// which is where <see cref="Y2"/> then is; and an end that is <see cref="DropOut"/> or
+    /// <see cref="DropIn"/> is met by the leg itself, on the card's edge at the leg's x.
     /// </summary>
     private sealed record Elbow(int LeaveX, int Y1, int ArriveX, int Y2, int[] Candidates)
     {
         public int Leg { get; init; }
 
+        public int? HeadY { get; init; }
+
         public int? LaneY { get; init; }
 
-        public (int X, int Y)[] At(int leg) => LaneY is { } lane
-            ? new[] { (LeaveX, Y1), (leg, Y1), (leg, lane), (ArriveX, lane), (ArriveX, Y2) }
-            : new[] { (LeaveX, Y1), (leg, Y1), (leg, Y2), (ArriveX, Y2) };
+        public bool DropOut { get; init; }
+
+        public bool DropIn { get; init; }
+
+        public (int X, int Y)[] At(int leg)
+        {
+            var points = new List<(int X, int Y)>(6);
+
+            if (DropOut)
+            {
+                points.Add((leg, Y1));
+            }
+            else if (HeadY is { } head)
+            {
+                points.Add((LeaveX, Y1));
+                points.Add((LeaveX, head));
+                points.Add((leg, head));
+            }
+            else
+            {
+                points.Add((LeaveX, Y1));
+                points.Add((leg, Y1));
+            }
+
+            if (DropIn)
+            {
+                points.Add((leg, Y2));
+            }
+            else if (LaneY is { } lane)
+            {
+                points.Add((leg, lane));
+                points.Add((ArriveX, lane));
+                points.Add((ArriveX, Y2));
+            }
+            else
+            {
+                points.Add((leg, Y2));
+                points.Add((ArriveX, Y2));
+            }
+
+            return points.ToArray();
+        }
     }
 }
