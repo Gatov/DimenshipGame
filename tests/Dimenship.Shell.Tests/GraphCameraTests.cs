@@ -31,6 +31,16 @@ public class GraphCameraTests
     }
 
     [Test]
+    public void TheHubVessel_UnderTheDemosRaisedConsoleAt1080p_FitsAtThreeQuarters()
+    {
+        // The wide-card vessel with its lane margin (1340 x 560) in the same view: its two wide
+        // rows are short enough that 75% is 420 tall and fits, where the four rows needed 65%.
+        // A layout change that costs this step has made the demo's graph smaller.
+        var content = (W: GraphGrid.LaneMarginX + 1292, H: GraphGrid.LaneMarginY + 520);
+        Assert.That(GraphCamera.Steps[GraphCamera.FitStep(content.W, content.H, 1570, 430)], Is.EqualTo(75));
+    }
+
+    [Test]
     public void FitStep_IsTheLargestStepAtWhichEverythingFits()
     {
         Assert.That(GraphCamera.FitStep(ContentW, ContentH, ViewW, ViewH), Is.EqualTo(StepOf(75)), "75%");
