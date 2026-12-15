@@ -10,25 +10,36 @@ public class GraphRoutingTests
         GraphRouting.Route(new[] { (from, to) })[0];
 
     /// <summary>
-    /// The shipped vessel's cards, by cell, on its four rows: power under the reactors, the
-    /// extractor under Resource Storage and between the pads, both reactors, the three factories,
-    /// both pads and the hangar under them.
+    /// The shipped vessel's grid: a row of facilities over Resource Storage, which spans the five
+    /// columns, then the factories and the pads over the Hangar, which spans them too. The two wide
+    /// rows are shorter, so the cards come from a <see cref="GraphGrid"/> and not from cells alone.
     /// </summary>
-    private static readonly (int X, int Y, int W, int H)[] Cards =
-        new[] { (0, 2), (2, 2), (2, 1), (0, 0), (0, 1), (4, 0), (4, 1), (4, 2), (1, 2), (3, 2), (2, 3) }
-            .Select(cell => Cell(cell.Item1, cell.Item2))
-            .ToArray();
+    private static readonly GraphGrid Grid = GraphGrid.For(new[]
+    {
+        (0, 0, 1), (1, 0, 1), (2, 0, 1), (4, 0, 1),
+        (0, 1, 5),
+        (0, 2, 1), (1, 2, 1), (2, 2, 1), (3, 2, 1), (4, 2, 1),
+        (0, 3, 5),
+    });
 
-    private static readonly (int X, int Y, int W, int H) Extractor = Cell(2, 2);
-    private static readonly (int X, int Y, int W, int H) Storage = Cell(2, 1);
-    private static readonly (int X, int Y, int W, int H) ReactorAlpha = Cell(0, 0);
-    private static readonly (int X, int Y, int W, int H) ReactorBeta = Cell(0, 1);
-    private static readonly (int X, int Y, int W, int H) FactoryAlpha = Cell(4, 0);
-    private static readonly (int X, int Y, int W, int H) FactoryBeta = Cell(4, 1);
-    private static readonly (int X, int Y, int W, int H) FactoryGamma = Cell(4, 2);
-    private static readonly (int X, int Y, int W, int H) PadOne = Cell(1, 2);
-    private static readonly (int X, int Y, int W, int H) PadTwo = Cell(3, 2);
-    private static readonly (int X, int Y, int W, int H) Hangar = Cell(2, 3);
+    private static readonly (int X, int Y, int W, int H) Storage = Grid.Rect(0, 1, 5);
+    private static readonly (int X, int Y, int W, int H) Hangar = Grid.Rect(0, 3, 5);
+    private static readonly (int X, int Y, int W, int H) ReactorAlpha = Grid.Rect(0, 0);
+    private static readonly (int X, int Y, int W, int H) ReactorBeta = Grid.Rect(1, 0);
+    private static readonly (int X, int Y, int W, int H) Extractor = Grid.Rect(2, 0);
+    private static readonly (int X, int Y, int W, int H) Power = Grid.Rect(4, 0);
+    private static readonly (int X, int Y, int W, int H) FactoryAlpha = Grid.Rect(0, 2);
+    private static readonly (int X, int Y, int W, int H) FactoryBeta = Grid.Rect(1, 2);
+    private static readonly (int X, int Y, int W, int H) FactoryGamma = Grid.Rect(2, 2);
+    private static readonly (int X, int Y, int W, int H) PadOne = Grid.Rect(3, 2);
+    private static readonly (int X, int Y, int W, int H) PadTwo = Grid.Rect(4, 2);
+
+    /// <summary>Every card on the shipped vessel, the power core included: it has no edge and is still a wall.</summary>
+    private static readonly (int X, int Y, int W, int H)[] Cards =
+    {
+        Power, Extractor, Storage, ReactorAlpha, ReactorBeta, FactoryAlpha, FactoryBeta, FactoryGamma,
+        PadOne, PadTwo, Hangar,
+    };
 
     /// <summary>
     /// The shipped vessel's drawn edges, as the base graph merges them: one per route, except an
@@ -181,33 +192,90 @@ public class GraphRoutingTests
     {
         var routes = Vessel();
 
-        foreach (var i in new[] { 2, 4, 8, 9 })
+        // The two factory interconnects, which are the only routes between cards in one row.
+        foreach (var i in new[] { 5, 6 })
         {
             Assert.That(routes[i].Select(point => point.Y).Distinct().Count(), Is.EqualTo(1), $"edge {i}");
         }
     }
 
     [Test]
-    public void OnOneSide_AnEdgeHeadingUpLeavesAboveOneHeadingDown()
+    public void OnTheShippedVessel_EveryLinkToAWideCard_IsOneVerticalLine()
+    {
+        var routes = Vessel();
+        var stubs = 0;
+
+        for (var i = 0; i < Edges.Length; i++)
+        {
+            var (from, to) = Edges[i];
+            if (from != Storage && from != Hangar && to != Storage && to != Hangar)
+            {
+                continue;
+            }
+
+            stubs++;
+            Assert.That(routes[i].Select(point => point.X).Distinct().Count(), Is.EqualTo(1), $"edge {i} bends");
+        }
+
+        Assert.That(stubs, Is.EqualTo(14), "every hub link and both clamps");
+    }
+
+    [Test]
+    public void OnTheShippedVessel_FactoryBetasTwoFeeds_RunSideBySide()
     {
         var routes = Vessel();
 
-        var toFactoryAlpha = routes[3][0].Y;
-        var toFactoryBeta = routes[4][0].Y;
-        var fromFactoryGamma = routes[7][^1].Y;
+        Assert.That(
+            Math.Abs(routes[4][0].X - routes[8][0].X), Is.EqualTo(GraphRouting.PortSpacing),
+            "two lines between one pair are two stubs, a port apart");
+    }
 
-        Assert.That(toFactoryAlpha, Is.LessThan(toFactoryBeta));
-        Assert.That(toFactoryBeta, Is.LessThan(fromFactoryGamma));
+    [Test]
+    public void OnTheShippedVessel_TheTreatmentLines_GoRoundTheLeftEndOfStorage()
+    {
+        var routes = Vessel();
+
+        Assert.That(routes[9].Min(point => point.X), Is.Negative, "reactor alpha's");
+        Assert.That(routes[10].Min(point => point.X), Is.Negative, "reactor beta's");
+        Assert.That(
+            routes[9].Concat(routes[10]).Min(point => point.X), Is.GreaterThanOrEqualTo(-GraphGrid.LaneMarginX),
+            "inside the margin the view keeps left of column 0");
+        Assert.That(
+            routes.SelectMany(route => route).Min(point => point.Y), Is.GreaterThanOrEqualTo(-GraphGrid.LaneMarginY),
+            "and inside the one it keeps above row 0");
+    }
+
+    [Test]
+    public void OnTheShippedVessel_NoRouteRunsRightOfTheLastColumn() =>
+        Assert.That(
+            Vessel().SelectMany(route => route).Max(point => point.X),
+            Is.LessThanOrEqualTo(Storage.X + Storage.W));
+
+    /// <summary>
+    /// On a grid of single cells, three routes leaving one side of a card for three heights: the
+    /// rule the hub's fan was built on, kept for any card that still has one.
+    /// </summary>
+    [Test]
+    public void OnOneSide_AnEdgeHeadingUpLeavesAboveOneHeadingDown()
+    {
+        var hub = Cell(2, 1);
+        var cards = new[] { hub, Cell(4, 0), Cell(4, 1), Cell(4, 2) };
+        var routes = GraphRouting.Route(
+            new[] { (hub, Cell(4, 0)), (hub, Cell(4, 1)), (Cell(4, 2), hub) }, cards);
+
+        Assert.That(routes[0][0].Y, Is.LessThan(routes[1][0].Y));
+        Assert.That(routes[1][0].Y, Is.LessThan(routes[2][^1].Y));
     }
 
     /// <summary>
     /// The number the router exists to lower. The per-edge route it replaced crossed itself 11
-    /// times on the six-row vessel, counting a touch as one and an overlap as two, and the router 5;
-    /// the four-row layout that replaced it crosses twice. A change that raises this has made the
-    /// graph harder to read; one that lowers it should lower the bound with it.
+    /// times on the six-row vessel, counting a touch as one and an overlap as two, the router 5,
+    /// and the four-row layout twice. With the storage and the hangar drawn as wide cards every hub
+    /// link is a stub that meets nothing, and the two treatment lines go round the end, so nothing
+    /// crosses at all. A change that raises this has made the graph harder to read.
     /// </summary>
     [Test]
-    public void OnTheShippedVessel_TheEdgesCrossAtMostAHandfulOfTimes()
+    public void OnTheShippedVessel_NoTwoEdgesCross()
     {
         var routes = Vessel();
         var crossings = 0;
@@ -220,10 +288,8 @@ public class GraphRoutingTests
             }
         }
 
-        Assert.That(crossings, Is.LessThanOrEqualTo(MaxCrossings));
+        Assert.That(crossings, Is.Zero);
     }
-
-    private const int MaxCrossings = 2;
 
     /// <summary>
     /// The vessel before the hangar, routed by the router before the detour existed. Nothing on it
