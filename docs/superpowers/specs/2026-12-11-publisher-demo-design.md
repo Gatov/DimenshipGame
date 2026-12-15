@@ -175,6 +175,8 @@ player can picture, not 0.025 of a frame). Existing items and schematics are not
 
 ### 8. The programming step stays a mock, with a mission vocabulary
 
+*The vocabulary below was replaced by the general one in `2026-12-15-general-mission-vocabulary-design.md` (CONTACT, SELF, TARGET, MOVE TOWARD, HOLD POSITION, RETURN TO CRAFT); the fix is now a new rule, not a block in rule 3. The text is kept as the record of what Plan 3 built.*
+
 **Built in Plan 3** (`docs/superpowers/plans/2026-12-11-publisher-demo-3-bots-and-programs.md`); the exact vocabulary and the resolver's walk are under "Left to the builder".
 
 `ProgramsFocus` stays a labelled concept mock and its model stays in the Godot assembly; this

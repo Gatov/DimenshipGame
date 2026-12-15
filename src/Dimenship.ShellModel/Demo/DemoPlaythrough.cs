@@ -44,17 +44,13 @@ public static class DemoPlaythrough
     public const long TickLimit = 2 * Units.TicksPerHour;
 
     /// <summary>
-    /// The preset with rule 3 told to wait for the patrol before it records: the fix the
-    /// demo's debrief points at, and the only program that is recorded on the first trip.
+    /// The preset with one rule added at the bottom, <see cref="CorridorWatch.HoldWhileHostileNear"/>:
+    /// hold position while the nearest hostile is within 25 m. The fix the demo's debrief points at,
+    /// and the one the presenter and the autopilot make (a new rule, a CONTACT block on its
+    /// <c>EVERY TICK</c>, HOLD POSITION in its body, every slot at its default).
     /// </summary>
-    public static MissionProgram AuthoredFix { get; } = new(CorridorWatch.Preset.Rules
-        .Select((rule, i) => i != 2
-            ? rule
-            : new MissionRule(rule.When, new MissionStatement[]
-            {
-                new MissionAction(MissionActionKind.WaitForPatrol), new MissionAction(MissionActionKind.Record),
-            }))
-        .ToList());
+    public static MissionProgram AuthoredFix { get; } =
+        new(CorridorWatch.Preset.Rules.Append(CorridorWatch.HoldWhileHostileNear).ToList());
 
     /// <summary>
     /// Play the demo from whatever state the engine and director are in until the director

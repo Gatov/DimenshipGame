@@ -11,9 +11,14 @@ public class DemoTimelinesTests
 {
     private const string Landing = CorridorWatch.Landing, Alcove = CorridorWatch.Alcove, Corner = CorridorWatch.Corner;
 
-    private static MissionCondition At(string w) => new(MissionConditionKind.AtWaypoint, w);
-    private static MissionAction Move(string w) => new(MissionActionKind.MoveTo, w);
+    private static MissionSubject Nearest(ContactClass of) => new(MissionSelector.Nearest, of);
+    private static MissionSubject Farthest(ContactClass of) => new(MissionSelector.Farthest, of);
+    private static MissionAction Toward(MissionSubject subject) => new(MissionActionKind.MoveToward, subject);
+    private static MissionAction Target(MissionSubject subject) => new(MissionActionKind.Target, subject);
+    private static MissionCondition Distance(MissionSubject subject, MissionComparison comparison, int metres) =>
+        new(MissionConditionKind.ContactDistance, subject, comparison, metres);
     private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
+    private static MissionRule Rule(int priority, MissionCondition? when, params MissionStatement[] then) => new(when, then, priority);
 
     private static MissionTimeline Of(MissionProgram program) =>
         DemoTimelines.DayBehind(CorridorWatch.Walk(program));
@@ -23,34 +28,43 @@ public class DemoTimelinesTests
 
     private static MissionAction Do(MissionActionKind kind) => new(kind);
 
-    private static readonly MissionCondition Holding = new(MissionConditionKind.HoldingRecording);
+    private static readonly MissionCondition Holding =
+        new(MissionConditionKind.SelfHolds, Comparison: MissionComparison.GreaterOrEqual, Value: 1, Cargo: CorridorWatch.Recording);
 
-    /// <summary>The fix with its fourth rule, the one that brings the recording home, replaced or removed.</summary>
-    private static MissionProgram FixWithRuleFour(MissionRule? rule) => new(
-        DemoPlaythrough.AuthoredFix.Rules.Take(3).Concat(rule is null ? Array.Empty<MissionRule>() : new[] { rule }).ToList());
+    /// <summary>At cover: the alcove and the corner both are.</summary>
+    private static readonly MissionCondition AtCover = Distance(Nearest(ContactClass.Cover), MissionComparison.LessThan, 1);
+
+    /// <summary>The fix with its second rule, the one that brings the recording home, replaced or removed.</summary>
+    private static MissionProgram FixWithRuleTwo(MissionRule? rule) => new(
+        new[] { DemoPlaythrough.AuthoredFix.Rules[0] }
+            .Concat(rule is null ? Array.Empty<MissionRule>() : new[] { rule })
+            .Append(DemoPlaythrough.AuthoredFix.Rules[2])
+            .ToList());
 
     /// <summary>The fix with no rule to bring the recording home: it stalls holding it.</summary>
-    private static MissionProgram StallsHoldingTheRecording => FixWithRuleFour(null);
+    private static MissionProgram StallsHoldingTheRecording => FixWithRuleTwo(null);
 
-    /// <summary>The fix whose fourth rule walks the recording to the landing rather than returning with it.</summary>
-    private static MissionProgram WalksTheRecordingToTheLanding => FixWithRuleFour(Rule(Holding, Move(Landing)));
+    /// <summary>The fix whose second rule walks the recording back to the alcove rather than returning with it.</summary>
+    private static MissionProgram WalksTheRecordingToTheAlcove =>
+        FixWithRuleTwo(Rule(50, Holding, Toward(Farthest(ContactClass.Cover))));
 
-    /// <summary>The fix whose fourth rule detours by the hall before returning: Recorded, by a long tail.</summary>
-    private static MissionProgram DetoursHome =>
-        FixWithRuleFour(Rule(Holding, Move(Alcove), Move(Landing), Do(MissionActionKind.ReturnToCraft)));
+    /// <summary>The fix whose second rule detours by the alcove before returning: Recorded, by a long tail.</summary>
+    private static MissionProgram DetoursHome => FixWithRuleTwo(Rule(50, Holding, new MissionBranch(
+        new[] { new MissionArm(Distance(Nearest(ContactClass.Objective), MissionComparison.LessThan, 30), new MissionStatement[] { Toward(Farthest(ContactClass.Cover)) }) },
+        new MissionStatement[] { Do(MissionActionKind.ReturnToCraft) })));
 
-    /// <summary>Straight to the corner and a recording at once: at the corner before the patrol is.</summary>
-    private static MissionProgram IsSpottedOnOneMove =>
-        new(new[] { Rule(At(Landing), Move(Corner), Do(MissionActionKind.Record)) });
+    /// <summary>The preset: straight into reach and recording at once, at the corner before the patrol is.</summary>
+    private static MissionProgram IsSpottedOnOneMove => CorridorWatch.Preset;
 
-    /// <summary>To the corner, back to the hall and to the corner again before recording: a long way to the alarm.</summary>
-    private static MissionProgram IsSpottedAfterFourMoves => new(new[]
+    /// <summary>
+    /// To the alcove, then into reach, then darting back to the alcove whenever the drone is in the
+    /// sensor's range and back again, until a dart is made in its sight: a long way to the alarm.
+    /// </summary>
+    private static MissionProgram IsSpottedAfterManyMoves => new(new[]
     {
-        Rule(At(Landing), Move(Alcove)),
-        Rule(At(Alcove), Move(Corner)),
-        Rule(At(Corner), Move(Alcove)),
-        Rule(At(Alcove), Move(Corner)),
-        Rule(At(Corner), Do(MissionActionKind.Record)),
+        Rule(20, Distance(Nearest(ContactClass.Cover), MissionComparison.GreaterThan, 5), Toward(Nearest(ContactClass.Cover))),
+        Rule(10, null, Target(Nearest(ContactClass.Objective))),
+        Rule(30, Distance(Nearest(ContactClass.Hostile), MissionComparison.LessThan, 30), Toward(Farthest(ContactClass.Cover))),
     });
 
     /// <summary>
@@ -73,28 +87,22 @@ public class DemoTimelinesTests
         yield return ("preset", CorridorWatch.Preset);
         yield return ("fix", DemoPlaythrough.AuthoredFix);
         yield return ("empty", new MissionProgram(Array.Empty<MissionRule>()));
-        yield return ("never reaches the corner", new MissionProgram(new[] { Rule(At(Landing), Move(Alcove)) }));
+        yield return ("never reaches the corner", new MissionProgram(new[] { Rule(null, Toward(Nearest(ContactClass.Cover))) }));
         yield return ("returns empty", new MissionProgram(new[]
         {
-            Rule(At(Landing), Move(Alcove)),
-            Rule(At(Alcove), new MissionAction(MissionActionKind.ReturnToCraft)),
+            Rule(10, null, Toward(Nearest(ContactClass.Cover))),
+            Rule(AtCover, Do(MissionActionKind.ReturnToCraft)),
         }));
         yield return ("bounces", new MissionProgram(new[]
         {
-            Rule(At(Landing), Move(Alcove)),
-            Rule(At(Alcove), Move(Corner)),
-            Rule(At(Corner), Move(Alcove)),
-            Rule(At(Alcove), Move(Corner)),
-            Rule(At(Corner), Move(Alcove)),
-            Rule(At(Alcove), Move(Corner)),
-            Rule(At(Corner), Move(Alcove)),
-            Rule(At(Alcove), Move(Corner)),
+            Rule(AtCover, Toward(Farthest(ContactClass.Cover))),
+            Rule(null, Toward(Nearest(ContactClass.Cover))),
         }));
         yield return ("stalls holding the recording", StallsHoldingTheRecording);
-        yield return ("walks the recording to the landing", WalksTheRecordingToTheLanding);
+        yield return ("walks the recording to the alcove", WalksTheRecordingToTheAlcove);
         yield return ("detours home", DetoursHome);
         yield return ("is spotted on one move", IsSpottedOnOneMove);
-        yield return ("is spotted after four moves", IsSpottedAfterFourMoves);
+        yield return ("is spotted after many moves", IsSpottedAfterManyMoves);
     }
 
     [Test]
@@ -104,10 +112,9 @@ public class DemoTimelinesTests
 
         Assert.That(bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Alcove, 0, 200),
-            E(TimelineEventKind.Move, Alcove, Corner, 200, 400),
-            E(TimelineEventKind.Alarm, Corner, Corner, 400, 550),
-            E(TimelineEventKind.Return, Corner, Landing, 550, 750),
+            E(TimelineEventKind.Move, Landing, Corner, 0, 396),
+            E(TimelineEventKind.Alarm, Corner, Corner, 396, 546),
+            E(TimelineEventKind.Return, Corner, Landing, 546, 746),
         }));
         var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
         Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives));
@@ -121,9 +128,8 @@ public class DemoTimelinesTests
 
         Assert.That(bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Alcove, 0, 200),
-            E(TimelineEventKind.Move, Alcove, Corner, 200, 400),
-            E(TimelineEventKind.Wait, Corner, Corner, 400, 650),
+            E(TimelineEventKind.Move, Landing, Corner, 0, 396),
+            E(TimelineEventKind.Wait, Corner, Corner, 396, 650),
             E(TimelineEventKind.Record, Corner, Corner, 650, 750),
             E(TimelineEventKind.Return, Corner, Landing, 750, 950),
         }));
@@ -232,9 +238,8 @@ public class DemoTimelinesTests
     {
         Assert.That(Of(StallsHoldingTheRecording).Bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Alcove, 0, 200),
-            E(TimelineEventKind.Move, Alcove, Corner, 200, 400),
-            E(TimelineEventKind.Wait, Corner, Corner, 400, 650),
+            E(TimelineEventKind.Move, Landing, Corner, 0, 396),
+            E(TimelineEventKind.Wait, Corner, Corner, 396, 650),
             E(TimelineEventKind.Record, Corner, Corner, 650, 750),
             E(TimelineEventKind.Return, Corner, Landing, 800, 1000),
         }));
@@ -243,11 +248,18 @@ public class DemoTimelinesTests
     [Test]
     public void ABotAtTheCornerBeforeThePatrol_StandsThere_UntilThePatrolArrives_ThenTripsTheAlarm()
     {
-        Assert.That(Of(IsSpottedOnOneMove).Bot, Is.EqualTo(new[]
+        // No program reaches the corner that early now that a walk's length is its metres (the
+        // preset arrives at 396), so the walk is written by hand, to a place the corridor does not
+        // measure, which is drawn at the fixed beat of 200.
+        var early = new MissionWalk(
+            new MissionOutcome(OutcomeKind.Spotted, "", Array.Empty<string>()),
+            new[] { new WalkStep(WalkStepKind.MoveTo, "cellar", 1), new WalkStep(WalkStepKind.Spotted, "cellar", 1) });
+
+        Assert.That(DemoTimelines.DayBehind(early).Bot, Is.EqualTo(new[]
         {
-            E(TimelineEventKind.Move, Landing, Corner, 0, 200),
-            E(TimelineEventKind.Alarm, Corner, Corner, DemoTimelines.PatrolArrives, 500),
-            E(TimelineEventKind.Return, Corner, Landing, 500, 700),
+            E(TimelineEventKind.Move, Landing, "cellar", 0, 200),
+            E(TimelineEventKind.Alarm, "cellar", "cellar", DemoTimelines.PatrolArrives, 500),
+            E(TimelineEventKind.Return, "cellar", Landing, 500, 700),
         }));
     }
 
@@ -375,7 +387,7 @@ public class DemoTimelinesTests
 
         var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400), timeline);
         Assert.That(working.Craft, Is.EqualTo(new CraftShift(CraftPresence.Present, 0)));
-        Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Alcove, 500)));
+        Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Corner, 252)), "a hundred permille into a walk of 396");
         Assert.That(working.Doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(working.Patrol, Is.EqualTo(post));
 

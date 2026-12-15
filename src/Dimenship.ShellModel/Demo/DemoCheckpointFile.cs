@@ -30,8 +30,9 @@ public sealed record DemoCheckpointRead(DemoCheckpoint? Checkpoint, IReadOnlyLis
 /// shape.
 /// </para>
 /// <para>
-/// Three fields are optional values and not optional fields: a rule's <c>when</c>, a waypoint and a
-/// branch's <c>otherwise</c>, plus the director's <c>lastDebrief</c>. Each is written as an explicit
+/// Some fields are optional values and not optional fields: a rule's <c>when</c>, a condition's or
+/// an action's <c>subject</c>, a condition's <c>cargo</c> and a branch's <c>otherwise</c>, plus the
+/// director's <c>lastDebrief</c>. Each is written as an explicit
 /// <c>null</c> and read back as null, while one that is absent is still an error. A nullable DTO
 /// property cannot tell the two apart, so each of those records through its setter that it was
 /// stated, which is what lets the format have no silent defaults.
@@ -39,8 +40,13 @@ public sealed record DemoCheckpointRead(DemoCheckpoint? Checkpoint, IReadOnlyLis
 /// </summary>
 public static class DemoCheckpointFile
 {
-    /// <summary>The only version this build writes or reads.</summary>
-    public const int Version = 2;
+    /// <summary>
+    /// The only version this build writes or reads. Version 3 is the general mission vocabulary
+    /// (subjects, comparisons and numbers where version 2 held waypoints and situation-specific
+    /// kinds), so a version-2 file is refused as an older save is, and the checkpoints are
+    /// re-recorded rather than converted.
+    /// </summary>
+    public const int Version = 3;
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -124,17 +130,35 @@ public static class DemoCheckpointFile
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed class ConditionDto
     {
-        private string? _waypoint;
+        private SubjectDto? _subject;
+        private string? _cargo;
 
         public string? Kind { get; set; }
 
-        public string? Waypoint
+        public SubjectDto? Subject
         {
-            get => _waypoint;
-            set { _waypoint = value; WaypointStated = true; }
+            get => _subject;
+            set { _subject = value; SubjectStated = true; }
         }
 
-        [JsonIgnore] public bool WaypointStated { get; private set; }
+        public string? Comparison { get; set; }
+        public int? Value { get; set; }
+
+        public string? Cargo
+        {
+            get => _cargo;
+            set { _cargo = value; CargoStated = true; }
+        }
+
+        [JsonIgnore] public bool SubjectStated { get; private set; }
+        [JsonIgnore] public bool CargoStated { get; private set; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    private sealed class SubjectDto
+    {
+        public string? Selector { get; set; }
+        public string? Class { get; set; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -150,17 +174,17 @@ public static class DemoCheckpointFile
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed class ActionDto
     {
-        private string? _waypoint;
+        private SubjectDto? _subject;
 
         public string? Kind { get; set; }
 
-        public string? Waypoint
+        public SubjectDto? Subject
         {
-            get => _waypoint;
-            set { _waypoint = value; WaypointStated = true; }
+            get => _subject;
+            set { _subject = value; SubjectStated = true; }
         }
 
-        [JsonIgnore] public bool WaypointStated { get; private set; }
+        [JsonIgnore] public bool SubjectStated { get; private set; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -224,8 +248,18 @@ public static class DemoCheckpointFile
     private static RuleDto ToDto(MissionRule rule) =>
         new() { When = rule.When is null ? null : ToDto(rule.When), Then = ToDto(rule.Then), Priority = rule.Priority };
 
-    private static ConditionDto ToDto(MissionCondition condition) =>
-        new() { Kind = condition.Kind.ToString(), Waypoint = condition.Waypoint };
+    private static ConditionDto ToDto(MissionCondition condition) => new()
+    {
+        Kind = condition.Kind.ToString(),
+        Subject = ToDto(condition.Subject),
+        Comparison = condition.Comparison.ToString(),
+        Value = condition.Value,
+        Cargo = condition.Cargo,
+    };
+
+    private static SubjectDto? ToDto(MissionSubject? subject) => subject is null
+        ? null
+        : new SubjectDto { Selector = subject.Selector.ToString(), Class = subject.Class.ToString() };
 
     private static List<StatementDto?> ToDto(IReadOnlyList<MissionStatement> statements) =>
         statements.Select(statement => (StatementDto?)ToDto(statement)).ToList();
@@ -234,7 +268,7 @@ public static class DemoCheckpointFile
     {
         MissionAction action => new StatementDto
         {
-            Action = new ActionDto { Kind = action.Kind.ToString(), Waypoint = action.Waypoint },
+            Action = new ActionDto { Kind = action.Kind.ToString(), Subject = ToDto(action.Subject) },
         },
         MissionBranch branch => new StatementDto
         {
@@ -448,12 +482,31 @@ public static class DemoCheckpointFile
             }
 
             var kind = Name<MissionConditionKind>(dto.Kind, $"{path}.kind");
-            if (!dto.WaypointStated)
+            var subject = Subject(dto.Subject, dto.SubjectStated, $"{path}.subject");
+            var comparison = Name<MissionComparison>(dto.Comparison, $"{path}.comparison");
+            var value = Required(dto.Value, $"{path}.value");
+            if (!dto.CargoStated)
             {
-                Missing($"{path}.waypoint");
+                Missing($"{path}.cargo");
             }
 
-            return new MissionCondition(kind, dto.Waypoint);
+            return new MissionCondition(kind, subject, comparison, value ?? 0, dto.Cargo);
+        }
+
+        /// <summary>A subject that must be stated, as null or as a selector and a class.</summary>
+        private MissionSubject? Subject(SubjectDto? dto, bool stated, string path)
+        {
+            if (!stated)
+            {
+                Missing(path);
+                return null;
+            }
+
+            return dto is null
+                ? null
+                : new MissionSubject(
+                    Name<MissionSelector>(dto.Selector, $"{path}.selector"),
+                    Name<ContactClass>(dto.Class, $"{path}.class"));
         }
 
         private MissionStatement Statement(StatementDto? dto, string path)
@@ -475,12 +528,7 @@ public static class DemoCheckpointFile
             else if (dto.Action is { } action)
             {
                 var kind = Name<MissionActionKind>(action.Kind, $"{path}.action.kind");
-                if (!action.WaypointStated)
-                {
-                    Missing($"{path}.action.waypoint");
-                }
-
-                return new MissionAction(kind, action.Waypoint);
+                return new MissionAction(kind, Subject(action.Subject, action.SubjectStated, $"{path}.action.subject"));
             }
             else if (dto.Branch is { } branch)
             {

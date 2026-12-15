@@ -99,7 +99,7 @@ public static class PublisherDemo
         Directive(5, "program", "Program it",
             new[]
             {
-                "The evidence bot runs Corridor Watch: walk in to the alcove, on to the corridor corner, record what passes, come home.",
+                "The evidence bot runs Corridor Watch: it targets the nearest objective, the lab door, and its Evidence Collector walks it into reach and records what passes. Holding a recording, it comes home.",
                 "Read it through before the bot goes.",
             },
             new[] { new Objective("Corridor Watch is open in Programs", d => d.ProgramOpen) },
@@ -119,11 +119,11 @@ public static class PublisherDemo
             "missions/scenes/native_day_behind.svg"),
 
         new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
-            "In rule 3, add MISSION \u00b7 WAIT UNTIL CLEAR before RECORD.", Array.Empty<string>(),
+            "+ ADD NEW RULE. Drop CONTACT on its EVERY TICK (nearest hostile distance less than 25 m) and HOLD POSITION under its THEN.", Array.Empty<string>(),
             Next: d => d.LastDebrief?.Outcome.Kind == OutcomeKind.Recorded ? "lead" : "fix"),
 
         Directive(7, "fix", "Fix the program",
-            "The debrief names the rule that fired. Change the program so the bot accounts for it, then send the bot again.",
+            "The debrief says who saw the bot, from how far, and what the bot was doing. Change the program so the bot reacts in time, then send the bot again.",
             new[]
             {
                 new Objective("Relaunched to the corridor", d => Undebriefed(d).Any()),

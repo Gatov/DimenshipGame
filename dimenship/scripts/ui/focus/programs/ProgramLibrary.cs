@@ -48,8 +48,9 @@ public static class ProgramLibrary
     /// The evidence bot's plan for the Native Strata · a day behind, first in the library because it is the
     /// program the demo hands the presenter. It is built from <see cref="CorridorWatch.Preset"/>
     /// rather than written out again here, so the draft the player edits and the program the
-    /// resolver walks begin as one and the same program and cannot drift apart. Its four rules are
-    /// the walk to the corner, the recording and the way home, and none of them checks for the patrol.
+    /// resolver walks begin as one and the same program and cannot drift apart. Its two rules are
+    /// what the bot is for (target the nearest objective, which its Evidence Collector then walks
+    /// into reach of and records) and when it comes home, and neither reads a hostile.
     /// <para>
     /// It takes the program as a parameter, and is public, so the presenter kit can put a
     /// checkpoint's program (the fixed one, at the beats after the fix) in this entry's place with

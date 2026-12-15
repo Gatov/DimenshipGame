@@ -204,7 +204,9 @@ public partial class Autopilot : Node
                 return
                 [
                     Press("open Programs", "Programs"),
-                    new("drop Wait Until Clear before record", DropFix),
+                    Press("add a rule", "+ ADD NEW RULE"),
+                    new("drop CONTACT on the new rule's EVERY TICK", DropFixCondition),
+                    new("drop HOLD POSITION in the new rule's body", DropFixHold),
                     .. Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND"),
                 ];
 
@@ -394,12 +396,23 @@ public partial class Autopilot : Node
         return (string?)null;
     });
 
-    /// <summary>The fix beat's one edit: <i>Wait Until Clear</i> dropped ahead of <i>Record</i>.</summary>
-    private async Task<string?> DropFix()
+    /// <summary>
+    /// The fix's condition: CONTACT, at its defaults (nearest hostile distance less than 25 m), on
+    /// the rule just added, which is the last <c>EVERY TICK</c> on the canvas.
+    /// </summary>
+    private async Task<string?> DropFixCondition()
     {
-        var dropped = await Hands.DropBefore("Wait Until Clear", "record");
+        var dropped = await Hands.Drop("CONDITIONS", "Contact Distance", () => Hands.Last<Dimenship.Ui.BlockView>("EVERY TICK"));
         await Hands.Pause(_pace.ActionMs);
-        return dropped ? null : "not on screen, or the block refused the drop";
+        return dropped ? null : "not on screen, or the rule refused the condition";
+    }
+
+    /// <summary>The fix's action: HOLD POSITION, into the new rule's body, the one empty body on the canvas.</summary>
+    private async Task<string?> DropFixHold()
+    {
+        var dropped = await Hands.Drop("ACTIONS", "Hold Position", () => Hands.Last<Dimenship.Ui.BlockDropStrip>("EMPTY"));
+        await Hands.Pause(_pace.ActionMs);
+        return dropped ? null : "not on screen, or the body refused the block";
     }
 
     /// <summary>Waits for a button to be on screen and enabled, then clicks it, then lets a presenter's beat pass.</summary>

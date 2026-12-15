@@ -93,28 +93,52 @@ public static class MissionDraftBridge
 
     private static MissionAction MissionOf(CommandDraft command) => command.Kind switch
     {
-        ActionKind.MoveTo => new MissionAction(MissionActionKind.MoveTo, WaypointOf(command.Slots)),
-        ActionKind.WaitForPatrol => new MissionAction(MissionActionKind.WaitForPatrol),
-        ActionKind.Record => new MissionAction(MissionActionKind.Record),
+        ActionKind.Target => new MissionAction(MissionActionKind.Target, SubjectOf(command.Slots)),
+        ActionKind.MoveToward => new MissionAction(MissionActionKind.MoveToward, SubjectOf(command.Slots)),
+        ActionKind.HoldPosition => new MissionAction(MissionActionKind.HoldPosition),
         ActionKind.ReturnToCraft => new MissionAction(MissionActionKind.ReturnToCraft),
         _ => new MissionAction(MissionActionKind.Other),
     };
 
+    /// <summary>
+    /// The slots, in the order <see cref="ProgramVocabulary.Spec(ConditionKind)"/> declares them:
+    /// CONTACT is selector, class, comparison, metres; SELF is cargo, comparison, count.
+    /// </summary>
     private static MissionCondition MissionOf(ConditionDraft condition) => condition.Kind switch
     {
-        ConditionKind.AtWaypoint => new MissionCondition(
-            MissionConditionKind.AtWaypoint, WaypointOf(condition.Slots)),
-        ConditionKind.PatrolInRange => new MissionCondition(MissionConditionKind.PatrolInRange),
-        ConditionKind.HoldingRecording => new MissionCondition(MissionConditionKind.HoldingRecording),
+        ConditionKind.ContactDistance => new MissionCondition(
+            MissionConditionKind.ContactDistance,
+            SubjectOf(condition.Slots),
+            ComparisonOf(condition.Slots, 2),
+            NumberOf(condition.Slots, 3)),
+        ConditionKind.SelfHolds => new MissionCondition(
+            MissionConditionKind.SelfHolds,
+            Comparison: ComparisonOf(condition.Slots, 1),
+            Value: NumberOf(condition.Slots, 2),
+            Cargo: condition.Slots.Count > 0 && condition.Slots[0].Id.Length > 0 ? condition.Slots[0].Id : null),
         _ => new MissionCondition(MissionConditionKind.Other),
     };
 
     /// <summary>
-    /// The waypoint a block's first slot names, or null when it names none. Null rather than an
-    /// empty string, so the resolver's "a half-filled block cannot match by accident" holds.
+    /// The subject the first two slots name, or null when either names nothing the neutral record
+    /// knows. Null rather than a guess, so the resolver's "a half-filled block cannot match by
+    /// accident" holds.
     /// </summary>
-    private static string? WaypointOf(IReadOnlyList<SlotValue> slots) =>
-        slots.Count > 0 && slots[0].Id.Length > 0 ? slots[0].Id : null;
+    private static MissionSubject? SubjectOf(IReadOnlyList<SlotValue> slots) =>
+        slots.Count > 1
+        && Enum.TryParse<MissionSelector>(slots[0].Id, out var selector) && Enum.IsDefined(selector)
+        && Enum.TryParse<ContactClass>(slots[1].Id, out var of) && Enum.IsDefined(of)
+            ? new MissionSubject(selector, of)
+            : null;
+
+    /// <summary>The mock's comparison ids are the neutral enum's names, member for member.</summary>
+    private static MissionComparison ComparisonOf(IReadOnlyList<SlotValue> slots, int index) =>
+        slots.Count > index && Enum.TryParse<MissionComparison>(slots[index].Id, out var comparison)
+            ? comparison
+            : MissionComparison.LessThan;
+
+    private static int NumberOf(IReadOnlyList<SlotValue> slots, int index) =>
+        slots.Count > index ? (int)slots[index].Number : 0;
 
     private static StatementDraft DraftOf(MissionStatement statement) => statement switch
     {
@@ -128,9 +152,9 @@ public static class MissionDraftBridge
     {
         var kind = action.Kind switch
         {
-            MissionActionKind.MoveTo => ActionKind.MoveTo,
-            MissionActionKind.WaitForPatrol => ActionKind.WaitForPatrol,
-            MissionActionKind.Record => ActionKind.Record,
+            MissionActionKind.Target => ActionKind.Target,
+            MissionActionKind.MoveToward => ActionKind.MoveToward,
+            MissionActionKind.HoldPosition => ActionKind.HoldPosition,
             MissionActionKind.ReturnToCraft => ActionKind.ReturnToCraft,
             _ => throw new ArgumentException(
                 $"A mission action of kind {action.Kind} has no block in the Programs mock.",
@@ -138,9 +162,10 @@ public static class MissionDraftBridge
         };
 
         var command = ProgramVocabulary.NewCommand(kind);
-        if (kind == ActionKind.MoveTo && action.Waypoint is not null)
+        if (action.Subject is not null && command.Slots.Count > 1)
         {
-            command.Slots[0].Id = action.Waypoint;
+            command.Slots[0].Id = action.Subject.Selector.ToString();
+            command.Slots[1].Id = action.Subject.Class.ToString();
         }
 
         return command;
@@ -175,18 +200,34 @@ public static class MissionDraftBridge
     {
         var kind = condition.Kind switch
         {
-            MissionConditionKind.AtWaypoint => ConditionKind.AtWaypoint,
-            MissionConditionKind.PatrolInRange => ConditionKind.PatrolInRange,
-            MissionConditionKind.HoldingRecording => ConditionKind.HoldingRecording,
+            MissionConditionKind.ContactDistance => ConditionKind.ContactDistance,
+            MissionConditionKind.SelfHolds => ConditionKind.SelfHolds,
             _ => throw new ArgumentException(
                 $"A mission condition of kind {condition.Kind} has no block in the Programs mock.",
                 nameof(condition)),
         };
 
         var made = ProgramVocabulary.NewCondition(kind);
-        if (kind == ConditionKind.AtWaypoint && condition.Waypoint is not null)
+        if (kind == ConditionKind.ContactDistance)
         {
-            made.Slots[0].Id = condition.Waypoint;
+            if (condition.Subject is not null)
+            {
+                made.Slots[0].Id = condition.Subject.Selector.ToString();
+                made.Slots[1].Id = condition.Subject.Class.ToString();
+            }
+
+            made.Slots[2].Id = condition.Comparison.ToString();
+            made.Slots[3].Number = condition.Value;
+        }
+        else
+        {
+            if (condition.Cargo is not null)
+            {
+                made.Slots[0].Id = condition.Cargo;
+            }
+
+            made.Slots[1].Id = condition.Comparison.ToString();
+            made.Slots[2].Number = condition.Value;
         }
 
         return made;

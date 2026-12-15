@@ -161,12 +161,14 @@ public class DemoPlaythroughTests
     }
 
     [Test]
-    public void TheAuthoredFix_WaitsForThePatrolBeforeTakingTheRecording_AndThePresetDoesNot()
+    public void TheAuthoredFix_HoldsWhileAHostileIsNear_AndThePresetReadsNoHostile()
     {
-        var rule3 = DemoPlaythrough.AuthoredFix.Rules[2].Then;
+        var added = DemoPlaythrough.AuthoredFix.Rules[^1];
 
-        Assert.That(rule3.OfType<MissionAction>().Select(a => a.Kind),
-            Is.EqualTo(new[] { MissionActionKind.WaitForPatrol, MissionActionKind.Record }));
+        Assert.That(added.When!.Kind, Is.EqualTo(MissionConditionKind.ContactDistance));
+        Assert.That(added.When.Subject, Is.EqualTo(new MissionSubject(MissionSelector.Nearest, ContactClass.Hostile)));
+        Assert.That(added.Then.OfType<MissionAction>().Select(a => a.Kind), Is.EqualTo(new[] { MissionActionKind.HoldPosition }));
+        Assert.That(CorridorWatch.Preset.Rules.Any(r => r.When?.Subject?.Class == ContactClass.Hostile), Is.False);
         Assert.That(CorridorWatch.Resolve(DemoPlaythrough.AuthoredFix).Kind, Is.EqualTo(OutcomeKind.Recorded));
         Assert.That(CorridorWatch.Resolve(CorridorWatch.Preset).Kind, Is.EqualTo(OutcomeKind.Spotted));
     }

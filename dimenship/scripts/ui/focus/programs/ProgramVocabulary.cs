@@ -15,6 +15,12 @@ public sealed record VocabularyOption(string Id, string Label);
 /// One editable value in a block: what it offers, the words either side of it, and — for a number —
 /// the range it clamps to. Bounds live on the slot rather than on the value, so a slot cannot be
 /// left outside the range the vocabulary declares for it.
+/// <para>
+/// <see cref="Default"/> is a number slot's starting value and <see cref="DefaultId"/> a choice
+/// slot's, null for the first option. A block's defaults are the reading a player most often wants
+/// from it (CONTACT opens on <c>Nearest Hostile</c>, TARGET on <c>Nearest Objective</c>), because the
+/// first option of a shared list is the right start for at most one of the blocks that offer it.
+/// </para>
 /// </summary>
 public sealed record SlotSpec(
     SlotKind Kind,
@@ -22,17 +28,17 @@ public sealed record SlotSpec(
     string Trail = "",
     long Min = 0,
     long Max = 1_000_000,
-    long Default = 0);
+    long Default = 0,
+    string? DefaultId = null);
 
 /// <summary>
 /// One entry in the block vocabulary: the keyword cap the block wears, the words the palette lists
 /// it under, and the slots it declares.
 /// <para>
-/// <see cref="Words"/> is the block's own sentence for a block that declares no slots (the Mission
-/// domain's <c>patrol in range</c>, <c>record</c>). Without it such a block would be a bare
-/// keyword cap, and seven blocks all capped <c>MISSION</c> could not be told apart on the canvas.
-/// Null on every block that has slots, because its slots and their lead words already read as the
-/// sentence.
+/// <see cref="Words"/> is a block's own sentence beside its keyword cap, for a block whose cap and
+/// slots do not already say what it does (HOLD POSITION's <c>still, fittings paused</c>). Null on
+/// most blocks, because the cap is the verb or the subject and the slots and their lead words read
+/// as the rest of the sentence.
 /// </para>
 /// </summary>
 public sealed record BlockSpec(
@@ -122,11 +128,18 @@ public static class ProgramVocabulary
     };
 
     /// <summary>
-    /// The waypoints of the Native Strata · a day behind, from the same list the demo's resolver walks, so a
-    /// program can never name a waypoint the resolver does not know.
+    /// The selectors, classes and cargo of the Mission domain, from the same lists the demo's resolver
+    /// reads, so a program can never name a choice the resolver does not honour. The ids are the
+    /// neutral enums' names, which is how <see cref="MissionDraftBridge"/> converts them.
     /// </summary>
-    public static readonly IReadOnlyList<VocabularyOption> Waypoints =
-        CorridorWatch.Waypoints.Select(one => new VocabularyOption(one.Id, one.Label)).ToList();
+    public static readonly IReadOnlyList<VocabularyOption> Selectors =
+        CorridorWatch.Selectors.Select(one => new VocabularyOption(one.Id.ToString(), one.Label)).ToList();
+
+    public static readonly IReadOnlyList<VocabularyOption> Classes =
+        CorridorWatch.Classes.Select(one => new VocabularyOption(one.Id.ToString(), one.Label)).ToList();
+
+    public static readonly IReadOnlyList<VocabularyOption> Cargo =
+        CorridorWatch.Cargo.Select(one => new VocabularyOption(one.Id, one.Label)).ToList();
 
     public static readonly IReadOnlyList<VocabularyOption> Toggles = new[]
     {
@@ -150,15 +163,11 @@ public static class ProgramVocabulary
         SlotKind.ExecutorStatus => Statuses,
         SlotKind.Trend => Trends,
         SlotKind.Toggle => Toggles,
-        SlotKind.Waypoint => Waypoints,
+        SlotKind.Selector => Selectors,
+        SlotKind.ContactClass => Classes,
+        SlotKind.Cargo => Cargo,
         _ => Array.Empty<VocabularyOption>(),
     };
-
-    /// <summary>
-    /// The keyword cap of every Mission block. All seven wear the same one because the domain is the
-    /// category, and the block's own words (or its slot's lead) say which it is.
-    /// </summary>
-    private const string Mission = "MISSION";
 
     public static BlockSpec Spec(ConditionKind kind) => kind switch
     {
@@ -216,19 +225,24 @@ public static class ProgramVocabulary
                 new SlotSpec(SlotKind.Number, Trail: "%", Max: 100, Default: 20),
             }),
 
-        ConditionKind.AtWaypoint => new BlockSpec(
-            Mission, "Mission : At Waypoint", DomainMission, new[]
+        // The Mission domain reads instruments: a contact chosen by a selector over a class, and the
+        // bot's own cargo. Every slot is read by CorridorWatch and changes the outcome when it should.
+        ConditionKind.ContactDistance => new BlockSpec(
+            "CONTACT", "Mission : Contact Distance", DomainMission, new[]
             {
-                new SlotSpec(SlotKind.Waypoint, Lead: "at"),
+                new SlotSpec(SlotKind.Selector, DefaultId: nameof(MissionSelector.Nearest)),
+                new SlotSpec(SlotKind.ContactClass, DefaultId: nameof(ContactClass.Hostile)),
+                new SlotSpec(SlotKind.Comparison, Lead: "distance", DefaultId: nameof(Comparison.LessThan)),
+                new SlotSpec(SlotKind.Number, Trail: "m", Max: 200, Default: 25),
             }),
 
-        ConditionKind.PatrolInRange => new BlockSpec(
-            Mission, "Mission : Patrol In Range", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "patrol in range"),
-
-        ConditionKind.HoldingRecording => new BlockSpec(
-            Mission, "Mission : Holding Recording", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "holding a recording"),
+        ConditionKind.SelfHolds => new BlockSpec(
+            "SELF", "Mission : Self Holds", DomainMission, new[]
+            {
+                new SlotSpec(SlotKind.Cargo, Lead: "holds"),
+                new SlotSpec(SlotKind.Comparison, DefaultId: nameof(Comparison.GreaterOrEqual)),
+                new SlotSpec(SlotKind.Number, Max: 10, Default: 1),
+            }),
 
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown condition kind."),
     };
@@ -274,23 +288,28 @@ public static class ProgramVocabulary
                 new SlotSpec(SlotKind.Storage, Lead: "in"),
             }),
 
-        ActionKind.MoveTo => new BlockSpec(
-            Mission, "Mission : Move To", DomainMission, new[]
+        // The Mission domain's verbs. None names what a fitting does: the bot's fittings work its
+        // target by themselves, so the program's job is choosing the target and the exceptions.
+        ActionKind.Target => new BlockSpec(
+            "TARGET", "Mission : Target", DomainMission, new[]
             {
-                new SlotSpec(SlotKind.Waypoint, Lead: "move to"),
+                new SlotSpec(SlotKind.Selector, DefaultId: nameof(MissionSelector.Nearest)),
+                new SlotSpec(SlotKind.ContactClass, DefaultId: nameof(ContactClass.Objective)),
             }),
 
-        ActionKind.WaitForPatrol => new BlockSpec(
-            Mission, "Mission : Wait Until Clear", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "wait until the patrol is out of range"),
+        ActionKind.MoveToward => new BlockSpec(
+            "MOVE TOWARD", "Mission : Move Toward", DomainMission, new[]
+            {
+                new SlotSpec(SlotKind.Selector, DefaultId: nameof(MissionSelector.Nearest)),
+                new SlotSpec(SlotKind.ContactClass, DefaultId: nameof(ContactClass.Cover)),
+            }),
 
-        ActionKind.Record => new BlockSpec(
-            Mission, "Mission : Record", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "record"),
+        ActionKind.HoldPosition => new BlockSpec(
+            "HOLD POSITION", "Mission : Hold Position", DomainMission, Array.Empty<SlotSpec>(),
+            Words: "still, fittings paused"),
 
         ActionKind.ReturnToCraft => new BlockSpec(
-            Mission, "Mission : Return To Craft", DomainMission, Array.Empty<SlotSpec>(),
-            Words: "return to the craft"),
+            "RETURN TO CRAFT", "Mission : Return To Craft", DomainMission, Array.Empty<SlotSpec>()),
 
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown action kind."),
     };
@@ -321,7 +340,7 @@ public static class ProgramVocabulary
     private static IEnumerable<SlotValue> Defaults(BlockSpec spec) =>
         spec.Slots.Select(slot => slot.Kind == SlotKind.Number
             ? new SlotValue(slot.Default)
-            : new SlotValue(OptionsFor(slot.Kind).FirstOrDefault()?.Id ?? string.Empty));
+            : new SlotValue(slot.DefaultId ?? OptionsFor(slot.Kind).FirstOrDefault()?.Id ?? string.Empty));
 
     /// <summary>
     /// <c>separate_basic</c> reads as <c>Separate Basic</c>. Schematics carry no label of their own in the
