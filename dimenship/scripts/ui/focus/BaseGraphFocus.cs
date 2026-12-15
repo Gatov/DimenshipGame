@@ -60,7 +60,6 @@ public sealed partial class BaseGraphFocus : PanelBase
     private Dictionary<string, IReadOnlyList<(int X, int Y)>>? _routes;
 
     private ShellContext? _context;
-    private ResourceStrip _strip = null!;
     private Control _viewport = null!;
     private GraphCanvas _canvas = null!;
     private GraphLegend _legend = null!;
@@ -139,9 +138,6 @@ public sealed partial class BaseGraphFocus : PanelBase
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(column);
 
-        _strip = new ResourceStrip();
-        column.AddChild(_strip);
-
         _viewport = new Control
         {
             ClipContents = true,
@@ -189,7 +185,6 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         _snapshot = snapshot;
-        _strip.Refresh(snapshot);
 
         foreach (var card in _cards)
         {
