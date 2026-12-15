@@ -44,6 +44,8 @@ public sealed record PlacementDto
     public int? Row { get; init; }
 
     public string? Badge { get; init; }
+
+    public int? Span { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

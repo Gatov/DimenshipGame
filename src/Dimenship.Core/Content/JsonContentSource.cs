@@ -1691,17 +1691,25 @@ public sealed class JsonContentSource : IContentSource
         string path,
         List<ContentError> errors)
     {
-        var cell = (placement.Column, placement.Row);
-        if (cells.TryGetValue(cell, out var taken))
+        // Every column the card covers, so a spanning card and one standing in its third column
+        // are reported as the overlap they are, by the column they share.
+        for (var column = placement.Column; column < placement.Column + placement.Span; column++)
         {
-            errors.Add(new ContentError(
-                path,
-                "placement",
-                $"'{owner}' and '{taken}' both sit at column {placement.Column}, row {placement.Row}."));
-            return;
+            var cell = (column, placement.Row);
+            if (cells.TryGetValue(cell, out var taken))
+            {
+                errors.Add(new ContentError(
+                    path,
+                    "placement",
+                    $"'{owner}' and '{taken}' both sit at column {column}, row {placement.Row}."));
+                return;
+            }
         }
 
-        cells[cell] = owner;
+        for (var column = placement.Column; column < placement.Column + placement.Span; column++)
+        {
+            cells[(column, placement.Row)] = owner;
+        }
     }
 
     private static StorageId? Endpoint(
@@ -1742,12 +1750,19 @@ public sealed class JsonContentSource : IContentSource
             errors.Add(new ContentError(path, $"{at}.row", "is required."));
         }
 
-        if (badge is null || dto.Column is null || dto.Row is null)
+        // Absent is one column, which is every card but a hub. Below one is no card at all.
+        var span = dto.Span ?? 1;
+        if (span < 1)
+        {
+            errors.Add(new ContentError(path, $"{at}.span", "a span is at least one column."));
+        }
+
+        if (badge is null || dto.Column is null || dto.Row is null || span < 1)
         {
             return null;
         }
 
-        return new NodePlacement(dto.Column.Value, dto.Row.Value, badge);
+        return new NodePlacement(dto.Column.Value, dto.Row.Value, badge, span);
     }
 
     private static ItemAmount? Amount(
