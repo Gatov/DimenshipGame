@@ -95,7 +95,10 @@ public class BaseGraphLayoutTests
     {
         // On the cell, not on the whole placement: a placement carries a badge as well, and two
         // nodes in one cell with different badges are unequal records and identical positions.
-        var cells = Placements.Select(p => (p.Column, p.Row)).ToList();
+        // Every cell a card covers, since a spanning card overprints whatever stands in any of them.
+        var cells = Placements
+            .SelectMany(p => Enumerable.Range(p.Column, p.Span).Select(column => (column, p.Row)))
+            .ToList();
 
         Assert.That(
             cells.Distinct().Count(), Is.EqualTo(cells.Count),

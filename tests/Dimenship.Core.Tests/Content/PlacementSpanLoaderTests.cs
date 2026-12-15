@@ -73,4 +73,71 @@ public class PlacementSpanLoaderTests
             Is.True,
             Report(result));
     }
+
+    [Test]
+    public void AFacilityUnderASpanningCard_InsideItsSpan_Loads()
+    {
+        var result = Load(Cell(0, 1, "1", span: 2), Cell(1, 0, "2"));
+
+        Assert.That(result.Errors, Is.Empty, Report(result));
+    }
+
+    [Test]
+    public void AFacilityUnderASpanningCard_OutsideItsSpan_IsRefused()
+    {
+        var result = Load(Cell(0, 1, "1", span: 2), Cell(3, 0, "2"));
+
+        // Both of the refinery's lines would be drawn sideways, so both are named.
+        Assert.That(
+            result.Errors.Single(e => e.Path == "routes[0]").Message,
+            Is.EqualTo("'hold_to_refinery' joins 'refinery_a' at column 3 to 'hold', which spans columns 0 to 1."),
+            Report(result));
+        Assert.That(
+            result.Errors.Single(e => e.Path == "routes[1]").Message,
+            Is.EqualTo("'refinery_to_hold' joins 'refinery_a' at column 3 to 'hold', which spans columns 0 to 1."),
+            Report(result));
+        Assert.That(result.Errors, Has.Count.EqualTo(2), Report(result));
+    }
+
+    [Test]
+    public void ARouteBetweenCardsTwoRowsApart_IsNotHeldToTheSpan()
+    {
+        // Two rows apart the line goes round whatever stands between, so the span says nothing
+        // about where its far end may stand.
+        var result = Load(Cell(0, 2, "1", span: 2), Cell(3, 0, "2"));
+
+        Assert.That(result.Errors, Is.Empty, Report(result));
+    }
+
+    [Test]
+    public void ADockWhoseHangarsSpanMissesIt_IsRefused()
+    {
+        // HangarLoaderTests' pad stands at column 2, row 1. Its hangar moves under it, two columns
+        // wide from column 0, which stops one column short of the pad.
+        var result = HangarLoaderTests.Tree()
+            .Edit(
+                ContentTree.Scenario,
+                "\"placement\": { \"column\": 3, \"row\": 1, \"badge\": \"H\" }",
+                Cell(0, 2, "H", span: 2))
+            .Load();
+
+        Assert.That(
+            result.Errors.Single().Message,
+            Is.EqualTo("'pad_a' at column 2 docks to 'hangar', which spans columns 0 to 1."),
+            Report(result));
+        Assert.That(result.Errors.Single().Path, Is.EqualTo("facilities[0].hangar"));
+    }
+
+    [Test]
+    public void ADockInsideItsHangarsSpan_Loads()
+    {
+        var result = HangarLoaderTests.Tree()
+            .Edit(
+                ContentTree.Scenario,
+                "\"placement\": { \"column\": 3, \"row\": 1, \"badge\": \"H\" }",
+                Cell(1, 2, "H", span: 2))
+            .Load();
+
+        Assert.That(result.Errors, Is.Empty, Report(result));
+    }
 }

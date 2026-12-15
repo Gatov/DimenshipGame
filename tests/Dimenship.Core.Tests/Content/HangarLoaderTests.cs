@@ -11,7 +11,7 @@ public class HangarLoaderTests
 {
     private const string HangarLine = "\"hangar\": \"hangar\",";
 
-    private static MemoryContentFileSystem Tree(string hangarLine = HangarLine) =>
+    internal static MemoryContentFileSystem Tree(string hangarLine = HangarLine) =>
         ContentTree.Valid()
             .Edit(ContentTree.Facilities, "\"facilities\": [", """
                 "facilities": [

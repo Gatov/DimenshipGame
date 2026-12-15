@@ -1327,6 +1327,35 @@ public sealed class JsonContentSource : IContentSource
             routes.Add(new ScenarioRoute(
                 new ExecutorId(routeId), archetype.Id, dto.NameOverride, from.Value, to.Value,
                 length, built.Value));
+
+            if (Card(from.Value, storages, facilities) is { } one &&
+                Card(to.Value, storages, facilities) is { } other &&
+                Misses(one, other) is var (narrow, wide))
+            {
+                errors.Add(new ContentError(
+                    path,
+                    at,
+                    $"'{routeId}' joins '{narrow.Owner}' at column {narrow.Cell.Column} to " +
+                    $"'{wide.Owner}', which spans columns {wide.Cell.Column} to " +
+                    $"{wide.Cell.Column + wide.Cell.Span - 1}."));
+            }
+        }
+
+        // A docking clamp is drawn from a dock's card to its hangar's, so it is held to the same
+        // rule as a line: the pad added without lengthening the hangar is refused here, not drawn
+        // with its clamp running sideways under its neighbours.
+        foreach (var facility in facilities)
+        {
+            if (facility.Hangar is { } dock &&
+                Card(dock, storages, facilities) is { } hangarCard &&
+                Misses((facility.Id.Value, facility.Placement), hangarCard) is var (narrow, wide))
+            {
+                errors.Add(new ContentError(
+                    path,
+                    $"{hangars.First(h => h.Storage == dock).At}.hangar",
+                    $"'{narrow.Owner}' at column {narrow.Cell.Column} docks to '{wide.Owner}', " +
+                    $"which spans columns {wide.Cell.Column} to {wide.Cell.Column + wide.Cell.Span - 1}."));
+            }
         }
 
         var sinks = new List<PowerSinkId>();
@@ -1710,6 +1739,57 @@ public sealed class JsonContentSource : IContentSource
         {
             cells[(column, placement.Row)] = owner;
         }
+    }
+
+    /// <summary>
+    /// The card a storage is drawn on, and whose it is: its own if it is placed, else the card of
+    /// the facility that works it, which is the rule <see cref="BaseGraphNodes"/> draws by. Null
+    /// for a storage nothing draws, which is reported where it is found and not again here.
+    /// </summary>
+    private static (string Owner, NodePlacement Cell)? Card(
+        StorageId storage, List<ScenarioStorage> storages, List<ScenarioFacility> facilities)
+    {
+        foreach (var candidate in storages)
+        {
+            if (candidate.Id == storage && candidate.Placement is { } placement)
+            {
+                return (candidate.Id.Value, placement);
+            }
+        }
+
+        foreach (var facility in facilities)
+        {
+            if (facility.LocalStorage == storage)
+            {
+                return (facility.Id.Value, facility.Placement);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether one of two joined cards stands against the other, a spanning one, outside its span,
+    /// and which is which. Two cards in neighbouring rows, exactly one of them spanning, are joined
+    /// by a straight stub from the narrow card's own column, so that column has to be one the wide
+    /// card covers; outside it there is no stub to draw and the line would run sideways along the
+    /// card it is meant to drop onto. Cards in one row, or two rows and more apart, are joined
+    /// round whatever stands between and are not this rule's business, and nor are two spanning
+    /// cards, which no shipped layout joins.
+    /// </summary>
+    private static ((string Owner, NodePlacement Cell) Narrow, (string Owner, NodePlacement Cell) Wide)? Misses(
+        (string Owner, NodePlacement Cell) one, (string Owner, NodePlacement Cell) other)
+    {
+        if (Math.Abs(one.Cell.Row - other.Cell.Row) != 1 || (one.Cell.Span > 1) == (other.Cell.Span > 1))
+        {
+            return null;
+        }
+
+        var (narrow, wide) = one.Cell.Span > 1 ? (other, one) : (one, other);
+        var inside = narrow.Cell.Column >= wide.Cell.Column &&
+                     narrow.Cell.Column < wide.Cell.Column + wide.Cell.Span;
+
+        return inside ? null : (narrow, wide);
     }
 
     private static StorageId? Endpoint(
