@@ -99,19 +99,25 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 5**, which added each Launch Pad's hangar and, in step C, the story's two facts (below), and **every older save is refused**
-  (launch holoscreen spec Decision 11). That is the one deliberate exception to "an older save is
-  upgraded", and it is recorded here so it is not mistaken for an oversight: no released build wrote a
-  player save, the demo's checkpoints are re-recorded by a tool, and a dock with no hangar cannot be made
-  one by guessing which storage the vessel meant. `WorldSave.Read` checks the version before the chain can
-  run, and its message says the save predates the hangar. The three upgrade steps are kept as the seam,
-  **unreachable and documented as such**: `PriorityMovesOntoThePlan` (version 1, moving task priorities
-  onto their plans), `ClaimsStartEmpty` (version 2: nothing was held before claims existed) and
-  `NothingQueuedByHandWasHeld` (version 3, giving every plan-less task a released flag). They stop at
-  version 4, which is refused, so the next upgrader must also put the loop back in `Read`. A holding the
-  world cannot back is reported, never clamped. Outside that exception an older save is upgraded
-  through `WorldSave.Upgraders`, one step per version, never read best-effort.
-- **The save carries the story's two facts, `storyLocks` and `storyFlags`, and stays version 5** (step C): no
+- Saves are **version 6**, which added each facility's `space` and the vessel's `preparation` (unfinished
+  vessel spec Decision 9). **A version 5 save is upgraded** by `EverySpaceWasReady`: every facility gets a
+  `Ready` space with no price and no supply line, and the vessel no preparation, which is what it had; a
+  version 5 save of a scenario with bare slots is then drift, because its supply lines are missing.
+  `preparation` is optional (null on a whole vessel) and a space's `supplyLine` is too; its prices are
+  restored from the save and never compared with the scenario's, so a retune is not drift, while a
+  changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could leave
+  (fitted past its price, ready short of it, built while not ready, starts fewer than spaces started)
+  is reported by path.
+- **Versions 1 to 4 are refused** (launch holoscreen spec Decision 11), before the chain runs, saying the
+  save predates the hangar. That is the one deliberate exception to "an older save is upgraded", and it
+  is recorded here so it is not mistaken for an oversight: no released build wrote a player save, the
+  demo's checkpoints are re-recorded by a tool, and a dock with no hangar cannot be made one by guessing
+  which storage the vessel meant. The three upgrade steps before it are kept as the seam, **unreachable
+  and documented as such**: `PriorityMovesOntoThePlan` (version 1), `ClaimsStartEmpty` (version 2) and
+  `NothingQueuedByHandWasHeld` (version 3); there is no step from 4. A holding the world cannot back is
+  reported, never clamped. Outside that exception an older save is upgraded through
+  `WorldSave.Upgraders`, one step per version, never read best-effort.
+- **The save carries the story's two facts, `storyLocks` and `storyFlags`, and they came in version 5** (step C): no
   released build wrote a v5 save, so adding them needed no bump and no upgrader, and the demo's checkpoints
   were re-recorded with them (`"storyLocks": false`, `"storyFlags": []`, and nothing else moved). Both are
   required and read through `SaveFields`, so a save missing one is a reported error. The flags are written

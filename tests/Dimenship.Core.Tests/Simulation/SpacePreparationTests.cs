@@ -235,14 +235,9 @@ public class SpacePreparationTests
         Assert.That(engine.Snapshot, Is.SameAs(snapshot));
     }
 
-    /// <summary>
-    /// The save, which carries the lines and the journal, and the spaces and starts beside it,
-    /// which the save does not carry yet.
-    /// </summary>
+    /// <summary>The save, which carries the lines, the journal, every space and the count of starts.</summary>
     private static string Fingerprint(SimulationEngine engine) =>
-        WorldSave.Write(engine.Catalog, engine.State)
-        + string.Join(";", engine.State.Vessel.Facilities.Select(f => $"{f.Id}:{f.Space.State}/{f.Space.Price}/{f.Space.Fitted}"))
-        + $";started {engine.State.Vessel.Preparation?.Started}";
+        WorldSave.Write(engine.Catalog, engine.State);
 
     [Test]
     public void BulkheadsAreFitted_TheTickTheyArrive_UpToThePrice()

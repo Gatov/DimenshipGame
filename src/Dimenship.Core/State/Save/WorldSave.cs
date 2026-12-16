@@ -48,25 +48,33 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 5 gave each mission dock its hangar, and it is the one step
-    /// that does not upgrade: no released build wrote a player save, the demo's checkpoints are
-    /// re-recorded by a tool, and a dock with no hangar could not be made one by guessing which
-    /// storage the vessel meant. Every older save is therefore refused by name before the upgrader
-    /// chain runs, which is the exception to "an older save is upgraded, never read best-effort".
-    /// A newer save is refused too.
+    /// The format's version. Version 6 gave each slot its space and the vessel its preparation of
+    /// bare slots (unfinished vessel spec Decision 9), and a version 5 save is upgraded to it.
+    /// Version 5 gave each mission dock its hangar, and it is the one step that does not upgrade:
+    /// no released build wrote a player save, the demo's checkpoints are re-recorded by a tool, and
+    /// a dock with no hangar could not be made one by guessing which storage the vessel meant. Every
+    /// save before version 5 is therefore refused by name before the upgrader chain runs, which is
+    /// the exception to "an older save is upgraded, never read best-effort". A newer save is
+    /// refused too.
     /// </summary>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
+
+    /// <summary>The oldest version read: the first to carry a dock's hangar.</summary>
+    private const int OldestReadable = 5;
 
     /// <summary>
-    /// The chain, kept as the seam. Since version 5 every older save is refused before it runs, so
-    /// none of its three steps is reachable; they stay, with no gap, because retrofitting a chain
-    /// later means guessing what an old save looked like from whatever survived.
+    /// The chain, one step per version. A version 5 save walks it from <see cref="EverySpaceWasReady"/>.
+    /// The three steps before the hangar are kept as the seam and are unreachable, because every
+    /// save older than version 5 is refused before the chain runs; there is no step from four. They
+    /// stay because retrofitting a chain later means guessing what an old save looked like from
+    /// whatever survived.
     /// </summary>
     public static IReadOnlyList<ISaveUpgrader> Upgraders { get; } = new ISaveUpgrader[]
     {
         new PriorityMovesOntoThePlan(),
         new ClaimsStartEmpty(),
         new NothingQueuedByHandWasHeld(),
+        new EverySpaceWasReady(),
     };
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
@@ -117,16 +125,21 @@ public static class WorldSave
                 "It was written by a newer version of the game."));
         }
 
-        if (version < CurrentVersion)
+        if (version < OldestReadable)
         {
-            // Refused before the chain, which stops at four. Version 5 added a field no earlier
-            // save can supply, and a dock loaded without its hangar would refuse every launch in
-            // silence, so the player is told to start over rather than handed a vessel that
-            // looks whole and cannot launch.
+            // Refused before the chain, which has no step from four. Version 5 added a field no
+            // earlier save can supply, and a dock loaded without its hangar would refuse every
+            // launch in silence, so the player is told to start over rather than handed a vessel
+            // that looks whole and cannot launch.
             return SaveLoadResult.Failed(new SaveError(
                 "saveVersion",
                 $"this save is version {version}, from before the hangar, and this build reads " +
-                $"version {CurrentVersion} only. Start a new game."));
+                $"version {OldestReadable} and later. Start a new game."));
+        }
+
+        for (var from = version; from < CurrentVersion; from++)
+        {
+            dto = Upgraders.Single(u => u.From == from).Upgrade(dto);
         }
 
         var errors = new List<SaveError>();
@@ -167,6 +180,7 @@ public static class WorldSave
 
         CheckDrift(state, catalog, errors);
         CheckLayout(state, scenario!, errors);
+        CheckSpaces(state, errors);
         if (errors.Count == 0)
         {
             CheckAcceptance(state, catalog, errors);
@@ -211,6 +225,13 @@ public static class WorldSave
                 LocalStorage = f.LocalStorage.Value,
                 Hangar = f.Hangar?.Value,
                 Built = f.Built,
+                Space = new SpaceDto
+                {
+                    State = f.Space.State.ToString(),
+                    Price = f.Space.Price,
+                    Fitted = f.Space.Fitted,
+                    SupplyLine = f.Space.SupplyLine?.Value,
+                },
                 WorkRatePermille = f.WorkRatePermille,
                 EnergyEfficiencyPermille = f.EnergyEfficiencyPermille,
                 IntegrityPermille = f.IntegrityPermille,
@@ -280,6 +301,15 @@ public static class WorldSave
                 Quantity = r.Quantity,
                 Owner = r.Owner.Value,
             }).ToList(),
+            Preparation = state.Vessel.Preparation is { } preparation
+                ? new PreparationDto
+                {
+                    Material = preparation.Material.Value,
+                    Prices = preparation.Prices.ToList(),
+                    LinesLeftUnbuilt = preparation.LinesLeftUnbuilt.Select(l => l.Value).ToList(),
+                    Started = preparation.Started,
+                }
+                : null,
         },
         Tasks = new TasksDto
         {
@@ -708,6 +738,7 @@ public static class WorldSave
             Energy = Budget(read.Branch(vesselDto.Energy, "vessel.energy"), "vessel.energy", read),
             Compute = Compute(read.Branch(vesselDto.Compute, "vessel.compute"), "vessel.compute", read),
             Reservations = new ReservationLedger(),
+            Preparation = Restore(vesselDto.Preparation, "vessel.preparation", read),
         };
 
         var storages = read.List(vesselDto.Storages, "vessel.storages");
@@ -746,6 +777,7 @@ public static class WorldSave
                 LocalStorage = new StorageId(read.Text(f.LocalStorage, $"{at}.localStorage")),
                 Hangar = f.Hangar is { } hangar ? new StorageId(hangar) : null,
                 Built = read.Value(f.Built, $"{at}.built"),
+                Space = Restore(f.Space, $"{at}.space", read),
                 WorkRatePermille = read.Value(f.WorkRatePermille, $"{at}.workRatePermille"),
                 EnergyEfficiencyPermille = read.Value(f.EnergyEfficiencyPermille, $"{at}.energyEfficiencyPermille"),
                 IntegrityPermille = read.Value(f.IntegrityPermille, $"{at}.integrityPermille"),
@@ -1175,6 +1207,43 @@ public static class WorldSave
         return flags;
     }
 
+    /// <summary>
+    /// A slot's space, required on every facility. Whether it is one any play could have left is
+    /// asked once the world is whole (<see cref="CheckSpaces"/>).
+    /// </summary>
+    private static FacilitySpace Restore(SpaceDto? dto, string path, SaveFields read)
+    {
+        if (read.Branch(dto, path) is null)
+        {
+            return new FacilitySpace();
+        }
+
+        return new FacilitySpace
+        {
+            State = read.Enum<SpaceState>(dto!.State, $"{path}.state"),
+            Price = read.Value(dto.Price, $"{path}.price"),
+            Fitted = read.Value(dto.Fitted, $"{path}.fitted"),
+            SupplyLine = dto.SupplyLine is { } line ? new ExecutorId(line) : null,
+        };
+    }
+
+    /// <summary>
+    /// The vessel's preparation, or null on a vessel with none, which is the value a whole vessel
+    /// holds and not a gap. Its prices are the saved ones and never the scenario's, so a retuned
+    /// price list reaches new games and leaves this one at the prices it began with.
+    /// </summary>
+    private static VesselPreparation? Restore(PreparationDto? dto, string path, SaveFields read) =>
+        dto is null
+            ? null
+            : new VesselPreparation
+            {
+                Material = new ItemId(read.Text(dto.Material, $"{path}.material")),
+                Prices = read.List(dto.Prices, $"{path}.prices").ToArray(),
+                LinesLeftUnbuilt = read.List(dto.LinesLeftUnbuilt, $"{path}.linesLeftUnbuilt")
+                    .Select(line => new ExecutorId(line)).ToArray(),
+                Started = read.Value(dto.Started, $"{path}.started"),
+            };
+
     private static EnergyLedger Budget(BudgetDto? dto, string path, SaveFields read) => new()
     {
         Capacity = dto is null ? 0 : read.Value(dto.Capacity, $"{path}.capacity"),
@@ -1366,6 +1435,18 @@ public static class WorldSave
                     $"'{saved.Id}' has hangar '{saved.Hangar?.Value ?? "(none)"}' where the scenario " +
                     $"says '{authored.Hangar?.Value ?? "(none)"}'."));
             }
+
+            // Which slots open bare, and the line that supplies each, are the scenario's to say, as a
+            // dock's hangar is. The prices are not compared: they are expected to be retuned, and a
+            // game keeps the ones it began with (spec Decision 9).
+            var supply = scenario.Unfinished?.Slots.FirstOrDefault(s => s.Facility == saved.Id)?.SupplyLine;
+            if (authored is not null && supply != saved.Space.SupplyLine)
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].space",
+                    $"'{saved.Id}' has supply line '{saved.Space.SupplyLine?.Value ?? "(none)"}' where the " +
+                    $"scenario says '{supply?.Value ?? "(none)"}'."));
+            }
         }
 
         foreach (var route in scenario.Routes.Where(r => !transports.Contains(r.Id)))
@@ -1386,6 +1467,65 @@ public static class WorldSave
         }
 
         static string OnOff(bool on) => on ? "on" : "off";
+    }
+
+    /// <summary>
+    /// A space no play could have left is reported, never repaired, as any holding the world cannot
+    /// back is. Each rule is one the engine leans on: fitting stops at the price and readies a space
+    /// at it, so a space fitted past its price, or ready short of it, was not made by fitting; a
+    /// price is fixed at the start, from a list of positive prices, so a bare space has none and one
+    /// being prepared has one; commissioning waits for a ready space, so nothing stands in one that
+    /// is not; a space is prepared through its supply line and the vessel's preparation, and fits
+    /// nothing without them; and the count of starts prices the next one, so it is at least the
+    /// spaces already started and at most the prices it indexes.
+    /// </summary>
+    private static void CheckSpaces(WorldState state, List<SaveError> errors)
+    {
+        var preparation = state.Vessel.Preparation;
+        var started = 0;
+        for (var i = 0; i < state.Vessel.Facilities.Count; i++)
+        {
+            var facility = state.Vessel.Facilities[i];
+            var space = facility.Space;
+            var at = $"vessel.facilities[{i}].space";
+            var problem = space.State switch
+            {
+                _ when space.Price < 0 || space.Fitted < 0 || space.Fitted > space.Price =>
+                    $"has {space.Fitted} fitted of a price of {space.Price}.",
+                SpaceState.Ready when space.Fitted != space.Price =>
+                    $"is ready with {space.Fitted} fitted of a price of {space.Price}.",
+                SpaceState.Ready => null,
+                _ when preparation is null => $"is {space.State} on a vessel with nothing to prepare.",
+                _ when space.SupplyLine is null => $"is {space.State} with no supply line.",
+                SpaceState.Bare when space.Price != 0 || space.Fitted != 0 =>
+                    $"is bare with a price of {space.Price} fixed, which only a start fixes.",
+                SpaceState.Preparing when space.Price == 0 => "is being prepared at a price of nothing.",
+                _ => null,
+            };
+
+            if (problem is not null)
+            {
+                errors.Add(new SaveError(at, $"'{facility.Id}' {problem}"));
+            }
+
+            if (facility.Built && space.State != SpaceState.Ready)
+            {
+                errors.Add(new SaveError(at, $"'{facility.Id}' is built in a space that is {space.State}."));
+            }
+
+            if (space.SupplyLine is not null && space.State != SpaceState.Bare)
+            {
+                started++;
+            }
+        }
+
+        if (preparation is not null && (preparation.Started < started || preparation.Started > preparation.Prices.Count))
+        {
+            errors.Add(new SaveError(
+                "vessel.preparation.started",
+                $"is {preparation.Started}, where {started} spaces have been started and " +
+                $"{preparation.Prices.Count} prices are listed."));
+        }
     }
 
     /// <summary>
@@ -1499,6 +1639,31 @@ public static class WorldSave
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].configured",
                     $"no schematic '{configured}' in the catalog loaded."));
+            }
+
+            if (facility.Space.SupplyLine is { } supply && state.Vessel.Transports.All(t => t.Id != supply))
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].space.supplyLine",
+                    $"'{facility.Id}' names a supply line '{supply}' the vessel has no line for."));
+            }
+        }
+
+        // The preparation's material is what a start prices and fitting takes, and its lines are
+        // what readying a space leaves alone: a material the catalog lost, or a line the vessel
+        // lacks, is listed rather than left to the first start or the first ready space.
+        if (state.Vessel.Preparation is { } preparation)
+        {
+            if (catalog.Item(preparation.Material) is null)
+            {
+                errors.Add(new SaveError(
+                    "vessel.preparation.material", $"no item '{preparation.Material}' in the catalog loaded."));
+            }
+
+            foreach (var line in preparation.LinesLeftUnbuilt.Where(l => state.Vessel.Transports.All(t => t.Id != l)))
+            {
+                errors.Add(new SaveError(
+                    "vessel.preparation.linesLeftUnbuilt", $"names no line '{line}' aboard."));
             }
         }
 
@@ -1661,7 +1826,7 @@ public interface ISaveUpgrader
 /// way to set one was <c>SetPriority(PlanId)</c>; the plan takes the highest among them, which is
 /// that value. A version 1 save from before K2 carried none, and everything becomes
 /// <c>Normal</c>, which is what it was. Nothing was held in version 1.
-/// <para>Unreachable since version 5, which refuses every older save before the chain runs; kept as the seam.</para>
+/// <para>Unreachable: every save older than version 5 is refused before the chain runs. Kept as the seam.</para>
 /// </summary>
 internal sealed class PriorityMovesOntoThePlan : ISaveUpgrader
 {
@@ -1719,7 +1884,7 @@ internal sealed class PriorityMovesOntoThePlan : ISaveUpgrader
 /// Version 2 to 3: the claims ledger (K6b). Nothing was held before it existed, so an upgraded
 /// world starts with no holdings; each active plan claims at the next arrival at a storage it
 /// withdraws from, which is when the invariant is next re-established.
-/// <para>Unreachable since version 5, which refuses every older save before the chain runs; kept as the seam.</para>
+/// <para>Unreachable: every save older than version 5 is refused before the chain runs. Kept as the seam.</para>
 /// </summary>
 internal sealed class ClaimsStartEmpty : ISaveUpgrader
 {
@@ -1732,7 +1897,7 @@ internal sealed class ClaimsStartEmpty : ISaveUpgrader
 /// Version 3 to 4: a task queued by hand can be held (K6c). Nothing could hold one before, so
 /// every plan-less task loads released, and a plan task carries no flag of its own, as it carries
 /// no priority.
-/// <para>Unreachable since version 5, which refuses every older save before the chain runs; kept as the seam.</para>
+/// <para>Unreachable: every save older than version 5 is refused before the chain runs. Kept as the seam.</para>
 /// </summary>
 internal sealed class NothingQueuedByHandWasHeld : ISaveUpgrader
 {
@@ -1747,5 +1912,36 @@ internal sealed class NothingQueuedByHandWasHeld : ISaveUpgrader
             .ToList();
 
         return older with { Tasks = older.Tasks is null ? null : older.Tasks with { Tasks = tasks } };
+    }
+}
+
+/// <summary>
+/// Version 5 to 6: each slot has a space, and the vessel a preparation of bare slots (unfinished
+/// vessel spec Decision 9). No released build wrote either, so every facility in a version 5 save
+/// stood in ready hull with no price and no supply line, and the vessel had nothing to prepare,
+/// which is exactly what this writes. A version 5 save of a scenario that opens slots bare is then
+/// drift, because the scenario names supply lines the save has not got, and it is reported rather
+/// than guessed at.
+/// </summary>
+internal sealed class EverySpaceWasReady : ISaveUpgrader
+{
+    public int From => 5;
+
+    public WorldStateDto Upgrade(WorldStateDto older)
+    {
+        if (older.Vessel is not { } vessel)
+        {
+            return older;
+        }
+
+        var ready = new SpaceDto { State = nameof(SpaceState.Ready), Price = 0, Fitted = 0, SupplyLine = null };
+        return older with
+        {
+            Vessel = vessel with
+            {
+                Facilities = vessel.Facilities?.Select(f => f with { Space = ready }).ToList(),
+                Preparation = null,
+            },
+        };
     }
 }
