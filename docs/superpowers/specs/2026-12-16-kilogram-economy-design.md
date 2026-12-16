@@ -170,6 +170,9 @@ are rewritten with it.
 
 ### 4. A cancelled order gives its material back
 
+**Superseded, 2026-12-16,** by Decision 9 of `2026-12-16-room-programs-design.md`. The owner chose: unused
+material comes back whole, and the run being made becomes Scrap, which recycles at 90%. The text below is history.
+
 **Waits for the simpler room rules** (revision above). The rule below is approved and not yet built.
 
 Today a cancel frees what the order had claimed, but leaves it where it lies. Metal already carried

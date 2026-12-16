@@ -1,7 +1,25 @@
 # Room Programs: Simple Rules the Player Can Read and Improve — Design
 
 Date: 2026-12-16
-Status: Draft, awaiting the owner's approval.
+Status: Approved by the owner, 2026-12-16; revised the same day for the kilogram economy (below).
+
+## Revision: after the kilogram economy
+
+Master gained `2026-12-16-kilogram-economy-design.md` after this design was approved. What changed here:
+
+- **Cancelling (the owner).** The two designs disagreed: that one lost nothing, this one scrapped half of the
+  run being made. The owner chose Scrap with a smaller loss: recycling returns **90%** (Decision 9). This
+  replaces that design's Decision 4.
+- **No time limit on the first slot (the owner).** "There should be no hard requirement when the player will
+  finish first slot." It is measured and reported, never failed.
+- **Where progress should come from (the owner).** More mining bots matter more than a second facility, and a
+  second facility has no clear benefit until the existing ones are kept busy and have had basic upgrades. Nothing here
+  builds that. It is direction for later projects. Today a craft has 2 bays, so a third bot adds nothing.
+- **EMERGENCY SYNTHESIS is gone.** The planner falls back to hydrogen by itself when the vessel cannot mine
+  (that design's Decision 5), and planning here keeps that rule.
+- **Material a room has called is set aside for it at once (designer's call).** The first draft let another room take it before the
+  line loaded it. Two rooms could then each take part of one kit, return it, and repeat for ever.
+- Every number below is restated in kilograms, with a changeover of 60 ticks.
 
 ## Goal
 
@@ -99,7 +117,11 @@ whatever a job needs is made by a job above it.
 
 Planning reads **storage as it stands now**. What storage has is not made again. What it lacks
 becomes a job, down to reactor work on Matter Mix. What nothing aboard can make (mined material) is
-shown as a shortage: `NEEDS 12 MATTER MIX: MINING ONLY`. The order can still be approved.
+shown as a shortage: `NEEDS 1,200 kg MATTER MIX: MINING ONLY`. The order can still be approved.
+
+When several recipes make an item, planning chooses as the kilogram economy decided: the first one storage can
+pay for in full; else, if the vessel has no way to mine, one fed by the hydrogen extractor; else the first. An
+approved order never changes its recipe. The plan names each job's recipe.
 
 An order fully covered by storage has no jobs. It is complete as soon as it is delivered, which for
 goods bound for storage is at once.
@@ -112,7 +134,7 @@ replaces priority levels.
 A room works on the first unfinished job in its list, ordered by the order's rank and then by the
 job's place in its order. It looks again at every call, so it stays on one job until that job is done
 or something above it appears: a re-rank, or a hold being released. The batch in progress
-always finishes first. Changing recipe costs 120 ticks, which is why a room does not rotate its jobs.
+always finishes first. Changing recipe costs 60 ticks, which is why a room does not rotate its jobs.
 
 A room whose first job lacks material **waits and says so**. It does not skip to the next job. The
 player can re-rank, hold the order or mine. Skipping is a word for a later program.
@@ -140,7 +162,7 @@ Nothing is sent to a room unless its program calls for it. A **kit** is the inpu
 
 - `room is empty` is true when no batch is on its way, waiting or being made. Finished goods still
   leaving do not count.
-- `get batch(n)` calls `n` kits, or fewer if the job needs fewer, storage has fewer, or fewer fit.
+- `get batch(n)` calls `n` kits, or fewer if the job needs fewer, storage has fewer, or fewer fit. It always calls whole kits.
 - `total_needed` is the kits for everything left in the job.
 - `fits room` is true when those inputs fit beside what is in the room and leave space for one run's
   output.
@@ -149,8 +171,8 @@ Inputs always come **from storage**, and outputs always go back to storage, exce
 never holds (bots, which go to the hangar). Kits travel one after another, so the first run starts as
 soon as the first kit is complete rather than when the whole batch has arrived.
 
-Material leaves storage as the line loads it, so another room may take some first. A batch that can no
-longer be filled **shrinks to the whole kits it got**, and a part kit goes back (designer's call).
+What a room calls is **set aside for it at once**, before the line loads it, so the first room to call gets it
+and a batch always arrives whole (designer's call).
 
 If storage cannot supply one whole kit, the room is blocked and names what is missing. It tries again
 every tick.
@@ -167,16 +189,15 @@ Two kernel rules hold whatever the program says:
 Together these replace reserved room, admission and claims.
 
 **Storage itself can still fill, and then it blocks** (the owner, 2026-12-16). Mining can fill it, and
-so can production, because most recipes take up more of it than they free. No space is kept back for
+so can production, because factory goods take up more of it than their inputs did. No space is kept back for
 anyone: rooms, pads and the extractor all wait and say `STORAGE FULL`. A pad's program may manage this
 in a later project. Until then the player has two ways to deal with it:
 
 - **Eject** a portion of a less valuable resource. The player picks the amount and presses twice; it
   is gone for good. Which items may be ejected is marked in content: Matter Mix, Hydrogen and Basic
   Metals (designer's proposal). This is the way out that always works, since it needs no room.
-- **Convert** resources in a reactor that is free, as an ordinary order. No shipped recipe shrinks what
-  it takes in, so today this helps only when what it makes is then used up. A recipe made for
-  the purpose is a content decision for the owner, and is not part of this project.
+- **Convert** resources in a reactor that is free, as an ordinary order. Refining Matter Mix into Basic Metals
+  frees most of the space it took.
 
 Planning warns before approval when an order would overfill storage: `WILL OVERFILL STORAGE`.
 
@@ -209,9 +230,8 @@ are away. An order for a bot is refused if the hangar has no place left once bot
 bots other orders have still to make** are counted, so a finished bot never sits in a factory waiting
 for one.
 
-Two things the player presses today stay (designer's calls). **UNLOAD** on a pad is still the player's
-press, and the haul waits while storage is full. **EMERGENCY SYNTHESIS** becomes an order with one
-job, which planning never picks by itself. Queueing a single task by hand goes away.
+**UNLOAD** on a pad is still the player's press (designer's call), and the haul waits while storage is full.
+Queueing a single task by hand goes away.
 
 ### 8. Bulkheads lose their hardening step
 
@@ -222,8 +242,8 @@ before   Basic Metals -> Plate Blank -> (reactor) Hardened Blank + Component -> 
 after    Basic Metals + Component -> Bulkhead
 ```
 
-One run takes 0.2 Basic Metals and 0.1 Component and makes 0.05 Bulkhead. The total metal per bulkhead
-is what it was, because a blank cost 0.2 Basic Metals; only the forming and hardening time goes.
+One run takes 800 kg of Basic Metals and 4 Components and makes 1 Bulkhead, which still weighs about 820 kg and
+costs the same metal. Only the forming and hardening time goes.
 
 **Plate Blanks go too (designer's call).** Without hardening, a blank would only be made in a factory
 and used in a factory, adding a stage and a changeover with no decision in it.
@@ -243,14 +263,17 @@ The player cancels it and orders again, and pays for the poor planning. A cancel
 | **The run being made** | It stops, and its materials become **Scrap** |
 
 Scrap is what half-made work leaves. It is stored, has no other use, and a reactor recycles it into
-Basic Metals **at half its weight**, as an ordinary order the player gives. Planning never picks that
-recipe by itself. So the loss is half of one run's materials plus reactor time, and the order's rank
-and any changeover already paid.
+Basic Metals, as an ordinary order the player gives: 80 kg of Scrap makes 72 kg, so **90% comes back** (the
+owner). Planning never picks that recipe by itself. Cancelling a factory's construction run, the dearest, loses
+1,000 kg of 10,000. A pad cancelled during its 16-tick run leaves slightly too little metal for another pad,
+and a player that early restarts.
 
 Designer's calls, for the owner to check:
 
 - Scrap travels through storage, because factories have no line of their own to a reactor.
-- Its amount is the plain sum of the run's inputs (0.3 for a bulkhead run, 2 for a mining bot).
+- Its amount is the weight of the run's inputs: 820 kg for a bulkhead run, 300 kg for a mining bot. Counted parts
+  need a weight for this, so content gives each one (a Component 5 kg, a Robot Module 20.25 kg).
+- Technical Materials in a cancelled run come back as Basic Metals, so cancelling an evidence bot's run costs more than it looks.
 - A **reactor's** run in progress finishes instead. Its product is a raw material that storage always
   takes, so there is nothing half-made to recycle.
 
@@ -287,13 +310,16 @@ Each exception is visible and has an action the player can take.
 
 ## What it should feel like, in numbers
 
-Worked out on paper from today's speeds, for Components at Factory Alpha. The build must measure them.
+Worked out on paper from today's speeds, for refining Basic Metals at Reactor Alpha. The build must measure them.
 
-| Program | Expected | Factory working |
+| Program | Expected | Reactor working |
 |---|---|---|
-| Basic, batch 1 | 11 ticks waiting, 8 making, repeating | about 42% |
-| Basic, batch 10 | 11 waiting, 80 making | about 88% |
-| Full Load, 5 Components | one wait, then 400 ticks of work | about 410 ticks, against 950 on Basic |
+| Basic, batch 1 | 9 ticks waiting, 8 refining, repeating | about 47% |
+| Basic, batch 10 | 9 waiting, 80 refining | about 90% |
+| Full Load, 1,000 kg of metal (20 runs) | one wait, then 160 ticks of work | about 170 ticks, against 340 on Basic |
+
+Full Load only helps while the whole job fits: Reactor Alpha's room holds 39 refining kits, and a pad's metal needs 120.
+Larger jobs fall back to the batch size.
 
 **A large batch has a cost:** its materials leave storage, so other rooms cannot use them, and the
 room answers a re-rank only when the batch ends. If play shows 10 is simply always right, the batch
@@ -303,6 +329,7 @@ setting is removed and the number is changed in the program text, in project 2.
 
 - `RoomBudget`, `Admission`, the claims ledger and everything that settles claims.
 - Whole-order hauls, line choice, and choosing a room for each step before approval.
+- `workpiece` as a property of items.
 - Priority levels; relinquishing and reassigning stock; amending an order or moving its work.
 - The workpiece tier: both blanks, the forming and hardening recipes, and the treatment lines. The bot tier stays.
 - The `waiting behind another plan's stock` explanation and its alert, replaced by Decision 6's text.
@@ -330,14 +357,14 @@ setting is removed and the number is changed in the program text, in project 2.
 2. **The known stalls** (cancel beside two orders, two orders cancelled in turn, reorder after a cancel) are named
    tests, and finish.
 3. **Large orders** of 4, 6 and 10 bulkheads and of 10 Robot Modules finish on Free play.
-4. **The unfinished vessel:** Pad 1 built and the first miner flying within the first 600 ticks; the
-   first slot no later than today under the same replay player (20,304 attentive, 20,915 relaxed); all four slots finished in all eight first-choice runs. The
-   replay player ejects Basic Metals when storage is full, as a person would.
-5. **The improvement can be felt:** 5 Components on Full Load take at most half the time of Basic at
+4. **The unfinished vessel:** Pad 1 built and the first miner flying within the first 600 ticks, and all four slots
+   finished in all eight first-choice runs, with **no limit on when**. The finishing times are reported for batch 1 and
+   batch 5. The replay player ejects Matter Mix when storage is full, as a person would.
+5. **The improvement can be felt:** 1,000 kg of Basic Metals on Full Load takes at most 60% of Basic's time at
    batch 1.
 6. **The owner plays the first ten minutes**, and can say why a room is waiting without being told.
 
-If item 4 or 5 fails, the result goes to the owner before any tuning.
+If item 3, 4 or 5 fails, the result goes to the owner before any tuning.
 
 ## Left to the builder
 
