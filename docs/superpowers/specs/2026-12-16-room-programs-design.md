@@ -1,0 +1,325 @@
+# Room Programs: Simple Rules the Player Can Read and Improve — Design
+
+Date: 2026-12-16
+Status: Draft, awaiting the owner's approval.
+
+## Goal
+
+Replace the hidden rules that decide what a factory or reactor does with a short program the player
+can read. The starting program is simple and visibly wasteful. Improving on it is the game.
+
+"Room" here means a factory or a reactor. The kernel's word stays *facility*.
+
+## Why
+
+- **The current rules are clever where nobody can see them.** An order is broken up in advance, and
+  its materials are hauled whole into small shared buffers. Reserved room, stock owned by orders and
+  surplus trimming exist to stop those hauls choking each other. They took four design rounds and
+  still stall in known cases (`docs/reviews/2026-12-16-known-issues.md`).
+- **A stall teaches the player nothing.** "Factory Alpha is waiting 58% of the time" does: it can be
+  seen, understood and fixed.
+- **It opens a progression.** Better programs, and the words inside them, become things to find.
+
+## Source material
+
+- The owner, 2026-12-16, in conversation:
+  - Simple and suboptimal is fine to start with.
+  - The first program orders a small batch, always from storage, and is blocked if there is nothing.
+  - It is suboptimal because it orders only when the previous batch is finished, then waits for
+    transport.
+  - Planning looks at available resources and plans production in the reactor. It cannot plan mining.
+  - The player improves by programming, or by finding better ready-made programs. A found program may
+    unlock a word usable in other programs. Using either is optional, which allows gradual learning.
+  - Resolving double-booked resources is part of planning, optimization and programming.
+- `docs/Dimenship Programming v0.1.md`: presets, readable rules, found programs, reports.
+- `docs/Game Design v0.9.md` §5.8, which this design asks to amend (see "Documents this changes").
+
+## The three projects
+
+1. **Rooms run programs (this document).** Two ready-made programs, readable, with a batch size.
+2. **Writing programs.** The player edits and writes them with the words they own.
+3. **Finding programs.** Missions and research grant programs and words.
+
+Each gets its own design. This one must leave room for the other two: programs are data the kernel
+interprets, never code written per program.
+
+## Non-goals
+
+- Editing a program beyond its batch size, saving player-written programs, or any editor.
+- Finding, unlocking or owning programs and words. Both programs are available from the start here.
+- Programs for pads, missions, storage or the Power Core.
+- Automatic resolution of orders that compete for the same material.
+- Splitting one job between two rooms.
+- Changing prices, recipes (except the bulkhead's, Decision 8), or machine and line speeds.
+
+## Anti-goals
+
+- A program that can ruin a campaign. A bad one wastes time and nothing else.
+- A room that stands still without saying why.
+- A hidden rule that quietly corrects the player. If the kernel does it, the player can read it.
+
+## Approaches
+
+| | What it is | Trade-off |
+|---|---|---|
+| **A. Room programs (chosen)** | Each room takes a job and calls small batches from storage | One room can be understood alone. Slower at first, by design |
+| B. Whole-batch plans, then tuning | A plan fills a factory with a full batch; the player or a program tunes it | Closer to today, but the player must understand a whole plan to fix it, and big hauls are what choke rooms now |
+| C. Repair today's rules | Finish the stopped fixes | Least change, but adds more rules nobody can see |
+
+The owner raised A and B, and noted that B may be harder for players to understand. They accepted A
+in the conversation that followed.
+
+## What the player sees
+
+```
+ORDERS                                   FACTORY ALPHA
+ 1  Bulkheads       4   making           program  BASIC  [change]   batch 1 run  [- +]
+ 2  Robot Modules   1   waiting          WORKING 42%   WAITING FOR DELIVERY 58%
+ [up] [down] [hold] [cancel]              1  Components     Bulkheads  12 / 80   <- now
+                                          2  Bulkheads      Bulkheads   0 / 80
+                                          3  Components     Modules     0 / 20
+```
+
+```
+BASIC                              FULL LOAD
+  when room is empty                 when room is empty
+    get batch(1)                       if total_needed fits room
+                                         get total_needed
+                                       else
+                                         get batch(1)
+```
+
+## Decisions
+
+### 1. An order is a list of jobs
+
+The player asks for an item and a quantity. Planning lists the **jobs** that make it. A job is one
+recipe, a number of runs, and one room. There is one job per recipe in an order, listed so that
+whatever a job needs is made by a job above it.
+
+Planning reads **storage as it stands now**. What storage has is not made again. What it lacks
+becomes a job, down to reactor work on Matter Mix. What nothing aboard can make (mined material) is
+shown as a shortage: `NEEDS 12 MATTER MIX: MINING ONLY`. The order can still be approved.
+
+An order fully covered by storage has no jobs. It is complete as soon as it is delivered, which for
+goods bound for storage is at once.
+
+### 2. Orders have a rank, and a room follows it
+
+Orders form one strict list. The player moves them up and down; a new order joins at the bottom. This
+replaces priority levels.
+
+A room works on the first unfinished job in its list, ordered by the order's rank and then by the
+job's place in its order. It looks again at every call, so it stays on one job until that job is done
+or something above it appears: a re-rank, a release, a move or a `REPLAN`. The batch in progress
+always finishes first. Changing recipe costs 120 ticks, which is why a room does not rotate its jobs.
+
+A room whose first job lacks material **waits and says so**. It does not skip to the next job. The
+player can re-rank, hold the order or mine. Skipping is a word for a later program.
+
+A held order is passed over. A run in progress finishes, and the rest of its batch goes back.
+
+### 3. Planning picks the room, and the player may move a job
+
+A job goes to the built room expected to finish it soonest, counting the work already listed, one
+changeover if needed, and its slowest line to or from storage; then the first in declaration order.
+This keeps today's rule (builder's call): counting work alone once sent pressing to Factory Gamma,
+whose line home is the slowest aboard. The player can move a job's remaining runs to another built room that can do it.
+The batch in progress finishes where it is.
+
+The player no longer chooses lines. A haul takes the fastest built line between its two ends, then
+the first in declaration order.
+
+### 4. A room calls its materials, a batch at a time
+
+Nothing is sent to a room unless its program calls for it. A **kit** is the input for one run; a
+**batch** is a number of kits.
+
+- `room is empty` is true when no batch is on its way, waiting or being made. Finished goods still
+  leaving do not count.
+- `get batch(n)` calls `n` kits, or fewer if the job needs fewer, storage has fewer, or fewer fit.
+- `total_needed` is the kits for everything left in the job.
+- `fits room` is true when those inputs fit beside what is in the room and leave space for one run's
+  output.
+
+Inputs always come **from storage**, and outputs always go back to storage, except for what storage
+never holds (bots, which go to the hangar). Kits travel one after another, so the first run starts as
+soon as the first kit is complete rather than when the whole batch has arrived.
+
+Material leaves storage as the line loads it, so another room may take some first. A batch that can no
+longer be filled **shrinks to the whole kits it got**, and a part kit goes back (designer's call).
+
+If storage cannot supply one whole kit, the room is blocked and names what is missing. It tries again
+every tick.
+
+### 5. A room can never choke
+
+Three kernel rules hold whatever the program says:
+
+1. **A call is never larger than fits**, counting what is in the room, what is on the way, and one
+   run's output.
+2. **Leftovers go back.** Anything in a room that its current batch does not need returns to storage,
+   as happens after a cancel, a hold or a move.
+3. **Storage keeps its last tenth for the rooms.** Unloading a pad and the hydrogen extractor both
+   stop when storage is 90% full. Production may use the rest. Without this, mining can fill storage
+   until no room can put anything down. Six of the eight unfinished vessel runs ended with storage
+   full of Basic Metals; whether mining or separation filled it was not investigated.
+
+Together these replace reserved room, admission and claims.
+
+**Storage itself can still fill**, because most recipes take up more of it than they free. The player
+has two ways to deal with that (the owner, 2026-12-16):
+
+- **Eject** a portion of a less valuable resource. The player picks the amount and presses twice; it
+  is gone for good. Which items may be ejected is marked in content: Matter Mix, Hydrogen and Basic
+  Metals (designer's proposal). This is the way out that always works, since it needs no room.
+- **Convert** resources in a reactor that is free, as an ordinary order. No shipped recipe shrinks what
+  it takes in, so today this helps only when what it makes is then used up. A recipe made for
+  the purpose is a content decision for the owner, and is not part of this project.
+
+Planning warns before approval when an order would overfill storage: `WILL OVERFILL STORAGE`.
+
+### 6. Storage belongs to everyone, and double-booking is the player's problem
+
+No order owns stock. The first room to call gets it. If two call in the same tick, the higher-ranked
+order goes first, then declaration order of rooms.
+
+Two orders may therefore count on the same stock. The game **shows this and does not fix it**:
+
+- **Before approval**, the plan marks stock other unfinished orders also count on:
+  `USES 2 COMPONENTS FROM STORAGE · BULKHEADS #1 NEEDS THEM TOO`.
+- **When it bites**, the blocked room says whether help is coming: `NEEDS 2 COMPONENTS · NOBODY IS
+  MAKING THEM`.
+- **The remedy is a press.** `REPLAN` on an order plans what it still has to make against storage as
+  it is now, and adds the missing jobs. The order keeps its rank.
+
+Doing this ahead of time is skilled planning. Doing it automatically is a later program.
+
+### 7. Deliveries that are not to a room
+
+Some orders end somewhere other than storage: a construction unit or bulkheads to an unfinished slot,
+a bot to the hangar. A delivery moves goods from storage to that place as they become available and
+as they fit, in rank order. A bot goes straight from the factory to the hangar, so only a factory with
+a hangar line can be given that job.
+
+A slot is still never sent more bulkheads than it needs, and the hangar still keeps room for bots that
+are away. An order for a bot is refused if the hangar has no place left once bots that are away **and
+bots other orders have still to make** are counted, so a finished bot never sits in a factory waiting
+for one.
+
+Two things the player presses today stay (designer's calls). **UNLOAD** on a pad is still the player's
+press, and the haul pauses while storage is at 90%. **EMERGENCY SYNTHESIS** becomes an order with one
+job, which planning never picks by itself. Queueing a single task by hand goes away.
+
+### 8. Bulkheads lose their hardening step
+
+The owner, 2026-12-16: drop the hardening of blanks. A bulkhead becomes one factory recipe:
+
+```
+before   Basic Metals -> Plate Blank -> (reactor) Hardened Blank + Component -> Bulkhead
+after    Basic Metals + Component -> Bulkhead
+```
+
+One run takes 0.2 Basic Metals and 0.1 Component and makes 0.05 Bulkhead. The total metal per bulkhead
+is what it was, because a blank cost 0.2 Basic Metals; only the forming and hardening time goes.
+
+**Plate Blanks go too (designer's call).** Without hardening, a blank would only be made in a factory
+and used in a factory, adding a stage and a changeover with no decision in it.
+
+So nothing is left that storage may not hold except bots, and "always from storage" has no exception to
+learn. The workpiece tier, its routing and the four treatment lines are removed from every scenario.
+
+### 9. Changing your mind
+
+- **Cancel** removes the order's unstarted runs. A run in progress finishes, leftovers return to
+  storage, and goods already made stay there.
+- **Changing the quantity** is a cancel and a new order at the same rank, in one press.
+- **Changing a room's program or batch size** takes effect at its next call.
+
+### 10. Programs are content, read by the kernel
+
+Programs live in `programs.json`, which is empty today, as a small tree: `when`, `if`/`else`, `get`,
+and the readings above. The loader refuses an unknown word. The text the player reads is produced from
+that tree, so what is shown is what runs. A room's saved state is its program's id and batch size. The
+batch size replaces the number in `batch(1)` in either program.
+
+Every room starts on Basic with a batch of 1.
+
+### 11. Every room says how its time goes
+
+Each room shows the share of recent time it spent working, waiting for delivery, changing over,
+blocked for material, and blocked by full storage. The same record already exists for utilization;
+only its categories change.
+
+## Why it cannot stall by itself
+
+Take the highest-ranked order not held, and its first unfinished job. Every room that could be asked
+for that job has it at the top of its list, because rank is the same everywhere. What the job needs
+was either made by a job above it, which is finished, or counted in storage. So it runs, unless:
+
+- another order used the stock: shown, and `REPLAN` fixes it;
+- it needs mined material: shown, and a mission fixes it;
+- storage is full: shown, and ejecting fixes it. If nothing ejectable is left, storage is full of made
+  goods, and cancelling and ordering again plans from those goods and uses them up.
+
+Each exception is visible and has an action the player can take.
+
+## What it should feel like, in numbers
+
+Worked out on paper from today's speeds, for Components at Factory Alpha. The build must measure them.
+
+| Program | Expected | Factory working |
+|---|---|---|
+| Basic, batch 1 | 11 ticks waiting, 8 making, repeating | about 42% |
+| Basic, batch 10 | 11 waiting, 80 making | about 88% |
+| Full Load, 5 Components | one wait, then 400 ticks of work | about 410 ticks, against 950 on Basic |
+
+**A large batch has a cost:** its materials leave storage, so other rooms cannot use them, and the
+room answers a re-rank only when the batch ends. If play shows 10 is simply always right, the batch
+setting is removed and the number is changed in the program text, in project 2.
+
+## What goes away
+
+- `RoomBudget`, `Admission`, the claims ledger and everything that settles claims.
+- Whole-order hauls, line choice, and choosing a room for each step before approval.
+- Priority levels; relinquishing and reassigning stock; amending an order in place.
+- The workpiece tier: both blanks, their three recipes and the treatment lines. The bot tier stays.
+- The `waiting behind another plan's stock` explanation and its alert, replaced by Decision 6's text.
+
+## Documents, saves and the demo
+
+- **GDD §5.8** changes: its workpiece and treatment passage is withdrawn, as its own scope note allows,
+  the bulkhead recipe is restated, and rooms call from storage. §5.10's mention of workpieces goes too. The co-input room, claims and workpiece-routing specs are marked superseded.
+- **Saves** move to version 7. Older saves are refused, with a message saying so. No released build
+  has written a player save.
+- **The publisher demo** plays on these same rules, so its production times move. The work stays on
+  its branch until the demo's checkpoints are re-recorded and a rehearsal runs clean. Master, and the
+  demo on it, stay as they are until the owner chooses to merge.
+- **The replay experiments** (E1 to E3 and the situations) measured the old scheduler. Their reports
+  stay as history. Scripts that only exercise removed commands are removed; the rest become the
+  baseline for the new rules.
+
+## How we know it works
+
+1. **Random play, built with the kernel and before any screen.** Seeded sequences of orders, cancels,
+   holds, re-ranks, moves, replans, ejects and program changes. At every tick: no material appears or
+   vanishes (an eject excepted), no room is over full, and a room standing still names a cause from this document. Once
+   mined material is supplied, blocked orders are replanned and a full storage is ejected from, every
+   order finishes.
+2. **The known stalls** (cancel beside two orders, amend then cancel, reorder after a cancel) are named
+   tests, and finish.
+3. **Large orders** of 4, 6 and 10 bulkheads and of 10 Robot Modules finish on Free play.
+4. **The unfinished vessel:** Pad 1 built and the first miner flying within the first 600 ticks; the
+   first slot no later than today under the same replay player (20,304 attentive, 20,915 relaxed); all four slots finished in all eight first-choice runs.
+5. **The improvement can be felt:** 5 Components on Full Load take at most half the time of Basic at
+   batch 1.
+6. **The owner plays the first ten minutes**, and can say why a room is waiting without being told.
+
+If item 4 or 5 fails, the result goes to the owner before any tuning.
+
+## Left to the builder
+
+- Names of types, files and commands, and how the kernel's partial classes are rearranged.
+- Whether the existing `Programs/Condition` and `Operand` types are extended or replaced.
+- Exact layout of the room inspector and order list, within the existing visual style.
+- The order of the work, except that random play comes before the screens.
