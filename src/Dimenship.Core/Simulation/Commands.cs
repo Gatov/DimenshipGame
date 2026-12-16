@@ -124,6 +124,20 @@ public sealed record CancelExpedition(MissionId Mission) : Command;
 /// </summary>
 public sealed record RecordStoryFlag(string Flag) : Command;
 
+/// <summary>
+/// Starts preparing a bare slot's space (unfinished vessel spec, Decision 2): the price is fixed at
+/// the next on the vessel's list, indexed by how many spaces have been started whichever they were,
+/// and the slot's supply line is built. No material moves; the bulkheads are an ordinary order the
+/// shell commits next, and are fitted as they reach the slot's buffer.
+/// <para>
+/// Refused, changing nothing, for a facility the vessel does not have, on a vessel with no bare hull,
+/// for a space that is ready or already being prepared, and when no price is left. There is no undo:
+/// starts fix the price order, which an undo would make something to game, and nothing is spent until
+/// bulkheads arrive.
+/// </para>
+/// </summary>
+public sealed record PrepareSpace(ExecutorId Facility) : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {

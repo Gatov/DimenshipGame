@@ -23,9 +23,15 @@ public sealed partial class SimulationEngine
     /// vessel has not got, and withdrawing the unit to do it would lose material the player may
     /// still need once the space is prepared.
     /// </para>
+    /// <para>
+    /// Spaces are fitted first (<see cref="FitSpaces"/>), so a unit that waited in the buffer of a
+    /// space readied this tick commissions this tick, as a unit delivered this tick does.
+    /// </para>
     /// </summary>
     private void CommissionFacilities()
     {
+        FitSpaces();
+
         foreach (var facility in State.Vessel.Facilities)
         {
             if (facility.Built)

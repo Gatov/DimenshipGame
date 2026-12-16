@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -19,12 +20,17 @@ public class SpacePreparationTests
     private static readonly ExecutorId Smelter = new("smelter");
     private static readonly ExecutorId Other = new("other");
     private static readonly ExecutorId Supply = new("supply");
+    private static readonly ExecutorId OtherSupply = new("other_supply");
+    private static readonly ExecutorId SmelterOut = new("smelter_out");
+    private static readonly ExecutorId Link = new("link");
+    private static readonly ExecutorId Interconnect = new("interconnect");
+    private static readonly StorageId Hold = WorldBuilder.Hold;
 
-    private static WorldBuilder Vessel() =>
+    private static WorldBuilder Vessel(params ItemAmount[] hold) =>
         new WorldBuilder()
             .Item(Bulkhead, holdCapacity: 100_000)
             .Item(DockUnit, holdCapacity: 40_000)
-            .Storage(WorldBuilder.Hold)
+            .Storage(Hold, StorageArchetype.FullHold, hold)
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(DockUnit, 1_000))
             .Storage(OtherBuffer, StorageArchetype.FullHold)
             .Producer(Smelter, FacilityType.MatterReactor, initialSchematic: null,
@@ -71,6 +77,10 @@ public class SpacePreparationTests
         var slot = engine.State.Vessel.Facilities.Single(f => f.Id == Smelter);
         slot.Space.State = SpaceState.Preparing;
 
+        // A space under preparation always has its price fixed; one of zero would be fitted, and
+        // so ready, on the first tick.
+        slot.Space.Price = 6_000;
+
         engine.Advance(3);
 
         Assert.That(slot.Built, Is.False);
@@ -80,5 +90,298 @@ public class SpacePreparationTests
 
         Assert.That(slot.Built, Is.True, "the same unit commissions once the space is ready");
         Assert.That(engine.Available(Buffer, DockUnit), Is.Zero);
+    }
+
+    /// <summary>
+    /// Two bare slots, the smelter's and the other's, priced 6 and then 10 bulkheads, over a hold of
+    /// 20. Each has its supply line from the hold; the smelter's buffer also has a line back to the
+    /// hold, a line on to the other's buffer, and an interconnect from the hold that the scenario
+    /// leaves unbuilt. The smelter's buffer already holds its construction unit.
+    /// </summary>
+    private static SimulationEngine TwoBareSlots(bool otherBare = true, long[]? prices = null)
+    {
+        var slots = new List<BareSlot> { new(Smelter, Supply, "Gutted.") };
+        if (otherBare)
+        {
+            slots.Add(new BareSlot(Other, OtherSupply, "Open to space."));
+        }
+
+        return Lines(Vessel(new ItemAmount(Bulkhead, 20_000)))
+            .Unfinished(Bulkhead, prices ?? new long[] { 6_000, 10_000 }, slots.ToArray(), Interconnect)
+            .Engine();
+    }
+
+    private static WorldBuilder Lines(WorldBuilder vessel) =>
+        vessel
+            .Transport(Supply, Hold, Buffer, 1_000)
+            .Transport(OtherSupply, Hold, OtherBuffer, 1_000)
+            .Transport(SmelterOut, Buffer, Hold, 1_000)
+            .Transport(Link, Buffer, OtherBuffer, 1_000)
+            .Transport(Interconnect, Hold, Buffer, 1_000, builtAtStart: false);
+
+    private static FacilityInstance Slot(SimulationEngine engine, ExecutorId id) =>
+        engine.State.Vessel.Facilities.Single(f => f.Id == id);
+
+    private static bool IsBuilt(SimulationEngine engine, ExecutorId line) =>
+        engine.State.Vessel.Transports.Single(t => t.Id == line).Built;
+
+    private static SpaceReading Reading(SimulationEngine engine, ExecutorId id) =>
+        engine.Snapshot.Executors.Single(e => e.Id == id).Space;
+
+    private static int Count(SimulationEngine engine, EventCode code) =>
+        engine.State.Journal.Events.Count(e => e.Code == code);
+
+    /// <summary>Hauls <paramref name="quantity"/> bulkheads from the hold by hand, with no plan.</summary>
+    private static void Deliver(SimulationEngine engine, long quantity, ExecutorId line, StorageId to) =>
+        engine.Enqueue(
+            new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, quantity, Hold, to)), line);
+
+    /// <summary>Prepares a slot's space and brings it its whole price down its supply line.</summary>
+    private static void Ready(SimulationEngine engine, ExecutorId slot, ExecutorId supply, StorageId buffer)
+    {
+        engine.PrepareSpace(slot);
+        Deliver(engine, Slot(engine, slot).Space.Price, supply, buffer);
+        engine.Advance(Slot(engine, slot).Space.Price / 1_000 + 1);
+        Assert.That(Slot(engine, slot).Space.State, Is.EqualTo(SpaceState.Ready), "test setup readies the slot");
+    }
+
+    [Test]
+    public void Preparing_FixesThePrice_BuildsTheSupplyLine_AndMovesNothing()
+    {
+        var engine = TwoBareSlots();
+        var lines = engine.State.Vessel.Transports.Where(t => t.Built).Select(t => t.Id).ToList();
+
+        var result = engine.Execute(new PrepareSpace(Smelter));
+
+        Assert.That(result.Accepted, Is.True, (result as CommandRefused)?.Reason);
+        var space = Slot(engine, Smelter).Space;
+        Assert.That(space.State, Is.EqualTo(SpaceState.Preparing));
+        Assert.That(space.Price, Is.EqualTo(6_000));
+        Assert.That(space.Fitted, Is.Zero);
+        Assert.That(
+            engine.State.Vessel.Transports.Where(t => t.Built).Select(t => t.Id),
+            Is.EquivalentTo(lines.Append(Supply)),
+            "only the supply line is built");
+        Assert.That(engine.Available(Hold, Bulkhead), Is.EqualTo(20_000), "nothing is taken");
+        Assert.That(engine.Available(Buffer, Bulkhead), Is.Zero, "nothing is sent");
+        Assert.That(engine.Available(Buffer, DockUnit), Is.EqualTo(1_000));
+        Assert.That(Count(engine, EventCode.SpacePreparationStarted), Is.EqualTo(1));
+        var started = engine.State.Journal.Events.Single(e => e.Code == EventCode.SpacePreparationStarted);
+        Assert.That(started.Subject, Is.EqualTo(Smelter.Value));
+        Assert.That(started.Category, Is.EqualTo(EventCategory.Production));
+        Assert.That(started.Data["price"], Is.EqualTo(6_000));
+        Assert.That(Reading(engine, Smelter), Is.EqualTo(new SpaceReading(SpaceState.Preparing, 6_000, 0, 6_000)));
+        Assert.That(engine.Snapshot.PreparationMaterial, Is.EqualTo(Bulkhead));
+    }
+
+    [Test]
+    public void TheSecondSpaceStarted_TakesTheSecondPrice_WhicheverItIs()
+    {
+        var engine = TwoBareSlots();
+        Assert.That(Reading(engine, Smelter), Is.EqualTo(new SpaceReading(SpaceState.Bare, 6_000, 0, 0)),
+            "a bare slot reads the price it would take now");
+
+        engine.PrepareSpace(Other);
+
+        Assert.That(Slot(engine, Other).Space.Price, Is.EqualTo(6_000), "the first start takes the first price");
+        Assert.That(Reading(engine, Smelter).Price, Is.EqualTo(10_000),
+            "the unstarted slot now reads the second price");
+
+        engine.PrepareSpace(Smelter);
+
+        Assert.That(Slot(engine, Smelter).Space.Price, Is.EqualTo(10_000));
+        Assert.That(engine.State.Vessel.Preparation!.Started, Is.EqualTo(2));
+    }
+
+    [TestCase("unknown", "No facility 'nowhere'.")]
+    [TestCase("ready", "other is ready to be built in already.")]
+    [TestCase("preparing", "smelter is being prepared already.")]
+    [TestCase("whole", "This vessel has no bare hull to prepare.")]
+    [TestCase("no price left", "No price is left for another space.")]
+    public void PreparingIsRefused_AndChangesNothing(string situation, string reason)
+    {
+        var (engine, slot) = situation switch
+        {
+            "unknown" => (TwoBareSlots(), new ExecutorId("nowhere")),
+            "ready" => (TwoBareSlots(otherBare: false), Other),
+            "preparing" => (TwoBareSlots(), Smelter),
+            "whole" => (Lines(Vessel(new ItemAmount(Bulkhead, 20_000))).Engine(), Smelter),
+            _ => (TwoBareSlots(prices: new long[] { 6_000 }), Other),
+        };
+        if (situation is "preparing" or "no price left")
+        {
+            engine.PrepareSpace(Smelter);
+        }
+
+        var before = Fingerprint(engine);
+        var snapshot = engine.Snapshot;
+
+        var result = engine.Execute(new PrepareSpace(slot));
+
+        Assert.That(result, Is.InstanceOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo(reason));
+        Assert.That(Fingerprint(engine), Is.EqualTo(before));
+        Assert.That(engine.Snapshot, Is.SameAs(snapshot));
+    }
+
+    /// <summary>
+    /// The save, which carries the lines and the journal, and the spaces and starts beside it,
+    /// which the save does not carry yet.
+    /// </summary>
+    private static string Fingerprint(SimulationEngine engine) =>
+        WorldSave.Write(engine.Catalog, engine.State)
+        + string.Join(";", engine.State.Vessel.Facilities.Select(f => $"{f.Id}:{f.Space.State}/{f.Space.Price}/{f.Space.Fitted}"))
+        + $";started {engine.State.Vessel.Preparation?.Started}";
+
+    [Test]
+    public void BulkheadsAreFitted_TheTickTheyArrive_UpToThePrice()
+    {
+        var engine = TwoBareSlots();
+        engine.PrepareSpace(Smelter);
+        Deliver(engine, 2_000, Supply, Buffer);
+
+        for (var tick = 0; tick < 5; tick++)
+        {
+            engine.Advance(1);
+            Assert.That(engine.Available(Buffer, Bulkhead), Is.Zero, "nothing waits in the buffer past its tick");
+        }
+
+        var space = Slot(engine, Smelter).Space;
+        Assert.That(space.Fitted, Is.EqualTo(2_000));
+        Assert.That(space.State, Is.EqualTo(SpaceState.Preparing));
+        Assert.That(engine.Available(Hold, Bulkhead), Is.EqualTo(18_000));
+        Assert.That(Reading(engine, Smelter), Is.EqualTo(new SpaceReading(SpaceState.Preparing, 6_000, 2_000, 4_000)));
+    }
+
+    [Test]
+    public void BulkheadsBeyondThePrice_StayInTheBuffer()
+    {
+        var engine = TwoBareSlots();
+        engine.PrepareSpace(Smelter);
+        Deliver(engine, 7_000, Supply, Buffer);
+
+        engine.Advance(10);
+
+        Assert.That(Slot(engine, Smelter).Space.Fitted, Is.EqualTo(6_000));
+        Assert.That(engine.Available(Buffer, Bulkhead), Is.EqualTo(1_000), "only the price is fitted");
+    }
+
+    [Test]
+    public void Owed_CountsWhatIsFitted_InTheBuffer_OnTheLine_AndOrdered_Alike()
+    {
+        var engine = TwoBareSlots();
+        Assert.That(engine.Owed(Smelter), Is.Zero, "a bare space owes nothing until it starts");
+
+        engine.PrepareSpace(Smelter);
+        Assert.That(engine.Owed(Smelter), Is.EqualTo(6_000));
+
+        Deliver(engine, 2_000, Supply, Buffer);
+        Assert.That(engine.Owed(Smelter), Is.EqualTo(4_000), "ordered and not yet loaded");
+
+        engine.Advance(1);
+        Assert.That(engine.Owed(Smelter), Is.EqualTo(4_000), "one aboard, one ordered");
+
+        engine.Advance(4);
+        Assert.That(engine.Owed(Smelter), Is.EqualTo(4_000), "both fitted");
+
+        Deliver(engine, 9_000, Supply, Buffer);
+        Assert.That(engine.Owed(Smelter), Is.Zero, "never below nothing");
+        Assert.That(engine.Owed(Other), Is.Zero);
+        Assert.That(engine.Owed(new ExecutorId("nowhere")), Is.Zero);
+    }
+
+    [Test]
+    public void TheLastBulkhead_ReadiesTheSpace_AndLaysItsLines_InOneTick()
+    {
+        var engine = TwoBareSlots();
+        engine.PrepareSpace(Smelter);
+        Deliver(engine, 6_000, Supply, Buffer);
+
+        var ticks = 0;
+        while (Slot(engine, Smelter).Space.Fitted < 6_000)
+        {
+            Assert.That(Slot(engine, Smelter).Space.State, Is.EqualTo(SpaceState.Preparing));
+            Assert.That(IsBuilt(engine, SmelterOut), Is.False, "no line but the supply line before it is ready");
+            engine.Advance(1);
+            Assert.That(++ticks, Is.LessThan(20));
+        }
+
+        Assert.That(Slot(engine, Smelter).Space.State, Is.EqualTo(SpaceState.Ready), "ready the tick it is fitted");
+        Assert.That(Count(engine, EventCode.SpaceReady), Is.EqualTo(1));
+        var ready = engine.State.Journal.Events.Single(e => e.Code == EventCode.SpaceReady);
+        Assert.That(ready.Subject, Is.EqualTo(Smelter.Value));
+        Assert.That(ready.Category, Is.EqualTo(EventCategory.Production));
+        Assert.That(IsBuilt(engine, Supply), Is.True);
+        Assert.That(IsBuilt(engine, SmelterOut), Is.True, "its line back to the hold is laid with it");
+        Assert.That(Reading(engine, Smelter).State, Is.EqualTo(SpaceState.Ready));
+
+        engine.Advance(5);
+        Assert.That(Count(engine, EventCode.SpaceReady), Is.EqualTo(1), "a ready space is not readied again");
+    }
+
+    [Test]
+    public void ALineBetweenTwoBareSlots_WaitsForTheSecond()
+    {
+        var engine = TwoBareSlots();
+
+        Ready(engine, Smelter, Supply, Buffer);
+
+        Assert.That(IsBuilt(engine, Link), Is.False, "the other end is still bare hull");
+
+        Ready(engine, Other, OtherSupply, OtherBuffer);
+
+        Assert.That(IsBuilt(engine, Link), Is.True, "laid when the second space is ready");
+    }
+
+    [Test]
+    public void TwoSpacesReadyInOneTick_LayTheLineBetweenThem()
+    {
+        // Equal prices on equal lines, so both last bulkheads land on the same tick. The smelter is
+        // visited first and passes the link by; the other, readied after it, lays it.
+        var engine = TwoBareSlots(prices: new long[] { 6_000, 6_000 });
+        engine.PrepareSpace(Smelter);
+        engine.PrepareSpace(Other);
+        Deliver(engine, 6_000, Supply, Buffer);
+        Deliver(engine, 6_000, OtherSupply, OtherBuffer);
+
+        while (Slot(engine, Smelter).Space.State != SpaceState.Ready)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(Slot(engine, Other).Space.State, Is.EqualTo(SpaceState.Ready), "both on one tick");
+        Assert.That(IsBuilt(engine, Link), Is.True);
+    }
+
+    [Test]
+    public void ALineTheScenarioLeavesUnbuilt_StaysUnbuilt()
+    {
+        var engine = TwoBareSlots();
+
+        Ready(engine, Smelter, Supply, Buffer);
+
+        Assert.That(IsBuilt(engine, Interconnect), Is.False);
+    }
+
+    [Test]
+    public void AUnitWaitingInTheBuffer_IsCommissioned_TheTickItsSpaceIsReady()
+    {
+        var engine = TwoBareSlots();
+        engine.PrepareSpace(Smelter);
+        Deliver(engine, 6_000, Supply, Buffer);
+
+        while (Slot(engine, Smelter).Space.State != SpaceState.Ready)
+        {
+            Assert.That(Slot(engine, Smelter).Built, Is.False);
+            engine.Advance(1);
+        }
+
+        Assert.That(Slot(engine, Smelter).Built, Is.True, "commissioned in the tick that readied it");
+        Assert.That(engine.Available(Buffer, DockUnit), Is.Zero);
+        var tick = engine.State.Clock.Tick;
+        Assert.That(
+            engine.State.Journal.Events.Single(e => e.Code == EventCode.FacilityBuilt).Tick, Is.EqualTo(tick));
+        Assert.That(
+            engine.State.Journal.Events.Single(e => e.Code == EventCode.SpaceReady).Tick, Is.EqualTo(tick));
     }
 }

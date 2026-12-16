@@ -143,6 +143,10 @@ public sealed partial class SimulationEngine
                 RecordStoryFlag(record.Flag);
                 return Done();
 
+            case PrepareSpace prepare:
+                PrepareSpace(prepare.Facility);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

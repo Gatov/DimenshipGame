@@ -453,4 +453,20 @@ public enum EventCode
     /// the flag is a name. Appended last: codes are never inserted.
     /// </summary>
     StoryFlagRecorded,
+
+    /// <summary>
+    /// A command started preparing a bare slot's space (<see cref="PrepareSpace"/>), fixing its price
+    /// and building its supply line. Category <see cref="EventCategory.Production"/>; the subject is
+    /// the facility, and it carries <c>price</c>, in milli-units of the preparation material, because
+    /// the price is the one thing decided at that moment that nothing later can recompute.
+    /// </summary>
+    SpacePreparationStarted,
+
+    /// <summary>
+    /// A space being prepared was fitted with its last bulkhead and became ready, and its lines were
+    /// laid in the same tick. Category <see cref="EventCategory.Production"/>; the subject is the
+    /// facility. A construction unit already waiting in its buffer commissions in that tick too, and
+    /// says so with its own <see cref="FacilityBuilt"/>.
+    /// </summary>
+    SpaceReady,
 }
