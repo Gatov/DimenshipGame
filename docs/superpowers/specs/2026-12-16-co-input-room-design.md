@@ -13,6 +13,10 @@ replays. Decisions 2, 3 and 4 and the proof are restated below for what was buil
 configured schematic keeps no floor, floors belong to an owner, a task with no run left to start
 keeps no input kit, the head owner alone books past its floor, and work queued by hand counts the
 plans' surplus. The measurements are in `docs/reviews/2026-12-16-co-input-room-replays.md`, section 2.
+Revised in fix round 1 of Task 4, 2026-12-16, on the designer's ruling after review: the shell's
+Cancel reached the step the proof had left open and ended in a wait for good. A plan covered by stock
+it did not make now stops making the rest, a task with nothing left to deposit keeps no output floor,
+and the steps the proof does not discharge are stated with their bounds (Decision 2).
 
 ## Goal
 
@@ -250,8 +254,14 @@ The three rules that keep the invariant:
      the prefix keeps, so nothing pending is left without its floor.
    - **A task with no run left to start keeps no input kit.** Its last run took its inputs at its
      start. Without this, a cancel that cuts a plan back to its run in progress lets the plan's
-     holdings go free while the kit is still counted, and `L` rises by up to one kit. The task's
-     output floor stays until it finishes.
+     holdings go free while the kit is still counted, and `L` rises by up to one kit.
+   - **A task with nothing left to deposit keeps no output floor either** (fix round 1). That is a
+     task with no run to start and none in progress or awaiting its deposit: a cut task that a
+     switch-over is still loading toward, which the cut leaves unfinished until the countdown ends
+     (D1, Decision 4). Its output floor held room for a deposit that never comes. When the cut plan
+     had held that output item there, the release let it go free while the floor still counted it,
+     and `L` rose by up to one output for the switch-over's length. A task with a run in progress
+     keeps its output floor until that run deposits, because its output is pending.
    - **A held task stays in the prefix.** Dropping it and re-inserting it on release is exactly
      what could shrink the prefix and strand a later plan's half-delivered kit.
    - **Priority does not reorder the prefix: room is first come, first served** (the owner's
@@ -273,6 +283,47 @@ The three rules that keep the invariant:
 - **Free stock offered to a plan's claim** (`AllocateFree`, on arrival, commit, release, cancel,
   amend and completion) moves stock from none to a plan. `base_none` falls by `d` and `Surplus`
   rises by at most `d`, so the second form of `T(X)` does not rise.
+- **A plan covered by stock it did not make stops making the rest** (fix round 1, the designer's
+  ruling). A plan's run or leg withdraws its own holding first and then free stock (`Spendable`).
+  Drawing free stock lowers the plan's need there without lowering what its own work will bring,
+  so `held + inbound` passes the need, and its own later arrivals come in beyond need and go free.
+  Freed while the plan's floor still counted them, they moved stock from inside an owner's floor
+  to none, and `L` rose. The review found the shell's Cancel reaching it: bulkheads, modules and a
+  frame ordered together, the bulkheads cancelled at tick 2,100, and the modules' and the frame's
+  runs spending the 1,970 Component the cancel freed in Factory Alpha's buffer. Their own pressing
+  then came home as free stock beside the press's output floor, the prefix lost the frame's tasks
+  at tick 5,746, and the frame waited for good at a buffer 98% full. So the surplus is not made:
+  - At the end of the transport phase and of the production phase, for every place where a plan's
+    task drew free stock at a facility buffer in it, in (plan, storage, item) order
+    (`SimulationEngine.SettleCover`), the plan's holding there is trimmed to its need, and what
+    `held + inbound` still exceeds the need by is cut from the plan's own work. Its unstarted runs
+    making the item there are cut first, by whole runs, last task first, through `ApplyCut`, as a
+    cancel cuts them. Where it makes none there, its unloaded legs bringing the item are cut
+    instead, and each leg's source is settled in turn, which carries the cut up a workpiece chain:
+    hardened blanks covered in Factory Alpha's buffer cut the hardening leg, then the hardening
+    runs in Reactor Alpha's, then the forming. Each cut run lowers the need for its inputs, so
+    those are settled too: a holding beyond need goes back to allocation, as an amend's trim does,
+    and an input's own feed is cut.
+  - Less than one run's output may be left over. Where free stock beside it makes up the rest of
+    one more run, that run is cut too and the plan claims the difference from free stock, which is
+    exact. Otherwise the remainder is cut from the plan's leg bringing the item back from a storage
+    that is no facility buffer, the hold: the press's last run then sends that much more home, as
+    free stock in the hold, where no room is kept. Only where neither exists (a workpiece made in
+    one buffer for another, with no hold leg) is the remainder still made, and the bounded steps
+    below count it.
+  - A cut only lowers floors (the bullet below), and the claim takes free stock to a plan (the
+    bullet above). A trim releases only what is above the plan's need there. That is above the
+    input part of its floor, since one kit is no more than the need of the runs still to start. It
+    can reach into the output part only where the plan also makes the item at that buffer and its
+    pending output is short of that floor, and then by at most one run's output, which the bounded
+    steps below count. Otherwise `L` does not rise, and the plan finishes sooner, having used the
+    released stock.
+  - Cover is cut at facility buffers only, because room is kept there only. A plan's leg that loads
+    free stock in the hold borrows it, and the plan's own work later brings that much back, free,
+    as before. Cutting at the hold too is rejected below: it is not needed for room, and it would
+    spend a finished order's goods in the hold for good.
+  - A reallocation never covers a plan: `AllocateFree` and `ReassignStock` give a plan no more than
+    `need − held − inbound`, so `held + inbound` never passes the need through them.
 - **Removing tasks** (a task finishing, or a cancel, amend or move cutting tasks back) can only
   lower floors. When a plan's floor falls by `δ`, `Surplus` rises by at most `δ`, so `T(X)` does
   not rise. A cancel lets the plan's holdings go free in the same step. What it releases is above
@@ -281,22 +332,44 @@ The three rules that keep the invariant:
   raise `T`.
 - **Appending tasks** (a commit, or new work from an amend or a move) puts them after every
   existing task, which leaves the prefix before them alone.
+- **A move** (`MoveWork`, which the shell offers) cuts the old runs and legs and appends new ones.
+  It moves no claim and no stock: only runs whose material has not left its source move, so at the
+  old buffer the plan's need and inbound fall together, at the new buffer they rise together, and
+  in the hold neither changes. No holding passes its need and none goes free. The cuts lower
+  floors and the new tasks are appended, so a move is the two bullets above.
 - **A hold, a release and a priority change** move no task in or out of the queued work. A
   release's allocation is covered above.
-- **A switch-over** begins only toward an admitted task (rule 2). A target cancelled during its
-  switch-over is finished in the step that configures it, with nothing pending, so its floor drops
-  harmlessly. The configured schematic is no longer part of the sum, so the change of set-up needs
-  no argument.
+- **A switch-over** begins only toward an admitted task (rule 2). A target cut during its
+  switch-over stays unfinished, and admitted, until the countdown ends and finishes it. It has
+  nothing left to deposit, so it keeps no floor of either kind (rule 3), and the cut drops its
+  floor at once. The configured schematic is no longer part of the sum, so the change of set-up
+  needs no argument.
 
-**The step this argument does not discharge.** Stock can leave one plan's claim for another while
-the giver's own floor still counts it. When the giver's base is below its floor and the receiver's
-is above, `L` rises by the amount moved. Four paths can do this:
-- `RelinquishStock` and `ReassignStock`, kernel and harness commands that the shell does not offer;
-- an arrival or a deposit beyond the plan's remaining need, which only a cut can leave aboard;
-- an amend's trim of a holding that the plan's floor counts through an output it is not making.
+**The steps this argument bounds and does not discharge.** Stock can still leave a plan for none,
+or for another plan, while the giver's own floor counts it: when the giver's base is at or below
+its floor, `L` rises by up to the amount moved. Three paths remain, each bounded, and none
+permanent:
+- **`RelinquishStock` and `ReassignStock`**, kernel and harness commands that the shell does not
+  offer. The rise is at most the quantity the command moves, once per command.
+- **An arrival or a deposit beyond the plan's remaining need**, which the cover rule leaves only in
+  two places: the remainder of a cover cut that neither free stock nor a hold leg could absorb, less
+  than one run's output of the item, once per cover; and what was already aboard or in progress
+  when an amend cut the plan's legs and runs, at most the plan's cargo aboard and pending there at
+  the amend. A cover's trim reaching into an output floor, at most one run's output, is counted
+  here too. A cancel adds nothing here: the cancelled plan's arrivals are all free, and its floor
+  keeps only the outputs of its runs in progress, which its pending stock meets.
+- **An amend's trim of a holding** that the plan's floor counts through an output it is not making:
+  at most what the plan held there beyond its new need, once per amend.
 
-No shipped flow has been found to reach any of them. `RoomWatch` checks the invariant on every tick
-of the shipped orders and of the held, stranded and saved orders.
+Each rise lasts only while the giver's floor counts the item above the giver's own base. That floor
+belongs to the giver's admitted tasks, which are earlier in the queue than anything the rise could
+push out of the prefix. They stay admitted and finish (the deadlock-free argument below), and as
+they finish the floor goes, which takes the rise with it: the moved stock is then counted exactly as
+it would have been had it stayed with the giver, as surplus. A task the rise pushed out waits for
+earlier tasks, which is the first-come wait of admission and never a cycle. What would make the wait
+permanent is the precondition the kernel cannot supply: stranded stock too large for the first queued
+kit. `RoomWatch` checks the invariant, and that the prefix never loses an unfinished task, on every
+tick of the shipped orders, the held, stranded and saved orders, and the review's cancel sequence.
 
 So at the next derivation the old prefix, less its finished tasks, still satisfies the invariant,
 and it is a prefix of the new queue because new tasks are appended. `L` grows with the prefix, so
@@ -476,8 +549,8 @@ room in a cycle.
 to hold one kit of the first queued task. Stranded stock is an item no queued work there takes, for
 example stock left over from a cancelled plan or brought by a hand-queued feed. The kernel never
 evicts it, because that is the "diverting" §5.10 forbids. The task then waits unadmitted, and its
-rows say `DestinationFull` (open question 4). The same holds for the claims step that Decision 2
-names and does not discharge.
+rows say `DestinationFull` (open question 4). The steps Decision 2 bounds and does not discharge
+can add to that stock, each by no more than the bound it states there.
 
 ## Rejected
 
@@ -499,6 +572,10 @@ names and does not discharge.
 | The head uncapped, with no shares | Single orders broke their bounds (3.75 bulkheads at 3,495 ticks against 2,054), because the bulk input took everything above the kits. |
 | A selection tie-break preferring the head's run | Offered for the two late `replenishment` orders. The owner declined it on 2026-12-16 and accepted the late orders. |
 | Priority-aware admission | Declined by the owner on 2026-12-16: room is first come, first served. Reordering the prefix by priority is what could shrink it. |
+| A plan draws free stock only up to its outstanding claim, `need − held − inbound` (fix round 1, alternative (i)) | Not built. A plan whose own work covers its need would never draw the stock a cancel frees in a buffer, so that stock would stay there, stranded, taking room no admitted work could use, and the modules beside the cancelled bulkheads would make their own Component around it. Cutting the plan's own work spends it instead. |
+| Cutting cover at the hold as well as at facility buffers (fix round 1, first form) | Not needed for room, which is kept only at buffers: on the review's sequence the frame finished at tick 7,574 with it and 7,582 without. Its cost is in the hold. A plan's leg that loads free stock there, when its own holding is short, may be loading a finished order's goods; cut at the hold, the plan would stop making its own and those goods would be gone for good, where today they are borrowed and the plan's own work brings them back. The designer's ruling names every source of cover; this narrows it to the buffers, and is the designer's to overturn by dropping one guard (`IsFacilityBuffer` in `ConsumeHeld` and `CutCover`). |
+| Cutting the remainder as one more whole run without the free stock to cover it | Leaves the plan short by the rest of that run, with nothing free to fill it: a wait for good of its own. |
+| Cutting the remainder from the plan's own leg into the same buffer from another buffer | That leg is a workpiece's, which has no hold to send the extra to; cutting it would move the surplus upstream to a buffer, not off the buffers. |
 | B and C | See Approaches. |
 
 ## How we know it works
@@ -519,6 +596,13 @@ names and does not discharge.
   - **An admitted kit's missing input is bookable** whenever its source holds it: the line may book
     at least the least of the shortfall and what the source holds.
   - `ClaimInvariantViolations` is empty.
+- The same checks run on every tick of the review's cancel sequence (fix round 1): 4 bulkheads, 2.5
+  modules and 1 frame ordered together, the bulkheads cancelled at tick 2,100 and 2 bulkheads
+  ordered behind them. The modules and the frame complete. On the build before the cover rule the
+  prefix lost the frame's tasks at tick 5,746 and the frame was still waiting at tick 22,100. A
+  second sequence reorders 4 bulkheads after cancelling the first at tick 1,000, so that the reorder
+  draws free blanks the cancel left in Reactor Alpha's and Factory Alpha's buffers: it runs 68 of
+  its 80 planned hardening runs and completes with every check clean.
 
 **Unit tests on the collaborators.** Each is built with `Collaborators.Over`:
 
@@ -531,6 +615,7 @@ names and does not discharge.
 - A(S) keeps every unfinished task across a run's start and its completion, on Factory Alpha with
   all three stages queued.
 - A single-input buffer has no share.
+- A task with nothing left to deposit stays in the prefix and keeps no output floor.
 - The frames case of Decision 6 starts at exactly full.
 
 **A property-style check.** A seeded generator over `WorldBuilder` vessels builds:
