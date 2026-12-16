@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using NUnit.Framework;
 
 namespace Dimenship.Replay.Tests;
@@ -47,8 +48,8 @@ public class UnfinishedPlayTests
     [TestCaseSource(nameof(EveryFirstChoice))]
     [Ignore("No slot can be finished yet: a single order for 4 or more bulkheads deadlocks Factory Alpha's and "
         + "Reactor Alpha's buffers (each full of what the other is waiting to send it), and the cheapest preparation "
-        + "is 6. Found by this harness: every script's report shows the preparation plan stalled with "
-        + "DestinationFull. Remove this once the owner has decided the fix.")]
+        + "is 6. Diagnosed in docs/reviews/2026-12-16-co-input-deadlock.md. Remove this once the owner has "
+        + "decided the fix.")]
     public void EverySlot_CanBeFirst_AndAllFourAreFinished(string file, string policy)
     {
         var script = Unfinished(file);
@@ -60,6 +61,62 @@ public class UnfinishedPlayTests
         var first = result.Built[0].Tick!.Value;
         Assert.That(result.Built.Skip(1).Select(b => b.Tick!.Value), Has.All.GreaterThan(first),
             "the first choice should be the first finished");
+    }
+
+    /// <summary>
+    /// Watches a policy play without changing it: the tick Pad 1 first reads built, and each trip's
+    /// launch and landing as the pad's mission ledger shows them.
+    /// </summary>
+    private sealed class Watch(IController inner) : IController
+    {
+        public string Name => inner.Name;
+
+        public long? PadBuiltAt { get; private set; }
+
+        public List<(long Departed, MissionPhase Phase)> Trips { get; } = new();
+
+        public void Decide(ControllerContext context)
+        {
+            inner.Decide(context);
+            if (PadBuiltAt is null && context.Snapshot.Executors.Single(e => e.Id == new ExecutorId("dock_a")).Built)
+            {
+                PadBuiltAt = context.Now;
+            }
+
+            Trips.Clear();
+            Trips.AddRange(context.Snapshot.Missions.Select(m => (m.DepartedAtTick, m.Phase)));
+        }
+    }
+
+    [Test]
+    public void TheOpening_BuildsPad1_MakesAMiner_FliesIt_AndUnloadsWhatItBrings()
+    {
+        // The all-four test above is ignored until the bulkhead deadlock is fixed, so this pins the
+        // moves that do work today: everything up to the first preparation plan, which is the one
+        // that stalls. Run only far enough for the first trip home and the second away. The miner
+        // reaches the hangar at 298 and flies that tick; the trip lands at 508, the unload empties
+        // the pad's hold by 668, and an attentive player relaunches the tick it is empty.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 670 };
+        var watch = new Watch(Policies.Create("attentive")!);
+
+        var result = Replay.Run(
+            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+
+        Assert.That(
+            result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.CommittedAtTick, o.ReadyAtTick)),
+            Is.EqualTo(new[]
+            {
+                ("mission_dock_construction_unit", (long?)0, (long?)180),
+                ("extraction_bot", 0, 298),
+            }),
+            "Pad 1 and the first miner are ordered at once from the opening hold");
+        Assert.That(watch.PadBuiltAt, Is.EqualTo(180), "Pad 1 is built the tick its unit lands");
+        Assert.That(watch.Trips, Is.EqualTo(new[] { (298L, MissionPhase.Delivered), (668L, MissionPhase.Preparing) }),
+            "one trip home, and the next leaving as soon as the hold is unloaded");
+        Assert.That(
+            result.ControllerCommands.Select(c => (c.Kind, c.Accepted, c.Refused)),
+            Is.EqualTo(new[] { ("PrepareSpace", 1, 0), ("LaunchExpedition", 2, 0), ("QueueTask", 1, 0) }),
+            "the first slot is prepared, two trips launched, and the first trip's cargo unloaded");
     }
 
     [Test]
