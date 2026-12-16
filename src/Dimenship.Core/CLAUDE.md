@@ -202,6 +202,22 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     nothing and there is no undo. It appends tasks to the same plan, which keeps its id,
     priority and held flag, then trims holdings to the new need. Work already finished or in
     flight is not netted, by the hold-only rule.
+  - **A space is prepared by an ordinary plan, and the kernel refuses a surplus at the order** (unfinished
+    vessel spec Decisions 2, 4 and 5; `SimulationEngine.Space.cs`). `PrepareSpace` fixes a bare slot's
+    price at `Prices[Started]` and builds its supply line, and moves nothing; the bulkheads are a plan
+    delivering into the slot's buffer, and `FitSpaces` (the head of commissioning) takes the free ones up to
+    the price. **`RefuseSurplus` refuses any transfer of the preparation material into an unbuilt
+    facility's buffer beyond what `StorageMath.Owed` says is still owed** (a bare or ready-but-unbuilt
+    space is owed nothing), summed per buffer across the batch, in `Enqueue`, `Commit` and `Move`, and never
+    at the belt head: nothing in an unbuilt buffer consumes a bulkhead but the fitting, so a surplus would
+    sit there and freeze the line the construction unit comes in on. **An amend of a preparation plan is
+    refused** (`RefuseAmendingPreparation`), because an amend replans against the hold and nets nothing
+    already fitted or on the line; cancel it and order the remainder. A built facility's buffer is never
+    checked. **A large order does not complete yet**, for an older reason that is not the surplus rule's: one
+    input of a two-input run fills the shared factory buffer while its co-input waits behind a frozen belt
+    (`docs/reviews/2026-12-16-co-input-deadlock.md`; the draft fix is
+    `docs/superpowers/specs/2026-12-16-co-input-room-design.md`). Batches of three (`SpacePreparation.BatchLimit`)
+    are a stopgap that did not cure it.
   - **Move (K6d, `MoveWork`) sends a plan's unstarted runs of one schematic to another
     facility.** Only runs whose material has not left its source move: the least of unstarted runs
     and each leg's unloaded remainder per run. A run in progress stays, and so does input already
@@ -280,7 +296,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`,
   which the save already carried. **The crew is the manifest**: it is the bot items' quantity in
   `Mission.Manifest` over a unit, and one when it holds none, read by `Resolver.WorkOf`, so no count is
-  stored, nothing was added to `WorldState` or the save DTOs, and saves stay version 5. The manifest is the
+  stored, nothing was added to `WorldState` or the save DTOs, and no save changed: it was written in version 5, before version 6 added the spaces. The manifest is the
   site's `requires` grouped by item and summed (Ruling TB2-1), which for the shipped one-entry sites is
   what it always was. A count outside `1..min(botLimit, craftBays)` is refused, **before the stock is
   checked** so a crew no pad could carry is told the limit and not sent to find bots it could never launch,

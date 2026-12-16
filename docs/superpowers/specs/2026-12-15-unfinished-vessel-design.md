@@ -1,7 +1,7 @@
 # The Unfinished Vessel: Space Preparation — Design
 
 Date: 2026-12-15
-Status: Approved by the owner, 2026-12-16
+Status: Built, except the first-choice measurement, which waits on the co-input deadlock fix (docs/reviews/2026-12-16-co-input-deadlock.md). Approved by the owner, 2026-12-16.
 
 ## Goal
 
@@ -169,7 +169,8 @@ number of units and never lower than the one before; and the material is accepte
 
 Recipes are shared by every scenario, so unit and bot prices stay as they are. One recipe changes:
 `synthesize_basic` takes 1.5 Hydrogen a run instead of 6. A lost miner can then be replaced from the
-extractor alone in 3,750 ticks, about an hour, where it took over four. It is still a poor source
+extractor alone in 3,806 ticks, about an hour, where it took over four. (The extractor's runs alone
+are 3,750; the hydrogen also has to travel the extractor's output line and belt.) It is still a poor source
 beside a 210-tick trip that brings home 16 Basic Metals' worth. The demo never uses it.
 
 **The player needs a way to order it, and has none today.** The planner always takes the first

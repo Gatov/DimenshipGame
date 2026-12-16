@@ -53,5 +53,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   the first unbuilt slot of the order (a slot's bulkheads in batches of three, the next once the last plan ends, because `SpacePreparation.Remainder` offers no more), each move through a shell projection. With no build order
   they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
-  and its non-recursive glob; `--ignore-hash` drops the final-state hash line for a commit that
+  and its non-recursive glob. **No first choice finishes a slot today**, because of the co-input deadlock
+  (`docs/reviews/2026-12-16-co-input-deadlock.md`), so `EverySlot_CanBeFirst_AndAllFourAreFinished` is
+  `[Ignore]`d until the kernel fix lands; `--ignore-hash` drops the final-state hash line for a commit that
   moves the save version.

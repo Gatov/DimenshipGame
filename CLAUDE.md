@@ -175,7 +175,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then transport, then commissioning, then production**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 5 and older ones are refused.
+  equals advancing 1,000, byte for byte. Saves are version 6; a version 5 save is upgraded and versions 1 to 4 are refused.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
@@ -194,7 +194,8 @@ dotnet test DimenshipGame.sln          # all four suites
 
 # A replay: content root, then script. Prints a Markdown report to stdout.
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/smoke.json
-# The same, under a reference controller: queue-order (default), replenishment or improved.
+# The same, under a reference controller: queue-order (default), replenishment or improved
+# (attentive and relaxed are the unfinished vessel's, below).
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json improved
 
 # A refactor's behaviour check: every script under every policy, built at a base ref and in the
@@ -204,6 +205,12 @@ tools/replay-diff.sh master
 # tree's content, so every run fails. --base-content gives the base its own content and scripts; a
 # difference may then come from content as well as code, so it is never the check for a refactor.
 tools/replay-diff.sh --base-content master
+# Across a commit that moves the save version, every final-state hash differs; --ignore-hash drops that line.
+tools/replay-diff.sh --base-content --ignore-hash master
+
+# The unfinished vessel is played by policy, attentive or relaxed, through a script's buildOrder; the report
+# gains a Facilities finished table. No slot finishes yet (docs/reviews/2026-12-16-co-input-deadlock.md).
+dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
 # and ask it whether its checkpoints load (fourteen `ok` lines, exit 0).
