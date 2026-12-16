@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -399,6 +400,16 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// One drawn edge per route, except that an opposing pair between the same two storages is
     /// merged into a single double-headed edge: two lines a few pixels apart would be two things
     /// on screen where the player sees one link.
+    /// <para>
+    /// Only the lines <see cref="DrawnGraph.Lines"/> names are put on the canvas, and only the clamps
+    /// <see cref="DrawnGraph.Clamp"/> allows (unfinished vessel spec, Decision 8): a line to a slot that
+    /// is bare hull leads nowhere yet. Every line and clamp is still routed, so the router's input is
+    /// the same at every stage of every vessel and a route never moves when a slot opens; the filter
+    /// is applied only as each <see cref="GraphCanvas.Edge"/> is made, which takes the line's hit area
+    /// with it. An opposing pair with one half drawn is a one-way edge; when that half is the pair's
+    /// second line, it runs the pair's route reversed, so it points the way its cargo goes. On a
+    /// vessel with no bare slot every line is drawn, and this is the graph it always was.
+    /// </para>
     /// </summary>
     private List<GraphCanvas.Edge> BuildEdges(WorldSnapshot snapshot)
     {
@@ -448,6 +459,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             pending.Add((line, back, from, to));
         }
 
+        var drawn = DrawnGraph.Lines(snapshot);
         var clamps = Clamps(snapshot);
         var routes = Routes(
             pending.Select(edge => (edge.Line.Id.Value, edge.From, edge.To))
@@ -455,8 +467,29 @@ public sealed partial class BaseGraphFocus : PanelBase
                 .ToList());
         var edges = new List<GraphCanvas.Edge>(pending.Count + clamps.Count);
 
-        foreach (var (line, back, _, _) in pending)
+        foreach (var (pair, pairBack, _, _) in pending)
         {
+            var points = routes[pair.Id.Value];
+            var line = pair;
+            var back = pairBack;
+
+            if (!drawn.Contains(pair.Id))
+            {
+                if (pairBack is null || !drawn.Contains(pairBack.Id))
+                {
+                    continue;
+                }
+
+                // Only the return leg exists yet: it is drawn alone, from its own source.
+                line = pairBack;
+                back = null;
+                points = points.Reverse().ToList();
+            }
+            else if (pairBack is not null && !drawn.Contains(pairBack.Id))
+            {
+                back = null;
+            }
+
             var forwardBand = Band(line);
             FlowBand? backBand = back is null ? null : Band(back);
 
@@ -473,7 +506,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             edges.Add(new GraphCanvas.Edge(
                 line.Id.Value,
                 back?.Id.Value,
-                routes[line.Id.Value],
+                points,
                 band,
                 forwardBand,
                 backBand,
@@ -486,8 +519,13 @@ public sealed partial class BaseGraphFocus : PanelBase
                 back is null ? null : BeltOf(back)));
         }
 
-        foreach (var (id, _, _, built) in clamps)
+        foreach (var (id, _, _, built, shown) in clamps)
         {
+            if (!shown)
+            {
+                continue;
+            }
+
             edges.Add(new GraphCanvas.Edge(
                 id,
                 null,
@@ -516,12 +554,13 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// same every session. Routed with the belts by <see cref="GraphRouting"/>, because a clamp
     /// drawn over them would be a crossing the router never counted. The id cannot collide with a
     /// line's: a catalog id never holds a colon. <c>Built</c> is the pad's, so the clamp to an
-    /// empty slot dims with it.
+    /// empty slot dims with it. <c>Drawn</c> is <see cref="DrawnGraph.Clamp"/>'s: a clamp to a pad
+    /// whose space is not ready is routed with the rest and never drawn.
     /// </summary>
-    private List<(string Id, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To, bool Built)> Clamps(
+    private List<(string Id, (int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To, bool Built, bool Drawn)> Clamps(
         WorldSnapshot snapshot)
     {
-        var clamps = new List<(string, (int, int, int, int), (int, int, int, int), bool)>();
+        var clamps = new List<(string, (int, int, int, int), (int, int, int, int), bool, bool)>();
 
         foreach (var executor in snapshot.Executors)
         {
@@ -533,7 +572,7 @@ public sealed partial class BaseGraphFocus : PanelBase
                 continue;
             }
 
-            clamps.Add(($"clamp:{executor.Id.Value}", from, to, executor.Built));
+            clamps.Add(($"clamp:{executor.Id.Value}", from, to, executor.Built, DrawnGraph.Clamp(executor)));
         }
 
         return clamps;
@@ -825,6 +864,13 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// Launch Pad with no craft under way opens the launch holoscreen on it (launch holoscreen spec,
     /// Decision 3), where a launch is planned. Every other card's double-click is its single click,
     /// already handled.
+    /// <para>
+    /// A slot whose space is not ready is neither (unfinished vessel spec, Decision 8): a bare one's
+    /// double-click only selects it, since its next step, PREPARE, is the inspector's and has a
+    /// second press, and one being prepared opens Operations on its preparation plan while one is
+    /// active, the order the player is watching, and otherwise does nothing more. Neither is offered
+    /// the Build composer, which would draft a unit for hull that cannot take it.
+    /// </para>
     /// </summary>
     private void Activate(GraphSelection selection)
     {
@@ -846,6 +892,18 @@ public sealed partial class BaseGraphFocus : PanelBase
             if (pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
             {
                 _context?.Actions.LaunchRequested.Invoke(id);
+            }
+
+            return;
+        }
+
+        if (executor.Space.State != SpaceState.Ready)
+        {
+            var scenario = ShellLaunch.Scenario ?? ShellContent.DefaultVessel;
+            if (executor.Space.State == SpaceState.Preparing &&
+                SpacePreparation.For(snapshot, id, scenario.Hold)?.Plan is { } preparation)
+            {
+                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Plan: preparation));
             }
 
             return;

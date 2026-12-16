@@ -77,6 +77,22 @@ public class LaunchPadChoiceTests
         Assert.That(Choice(vessel), Is.EqualTo(DockA));
     }
 
+    /// <summary>
+    /// The ladder's last rung is the first pad, built or not, so the command always has somewhere to
+    /// go; a pad that is bare hull is not somewhere, since nothing can be built or launched there
+    /// until its space is prepared (unfinished vessel spec, Decision 8).
+    /// </summary>
+    [Test]
+    public void GoToLaunchPad_NeverChoosesABarePad()
+    {
+        var vessel = new Vessel("unfinished_vessel");
+        var snapshot = vessel.Engine.Snapshot;
+
+        Assert.That(LaunchPadChoice.For(snapshot, new[] { DockB }), Is.Null, "Launch Pad 2 is bare hull");
+        Assert.That(LaunchPadChoice.For(snapshot, new[] { DockB, DockA }), Is.EqualTo(DockA),
+            "an unbuilt pad whose space is ready is still a place to go");
+    }
+
     [Test]
     public void WithNoPads_ItIsNone()
     {

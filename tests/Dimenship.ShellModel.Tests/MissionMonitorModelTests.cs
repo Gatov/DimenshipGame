@@ -322,6 +322,43 @@ public class MissionMonitorModelTests
         Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
     }
 
+    /// <summary>
+    /// Launch Pad 2 opens as bare hull on the unfinished vessel, and a pad whose space is not ready
+    /// is not one the Missions panel lists (unfinished vessel spec, Decision 8). No play can launch
+    /// from such a pad, so the feed's side is shown by editing the snapshot: Launch Pad 1's craft is
+    /// away, and its space is read as still being prepared.
+    /// </summary>
+    [Test]
+    public void APadWithNoSpace_HasNoFeed_UntilItsSpaceIsReady()
+    {
+        var vessel = new Vessel("unfinished_vessel");
+        var pads = MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Unfinished);
+        var model = new MissionMonitorModel(pads);
+        Assert.That(MissionMonitorModel.ReadyPads(pads, vessel.Engine.Snapshot), Is.EqualTo(new[] { DockA }),
+            "Launch Pad 2 is bare hull");
+
+        vessel.Commission(DockA);
+        vessel.PutInHangar(new ItemId("extraction_bot"));
+        var launch = vessel.Engine.Execute(new LaunchExpedition(DockA, Missions.Rift));
+        Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
+        var away = vessel.Engine.Snapshot;
+        var unready = away with
+        {
+            Executors = away.Executors
+                .Select(e => e.Id == DockA ? e with { Space = new SpaceReading(SpaceState.Preparing, 6_000, 2_000, 4_000) } : e)
+                .ToList(),
+        };
+
+        model.Observe(unready);
+        Assert.That(MissionMonitorModel.ReadyPads(pads, unready), Is.Empty);
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { FeedKey.Events }));
+        model.Select(DockA);
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events), "a pad with no feed cannot be featured");
+
+        model.Observe(away);
+        Assert.That(model.Feeds.Select(f => f.Key), Is.EqualTo(new[] { new FeedKey(DockA), FeedKey.Events }));
+    }
+
     [Test]
     public void SelectingAPadWithNoFeed_ChangesNothing()
     {

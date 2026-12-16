@@ -310,6 +310,25 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A bare-hull slot's chrome (unfinished vessel spec, Decision 8): the recessed
+    /// <see cref="ShellPalette.BgSlot"/> an unbuilt card stands in, edged with the
+    /// <see cref="ShellPalette.Border"/> hairline, which is meant to vanish into what is around it, and
+    /// nothing written inside. The point of a bare slot is that it does not ask for the eye, so it
+    /// takes neither the dashed outline that marks a place to build nor any colour of its own; the
+    /// plate only keeps the slot's place, so that nothing moves when its space is prepared. Selected,
+    /// the hairline turns <see cref="ShellPalette.Accent"/>, as every card's border does.
+    /// </summary>
+    public static StyleBoxFlat BareSlot(bool selected)
+    {
+        var box = Surface(
+            ShellPalette.BgSlot,
+            ShellPalette.RadiusLg,
+            selected ? ShellPalette.Accent : ShellPalette.Border);
+        box.SetContentMarginAll(ShellPalette.SpaceMd);
+        return box;
+    }
+
+    /// <summary>
     /// A dashed stroke along a polyline, in <see cref="ShellPalette.DashLength"/> marks separated by
     /// <see cref="ShellPalette.DashGap"/> spaces. The one drawing primitive the shell needed and did
     /// not have, and it lives here beside the <see cref="Grabber"/> texture for the same reason: a
