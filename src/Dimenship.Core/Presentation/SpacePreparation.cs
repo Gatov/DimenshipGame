@@ -20,9 +20,10 @@ namespace Dimenship.Core.Presentation;
 /// material and which ends at the slot's own buffer, and null when there is none. "Newest" is the
 /// highest id, because a cancelled order is followed by the remainder's and two can be live for a
 /// moment; the inspector's HOLD and CANCEL should reach the one the player last asked for.
-/// <paramref name="InHold"/> is what the hold physically contains, not what is free: a plan's claim
-/// on it is the plan's business, and what the inspector says is how much of the material there is
-/// aboard to send.
+/// <paramref name="InHold"/> is the hold's <i>free</i> stock of the material: what it contains less
+/// what plans hold there. An order draws free stock only (the planner's supply is the hold's free
+/// stock and nothing else), so the physical amount told the player there were bulkheads to send
+/// when a batch under way had already claimed them, and the next order would have to make its own.
 /// </para>
 /// <para>
 /// <paramref name="Remainder"/> is the next batch of what is still owed, delivered into the slot's
@@ -74,9 +75,10 @@ public sealed record SpacePreparation(
             ?? throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
         var space = executor.Space;
 
-        var inHold = snapshot.Storages
+        var stock = snapshot.Storages
             .FirstOrDefault(s => s.Id == hold)?.Items
-            .FirstOrDefault(i => i.Id == material)?.Amount ?? 0;
+            .FirstOrDefault(i => i.Id == material);
+        var inHold = stock is null ? 0 : stock.Amount - stock.Held;
 
         PlanId? plan = null;
         foreach (var candidate in snapshot.Plans)

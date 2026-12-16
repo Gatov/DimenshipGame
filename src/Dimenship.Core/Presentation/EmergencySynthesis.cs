@@ -44,8 +44,16 @@ namespace Dimenship.Core.Presentation;
 /// estimate (<see cref="ProductionPlan.EstimatedTicks"/> is zero): nothing shows one for it, and the
 /// snapshot does not carry the reactor's effective work rate to make one honestly.
 /// </para>
+/// <para>
+/// <see cref="Reason"/> says which of those it is, and <see cref="PerRun"/> is the input one run
+/// takes, so a disabled button can say what it waits for (<c>NEEDS 1.5 HYDROGEN</c>) without the
+/// shell finding the schematic again: that search is this type's rule, and a second copy of it in
+/// the shell could pick another recipe than the one the order runs. <see cref="Takes"/> alone could
+/// not tell short of a run from a missing line, since both leave <see cref="Order"/> null.
+/// </para>
 /// </summary>
-public sealed record EmergencySynthesis(ItemAmount Takes, ItemAmount Makes, CommitPlan? Order, bool UnderWay)
+public sealed record EmergencySynthesis(
+    ItemAmount Takes, ItemAmount Makes, CommitPlan? Order, bool UnderWay, SynthesisReason Reason, ItemAmount PerRun)
 {
     /// <summary>
     /// The synthesis <paramref name="reactor"/> offers, or null when it offers none. The hold is the
@@ -88,7 +96,13 @@ public sealed record EmergencySynthesis(ItemAmount Takes, ItemAmount Makes, Comm
             ? Plan(snapshot, scenario.Hold, executor, synthesis, (int)runs, takes, makes)
             : null;
 
-        return new EmergencySynthesis(takes, makes, order, underWay);
+        // Under way first: the run under way holds the input it took, so the hold reads short too.
+        var reason = underWay ? SynthesisReason.UnderWay
+            : runs == 0 ? SynthesisReason.ShortOfARun
+            : order is null ? SynthesisReason.LineNotBuilt
+            : SynthesisReason.Available;
+
+        return new EmergencySynthesis(takes, makes, order, underWay, reason, input);
     }
 
     /// <summary>The yields of every mining site: what only a mission brings aboard.</summary>
@@ -199,4 +213,25 @@ public sealed record EmergencySynthesis(ItemAmount Takes, ItemAmount Makes, Comm
                 line.Id, line.From, line.To, queued.GetValueOrDefault(line.Id), line.ThroughputPerTick, line.LengthTicks))
             .ToList();
     }
+}
+
+/// <summary>
+/// Why <see cref="EmergencySynthesis.Order"/> is offered or not, in the order the projection asks:
+/// a synthesis under way first, then a hold short of one run, then a leg with no built line. Not
+/// saved and not ranked, so it may be reordered, but each value is one sentence in the shell and a
+/// value added here needs one there.
+/// </summary>
+public enum SynthesisReason
+{
+    /// <summary>An order is offered.</summary>
+    Available,
+
+    /// <summary>An active plan already spawned a run of the synthesis.</summary>
+    UnderWay,
+
+    /// <summary>The hold's free input is short of one run (<see cref="EmergencySynthesis.PerRun"/>).</summary>
+    ShortOfARun,
+
+    /// <summary>No built line carries the input to the reactor, or the product home.</summary>
+    LineNotBuilt,
 }

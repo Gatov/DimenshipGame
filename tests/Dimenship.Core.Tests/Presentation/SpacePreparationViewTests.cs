@@ -73,6 +73,24 @@ public class SpacePreparationViewTests
     }
 
     [Test]
+    public void InHold_IsTheFreeStock_LessWhatPlansHold()
+    {
+        var engine = Unfinished();
+        engine.Execute(new PrepareSpace(ReactorB));
+        StockTheHold(engine, 5_000);
+
+        // The first batch claims three of the five bulkheads; an order for more draws only the two
+        // left free, so that is what the inspector says is in storage.
+        var batch = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.Remainder!;
+        Assert.That(engine.Execute(batch), Is.InstanceOf<CommandAccepted>());
+        var stock = engine.Snapshot.Storages.Single(s => s.Id == Hold).Items.Single(i => i.Id == Bulkhead);
+        Assume.That(stock.Held, Is.EqualTo(3_000));
+
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(stock.Amount - stock.Held));
+        Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(2_000));
+    }
+
+    [Test]
     public void APreparationCancelled_OffersTheRemainder()
     {
         var engine = Unfinished();

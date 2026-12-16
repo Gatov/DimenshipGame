@@ -123,8 +123,8 @@ public sealed partial class ExecutorCard : NodeCard
                     : Phase(progress);
         TooltipText = progress is null
             ? Conditions.Explain(condition)
-            : space.State == SpaceState.Preparing
-                ? "Its space is being prepared. Bulkheads are fitted as they arrive, and it can be built once the last is in."
+            : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
+                ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : Conditions.Explain(progress);
 
         var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(

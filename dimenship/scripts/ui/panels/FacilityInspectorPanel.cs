@@ -30,9 +30,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <summary>
     /// The construction action, outside the recycled <see cref="DetailRow"/>s: nothing in that
     /// index-reconciled mechanism can be clicked, so the one row that needs to be is a real
-    /// persistent child instead. Three states and no fourth — see <see cref="OnSnapshot"/> and
-    /// <see cref="Executor"/> — and hidden by default so every selection kind that isn't an unbuilt
-    /// executor with a construction unit leaves it alone.
+    /// persistent child instead. BUILD and VIEW PLAN on an unbuilt slot, PREPARE SPACE and ORDER on
+    /// an unprepared one, and EMERGENCY SYNTHESIS on a reactor that offers it (the
+    /// <c>FacilityInspectorPanel.Space.cs</c> part) — see <see cref="OnSnapshot"/> and
+    /// <see cref="Executor"/> — and hidden by default so every other selection leaves it alone.
     /// </summary>
     private Button _actionButton = null!;
 
@@ -48,11 +49,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private readonly ConfirmGate _buildGate = new();
 
-    /// <summary>The selection the armed state and the refusal belong to; a different one resets both.</summary>
-    private string? _buildFor;
+    /// <summary>The selection the armed states and the refusal belong to; a different one resets them.</summary>
+    private string? _actionFor;
 
-    /// <summary>The planner's refusal of the last confirmed BUILD, shown until the selection changes.</summary>
-    private string? _buildRefusal;
+    /// <summary>
+    /// The refusal of the last action pressed here (BUILD, PREPARE, ORDER, EMERGENCY SYNTHESIS),
+    /// worded by <see cref="Labels.Refusal(CommandRefused)"/>, and shown until the selection changes.
+    /// </summary>
+    private string? _refusal;
 
     private Label _actionFeedback = null!;
 
@@ -179,15 +183,17 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _showPad = false;
 
         var selectedId = _context?.CurrentSelection?.Id;
-        if (selectedId != _buildFor)
+        if (selectedId != _actionFor)
         {
-            _buildFor = selectedId;
+            _actionFor = selectedId;
             _buildGate.Disarm();
-            _buildRefusal = null;
+            _prepareGate.Disarm();
+            _orderAfterPrepare = null;
+            _refusal = null;
         }
 
-        _actionFeedback.Text = _buildRefusal ?? string.Empty;
-        _actionFeedback.Visible = _buildRefusal is not null;
+        _actionFeedback.Text = _refusal ?? string.Empty;
+        _actionFeedback.Visible = _refusal is not null;
 
         var selection = _context?.CurrentSelection;
         if (selection is not { } selected)
@@ -252,14 +258,21 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // it from here (U4), which reverses construction-interface Decision 3.
         if (!executor.Built)
         {
-            Row("STATUS", "UNBUILT", ShellPalette.StateWarn, null, new IconRef("status", "idle"));
-
             // ExecutorState carries no FacilityArchetypeId of its own — the same scenario lookup
             // OperationsFocus.ResolveBuildTargets() already uses to get from a placed facility back
             // to the archetype that defines it.
             var archetypeId = ShellContent.DefaultVessel.Facilities
                 .FirstOrDefault(f => f.Id == executor.Id)?.Archetype;
             var archetype = archetypeId is { } resolvedId ? ShellContent.Catalog.Facility(resolvedId) : null;
+
+            // A slot whose hull is not there yet is prepared before it is built (unfinished vessel
+            // spec, What the player sees); a ready one falls through to BUILD, unchanged.
+            if (Space(snapshot, executor, archetype))
+            {
+                return;
+            }
+
+            Row("STATUS", "UNBUILT", ShellPalette.StateWarn, null, new IconRef("status", "idle"));
             if (archetype is null)
             {
                 return;
@@ -301,7 +314,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             if (ConstructionProgress.ActivePlan(snapshot, executor.Id) is { } planId)
             {
                 _buildGate.Disarm();
-                _buildRefusal = null;
+                _refusal = null;
                 _actionFeedback.Visible = false;
                 _actionButton.Text = "VIEW PLAN";
                 _actionButton.Visible = true;
@@ -371,6 +384,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         Row("SETUP", Conditions.Setup(condition));
         Power(executor);
+        Synthesis(snapshot, executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
         {
@@ -831,11 +845,20 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
 
         var draft = _context.ComposeDraft(order.Goal, order.Destination, order.Slot);
-        _buildRefusal = _context.Actions.PlanApproved(draft) is PlanApprovalRefused refused
+        ShowRefusal(_context.Actions.PlanApproved(draft) is PlanApprovalRefused refused
             ? Labels.Refusal(refused)
-            : null;
-        _actionFeedback.Text = _buildRefusal ?? string.Empty;
-        _actionFeedback.Visible = _buildRefusal is not null;
+            : null);
+    }
+
+    /// <summary>
+    /// Records a pressed action's refusal, or clears it, and shows it at once rather than on the
+    /// next delivery: a refused command changes nothing, so no new snapshot comes to show it.
+    /// </summary>
+    private void ShowRefusal(string? refusal)
+    {
+        _refusal = refusal;
+        _actionFeedback.Text = refusal ?? string.Empty;
+        _actionFeedback.Visible = refusal is not null;
     }
 
     /// <summary>

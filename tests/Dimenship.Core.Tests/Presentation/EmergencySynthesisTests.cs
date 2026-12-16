@@ -60,6 +60,8 @@ public class EmergencySynthesisTests
         Assert.That(synthesis.Makes, Is.EqualTo(new ItemAmount(DefaultVessel.BasicMetals, 2_000)));
         Assert.That(synthesis.Order, Is.Not.Null);
         Assert.That(synthesis.UnderWay, Is.False);
+        Assert.That(synthesis.Reason, Is.EqualTo(SynthesisReason.Available));
+        Assert.That(synthesis.PerRun, Is.EqualTo(new ItemAmount(DefaultVessel.Hydrogen, 1_500)));
     }
 
     [Test]
@@ -163,6 +165,22 @@ public class EmergencySynthesisTests
 
         Assert.That(again.Order, Is.Null, "a second press would order a second synthesis");
         Assert.That(again.UnderWay, Is.True);
+        Assert.That(again.Reason, Is.EqualTo(SynthesisReason.UnderWay),
+            "under way, though the hydrogen it claimed leaves the hold short of a run");
+    }
+
+    [Test]
+    public void WithNoBuiltLineToTheReactor_TheReasonIsTheLine()
+    {
+        var engine = Unfinished();
+        engine.State.Vessel.Transports.Single(t => t.Id == DefaultVessel.ReactorAFeed).Built = false;
+        engine.Advance(1);
+
+        var synthesis = For(engine, DefaultVessel.ReactorA)!;
+
+        Assert.That(synthesis.Order, Is.Null);
+        Assert.That(synthesis.Takes, Is.EqualTo(new ItemAmount(DefaultVessel.Hydrogen, 15_000)), "the hold covers a run");
+        Assert.That(synthesis.Reason, Is.EqualTo(SynthesisReason.LineNotBuilt));
     }
 
     [Test]
@@ -178,6 +196,9 @@ public class EmergencySynthesisTests
         Assert.That(synthesis.Takes, Is.EqualTo(new ItemAmount(DefaultVessel.Hydrogen, 0)));
         Assert.That(synthesis.Makes, Is.EqualTo(new ItemAmount(DefaultVessel.BasicMetals, 0)));
         Assert.That(synthesis.UnderWay, Is.False);
+        Assert.That(synthesis.Reason, Is.EqualTo(SynthesisReason.ShortOfARun));
+        Assert.That(synthesis.PerRun, Is.EqualTo(new ItemAmount(DefaultVessel.Hydrogen, 1_500)),
+            "what one run needs, which the disabled button says it is waiting for");
     }
 
     [Test]
