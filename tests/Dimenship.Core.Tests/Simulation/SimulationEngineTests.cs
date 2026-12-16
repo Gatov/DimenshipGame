@@ -318,18 +318,18 @@ public class SimulationEngineTests
 
         Assert.That(
             engine.Snapshot.Resources.Single(r => r.Id == DefaultVessel.BasicMetals).Amount,
-            Is.EqualTo(40_000),
+            Is.EqualTo(6_200_000),
             "no reactor is seeded, so opening Basic Metals must not grow on their own");
 
         engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.SeparateBasic, 1)), DefaultVessel.ReactorA);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.MatterMix, 4_000, DefaultVessel.ResourceStorage, DefaultVessel.ReactorABuffer)), DefaultVessel.ReactorAFeed);
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.MatterMix, 250_000, DefaultVessel.ResourceStorage, DefaultVessel.ReactorABuffer)), DefaultVessel.ReactorAFeed);
         engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, null, DefaultVessel.ReactorABuffer, DefaultVessel.ResourceStorage)), DefaultVessel.ReactorAReturn);
 
         engine.Advance(60);
 
         Assert.That(
             engine.Snapshot.Resources.Single(r => r.Id == DefaultVessel.BasicMetals).Amount,
-            Is.GreaterThan(40_000),
+            Is.GreaterThan(6_200_000),
             "once queued, the hold-star feed and return must complete a reactor run");
     }
 

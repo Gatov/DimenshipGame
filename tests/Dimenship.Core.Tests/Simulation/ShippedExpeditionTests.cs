@@ -36,7 +36,7 @@ public class ShippedExpeditionTests
         Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
             "the bot comes home to the hangar");
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot), Is.Zero);
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "and the yield to the pad's hold");
         Assert.That(engine.State.Clock.Tick, Is.LessThanOrEqualTo(Bound));
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
@@ -61,9 +61,9 @@ public class ShippedExpeditionTests
         Assert.That(rift.Label, Is.EqualTo("Shallow Rift"));
         Assert.That(rift.Kind, Is.EqualTo(MissionKind.Mining));
         Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 1_000) }));
-        Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 80_000) }));
+        Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 8_000_000) }));
         Assert.That(rift.TransitTicks, Is.EqualTo(20));
-        Assert.That(rift.Sortie, Is.EqualTo(new SortiePlan(Load: 20_000, Ticks: 40)), "the work is authored as sorties");
+        Assert.That(rift.Sortie, Is.EqualTo(new SortiePlan(Load: 2_000_000, Ticks: 40)), "the work is authored as sorties");
         Assert.That(rift.WorkTicks, Is.Null);
     }
 
@@ -98,7 +98,7 @@ public class ShippedExpeditionTests
 
         Assert.That(work.Sorties, Is.EqualTo(4));
         Assert.That(work.WorkTicks, Is.EqualTo(160));
-        Assert.That(work.Amount, Is.EqualTo(80_000));
+        Assert.That(work.Amount, Is.EqualTo(8_000_000));
         Assert.That(SimulationEngine.LaunchPreparationTicks + 2 * rift.TransitTicks + work.WorkTicks, Is.EqualTo(210),
             "the trip the demo's checkpoints were recorded against");
     }
@@ -106,20 +106,26 @@ public class ShippedExpeditionTests
     private static long? DockCraftHold => Shipped.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
 
     [Test]
-    public void BothBots_AreOneFactoryRunFromBasicMetals_AndUnlockedOnANewCampaign()
+    public void BothBots_AreOneFactoryRun_AndUnlockedOnANewCampaign()
     {
         var catalog = Shipped.Catalog;
         var unlocked = Shipped.DefaultVessel.UnlockedSchematics;
 
-        foreach (var (schematic, bot, metals) in new[]
+        foreach (var (schematic, bot, inputs) in new[]
                  {
-                     (DefaultVessel.AssembleExtractionBot, DefaultVessel.ExtractionBot, 2_000L),
-                     (DefaultVessel.AssembleEvidenceBot, DefaultVessel.EvidenceBot, 3_000L),
+                     (DefaultVessel.AssembleExtractionBot, DefaultVessel.ExtractionBot,
+                         new[] { new ItemAmount(DefaultVessel.BasicMetals, 300_000) }),
+                     (DefaultVessel.AssembleEvidenceBot, DefaultVessel.EvidenceBot,
+                         new[]
+                         {
+                             new ItemAmount(DefaultVessel.BasicMetals, 65_000),
+                             new ItemAmount(DefaultVessel.TechnicalMaterials, 35_000),
+                         }),
                  })
         {
             var recipe = catalog.Schematics.Get(schematic);
             Assert.That(recipe.Output, Is.EqualTo(new ItemAmount(bot, 1_000)), $"{schematic}");
-            Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.BasicMetals, metals) }), $"{schematic}");
+            Assert.That(recipe.Inputs, Is.EqualTo(inputs), $"{schematic}: 300 kg of metal for a miner; the evidence bot's Technical Materials are what make it need a trip");
             Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory), $"{schematic}");
             Assert.That(unlocked, Does.Contain(schematic), $"{schematic}");
             Assert.That(catalog.Item(bot)!.Bot, Is.True, $"{bot}: a bot lives in the hangar");

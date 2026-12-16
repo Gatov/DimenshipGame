@@ -17,6 +17,10 @@ public class LaunchPadTests
     /// <summary>Long enough for the whole plan with the slowest leg at 50 a tick, and no longer.</summary>
     private const int LongEnough = 300;
 
+    /// <summary>The ticks a construction unit's Basic Metals take down a 50 kg-a-tick feed.</summary>
+    private static long MetalFeedTicks(SchematicId unit) =>
+        Shipped.Catalog.Schematics.Get(unit).Inputs.Single(i => i.Item == DefaultVessel.BasicMetals).Quantity / 50_000;
+
     private static ProductionPlan PlanLaunchPad(SimulationEngine engine) =>
         ProductionPlanner.Plan(
             new ItemAmount(DefaultVessel.MissionDockConstructionUnit, 1_000), engine,
@@ -47,17 +51,18 @@ public class LaunchPadTests
     }
 
     /// <summary>
-    /// A whole unit is 1,000 milli-units and a facility buffer is 25 permille of a hold, so the
-    /// item's hold capacity is what decides how much of a buffer one unit is. This pins it at half.
+    /// A whole unit is 1,000 milli-units and a facility buffer is 50 permille of a hold, so the
+    /// item's hold capacity is what decides how much of a buffer one unit is. This pins it at a third,
+    /// which leaves the factory making a unit room for its 10,000 kg of metal beside it.
     /// </summary>
     [Test]
-    public void AWholeConstructionUnit_IsHalfAFacilityBuffer()
+    public void AWholeConstructionUnit_IsAThirdOfAFacilityBuffer()
     {
         var engine = Shipped.Engine();
 
         Assert.That(
             engine.Room(DefaultVessel.FactoryABuffer, DefaultVessel.MissionDockConstructionUnit),
-            Is.EqualTo(2_000));
+            Is.EqualTo(3_000));
     }
 
     /// <summary>
@@ -76,17 +81,20 @@ public class LaunchPadTests
 
         Assert.That(
             engine.RoomForDelivery(DefaultVessel.FactoryABuffer, DefaultVessel.BasicMetals),
-            Is.GreaterThanOrEqualTo(400),
-            "the reservation must leave room for the inputs of the run it is reserving for");
+            Is.GreaterThanOrEqualTo(6_000_000),
+            "the reservation must leave room for the inputs of the run it is reserving for: a pad's 6,000 kg");
     }
 
     /// <summary>
     /// Every slot the vessel ships unbuilt, read off the state rather than listed, so a slot added
     /// in content is covered without anyone remembering to add it here.
     /// <para>
-    /// All four construction schematics are the same one-run recipe from opening stock, and every
+    /// All four construction schematics are the same one-run recipe of Basic Metals, and every
     /// slot's local storage has a hold-star line at least as fast as a factory feed, so each Build
-    /// plan should estimate exactly what the first Launch Pad's does. Factory Beta is why that is
+    /// plan should estimate what the first Launch Pad's does, once the metal's own feed is taken off:
+    /// a unit's kilograms over the feed's 50 a tick, which is what differs between a 6,000 kg pad and a
+    /// 10,000 kg factory. The vessel is stocked, because the opening's 6,200 kg pay for a pad and no
+    /// more. Factory Beta is why that is
     /// asserted: two lines feed its buffer, and the planner used to hand its unit to the 7-a-tick
     /// Technical Materials feed rather than the 50-a-tick one beside it — 145 ticks against 23,
     /// commissioning at 213 against 90, and inside <see cref="LongEnough"/> all the same, which is
@@ -96,14 +104,14 @@ public class LaunchPadTests
     [Test]
     public void EveryShippedUnbuiltSlot_CommissionsFromAQuietVessel_AsFastAsTheFirstLaunchPad()
     {
-        var launchPadEstimate = PlanLaunchPad(Shipped.Engine()).EstimatedTicks;
+        var launchPadEstimate = PlanLaunchPad(Shipped.StockedEngine()).EstimatedTicks - MetalFeedTicks(DefaultVessel.AssembleDockUnit);
         var slots = Shipped.State().Vessel.Facilities.Where(f => !f.Built).Select(f => f.Id).ToList();
 
         Assert.That(slots, Has.Count.EqualTo(5), "the thin opening build ships five slots unbuilt");
 
         foreach (var slot in slots)
         {
-            var engine = Shipped.Engine();
+            var engine = Shipped.StockedEngine();
             var facility = engine.State.Vessel.Facilities.Single(f => f.Id == slot);
 
             // The order the inspector's BUILD and the build composer both draft, so this proves the
@@ -116,7 +124,8 @@ public class LaunchPadTests
             var plan = ProductionPlanner.Plan(order.Goal, engine, destination: order.Destination);
 
             Assert.That(plan.Unplannable, Is.Empty, $"'{slot}'");
-            Assert.That(plan.EstimatedTicks, Is.EqualTo(launchPadEstimate), $"'{slot}'");
+            var unit = plan.Runs().Single().Schematic;
+            Assert.That(plan.EstimatedTicks - MetalFeedTicks(unit), Is.EqualTo(launchPadEstimate), $"'{slot}'");
 
             engine.Commit(plan);
             engine.Advance(LongEnough);

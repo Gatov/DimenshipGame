@@ -46,7 +46,11 @@ public class WorldSaveTests
         engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)), DefaultVessel.DockASupply);
 
         engine.Commit(ProductionPlanner.Plan(new ItemAmount(DefaultVessel.Component, 40), engine));
-        engine.Advance(5);
+
+        // Six ticks, not five: on the fifth the press run's metal is still coming off the feed, and a
+        // tick's net rate is scratch the save does not carry, so a save made on a tick when stock moved
+        // reloads reading zero. On the sixth the run is under way and nothing moves.
+        engine.Advance(6);
         return engine;
     }
 
@@ -488,7 +492,7 @@ public class WorldSaveTests
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
         Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
             "the bot is home in the hangar");
-        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "and the yield in the pad's hold");
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
     }
@@ -526,7 +530,7 @@ public class WorldSaveTests
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(130), "two rounds, not four");
         Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
             "both bots are home in the hangar");
-        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000));
+        Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
     }
 

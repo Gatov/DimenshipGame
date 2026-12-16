@@ -1,7 +1,11 @@
 {
-  "notes": "K6d: moving committed work. A robot-frame campaign is ordered at tick 0, when Factory Alpha is the only factory built, so its pressing, modules and frames are all bound there. Factory Beta is ordered at the same tick at High and is built by tick 179. At tick 200 the campaign's modules are moved to Factory Beta, which is set up for them, and a move to Reactor Beta, still an empty slot, is refused and counts for nothing. Not one of the experiment's situations: C is held out, and this is the command's demonstration on the opening vessel. Ticks are the engine clock, quantities milli-units.",
+  "notes": "K6d: moving committed work. A robot-frame campaign is ordered at tick 0, when Factory Alpha is the only factory built, so its pressing, modules and frames are all bound there. Factory Beta is ordered at the same tick at High and is built by tick 284. At tick 300 the campaign's modules are moved to Factory Beta, which is set up for them, and a move to Reactor Beta, still an empty slot, is refused and counts for nothing. Since the kilogram economy the campaign is 40 frames bound for the main hold, and the move is at 300: Factory Beta's 10,000 kg unit takes past tick 200 to arrive, ten frames had loaded every run's Technical Materials by then, and Launch Pad Alpha's hold takes no more than 12 frames. Ordered after Beta was built, the planner put the modules there itself and the move only slowed it. Not one of the experiment's situations: C is held out, and this is the command's demonstration on the opening vessel. Ticks are the engine clock, quantities milli-units.",
   "scenario": "default_vessel",
   "endTick": 4000,
+  "stock": [
+    { "item": "matter_mix", "quantity": 100000000 },
+    { "item": "basic_metals", "quantity": 40000000 }
+  ],
   "demands": [
     {
       "id": "build_factory_b",
@@ -15,12 +19,11 @@
       "id": "campaign_frames",
       "tick": 0,
       "item": "robot_frame",
-      "quantity": 1000,
-      "destination": "dock_a_hold"
+      "quantity": 40000
     }
   ],
   "commands": [
-    { "tick": 200, "command": "move", "demand": "campaign_frames", "schematic": "assemble_modules", "facility": "factory_b" },
-    { "tick": 200, "command": "move", "demand": "campaign_frames", "schematic": "separate_basic", "facility": "reactor_b" }
+    { "tick": 300, "command": "move", "demand": "campaign_frames", "schematic": "assemble_modules", "facility": "factory_b" },
+    { "tick": 300, "command": "move", "demand": "campaign_frames", "schematic": "separate_basic", "facility": "reactor_b" }
   ]
 }

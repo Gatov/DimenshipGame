@@ -672,7 +672,7 @@ public class ExpeditionTests
         Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + 130));
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000), "both bots are home");
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 80_000),
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "the yield is the site's, whatever the crew");
         Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }

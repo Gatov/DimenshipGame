@@ -1,10 +1,10 @@
 {
-  "notes": "holdCapacity is what a full-sized storage holds. A smaller storage holds a permille fraction of it, which is one number per storage instead of a table revisited every time an item is added. workpiece is required on every item: true marks an intermediate that is never in Resource Storage and is accepted only by the buffer of a facility whose type has a schematic making or consuming it (D2, K3). It is required rather than defaulted so that a new intermediate is never made storable by an author forgetting it. The revisit chain's two blanks are the only workpieces (K4). bot is required on every item too, for the same reason: true marks a bot, an item a Launch Pad's hangar holds and its main hold does not, and a flag defaulted to false would let a new bot be stored in the hold by an author forgetting it. A bot is never a workpiece, a construction unit or a site's yield, and some schematic must make it. unit is required on every item too, and is either \"kg\" (a material, weighed) or \"count\" (a thing in pieces: the bots and the construction units): it is how a quantity of the item is written and changes no arithmetic, and it is required for the same reason, so a new item is never written in a unit nobody chose. Both shipped bots are bots: ASSEMBLE delivers them to the hangar, a launch takes its bot from there, and the return brings it back there.",
+  "notes": "holdCapacity is what a full-sized storage holds. A smaller storage holds a permille fraction of it, which is one number per storage instead of a table revisited every time an item is added. workpiece is required on every item: true marks an intermediate that is never in Resource Storage and is accepted only by the buffer of a facility whose type has a schematic making or consuming it (D2, K3). It is required rather than defaulted so that a new intermediate is never made storable by an author forgetting it. The revisit chain's two blanks are the only workpieces (K4). bot is required on every item too, for the same reason: true marks a bot, an item a Launch Pad's hangar holds and its main hold does not, and a flag defaulted to false would let a new bot be stored in the hold by an author forgetting it. A bot is never a workpiece, a construction unit or a site's yield, and some schematic must make it. unit is required on every item too, and is either \"kg\" (a material, weighed) or \"count\" (a thing in pieces: the bots and the construction units): it is how a quantity of the item is written and changes no arithmetic, and it is required for the same reason, so a new item is never written in a unit nobody chose. Quantities are kilograms or pieces, 1000 milli-units each, and the economy behind them (what things cost, what a trip brings, and why) is docs/Dimenship Balance.md: a retune edits both. Both shipped bots are bots: ASSEMBLE delivers them to the hangar, a launch takes its bot from there, and the return brings it back there.",
   "items": [
     {
       "id": "matter_mix",
       "label": "Matter Mix",
-      "holdCapacity": 5000000,
+      "holdCapacity": 200000000,
       "workpiece": false,
       "bot": false,
       "unit": "kg",
@@ -13,16 +13,16 @@
     {
       "id": "hydrogen",
       "label": "Hydrogen",
-      "holdCapacity": 2000000,
+      "holdCapacity": 200000000,
       "workpiece": false,
       "bot": false,
       "unit": "kg",
-      "notes": "What the emergency extractor gathers, and the only material the vessel can make without a mission."
+      "notes": "What the emergency extractor gathers, and the only material the vessel can make without a mission. Its hold capacity is far denser than real hydrogen would be: at a true density the extractor would fill the shared hold within hours and shut out cargo."
     },
     {
       "id": "basic_metals",
       "label": "Basic Metals",
-      "holdCapacity": 500000,
+      "holdCapacity": 500000000,
       "workpiece": false,
       "bot": false,
       "unit": "kg"
@@ -30,7 +30,7 @@
     {
       "id": "technical_materials",
       "label": "Technical Materials",
-      "holdCapacity": 300000,
+      "holdCapacity": 200000000,
       "workpiece": false,
       "bot": false,
       "unit": "kg",
@@ -39,7 +39,7 @@
     {
       "id": "component",
       "label": "Component",
-      "holdCapacity": 200000,
+      "holdCapacity": 20000000,
       "workpiece": false,
       "bot": false,
       "unit": "count"
@@ -47,7 +47,7 @@
     {
       "id": "module",
       "label": "Robot Module",
-      "holdCapacity": 120000,
+      "holdCapacity": 2500000,
       "workpiece": false,
       "bot": false,
       "unit": "count"
@@ -55,7 +55,7 @@
     {
       "id": "robot_frame",
       "label": "Robot Frame",
-      "holdCapacity": 60000,
+      "holdCapacity": 250000,
       "workpiece": false,
       "bot": false,
       "unit": "count"
@@ -63,7 +63,7 @@
     {
       "id": "plate_blank",
       "label": "Plate Blank",
-      "holdCapacity": 200000,
+      "holdCapacity": 500000000,
       "workpiece": true,
       "bot": false,
       "unit": "kg",
@@ -72,7 +72,7 @@
     {
       "id": "hardened_blank",
       "label": "Hardened Blank",
-      "holdCapacity": 200000,
+      "holdCapacity": 500000000,
       "workpiece": true,
       "bot": false,
       "unit": "kg",
@@ -81,7 +81,7 @@
     {
       "id": "bulkhead",
       "label": "Bulkhead",
-      "holdCapacity": 100000,
+      "holdCapacity": 500000,
       "workpiece": false,
       "bot": false,
       "unit": "count",
@@ -90,16 +90,16 @@
     {
       "id": "mission_dock_construction_unit",
       "label": "Mission Dock Construction Unit",
-      "holdCapacity": 80000,
+      "holdCapacity": 60000,
       "workpiece": false,
       "bot": false,
       "unit": "count",
-      "notes": "One whole unit is 1000 milli-units. Commissioning consumes exactly one from a dock's local storage. Not a fitted module and not a socket — an ordinary stored item until upgrade sockets exist. 80000 is chosen so a whole unit is half a facility buffer, not all of it: at 25 permille a buffer holds 2000, and a factory set up for assemble_dock_unit reserves one run's output against delivery, so at 40000 that reservation was the entire buffer and the factory making the unit could never be fed its next 400 basic_metals. Half leaves room for the inputs of the thing being reserved for."
+      "notes": "One whole unit is 1000 milli-units. Commissioning consumes exactly one from a dock's local storage. Not a fitted module and not a socket — an ordinary stored item until upgrade sockets exist. 60000 is chosen so a whole unit is a third of a facility buffer: at 50 permille a buffer holds 3000, and the factory making a unit keeps room for one run's output beside the run's inputs. The tightest case is assemble_factory_unit, whose 10,000 kg of Basic Metals are 40% of the buffer beside the unit's 33%. A unit that filled the buffer would leave the factory making it no room for its metal."
     },
     {
       "id": "matter_reactor_construction_unit",
       "label": "Matter Reactor Construction Unit",
-      "holdCapacity": 80000,
+      "holdCapacity": 60000,
       "workpiece": false,
       "bot": false,
       "unit": "count",
@@ -108,7 +108,7 @@
     {
       "id": "factory_construction_unit",
       "label": "Factory Construction Unit",
-      "holdCapacity": 80000,
+      "holdCapacity": 60000,
       "workpiece": false,
       "bot": false,
       "unit": "count",

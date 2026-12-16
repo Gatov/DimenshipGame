@@ -164,7 +164,7 @@ public class TripClockTests
         var rift = Site("shallow_rift");
 
         Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, DockCraftHold)), Is.EqualTo(210));
-        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, craftHold: 40_000)), Is.EqualTo(10 + 40 + 2 * 40),
+        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, craftHold: 4_000_000)), Is.EqualTo(10 + 40 + 2 * 40),
             "a smaller hold is fewer sorties and a shorter trip");
     }
 

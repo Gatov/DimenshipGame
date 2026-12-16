@@ -1,87 +1,87 @@
 {
-  "notes": "Throughput is sized just above the stage each line serves - a few percent, not a few multiples. The surplus is what lets a line catch up after a stall, and keeping it small is what keeps a healthy line from spending its ticks parked on a buffer it has already filled: the engine calls a line with nowhere to put its load blocked, and the view draws a blocked line red. Sized close, a line moves on nearly every tick and its colour reports load, which is what the edge is for. A line therefore has an archetype per stage rather than one generic line: the number is the whole of what distinguishes them. Two deliberate exceptions are factory_feed and factory_return — a hold-star hub carries several stages' flow and cannot be sized to one of them, so the four hold-star legs run on those two archetypes. The factory interconnect archetypes remain for the unbuilt A-B and B-C links they are named for, and for nothing else: a star leg sized to one stage is a line that a plan for any other stage has to crawl down. Length and capacity are not here: a line is a belt, its length is physical distance and belongs to the route that has two endpoints, and its capacity is one tick of throughput per tick of length and so is never authored at all. Four routes share factory_feed and factory_return and are not the same length, which is the whole reason length sits on the route.",
+  "notes": "Throughput is in kilograms or pieces a tick, and is sized just above the stage each line serves - a few percent, not a few multiples. The surplus is what lets a line catch up after a stall, and keeping it small is what keeps a healthy line from spending its ticks parked on a buffer it has already filled: the engine calls a line with nowhere to put its load blocked, and the view draws a blocked line red. Sized close, a line moves on nearly every tick and its colour reports load, which is what the edge is for. A line therefore has an archetype per stage rather than one generic line: the number is the whole of what distinguishes them. Two deliberate exceptions are factory_feed and factory_return — a hold-star hub carries several stages' flow and cannot be sized to one of them, so the four hold-star legs run on those two archetypes. The factory interconnect archetypes remain for the unbuilt A-B and B-C links they are named for, and for nothing else: a star leg sized to one stage is a line that a plan for any other stage has to crawl down. Length and capacity are not here: a line is a belt, its length is physical distance and belongs to the route that has two endpoints, and its capacity is one tick of throughput per tick of length and so is never authored at all. Four routes share factory_feed and factory_return and are not the same length, which is the whole reason length sits on the route. Three more lines are not sized to their stage since the kilogram economy (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 3): reactor_return_technical and factory_return_frames run far above the trickle their own goods need, so that Reactor Beta and Factory Gamma can send tonnes back to the hold in a sensible time, and treatment_line carries 11 kg a tick, which was sized for an 80 kg blank and now moves the 800 kg blank of the spec's revision at about a ninth of the forming stage's pace.",
   "transports": [
     {
       "id": "extractor_output",
       "label": "Extractor Output Line",
-      "throughputPerTick": 5,
+      "throughputPerTick": 400,
       "standingPowerDraw": 200
     },
     {
       "id": "reactor_feed",
       "label": "Reactor Feed Line",
-      "throughputPerTick": 260,
+      "throughputPerTick": 33000,
       "standingPowerDraw": 200,
-      "notes": "260 against the 250 a tick a reactor consumes."
+      "notes": "33 kg against the 31.25 kg a tick a reactor consumes: 250 kg of Matter Mix in an 8-tick run."
     },
     {
       "id": "reactor_return_basic",
       "label": "Reactor Return Line, Basic Metals",
-      "throughputPerTick": 52,
+      "throughputPerTick": 7000,
       "standingPowerDraw": 200
     },
     {
       "id": "reactor_return_technical",
       "label": "Reactor Return Line, Technical Materials",
-      "throughputPerTick": 26,
+      "throughputPerTick": 7000,
       "standingPowerDraw": 200
     },
     {
       "id": "factory_feed_metals",
       "label": "Factory Feed Line, Basic Metals",
-      "throughputPerTick": 26,
+      "throughputPerTick": 50000,
       "standingPowerDraw": 200
     },
     {
       "id": "factory_feed_technical",
       "label": "Factory Feed Line, Technical Materials",
-      "throughputPerTick": 7,
+      "throughputPerTick": 1000,
       "standingPowerDraw": 200
     },
     {
       "id": "factory_link_components",
       "label": "Factory Interconnect, Components",
-      "throughputPerTick": 13,
+      "throughputPerTick": 2100,
       "standingPowerDraw": 200,
       "notes": "Intermediates never visit storage: that is what interconnected buys, and it is also why a component has only one place to go and cannot be raced for by two lines."
     },
     {
       "id": "factory_link_modules",
       "label": "Factory Interconnect, Modules",
-      "throughputPerTick": 7,
+      "throughputPerTick": 550,
       "standingPowerDraw": 200
     },
     {
       "id": "factory_return_frames",
       "label": "Factory Return Line, Robot Frames",
-      "throughputPerTick": 4,
+      "throughputPerTick": 50000,
       "standingPowerDraw": 200
     },
     {
       "id": "factory_feed",
       "label": "Factory Feed Line",
-      "throughputPerTick": 50,
+      "throughputPerTick": 50000,
       "standingPowerDraw": 200,
       "notes": "Generic hold-star feed. A star hub carries several stages' flow down one line and cannot be sized to one of them — the per-stage sizing rule has this deliberate exception."
     },
     {
       "id": "factory_return",
       "label": "Factory Return Line",
-      "throughputPerTick": 50,
+      "throughputPerTick": 50000,
       "standingPowerDraw": 200,
-      "notes": "Generic hold-star return. Same exception as factory_feed: a hub line is not sized to one stage. It also carries a whole dock construction unit off a factory in 20 ticks, which is what keeps the first Launch Pad plan inside its window."
+      "notes": "Generic hold-star return. Same exception as factory_feed: a hub line is not sized to one stage. At 50 kg or 50 pieces a tick it carries a construction unit off a factory in one tick, and feeds a factory unit's 10,000 kg of metal in 200, which is what keeps the first Launch Pad plan inside its window."
     },
     {
       "id": "treatment_line",
       "label": "Treatment Line",
-      "throughputPerTick": 13,
+      "throughputPerTick": 11000,
       "standingPowerDraw": 200,
-      "notes": "Factory Alpha's buffer to and from each reactor's buffer (D2 Decision 3), one line per direction. 13 against the 12.5 a tick one forming, treating or finishing stage moves. The only lines that carry a workpiece: the hold accepts none, so nothing else can."
+      "notes": "Factory Alpha's buffer to and from each reactor's buffer (D2 Decision 3), one line per direction. 11 kg a tick, sized for the 80 kg blank first drafted: the 800 kg blank of the kilogram economy's revision crosses in about 73 ticks, so the revisit is paced by these lines rather than by the 8-tick run. The only lines that carry a workpiece: the hold accepts none, so nothing else can."
     },
     {
       "id": "dock_link",
       "label": "Dock Link",
-      "throughputPerTick": 500,
+      "throughputPerTick": 500000,
       "standingPowerDraw": 200,
       "notes": "Docks are joined to storage and to nothing else, per the GDD. Nothing is queued on these lines, so they sit idle - the honest reading of a dock that cannot launch anything yet."
     },
@@ -90,7 +90,7 @@
       "label": "Hangar Line",
       "throughputPerTick": 500,
       "standingPowerDraw": 100,
-      "notes": "A factory's buffer to the hangar. 500 a tick moves one whole bot (1000) in two ticks, the same throughput as dock_link: a bot is a unit of work made once and carried once, so the line is sized to the bot and not to a stage's flow. It draws half of what other lines do (100): three of them at 200 would take the vessel built out to 10100, past the scenario's 10000 energy capacity, which is the owner's balance knob and is not moved for a line."
+      "notes": "A factory's buffer to the hangar. 500 a tick moves one whole bot (1000) in two ticks: a bot is a unit of work made once and carried once, so the line is sized to the bot and not to a stage's flow. It draws half of what other lines do (100): three of them at 200 would take the vessel built out to 10100, past the scenario's 10000 energy capacity, which is the owner's balance knob and is not moved for a line."
     }
   ]
 }

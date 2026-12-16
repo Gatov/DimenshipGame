@@ -1,7 +1,11 @@
 {
-  "notes": "Scheduling plan C0: situation-b-priority.json with the upgrade raised to 8,000 components, so it is still running when the expedition frames are ordered at tick 600. Dock B's hold takes 5,000, so the upgrade cannot finish in this run whatever is done. It is the control for situation-b-hold.json.",
+  "notes": "Scheduling plan C0: situation-b-priority.json with the upgrade raised to 896 components, so it is still running when the expedition frames are ordered at tick 600. Dock B's hold takes 1,000 Components, so the upgrade fits and finishes; until the kilogram economy it asked for more than the hold took and could not finish whatever was done. It is the control for situation-b-hold.json.",
   "scenario": "default_vessel",
   "endTick": 6000,
+  "stock": [
+    { "item": "matter_mix", "quantity": 100000000 },
+    { "item": "basic_metals", "quantity": 40000000 }
+  ],
   "demands": [
     {
       "id": "build_factory_c",
@@ -28,14 +32,14 @@
       "id": "upgrade_components",
       "tick": 0,
       "item": "component",
-      "quantity": 8000,
+      "quantity": 896000,
       "destination": "dock_b_hold"
     },
     {
       "id": "expedition_frames",
       "tick": 600,
       "item": "robot_frame",
-      "quantity": 500,
+      "quantity": 10000,
       "destination": "dock_a_hold",
       "priority": "High"
     }

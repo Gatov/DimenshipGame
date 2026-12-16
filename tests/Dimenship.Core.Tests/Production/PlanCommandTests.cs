@@ -217,7 +217,7 @@ public class PlanCommandTests
         // Every command, interleaved with overlapping plans on the vessel the game ships. Free stock
         // beside an eligible outstanding claim, a holding beyond its need, or a task of a cancelled
         // plan left unfinished, is a bug in the commands.
-        var engine = Shipped.Engine();
+        var engine = Shipped.StockedEngine();
         var plans = new List<PlanId>();
         void Order(ItemId item, long quantity, StorageId? to = null)
         {
@@ -230,11 +230,11 @@ public class PlanCommandTests
         {
             switch (tick)
             {
-                case 0: Order(DefaultVessel.Component, 2_000); break;
-                case 50: Order(DefaultVessel.RobotFrame, 250, DefaultVessel.DockAHold); break;
+                case 0: Order(DefaultVessel.Component, 320_000); break;
+                case 50: Order(DefaultVessel.RobotFrame, 10_000, DefaultVessel.DockAHold); break;
                 case 120: engine.Hold(plans[0]); break;
-                case 300: Order(DefaultVessel.Module, 500, DefaultVessel.DockBHold); break;
-                case 400: engine.Amend(plans[1], 500); break;
+                case 300: Order(DefaultVessel.Module, 40_000, DefaultVessel.DockBHold); break;
+                case 400: engine.Amend(plans[1], 12_000); break;
                 case 600: engine.Release(plans[0]); break;
                 case 700: engine.Cancel(plans[2]); break;
             }
@@ -249,7 +249,7 @@ public class PlanCommandTests
             cancelled.SpawnedTasks.Select(id => engine.State.Tasks.Task(id)).OfType<TaskInstance>(),
             Has.All.Matches<TaskInstance>(t => t.IsFinished),
             "a cancelled plan's work never finished");
-        Assert.That(engine.State.Plans.Plans.Single(p => p.Id == plans[1]).Goal.Quantity, Is.EqualTo(500));
+        Assert.That(engine.State.Plans.Plans.Single(p => p.Id == plans[1]).Goal.Quantity, Is.EqualTo(12_000));
     }
 
     [Test]

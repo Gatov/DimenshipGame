@@ -1,19 +1,19 @@
 {
-  "notes": "Every reactor and factory run in the production chain takes 8 ticks at a work rate of 100: short fixed runs, so the amount made between changeovers is how long the player keeps compatible work going rather than a batch size, and a priority waits at most one short run for its boundary. Eight ticks is still long enough for a card's progress bar to read rather than flicker. Synthesis takes 16, being twice as slow by design. The construction units stay at 16 ticks and one run each, because one run is exactly one unit. Halving a run halved every quantity and energy figure with it, so every ratio and every per-tick rate the lines are sized to is unchanged (scheduling plan K1).",
+  "notes": "Every reactor and factory run in the production chain takes 8 ticks at a work rate of 100: short fixed runs, so the amount made between changeovers is how long the player keeps compatible work going rather than a batch size, and a priority waits at most one short run for its boundary. Eight ticks is still long enough for a card's progress bar to read rather than flicker. Synthesis takes 16, being twice as slow by design. The construction units stay at 16 ticks and one run each, because one run is exactly one unit. Halving a run halved every quantity and energy figure with it (scheduling plan K1). Quantities are now kilograms or pieces for one run (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 2), set so that a Launch Pad and a miner spend the opening stock and an evidence bot needs a mining trip; effort and energy per run did not move. docs/Dimenship Balance.md holds the reasons for each price.",
   "schematics": [
     {
       "id": "extract_hydrogen",
-      "output": { "item": "hydrogen", "quantity": 240 },
+      "output": { "item": "hydrogen", "quantity": 20000 },
       "inputs": [],
       "effortPerRun": 6000,
       "energyPerRun": 3650,
       "requiredFacilityType": "extractor",
-      "notes": "Sixty ticks a run - four hydrogen a tick. The GDD calls the rate very low on purpose: this is the recovery floor, not a supply line, and a vessel that could live off it would have no reason to run missions."
+      "notes": "Sixty ticks a run - 20 kg of hydrogen a minute, always on. The GDD calls the rate very low on purpose: this is the recovery floor, not a supply line, and a vessel that could live off it would have no reason to run missions."
     },
     {
       "id": "separate_basic",
-      "output": { "item": "basic_metals", "quantity": 400 },
-      "inputs": [ { "item": "matter_mix", "quantity": 2000 } ],
+      "output": { "item": "basic_metals", "quantity": 50000 },
+      "inputs": [ { "item": "matter_mix", "quantity": 250000 } ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
       "requiredFacilityType": "matter_reactor",
@@ -21,25 +21,25 @@
     },
     {
       "id": "separate_technical",
-      "output": { "item": "technical_materials", "quantity": 200 },
-      "inputs": [ { "item": "matter_mix", "quantity": 2000 } ],
+      "output": { "item": "technical_materials", "quantity": 1250 },
+      "inputs": [ { "item": "matter_mix", "quantity": 250000 } ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
       "requiredFacilityType": "matter_reactor"
     },
     {
       "id": "synthesize_basic",
-      "output": { "item": "basic_metals", "quantity": 200 },
-      "inputs": [ { "item": "hydrogen", "quantity": 1500 } ],
+      "output": { "item": "basic_metals", "quantity": 20000 },
+      "inputs": [ { "item": "hydrogen", "quantity": 100000 } ],
       "effortPerRun": 1600,
       "energyPerRun": 9600,
       "requiredFacilityType": "matter_reactor",
-      "notes": "Emergency synthesis: 1.5 Hydrogen a run for 0.2 Basic Metals, at four times the energy and twice the time of a separation. It took 6 Hydrogen until the unfinished vessel (docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md, Decision 7), whose opening hold is 18 Hydrogen so that misspent metals can be made again: at 1.5 a lost miner is replaced from the extractor alone in about an hour, where it took over four, and it is still a poor source beside one mining trip. Shared by every scenario, and still never chosen by the planner, which takes the first schematic that makes an item and finds separate_basic declared above, so no plan anywhere moved. It sits in the catalog as the path back the GDD's recovery invariant requires, and the hydrogen accumulating in storage is what pays for it."
+      "notes": "Synthesis, the way back: 100 kg of Hydrogen a run for 20 kg of Basic Metals, at four times the energy and twice the time of a separation. A miner's 300 kg of metal is 1,500 kg of Hydrogen, which the extractor gathers in 75 game minutes, so a vessel that spent its metal gets a miner back, and is still far behind one mining trip, which brings the same metal with 1,300 kg to spare. No button presses it. The planner chooses it (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5) when the hold's free stock cannot pay for separate_basic, declared above, and the vessel cannot mine: no miner aboard, away or being made. Then a miner ordered at once plans on the extractor's hydrogen and finishes by itself. Shared by every scenario. It makes no Technical Materials, so an evidence bot always needs a trip. It sits in the catalog as the path back the GDD's recovery invariant requires."
     },
     {
       "id": "press_components",
-      "output": { "item": "component", "quantity": 100 },
-      "inputs": [ { "item": "basic_metals", "quantity": 200 } ],
+      "output": { "item": "component", "quantity": 16000 },
+      "inputs": [ { "item": "basic_metals", "quantity": 80000 } ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
       "requiredFacilityType": "factory",
@@ -47,10 +47,10 @@
     },
     {
       "id": "assemble_modules",
-      "output": { "item": "module", "quantity": 50 },
+      "output": { "item": "module", "quantity": 4000 },
       "inputs": [
-        { "item": "component", "quantity": 100 },
-        { "item": "technical_materials", "quantity": 50 }
+        { "item": "component", "quantity": 16000 },
+        { "item": "technical_materials", "quantity": 1000 }
       ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
@@ -59,25 +59,25 @@
     },
     {
       "id": "assemble_frames",
-      "output": { "item": "robot_frame", "quantity": 25 },
-      "inputs": [ { "item": "module", "quantity": 50 } ],
+      "output": { "item": "robot_frame", "quantity": 1000 },
+      "inputs": [ { "item": "module", "quantity": 4000 } ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
       "requiredFacilityType": "factory"
     },
     {
       "id": "form_blanks",
-      "output": { "item": "plate_blank", "quantity": 100 },
-      "inputs": [ { "item": "basic_metals", "quantity": 200 } ],
+      "output": { "item": "plate_blank", "quantity": 800000 },
+      "inputs": [ { "item": "basic_metals", "quantity": 800000 } ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
       "requiredFacilityType": "factory",
-      "notes": "The revisit chain's first stage (D2 Decision 3): form at a factory, treat at a reactor, finish at the same factory. Same metal per run as press_components, so forming competes with pressing for Factory Alpha's time and the hold's Basic Metals, not for a new raw material."
+      "notes": "The revisit chain's first stage (D2 Decision 3): form at a factory, treat at a reactor, finish at the same factory. Ten times a press run's metal: a run is one bulkhead's 800 kg, because a bulkhead is a hull section and the heaviest part, about 820 kg with its four components, which keeps the unfinished vessel's slot prices at the trip counts GDD 5.11 was written for. Forming competes with pressing for Factory Alpha's time and the hold's Basic Metals, not for a new raw material."
     },
     {
       "id": "harden_blanks",
-      "output": { "item": "hardened_blank", "quantity": 100 },
-      "inputs": [ { "item": "plate_blank", "quantity": 100 } ],
+      "output": { "item": "hardened_blank", "quantity": 800000 },
+      "inputs": [ { "item": "plate_blank", "quantity": 800000 } ],
       "effortPerRun": 800,
       "energyPerRun": 4800,
       "requiredFacilityType": "matter_reactor",
@@ -85,10 +85,10 @@
     },
     {
       "id": "assemble_bulkheads",
-      "output": { "item": "bulkhead", "quantity": 50 },
+      "output": { "item": "bulkhead", "quantity": 1000 },
       "inputs": [
-        { "item": "hardened_blank", "quantity": 100 },
-        { "item": "component", "quantity": 100 }
+        { "item": "hardened_blank", "quantity": 800000 },
+        { "item": "component", "quantity": 4000 }
       ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
@@ -98,47 +98,50 @@
     {
       "id": "assemble_dock_unit",
       "output": { "item": "mission_dock_construction_unit", "quantity": 1000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 400 } ],
+      "inputs": [ { "item": "basic_metals", "quantity": 6000000 } ],
       "effortPerRun": 1600,
       "energyPerRun": 4800,
       "requiredFacilityType": "factory",
-      "notes": "Inputs are only basic_metals so the first Launch Pad plan is one factory run, not a recursive expansion of the whole chain. The fresh hold already stocks enough."
+      "notes": "Inputs are only basic_metals so the first Launch Pad plan is one factory run, not a recursive expansion of the whole chain. 6,000 kg: a pad is sold with its craft, about 4 t of craft and 2 t of pad (docs/Dimenship Balance.md). The fresh hold stocks 6,200 kg, so it already pays for the pad and leaves 200 kg toward the first miner."
     },
     {
       "id": "assemble_reactor_unit",
       "output": { "item": "matter_reactor_construction_unit", "quantity": 1000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 400 } ],
+      "inputs": [ { "item": "basic_metals", "quantity": 8000000 } ],
       "effortPerRun": 1600,
       "energyPerRun": 4800,
       "requiredFacilityType": "factory",
-      "notes": "Same brief recipe as assemble_dock_unit: one factory run from the opening Basic Metals stock commissions an unbuilt reactor slot."
+      "notes": "Same brief recipe as assemble_dock_unit: one factory run of Basic Metals commissions an unbuilt reactor slot. 8,000 kg is about five Shallow Rift trips, because a facility is a goal and not an opening purchase."
     },
     {
       "id": "assemble_factory_unit",
       "output": { "item": "factory_construction_unit", "quantity": 1000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 400 } ],
+      "inputs": [ { "item": "basic_metals", "quantity": 10000000 } ],
       "effortPerRun": 1600,
       "energyPerRun": 4800,
       "requiredFacilityType": "factory",
-      "notes": "Same brief recipe as assemble_dock_unit: one factory run from the opening Basic Metals stock commissions an unbuilt factory slot."
+      "notes": "Same brief recipe as assemble_dock_unit: one factory run of Basic Metals commissions an unbuilt factory slot. 10,000 kg is just over six Shallow Rift trips, and it is the run every buffer is sized to hold."
     },
     {
       "id": "assemble_extraction_bot",
       "output": { "item": "extraction_bot", "quantity": 1000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 2000 } ],
+      "inputs": [ { "item": "basic_metals", "quantity": 300000 } ],
       "effortPerRun": 1600,
       "energyPerRun": 4800,
       "requiredFacilityType": "factory",
-      "notes": "Basic Metals only, as assemble_dock_unit's are, so a bot is one factory run from the opening stock and never a recursive expansion of the chain. The publisher demo's extraction beat orders exactly one."
+      "notes": "Basic Metals only, as assemble_dock_unit's are, so a bot is one factory run and never a recursive expansion of the chain. 300 kg: the opening stock's last 200 kg of metal and 100 kg refined from 500 kg of its Matter Mix, so the first miner also shows the player the reactor working. The publisher demo's extraction beat orders exactly one."
     },
     {
       "id": "assemble_evidence_bot",
       "output": { "item": "evidence_bot", "quantity": 1000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 3000 } ],
+      "inputs": [
+        { "item": "basic_metals", "quantity": 65000 },
+        { "item": "technical_materials", "quantity": 35000 }
+      ],
       "effortPerRun": 2400,
       "energyPerRun": 7200,
       "requiredFacilityType": "factory",
-      "notes": "Same brief recipe shape as assemble_extraction_bot, half again as costly, because the evidence bot is the demo's second and more capable build."
+      "notes": "The demo's second and more capable build, and the one that needs a mining trip: its 35 kg of Technical Materials are 7,000 kg of Matter Mix refined the rare way, which the opening stock does not hold and one Shallow Rift trip does, with a little to spare. 65 kg of Basic Metals make up the rest of its 100 kg."
     }
   ]
 }

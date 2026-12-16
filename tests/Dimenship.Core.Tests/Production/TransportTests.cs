@@ -720,11 +720,12 @@ public class TransportTests
     public void DefaultWorld_HoldStarCanCarryFactoryOutput_WhenAPlanQueuesIt()
     {
         // Interconnects are unbuilt. A plan that produces components at Factory Alpha and hauls
-        // them through the hold must use the star return, not the A-B link.
-        var engine = Shipped.Engine();
+        // them through the hold must use the star return, not the A-B link. Two press runs take
+        // 160 kg of metal, all of it fed, so both are under way.
+        var engine = Shipped.StockedEngine();
 
         engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.PressComponents, 2)), DefaultVessel.FactoryA);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, 800, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)), DefaultVessel.FactoryAFeed);
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, 160_000, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)), DefaultVessel.FactoryAFeed);
         engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Component, null, DefaultVessel.FactoryABuffer, DefaultVessel.ResourceStorage)), DefaultVessel.FactoryAReturn);
 
         engine.Advance(600);

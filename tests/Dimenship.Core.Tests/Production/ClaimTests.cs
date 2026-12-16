@@ -221,8 +221,8 @@ public class ClaimTests
     public void ClaimsSurviveASave_AndAnImpossibleHoldingIsReported()
     {
         var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
-        engine.Commit(ProductionPlanner.Plan(new ItemAmount(DefaultVessel.Component, 2_000), engine));
+        var engine = Shipped.StockedEngine();
+        engine.Commit(ProductionPlanner.Plan(new ItemAmount(DefaultVessel.Component, 320_000), engine));
         engine.Advance(5);
         Assert.That(engine.State.Claims.Entries, Is.Not.Empty, "fixture: the plan holds something");
 

@@ -2,6 +2,10 @@
   "notes": "Scheduling plan C0: situation-b-contested.json with the design's 'holds unnecessary component work': the upgrade is held when the frames are ordered and released at tick 2000. Everything else, tick for tick, is the same, so the difference against the contested script is what the hold buys.",
   "scenario": "default_vessel",
   "endTick": 6000,
+  "stock": [
+    { "item": "matter_mix", "quantity": 100000000 },
+    { "item": "basic_metals", "quantity": 40000000 }
+  ],
   "demands": [
     {
       "id": "build_factory_c",
@@ -28,14 +32,14 @@
       "id": "upgrade_components",
       "tick": 0,
       "item": "component",
-      "quantity": 8000,
+      "quantity": 896000,
       "destination": "dock_b_hold"
     },
     {
       "id": "expedition_frames",
       "tick": 600,
       "item": "robot_frame",
-      "quantity": 500,
+      "quantity": 10000,
       "destination": "dock_a_hold",
       "priority": "High"
     }

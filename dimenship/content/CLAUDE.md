@@ -49,8 +49,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   it: the shipped two are authored unbuilt by Free play's vessel); a blank history; and any
   `initialTransfers` entry on a line touching a bare slot, the base's included (the line opens unbuilt,
   and the material sent that way would pass round the kernel's surplus refusal). Only
-  `unfinished_vessel` uses them; `synthesize_basic` was cut to 1.5 Hydrogen a run for it, shared by
-  every scenario and never chosen by the planner, so no plan moved.
+  `unfinished_vessel` uses them. `synthesize_basic` (100 kg of Hydrogen for 20 kg of Basic Metals) is
+  shared by every scenario and is the planner's fallback, chosen only when the hold cannot pay for Basic
+  Metals from Matter Mix and no miner could fetch more (`2026-12-16-kilogram-economy-design.md`,
+  Decision 5; the Core notes' Gotchas).
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should

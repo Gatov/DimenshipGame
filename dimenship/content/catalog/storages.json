@@ -10,8 +10,8 @@
     {
       "id": "facility_buffer",
       "label": "Facility Buffer",
-      "capacityPermille": 25,
-      "notes": "25 permille of a full hold, for every facility alike: 125,000 Matter Mix, which is thirty reactor runs, down to 1,500 robot frames, which is thirty of them."
+      "capacityPermille": 50,
+      "notes": "50 permille of a full hold, for every facility alike, and written again as bufferPermille on every facility archetype. A buffer must hold one run's inputs beside the room kept for its output (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 3). The tightest run is assemble_factory_unit: its 10,000 kg of Basic Metals are 40% of a buffer and the finished unit 33%. A Launch Pad's hold, which is a buffer too, takes 10,000 kg of Matter Mix, so one Shallow Rift yield of 8,000 kg fits an emptied pad and two do not. It was 25 until the kilogram economy."
     },
     {
       "id": "hangar",

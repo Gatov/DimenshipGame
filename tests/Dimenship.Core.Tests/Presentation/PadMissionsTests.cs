@@ -86,7 +86,7 @@ public class PadMissionsTests
     [Test]
     public void TheOtherPadsMissions_AreNotListed()
     {
-        var engine = Shipped.Engine();
+        var engine = Shipped.StockedEngine(); // two pads are 12,000 kg of metal, twice the opening's
         ShippedPads.Build(engine, DefaultVessel.DockA);
         ShippedPads.Build(engine, DefaultVessel.DockB);
         ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);

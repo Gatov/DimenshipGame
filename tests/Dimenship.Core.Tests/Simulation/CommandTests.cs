@@ -45,9 +45,9 @@ public class CommandTests
     [Test]
     public void EveryPlanCommand_ReachesItsPlan()
     {
-        var engine = Shipped.Engine();
-        var first = Order(engine, DefaultVessel.Component, 2_000);
-        var second = Order(engine, DefaultVessel.Component, 1_000);
+        var engine = Shipped.StockedEngine();
+        var first = Order(engine, DefaultVessel.Component, 320_000);
+        var second = Order(engine, DefaultVessel.Component, 160_000);
         engine.Advance(30);
         var plan = engine.State.Plans.Plans.Single(p => p.Id == first);
 
@@ -59,8 +59,8 @@ public class CommandTests
         Assert.That(engine.Execute(new ReleasePlan(first)).Accepted);
         Assert.That(plan.Held, Is.False);
 
-        var amended = (CommandAccepted)engine.Execute(new AmendPlan(first, 1_500));
-        Assert.That(plan.Goal.Quantity, Is.EqualTo(1_500));
+        var amended = (CommandAccepted)engine.Execute(new AmendPlan(first, 240_000));
+        Assert.That(plan.Goal.Quantity, Is.EqualTo(240_000));
         Assert.That(amended.Tasks, Is.Not.Empty);
         Assert.That(amended.Tasks, Is.EqualTo(plan.SpawnedTasks.TakeLast(amended.Tasks.Count)));
 

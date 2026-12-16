@@ -1,6 +1,6 @@
 {
   "saveVersion": 6,
-  "contentVersion": "0.2.0",
+  "contentVersion": "0.3.0",
   "savedAtTick": 0,
   "state": {
     "scenarioId": "campaign",
@@ -23,11 +23,11 @@
           "stock": [
             {
               "item": "matter_mix",
-              "amount": 3600000
+              "amount": 1500000
             },
             {
               "item": "basic_metals",
-              "amount": 40000
+              "amount": 6200000
             }
           ]
         },

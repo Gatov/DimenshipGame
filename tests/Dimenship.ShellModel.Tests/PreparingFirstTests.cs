@@ -30,7 +30,7 @@ public sealed class PreparingFirstTests
         prepared.Tick();
 
         Assert.That(prepared.Engine.Snapshot.Plans, Is.Empty, "preparing ordered something");
-        Assert.That(prepared.Engine.Free(hold, BasicMetals), Is.EqualTo(2_400),
+        Assert.That(prepared.Engine.Free(hold, BasicMetals), Is.EqualTo(6_300_000),
             "the opening metals meant for Pad 1 were taken");
         var space = SpacePreparation.For(prepared.Engine.Snapshot, ReactorB, hold)!;
         Assert.That(space.State, Is.EqualTo(SpaceState.Preparing));

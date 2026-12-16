@@ -140,14 +140,15 @@ public class WorkpieceTests
     public void OnTheShippedVessel_ABulkheadOrder_FormsTreatsAndFinishes_OverTheTreatmentLines()
     {
         // The Operations composer's APPROVE path. Factory Alpha presses and forms, Reactor Alpha
-        // hardens, Alpha finishes, and no blank ever touches the hold.
-        var engine = Shipped.Engine();
+        // hardens, Alpha finishes, and no blank ever touches the hold. One whole bulkhead is 820 kg
+        // of metal, more than the opening leaves beside a pad, so the hold is stocked.
+        var engine = Shipped.StockedEngine();
         var hold = engine.State.Vessel.Hold;
         var plate = new ItemId("plate_blank");
         var hardened = new ItemId("hardened_blank");
         var bulkhead = new ItemId("bulkhead");
 
-        var draft = PlanDraftEditor.Create(new ItemAmount(bulkhead, 50), engine);
+        var draft = PlanDraftEditor.Create(new ItemAmount(bulkhead, 1_000), engine);
         Assert.That(draft.IsCommittable, Is.True, string.Join(", ", draft.Issues));
         Assert.That(
             draft.Steps.Where(s => s.Work is DraftMove { Item: var item } && (item == plate || item == hardened))
@@ -158,7 +159,7 @@ public class WorkpieceTests
         engine.Execute(new CommitPlan(((PlanApprovalCommitted)approval).Plan));
         engine.Advance(1500);
 
-        Assert.That(engine.Available(hold, bulkhead), Is.EqualTo(50));
+        Assert.That(engine.Available(hold, bulkhead), Is.EqualTo(1_000));
         Assert.That(
             engine.State.Vessel.Storages.Sum(s => engine.Available(s.Id, plate) + engine.Available(s.Id, hardened)),
             Is.Zero, "every blank became the bulkhead");

@@ -25,7 +25,7 @@ public class RecipeOrderTests
         Assert.That(order!.Recipe.Id, Is.EqualTo(DefaultVessel.AssembleExtractionBot));
         Assert.That(order.Recipe.Inputs, Is.EqualTo(new[]
         {
-            new ItemAmount(DefaultVessel.BasicMetals, 2_000),
+            new ItemAmount(DefaultVessel.BasicMetals, 300_000),
         }));
         Assert.That(order.Order.Goal, Is.EqualTo(new ItemAmount(DefaultVessel.ExtractionBot, 1_000)));
         Assert.That(order.Order.Destination, Is.EqualTo(DefaultVessel.Hangar), "the first pad's hangar, where a launch finds it");
@@ -51,14 +51,15 @@ public class RecipeOrderTests
     }
 
     [Test]
-    public void For_TheEvidenceBot_CostsThreeThousandBasicMetals()
+    public void For_TheEvidenceBot_Costs65KgOfBasicMetals_And35KgOfTechnicalMaterials()
     {
         var order = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.EvidenceBot);
 
         Assert.That(order, Is.Not.Null);
         Assert.That(order!.Recipe.Inputs, Is.EqualTo(new[]
         {
-            new ItemAmount(DefaultVessel.BasicMetals, 3_000),
+            new ItemAmount(DefaultVessel.BasicMetals, 65_000),
+            new ItemAmount(DefaultVessel.TechnicalMaterials, 35_000),
         }));
     }
 

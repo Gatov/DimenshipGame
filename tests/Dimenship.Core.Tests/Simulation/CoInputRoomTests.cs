@@ -20,8 +20,8 @@ public class CoInputRoomTests
     [Test]
     public void AssembleFrames_StartsInAFactoryBufferFilledWithModulesToItsAdmissionEdge()
     {
-        // Fifty modules and the twenty-five frames they become take the same volume. A buffer of
-        // modules is filled as far as a feed may fill it: to everything but the floor of one run's
+        // A run's four modules take less volume than the frame they become (1.6 and 4 permille of a
+        // hold). A buffer of modules is filled as far as a feed may fill it: to everything but the floor of one run's
         // frames (a facility's configured schematic keeps no floor of its own). No feed
         // could then bring one more module, the run is admitted, and its frames land inside
         // their own floor. Before the floors (co-input spec Decisions 2 and 3) this test filled
@@ -30,9 +30,9 @@ public class CoInputRoomTests
         var state = Shipped.State();
         var buffer = state.Vessel.Storages.Single(s => s.Id == DefaultVessel.FactoryABuffer);
         buffer.Stock.Clear();
-        buffer.Stock.Add(new StoredItem(DefaultVessel.Module, 2_950));
+        buffer.Stock.Add(new StoredItem(DefaultVessel.Module, 115_000));
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        Assert.That(engine.FillPermille(DefaultVessel.FactoryABuffer), Is.EqualTo(983), "fixture: full to the frames' floor");
+        Assert.That(engine.FillPermille(DefaultVessel.FactoryABuffer), Is.EqualTo(920), "fixture: full to the frame's floor");
 
         var queued = (CommandAccepted)engine.Execute(new QueueTask(
             new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.AssembleFrames, 1)),
@@ -64,7 +64,7 @@ public class CoInputRoomTests
         }
 
         Assert.That(task.IsFinished, Is.True, "the run never completed");
-        Assert.That(engine.Available(DefaultVessel.FactoryABuffer, DefaultVessel.RobotFrame), Is.EqualTo(25));
+        Assert.That(engine.Available(DefaultVessel.FactoryABuffer, DefaultVessel.RobotFrame), Is.EqualTo(1_000));
     }
 
     [Test]
@@ -117,19 +117,28 @@ public class CoInputRoomTests
     /// (<c>docs/reviews/2026-12-16-co-input-deadlock.md</c>). The bound is twice the prototype's
     /// count (the 4-bulkhead bound for 3.75 and 3.8, which the prototype did not measure), so a
     /// slide back to trickle-feeding fails here as well as a deadlock does.
+    /// <para>
+    /// The kilogram economy (<c>docs/superpowers/specs/2026-12-16-kilogram-economy-design.md</c>) moved
+    /// every recipe, so the bounds are now twice what each order measured on the new content, and the
+    /// vessel is stocked, because ten bulkheads are 8,200 kg of metal and the opening holds 6,200. A
+    /// bulkhead is now one run and an 800 kg blank, so the old sizes no longer reach the edge of Factory
+    /// Alpha's buffer, which holds the blanks of 31; forty bulkheads were added to stand where 3.8 and
+    /// up stood, an order whose blanks are more than the buffer holds.
+    /// </para>
     /// </summary>
     [Category("Slow")]
-    [TestCase("bulkhead", 3_750, 4_348)]
-    [TestCase("bulkhead", 3_800, 4_348)]
-    [TestCase("bulkhead", 4_000, 4_348)]
-    [TestCase("bulkhead", 6_000, 6_748)]
-    [TestCase("bulkhead", 10_000, 11_068)]
-    [TestCase("module", 2_500, 2_110)]
-    [TestCase("module", 10_000, 6_818)]
-    [TestCase("robot_frame", 5_000, 12_338)]
+    [TestCase("bulkhead", 3_750, 1_080)]
+    [TestCase("bulkhead", 3_800, 1_080)]
+    [TestCase("bulkhead", 4_000, 1_080)]
+    [TestCase("bulkhead", 6_000, 1_376)]
+    [TestCase("bulkhead", 10_000, 1_970)]
+    [TestCase("bulkhead", 40_000, 7_764)]
+    [TestCase("module", 2_500, 308)]
+    [TestCase("module", 10_000, 340)]
+    [TestCase("robot_frame", 5_000, 572)]
     public void OneOrderAlone_Completes_WithinTwiceThePrototype_AndKeepsEveryRoomRule(string item, long quantity, long bound)
     {
-        var engine = Shipped.Engine();
+        var engine = Shipped.StockedEngine();
         var plan = Order(engine, new ItemAmount(new ItemId(item), quantity));
         var watch = new RoomWatch(engine);
         var broken = new List<string>();
@@ -214,7 +223,7 @@ public class CoInputRoomTests
     {
         var engine = Shipped.Engine();
         var bulkheads = Order(engine, new ItemAmount(Bulkhead, 4_000));
-        engine.Advance(1_000);
+        engine.Advance(300); // mid-chain: the order finishes at 540 on the kilogram economy
         Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
 
         var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
@@ -243,7 +252,7 @@ public class CoInputRoomTests
     /// <summary>
     /// The Task 4 review's sequence, as the shell's Cancel reaches it: bulkheads, modules and a frame
     /// ordered together, the bulkheads cancelled with their kit in Factory Alpha's buffer, and a
-    /// second bulkhead order behind. The cancel frees 1,970 Component there; the modules' and the
+    /// second bulkhead order behind. The cancel frees 16 Components there; the modules' and the
     /// frame's runs spend it, so each plan's own pressing is cover it no longer needs. Before a plan
     /// stopped making what it was covered for, its surplus pressing came home as free stock while its
     /// press's output floor still counted it, the admitted prefix lost the frame's tasks, and the frame
@@ -257,7 +266,7 @@ public class CoInputRoomTests
         var bulkheads = Order(engine, new ItemAmount(Bulkhead, 4_000));
         var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
         var frame = Order(engine, new ItemAmount(DefaultVessel.RobotFrame, 1_000));
-        engine.Advance(2_100);
+        engine.Advance(200); // the bulkheads hold a press run's Components, and the modules and frame are not done
         Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
         Order(engine, new ItemAmount(Bulkhead, 2_000));
 
@@ -290,7 +299,7 @@ public class CoInputRoomTests
     {
         var engine = Shipped.Engine();
         var first = Order(engine, new ItemAmount(Bulkhead, 4_000));
-        engine.Advance(1_000);
+        engine.Advance(300); // mid-chain: the order finishes at 540 on the kilogram economy
         Assert.That(engine.Available(DefaultVessel.ReactorABuffer, new ItemId("hardened_blank")), Is.GreaterThan(0),
             "fixture: the cancel leaves hardened blanks at the reactor");
         Assert.That(engine.Execute(new CancelPlan(first.Id)), Is.InstanceOf<CommandAccepted>());
@@ -328,7 +337,7 @@ public class CoInputRoomTests
         var catalog = Shipped.Catalog;
         var interrupted = Shipped.Engine();
         Order(interrupted, new ItemAmount(Bulkhead, 4_000));
-        interrupted.Advance(1_000);
+        interrupted.Advance(300); // mid-order: it finishes at 540 on the kilogram economy
 
         Assert.That(interrupted.State.Vessel.Transports.Any(l => l.CargoQuantity > 0), Is.True,
             "fixture: cargo is aboard at the save");
@@ -342,7 +351,7 @@ public class CoInputRoomTests
 
         var straight = Shipped.Engine();
         Order(straight, new ItemAmount(Bulkhead, 4_000));
-        straight.Advance(2_500);
+        straight.Advance(1_800);
 
         Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
     }

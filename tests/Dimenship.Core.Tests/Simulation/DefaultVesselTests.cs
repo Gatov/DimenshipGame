@@ -46,7 +46,7 @@ public class DefaultVesselTests
     [Test]
     public void TheOpeningStock_OutlastsAnOperationalHour()
     {
-        // Nothing replaces Matter Mix: the extractor gathers hydrogen, and missions do not exist.
+        // Nothing aboard makes Matter Mix: the extractor gathers hydrogen, and only a mining trip brings rock.
         // With the chain quiet the stock is not being spent, and that is the point of a quiet open.
         var engine = Shipped.Engine();
 
@@ -54,7 +54,7 @@ public class DefaultVesselTests
 
         Assert.That(
             engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix),
-            Is.EqualTo(3_600_000),
+            Is.EqualTo(1_500_000),
             "quiet opening must not spend Matter Mix");
     }
 

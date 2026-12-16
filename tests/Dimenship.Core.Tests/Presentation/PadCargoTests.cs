@@ -42,7 +42,7 @@ public class PadCargoTests
             tasks.Select(t => t.Script.Action),
             Is.EquivalentTo(new[]
             {
-                new Transfer(DefaultVessel.MatterMix, 80_000, DefaultVessel.DockAHold, DefaultVessel.ResourceStorage),
+                new Transfer(DefaultVessel.MatterMix, 8_000_000, DefaultVessel.DockAHold, DefaultVessel.ResourceStorage),
                 new Transfer(DefaultVessel.BasicMetals, 5_000, DefaultVessel.DockAHold, DefaultVessel.ResourceStorage),
             }),
             "all of it, whatever it is: a pad's hold never holds a bot, so there is nothing to keep");
@@ -53,9 +53,9 @@ public class PadCargoTests
             Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         }
 
-        engine.Advance(300); // 85,000 down a line of 500 a tick, and the belt's length
+        engine.Advance(300); // 8,005 kg down a line of 500 kg a tick, and the belt's length
 
-        Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix), Is.EqualTo(before + 80_000));
+        Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix), Is.EqualTo(before + 8_000_000));
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.Zero);
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.BasicMetals), Is.Zero);
     }

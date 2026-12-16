@@ -337,18 +337,18 @@ public class RoomBudgetTests
     public void TheAdmittedPrefix_KeepsEveryUnfinishedTask_AcrossARunsStartAndCompletion()
     {
         // Factory Alpha, idle and set up for pressing, with one run each of forming, pressing and
-        // finishing queued by hand. Stocked with 11,250 Basic Metals and one run's Components, and
-        // no Hardened Blanks at all, the sum is exactly full: 900 + 20 (the Hardened Blanks' floor,
-        // their whole kit still to come) + 40 (the Components' floor is the bulkheads' kit and the
-        // pressing's output) + 20 (Plate Blanks) + 20 (Bulkheads) = 1,000 permille, and all three
+        // finishing queued by hand. Stocked with 21,900 kg of Basic Metals and one run's Components,
+        // and no Hardened Blanks at all, the sum is exactly full: 876 + 32 (the Hardened Blanks' floor,
+        // their whole kit still to come) + 20 (the Components' floor is the bulkheads' kit and the
+        // pressing's output) + 32 (Plate Blanks) + 40 (Bulkheads) = 1,000 permille, and all three
         // are admitted at the edge. Every step below is a change the engine makes; after each, the
         // prefix keeps every task still unfinished, the kit still fits, and every admitted input's
         // shortfall (the finishing's 100 Hardened Blanks) is still bookable.
         //
         // The completion is the step the first version of spec Decision 3 failed. The pressing's
-        // start frees 16 permille of metal, so the sum reads 984 at its completion; an idle facility
-        // that reserved its bulkiest output again (+20) would ask for 1,004, room the buffer does not
-        // have, and the Hardened Blanks' booking would be refused below their kit.
+        // start frees 3.2 permille of metal, so the sum reads about 997 at its completion; an idle
+        // facility that reserved its bulkiest output again (+40) would ask for about 1,037, room the
+        // buffer does not have, and the Hardened Blanks' booking would be refused below their kit.
         var state = Shipped.State();
         var engine = new SimulationEngine(Shipped.Catalog, state);
         var form = QueueByHand(engine, FormBlanks);
@@ -358,12 +358,12 @@ public class RoomBudgetTests
         var world = Collaborators.Over(Shipped.Catalog, state);
         var buffer = state.Vessel.Storages.Single(s => s.Id == DefaultVessel.FactoryABuffer);
         var factory = state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
-        world.Storage.Deposit(buffer.Id, DefaultVessel.BasicMetals, 11_250);
-        world.Storage.Deposit(buffer.Id, DefaultVessel.Component, 100);
+        world.Storage.Deposit(buffer.Id, DefaultVessel.BasicMetals, 21_900_000);
+        world.Storage.Deposit(buffer.Id, DefaultVessel.Component, 4_000);
 
         var admitted = world.Budget.Admit(buffer.Id);
         Assert.That(admitted.Tasks, Is.EqualTo(new[] { form.Id, press.Id, finish.Id }), "fixture: all three admitted");
-        Assert.That(world.Storage.FillPermille(buffer.Id), Is.EqualTo(920), "fixture: what is physically in");
+        Assert.That(world.Storage.FillPermille(buffer.Id), Is.EqualTo(880), "fixture: what is physically in");
 
         void StillAdmitted(string step)
         {
@@ -395,14 +395,14 @@ public class RoomBudgetTests
 
         // The pressing starts: its metals are withdrawn and its Components are pending.
         Assert.That(world.Budget.RunFits(buffer, press, admitted), Is.True, "fixture: the engine would start it");
-        world.Storage.Withdraw(buffer.Id, DefaultVessel.BasicMetals, 200);
+        world.Storage.Withdraw(buffer.Id, DefaultVessel.BasicMetals, 80_000);
         factory.Current = press.Id;
         press.RunActive = true;
         press.State = TaskState.Running;
         StillAdmitted("the pressing started");
 
         // It completes: the Components land, the task finishes, and the factory is idle.
-        world.Storage.Deposit(buffer.Id, DefaultVessel.Component, 100);
+        world.Storage.Deposit(buffer.Id, DefaultVessel.Component, 16_000);
         press.RunActive = false;
         press.CompletedRuns = 1;
         press.State = TaskState.Complete;
@@ -471,11 +471,11 @@ public class RoomBudgetTests
     [Test]
     public void FactoryAlphasHeadShares_SplitTheMetalsAndHardenedBlanks_AndNotTheComponentsItPresses()
     {
-        // All three stages queued by hand: one owner, the head. Its floors take 116 permille (metals
-        // 16, Hardened Blanks 20, Components 40 as both the bulkheads' kit and the pressing's output,
-        // Plate Blanks 20, Bulkheads 20). Components are made here, so only the metals and the
-        // Hardened Blanks, which arrive by line, are split: the room every other term leaves, 1,000 −
-        // 116 + their own 36 = 920 permille, in proportion 16 : 20.
+        // All three stages queued by hand: one owner, the head. Its floors take 156 permille (metals
+        // 32, the forming's 800 kg, Hardened Blanks 32, Components 20 as both the bulkheads' kit and
+        // the pressing's output, Plate Blanks 32, Bulkheads 40). Components are made here, so only the
+        // metals and the Hardened Blanks, which arrive by line, are split: the room every other term
+        // leaves, 1,000 − 156 + their own 64 = 908 permille, in proportion 32 : 32.
         var engine = Shipped.Engine();
         QueueByHand(engine, FormBlanks);
         QueueByHand(engine, DefaultVessel.PressComponents);
@@ -485,8 +485,8 @@ public class RoomBudgetTests
         var admitted = world.Budget.Admit(buffer);
         Assert.That(admitted.Tasks, Has.Count.EqualTo(3), "fixture: all three admitted");
 
-        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted) / 1_000_000, Is.EqualTo(408));
-        Assert.That(world.Budget.ShareVolume(buffer, HardenedBlank, admitted) / 1_000_000, Is.EqualTo(511));
+        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted) / 1_000_000, Is.EqualTo(454));
+        Assert.That(world.Budget.ShareVolume(buffer, HardenedBlank, admitted) / 1_000_000, Is.EqualTo(454));
         Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.Component, admitted), Is.Null);
     }
 

@@ -61,7 +61,9 @@ public class BuildQuoteTests
     [Test]
     public void FactoryBeta_IsQuotedAtFactoryAlpha_WithItsMetalsFromTheHold_AndAnEstimate()
     {
-        var engine = Shipped.Engine();
+        // A factory is 10,000 kg of metal, which the opening's 6,200 kg do not cover: on the real
+        // opening it is quoted with a shortage, so the clean quote is asked of a stocked hold.
+        var engine = Shipped.StockedEngine();
 
         var quote = Quote(engine, DefaultVessel.FactoryBBuffer, DefaultVessel.FactoryB,
             DefaultVessel.FactoryConstructionUnit);
@@ -69,7 +71,7 @@ public class BuildQuoteTests
         Assert.That(quote.Slot, Is.EqualTo(DefaultVessel.FactoryB));
         Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.FactoryConstructionUnit));
         Assert.That(quote.MadeAt, Is.EqualTo(DefaultVessel.FactoryA));
-        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.BasicMetals, 400) }));
+        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.BasicMetals, 10_000_000) }));
         Assert.That(quote.Short, Is.Empty);
         Assert.That(quote.Warnings, Is.Empty);
         Assert.That(quote.Blocking, Is.Empty);

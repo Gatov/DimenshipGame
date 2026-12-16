@@ -132,10 +132,12 @@ public class ReplayTests
         // The composer's build mode sends the unit to the slot's own buffer. Without that the unit
         // lands in the hold, the plan still reads ready, and the facility never builds — which is
         // exactly the silent difference between a harness and the game this test exists to stop.
+        // The hold is stocked, because the opening's 6,200 kg of metal does not pay for a 10,000 kg unit.
         var result = Run(Script("""
             {
               "scenario": "default_vessel",
               "endTick": 2000,
+              "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
               "demands": [
                 { "id": "build", "tick": 0, "item": "factory_construction_unit", "quantity": 1000, "assemble": "factory_b" }
               ]
@@ -231,10 +233,14 @@ public class ReplayTests
     }
 
     /// <summary>
-    /// A construction unit ordered at tick 0 and held at tick 20, once its metals have landed in
-    /// Factory Alpha's buffer, and a second unit ordered beside it. The held plan stays admitted
-    /// and keeps its kit and its unit's output room, 500 permille, so the second unit's floors do
-    /// not fit and it waits for the release.
+    /// A construction unit ordered at tick 0 and held at tick 180, once 9,000 of its 10,000 kg of
+    /// metals have landed in Factory Alpha's buffer, and a second unit ordered beside it at tick 20.
+    /// The held plan stays admitted and keeps its kit and its unit's output room, 733 permille, so
+    /// the second unit's floors (653) do not fit and it waits for the release; and the metals
+    /// standing there are more than the second unit's 8,000 kg kit, so its run is told they are
+    /// held, not missing. The hold is stocked as the scheduling scripts are, because the opening's
+    /// 6,200 kg pays for neither unit. Until the kilogram economy the hold came at tick 20, when a
+    /// unit's metals were a few hundred and had all landed; at 50 kg a tick they now take 200.
     /// <para>
     /// These two tests ran on situation-b-hold.json with its release dropped, where the held
     /// component upgrade's cargo filled the buffer. Since the co-input room rules a held plan
@@ -247,11 +253,12 @@ public class ReplayTests
         {
           "scenario": "default_vessel",
           "endTick": {{endTick}},
+          "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
           "demands": [
             { "id": "build_factory_c", "tick": 0, "item": "factory_construction_unit", "quantity": 1000, "assemble": "factory_c" },
             { "id": "build_reactor_b", "tick": 20, "item": "matter_reactor_construction_unit", "quantity": 1000, "assemble": "reactor_b" }
           ],
-          "commands": [ { "tick": 20, "command": "hold", "demand": "build_factory_c" } ]
+          "commands": [ { "tick": 180, "command": "hold", "demand": "build_factory_c" } ]
         }
         """);
 
@@ -411,7 +418,9 @@ public class ReplayTests
     {
         // K6d. The campaign is committed while Factory Alpha is the only factory, so without the
         // move Factory Beta is built and never works. The move to Reactor Beta, an empty slot, is
-        // refused with the kernel's sentence and changes nothing.
+        // refused with the kernel's sentence and changes nothing. Since the kilogram economy the
+        // campaign is 40 frames for the main hold and the move is at tick 300, after Factory Beta is
+        // built at 284 (move.json's notes say why).
         var script = Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "move.json")));
         var moved = Run(script);
         var unmoved = Run(script with { Commands = Array.Empty<ScriptedCommand>() });
@@ -426,7 +435,7 @@ public class ReplayTests
         Assert.That(Working(unmoved, "factory_b"), Is.Zero, "fixture: Beta had work without the move");
         Assert.That(Working(moved, "factory_b"), Is.GreaterThan(0));
         Assert.That(Campaign(moved), Is.LessThan(Campaign(unmoved)));
-        Assert.That(moved.Demands.Single(d => d.Demand.Id == "campaign_frames").Delivered, Is.EqualTo(1000));
+        Assert.That(moved.Demands.Single(d => d.Demand.Id == "campaign_frames").Delivered, Is.EqualTo(40_000));
     }
 
     [Test]

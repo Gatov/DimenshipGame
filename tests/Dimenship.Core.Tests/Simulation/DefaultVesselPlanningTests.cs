@@ -68,8 +68,9 @@ public class DefaultVesselPlanningTests
     {
         // The defect the scheduling baseline found: the second build read the first build's unit as
         // its own supply, planned only the haul into its slot, and never commissioned. With the
-        // hold as the planner's only supply, each build presses its own unit.
-        var engine = Shipped.Engine();
+        // hold as the planner's only supply, each build presses its own unit. Two factories are
+        // 20,000 kg of metal, which the stocked hold has and the opening does not.
+        var engine = Shipped.StockedEngine();
         foreach (var (slot, buffer) in new[]
                  {
                      (DefaultVessel.FactoryB, DefaultVessel.FactoryBBuffer),

@@ -41,16 +41,18 @@ public class UnfinishedPlayTests
             Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create(policy));
 
     /// <summary>
-    /// The two first choices that finish all four slots within the horizon: reactor_b and factory_b
-    /// under the relaxed player. The other six build their first slot (about tick 20,300) and then
-    /// stall at the second, with Resource Storage full of Basic Metals and the bulkheads' return to it
-    /// reading DestinationFull. That was not investigated (the owner stopped at "the first ten minutes
-    /// are fine"), so each is ignored by name with its reason and none is hidden by ignoring the test:
+    /// The first choices that finish all four slots within the horizon: every one under the relaxed
+    /// player, since the kilogram economy (all four by about tick 38,700). The attentive player builds
+    /// its first two slots (by about tick 7,100) and then stalls at the third, with Resource Storage
+    /// full and a return into it reading DestinationFull: it relaunches the tick a pad is unloaded and
+    /// mines faster than the bulkhead chain spends. That was not investigated, so each is ignored by
+    /// name with its reason and none is hidden by ignoring the test:
     /// <c>docs/reviews/2026-12-16-known-issues.md</c>.
     /// </summary>
     private static readonly HashSet<(string File, string Policy)> Finishing = new()
     {
         ("first-reactor_b.json", "relaxed"), ("first-factory_b.json", "relaxed"),
+        ("first-factory_c.json", "relaxed"), ("first-dock_b.json", "relaxed"),
     };
 
     private static IEnumerable<TestCaseData> EveryFirstChoice()
@@ -62,9 +64,9 @@ public class UnfinishedPlayTests
                 var data = new TestCaseData(file, policy);
                 yield return Finishing.Contains((file, policy))
                     ? data
-                    : data.Ignore("The hold fills with Basic Metals and blocks the second slot: the first slot is "
-                        + "built, the second never is within 100,000 ticks. Not the co-input deadlock, and not "
-                        + "investigated; see docs/reviews/2026-12-16-known-issues.md.");
+                    : data.Ignore("The hold fills and blocks the third slot: the first two slots are built, the "
+                        + "third never is within 100,000 ticks. Not the co-input deadlock, and not investigated; "
+                        + "see docs/reviews/2026-12-16-known-issues.md.");
             }
         }
     }
@@ -125,9 +127,9 @@ public class UnfinishedPlayTests
         // This pins the opening alone: Pad 1, the first miner, two trips, and the tick the first space
         // starts, which is after Pad 1 is built (the spec's players start the next space when the last
         // facility is built, and preparing first spent the opening metals' factory time). Run only far enough for the first trip home and the second away. The miner
-        // reaches the hangar at 298 and flies that tick; the trip lands at 508, the unload empties
-        // the pad's hold by 668, and an attentive player relaunches the tick it is empty.
-        var script = Unfinished("first-reactor_b.json") with { EndTick = 670 };
+        // reaches the hangar at 282 and flies that tick; the trip lands at 492, the unload of its 8,000 kg
+        // empties the pad's hold by 508, and an attentive player relaunches the tick it is empty.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 510 };
         var watch = new Watch(Policies.Create("attentive")!);
 
         var result = Replay.Run(
@@ -137,12 +139,12 @@ public class UnfinishedPlayTests
             result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.CommittedAtTick, o.ReadyAtTick)),
             Is.EqualTo(new[]
             {
-                ("mission_dock_construction_unit", (long?)0, (long?)180),
-                ("extraction_bot", 0, 298),
+                ("mission_dock_construction_unit", (long?)0, (long?)205),
+                ("extraction_bot", 0, 282),
             }),
             "Pad 1 and the first miner are ordered at once from the opening hold");
-        Assert.That(watch.PadBuiltAt, Is.EqualTo(180), "Pad 1 is built the tick its unit lands");
-        Assert.That(watch.Trips, Is.EqualTo(new[] { (298L, MissionPhase.Delivered), (668L, MissionPhase.Preparing) }),
+        Assert.That(watch.PadBuiltAt, Is.EqualTo(205), "Pad 1 is built the tick its unit lands");
+        Assert.That(watch.Trips, Is.EqualTo(new[] { (282L, MissionPhase.Delivered), (508L, MissionPhase.Preparing) }),
             "one trip home, and the next leaving as soon as the hold is unloaded");
         Assert.That(watch.PreparingAt, Is.Not.Null.And.GreaterThanOrEqualTo(watch.PadBuiltAt!.Value),
             "the first space is prepared only once Pad 1 is built");
@@ -155,6 +157,8 @@ public class UnfinishedPlayTests
     /// <summary>
     /// Spends every opening metal on components before the policy's first move, which is the
     /// misspend the reactor's EMERGENCY SYNTHESIS once existed for, and then lets the policy play.
+    /// 1,260 Components are 79 pressings of 80 kg, 6,320 kg against the opening's 6,300, so not a
+    /// kilogram of metal is left for Pad 1.
     /// </summary>
     private sealed class Misspend(IController inner) : IController
     {
@@ -167,7 +171,7 @@ public class UnfinishedPlayTests
             if (!_spent)
             {
                 _spent = true;
-                context.Order(new ItemAmount(new ItemId("component"), 1_200));
+                context.Order(new ItemAmount(new ItemId("component"), 1_260_000));
             }
 
             inner.Decide(context);
@@ -175,12 +179,15 @@ public class UnfinishedPlayTests
     }
 
     [Test]
+    [Category("Slow")]
     public void AVesselThatMisspentItsMetals_StillGetsAMiner()
     {
         // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5: with no metal, no
         // Matter Mix and no miner, the policy's own orders for Pad 1 and a miner plan on hydrogen, and
-        // nothing presses a synthesis button, which the shell no longer has.
-        var script = Unfinished("first-reactor_b.json") with { EndTick = 3 * Units.TicksPerHour };
+        // nothing presses a synthesis button, which the shell no longer has. Measured, it is slow: Pad 1's
+        // 6,000 kg and the miner's 300 kg are 31,500 kg of hydrogen at the extractor, so Pad 1 is built at
+        // 85,959 and the miner is ready at 90,460, about 25 operational hours. The horizon is 26.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 26 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
 
         var result = Replay.Run(

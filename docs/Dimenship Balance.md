@@ -1,7 +1,9 @@
 # Dimenship Balance
 
-Status: Draft, 2026-12-16. Nothing here is in the content yet. The change that puts it there is
-`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`.
+Status: Built, 2026-12-16, in content 0.3.0. The change that put it there is
+`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md` (Task 6 of
+`docs/superpowers/plans/2026-12-16-kilogram-economy.md`). `ShippedBalanceTests` holds aims 1, 2 and 4 below, the
+first slot's price and the buffer every schematic must fit, against the shipped content.
 
 This is the home of the economy's numbers: what things cost, what a trip brings, and why. Once the
 change is built, the JSON under `dimenship/content/` holds the values the game runs on and this
@@ -91,12 +93,18 @@ The unfinished vessel opens with four slots as bare hull. Each is prepared with 
 facility can be built, and the price rises with each slot started, whichever it is. A Rift trip
 brings 8,000 kg of Matter Mix, which refines to 1,600 kg of metal.
 
-| Slot started | Bulkheads | Metal | In Matter Mix | Rift trips |
-|---|---:|---:|---:|---:|
-| First | 6 | 4,920 kg | 24,600 kg | about 3 |
-| Second | 10 | 8,200 kg | 41,000 kg | about 5 |
-| Third | 16 | 13,120 kg | 65,600 kg | about 8 |
-| Fourth | 24 | 19,680 kg | 98,400 kg | about 12 |
+| Slot started | Bulkheads | Metal | In Matter Mix | Rift trips | Built at, relaxed | Built at, attentive |
+|---|---:|---:|---:|---:|---:|---:|
+| First | 6 | 4,920 kg | 24,600 kg | about 3 | 5,748 to 8,098 | 2,929 to 3,569 |
+| Second | 10 | 8,200 kg | 41,000 kg | about 5 | 13,209 to 16,359 | 6,505 to 7,145 |
+| Third | 16 | 13,120 kg | 65,600 kg | about 8 | 23,717 to 26,864 | not built |
+| Fourth | 24 | 19,680 kg | 98,400 kg | about 12 | 37,698 to 38,736 | not built |
+
+The two right-hand columns are measured: the tick each slot's facility was built in the unfinished
+replays (`tools/Dimenship.Replay/scripts/unfinished/first-*.json`, all four first choices, under the
+`relaxed` and `attentive` players), as a range over the four. `ShippedBalanceTests.AFirstSpace_CostsAboutThreeRiftTrips`
+walks the first slot's price back to rock and finds 3.075 trips. The attentive player stalls at the
+third slot with Resource Storage full (`docs/reviews/2026-12-16-known-issues.md`, issue 1).
 
 The facility's own construction unit comes on top. Its opening hold is 6,300 kg of Basic Metals and
 1,500 kg of Hydrogen, with no Matter Mix: one pad and one miner, and hydrogen for one miner more.
@@ -121,10 +129,12 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 |---|---|
 | Extractor | 20 kg a minute, always on |
 | Synthesis | 5 kg of hydrogen makes 1 kg of metal |
-| One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, about 8 more to make the metal and the bot |
+| One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, about 8 more to make the metal and the bot. Measured with a pad and nothing else in the hold or the extractor's buffer: 4,632 ticks, 77.2 game minutes (`ShippedBalanceTests`) |
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
-- **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. A player who
+- **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. Measured on the
+  unfinished vessel with every opening metal pressed into components first, Pad 1 is built at 85,959
+  and the miner is ready at 90,460 (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who
   spends the opening metal before the first pad restarts: nothing but the opening minutes is lost.
   Once a cancelled order gives its unused material back, cancelling will do as well; that waits for
   the simpler room rules.
@@ -161,6 +171,10 @@ ticks; divide by 5 for seconds at the demo's ×5.
 - A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
   reactor is the bottleneck by then, which is the reason to build a second.
 
-**Not measured:** the hydrogen path, which is arithmetic, because the planner cannot order it yet;
-parts and bulkheads; upgrades; and anything later than the second pad. The second pad was timed with
-500 kg less opening rock, which does not change the refining time.
+The built content gives the last column's numbers: the recorded checkpoints end at tick 1,898, the lead
+goes to Mara at 1,458, and the two-bot trip is home at 1,796, 102 ticks before her reply.
+
+**Not measured:** upgrades, which do not exist; parts outside the bulkhead chain; and the October
+scheduling experiment at changeover 60 against 120 (above). The second pad was timed with 500 kg less
+opening rock, which does not change the refining time. The hydrogen path is measured above, and the
+bulkheads in the slot table.

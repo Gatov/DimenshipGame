@@ -10,46 +10,50 @@ rules next. This file is the list of what is still open, so that none of it is r
 Each section says what happens, how to see it, whether master has it too, and where any work in progress
 lives.
 
-## 1. The hold fills with Basic Metals and blocks the second slot
+## 1. The hold fills and blocks the third slot
 
-**What happens.** In six of the eight first-choice runs of the unfinished vessel
-(`EverySlot_CanBeFirst_AndAllFourAreFinished`, 100,000 ticks each) the first slot is built (about tick
-20,300) and the second never is. Its order (`bulkhead#6`) is committed and never completes. At the end
-Resource Storage is full (`basic_metals 77170/80000`), and the returns into it (`factory_a_return`,
-`reactor_b_return`) read `DestinationFull`. The policy keeps mining into a nearly full hold. This is not the
-co-input deadlock (`docs/reviews/2026-12-16-co-input-deadlock.md`), which the room change removed. It may be
-the replay policy's fault (it never stops mining) or the economy's (nothing consumes metals while the
-second slot waits); it was not investigated.
+**What happens.** Measured again after the kilogram economy (Task 6 of
+`docs/superpowers/plans/2026-12-16-kilogram-economy.md`; content 0.3.0). Under the relaxed player every
+first choice now finishes all four slots. Under the attentive player each builds its first two slots (by
+about tick 7,100) and the third never is: its bulkhead order (`bulkhead#8`, 16 bulkheads) is committed and
+stops one run short, with Resource Storage full (953 permille on average over the run, 1,000 at its peak) and
+the returns into it (`reactor_b_return`) reading `DestinationFull`, while the feed out of it waits on the 60 kg
+of metal it lacks. The attentive player relaunches the tick a pad is unloaded, 8,000 kg of Matter Mix every
+226 ticks, and the bulkhead chain spends it more slowly than that (the treatment lines carry 11 kg a tick),
+so the hold fills. This is not the co-input deadlock (`docs/reviews/2026-12-16-co-input-deadlock.md`). It may
+be the replay policy's fault (it never stops mining) or the economy's; it was not investigated. Before the
+kilogram economy the same stall came one slot earlier, at the second, in six of the eight runs.
 
 | First choice | Policy | Facilities finished |
 | :--- | :--- | :--- |
-| reactor_b | attentive | reactor_b 20304; the other three not finished |
-| reactor_b | relaxed | reactor_b 20915, factory_b 27752, factory_c 36039, dock_b 50251 |
-| factory_b | attentive | factory_b 20300; the other three not finished |
-| factory_b | relaxed | factory_b 20911, reactor_b 27162, factory_c 35576, dock_b 49781 |
-| factory_c | attentive | factory_c 20302; the other three not finished |
-| factory_c | relaxed | factory_c 20913; the other three not finished |
-| dock_b | attentive | dock_b 20302; the other three not finished |
-| dock_b | relaxed | dock_b 20913; the other three not finished |
+| reactor_b | attentive | reactor_b 3251, factory_b 6567; factory_c and dock_b not finished |
+| reactor_b | relaxed | reactor_b 6639, factory_b 16359, factory_c 26864, dock_b 38736 |
+| factory_b | attentive | factory_b 3567, reactor_b 7141; factory_c and dock_b not finished |
+| factory_b | relaxed | factory_b 8097, reactor_b 15557, factory_c 26066, dock_b 37938 |
+| factory_c | attentive | factory_c 3569, reactor_b 7145; factory_b and dock_b not finished |
+| factory_c | relaxed | factory_c 8098, reactor_b 15559, factory_b 26067, dock_b 37938 |
+| dock_b | attentive | dock_b 2929, reactor_b 6505; factory_b and factory_c not finished |
+| dock_b | relaxed | dock_b 5748, reactor_b 13209, factory_b 23717, factory_c 37698 |
 
 **Reproduce.** `dotnet run --project tools/Dimenship.Replay -- dimenship/content
 tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive`, and read `Facilities finished`
-and `Unfinished work`. The six cases are ignored by name in `UnfinishedPlayTests`, each citing this file; the
-two that finish still run (`[Category("Slow")]`).
+and `Unfinished work`. The four attentive cases are ignored by name in `UnfinishedPlayTests`, each citing this
+file; the four that finish still run (`[Category("Slow")]`).
 
 **Master.** Cannot be told apart: master stalls on the first order (the co-input deadlock), so it never
 reaches a second slot.
 
 **Work in progress.** None.
 
-## 2. The first slot is slow
+## 2. The first slot was slow
 
-**What happens.** Six bulkheads take about 19,800 ticks (attentive) to 20,400 (relaxed) to arrive, about 5.5
-operational hours, so the first slot is built at 20,304 and 20,915. The second miner is ordered at tick 1,641
-(attentive) or 3,441 (relaxed) and is not made until about 20,120 or 20,731, because it queues behind the
-bulkheads at Factory Alpha (room is first come, first served). The first ten minutes themselves are fine:
-Pad 1 is built at 180, the first miner is ready and flies at 298, and the second trip leaves at 668
-(attentive). Nothing reads frozen or blocked in the first 3,600 ticks, but nothing is fitted either.
+**What happens.** Before the kilogram economy six bulkheads took about 19,800 ticks (attentive) to 20,400
+(relaxed) to arrive, so the first slot was built at 20,304 and 20,915, and the second miner queued behind them
+at Factory Alpha until about 20,120. Measured again on content 0.3.0 (first choice reactor_b): the six
+bulkheads arrive at 1,866 (attentive) and 2,736 (relaxed), Reactor Beta is built at 3,251 and 6,639, and the
+attentive player's second miner, ordered at 1,174, is ready at 1,651. Pad 1 is built at 205, the first miner is
+ready and flies at 282, and the second trip leaves at 508 (attentive). This section is kept for the record;
+the pacing is now the balance document's (`docs/Dimenship Balance.md`).
 
 **Reproduce.** The replay above; `Controller orders` gives the ready ticks.
 
@@ -101,12 +105,47 @@ Two came out later and were accepted by the owner: the smoke script's `frame` an
 Room at a buffer is first come, first served: a newer, more urgent order waits behind older kits, and priority
 ranks selection only among work that has room. That is the owner's decision (2026-12-16).
 
+Since the kilogram economy it costs more. In e1-b (situation B), the expedition's ten bulkheads ready in 1,858
+ticks under queue order, in 1,686 with one priority on the expedition (`e1-b-manual.json`), and in 978 under the
+improved controller, which holds the upgrade (988 on a quiet vessel, `e1-b-alone.json`). The upgrade's admitted
+kits are 800 kg each and hold Factory Alpha's room ahead of the expedition, so the hold readies it and the
+priority barely does. Before, one priority came within a minute of the improved controller.
+`ExperimentTests.InSituationB_OnePriorityOnTheExpedition_ReadiesItSoonerThanQueueOrder_ButNoLongerMatchesTheImprovedController`
+pins the new reading.
+
 ## 9. Task 5 was not built, and the first-choice price measurement was not taken
 
 Neither the seeded property check nor the exhaustive sweep (Task 5 of the co-input plan) exist. The
 first-choice table in `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md` is therefore not filled
-in, and no price was changed. Two of the eight runs (reactor_b and factory_b under the relaxed player) do
-finish all four slots, which is a data point and not the measurement.
+in, and no price was changed. Four of the eight runs (every first choice under the relaxed player) finish
+all four slots since the kilogram economy, which is a data point and not the measurement.
+
+## 10. A held plan's room keeps a large kit out for good
+
+**What happens.** Two replays under the `improved` controller never finish, since the kilogram economy made a
+construction unit's kit most of a facility buffer. Both belong to the simpler room rules.
+
+- **e1-c-held-out.json.** The improved controller holds its own restock plans (`bulkhead#1`, `robot_frame#2`)
+  while departing repairs want Factory Alpha, and a held plan keeps its kit's room (the Core notes' room rule).
+  Factory Beta's construction unit needs 733 permille of Factory Alpha's buffer (10,000 kg of metal is 400, the
+  unit itself 333), which never fits beside them. Admission is a task-id prefix, so every repair ordered after
+  the unit (repair_3 to repair_7) waits behind it, the controller never releases its restock because the repairs
+  still want the factory, and Factory Alpha's buffer stands empty from about tick 1,500 to the end. Queue order
+  and replenishment finish everything. C is held out and is not tuned, so
+  `ControllerTests.UnderTheImprovedController_EveryScriptedDemandOfTheExperiment_IsDelivered("e1-c-held-out.json")`
+  is ignored by name, citing this entry.
+- **situation-b-contested.json.** The expedition's ten frames, raised to High, reach Launch Pad Alpha's hold
+  before its construction unit. A frame is 80 permille of a facility buffer, so the ten take 800, and the unit's
+  333 never fits: `dock_a_supply` stops at 600 of 1,000 milli, `DestinationFull`, and Dock Alpha is never built.
+  Under queue order and replenishment the unit lands first and Dock Alpha is built at 691. No test pins it.
+
+**Reproduce.** `dotnet run --project tools/Dimenship.Replay -- dimenship/content
+tools/Dimenship.Replay/scripts/e1-c-held-out.json improved` (and `situation-b-contested.json improved`), and
+read `Unfinished work`.
+
+**Master.** Not reachable before the kilogram economy: the units were a small part of a buffer.
+
+**Work in progress.** None. Raising the scripts' stock does not help.
 
 ## Next step: simpler room rules
 

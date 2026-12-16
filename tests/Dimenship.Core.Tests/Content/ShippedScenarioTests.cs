@@ -51,8 +51,8 @@ public class ShippedScenarioTests
             .ToList();
         Assert.That(
             aboard,
-            Is.EquivalentTo(new[] { ("resource_storage", "basic_metals", 2_400L), ("resource_storage", "hydrogen", 18_000L) }),
-            "2.4 Basic Metals and 18 Hydrogen, and nothing else aboard");
+            Is.EquivalentTo(new[] { ("resource_storage", "basic_metals", 6_300_000L), ("resource_storage", "hydrogen", 1_500_000L) }),
+            "6,300 kg of Basic Metals and 1,500 kg of Hydrogen, and nothing else aboard (the kilogram economy's revision)");
 
         var unfinished = scenario.Unfinished!;
         Assert.That(unfinished.Material.Value, Is.EqualTo("bulkhead"));
@@ -100,7 +100,9 @@ public class ShippedScenarioTests
         // presses ASSEMBLE on a miner once, and the order plans on hydrogen and finishes by itself.
         var catalog = Shipped.Catalog;
         var engine = SimulationEngine.NewGame(catalog, Shipped.Unfinished);
-        Accept(engine, new OrderGoal(new ItemAmount(DefaultVessel.Component, 1_200)));
+        // 79 press runs of 80 kg: the 6,300 kg of opening metal and 20 kg more, which the order
+        // synthesizes from 100 kg of the opening hydrogen.
+        Accept(engine, new OrderGoal(new ItemAmount(DefaultVessel.Component, 1_260_000)));
         Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "every opening metal went into components");
 
         var miner = RecipeOrder.For(catalog, Shipped.Unfinished, DefaultVessel.ExtractionBot)!.Order;

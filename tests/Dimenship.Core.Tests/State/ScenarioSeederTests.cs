@@ -45,10 +45,10 @@ public class ScenarioSeederTests
 
         Assert.That(
             hold.Stock.Single(s => s.Item == DefaultVessel.MatterMix).Amount,
-            Is.EqualTo(3_600_000));
+            Is.EqualTo(1_500_000));
         Assert.That(
             hold.Stock.Single(s => s.Item == DefaultVessel.BasicMetals).Amount,
-            Is.EqualTo(40_000));
+            Is.EqualTo(6_200_000));
     }
 
     [Test]

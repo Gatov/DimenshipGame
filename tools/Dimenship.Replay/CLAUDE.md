@@ -64,7 +64,8 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   itself (`2026-12-16-kilogram-economy-design.md`, Decision 5; `AVesselThatMisspentItsMetals_StillGetsAMiner`). With no build order
   they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
-  and its non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter "TestCategory!=Slow"` skips it). Two of its
-  eight first choices finish all four slots (reactor_b and factory_b, relaxed); the other six stall at the second slot and are
-  ignored by name, each citing `docs/reviews/2026-12-16-known-issues.md`. `--ignore-hash` drops the final-state hash line for a commit that
+  and its non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter "TestCategory!=Slow"` skips it). Four of its
+  eight first choices finish all four slots (every one under `relaxed`, since the kilogram economy); the four under `attentive`
+  build two slots, stall at the third and are ignored by name, each citing `docs/reviews/2026-12-16-known-issues.md`.
+  `AVesselThatMisspentItsMetals_StillGetsAMiner` is `Slow` too: a true misspend leaves Pad 1 to hydrogen, about 25 operational hours. `--ignore-hash` drops the final-state hash line for a commit that
   moves the save version.
