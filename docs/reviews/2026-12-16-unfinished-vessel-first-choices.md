@@ -61,9 +61,14 @@ policies and by how much, and recommend prices. Until the owner says so, prices 
 
 ## A design issue for the owner, found in Task 10's playtest
 
-CONFIRM PREPARE orders the first batch of bulkheads at once (spec Decision 3). On the opening hold that
-takes the 2.4 Basic Metals meant for Pad 1, then waits for Matter Mix the vessel does not have. A first-time
-player who prepares a slot before building Pad 1 therefore stalls, and EMERGENCY SYNTHESIS on Reactor
-Alpha is the only way back (seen in the Task 10 playtest). The spec asks for the immediate
-order, so it was kept. Options for the owner: leave it and say so on the bare plate, hold the order until
+CONFIRM PREPARE ordered the first batch of bulkheads at once (spec Decision 3 as first written). On the opening hold that
+took the 2.4 Basic Metals meant for Pad 1, then waited for Matter Mix the vessel does not have. A first-time
+player who prepared a slot before building Pad 1 therefore stalled, and EMERGENCY SYNTHESIS on Reactor
+Alpha was the only way back (seen in the Task 10 playtest). The spec asked for the immediate
+order, so it was kept at the time. Options for the owner: leave it and say so on the bare plate, hold the order until
 Pad 1 is built, or have PREPARE only start the preparation and leave ORDER BULKHEADS to a second press.
+
+**Resolved 2026-12-16.** The owner chose the third option, and it is built: CONFIRM PREPARE fixes the price and
+lays the supply line and orders nothing; ORDER BULKHEADS is a second, separate press (spec Decision 3, amended).
+`PreparingFirstTests` pins that preparing first leaves the opening Basic Metals free and Pad 1 is built on the
+same tick as it would have been.

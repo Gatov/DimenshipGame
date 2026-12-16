@@ -188,7 +188,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _actionFor = selectedId;
             _buildGate.Disarm();
             _prepareGate.Disarm();
-            _orderAfterPrepare = null;
             _refusal = null;
         }
 

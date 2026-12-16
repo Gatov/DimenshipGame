@@ -12,8 +12,8 @@ namespace Dimenship.Ui;
 /// <summary>
 /// The inspector's controls for an unfinished vessel
 /// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, What the player sees and
-/// Decisions 2, 3 and 7): PREPARE SPACE on a bare slot, ORDER for what a preparing slot still owes,
-/// and a built reactor's EMERGENCY SYNTHESIS. Every reading comes from a kernel projection
+/// Decisions 2, 3 and 7): PREPARE SPACE on a bare slot, which orders nothing, ORDER for what a
+/// preparing slot still owes, and a built reactor's EMERGENCY SYNTHESIS. Every reading comes from a kernel projection
 /// (<see cref="SpacePreparation"/>, <see cref="EmergencySynthesis"/>) and every word naming the
 /// material from the catalog, so this file decides only what to show and which command a press
 /// sends. A part of the panel and not a panel of its own, because it shares the one action button,
@@ -27,16 +27,6 @@ public sealed partial class FacilityInspectorPanel
     /// other selection.
     /// </summary>
     private readonly ConfirmGate _prepareGate = new();
-
-    /// <summary>
-    /// The slot whose PREPARE was just accepted, whose first batch is ordered on the next delivery.
-    /// Not at the press: the batch is <see cref="SpacePreparation.Remainder"/>, which reads the
-    /// space as preparing, and the panel sees that only in the snapshot the command rebuilt. Working
-    /// the batch out at the press would be a second copy of the projection's rule, and one that
-    /// forgot the batch limit would order the deadlock back. Cleared by a selection change, which
-    /// leaves the slot preparing and offering ORDER, so no press is lost.
-    /// </summary>
-    private ExecutorId? _orderAfterPrepare;
 
     /// <summary>
     /// The scenario being played: the shell scene run on its own from the editor has no start
@@ -116,19 +106,6 @@ public sealed partial class FacilityInspectorPanel
             ShellMath.Fill(space.Fitted, space.Price),
             new IconRef("item", space.Material.Value));
 
-        if (_orderAfterPrepare == executor.Id)
-        {
-            _orderAfterPrepare = null;
-            if (space.Remainder is { } first)
-            {
-                OrderRemainder(first);
-
-                // The order just rebuilt the snapshot, and the next delivery shows its plan; until
-                // then the button would offer a second batch beside the first.
-                return;
-            }
-        }
-
         if (space.Plan is { } plan)
         {
             _actionButton.Text = "VIEW PLAN";
@@ -150,9 +127,12 @@ public sealed partial class FacilityInspectorPanel
     }
 
     /// <summary>
-    /// The first press arms; the second starts the space. Accepted, the first batch is ordered on
-    /// the next delivery (<see cref="_orderAfterPrepare"/>); refused, the kernel's sentence shows
-    /// and the slot stays bare.
+    /// The first press arms; the second starts the space: it fixes the price and lays the supply
+    /// line, and orders nothing. The bulkheads are the player's second, separate press (ORDER
+    /// BULKHEADS, offered on the next snapshot), because the first batch draws the hold's free
+    /// Basic Metals, which on the opening hold are the 2.4 Pad 1 is built from (unfinished vessel
+    /// spec, Decision 3 as amended 2026-12-16). Refused, the kernel's sentence shows and the slot
+    /// stays bare.
     /// </summary>
     private void OnPreparePressed(ExecutorId slot, string price)
     {
@@ -175,7 +155,6 @@ public sealed partial class FacilityInspectorPanel
         }
 
         ShowRefusal(null);
-        _orderAfterPrepare = slot;
     }
 
     /// <summary>
