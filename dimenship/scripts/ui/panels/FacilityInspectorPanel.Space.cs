@@ -85,7 +85,7 @@ public sealed partial class FacilityInspectorPanel
 
     /// <summary>
     /// A space being prepared: how much is fitted, then the plan bringing the rest, or the order for
-    /// the next batch when none is under way (spec Decision 3). Neither takes a second press: VIEW
+    /// everything the space still owes, when none is under way (spec Decision 3). Neither takes a second press: VIEW
     /// PLAN changes nothing, and ORDER commits no more than the space still owes, which the kernel
     /// would refuse past anyway.
     /// </summary>
@@ -129,7 +129,7 @@ public sealed partial class FacilityInspectorPanel
     /// <summary>
     /// The first press arms; the second starts the space: it fixes the price and lays the supply
     /// line, and orders nothing. The bulkheads are the player's second, separate press (ORDER
-    /// BULKHEADS, offered on the next snapshot), because the first batch draws the hold's free
+    /// BULKHEADS, offered on the next snapshot), because that order draws the hold's free
     /// Basic Metals, which on the opening hold are the 2.4 Pad 1 is built from (unfinished vessel
     /// spec, Decision 3 as amended 2026-12-16). Refused, the kernel's sentence shows and the slot
     /// stays bare.
@@ -158,7 +158,7 @@ public sealed partial class FacilityInspectorPanel
     }
 
     /// <summary>
-    /// Orders one batch of what the space owes, through the composer's own door with no slot, so it
+    /// Orders everything the space still owes in one order, through the composer's own door with no slot, so it
     /// is an ordinary plan for the material (spec Decision 3) and never reads as the slot's
     /// construction. A refusal leaves the space preparing and ORDER offered again.
     /// </summary>
