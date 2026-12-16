@@ -28,9 +28,10 @@ namespace Dimenship.Replay;
 /// <item>A delivered trip's cargo in the pad's hold: unload it to the main hold.</item>
 /// <item>The pad idle, and its hold empty for <paramref name="restTicks"/> since it emptied: launch
 /// with as many free miners as the site and two allow.</item>
-/// <item>The first facility of the build order not yet built: prepare its space when bare, order
-/// the next batch of what its space still owes (the projection offers one only while no batch is
-/// under way, and at most three bulkheads), and order its construction once the space is ready.</item>
+/// <item>Once Pad 1 is built, the first facility of the build order not yet built: prepare its space
+/// when bare, order everything its space still owes in one order (the projection offers the whole
+/// remainder, and nothing while a plan covers it), and order its construction once the space is
+/// ready.</item>
 /// </list>
 /// <para>
 /// It names no shipped id, so it plays any vessel laid out the same way, and finds each thing by
@@ -89,7 +90,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         MakeMiners(context, rules);
         Unload(context, rules);
         Launch(context, rules);
-        BuildNext(context);
+        BuildNext(context, rules);
     }
 
     /// <summary>Step 1: the first pad, from the opening hold.</summary>
@@ -199,12 +200,19 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
 
     /// <summary>
     /// Step 6: the first slot of the build order not yet built, and only that one, so the next space
-    /// is started when the last facility is built, as the spec's two players do. Preparing is the
-    /// shell's one press: the command, then the order for what the space owes, read again from the
-    /// fresh snapshot the command left.
+    /// is started when the last facility is built, as the spec's two players do. Nothing is started
+    /// before Pad 1 is built: Pad 1 is a facility, so it is the last one built before the first space,
+    /// and preparing first spent the opening metals' factory time on bulkheads while the pad's unit
+    /// waited. Preparing is the shell's one press: the command, then the order for what the space owes,
+    /// read again from the fresh snapshot the command left.
     /// </summary>
-    private static void BuildNext(ControllerContext context)
+    private static void BuildNext(ControllerContext context, Rules rules)
     {
+        if (!context.Snapshot.Executors.Single(e => e.Id == rules.Pad.Id).Built)
+        {
+            return;
+        }
+
         var slot = context.BuildOrder.FirstOrDefault(f => !context.Snapshot.Executors.Single(e => e.Id == f).Built);
         if (slot == default)
         {

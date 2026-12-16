@@ -49,11 +49,13 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   know it works"). A script may carry `buildOrder`, bare slots of its scenario, each once; the
   `scripts/unfinished/first-*.json` scripts give one per first choice. The policies `attentive`
   and `relaxed` (`UnfinishedPlay`, rest 0 and 600 ticks between an unloaded pad and the next trip)
-  build Pad 1, make miners, fly, unload, synthesize when the metals are gone, and prepare and build
-  the first unbuilt slot of the order (a slot's bulkheads in batches of three, the next once the last plan ends, because `SpacePreparation.Remainder` offers no more), each move through a shell projection. With no build order
+  build Pad 1, make miners, fly, unload, synthesize when the metals are gone, and, once Pad 1 is built,
+  prepare and build the first unbuilt slot of the order (its bulkheads in one order for the whole remainder, which
+  `SpacePreparation.Remainder` offers and withdraws while a plan covers it), each move through a shell projection.
+  The first space waits for Pad 1 because preparing first spent the opening metals' factory time. With no build order
   they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
-  and its non-recursive glob. **No first choice finishes a slot today**, because of the co-input deadlock
-  (`docs/reviews/2026-12-16-co-input-deadlock.md`), so `EverySlot_CanBeFirst_AndAllFourAreFinished` is
-  `[Ignore]`d until the kernel fix lands; `--ignore-hash` drops the final-state hash line for a commit that
+  and its non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter "TestCategory!=Slow"` skips it). Two of its
+  eight first choices finish all four slots (reactor_b and factory_b, relaxed); the other six stall at the second slot and are
+  ignored by name, each citing `docs/reviews/2026-12-16-known-issues.md`. `--ignore-hash` drops the final-state hash line for a commit that
   moves the save version.

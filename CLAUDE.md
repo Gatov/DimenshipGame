@@ -191,6 +191,7 @@ dotnet test tests/Dimenship.Shell.Tests
 dotnet test tests/Dimenship.ShellModel.Tests
 dotnet test tests/Dimenship.Replay.Tests
 dotnet test DimenshipGame.sln          # all four suites
+dotnet test DimenshipGame.sln --filter "TestCategory!=Slow"   # skips the long runs
 
 # A replay: content root, then script. Prints a Markdown report to stdout.
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/smoke.json

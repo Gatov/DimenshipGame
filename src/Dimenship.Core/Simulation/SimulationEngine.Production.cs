@@ -388,13 +388,18 @@ public sealed partial class SimulationEngine
         // Room is checked before anything is consumed. A facility that cannot place its output
         // must not shred its input for nothing.
         //
-        // It is measured against the volume the run's own inputs are about to free, not against
-        // the volume they still occupy. A buffer full of the metal a run consumes has no room for
-        // the components that metal becomes, so checking it before the withdrawal would deadlock
-        // every facility whose feed line kept its buffer full. A run whose output is bulkier than
-        // its inputs still needs the difference to be free, which this says and the previous
-        // wording did not.
-        if (_storage.RoomAfterConsuming(instance, schematic) < schematic.Output.Quantity)
+        // The run rule of the co-input spec (Decision 2, rule 2): the task must be admitted, and
+        // the buffer's one sum, every item topped up to its floor, must still fit with the run's
+        // inputs withdrawn and its output pending. A run whose output stays inside its own floor
+        // asks for no room at all; one whose output item already sits in the buffer beyond its
+        // floor waits for that earlier output to leave. Without the floors a run's output, waiting
+        // in the buffer, could fill the room a co-input's kit needs, and the bulkhead cycle came
+        // back with the outputs in the blanks' place.
+        //
+        // An unadmitted task is not ready, so no run starts toward it and no switch-over begins
+        // toward it either (spec Calls 6). It reads DestinationFull: the buffer has no room for
+        // its kit, which is the reason a transfer row already gives for the same wait (spec D7).
+        if (!_budget.RunFits(instance, task, Admitted(storage)))
         {
             reason = PostponeReason.DestinationFull;
             return false;
@@ -512,9 +517,15 @@ public sealed partial class SimulationEngine
         var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
         var storage = executor.LocalStorage;
 
-        // The plain room, not the deliverable room: the reservation a transport line is kept out
-        // of is being held for exactly this deposit.
-        if (Room(storage, schematic.Output.Item) < schematic.Output.Quantity)
+        // The occupancy the buffer will read once this output and every cargo aboard has landed,
+        // each holding floored once (co-input plan, Calls 8). The run's output was counted as
+        // pending from its start, inside the floor the run rule kept for it, and cargo aboard
+        // booked its room beside it, so this always fits in play and RunAwaitingDeposit is a
+        // defensive path. Ignoring the cargo would let a deposit take room a booked head is about
+        // to land in; comparing a quantity with a floored room instead would refuse by a rounding
+        // unit exactly where the start check, flooring each holding once, said yes.
+        if (_storage.Find(storage) is null
+            || !_storage.Fits(storage, new[] { schematic.Output }, countAboard: true))
         {
             task.RunAwaitingDeposit = true;
             Postpone(executor, task, PostponeReason.DestinationFull, new Dictionary<string, long>

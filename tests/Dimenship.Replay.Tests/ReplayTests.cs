@@ -230,47 +230,64 @@ public class ReplayTests
             Is.GreaterThan(0), "the hold never reached Factory Alpha");
     }
 
-    /// <summary>situation-b-hold.json with the release dropped and the run cut to <paramref name="endTick"/>.</summary>
-    private static ReplayScript HeldForGood(long endTick)
-    {
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "situation-b-hold.json")))!;
-        tree["endTick"] = endTick;
-        tree["commands"]!.AsArray().RemoveAt(1);
-        return Script(tree.ToJsonString());
-    }
+    /// <summary>
+    /// A construction unit ordered at tick 0 and held at tick 20, once its metals have landed in
+    /// Factory Alpha's buffer, and a second unit ordered beside it. The held plan stays admitted
+    /// and keeps its kit and its unit's output room, 500 permille, so the second unit's floors do
+    /// not fit and it waits for the release.
+    /// <para>
+    /// These two tests ran on situation-b-hold.json with its release dropped, where the held
+    /// component upgrade's cargo filled the buffer. Since the co-input room rules a held plan
+    /// books no further than its floors and the construction runs are admitted ahead of it, so
+    /// that script no longer blocks anything. A held plan's kit still keeps its room, which is
+    /// what this stages.
+    /// </para>
+    /// </summary>
+    private static ReplayScript HeldConstruction(long endTick) => Script($$"""
+        {
+          "scenario": "default_vessel",
+          "endTick": {{endTick}},
+          "demands": [
+            { "id": "build_factory_c", "tick": 0, "item": "factory_construction_unit", "quantity": 1000, "assemble": "factory_c" },
+            { "id": "build_reactor_b", "tick": 20, "item": "matter_reactor_construction_unit", "quantity": 1000, "assemble": "reactor_b" }
+          ],
+          "commands": [ { "tick": 20, "command": "hold", "demand": "build_factory_c" } ]
+        }
+        """);
 
     [Test]
     public void AHeldPlansStock_IsNamedBehindTheRunsItBlocks()
     {
-        // C0's finding, now reported by the run itself: the held upgrade's cargo fills Factory
-        // Alpha's buffer, and the construction runs there say whose stock is in the way (K8).
-        var result = Run(HeldForGood(1500));
+        // C0's finding, now reported by the run itself: the held plan's metals and its room stand
+        // in Factory Alpha's buffer, and the other unit's run and feed say whose they are (K8).
+        var result = Run(HeldConstruction(1500));
 
-        var atFactory = result.Unfinished.Where(u => u.Executor.Value == "factory_a").ToList();
+        var atFactory = result.Unfinished.Where(u => u.Executor.Value is "factory_a" or "factory_a_feed").ToList();
         Assert.That(
-            atFactory.Single(u => u.Demand == "upgrade_components").Reason, Is.EqualTo(PostponeReason.SafetyLock),
-            "the upgrade's own runs stop for the hold, and name nobody");
+            atFactory.Where(u => u.Demand == "build_factory_c").Select(u => (u.Reason, u.Behind)),
+            Has.All.EqualTo(((PostponeReason?)PostponeReason.SafetyLock, (string?)null)),
+            "the held plan's own work stops for the hold, and names nobody");
 
-        var blocked = atFactory.Where(u => u.Demand != "upgrade_components").ToList();
-        Assert.That(blocked.Select(u => u.Demand), Is.EquivalentTo(new[] { "build_reactor_b", "build_dock_a" }));
-        Assert.That(blocked, Has.All.Matches<UnfinishedTask>(u =>
-            u.Reason == PostponeReason.DestinationFull && u.Behind == "upgrade_components"));
+        var blocked = atFactory.Where(u => u.Demand == "build_reactor_b").ToList();
+        Assert.That(blocked.Select(u => (u.Executor.Value, u.Reason, u.Behind)), Is.EquivalentTo(new[]
+        {
+            ("factory_a_feed", (PostponeReason?)PostponeReason.DestinationFull, (string?)"build_factory_c"),
+            ("factory_a", (PostponeReason?)PostponeReason.MaterialClaimed, (string?)"build_factory_c"),
+        }));
     }
 
     [Test]
     public void ADemandStarvedForAnHour_RaisesAWaitingAlert_NamingTheDemandItWaitsBehind()
     {
-        var result = Run(HeldForGood(6000));
+        var result = Run(HeldConstruction(6000));
 
         Assert.That(
             result.WaitingAlerts.Select(a => (a.Demand, a.Behind, a.Reason, a.ClearedAtTick)),
             Is.EquivalentTo(new (string, string, PostponeReason?, long?)[]
             {
-                ("build_reactor_b", "upgrade_components", PostponeReason.DestinationFull, null),
-                ("build_dock_a", "upgrade_components", PostponeReason.DestinationFull, null),
+                ("build_reactor_b", "build_factory_c", PostponeReason.DestinationFull, null),
             }));
-        Assert.That(ReplayReport.Format(result), Does.Contain("| build_reactor_b | upgrade_components | DestinationFull |"));
+        Assert.That(ReplayReport.Format(result), Does.Contain("| build_reactor_b | build_factory_c | DestinationFull |"));
     }
 
     [Test]

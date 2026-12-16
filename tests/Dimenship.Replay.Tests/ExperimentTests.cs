@@ -75,6 +75,13 @@ public class ExperimentTests
         // The design's §6 B expects raising only the final task to change little. A plan's
         // priority is not the final task's: it reaches the reactor's treatment and the factory's
         // forming as well (K6a), which is why one command is enough here.
+        //
+        // Under a third of queue-order's time until the co-input room rules; under half since. Room
+        // at a buffer is first come, first served, and priority does not jump it: the owner's
+        // decision of 2026-12-16 (docs/superpowers/specs/2026-12-16-co-input-room-design.md).
+        // Priority still ranks selection among work that has room, but the expedition's forming at
+        // Factory Alpha waits behind the upgrade's admitted kit, so it readied in 550 ticks where it
+        // took 504, while queue-order's own went from 1,621 to 1,381.
         long Expedition(ReplayResult r) =>
             r.Demands.Single(d => d.Demand.Id == "expedition_bulkheads").Readiness!.Value;
 
@@ -83,7 +90,7 @@ public class ExperimentTests
         var improved = Run("e1-b-urgent.json", new ImprovedController());
 
         Assert.That(manual.Interventions, Is.EqualTo(queue.Interventions + 1));
-        Assert.That(Expedition(manual), Is.LessThan(Expedition(queue) / 3));
+        Assert.That(Expedition(manual), Is.LessThan(Expedition(queue) / 2));
         Assert.That(Expedition(manual) - Expedition(improved), Is.LessThan(Units.TicksPerMinute));
         Assert.That(manual.Demands.All(d => d.ReadyAtTick is not null), Is.True, "the upgrade must still finish");
     }

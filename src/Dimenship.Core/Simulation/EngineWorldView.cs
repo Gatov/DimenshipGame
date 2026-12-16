@@ -30,13 +30,14 @@ internal sealed class EngineWorldView(
     WorldState state,
     Resolver resolve,
     StorageMath storages,
+    RoomBudget budget,
     ItemAcceptance acceptance,
     IReadOnlyDictionary<TaskId, TaskAction>? cut = null)
     : IWorldView
 {
     /// <summary>This view as it will read once <paramref name="cuts"/> is applied.</summary>
     public EngineWorldView AfterCut(IReadOnlyDictionary<TaskId, TaskAction> cuts) =>
-        new(catalog, state, resolve, storages, acceptance, cuts);
+        new(catalog, state, resolve, storages, budget, acceptance, cuts);
 
     public SchematicCatalog Schematics => catalog.Schematics;
 
@@ -53,10 +54,12 @@ internal sealed class EngineWorldView(
     /// yet made, and also cargo a cancel left aboard a line (a cut transfer keeps what it loaded,
     /// and its plan is no longer active), which lands all the same. A standing transfer has no
     /// quantity, so only its cargo aboard is counted. The stock and the returning expeditions are
-    /// <see cref="StorageMath.Fits"/>'s, beside the reservations, so the one sum a landing and a
-    /// launch are measured by is the one an order is measured by too. Each item's amounts are
-    /// summed before they are measured, so several deliveries of one bot are not each rounded down
-    /// into room the hangar does not have.
+    /// <see cref="RoomBudget.FitsBesideReservations"/>'s, the one sum a launch is measured by too.
+    /// It is asked <b>without</b> the cargo aboard (co-input plan, Calls 9): every unfinished
+    /// transfer's undelivered remainder already includes what is aboard, and counting it twice would
+    /// refuse a bot that fits. Each item's amounts are summed before they are measured, and floored
+    /// once with the stock, so several deliveries of one bot are not each rounded down into room the
+    /// hangar does not have.
     /// </remarks>
     public bool HangarHasRoom(StorageId hangar, ItemAmount bots)
     {
@@ -86,7 +89,7 @@ internal sealed class EngineWorldView(
             }
         }
 
-        return storages.Fits(hangar, arriving, besideReservations: true);
+        return budget.FitsBesideReservations(hangar, arriving, countAboard: false);
     }
 
     public StorageId Hold => state.Vessel.Hold;

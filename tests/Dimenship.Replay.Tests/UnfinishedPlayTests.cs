@@ -40,17 +40,37 @@ public class UnfinishedPlayTests
         Replay.Run(
             Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create(policy));
 
-    private static IEnumerable<TestCaseData> EveryFirstChoice() =>
-        from file in Scripts
-        from policy in new[] { "attentive", "relaxed" }
-        select new TestCaseData(file, policy);
+    /// <summary>
+    /// The two first choices that finish all four slots within the horizon: reactor_b and factory_b
+    /// under the relaxed player. The other six build their first slot (about tick 20,300) and then
+    /// stall at the second, with Resource Storage full of Basic Metals and the bulkheads' return to it
+    /// reading DestinationFull. That was not investigated (the owner stopped at "the first ten minutes
+    /// are fine"), so each is ignored by name with its reason and none is hidden by ignoring the test:
+    /// <c>docs/reviews/2026-12-16-known-issues.md</c>.
+    /// </summary>
+    private static readonly HashSet<(string File, string Policy)> Finishing = new()
+    {
+        ("first-reactor_b.json", "relaxed"), ("first-factory_b.json", "relaxed"),
+    };
+
+    private static IEnumerable<TestCaseData> EveryFirstChoice()
+    {
+        foreach (var file in Scripts)
+        {
+            foreach (var policy in new[] { "attentive", "relaxed" })
+            {
+                var data = new TestCaseData(file, policy);
+                yield return Finishing.Contains((file, policy))
+                    ? data
+                    : data.Ignore("The hold fills with Basic Metals and blocks the second slot: the first slot is "
+                        + "built, the second never is within 100,000 ticks. Not the co-input deadlock, and not "
+                        + "investigated; see docs/reviews/2026-12-16-known-issues.md.");
+            }
+        }
+    }
 
     [TestCaseSource(nameof(EveryFirstChoice))]
-    [Ignore("Still no slot can be finished: with orders batched at three bulkheads (SpacePreparation.BatchLimit), "
-        + "all eight runs stall on the first batch, committed at tick 0, before the first slot is built (Factory "
-        + "Alpha's buffer full of Basic Metals and Hardened Blanks while the pressing waits for what is stuck behind "
-        + "them). Even batches of one stall, at the 11th bulkhead of the third slot. The same co-input deadlock "
-        + "(docs/reviews/2026-12-16-co-input-deadlock.md); remove this once the kernel fix lands.")]
+    [Category("Slow")]
     public void EverySlot_CanBeFirst_AndAllFourAreFinished(string file, string policy)
     {
         var script = Unfinished(file);
@@ -74,6 +94,9 @@ public class UnfinishedPlayTests
 
         public long? PadBuiltAt { get; private set; }
 
+        /// <summary>The first tick reactor_b's space reads Preparing, which is when the policy started it.</summary>
+        public long? PreparingAt { get; private set; }
+
         public List<(long Departed, MissionPhase Phase)> Trips { get; } = new();
 
         public void Decide(ControllerContext context)
@@ -84,6 +107,13 @@ public class UnfinishedPlayTests
                 PadBuiltAt = context.Now;
             }
 
+            if (PreparingAt is null
+                && context.Snapshot.Executors.Single(e => e.Id == new ExecutorId("reactor_b")).Space.State
+                    != SpaceState.Bare)
+            {
+                PreparingAt = context.Now;
+            }
+
             Trips.Clear();
             Trips.AddRange(context.Snapshot.Missions.Select(m => (m.DepartedAtTick, m.Phase)));
         }
@@ -92,9 +122,9 @@ public class UnfinishedPlayTests
     [Test]
     public void TheOpening_BuildsPad1_MakesAMiner_FliesIt_AndUnloadsWhatItBrings()
     {
-        // The all-four test above is ignored until the bulkhead deadlock is fixed, so this pins the
-        // moves that do work today: everything up to the first preparation plan, which is the one
-        // that stalls. Run only far enough for the first trip home and the second away. The miner
+        // This pins the opening alone: Pad 1, the first miner, two trips, and the tick the first space
+        // starts, which is after Pad 1 is built (the spec's players start the next space when the last
+        // facility is built, and preparing first spent the opening metals' factory time). Run only far enough for the first trip home and the second away. The miner
         // reaches the hangar at 298 and flies that tick; the trip lands at 508, the unload empties
         // the pad's hold by 668, and an attentive player relaunches the tick it is empty.
         var script = Unfinished("first-reactor_b.json") with { EndTick = 670 };
@@ -114,6 +144,8 @@ public class UnfinishedPlayTests
         Assert.That(watch.PadBuiltAt, Is.EqualTo(180), "Pad 1 is built the tick its unit lands");
         Assert.That(watch.Trips, Is.EqualTo(new[] { (298L, MissionPhase.Delivered), (668L, MissionPhase.Preparing) }),
             "one trip home, and the next leaving as soon as the hold is unloaded");
+        Assert.That(watch.PreparingAt, Is.Not.Null.And.GreaterThanOrEqualTo(watch.PadBuiltAt!.Value),
+            "the first space is prepared only once Pad 1 is built");
         Assert.That(
             result.ControllerCommands.Select(c => (c.Kind, c.Accepted, c.Refused)),
             Is.EqualTo(new[] { ("PrepareSpace", 1, 0), ("LaunchExpedition", 2, 0), ("QueueTask", 1, 0) }),

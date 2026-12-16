@@ -23,19 +23,22 @@ namespace Dimenship.Core.Presentation;
 /// <paramref name="InHold"/> is the hold's <i>free</i> stock of the material: what it contains less
 /// what plans hold there. An order draws free stock only (the planner's supply is the hold's free
 /// stock and nothing else), so the physical amount told the player there were bulkheads to send
-/// when a batch under way had already claimed them, and the next order would have to make its own.
+/// when an order under way had already claimed them, and the next order would have to make its own.
 /// </para>
 /// <para>
-/// <paramref name="Remainder"/> is the next batch of what is still owed, delivered into the slot's
-/// buffer: at most <see cref="BatchLimit"/>, and null unless the space is
-/// <see cref="SpaceState.Preparing"/>, something is owed, and no preparation plan is active.
+/// <paramref name="Remainder"/> is the order for everything still owed, delivered into the slot's
+/// buffer, and null unless the space is <see cref="SpaceState.Preparing"/> and something is owed.
 /// <see cref="SpaceReading.Owed"/> is already net of cargo on the line and of every plan still to
-/// send, so a covered space owes nothing and offers nothing, and an offer can never be an
-/// over-order, which the kernel would refuse at commit
-/// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, Decision 4). The "no
-/// active plan" condition is the batching: while a batch is under way the rest is still owed, and
-/// offering it would order a second batch beside the first, which is what the limit exists to
-/// prevent. It has no assembly target: nothing is commissioned by it.
+/// send, so a covered space owes nothing and offers nothing, a partly covered one offers what is
+/// left, and an offer can never be an over-order, which the kernel would refuse at commit
+/// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, Decision 4). There is no
+/// batch limit: the whole price is ordered at once, which the kernel now completes because lines book
+/// room when they load and every admitted schematic keeps room for one run
+/// (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>). A limit of three, and the
+/// condition that no plan be active, were the stopgap for the deadlock that fix removed, and neither
+/// cured it (<c>docs/reviews/2026-12-16-unfinished-vessel-first-choices.md</c>). PREPARE orders
+/// nothing and ORDER BULKHEADS is a separate press (Decision 3, amended). It has no assembly target:
+/// nothing is commissioned by it.
 /// </para>
 /// </summary>
 public sealed record SpacePreparation(
@@ -47,22 +50,6 @@ public sealed record SpacePreparation(
     PlanId? Plan,
     OrderGoal? Remainder)
 {
-    /// <summary>
-    /// The most the <see cref="Remainder"/> orders at once: three bulkheads, in milli-units. A
-    /// <b>stopgap</b>. One order for 3.8 or more bulkheads never completes, because the Factory
-    /// Alpha and Reactor Alpha buffers each fill with what the other is waiting to send it
-    /// (<c>docs/reviews/2026-12-16-co-input-deadlock.md</c>), and every preparation costs six or
-    /// more, so the owner approved ordering a slot in sequential batches of three on 2026-12-16
-    /// while the kernel fix is designed separately. It did <b>not</b> clear the deadlock: measured,
-    /// batches of three stall too, and so do batches of one
-    /// (<c>docs/reviews/2026-12-16-unfinished-vessel-first-choices.md</c>), so the limit is a
-    /// smaller order, not a safe one, and no slot is yet finishable. This constant, and the "no
-    /// active plan" condition on <see cref="Remainder"/>, go when the co-input fix
-    /// (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>) lands; until then do not
-    /// read a batch under the limit as a guarantee that it completes.
-    /// </summary>
-    public const long BatchLimit = 3_000;
-
     /// <summary>
     /// Projects <paramref name="slot"/>'s space from a snapshot, or null when the vessel has no
     /// preparation. Throws, as <see cref="ConstructionProgress.For"/> does, when the snapshot has no
@@ -96,8 +83,8 @@ public sealed record SpacePreparation(
             }
         }
 
-        var remainder = space.State == SpaceState.Preparing && space.Owed > 0 && plan is null
-            ? new OrderGoal(new ItemAmount(material, Math.Min(space.Owed, BatchLimit)), executor.LocalStorage)
+        var remainder = space.State == SpaceState.Preparing && space.Owed > 0
+            ? new OrderGoal(new ItemAmount(material, space.Owed), executor.LocalStorage)
             : null;
 
         return new SpacePreparation(space.State, material, space.Price, space.Fitted, inHold, plan, remainder);

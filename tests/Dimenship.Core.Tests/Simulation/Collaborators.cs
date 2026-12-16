@@ -10,19 +10,29 @@ namespace Dimenship.Core.Tests.Simulation;
 /// catalog and the state alone, and a test that needed an engine to get one would not show it.
 /// </summary>
 internal sealed record Collaborators(
-    ContentCatalog Catalog, WorldState State, Resolver Resolve, ItemAcceptance Acceptance, StorageMath Storage)
+    ContentCatalog Catalog, WorldState State, Resolver Resolve, ItemAcceptance Acceptance, StorageMath Storage,
+    RoomBudget Budget)
 {
     public static Collaborators Over(WorldBuilder world)
     {
         var catalog = world.Catalog();
-        var state = ScenarioSeeder.Seed(catalog, world.Scenario());
+        return Over(catalog, ScenarioSeeder.Seed(catalog, world.Scenario()));
+    }
+
+    /// <summary>
+    /// The collaborators over a world someone else holds, so a test can ask a running engine's own
+    /// state a question the engine does not expose, such as a storage's exact occupancy.
+    /// </summary>
+    public static Collaborators Over(ContentCatalog catalog, WorldState state)
+    {
         var resolve = new Resolver(catalog, state);
         var acceptance = ItemAcceptance.For(
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, resolve.Archetype(f).Type, f.Hangar)));
-        return new Collaborators(catalog, state, resolve, acceptance, new StorageMath(catalog, state, resolve, acceptance));
+        var storage = new StorageMath(catalog, state, resolve, acceptance);
+        return new Collaborators(catalog, state, resolve, acceptance, storage, new RoomBudget(catalog, state, resolve, storage));
     }
 
     public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage);
 
-    public EngineWorldView View() => new(Catalog, State, Resolve, Storage, Acceptance);
+    public EngineWorldView View() => new(Catalog, State, Resolve, Storage, Budget, Acceptance);
 }

@@ -13,7 +13,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). `WorldState.StoryLocks` and `StoryFlags` are the story's two facts the kernel keeps (the Gotchas have the rules). |
-| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold; `RecipeOrder.Destination` is that choice alone, which the Operations composer's Produce reads too (Ruling F-2). It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph once drew a resource strip from these, a tile per base material above the graph; it was removed when Resource Storage became a wide card that lists the hold's contents itself, and the graph took the room. An item's capacity is read in the inspector when the storage is selected (`3600 / 6150`, with a bar); its net rate is on the snapshot (`ResourceStock.NetRatePerTick`) and no surface shows it. `SpacePreparation` is one slot's space as the inspector reads it (state, price, fitted, the hold's free stock of the material (what plans hold there is not counted, since an order draws free stock only), the newest active plan for it ending at the slot's buffer, and the `OrderGoal` for the next batch of what is still owed, null unless the space is preparing, owes something and has no active plan; at most `SpacePreparation.BatchLimit` (three bulkheads) at once, a stopgap for the co-input deadlock in `docs/reviews/2026-12-16-co-input-deadlock.md` that goes when the kernel fix lands); it names no content id, taking the hold as an argument and the material from the snapshot. `DrawnGraph` says which lines and clamps the base graph draws on a vessel with unready hulls: a line with an end at an unready slot's buffer is left out, except a built one ending at a preparing slot's (its supply line). `ConstructionProgress.FindPlan` skips plans whose goal is the preparation material, so a finished preparation plan never reads as the slot's construction. `EmergencySynthesis` is a built reactor's EMERGENCY SYNTHESIS (Decision 7): a fixed `CommitPlan` (input hold to buffer, the runs, product home, legs on `LineChoice.Best` over the snapshot's built lines), never an `OrderGoal`, because the planner would route the order through the separation and wait for Matter Mix. It names no content id: the synthesis is the first unlocked schematic of the reactor's type taking one non-mined input and making what another makes from a mined item (mined = the mining sites' yields), and the target is the first mining site's bot's cost of the product in whole runs, cut to the hold's free input. Null with any mined item in the hold; `Order` null short of one run, with a leg unbuilt, or while `UnderWay` (an active plan spawned a run of the schematic), and `Reason` says which (`SynthesisReason`, under way first), with `PerRun` the input one run takes, so the inspector's disabled button says `NEEDS 1.5 HYDROGEN` or `LINE NOT BUILT` without finding the schematic again. |
+| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold; `RecipeOrder.Destination` is that choice alone, which the Operations composer's Produce reads too (Ruling F-2). It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph once drew a resource strip from these, a tile per base material above the graph; it was removed when Resource Storage became a wide card that lists the hold's contents itself, and the graph took the room. An item's capacity is read in the inspector when the storage is selected (`3600 / 6150`, with a bar); its net rate is on the snapshot (`ResourceStock.NetRatePerTick`) and no surface shows it. `SpacePreparation` is one slot's space as the inspector reads it (state, price, fitted, the hold's free stock of the material (what plans hold there is not counted, since an order draws free stock only), the newest active plan for it ending at the slot's buffer, and the `OrderGoal` for everything still owed, null unless the space is preparing and owes something; `Owed` is already net of what plans still send, so a covered space offers nothing and a partly covered one offers what is left); it names no content id, taking the hold as an argument and the material from the snapshot. `DrawnGraph` says which lines and clamps the base graph draws on a vessel with unready hulls: a line with an end at an unready slot's buffer is left out, except a built one ending at a preparing slot's (its supply line). `ConstructionProgress.FindPlan` skips plans whose goal is the preparation material, so a finished preparation plan never reads as the slot's construction. `EmergencySynthesis` is a built reactor's EMERGENCY SYNTHESIS (Decision 7): a fixed `CommitPlan` (input hold to buffer, the runs, product home, legs on `LineChoice.Best` over the snapshot's built lines), never an `OrderGoal`, because the planner would route the order through the separation and wait for Matter Mix. It names no content id: the synthesis is the first unlocked schematic of the reactor's type taking one non-mined input and making what another makes from a mined item (mined = the mining sites' yields), and the target is the first mining site's bot's cost of the product in whole runs, cut to the hold's free input. Null with any mined item in the hold; `Order` null short of one run, with a leg unbuilt, or while `UnderWay` (an active plan spawned a run of the schematic), and `Reason` says which (`SynthesisReason`, under way first), with `PerRun` the input one run takes, so the inspector's disabled button says `NEEDS 1.5 HYDROGEN` or `LINE NOT BUILT` without finding the schematic again. |
 
 ## Determinism contract
 
@@ -43,8 +43,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   production the same tick; advancing before loading is what makes a slot loaded now sit a full
   `LengthTicks` from being deliverable. One slot holds one item for one task, because a line
   services at most one task per tick — which is why **capacity is `ThroughputPerTick × LengthTicks`
-  and is never authored**. A head that cannot be emptied **freezes the belt in place**: nothing
-  advances, nothing is picked up, and the fill stays exactly where it was, however partial. The
+  and is never authored**. **A line books room at its destination when it loads, and loads only
+  what will land** (`docs/superpowers/specs/2026-12-16-co-input-room-design.md` Decision 1): cargo
+  aboard counts against the destination's room from the tick it is loaded (`Room`, `Fits` with
+  `countAboard`, the launch), the line loads the first transfer in its usual order whose destination
+  `RoomBudget.Bookable` allows, no more than that, and nothing if none can book (no fallback). A
+  transfer passed over for room, or left waiting, postpones `DestinationFull` on its own row while the
+  line reads `NothingToCarry`; a transfer with nothing spendable at its source reports the source's
+  reason instead. So material that will not fit **waits at its source**, not on the belt. A head that
+  cannot be emptied still **freezes the belt in place** (nothing advances, nothing is picked up, the
+  fill stays where it was), but that is now a defensive path play never reaches, and its tests write
+  the cargo aboard by hand. The
   opposing direction of a two-way link is a separate `TransportInstance` with its own belt and
   `BlockReason`, and no code path lets one stop the other. **Blocked means cargo it cannot put
   down, and nothing else**: only a frozen belt sets `AllQueuedTasksBlocked` and a `BlockReason`, and
@@ -60,6 +69,43 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   §5.10 promise (*a part in transit is never lost*) made real; before it, `TryMove` withdrew and
   deposited inside one tick and nothing was ever in transit. See
   `docs/superpowers/specs/2026-09-04-conveyor-belt-design.md`.
+- **Every room rule at a facility buffer reads one sum** (`RoomBudget`, co-input spec Decisions 2
+  to 4 as revised at Task 4; the measurements are `docs/reviews/2026-12-16-co-input-room-replays.md`). Per item, summed over the
+  *owners* (each plan, and "no plan" for free stock and work queued by hand): the most of what that owner
+  holds there plus its cargo aboard plus its run outputs pending, and its *floor*: one run's kit of each
+  input of its admitted tasks that have a run still to start, plus one run's output of each of its admitted
+  tasks, per facility. **A plan's floor is met by its own stock only**, because claims make another plan's
+  holding unspendable to it. **A facility's configured schematic keeps no floor**: a set-up for work nobody
+  ordered held half of Factory Alpha's buffer for a construction unit and kept a different unit's kit out
+  for good. The sum must fit the buffer, less what expeditions away will bring back. **Admission** is the
+  longest task-id prefix of the unfinished `Produce` tasks working out of the buffer, held or not, whose
+  floors fit; it is derived once per tick in `Tick` (`AdmitWork`, after expeditions and before transport, a
+  step and not a phase), never saved. A booking (by the transfer's plan), a run's start
+  (`RoomBudget.RunFits`) and the launch all measure that sum, and nothing else holds room back. An input
+  the booking plan's admitted work does not take, and some queued work there does, books nothing. Only the
+  *head* (the owner of the first admitted task not held) books above its own floor, each of its inputs that
+  arrive by line capped at its share of what is left (Decision 4 taken within the head); every other owner
+  books to its floor. Work queued by hand is the residual owner: its floor counts every plan's stock above
+  that plan's floor, so free stock a claim takes never raises the sum. **Room is first come, first served**
+  (the owner, 2026-12-16): priority never reorders admission, so a newer, more urgent order waits behind older
+  kits, and priority ranks selection among work that has room. Consequences that read oddly: a buffer
+  brim-full of a run's own input admits no run, because its output floor has no room, which a feed into a
+  buffer with nothing queued can cause; a run whose earlier output still sits in the buffer above the floor
+  waits for it to leave; and a held plan keeps its kit's room, so work queued behind it may wait for the
+  release (`ReplayTests.AHeldPlansStock_IsNamedBehindTheRunsItBlocks`). **A plan covered by stock it did
+  not make stops making the rest** (fix round 1): a run or leg that draws free stock at a facility buffer
+  lowers its plan's need without lowering its inbound, so at the end of the transport and production
+  phases `SettleCover` cuts the plan's unstarted runs making that item there (whole runs, through
+  `ApplyCut`), or its legs bringing it where it makes none, settles their inputs and sources in turn, and
+  takes a sub-run remainder from free stock or off the hold leg. Without it the surplus came home free
+  beside the press's output floor and a cancel beside two orders left a frame waiting for good. Cover in
+  the hold is not cut (no room is kept there, and it would spend a finished order's goods). A task with
+  nothing left to deposit (a cut switch-over target) keeps no output floor. The steps the spec's proof
+  bounds and does not discharge are `RelinquishStock` / `ReassignStock` (not offered by the shell), an
+  arrival beyond need (a cover remainder no hold leg absorbs, or cargo an amend's cut left aboard) and an
+  amend's trim; each is bounded by the stock it moves and lasts only while the giver's floor counts it
+  (spec, Decision 2). `RoomWatch` (tests) re-derives the sum independently and checks it every tick of the
+  shipped orders.
 - **`Built` gates an executor everywhere.** An unbuilt facility or transport line draws no standing
   power, is stepped by nothing, is invisible to `ProductionPlanner`, and is refused by
   `SimulationEngine.Enqueue` — the two old task entry points and today's one collapsed into a single
@@ -172,6 +218,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   order.
   - A run in progress is never displaced. A switch-over yields only to a strictly higher priority,
     by retarget, cancel or restart.
+  - **Priority does not jump the room queue** (the owner, 2026-12-16): admission at a buffer is
+    task-id order, whatever the priority, because reordering it is what could shrink the prefix.
   - `PostponeReason.Outranked` is recorded **only for a strictly higher priority**, never at equal
     priority. That is what keeps a world where nobody set a priority byte-identical to one from
     before K2. Do not "complete" it to equal priority without deciding the setup-preference
@@ -213,11 +261,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     sit there and freeze the line the construction unit comes in on. **An amend of a preparation plan is
     refused** (`RefuseAmendingPreparation`), because an amend replans against the hold and nets nothing
     already fitted or on the line; cancel it and order the remainder. A built facility's buffer is never
-    checked. **A large order does not complete yet**, for an older reason that is not the surplus rule's: one
-    input of a two-input run fills the shared factory buffer while its co-input waits behind a frozen belt
-    (`docs/reviews/2026-12-16-co-input-deadlock.md`; the draft fix is
-    `docs/superpowers/specs/2026-12-16-co-input-room-design.md`). Batches of three (`SpacePreparation.BatchLimit`)
-    are a stopgap that did not cure it.
+    checked. **A large order completes**: one input of a two-input run used to fill the shared factory buffer
+    while its co-input waited behind a frozen belt (`docs/reviews/2026-12-16-co-input-deadlock.md`). Lines
+    now book room when they load, and every admitted schematic keeps room for one run's missing inputs and
+    its output (`RoomBudget`; `docs/superpowers/specs/2026-12-16-co-input-room-design.md`), so one order of
+    any size on Free play finishes (`CoInputRoomTests.OneOrderAlone_Completes_...`).
   - **Move (K6d, `MoveWork`) sends a plan's unstarted runs of one schematic to another
     facility.** Only runs whose material has not left its source move: the least of unstarted runs
     and each leg's unloaded remainder per run. A run in progress stays, and so does input already
@@ -251,7 +299,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
 - **Committed plans own stock** (K6b, `ClaimLedger`; D3 Decision 5). The ledger stores only
   `held(plan, storage, item)`. Need and inbound are derived from the plan's tasks by `ClaimMath`,
   which the engine and the save validation share.
-  - A plan's task withdraws its own holding, then free stock. A plan-less task, and
+  - A plan's task withdraws its own holding, then free stock; free stock drawn at a facility buffer
+    cuts the plan's own making of that item there (`SettleCover`, above). A plan-less task, and
     commissioning, take free stock only (`SimulationEngine.Free`). Present-but-held stock
     postpones with `MaterialClaimed`.
   - A plan's own delivery is held for it. Free stock is offered to outstanding claims by priority,
@@ -356,12 +405,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     neither**: one that does not fit reads `Unloading`, deposits nothing, keeps its room held and
     retries each tick, and calls `AllocateFree` per item at its own storage, because a return is an
     arrival. The wait is made unreachable on purpose, and **each part's room is reserved at its own
-    destination from the launch on** (`RoomForDelivery`, `StorageMath.ReturningVolume`): a launch is
+    destination from the launch on** (`RoomBudget`, `StorageMath.ReturningVolume`): a launch is
     refused unless the yield fits the pad's hold as it stands, and the bot leaves the hangar at the
     launch and so frees the room it comes back to, which the reservation then holds back. A feed into
-    the pad therefore freezes visibly at its belt head rather than taking the yield's room, and a bot
+    the pad therefore waits at its source, its transfer reading `DestinationFull`, rather than taking the
+    yield's room (the launch's own check counts cargo already aboard for the pad), and a bot
     ordered while its brother is away is refused at the order when the brother's room is the last
-    (`DraftIssueKind.HangarFull`), and would otherwise wait at the factory's belt head rather than
+    (`DraftIssueKind.HangarFull`), and would otherwise wait in the factory's buffer rather than
     take it.
   - **A mining site's work is a whole number of sorties, derived and never saved**
     (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold, bots = 1)`
@@ -473,7 +523,7 @@ central decisions are ones an implementer would otherwise make differently and w
   `docs/superpowers/specs/2026-09-24-demand-objectives-and-material-claims-design.md` gives
   `CommittedPlan` a priority and a held flag, and adds no `Objective` type, because the GDD uses
   that word for story objectives. A claim is material held for one plan's withdrawals.
-  `RoomForDelivery`'s reservation is buffer *room*, and keeps that name. It is built through K6c
+  `RoomBudget`'s reservation (the floors, and what `RoomForDelivery` answers) is buffer *room*, and keeps that name. It is built through K6c
   (see the Gotchas). Two rules are easy to get wrong. Priority never moves stock that is already held; only a command
   does. A held plan still counts as coverage, or every pause reads as a shortage and a
   replenishment loop orders a duplicate.
