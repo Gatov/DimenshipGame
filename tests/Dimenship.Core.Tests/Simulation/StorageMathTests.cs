@@ -174,4 +174,42 @@ public class StorageMathTests
 
         Assert.That(world.Storage.RunFits(buffer, run), Is.False);
     }
+
+    [Test]
+    public void DepositFits_WhereverRunFitsAdmitted_OnceTheInputsAreGone()
+    {
+        // A buffer full of a bulky ore, a third of it spent, and one thing that is a third of the
+        // buffer's volume rounded. The start check admits the run; the deposit has to as well, and
+        // asking Room (a ceiling against a floor) is one unit short of it.
+        var ore = new ItemId("m");
+        var thing = new ItemId("x");
+        var run = new SchematicId("m_to_x");
+        var world = Collaborators.Over(new WorldBuilder()
+            .Item(ore, holdCapacity: 1_000_000_000)
+            .Item(thing, holdCapacity: 3)
+            .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(ore, 1_000_000_000))
+            .Schematic(run, new ItemAmount(thing, 1), FacilityType.MatterReactor, inputs: new ItemAmount(ore, 333_333_333))
+            .Producer(Smelter, FacilityType.MatterReactor, run, storage: Buffer));
+        var buffer = world.State.Vessel.Storages.Single(s => s.Id == Buffer);
+
+        Assert.That(world.Storage.RunFits(buffer, world.Catalog.Schematics.Get(run)), Is.True, "fixture: the run starts");
+
+        world.Storage.Withdraw(Buffer, ore, 333_333_333);
+
+        Assert.That(world.Storage.Room(Buffer, thing), Is.Zero, "fixture: the plain room says no");
+        Assert.That(world.Storage.DepositFits(buffer, thing, 1), Is.True);
+        Assert.That(world.Storage.DepositFits(buffer, thing, 2), Is.False, "two of it would leave the buffer over full");
+    }
+
+    [Test]
+    public void DepositFits_IsFalse_ForAnItemTheCatalogDoesNotKnow_AndOneTheStorageCannotHold()
+    {
+        var sealedHold = new StorageId("sealed");
+        var world = Collaborators.Over(Vessel().Storage(sealedHold, capacityPermille: 0));
+        var buffer = world.State.Vessel.Storages.Single(s => s.Id == Buffer);
+        var sealedStorage = world.State.Vessel.Storages.Single(s => s.Id == sealedHold);
+
+        Assert.That(world.Storage.DepositFits(buffer, new ItemId("unknown"), 1), Is.False);
+        Assert.That(world.Storage.DepositFits(sealedStorage, Ore, 1), Is.False, "no capacity for it at all");
+    }
 }

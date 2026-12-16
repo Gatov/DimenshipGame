@@ -15,7 +15,15 @@ internal sealed record Collaborators(
     public static Collaborators Over(WorldBuilder world)
     {
         var catalog = world.Catalog();
-        var state = ScenarioSeeder.Seed(catalog, world.Scenario());
+        return Over(catalog, ScenarioSeeder.Seed(catalog, world.Scenario()));
+    }
+
+    /// <summary>
+    /// The collaborators over a world someone else holds, so a test can ask a running engine's own
+    /// state a question the engine does not expose, such as a storage's exact occupancy.
+    /// </summary>
+    public static Collaborators Over(ContentCatalog catalog, WorldState state)
+    {
         var resolve = new Resolver(catalog, state);
         var acceptance = ItemAcceptance.For(
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, resolve.Archetype(f).Type, f.Hangar)));

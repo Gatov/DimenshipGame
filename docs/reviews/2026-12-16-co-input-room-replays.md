@@ -50,3 +50,9 @@ This is the run the spec's "How we know it works" section expected: a ready dema
 faster or slower, and none is slower here. The rounding case itself is pinned by
 `StorageMathTests.RunFits_AtExactlyFull_WhenTheOutputTakesExactlyItsInputsVolume` and
 `CoInputRoomTests.AssembleFrames_StartsInAFactoryBufferFullOfModules`.
+
+Re-run after the deposit was made to ask the start check's question (`StorageMath.DepositFits`,
+fix round 1): **47 identical, 1 differ, 0 failed to run, 0 new**, the same run, and its report is
+byte-identical to the one above. No shipped run reaches the boundary where the two answers part, so
+no row moved. The case is pinned by `StorageMathTests.DepositFits_WhereverRunFitsAdmitted_OnceTheInputsAreGone`
+and `CoInputRoomTests.ABoundaryRun_StartsAndCompletes_WhenItsOutputFitsOnlyAsOneFlooredHolding`.

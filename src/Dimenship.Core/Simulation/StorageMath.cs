@@ -566,6 +566,31 @@ internal sealed class StorageMath
     }
 
     /// <summary>
+    /// Whether a finished run's output can be put down: the start check's twin, asked of the same
+    /// occupancy. <see cref="RunFits"/> lets a run start when the buffer, as the run leaves it, is
+    /// not over full; the deposit has to give the same answer once the inputs are gone, or a run
+    /// that was allowed to spend them sits awaiting its deposit for ever. The plain
+    /// <see cref="Room"/> it replaced here asks for the output's volume rounded up against the free
+    /// volume rounded down, which refuses by one unit exactly where <see cref="RunFits"/>, flooring
+    /// the whole holding once, says yes: a buffer full of a bulky input, a third of it consumed, and
+    /// one unit of an output that is a third of the buffer, rounded.
+    /// <para>
+    /// False for an item the catalog does not know and for a storage with no capacity for it, as
+    /// <see cref="RunFits"/> answers, and it counts the output's own room only, nothing aboard a
+    /// line: the room a transport line is kept out of is held for exactly this deposit.
+    /// </para>
+    /// </summary>
+    public bool DepositFits(StorageInstance storage, ItemId item, long quantity)
+    {
+        if (!_items.TryGetValue(item, out var known) || CapacityOf(storage, known) <= 0)
+        {
+            return false;
+        }
+
+        return OccupancyAfter(storage, new[] { (item, quantity) }) <= StorageArchetype.FullVolume;
+    }
+
+    /// <summary>
     /// The occupancy a storage would read after a signed change to its holdings, in
     /// <see cref="StorageArchetype.FullVolume"/>ths. Each item's resulting holding (what it holds
     /// plus every delta that names it, never below nothing) is floored once through

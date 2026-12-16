@@ -516,8 +516,11 @@ public sealed partial class SimulationEngine
         var storage = executor.LocalStorage;
 
         // The plain room, not the deliverable room: the reservation a transport line is kept out
-        // of is being held for exactly this deposit.
-        if (Room(storage, schematic.Output.Item) < schematic.Output.Quantity)
+        // of is being held for exactly this deposit. And the start check's own question, asked of
+        // the same occupancy: a run CanStart let spend its inputs must be able to put its output
+        // down, or it waits here for ever.
+        if (_storage.Find(storage) is not { } instance
+            || !_storage.DepositFits(instance, schematic.Output.Item, schematic.Output.Quantity))
         {
             task.RunAwaitingDeposit = true;
             Postpone(executor, task, PostponeReason.DestinationFull, new Dictionary<string, long>

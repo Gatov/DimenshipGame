@@ -42,6 +42,58 @@ public class CoInputRoomTests
         }
 
         Assert.That(task.FirstStartedAtTick, Is.Not.Null, "the run never started in a full buffer");
-        Assert.That(engine.FillPermille(DefaultVessel.FactoryABuffer), Is.LessThanOrEqualTo(1_000));
+
+        // And it finishes: a run that starts has to be able to put its output down, and the buffer
+        // is never over full by even one rounding unit, which a permille reading cannot see.
+        // Fits of nothing asks exactly that: the occupancy is within FullVolume.
+        var world = Collaborators.Over(Shipped.Catalog, state);
+        for (var tick = 0; tick < 100 && !task.IsFinished; tick++)
+        {
+            engine.Advance(1);
+            Assert.That(task.RunAwaitingDeposit, Is.False, "the run consumed its inputs and could not deposit");
+            Assert.That(
+                world.Storage.Fits(DefaultVessel.FactoryABuffer, Array.Empty<ItemAmount>()), Is.True,
+                "the buffer is over full");
+        }
+
+        Assert.That(task.IsFinished, Is.True, "the run never completed");
+        Assert.That(engine.Available(DefaultVessel.FactoryABuffer, DefaultVessel.RobotFrame), Is.EqualTo(25));
+    }
+
+    [Test]
+    public void ABoundaryRun_StartsAndCompletes_WhenItsOutputFitsOnlyAsOneFlooredHolding()
+    {
+        // The buffer is full of ore, the run takes a third of it and makes one thing that is a
+        // third of the buffer's volume, rounded: the occupancy after the run is exactly full, so
+        // the run starts. Asking the deposit for the output's room the old way, a ceiling of the
+        // output's volume against the floor of what is free, said no, and a run that had spent
+        // its inputs sat awaiting deposit for good.
+        var ore = new ItemId("m");
+        var thing = new ItemId("x");
+        var run = new SchematicId("m_to_x");
+        var smelter = new ExecutorId("smelter");
+        var buffer = new StorageId("smelter_buffer");
+        var engine = new WorldBuilder()
+            .Energy(100_000)
+            .Item(ore, holdCapacity: 1_000_000_000)
+            .Item(thing, holdCapacity: 3)
+            .Storage(WorldBuilder.Hold)
+            .Storage(buffer, StorageArchetype.FullHold, new ItemAmount(ore, 1_000_000_000))
+            .Schematic(run, new ItemAmount(thing, 1), FacilityType.MatterReactor, inputs: new ItemAmount(ore, 333_333_333))
+            .Producer(smelter, FacilityType.MatterReactor, run, storage: buffer)
+            .Engine();
+
+        var queued = (CommandAccepted)engine.Execute(new QueueTask(
+            new TaskScript(Array.Empty<Condition>(), new Produce(run, 1)), smelter));
+        var task = engine.State.Tasks.Task(queued.Tasks.Single())!;
+
+        for (var tick = 0; tick < 20 && !task.IsFinished; tick++)
+        {
+            engine.Advance(1);
+            Assert.That(task.RunAwaitingDeposit, Is.False, "the run consumed its inputs and could not deposit");
+        }
+
+        Assert.That(task.IsFinished, Is.True, "the run never completed");
+        Assert.That(engine.Available(buffer, thing), Is.EqualTo(1));
     }
 }
