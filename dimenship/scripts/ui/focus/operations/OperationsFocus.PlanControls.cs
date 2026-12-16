@@ -146,6 +146,7 @@ public sealed partial class OperationsFocus
             _cancelGate.Disarm();
             _commandFeedback.Text = string.Empty;
             _amendQuantity.Value = Math.Max(1, plan.Goal.Quantity / Units.MilliPerUnit);
+            _amendQuantity.Suffix = Labels.UnitSuffix(plan.Goal.Item);
             _moveSignature = null;
         }
 

@@ -137,6 +137,9 @@ public sealed partial class OperationsFocus
         };
         fields.AddChild(WrapAddMoveField("QTY", _addMoveQuantity));
 
+        // The box takes whole units whatever the item, so its suffix follows the item picked.
+        _addMoveItem.ItemSelected += _ => RefreshAddMoveQuantitySuffix();
+
         _addMoveLine = AddMoveField(fields, "LINE");
         _addMoveFrom.ItemSelected += _ => RefreshAddMoveLines();
         _addMoveTo.ItemSelected += _ => RefreshAddMoveLines();
@@ -229,8 +232,12 @@ public sealed partial class OperationsFocus
             _addMoveTo.Selected = Math.Min(1, snapshot.Storages.Count - 1);
         }
 
+        RefreshAddMoveQuantitySuffix();
         RefreshAddMoveLines();
     }
+
+    private void RefreshAddMoveQuantitySuffix() =>
+        _addMoveQuantity.Suffix = Labels.UnitSuffix(SelectedAddMoveItem());
 
     private void RefreshAddMoveLines()
     {
@@ -523,7 +530,7 @@ public sealed partial class OperationsFocus
                 break;
         }
 
-        row.AddChild(MetaLabel($"AVAIL {Units.Format(step.AvailableAtSource)}"));
+        row.AddChild(MetaLabel($"AVAIL {Labels.Quantity(StepItem(step), step.AvailableAtSource)}"));
         row.AddChild(MetaLabel(step.Origin == DraftOrigin.Manual ? "MANUAL" : "AUTO"));
 
         if (stepIssues is { Count: > 0 })
@@ -575,6 +582,7 @@ public sealed partial class OperationsFocus
             MaxValue = 1_000_000,
             Step = 1,
             Value = units,
+            Suffix = Labels.UnitSuffix(StepItem(step)),
             CustomMinimumSize = new Vector2(72, 0),
             UpdateOnTextChanged = true,
         };
@@ -810,6 +818,20 @@ public sealed partial class OperationsFocus
         _ => "?",
     };
 
+    /// <summary>
+    /// The item a step moves, makes or assembles, which is the unit its readings are in: a haul's
+    /// own item, a schematic's output, or the facility's unit. A schematic the catalog lacks reads as
+    /// an empty id, which <see cref="Labels.Quantity"/> writes as a bare number.
+    /// </summary>
+    private static ItemId StepItem(DraftStep step) => step.Work switch
+    {
+        DraftMove move => move.Item,
+        DraftAssemble assemble => assemble.Unit,
+        DraftProduce produce when ShellContent.Catalog.Schematics.TryGet(produce.Schematic, out var schematic)
+            => schematic.Output.Item,
+        _ => new ItemId(string.Empty),
+    };
+
     private long StepQuantityMilli(DraftStep step, DraftProduce produce)
     {
         var catalog = ShellContent.Catalog;
@@ -824,7 +846,7 @@ public sealed partial class OperationsFocus
     private void RenderCoverage(PlanDraft draft)
     {
         _coverage.Text =
-            $"{Units.Format(draft.Covered)} / {Units.Format(draft.Goal.Quantity)} " +
+            $"{Labels.Quantity(draft.Goal.Item, draft.Covered)} / {Labels.Quantity(draft.Goal.Item, draft.Goal.Quantity)} " +
             $"{Labels.Item(draft.Goal.Item)}";
     }
 

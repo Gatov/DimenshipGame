@@ -49,13 +49,47 @@ public static class Labels
     }
 
     /// <summary>
-    /// A count of a countable item in whole units and its upper-cased label, singular at exactly one
-    /// and plural otherwise: <c>6 BULKHEADS</c>, <c>1 BULKHEAD</c>, <c>2.5 BULKHEADS</c>. A part-unit
-    /// keeps its digits (<see cref="Units.FormatCompact"/>) rather than being rounded to a count the
-    /// hold does not hold.
+    /// An item's quantity in that item's own unit, with every digit it needs: <c>8,000 kg</c> of a
+    /// weighed material, <c>×2</c> of a counted one (<see cref="ItemQuantity.Format"/>). This is the
+    /// one way the shell writes how much of an item there is: <c>Units.Format</c> knows no unit, so a
+    /// bot and a tonne of ore both read <c>1.000</c> through it, which is the confusion the kilogram
+    /// economy ends. An id the catalog lacks falls back to the bare number
+    /// (<see cref="Units.FormatCompact"/>) rather than to a unit it cannot know: the snapshot names
+    /// only catalog items, so the fallback is a guard, and a guessed unit would be a wrong one.
+    /// </summary>
+    public static string Quantity(ItemId item, long milliUnits) =>
+        ShellContent.Catalog.Item(item) is { } definition
+            ? ItemQuantity.Format(definition, milliUnits)
+            : Units.FormatCompact(milliUnits);
+
+    /// <summary>
+    /// <see cref="Quantity"/> without the fraction once there is a whole unit to read
+    /// (<see cref="ItemQuantity.Short"/>), for a card or a feed where thousands of kilograms are not
+    /// made clearer by the grams. Below one whole unit the fraction is kept, so a real quantity is
+    /// never written as <c>0 kg</c>. The same fallback as <see cref="Quantity"/> for an unknown id.
+    /// </summary>
+    public static string ShortQuantity(ItemId item, long milliUnits) =>
+        ShellContent.Catalog.Item(item) is { } definition
+            ? ItemQuantity.Short(definition, milliUnits)
+            : Units.FormatCompact(milliUnits);
+
+    /// <summary>
+    /// The unit word a quantity box wears beside its number: <c>kg</c> for a weighed item and nothing
+    /// for a counted one, whose box is a plain count. A box takes whole units, so the suffix is what
+    /// tells the player that <c>5</c> is five kilograms of ore and five bots alike without a word of
+    /// its own. An item the catalog lacks gets none, the same guard as <see cref="Quantity"/>.
+    /// </summary>
+    public static string UnitSuffix(ItemId item) =>
+        ShellContent.Catalog.Item(item) is { Unit: ItemUnit.Kilogram } ? "kg" : string.Empty;
+
+    /// <summary>
+    /// A count of a countable item and its upper-cased label, singular at exactly one and plural
+    /// otherwise: <c>×6 BULKHEADS</c>, <c>×1 BULKHEAD</c>, <c>×2.5 BULKHEADS</c>. The number is
+    /// <see cref="Quantity"/>'s, so a counted item wears its <c>×</c> here as it does everywhere else
+    /// and a part-unit keeps its digits rather than being rounded to a count the hold does not hold.
     /// </summary>
     public static string Pieces(long milliUnits, ItemId id) =>
-        $"{Units.FormatCompact(milliUnits)} {(milliUnits == Units.MilliPerUnit ? Item(id) : Plural(id).ToUpperInvariant())}";
+        $"{Quantity(id, milliUnits)} {(milliUnits == Units.MilliPerUnit ? Item(id) : Plural(id).ToUpperInvariant())}";
 
     /// <summary>
     /// A facility's kind in the player's words, for the inspector's subtitle. The enum's own name

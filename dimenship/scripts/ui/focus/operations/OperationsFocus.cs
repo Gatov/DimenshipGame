@@ -180,6 +180,7 @@ public sealed partial class OperationsFocus : PanelBase
         }
 
         _quantity.SetValueNoSignal(_model.QuantityUnits);
+        _quantity.Suffix = ProduceQuantitySuffix();
 
         if (_model.SelectedPlan is { } plan)
         {
@@ -569,6 +570,7 @@ public sealed partial class OperationsFocus : PanelBase
         _produceTarget.ItemSelected += index =>
         {
             _model.SelectProduceTarget((int)index);
+            _quantity.Suffix = ProduceQuantitySuffix();
             RefreshComposerPreview(freshCompose: true);
         };
         row.AddChild(_produceTarget);
@@ -583,6 +585,7 @@ public sealed partial class OperationsFocus : PanelBase
             Step = 1,
             Value = _model.QuantityUnits,
             CustomMinimumSize = new Vector2(90, 0),
+            Suffix = ProduceQuantitySuffix(),
 
             // Committed on focus loss as well as on Enter, matching the programming view's numeric
             // slot: a quantity the player typed and clicked away from has been decided.
@@ -597,6 +600,15 @@ public sealed partial class OperationsFocus : PanelBase
 
         return row;
     }
+
+    /// <summary>
+    /// The unit the composer's quantity box reads in: that of the produce target chosen now. The box
+    /// is whole units either way, so without it a count of bots and a mass of ore look alike. Set
+    /// again whenever the target changes or the model is restored, because the suffix follows the
+    /// item, not the box.
+    /// </summary>
+    private string ProduceQuantitySuffix() =>
+        _model.SelectedProduceTarget is { } target ? Labels.UnitSuffix(target.Item) : string.Empty;
 
     private Control ApproveRow()
     {
@@ -662,6 +674,7 @@ public sealed partial class OperationsFocus : PanelBase
         }
 
         _quantity.Value = _model.QuantityUnits;
+        _quantity.Suffix = ProduceQuantitySuffix();
 
         RefreshComposerPreview();
     }
@@ -776,7 +789,7 @@ public sealed partial class OperationsFocus : PanelBase
             {
                 _unplannableBody.AddChild(BoxSection.Row(
                     Labels.Item(entry.Item),
-                    $"{Units.Format(entry.Quantity)} — {Labels.Unplannable(entry.Reason)}",
+                    $"{Labels.Quantity(entry.Item, entry.Quantity)} — {Labels.Unplannable(entry.Reason)}",
                     ShellPalette.StateWarn));
             }
         }
@@ -893,7 +906,7 @@ public sealed partial class OperationsFocus : PanelBase
 
             _deliveriesBody.AddChild(BoxSection.Row(
                 Labels.Item(transfer.Item),
-                $"{Units.Format(quantity)} · {StorageLabel(transfer.From)} → " +
+                $"{Labels.Quantity(transfer.Item, quantity)} · {StorageLabel(transfer.From)} → " +
                 $"{StorageLabel(transfer.To)} · {TransportLabel(task.Executor)}"));
 
             if (transfer.Item == plan.Goal.Item)
@@ -908,8 +921,8 @@ public sealed partial class OperationsFocus : PanelBase
             var toProduce = Math.Max(0, quantity - available);
             _materialsBody.AddChild(BoxSection.Row(
                 Labels.Item(transfer.Item),
-                $"{Units.Format(quantity)} REQUIRED · {Units.Format(available)} AVAILABLE · " +
-                $"{Units.Format(toProduce)} TO PRODUCE"));
+                $"{Labels.Quantity(transfer.Item, quantity)} REQUIRED · {Labels.Quantity(transfer.Item, available)} AVAILABLE · " +
+                $"{Labels.Quantity(transfer.Item, toProduce)} TO PRODUCE"));
         }
     }
 
@@ -1059,7 +1072,7 @@ public sealed partial class OperationsFocus : PanelBase
         RefreshPlanControls(plan, snapshot);
 
         _detailBody.AddChild(BoxSection.Row(
-            "GOAL", $"{Units.Format(plan.Goal.Quantity)} {Labels.Item(plan.Goal.Item)}"));
+            "GOAL", $"{Labels.Quantity(plan.Goal.Item, plan.Goal.Quantity)} {Labels.Item(plan.Goal.Item)}"));
 
         if (plan.Destination is { } destination)
         {
@@ -1156,7 +1169,7 @@ public sealed partial class OperationsFocus : PanelBase
             ? $"RUN {p.Schematic} ×{runs}"
             : $"RUN {p.Schematic} (STANDING)",
         Transfer t => t.Quantity is { } quantity
-            ? $"HAUL {t.Item} {t.From} → {t.To} ({Units.Format(quantity)})"
+            ? $"HAUL {t.Item} {t.From} → {t.To} ({Labels.Quantity(t.Item, quantity)})"
             : $"HAUL {t.Item} {t.From} → {t.To} (STANDING)",
         _ => "?",
     };

@@ -82,10 +82,10 @@ public sealed partial class CostBox : VBoxContainer
         };
         row.AddChild(name);
 
-        var required = ShellTheme.Text(Units.Format(line.Amount), ShellTheme.Strong);
+        var required = ShellTheme.Text(Labels.Quantity(new ItemId(line.ItemId), line.Amount), ShellTheme.Strong);
         row.AddChild(required);
 
-        var stock = ShellTheme.Text($"/ {Units.Format(held)} HELD", ShellTheme.Caption);
+        var stock = ShellTheme.Text($"/ {Labels.Quantity(new ItemId(line.ItemId), held)} HELD", ShellTheme.Caption);
         row.AddChild(stock);
 
         if (missing <= 0)
@@ -93,7 +93,7 @@ public sealed partial class CostBox : VBoxContainer
             return row;
         }
 
-        var shortfall = new Label { Text = $"SHORT {Units.Format(missing)}" };
+        var shortfall = new Label { Text = $"SHORT {Labels.Quantity(new ItemId(line.ItemId), missing)}" };
         shortfall.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
         shortfall.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         row.AddChild(shortfall);

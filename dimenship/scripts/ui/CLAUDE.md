@@ -69,6 +69,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   loads them. A face that fails to load is a warning and Godot's own font, never fatal. The fonts
   ship unmodified with `assets/fonts/OFL.txt`, and their `.import` sidecars come from the editor,
   never by hand.
+- **An item's quantity goes through `Labels.Quantity` (every digit) or `Labels.ShortQuantity` (the fraction dropped
+  once there is a whole unit, for a card or a feed), never `Units.Format`.** They read the item's unit off the catalog
+  through `ItemQuantity`: `8,000 kg` for a weighed material, `×2` for a counted one, so a bot and a tonne of ore are
+  never both `1.000`. A count that is followed by its label keeps the order `×1 EXTRACTION BOT`
+  (`Labels.Pieces`). `Units.Format` stays for readings that are not an item's quantity: power (`MW`) and the event
+  log's raw `key=value` view. A transport line can carry two items, so its IN FLIGHT / LOADED / DELIVERED rows use an
+  item's unit only with exactly one item aboard and otherwise read a percentage and bare numbers. The whole-unit quantity
+  boxes in Operations (`SpinBox`) wear `Labels.UnitSuffix` (`kg`, or nothing for a count), set again whenever the item
+  they are for changes.
 - Icons go through `IconSlot`, which reserves its space whether or not a file is present and tints
   every glyph from the palette — an icon with a colour of its own would be a literal outside the
   palette. Domains: `facility`, `item`, `status`, `control` under `res://assets/icons`. They import

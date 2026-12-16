@@ -300,7 +300,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row(
                 "REQUIRES",
                 schematic is not null
-                    ? $"{Units.Format(order.Goal.Quantity)} {Labels.Item(unit)}{SchematicNote(schematic.Id)}"
+                    ? $"{Labels.Quantity(unit, order.Goal.Quantity)} {Labels.Item(unit)}{SchematicNote(schematic.Id)}"
                     : $"{Labels.Item(unit)} · NO SCHEMATIC PRODUCES THIS",
                 ShellPalette.TextPrimary,
                 null,
@@ -411,7 +411,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             Row(
                 "OUTPUT",
-                $"{Labels.Item(output.Item)} {Units.Format(output.Quantity)}",
+                $"{Labels.Item(output.Item)} {Labels.Quantity(output.Item, output.Quantity)}",
                 ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", output.Item.Value));
@@ -475,9 +475,18 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var carrying = line.Cargo.Count switch
         {
             0 => "NOTHING",
-            1 => $"{Labels.Item(line.Cargo[0].Id)} {Units.Format(line.Cargo[0].Amount)}",
-            _ => $"{line.Cargo.Count} ITEMS {Units.Format(line.Cargo.Sum(c => c.Amount))}",
+            1 => $"{Labels.Item(line.Cargo[0].Id)} {Labels.Quantity(line.Cargo[0].Id, line.Cargo[0].Amount)}",
+            _ => $"{line.Cargo.Count} ITEMS",
         };
+
+        // A line can carry two items at once, and a total of a bot and a tonne of ore has no unit.
+        // So the three readings below use the one item's unit when exactly one is aboard, and
+        // otherwise say only what has no unit to get wrong: the belt's fill as a percentage, and the
+        // flow as a bare number. A summed figure with a unit borrowed from one of the two would be a
+        // false reading, not a rounded one.
+        var single = line.Cargo.Count == 1 ? line.Cargo[0].Id : (ItemId?)null;
+        string Flow(long amount) =>
+            single is { } only ? Labels.Quantity(only, amount) : Units.FormatCompact(amount);
 
         Row(
             "CARRYING",
@@ -491,7 +500,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // length — so it is shown rather than left for the player to multiply out.
         Row(
             "IN FLIGHT",
-            $"{Units.Format(line.Cargo.Sum(c => c.Amount))} / {Units.Format(line.Capacity)}",
+            single is { } carried
+                ? $"{Labels.Quantity(carried, line.Cargo.Sum(c => c.Amount))} / {Labels.Quantity(carried, line.Capacity)}"
+                : Units.FormatPermille(line.CargoFillPermille),
             ShellPalette.TextPrimary,
             line.CargoFillPermille / 1000f,
             new IconRef("status", "queue"));
@@ -507,13 +518,13 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // delivering, and one that has just started is loading without having arrived.
         Row(
             "LOADED",
-            $"{Units.Format(line.LoadedLastTick)} / {Units.Format(line.ThroughputPerTick)}",
+            $"{Flow(line.LoadedLastTick)} / {Flow(line.ThroughputPerTick)}",
             ShellPalette.TextPrimary,
             ShellMath.Fill(line.LoadedLastTick, line.ThroughputPerTick),
             new IconRef("status", "rate"));
         Row(
             "DELIVERED",
-            $"{Units.Format(line.DeliveredLastTick)} / {Units.Format(line.ThroughputPerTick)}",
+            $"{Flow(line.DeliveredLastTick)} / {Flow(line.ThroughputPerTick)}",
             ShellPalette.TextPrimary,
             ShellMath.Fill(line.DeliveredLastTick, line.ThroughputPerTick),
             new IconRef("status", "rate"));
@@ -533,8 +544,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // Arrived over picked up. A haul entirely aboard has moved nothing yet, and one
             // figure alone would either hide the progress or overstate it.
             var moved = transfer.Quantity is { } requested
-                ? $"{Units.Format(task.MovedQuantity)}+{Units.Format(task.LoadedQuantity - task.MovedQuantity)}/{Units.Format(requested)}"
-                : $"{Units.Format(task.MovedQuantity)} · STANDING";
+                ? $"{Labels.Quantity(transfer.Item, task.MovedQuantity)}+{Labels.Quantity(transfer.Item, task.LoadedQuantity - task.MovedQuantity)}/{Labels.Quantity(transfer.Item, requested)}"
+                : $"{Labels.Quantity(transfer.Item, task.MovedQuantity)} · STANDING";
 
             Row($"{transfer.Item} {moved}", state, stateColor, null, new IconRef("item", transfer.Item.Value));
         }
@@ -588,7 +599,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 var amount = places.Where(p => p.Place == place).Sum(p => p.Amount);
                 if (amount > 0)
                 {
-                    parts.Add($"{word} {Units.Format(amount)}");
+                    parts.Add($"{word} {Labels.Quantity(item.Id, amount)}");
                 }
             }
 
@@ -674,10 +685,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // The held part is said beside the amount (U2), because it is the part a plan-less
             // task or another plan cannot take: without it, a full-looking buffer whose work
             // postpones with MATERIAL_CLAIMED reads as a contradiction.
-            var held = item.Held > 0 ? $" · {Units.Format(item.Held)} HELD" : string.Empty;
+            var held = item.Held > 0 ? $" · {Labels.Quantity(item.Id, item.Held)} HELD" : string.Empty;
             Row(
                 Labels.Item(item.Id),
-                $"{Units.Format(item.Amount)} / {Units.Format(item.Capacity)}{held}",
+                $"{Labels.Quantity(item.Id, item.Amount)} / {Labels.Quantity(item.Id, item.Capacity)}{held}",
                 item.Amount > 0 ? ShellPalette.TextPrimary : ShellPalette.TextFaint,
                 ShellMath.Fill(item.Amount, item.Capacity),
                 new IconRef("item", item.Id.Value));
@@ -706,7 +717,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             var onHold = snapshot.Plans.FirstOrDefault(p => p.Id == claim.Plan)?.Held == true;
             Row(
                 $"#{claim.Plan.Value} · {claim.Item.Value}",
-                onHold ? $"{Units.Format(claim.Held)} · PLAN ON HOLD" : Units.Format(claim.Held),
+                onHold ? $"{Labels.Quantity(claim.Item, claim.Held)} · PLAN ON HOLD" : Labels.Quantity(claim.Item, claim.Held),
                 onHold ? ShellPalette.StateWarn : ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", claim.Item.Value));
@@ -735,7 +746,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             var how = arriving.Place == StockPlace.Belt ? "ON BELT" : "IN RUN";
             Row(
                 from ?? arriving.From.Value,
-                $"{Labels.Item(arriving.Item)} {Units.Format(arriving.Amount)} · {how}",
+                $"{Labels.Item(arriving.Item)} {Labels.Quantity(arriving.Item, arriving.Amount)} · {how}",
                 ShellPalette.TextPrimary,
                 null,
                 new IconRef("item", arriving.Item.Value));
@@ -768,7 +779,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             : row.Priority != Priority.Normal ? $" · {row.Priority.ToString().ToUpperInvariant()}" : string.Empty;
         if (row.Plan is { } plan && row.PlanGoal is { } goal)
         {
-            Row($"  FOR PLAN {plan}", $"→ {Units.Format(goal.Quantity)} {Labels.Item(goal.Item)}{standing}",
+            Row($"  FOR PLAN {plan}", $"→ {Labels.Quantity(goal.Item, goal.Quantity)} {Labels.Item(goal.Item)}{standing}",
                 ShellPalette.TextDim, null, null, plan);
         }
         else
@@ -798,13 +809,13 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         for (var i = 0; i < quote.FromHold.Count; i++)
         {
             var cost = quote.FromHold[i];
-            Row(i == 0 ? "COST" : string.Empty, $"{Units.Format(cost.Quantity)} {Labels.Item(cost.Item)}",
+            Row(i == 0 ? "COST" : string.Empty, $"{Labels.Quantity(cost.Item, cost.Quantity)} {Labels.Item(cost.Item)}",
                 ShellPalette.TextPrimary, null, new IconRef("item", cost.Item.Value));
         }
 
         foreach (var shortage in quote.Short)
         {
-            Row("SHORT", $"WILL WAIT FOR {Units.Format(shortage.Quantity)} {Labels.Item(shortage.Item)}",
+            Row("SHORT", $"WILL WAIT FOR {Labels.Quantity(shortage.Item, shortage.Quantity)} {Labels.Item(shortage.Item)}",
                 ShellPalette.StateWarn, null, new IconRef("item", shortage.Item.Value));
         }
 

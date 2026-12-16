@@ -146,27 +146,25 @@ public sealed partial class StorageCard : NodeCard
                 continue;
             }
 
-            // The catalog's label rather than the id, and the compact quantity the resource strip
+            // The catalog's label rather than the id, and the short quantity the resource strip
             // above reads in, so one stock is not written two ways a few hundred pixels apart.
-            // A hangar holds bots, and a bot is counted, not measured: EXTRACTION BOT ×2. Compact
-            // rather than divided, so a part-made bot, which nothing makes, would still show its
-            // fraction instead of rounding to a bot that is not there.
+            // The item's own unit does the rest: ore reads in kg and a hangar's bot as EXTRACTION
+            // BOT ×2, with no test for a hangar here. A part-made bot, which nothing makes, would
+            // still show its fraction instead of rounding to a bot that is not there.
             var item = items[i];
             if (Wide)
             {
                 // The same two readings, the name over the quantity instead of beside it.
                 _items[i].Set(item.Id.Value, LabelOf(item.Id).ToUpperInvariant());
-                _amounts[i].Text = hangar
-                    ? $"×{Units.FormatCompact(item.Amount)}"
-                    : Units.FormatCompact(item.Amount);
+                _amounts[i].Text = Labels.ShortQuantity(item.Id, item.Amount);
                 continue;
             }
 
             _items[i].Set(
                 item.Id.Value,
                 hangar
-                    ? $"{LabelOf(item.Id).ToUpperInvariant()} ×{Units.FormatCompact(item.Amount)}"
-                    : $"{LabelOf(item.Id).ToUpperInvariant()}  {Units.FormatCompact(item.Amount)}");
+                    ? $"{LabelOf(item.Id).ToUpperInvariant()} {Labels.ShortQuantity(item.Id, item.Amount)}"
+                    : $"{LabelOf(item.Id).ToUpperInvariant()}  {Labels.ShortQuantity(item.Id, item.Amount)}");
         }
     }
 }

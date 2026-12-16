@@ -248,8 +248,8 @@ public sealed partial class LoadoutStrip : PanelContainer
             _cost.AddChild(Cell(
                 string.Empty,
                 ("item", item),
-                Units.Format(amount),
-                change != 0 ? (change > 0 ? "+" : string.Empty) + Units.Format(change) : null,
+                Labels.Quantity(new ItemId(item), amount),
+                change != 0 ? (change > 0 ? "+" : string.Empty) + Labels.Quantity(new ItemId(item), change) : null,
                 shortfall: amount > _stock.Held(item)));
         }
     }

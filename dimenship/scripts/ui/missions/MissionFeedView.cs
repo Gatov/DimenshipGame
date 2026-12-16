@@ -345,7 +345,11 @@ public sealed partial class MissionFeedView : Control
         if (cargo)
         {
             Set(_barCaption, "CARGO");
-            Set(_barValue, $"{Units.FormatCompact(sorties!.Mined)}/{Units.FormatCompact(sorties.Amount)}");
+            // A site with an amount names its item; one that did not would read as a bare number,
+            // Labels' guard for an id it does not know, rather than as a unit the item lacks.
+            var item = mission.Work.Item ?? default;
+            var shown = $"{Labels.ShortQuantity(item, sorties!.Mined)}/{Labels.ShortQuantity(item, sorties.Amount)}";
+            Set(_barValue, shown);
             _bar.Value = ShellMath.Permille(sorties.Mined, sorties.Amount);
         }
         else

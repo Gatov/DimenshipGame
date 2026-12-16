@@ -672,7 +672,7 @@ public sealed partial class LaunchHoloscreen : Control
         }
 
         var work = SiteWork.Of(site, _craftHold);
-        var haul = work.Item is { } item ? $" · HAUL {Units.FormatCompact(work.Amount)} {Labels.Item(item)}" : "";
+        var haul = work.Item is { } item ? $" · HAUL {Labels.ShortQuantity(item, work.Amount)} {Labels.Item(item)}" : "";
         return $"{crew} · {estimate.Rounds} ROUNDS OF SORTIES{haul}";
     }
 
@@ -878,7 +878,7 @@ public sealed partial class LaunchHoloscreen : Control
     {
         var work = SiteWork.Of(site, _craftHold);
         return work.Item is { } item
-            ? $"{Units.FormatCompact(work.Amount)} {Labels.Item(item)}\n{work.Sorties} SORTIES"
+            ? $"{Labels.ShortQuantity(item, work.Amount)} {Labels.Item(item)}\n{work.Sorties} SORTIES"
             : $"EVIDENCE\n{TripBar.Clock(work.WorkTicks)} ON SITE";
     }
 
