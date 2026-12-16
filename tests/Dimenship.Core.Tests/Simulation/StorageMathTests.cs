@@ -202,6 +202,92 @@ public class StorageMathTests
     }
 
     [Test]
+    public void MostWithin_IsTheLargestAmountWhoseFlooredVolumeFits()
+    {
+        // 25 of an item 1,500 fill a storage take 16,666,666 / 10⁹ of it, floored, and 26 take
+        // 17,333,333: a room of exactly 16,666,666 holds 25, and one unit of volume less holds 24.
+        Assert.That(StorageMath.MostWithin(1_500, 16_666_666), Is.EqualTo(25));
+        Assert.That(StorageMath.MostWithin(1_500, 16_666_665), Is.EqualTo(24));
+        Assert.That(StorageMath.MostWithin(1_000, -1), Is.Zero, "a negative room holds nothing");
+        Assert.That(StorageMath.MostWithin(0, 1_000), Is.Zero, "nor does an item with no capacity");
+    }
+
+    [Test]
+    public void Aboard_CountsEveryBeltBoundForTheStorage_AndNothingElse()
+    {
+        // Two feeds into the buffer carry ore and alloy; a line out of it and a line into another
+        // storage carry ore too, and neither is bound for the buffer.
+        var elsewhere = new StorageId("elsewhere");
+        var world = Collaborators.Over(Vessel()
+            .Storage(elsewhere)
+            .Transport(new ExecutorId("feed_one"), Hold, Buffer, 10, lengthTicks: 3)
+            .Transport(new ExecutorId("feed_two"), Hold, Buffer, 10, lengthTicks: 2)
+            .Transport(new ExecutorId("out"), Buffer, Hold, 10, lengthTicks: 2)
+            .Transport(new ExecutorId("other"), Hold, elsewhere, 10, lengthTicks: 2));
+        Load(world, "feed_one", 0, Ore, 7);
+        Load(world, "feed_one", 2, Ore, 5);
+        Load(world, "feed_two", 1, Alloy, 4);
+        Load(world, "out", 0, Ore, 100);
+        Load(world, "other", 1, Ore, 1_000);
+
+        Assert.That(world.Storage.Aboard(Buffer, Ore), Is.EqualTo(12));
+        Assert.That(world.Storage.Aboard(Buffer, Alloy), Is.EqualTo(4));
+        Assert.That(world.Storage.Aboard(Hold, Ore), Is.EqualTo(100), "the line out of the buffer is bound for the hold");
+        Assert.That(world.Storage.Aboard(Buffer, WorldBuilder.Chip), Is.Zero);
+        Assert.That(
+            world.Storage.CargoBoundFor(Buffer), Is.EqualTo(new[] { new ItemAmount(Ore, 12), new ItemAmount(Alloy, 4) }),
+            "one entry per item, in the order the belts first show it");
+    }
+
+    [Test]
+    public void Pending_IsTheOutputOfRunsInProgressThere()
+    {
+        // A smelter at the buffer runs; an unbuilt one there and a built one at the hold have runs
+        // marked too, and neither puts anything down in the buffer.
+        var idle = new ExecutorId("idle_smelter");
+        var away = new ExecutorId("away_smelter");
+        var world = Collaborators.Over(Vessel()
+            .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
+            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
+            .Producer(idle, FacilityType.MatterReactor, Smelt, storage: Buffer, builtAtStart: false)
+            .Producer(away, FacilityType.MatterReactor, Smelt, storage: Hold)
+            .Task(Smelt, 2, Smelter)
+            .Task(Smelt, 2, idle)
+            .Task(Smelt, 2, away));
+
+        Assert.That(world.Storage.Pending(Buffer, Alloy), Is.Zero, "nothing has started");
+
+        var running = Running(world, Smelter);
+        Running(world, idle);
+        Running(world, away);
+        Assert.That(world.Storage.Pending(Buffer, Alloy), Is.EqualTo(100), "one run's output, from the built smelter alone");
+        Assert.That(world.Storage.Pending(Buffer, Ore), Is.Zero, "the inputs are not pending; they are gone");
+        Assert.That(world.Storage.Pending(Hold, Alloy), Is.EqualTo(100));
+
+        running.RunActive = false;
+        running.RunAwaitingDeposit = true;
+        Assert.That(world.Storage.Pending(Buffer, Alloy), Is.EqualTo(100), "a run waiting to deposit is still pending");
+
+        running.RunAwaitingDeposit = false;
+        Assert.That(world.Storage.Pending(Buffer, Alloy), Is.Zero, "a deposited run is stock, not pending");
+    }
+
+    /// <summary>Writes cargo onto one slot of a line's belt, as a load would leave it.</summary>
+    private static void Load(Collaborators world, string line, int slot, ItemId item, long quantity) =>
+        world.State.Vessel.Transports.Single(t => t.Id == new ExecutorId(line)).Belt[slot] =
+            new BeltSlot { Task = new TaskId(1), Item = item, Quantity = quantity };
+
+    /// <summary>Marks a facility's first queued task as its current run, inputs consumed, as a start leaves it.</summary>
+    private static TaskInstance Running(Collaborators world, ExecutorId facility)
+    {
+        var instance = world.State.Vessel.Facilities.Single(f => f.Id == facility);
+        var task = world.State.Tasks.Task(instance.Queue[0])!;
+        instance.Current = task.Id;
+        task.RunActive = true;
+        return task;
+    }
+
+    [Test]
     public void DepositFits_IsFalse_ForAnItemTheCatalogDoesNotKnow_AndOneTheStorageCannotHold()
     {
         var sealedHold = new StorageId("sealed");

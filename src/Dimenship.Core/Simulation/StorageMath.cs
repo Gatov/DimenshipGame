@@ -52,6 +52,17 @@ internal sealed class StorageMath
     /// <summary>The Launch Pads by id, so a mission's hangar is found from its dock.</summary>
     private readonly Dictionary<ExecutorId, FacilityInstance> _docks = new();
 
+    /// <summary>
+    /// The lines ending at each storage, in declaration order: what <see cref="Aboard"/> walks, so
+    /// asking what is bound for one buffer does not visit every belt on the vessel. The index holds
+    /// the lines and never their cargo, which is read off the belts at each question; a cached
+    /// tally would be a second answer a load or an unload could leave behind.
+    /// </summary>
+    private readonly Dictionary<StorageId, List<TransportInstance>> _linesInto = new();
+
+    /// <summary>The facilities no storage has, answered for a storage no facility works out of.</summary>
+    private static readonly IReadOnlyList<FacilityInstance> NoFacilities = Array.Empty<FacilityInstance>();
+
     public StorageMath(ContentCatalog catalog, WorldState state, Resolver resolve, ItemAcceptance acceptance)
     {
         _catalog = catalog;
@@ -89,6 +100,137 @@ internal sealed class StorageMath
                 }
             }
         }
+
+        foreach (var line in state.Vessel.Transports)
+        {
+            if (!_linesInto.TryGetValue(line.To, out var into))
+            {
+                into = new List<TransportInstance>();
+                _linesInto[line.To] = into;
+            }
+
+            into.Add(line);
+        }
+    }
+
+    /// <summary>
+    /// The facilities working out of a storage, built or not, in declaration order: the ones whose
+    /// runs draw on it and deposit into it. Empty for the main hold, a hangar, and any storage only
+    /// a line reaches.
+    /// </summary>
+    public IReadOnlyList<FacilityInstance> WorkingOutOf(StorageId storage) =>
+        _facilitiesByStorage.TryGetValue(storage, out var facilities) ? facilities : NoFacilities;
+
+    /// <summary>
+    /// How much of an item is aboard the lines bound for a storage: every belt slot of that item on
+    /// every line whose destination it is, built or not (an unbuilt line carries nothing, so it
+    /// adds nothing). Cargo aboard has left its source and has nowhere to go but here, which is why
+    /// the co-input rules (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>,
+    /// Decision 1) count it against the destination from the tick it is loaded: a room question
+    /// that forgot it would let production or a second line take the room this cargo lands in,
+    /// and the belt would freeze in front of whatever is queued behind it.
+    /// <para>
+    /// Read off the belts at each question, and never tallied beside them, so it cannot disagree
+    /// with what an unload is about to put down.
+    /// </para>
+    /// </summary>
+    public long Aboard(StorageId storage, ItemId item) => AmountIn(CargoBoundFor(storage), item);
+
+    /// <summary>
+    /// Everything aboard the lines bound for a storage (<see cref="Aboard"/>), one entry per item
+    /// summed over every line, in the order the belts first show it: lines in declaration order,
+    /// each belt from its destination end. A list and not a dictionary, so a sum over it visits
+    /// the items in an order a save reproduces.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> CargoBoundFor(StorageId storage)
+    {
+        var cargo = new List<ItemAmount>();
+        if (_linesInto.TryGetValue(storage, out var lines))
+        {
+            foreach (var line in lines)
+            {
+                foreach (var slot in line.Belt)
+                {
+                    if (slot is not null)
+                    {
+                        AddTo(cargo, slot.Item, slot.Quantity);
+                    }
+                }
+            }
+        }
+
+        return cargo;
+    }
+
+    /// <summary>
+    /// How much of an item the runs in progress at a storage will put down there: one run's output,
+    /// for each built facility working out of it whose current task has consumed its inputs and not
+    /// yet deposited (<see cref="TaskInstance.RunActive"/> or
+    /// <see cref="TaskInstance.RunAwaitingDeposit"/>). A run's inputs leave the buffer at its start
+    /// and its output arrives only at its end, so between the two the room the output needs is
+    /// owed to nothing the stock shows; counting it as pending is what lets the co-input rules
+    /// keep that room from a line (spec Decision 2) and makes a run's completion ask for no room
+    /// it did not already hold.
+    /// <para>
+    /// A facility runs one run at a time, so this is at most one output per facility, which is why
+    /// it never exceeds the output floor the room budget keeps for it.
+    /// </para>
+    /// </summary>
+    public long Pending(StorageId storage, ItemId item) => AmountIn(RunsPendingAt(storage), item);
+
+    /// <summary>
+    /// Every output pending at a storage (<see cref="Pending"/>), one entry per item summed over the
+    /// facilities, in their declaration order.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> RunsPendingAt(StorageId storage)
+    {
+        var pending = new List<ItemAmount>();
+        foreach (var facility in WorkingOutOf(storage))
+        {
+            if (!facility.Built
+                || _resolve.CurrentOf(facility) is not { IsProduce: true } task
+                || !(task.RunActive || task.RunAwaitingDeposit))
+            {
+                continue;
+            }
+
+            var output = _catalog.Schematics.Get(task.Produce.Schematic).Output;
+            AddTo(pending, output.Item, output.Quantity);
+        }
+
+        return pending;
+    }
+
+    /// <summary>One item's amount in a per-item tally, nothing where the tally does not name it.</summary>
+    internal static long AmountIn(IReadOnlyList<ItemAmount> tally, ItemId item)
+    {
+        foreach (var amount in tally)
+        {
+            if (amount.Item == item)
+            {
+                return amount.Quantity;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Adds to one item's entry in a per-item tally, appending the item where the tally has not
+    /// seen it, so the tally keeps first-seen order: the order every sum over it is taken in.
+    /// </summary>
+    internal static void AddTo(List<ItemAmount> tally, ItemId item, long quantity)
+    {
+        for (var i = 0; i < tally.Count; i++)
+        {
+            if (tally[i].Item == item)
+            {
+                tally[i] = tally[i] with { Quantity = tally[i].Quantity + quantity };
+                return;
+            }
+        }
+
+        tally.Add(new ItemAmount(item, quantity));
     }
 
     /// <summary>The storage with this id, or null when the vessel has none.</summary>
@@ -292,6 +434,10 @@ internal sealed class StorageMath
     /// room held, so whatever frees space goes to it before a delivery can take it again.
     /// </para>
     /// </summary>
+    public long ReturningVolume(StorageId storage) =>
+        _storages.TryGetValue(storage, out var instance) ? ReturningVolume(instance) : 0;
+
+    /// <inheritdoc cref="ReturningVolume(StorageId)"/>
     private long ReturningVolume(StorageInstance storage)
     {
         var padHold = _padHolds.Contains(storage.Id);
@@ -406,8 +552,81 @@ internal sealed class StorageMath
     /// </summary>
     private long VolumeOf(StorageInstance storage, ItemDefinition item, long amount)
     {
+        // amount × 10⁹ stays inside a long for any holding under 9.2 × 10⁹ milli-units, nine
+        // million units: thousands of times the largest shipped holdCapacity, and a holding cannot
+        // pass its capacity without passing FullVolume first.
         var capacity = CapacityOf(storage, item);
         return capacity <= 0 ? 0 : amount * StorageArchetype.FullVolume / capacity;
+    }
+
+    /// <summary>
+    /// The volume an amount of one item would occupy in one storage, floored exactly as a holding
+    /// is (<see cref="OccupiedVolume"/>). Reachable for the room budget, whose one sum is a sum of
+    /// these; nothing for a storage the vessel lacks, an item the catalog does not know, or an
+    /// amount of nothing, so a tally can name any item without asking first.
+    /// </summary>
+    public long VolumeOf(StorageId storage, ItemId item, long amount) =>
+        amount > 0 && _storages.TryGetValue(storage, out var instance) && _items.TryGetValue(item, out var known)
+            ? VolumeOf(instance, known, amount)
+            : 0;
+
+    /// <summary>
+    /// How much of an item one storage would hold if it held nothing else, or 0 for a storage the
+    /// vessel lacks and an item the catalog does not know: the divisor every volume of the item
+    /// there is measured by.
+    /// </summary>
+    public long CapacityOf(StorageId storage, ItemId item) =>
+        _storages.TryGetValue(storage, out var instance) && _items.TryGetValue(item, out var known)
+            ? CapacityOf(instance, known)
+            : 0;
+
+    /// <summary>
+    /// Whether a room question about this item here has any answer but nothing: the storage exists,
+    /// the catalog knows the item, the storage accepts it (a workpiece outside its buffers, a bot
+    /// outside a hangar, K3) and has some capacity for it. The guard <see cref="Room"/> answers 0
+    /// behind, written once so the room budget's bookable room asks the same one.
+    /// </summary>
+    public bool CanHold(StorageId storage, ItemId item) =>
+        _acceptance.Accepts(storage, item) && CapacityOf(storage, item) > 0;
+
+    /// <summary>
+    /// The largest amount of an item whose floored volume fits in <paramref name="volume"/>: the
+    /// largest <c>T</c> with <c>⌊T × FullVolume ÷ capacity⌋ ≤ volume</c>, which is
+    /// <c>⌊((volume + 1) × capacity − 1) ÷ FullVolume⌋</c>. It is the inverse of
+    /// <see cref="VolumeOf(StorageId, ItemId, long)"/> and not of an unfloored volume, so an amount
+    /// it allows is one the occupancy will read as fitting. The plain <c>volume × capacity ÷
+    /// FullVolume</c> answers one short wherever the volume is a floor already, which is the
+    /// rounding defect of the co-input spec's Decision 6 met from the other side.
+    /// <para>
+    /// 0 for a negative volume or a capacity of nothing. The product <c>(volume + 1) × capacity</c>
+    /// relies on its operands' bounds: every caller passes a volume at most
+    /// <see cref="StorageArchetype.FullVolume"/> (10⁹), and a capacity is an item's holdCapacity
+    /// scaled down by a permille at most a whole hold, far under 9.2 × 10⁹ (the largest shipped is
+    /// 5 × 10⁶), so the product stays under 9.2 × 10¹⁸.
+    /// </para>
+    /// </summary>
+    internal static long MostWithin(long capacity, long volume) =>
+        volume < 0 || capacity <= 0 ? 0 : ((volume + 1) * capacity - 1) / StorageArchetype.FullVolume;
+
+    /// <summary>
+    /// The most of an item a storage can physically take now: the largest deposit after which its
+    /// occupancy, stock alone, each holding floored once, is still within
+    /// <see cref="StorageArchetype.FullVolume"/>. Nothing aboard a line and no room held back is
+    /// counted, because the cargo this is asked for is the booking those rules counted: a head
+    /// landing is what a line booked at loading (co-input spec Decision 1), and measuring it against
+    /// its own booking, or a reservation made after it loaded, would refuse it the room it holds.
+    /// 0 wherever <see cref="Room"/> answers 0 for want of the storage, the item or its acceptance.
+    /// </summary>
+    public long MostThatLands(StorageId storage, ItemId item)
+    {
+        if (!_storages.TryGetValue(storage, out var instance) || !CanHold(storage, item))
+        {
+            return 0;
+        }
+
+        var holding = Available(storage, item);
+        var others = OccupiedVolume(instance) - VolumeOf(storage, item, holding);
+        return Math.Max(0, MostWithin(CapacityOf(storage, item), StorageArchetype.FullVolume - others) - holding);
     }
 
     /// <summary>
@@ -446,13 +665,21 @@ internal sealed class StorageMath
     /// back is its own.
     /// </para>
     /// <para>
+    /// <paramref name="countAboard"/> also counts the cargo aboard every line bound for the storage
+    /// (<see cref="Aboard"/>), each item's holding taken with its cargo and floored once, as it
+    /// will read once the cargo lands. A launch will ask it (co-input spec Decision 1): cargo
+    /// aboard has booked its room, and a yield promised the same room would find it taken.
+    /// Without it the answer is the stock alone, as it always was.
+    /// </para>
+    /// <para>
     /// False for a storage the vessel does not have, an item the catalog does not know, and an
     /// item the storage does not accept (a workpiece, K3, or a bot outside a hangar), as
     /// <see cref="Room"/> answers 0 for each. A return depositing past <c>Enqueue</c> relies on
     /// that: it is the one check between a bot and a pad's hold.
     /// </para>
     /// </summary>
-    public bool Fits(StorageId storage, IReadOnlyList<ItemAmount> amounts, bool besideReservations = false)
+    public bool Fits(
+        StorageId storage, IReadOnlyList<ItemAmount> amounts, bool besideReservations = false, bool countAboard = false)
     {
         if (!_storages.TryGetValue(storage, out var instance)
             || amounts.Any(a => !_items.ContainsKey(a.Item) || !_acceptance.Accepts(storage, a.Item)))
@@ -460,8 +687,10 @@ internal sealed class StorageMath
             return false;
         }
 
-        var occupied = OccupiedVolume(instance) + VolumeOf(instance, amounts)
-            + (besideReservations ? ReservedVolume(instance) : 0);
+        var held = countAboard
+            ? OccupancyAfter(instance, Array.Empty<(ItemId, long)>(), countAboard: true)
+            : OccupiedVolume(instance);
+        var occupied = held + VolumeOf(instance, amounts) + (besideReservations ? ReservedVolume(instance) : 0);
         return occupied <= StorageArchetype.FullVolume;
     }
 
@@ -599,35 +828,61 @@ internal sealed class StorageMath
     /// had the change been written. Summing floored volumes of the change on its own would round
     /// the same holding twice, which is the defect <see cref="RunFits"/> was written to remove.
     /// An item the catalog does not know takes none, as in <see cref="OccupiedVolume"/>.
+    /// <para>
+    /// <paramref name="countAboard"/> adds each item's <see cref="Aboard"/> to its holding before
+    /// the floor, so the answer is the occupancy once every cargo bound here has landed as well:
+    /// one floor per item over stock, change and cargo together, for the reason above.
+    /// </para>
     /// </summary>
-    private long OccupancyAfter(StorageInstance storage, IReadOnlyList<(ItemId Item, long Delta)> change)
+    private long OccupancyAfter(
+        StorageInstance storage, IReadOnlyList<(ItemId Item, long Delta)> change, bool countAboard = false)
     {
         var occupied = 0L;
+        var counted = new List<ItemId>();
 
         foreach (var stored in storage.Stock)
         {
-            occupied += VolumeAfter(storage, stored.Item, stored.Amount, change);
+            occupied += VolumeAfter(storage, stored.Item, stored.Amount, change, countAboard);
+            counted.Add(stored.Item);
         }
 
         // An item the storage has never held has no stock entry to find, so it is read from the
         // change; one named twice is counted at its first mention, with every delta summed.
-        for (var i = 0; i < change.Count; i++)
+        foreach (var (item, _) in change)
         {
-            var item = change[i].Item;
-            if (storage.Stock.Any(s => s.Item == item) || change.Take(i).Any(c => c.Item == item))
+            if (!counted.Contains(item))
             {
-                continue;
+                occupied += VolumeAfter(storage, item, 0, change, countAboard);
+                counted.Add(item);
             }
+        }
 
-            occupied += VolumeAfter(storage, item, 0, change);
+        // And one that is only aboard, from the belts in declaration order.
+        if (countAboard && _linesInto.TryGetValue(storage.Id, out var lines))
+        {
+            foreach (var line in lines)
+            {
+                foreach (var slot in line.Belt)
+                {
+                    if (slot is not null && !counted.Contains(slot.Item))
+                    {
+                        occupied += VolumeAfter(storage, slot.Item, 0, change, countAboard);
+                        counted.Add(slot.Item);
+                    }
+                }
+            }
         }
 
         return occupied;
     }
 
-    /// <summary>One item's volume once every delta in the change that names it has been applied.</summary>
+    /// <summary>
+    /// One item's volume once every delta in the change that names it has been applied, and with
+    /// <paramref name="countAboard"/> its cargo bound here added too.
+    /// </summary>
     private long VolumeAfter(
-        StorageInstance storage, ItemId item, long amount, IReadOnlyList<(ItemId Item, long Delta)> change)
+        StorageInstance storage, ItemId item, long amount, IReadOnlyList<(ItemId Item, long Delta)> change,
+        bool countAboard)
     {
         foreach (var (changed, delta) in change)
         {
@@ -635,6 +890,11 @@ internal sealed class StorageMath
             {
                 amount += delta;
             }
+        }
+
+        if (countAboard)
+        {
+            amount += Aboard(storage.Id, item);
         }
 
         return amount > 0 && _items.TryGetValue(item, out var known) ? VolumeOf(storage, known, amount) : 0;
