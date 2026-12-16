@@ -462,7 +462,10 @@ public class RoomBudgetTests
         var admitted = world.Budget.Admit(Buffer);
         Assert.That(admitted.Admits(task.Id), Is.True, "fixture: admitted at the edge");
 
-        Assert.That(world.Storage.RunFits(buffer, world.Catalog.Schematics.Get(MakeX)), Is.True, "fixture: it would fit physically");
+        world.Storage.Withdraw(Buffer, A, 200);
+        var physically = world.Storage.Fits(Buffer, new[] { new ItemAmount(X, 10) });
+        world.Storage.Deposit(Buffer, A, 200);
+        Assert.That(physically, Is.True, "fixture: it would fit physically");
         Assert.That(world.Budget.RunFits(buffer, task, admitted), Is.False);
     }
 
@@ -524,13 +527,9 @@ public class RoomBudgetTests
         var world = Collaborators.Over(engine.Catalog, engine.State);
 
         Assert.That(world.Budget.Admit(padHold).NeedOut, Is.Empty, "a pad's hold keeps no floors");
-        foreach (var amount in new long[] { 199, 200, 201 })
-        {
-            var arriving = new[] { new ItemAmount(slag, amount) };
-            Assert.That(world.Budget.FitsBesideReservations(padHold, arriving, countAboard: false),
-                Is.EqualTo(world.Storage.Fits(padHold, arriving, besideReservations: true)), $"{amount} slag, as today");
-        }
 
+        // 200 and 201 are what the launch's check beside the reservations answered before it read
+        // the room budget (StorageMath.Fits, besideReservations), which this replaced.
         Assert.That(world.Budget.FitsBesideReservations(padHold, new[] { new ItemAmount(slag, 200) }, countAboard: false), Is.True);
         Assert.That(world.Budget.FitsBesideReservations(padHold, new[] { new ItemAmount(slag, 201) }, countAboard: false), Is.False);
 

@@ -178,10 +178,15 @@ public sealed partial class SimulationEngine
 
         // Only the yield is asked about, at the pad's hold where it lands. The bots come back to
         // the hangar they leave, into room their leaving frees and the return then holds, so they
-        // always fit. Room the hold already holds back counts as taken. A trip whose return could
-        // never land is refused here, where the player can be told, rather than left waiting at
-        // the far end of the trip.
-        if (!_storage.Fits(pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold), besideReservations: true))
+        // always fit. Room the hold already holds back counts as taken, and so does cargo aboard a
+        // line bound for the hold, which booked its room when it loaded (co-input spec Decision 1):
+        // a launch that forgot it would promise the return room the cargo is about to land in. The
+        // stock, the cargo and the yield are floored once per item, as the occupancy will read
+        // them, which can refuse a launch one volume unit sooner than flooring the yield apart did,
+        // and never later. A trip whose return could never land is refused here, where the player
+        // can be told, rather than left waiting at the far end of the trip.
+        if (!_budget.FitsBesideReservations(
+                pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold), countAboard: true))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
@@ -311,10 +316,11 @@ public sealed partial class SimulationEngine
     /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
     /// part is checked whole (<see cref="StorageMath.Fits"/>) against the storage's stock alone,
     /// with no reservation counted at all, not only this mission's own. That is safe because every
-    /// other way in respects every reservation: a line, a bot's into the hangar included, delivers
-    /// by <see cref="StorageMath.RoomForDelivery"/>, and a launch holds its yield's room only where
-    /// that room is free beside the reservations already held, and its bots' room by taking them
-    /// out of it. The only arrivals that pass the reservations by are a mission's own return and its
+    /// other way in respects every reservation: a line, a bot's into the hangar included, books its
+    /// room at loading beside the room held for expeditions away (<see cref="RoomBudget.Bookable"/>,
+    /// co-input spec Decision 1), so stock and every cargo aboard together still leave that room,
+    /// and a launch holds its yield's room only where that room is free beside the reservations
+    /// already held and the cargo aboard, and its bots' room by taking them out of it. The only arrivals that pass the reservations by are a mission's own return and its
     /// cancel, each into room held for it alone, so stock plus every room still held never exceeds
     /// the storage, and a part that fits beside the stock lands in its own room and never in
     /// another's. Counting the reservations here would count this part's own room against it, and

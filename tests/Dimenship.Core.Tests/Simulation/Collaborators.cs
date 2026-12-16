@@ -34,5 +34,5 @@ internal sealed record Collaborators(
 
     public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage);
 
-    public EngineWorldView View() => new(Catalog, State, Resolve, Storage, Acceptance);
+    public EngineWorldView View() => new(Catalog, State, Resolve, Storage, Budget, Acceptance);
 }

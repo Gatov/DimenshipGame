@@ -30,6 +30,7 @@ public sealed partial class SimulationEngine : IWorldView
     // it, never the engine, so none of them can read the per-tick scratch below.
     private readonly Resolver _resolve;
     private readonly StorageMath _storage;
+    private readonly RoomBudget _budget;
     private readonly EngineWorldView _view;
     private readonly SnapshotBuilder _snapshots;
 
@@ -44,6 +45,24 @@ public sealed partial class SimulationEngine : IWorldView
 
     /// <summary>Power granted to runs in progress that have not yet stepped this tick.</summary>
     private long _reservedPower;
+
+    /// <summary>
+    /// This tick's admitted work at each storage some facility works out of
+    /// (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>, Decision 2): the prefix of
+    /// its queued work whose floors fit, and those floors. Scratch like <see cref="_powerGrants"/>,
+    /// rebuilt from the state once a tick by <see cref="AdmitWork"/> and never saved (spec
+    /// Decision 5), so a save taken between two ticks loses nothing the next tick will not derive
+    /// again.
+    /// <para>
+    /// Held for the tick rather than derived at every room question, because a line asks once per
+    /// transfer per tick and the long runs cannot afford a queue scan each time. Holding it is safe:
+    /// within a tick tasks only finish, so a stale prefix over-reserves a finished task's kit until
+    /// the next tick, and a prefix that could grow grows one tick late. A storage missing from it
+    /// reads <see cref="Admission.None"/>. Between ticks (a command, <see cref="RoomForDelivery"/>,
+    /// a launch's room check) the admission is derived live from the state by the same method.
+    /// </para>
+    /// </summary>
+    private readonly Dictionary<StorageId, Admission> _admitted = new();
 
     /// <summary>
     /// Takes a world as it stands. Every dictionary built here is an index rather than data —
@@ -74,7 +93,8 @@ public sealed partial class SimulationEngine : IWorldView
         Acceptance = ItemAcceptance.For(
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, Archetype(f).Type, f.Hangar)));
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
-        _view = new EngineWorldView(catalog, state, _resolve, _storage, Acceptance);
+        _budget = new RoomBudget(catalog, _resolve, _storage);
+        _view = new EngineWorldView(catalog, state, _resolve, _storage, _budget, Acceptance);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage);
 
         Snapshot = BuildSnapshot();
@@ -175,6 +195,10 @@ public sealed partial class SimulationEngine : IWorldView
         // comes first for the reason a belt unloads before it advances. Cargo landing this tick
         // can be picked up by a line leaving the pad this same tick.
         AdvanceExpeditions();
+
+        // Who may take room is decided once, for the whole tick, from the state as the expeditions
+        // left it: a step inside the tick and not a phase of its own, because it changes nothing.
+        AdmitWork();
 
         // Transport runs before production, so material delivered this tick is available to the
         // facility that needs it this tick rather than next.
@@ -282,8 +306,36 @@ public sealed partial class SimulationEngine : IWorldView
     /// <inheritdoc cref="StorageMath.Room"/>
     public long Room(StorageId storage, ItemId item) => _storage.Room(storage, item);
 
-    /// <inheritdoc cref="StorageMath.RoomForDelivery"/>
-    public long RoomForDelivery(StorageId storage, ItemId item) => _storage.RoomForDelivery(storage, item);
+    /// <summary>
+    /// How much of an item a line could book into a storage now: load toward it, counting against
+    /// its room from the tick it is loaded (co-input spec Decisions 1 to 4, through
+    /// <see cref="RoomBudget.Bookable"/>). Derived live from the state, never from the tick's held
+    /// admission, so a caller between ticks reads the world as it stands. It replaced a free volume
+    /// less one run's output per facility, which kept room for a run's output and never for its other
+    /// inputs, so one input of a two-input run could take the room its partner needed.
+    /// </summary>
+    public long RoomForDelivery(StorageId storage, ItemId item) =>
+        _budget.Bookable(storage, item, _budget.Admit(storage));
+
+    /// <summary>
+    /// Derives every facility buffer's admitted work for this tick into <see cref="_admitted"/>, in
+    /// storage declaration order. Only storages some facility works out of are derived; every
+    /// other one reads <see cref="Admission.None"/> through <see cref="Admitted"/>.
+    /// </summary>
+    private void AdmitWork()
+    {
+        _admitted.Clear();
+        foreach (var storage in State.Vessel.Storages)
+        {
+            if (_storage.WorkingOutOf(storage.Id).Count > 0)
+            {
+                _admitted[storage.Id] = _budget.Admit(storage.Id);
+            }
+        }
+    }
+
+    /// <summary>This tick's admission at a storage, <see cref="Admission.None"/> where none was derived.</summary>
+    private Admission Admitted(StorageId storage) => _admitted.GetValueOrDefault(storage) ?? Admission.None;
 
     /// <inheritdoc cref="StorageMath.FillPermille"/>
     public long FillPermille(StorageId storage) => _storage.FillPermille(storage);

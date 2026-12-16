@@ -14,6 +14,11 @@ public sealed partial class SimulationEngine
     /// loading is what makes a slot loaded now sit <c>LengthTicks</c> away from being deliverable
     /// rather than one short of it.
     /// </para>
+    /// <para>
+    /// Every load books room at the far end (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>,
+    /// Decision 1), so a booked head always lands and the freeze below is a defensive path that
+    /// play does not reach.
+    /// </para>
     /// </summary>
     private void StepHauler(TransportInstance hauler)
     {
@@ -24,7 +29,9 @@ public sealed partial class SimulationEngine
             // The head could not be emptied, so nothing behind it moves either: a belt is rigid,
             // not an accumulator. The line keeps exactly the fill it had and takes nothing on,
             // however little that fill is. The other direction of a two-way link is a different
-            // line with a different belt and is untouched by this.
+            // line with a different belt and is untouched by this. Unreachable in play since lines
+            // book room at loading; kept so cargo written onto a belt by hand, or a rule that one
+            // day books wrongly, stops the line visibly rather than losing material.
             return;
         }
 
@@ -34,7 +41,17 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Empties the head slot into the destination, as far as it fits, and reports whether the belt
-    /// may move. Anything left on the head freezes the line for this tick.
+    /// may move. Anything left on the head freezes the line for this tick, which play does not
+    /// reach: the cargo booked its room when it was loaded (co-input spec Decision 1).
+    /// <para>
+    /// The head lands against the destination's physical room alone
+    /// (<see cref="StorageMath.MostThatLands"/>: stock only, no cargo aboard, no reservation),
+    /// because landing <i>is</i> the booking. Measured against its own booking, or against a floor
+    /// that appeared after it was loaded (a run queued there since), it would be refused the room
+    /// it holds, and the belt would freeze in front of whatever is queued behind it. It once
+    /// unloaded against a free volume less one run's output per facility, and that is exactly how
+    /// the co-input deadlock froze Factory Alpha's feed.
+    /// </para>
     /// <para>
     /// Conditions are deliberately not consulted here. The spec's carve-out — a run already in
     /// flight is never re-gated — now has the transfer analogue it once lacked, because cargo on a
@@ -49,9 +66,7 @@ public sealed partial class SimulationEngine
             return true;
         }
 
-        // RoomForDelivery, not Room: the reservation a facility's next run needs is held back from
-        // transport at the far end of the belt exactly as it was when transport arrived instantly.
-        var quantity = Math.Min(head.Quantity, RoomForDelivery(hauler.To, head.Item));
+        var quantity = Math.Min(head.Quantity, _storage.MostThatLands(hauler.To, head.Item));
         if (quantity > 0)
         {
             _storage.Deposit(hauler.To, head.Item, quantity);
@@ -113,6 +128,13 @@ public sealed partial class SimulationEngine
     /// Reports the whole line blocked on its destination. Every transfer still waiting to be
     /// picked up is postponed for the same reason, because under a frozen belt that is the truth:
     /// none of them can be loaded, whatever their own source looks like.
+    /// <para>
+    /// Defensive since lines book room at loading (co-input spec Decisions 1 and 7): a head that
+    /// booked its room always lands, so play never freezes a belt, and the shell's BLOCKED edge
+    /// stays wired for the case that would mean a booking rule had broken. A jam now shows as a
+    /// full buffer and a transfer row reading <see cref="PostponeReason.DestinationFull"/> at its
+    /// source.
+    /// </para>
     /// </summary>
     private void Freeze(TransportInstance hauler)
     {
@@ -155,6 +177,13 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Picks up for at most one transfer, into the tail slot. Selection is unchanged from when a
     /// line moved material outright: the transfer in hand first, then queue order.
+    /// <para>
+    /// A transfer whose destination will not book room now is not ready (<see cref="CanLoad"/>), so
+    /// the line passes over it to the next in that order and loads that one instead; that is
+    /// <see cref="TryLoad"/> answering false and nothing more. When no transfer can book room the
+    /// line loads nothing at all. There is no fallback load: the co-input prototype measured that
+    /// loading the usual pick anyway recreates the frozen head, and even four bulkheads deadlocked.
+    /// </para>
     /// </summary>
     private void Load(TransportInstance hauler)
     {
@@ -164,10 +193,15 @@ public sealed partial class SimulationEngine
         // touched, and a transfer gives up the line exactly when it is entirely on the belt.
         if (TopReadyPriority(hauler) is { } tier)
         {
+            // Transfers of the chosen tier passed over because their destination would book no
+            // room: each says so on its own row (co-input spec Decision 1), as one left waiting
+            // when nothing loads does, or a jam would read as a transfer that is simply queued.
+            var noRoom = new List<TaskInstance>();
+
             // Continue the transfer already in hand before looking at anything else, for the same
             // reason a facility prefers its loaded configuration: finishing beats starting.
             TaskId? chosen = CurrentOf(hauler) is { } current && !current.IsFinished
-                && PriorityOf(current) == tier && TryLoad(hauler, current)
+                && PriorityOf(current) == tier && TryLoad(hauler, current, noRoom)
                     ? current.Id
                     : null;
 
@@ -175,7 +209,7 @@ public sealed partial class SimulationEngine
             {
                 foreach (var task in Queued(hauler))
                 {
-                    if (!task.IsFinished && PriorityOf(task) == tier && TryLoad(hauler, task))
+                    if (!task.IsFinished && PriorityOf(task) == tier && TryLoad(hauler, task, noRoom))
                     {
                         chosen = task.Id;
                         break;
@@ -185,6 +219,11 @@ public sealed partial class SimulationEngine
 
             if (chosen is { } winner)
             {
+                foreach (var passed in noRoom)
+                {
+                    Postpone(hauler, passed, PostponeReason.DestinationFull);
+                }
+
                 RecordPassedOver(hauler, tier, winner);
                 return;
             }
@@ -295,12 +334,30 @@ public sealed partial class SimulationEngine
         return false;
     }
 
+    /// <summary>
+    /// How much a transfer can load now: the least of the line's throughput, what the transfer
+    /// still asks for, what it may spend at its source, and what its destination will book
+    /// (<see cref="RoomBudget.Bookable"/> over this tick's admission). Loading books that room:
+    /// from this tick the cargo counts against the destination, so nothing else can take the room
+    /// it will land in (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>,
+    /// Decision 1).
+    /// <para>
+    /// This reverses the conveyor design's decision that the destination does not appear here
+    /// (<c>2026-09-04-conveyor-belt-design.md</c>, amended 2026-12-16). Asking at the far end
+    /// instead let a line load cargo the destination could not take, which froze the belt in front
+    /// of a co-input queued behind it, and one input of a two-input run then held its partner out
+    /// for good. The cost is latency: a line no longer pre-fills toward a buffer that is full now.
+    /// </para>
+    /// <para>
+    /// The source is asked first (co-input plan, Calls 10). A transfer with nothing it may spend
+    /// at its source reports the source, as it always did; it reads
+    /// <see cref="PostponeReason.DestinationFull"/> only when its material is there and the
+    /// destination will book none of it. A material wait belongs upstream, and naming the
+    /// destination over it would send the player to the wrong end of the route.
+    /// </para>
+    /// </summary>
     private bool CanLoad(TransportInstance hauler, TaskInstance task, out long quantity, out PostponeReason reason)
     {
-        // A standing order is bounded by what is at the source, and by nothing else. The
-        // destination does not appear here at all: room is asked for at the far end of the belt, a
-        // whole LengthTicks later, and refusing to pick up now because the destination happens to
-        // be full now would leave the belt empty exactly when it should be filling.
         var outstanding = task.Transfer.Quantity is { } requested
             ? requested - task.LoadedQuantity
             : long.MaxValue;
@@ -308,22 +365,42 @@ public sealed partial class SimulationEngine
 
         quantity = Math.Min(Math.Min(Throughput(hauler), outstanding), atSource);
 
+        if (quantity <= 0)
+        {
+            quantity = 0;
+            reason = Available(task.Transfer.From, task.Transfer.Item) > 0
+                ? PostponeReason.MaterialClaimed
+                : PostponeReason.InsufficientSourceMaterial;
+            return false;
+        }
+
+        quantity = Math.Min(
+            quantity, _budget.Bookable(task.Transfer.To, task.Transfer.Item, Admitted(task.Transfer.To)));
+
         if (quantity > 0)
         {
             reason = PostponeReason.SafetyLock;
             return true;
         }
 
-        reason = Available(task.Transfer.From, task.Transfer.Item) > 0
-            ? PostponeReason.MaterialClaimed
-            : PostponeReason.InsufficientSourceMaterial;
+        reason = PostponeReason.DestinationFull;
         return false;
     }
 
-    private bool TryLoad(TransportInstance hauler, TaskInstance task)
+    /// <summary>
+    /// Loads one transfer into the tail slot if it is ready to, booking its room at the far end.
+    /// A transfer refused for want of that room is added to <paramref name="noRoom"/>, once, so
+    /// the caller can record why it was passed over.
+    /// </summary>
+    private bool TryLoad(TransportInstance hauler, TaskInstance task, List<TaskInstance> noRoom)
     {
-        if (!ReadyToLoad(hauler, task, out var quantity, out _))
+        if (!ReadyToLoad(hauler, task, out var quantity, out var reason))
         {
+            if (reason == PostponeReason.DestinationFull && !noRoom.Contains(task))
+            {
+                noRoom.Add(task);
+            }
+
             return false;
         }
 
@@ -372,7 +449,11 @@ public sealed partial class SimulationEngine
     /// Records why one transfer could not be picked up. It deliberately does not touch the line’s
     /// own <see cref="TransportInstance.BlockReason"/>: a postponed transfer is a fact about that
     /// transfer, and only <see cref="Freeze"/> — cargo aboard the destination will not take — is a
-    /// fact about the line. Setting it here is what used to report an empty line as blocked.
+    /// fact about the line. Setting it here is what used to report an empty line as blocked. A
+    /// transfer whose destination will book no room is postponed here, at its source, reading
+    /// <see cref="PostponeReason.DestinationFull"/> and naming the plan holding that room: the line
+    /// itself is stopping nothing, so it reads <see cref="ExecutorStatus.NothingToCarry"/>, or
+    /// <see cref="ExecutorStatus.RunningTask"/> while it drains.
     /// </summary>
     private void Postpone(TransportInstance hauler, TaskInstance task, PostponeReason reason) =>
         PostponeTask(hauler.Id, task, reason, EventCategory.Logistics);

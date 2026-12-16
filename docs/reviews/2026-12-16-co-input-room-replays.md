@@ -1,4 +1,4 @@
-Status: section 1 written (the rounding fix, Task 2); the room-booking sections follow with their tasks.
+Status: section 1 written (the rounding fix, Task 2); section 2 (Task 4) records a run that failed the bar and was stopped, not landed.
 # Co-input room: what the replays say
 
 The co-input room change (`docs/superpowers/specs/2026-12-16-co-input-room-design.md`) lands in
@@ -56,3 +56,57 @@ fix round 1): **47 identical, 1 differ, 0 failed to run, 0 new**, the same run, 
 byte-identical to the one above. No shipped run reaches the boundary where the two answers part, so
 no row moved. The case is pinned by `StorageMathTests.DepositFits_WhereverRunFitsAdmitted_OnceTheInputsAreGone`
 and `CoInputRoomTests.ABoundaryRun_StartsAndCompletes_WhenItsOutputFitsOnlyAsOneFlooredHolding`.
+
+## 2. Booking, kits and shares (spec Decisions 1 to 4)
+
+**Stopped: the bar is failed, and nothing in this section has landed.** The working tree of Task 4
+(lines book at loading, the floors, admission, shares) against its base d0a1d07.
+
+`tools/replay-diff.sh HEAD`: **2 identical, 46 differ, 0 failed to run, 0 new.** **200 demands that
+were ready became unready**, 4 that were unready finished, 32 ready demands finished later and 7
+sooner. Every one of the eight shipped single orders completes within its bound, and the demo's
+checkpoints re-record byte-identical, so the losses are all in multi-order play.
+
+| Run | Ready, now unready |
+| :--- | ---: |
+| e1-a-manual, e1-a-sustained (each policy) | 14 each: build_factory_b, build_factory_c and every expedition demand |
+| situation-a, situation-a-priority (each policy) | 11 each: build_factory_b, build_factory_c and every later demand |
+| situation-b, situation-b-priority | improved 5, queue-order 4, replenishment 3: build_reactor_b, build_dock_a, upgrade_components (and build_factory_c, expedition_frames) |
+| situation-b-contested, situation-b-hold | improved 4, queue-order 3, replenishment 2 or 1 |
+| e1-b-manual, e1-b-urgent (improved) | 3 each: every scripted demand |
+| revisit (improved) | bulkheads_2 |
+| smoke (replenishment) | frame |
+| move (replenishment) | campaign_frames |
+
+Gained: e1-b-manual/replenishment `upgrade_modules` (3209), e1-b-urgent/replenishment
+`expedition_bulkheads` (2961), e1-c-held-out/replenishment `repair_2` (5322) and `build_factory_b` (5479).
+
+**Cause 1, the bulk of it: two construction units at one factory never admit.** A facility buffer
+holds two construction units (holdCapacity 80,000 at 25 permille), so one unit's output floor is
+half the buffer. Factory Alpha configured for one unit's schematic keeps that floor (spec Decision 3
+counts the configured schematic at every prefix), and the next queued unit of another kind asks for
+the other half, plus its 400 Basic Metals kit: 1,032 permille. That task is never admitted, so no
+switch-over may target it, so the configured schematic never changes, so it is never admitted.
+Every task behind it in task-id order waits too. Reproduced on `Shipped` with the buffer emptied by
+hand: `assemble_reactor_unit` then `assemble_factory_unit` queued on Factory Alpha, the first runs,
+the second reads `DestinationFull` for good with nothing in the buffer. This is every loss in the
+situation A and E1-A runs and the construction losses in the situation B runs. The spec's liveness
+argument assumes the first queued kit fits beside the configured floor; it does not here, and the
+cause is not stranded stock.
+
+**Cause 2: a held plan's kit is admitted ahead of the plan the hold waits for** (e1-b-manual and
+e1-b-urgent under `improved`). The controller holds the upgrade until the expedition is made. The
+held upgrade stays in the prefix (Decision 3) with its delivered metals in Factory Alpha's buffer,
+so the expedition's metals feed reads `DestinationFull` behind it and its forming reads
+`MaterialClaimed`. The hold waits on the expedition and the expedition on the hold's room. The
+prototype lost the same two runs.
+
+**Cause 3, likely: a later plan's transfer books room meant for an earlier admitted kit.** Booking is
+per item, so a transfer of a later, unadmitted plan carrying an item an admitted schematic also takes
+may book it, and the stock that lands is held by that plan's claim. smoke/replenishment's `frame`,
+move/replenishment's `campaign_frames` and revisit/improved's `bulkheads_2` each end with the admitted
+plan's feeds `DestinationFull` or its run `MaterialClaimed` behind another plan. Not traced tick by tick.
+
+The four runs the prototype left unready: e1-b-manual and e1-b-urgent under `improved` are unready
+again (Cause 2); revisit's `bulkheads_2` under `improved` is unready again and smoke's `frame` under
+`replenishment` is unready again (Cause 3, likely). None of them now finishes.

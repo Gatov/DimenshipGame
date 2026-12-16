@@ -284,8 +284,8 @@ internal sealed class RoomBudget(ContentCatalog catalog, Resolver resolve, Stora
     /// <para>
     /// False for a task not in <paramref name="admitted"/>, which is what keeps an unadmitted task
     /// from starting a run or being chosen as a switch-over's target, and for an output the catalog
-    /// does not know or the storage has no capacity for, as <see cref="StorageMath.RunFits"/>
-    /// answers. It asks nothing about the inputs being present; that is the start check's own
+    /// does not know or the storage has no capacity for: a buffer that cannot hold the thing has
+    /// nowhere to put it, and a volume of nothing would otherwise say it fits. It asks nothing about the inputs being present; that is the start check's own
     /// question, asked first, and a withdrawal is taken no further than the stock.
     /// </para>
     /// </summary>

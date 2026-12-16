@@ -381,7 +381,8 @@ public class ExpeditionTests
         // A hangar with room for one bot, that bot away, and a second bot already made in the
         // factory's buffer and sent up the factory's line to the hangar. Without the room held back
         // for the return, the new bot takes it and the returning one waits for good; with it, the
-        // new bot freezes at the belt head, where a card can show it.
+        // new bot waits in the factory's buffer, its transfer reading a full destination, because a
+        // line books room when it loads (co-input spec Decision 1). It once froze at the belt head.
         var factory = new ExecutorId("factory");
         var factoryBuffer = new StorageId("factory_buffer");
         var line = new ExecutorId("hangar_link");
@@ -399,8 +400,10 @@ public class ExpeditionTests
         engine.Advance(Trip - 1);
 
         var hauler = engine.Snapshot.Transports.Single(t => t.Id == line);
-        Assert.That(hauler.Status, Is.EqualTo(ExecutorStatus.AllQueuedTasksBlocked), "the new bot waits at the head");
-        Assert.That(hauler.BlockReason, Is.EqualTo(PostponeReason.DestinationFull));
+        Assert.That(hauler.Status, Is.EqualTo(ExecutorStatus.NothingToCarry), "the new bot waits at its source");
+        Assert.That(hauler.BlockReason, Is.Null, "nothing aboard, nothing frozen");
+        Assert.That(engine.Snapshot.Tasks.Single(t => t.Action is Transfer).LastReason, Is.EqualTo(PostponeReason.DestinationFull));
+        Assert.That(engine.Available(factoryBuffer, Bot), Is.EqualTo(1_000));
         Assert.That(engine.Available(Hangar, Bot), Is.Zero, "the returning bot's room was never taken");
 
         engine.Advance(1);
@@ -486,7 +489,8 @@ public class ExpeditionTests
     {
         // Without the room held back, the feed fills the pad's hold with slag while the bot is
         // away, and the return waits for room nobody will make. With it, the slag the yield
-        // needs room for waits on the belt, frozen where the player can see it.
+        // needs room for waits at its source: a line books room when it loads, and loads none of
+        // the yield's (co-input spec Decision 1). It once waited on the belt, frozen.
         var feed = new ExecutorId("pad_in");
         var engine = Vessel()
             .Storage(new StorageId("slag_heap"), StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
@@ -499,7 +503,7 @@ public class ExpeditionTests
 
         Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(engine.Available(PadHold, Ore), Is.EqualTo(500));
-        Assert.That(engine.Available(PadHold, Slag), Is.LessThan(1_000), "the last of the slag waits on the belt");
+        Assert.That(engine.Available(PadHold, Slag), Is.LessThan(1_000), "the last of the slag waits at its source");
     }
 
     [Test]

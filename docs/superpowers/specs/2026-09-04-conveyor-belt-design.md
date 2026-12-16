@@ -2,6 +2,10 @@
 
 Date: 2026-09-04
 Status: Draft
+Amended 2026-12-16 by `docs/superpowers/specs/2026-12-16-co-input-room-design.md` (Decision 1): a
+line now books room at its destination when it loads and loads only what will land, so material
+that will not fit waits at its source. The frozen belt below remains, as a defensive path that play
+no longer reaches.
 
 ## Goal
 
