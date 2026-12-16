@@ -87,6 +87,8 @@ Transport should deliver between appropriate local buffers over fixed, automatic
 
 ### Upgrades and Optional Shortcuts
 
+> **Note, 2026-12-15.** GDD §5.11 settles where upgrades sit in progression: they are considerably cheaper than a new facility and are the obvious first purchase, while further reactors and factories are earned over most of the campaign. The vessel of §1, with two reactors and a few factories, is therefore one the player builds up to. Which upgrades exist, and whether they exclude one another, is still open.
+
 Upgrades can create:
 
 - A fast machine with slow changeovers.

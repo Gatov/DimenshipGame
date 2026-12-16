@@ -129,11 +129,15 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// and not a tick later: a graph and a monitor describing two things for a tick read as lag. A
     /// click on the pad already selected counts too, because the shell reports it as a selection: a
     /// player who featured the log from its card and then clicked Launch Pad 1 on the graph, still
-    /// selected from before, would otherwise see nothing happen.
+    /// selected from before, would otherwise see nothing happen. A pad whose space is not ready
+    /// (<see cref="MissionMonitorModel.ReadyPads"/>) is not one of the panel's, so selecting the
+    /// bare-hull plate on the graph leaves the monitor as it was.
     /// </summary>
     public override void OnSelectionChanged(GraphSelection? selection)
     {
-        if (selection is { Kind: GraphNodeKind.Executor } picked && _pads.Contains(new ExecutorId(picked.Id)))
+        if (selection is { Kind: GraphNodeKind.Executor } picked
+            && _last is { } snapshot
+            && MissionMonitorModel.ReadyPads(_pads, snapshot).Contains(new ExecutorId(picked.Id)))
         {
             Model.Select(new ExecutorId(picked.Id));
             if (_last is not null)

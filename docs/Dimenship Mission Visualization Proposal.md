@@ -120,6 +120,12 @@ Travel -> site/object encountered -> inspect -> collect salvage -> react to cont
 
 Travel -> scan -> objective/evidence encountered -> approach -> secure or analyze -> react to danger -> extract.
 
+### A failed mission
+
+Added 2026-12-15 (GDD §5.12). The craft always returns, but a failed mission can lose its robots and the cargo already loaded. The monitor must therefore be able to end a scene without the crew: the craft leaves empty, and the log says what was lost and why.
+
+### All three types
+
 The same renderer should support all three. Mission-specific content should come mainly from simulation data and simple reusable scene elements.
 
 ### MVP visual components

@@ -34,6 +34,30 @@ public static class Labels
         (ShellContent.Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
 
     /// <summary>
+    /// An item's catalog label made plural, in the catalog's own case (<c>Bulkheads</c>), for a
+    /// sentence. An <c>S</c> is added as the status bar's counts add one (<c>2 PLANS WAITING</c>),
+    /// unless the label already ends in one (<c>Basic Metals</c>). Only for a countable item, such as
+    /// the bulkheads a space is fitted with: a mass noun reads as the bare label (<c>15 HYDROGEN</c>)
+    /// and never comes here. One rule, so the card's tooltip and the inspector's PRICE and button
+    /// never name the material two ways, and a scenario whose material is not a bulkhead needs no
+    /// change in either.
+    /// </summary>
+    public static string Plural(ItemId id)
+    {
+        var label = ShellContent.Catalog.Item(id)?.Label ?? id.Value;
+        return label.EndsWith('s') || label.EndsWith('S') ? label : $"{label}s";
+    }
+
+    /// <summary>
+    /// A count of a countable item in whole units and its upper-cased label, singular at exactly one
+    /// and plural otherwise: <c>6 BULKHEADS</c>, <c>1 BULKHEAD</c>, <c>2.5 BULKHEADS</c>. A part-unit
+    /// keeps its digits (<see cref="Units.FormatCompact"/>) rather than being rounded to a count the
+    /// hold does not hold.
+    /// </summary>
+    public static string Pieces(long milliUnits, ItemId id) =>
+        $"{Units.FormatCompact(milliUnits)} {(milliUnits == Units.MilliPerUnit ? Item(id) : Plural(id).ToUpperInvariant())}";
+
+    /// <summary>
     /// A facility's kind in the player's words, for the inspector's subtitle. The enum's own name
     /// read <c>MISSIONDOCK</c> under a card the whole game calls a Launch Pad; a kind added to the
     /// enum and not here falls back to that name rather than to nothing.

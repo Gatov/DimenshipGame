@@ -115,7 +115,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
   that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),
   routed with the belts by `GraphRouting`, drawn in `ShellPalette.ClampLine` at `ClampWidth` (twice a
-  working route's), dimmed with its pad while the pad is unbuilt and skipped by the belt layer. The halo
+  working route's), dimmed with its pad while the pad is unbuilt, not drawn while its space is not ready
+  (`DrawnGraph.Clamp`) and skipped by the belt layer. The halo
   is `NodeCard`'s: drawn outside the frame in `ShellPalette.Projection` (`HaloWidth`) at
   `SelectionHalo.StrengthPermille`, with elapsed time summed from `FrameClock.StepMs` and processing on
   only while the pulse runs. **It pulses once on a change of selection and is settled on a restore**: a
@@ -141,3 +142,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   unbuilt card is a dashed outline in the accent — the signals compose rather than contend for one
   channel. Anything that reads `_built`, `_selected` or `_focused` must `QueueRedraw()`, which is why
   `NodeCard.ApplyChrome` does it once for all three.
+- **The graph lays out everything and draws what exists** (unfinished vessel spec, Decision 8). Every
+  line and clamp is still routed, so `GraphRouting`'s input is the same at every stage and nothing on
+  screen moves as a slot opens; `BuildEdges` leaves out what `DrawnGraph.Lines` / `Clamp` do not name
+  only as it makes each `GraphCanvas.Edge`, which removes its hit area too. An opposing pair with one
+  half drawn is a one-way edge, on the pair's route reversed when the drawn half is the second line.
+  A **bare** slot is `NodeCard.SetBare`: body, badge and dashed outline hidden, a `ShellTheme.BareSlot`
+  plate (`BgSlot` edged in the `Border` hairline, no new colour) that still selects and wears the halo,
+  and its double-click only selects. A **preparing** slot is an unbuilt card whose detail line reads
+  `PREPARING 4/6` (fitted in whole units, rounded down), and its double-click opens its active
+  preparation plan, if any. On a vessel with no bare slot every line is drawn and every card is as before.

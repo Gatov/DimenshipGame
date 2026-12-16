@@ -47,6 +47,18 @@ internal sealed class WorldBuilder
     private long _energyCapacity = 1_000_000;
     private int _cell;
     private bool _storyLocks;
+    private ScenarioUnfinished? _unfinished;
+
+    /// <summary>
+    /// Opens the named facilities as bare hull, paid for in <paramref name="material"/> at the
+    /// listed prices; <paramref name="linesLeftUnbuilt"/> are the lines preparation never builds.
+    /// </summary>
+    public WorldBuilder Unfinished(
+        ItemId material, long[] prices, BareSlot[] slots, params ExecutorId[] linesLeftUnbuilt)
+    {
+        _unfinished = new ScenarioUnfinished(material, prices, linesLeftUnbuilt, slots);
+        return this;
+    }
 
     /// <summary>Turns the scenario's story locks on, so a site with an <c>unlock</c> waits for its flag.</summary>
     public WorldBuilder StoryLocks()
@@ -234,6 +246,7 @@ internal sealed class WorldBuilder
             _transfers)
         {
             StoryLocks = _storyLocks,
+            Unfinished = _unfinished,
         };
 
     public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());

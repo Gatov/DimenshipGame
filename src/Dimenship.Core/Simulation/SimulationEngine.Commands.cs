@@ -143,6 +143,10 @@ public sealed partial class SimulationEngine
                 RecordStoryFlag(record.Flag);
                 return Done();
 
+            case PrepareSpace prepare:
+                PrepareSpace(prepare.Facility);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }
@@ -160,6 +164,7 @@ public sealed partial class SimulationEngine
     public TaskId Enqueue(TaskScript script, ExecutorId executor)
     {
         RequireQueueable(script, executor);
+        RefuseSurplus(new[] { script });
         var task = Queue(script, executor);
         Snapshot = BuildSnapshot();
         return task;
@@ -223,6 +228,8 @@ public sealed partial class SimulationEngine
         {
             RequireQueueable(task.Script, task.Executor);
         }
+
+        RefuseSurplus(plan.Tasks.Select(t => t.Script));
 
         var created = new List<TaskId>(plan.Tasks.Count);
         foreach (var task in plan.Tasks)

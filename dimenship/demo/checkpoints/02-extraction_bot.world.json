@@ -1,5 +1,5 @@
 {
-  "saveVersion": 5,
+  "saveVersion": 6,
   "contentVersion": "0.2.0",
   "savedAtTick": 180,
   "state": {
@@ -119,6 +119,11 @@
           "archetype": "hydrogen_extractor",
           "localStorage": "extractor_buffer",
           "built": true,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -578,6 +583,11 @@
           "nameOverride": "Matter Reactor Alpha",
           "localStorage": "reactor_a_buffer",
           "built": true,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -1034,6 +1044,11 @@
           "nameOverride": "Matter Reactor Beta",
           "localStorage": "reactor_b_buffer",
           "built": false,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -1490,6 +1505,11 @@
           "nameOverride": "Factory Alpha",
           "localStorage": "factory_a_buffer",
           "built": true,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -1946,6 +1966,11 @@
           "nameOverride": "Factory Beta",
           "localStorage": "factory_b_buffer",
           "built": false,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -2402,6 +2427,11 @@
           "nameOverride": "Factory Gamma",
           "localStorage": "factory_c_buffer",
           "built": false,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -2859,6 +2889,11 @@
           "localStorage": "dock_a_hold",
           "hangar": "hangar",
           "built": true,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,
@@ -3315,6 +3350,11 @@
           "localStorage": "dock_b_hold",
           "hangar": "hangar",
           "built": false,
+          "space": {
+            "state": "Ready",
+            "price": 0,
+            "fitted": 0
+          },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
           "integrityPermille": 1000,

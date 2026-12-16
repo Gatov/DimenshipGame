@@ -57,6 +57,10 @@ public abstract partial class NodeCard : Control
     private static readonly StyleBoxFlat RestingUnbuilt = ShellTheme.Card(selected: false, built: false);
     private static readonly StyleBoxFlat SelectedUnbuilt = ShellTheme.Card(selected: true, built: false);
 
+    // A bare-hull slot's plate, at rest and selected. See SetBare.
+    private static readonly StyleBoxFlat RestingPlate = ShellTheme.BareSlot(selected: false);
+    private static readonly StyleBoxFlat SelectedPlate = ShellTheme.BareSlot(selected: true);
+
     private readonly string _badge;
     private readonly string _icon;
 
@@ -69,6 +73,7 @@ public abstract partial class NodeCard : Control
     private bool _selected;
     private bool _focused;
     private bool _built = true;
+    private bool _bare;
 
     // Frame time since this card was selected, summed from FrameClock.StepMs and read through
     // SelectionHalo. Starts settled, so a card is never drawn mid-pulse it was not selected for.
@@ -134,6 +139,7 @@ public abstract partial class NodeCard : Control
         _badgeChip = Badge();
         AddChild(_badgeChip);
         ApplyDimming();
+        ApplyBare();
 
         // Focus is drawn the same way selection is, because a card has no chrome to spare for a
         // second indicator and a ring around it would grow its hit area.
@@ -203,6 +209,44 @@ public abstract partial class NodeCard : Control
     }
 
     /// <summary>
+    /// Draws the card as a bare-hull plate, or as itself again (unfinished vessel spec, Decision 8).
+    /// A bare slot is hull nobody has made fit for a facility, and the owner's point is that the
+    /// opening diagram should not spend the player's attention on it: the body, with its name and
+    /// every reading, and the badge are hidden, the dashed outline that marks a place to build is not
+    /// drawn, and what is left is a <see cref="ShellTheme.BareSlot"/> plate in the slot's authored place. The
+    /// card keeps its rectangle and its hit area, so it is still selected by a click, wears the halo,
+    /// and keeps its place for the day its space is prepared, when nothing on the graph moves.
+    /// <para>
+    /// Hidden rather than dimmed further, because a name at a lower alpha is still a name to read,
+    /// and a plate with text on it is the unbuilt slot it is not yet. Like <see cref="SetBuilt"/> it
+    /// must be called after the card is in the tree: <c>ApplyChrome</c> dereferences the frame
+    /// <see cref="_Ready"/> makes, unguarded.
+    /// </para>
+    /// </summary>
+    public void SetBare(bool bare)
+    {
+        if (_bare == bare)
+        {
+            return;
+        }
+
+        _bare = bare;
+        ApplyBare();
+        ApplyChrome();
+    }
+
+    private void ApplyBare()
+    {
+        if (_body is null || _badgeChip is null)
+        {
+            return;
+        }
+
+        _body.Visible = !_bare;
+        _badgeChip.Visible = !_bare;
+    }
+
+    /// <summary>
     /// The modulate goes on the body and the badge, never on the card or its frame. Modulating the
     /// card dimmed the fill with the text, so an unbuilt slot was a 40% window onto the routes and
     /// nebula behind it and its own dashed outline drew at 40% of a hairline: on the backdrop it
@@ -248,7 +292,7 @@ public abstract partial class NodeCard : Control
             DrawHalo();
         }
 
-        if (_built)
+        if (_built || _bare)
         {
             return;
         }
@@ -366,9 +410,11 @@ public abstract partial class NodeCard : Control
 
         _frame.AddThemeStyleboxOverride(
             "panel",
-            _built
-                ? highlighted ? Selected : Resting
-                : highlighted ? SelectedUnbuilt : RestingUnbuilt);
+            _bare
+                ? highlighted ? SelectedPlate : RestingPlate
+                : _built
+                    ? highlighted ? Selected : Resting
+                    : highlighted ? SelectedUnbuilt : RestingUnbuilt);
 
         QueueRedraw();
     }

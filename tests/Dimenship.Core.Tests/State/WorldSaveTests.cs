@@ -762,14 +762,291 @@ public class WorldSaveTests
     }
 
     [Test]
-    public void TheUpgraderChain_StopsAtFour_BecauseFourIsRefused()
+    public void TheUpgraderChain_RunsFromFive_AndKeepsTheThreeStepsBeforeTheHangarAsTheSeam()
     {
-        // Version 5 refuses everything older before the chain runs, so the three steps that remain
-        // are the seam and nothing reaches them. They stay with no gap, so the day an upgrade from
-        // four is wanted back the chain still reads as one a save could walk.
+        // Everything older than version 5 is refused before the chain runs, so the three steps from
+        // one to three are the seam and nothing reaches them, and there is no step from four: four
+        // could not be made five without guessing a dock's hangar. Version 5 walks the chain.
         var from = WorldSave.Upgraders.Select(u => u.From).OrderBy(v => v).ToList();
 
-        Assert.That(from, Is.EqualTo(new[] { 1, 2, 3 }));
+        Assert.That(from, Is.EqualTo(new[] { 1, 2, 3, 5 }));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(6));
+    }
+
+    [Test]
+    public void AVersionFiveSave_Loads_WithEverySpaceReady()
+    {
+        // No released build wrote a space, so a version 5 save is a vessel whose every slot was
+        // ready hull, which is what the upgrade gives it: written back, it is the save as version
+        // 6 writes it, byte for byte.
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Busy().State);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
+        tree["saveVersion"] = 5;
+        var vessel = tree["state"]!["vessel"]!.AsObject();
+        foreach (var facility in vessel["facilities"]!.AsArray())
+        {
+            Assert.That(facility!.AsObject().Remove("space"), Is.True, "fixture: every facility writes its space");
+        }
+
+        vessel.Remove("preparation");
+
+        var loaded = Load(tree.ToJsonString(), catalog);
+
+        Assert.That(
+            loaded.Vessel.Facilities.Select(f => (f.Space.State, f.Space.Price, f.Space.Fitted, f.Space.SupplyLine)),
+            Is.All.EqualTo((SpaceState.Ready, 0L, 0L, (ExecutorId?)null)));
+        Assert.That(loaded.Vessel.Preparation, Is.Null);
+        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
+    }
+
+    [Test]
+    public void AVersionFiveSaveOfAnUnfinishedScenario_IsDrift_BecauseItHasNoSupplyLines()
+    {
+        // No released build wrote one, and a vessel whose bare slots loaded as ready hull would be
+        // finished by a load, so the slots are named instead.
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, builder.State()))!;
+        tree["saveVersion"] = 5;
+        var vessel = tree["state"]!["vessel"]!.AsObject();
+        foreach (var facility in vessel["facilities"]!.AsArray())
+        {
+            facility!.AsObject().Remove("space");
+        }
+
+        vessel.Remove("preparation");
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, new[] { builder.Scenario() });
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(
+            result.Errors.Select(e => e.Path),
+            Is.EquivalentTo(new[] { "vessel.facilities[0].space", "vessel.facilities[1].space" }),
+            string.Join("\n", result.Errors));
+    }
+
+    // ---- the unfinished vessel's spaces --------------------------------------------------------
+
+    private static readonly ItemId Bulkhead = new("bulkhead");
+    private static readonly ItemId SlotUnit = new("slot_unit");
+    private static readonly StorageId SmelterBuffer = new("smelter_buffer");
+    private static readonly StorageId PressBuffer = new("press_buffer");
+    private static readonly ExecutorId Smelter = new("smelter");
+    private static readonly ExecutorId Press = new("press");
+    private static readonly ExecutorId SmelterSupply = new("smelter_supply");
+    private static readonly ExecutorId PressSupply = new("press_supply");
+    private static readonly ExecutorId SmelterOut = new("smelter_out");
+    private static readonly ExecutorId Interconnect = new("interconnect");
+
+    private static readonly BareSlot[] BothBare =
+    {
+        new(Smelter, SmelterSupply, "Gutted."),
+        new(Press, PressSupply, "Open to space."),
+    };
+
+    /// <summary>
+    /// Two bare slots, the smelter's and the press's, priced 6 and then 10 bulkheads over a hold of
+    /// 20. The smelter's supply line is slow (10 milli-units a tick, so its six bulkheads take 600
+    /// ticks), its buffer already holds its construction unit, and a line back to the hold is laid
+    /// when it is ready. The interconnect into the press's buffer is left unbuilt.
+    /// </summary>
+    private static WorldBuilder UnfinishedVessel(long[]? prices = null, BareSlot[]? slots = null) =>
+        new WorldBuilder()
+            .Item(Bulkhead, holdCapacity: 100_000)
+            .Item(SlotUnit, holdCapacity: 40_000)
+            .Storage(WorldBuilder.Hold, StorageArchetype.FullHold, new ItemAmount(Bulkhead, 20_000))
+            .Storage(SmelterBuffer, StorageArchetype.FullHold, new ItemAmount(SlotUnit, 1_000))
+            .Storage(PressBuffer, StorageArchetype.FullHold)
+            .Producer(Smelter, FacilityType.MatterReactor, initialSchematic: null,
+                storage: SmelterBuffer, builtAtStart: false, constructionUnit: SlotUnit)
+            .Producer(Press, FacilityType.MatterReactor, initialSchematic: null,
+                storage: PressBuffer, builtAtStart: false, constructionUnit: SlotUnit)
+            .Transport(SmelterSupply, WorldBuilder.Hold, SmelterBuffer, throughputPerTick: 10)
+            .Transport(PressSupply, WorldBuilder.Hold, PressBuffer, 1_000)
+            .Transport(SmelterOut, SmelterBuffer, WorldBuilder.Hold, 1_000)
+            .Transport(Interconnect, WorldBuilder.Hold, PressBuffer, 1_000, builtAtStart: false)
+            .Unfinished(Bulkhead, prices ?? new long[] { 6_000, 10_000 }, slots ?? BothBare, Interconnect);
+
+    /// <summary>The smelter's space started and its six bulkheads ordered down the slow line; the press's still bare.</summary>
+    private static SimulationEngine Preparing(WorldBuilder builder)
+    {
+        var engine = builder.Engine();
+        engine.PrepareSpace(Smelter);
+        engine.Enqueue(
+            new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, 6_000, WorldBuilder.Hold, SmelterBuffer)),
+            SmelterSupply);
+        return engine;
+    }
+
+    [Test]
+    public void SavingMidPreparation_ContinuesIdentically()
+    {
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        var scenarios = new[] { builder.Scenario() };
+
+        var interrupted = Preparing(builder);
+        interrupted.Advance(500);
+        var smelter = interrupted.State.Vessel.Facilities.Single(f => f.Id == Smelter).Space;
+        Assert.That(smelter.State, Is.EqualTo(SpaceState.Preparing), "fixture: saved mid-preparation");
+        Assert.That(smelter.Fitted, Is.GreaterThan(0).And.LessThan(smelter.Price), "fixture: partly fitted");
+        Assert.That(
+            interrupted.State.Vessel.Facilities.Single(f => f.Id == Press).Space.State,
+            Is.EqualTo(SpaceState.Bare), "fixture: one space still bare");
+
+        var read = WorldSave.Read(WorldSave.Write(catalog, interrupted.State), catalog, scenarios);
+        Assert.That(read.Errors.Select(e => e.ToString()), Is.Empty, "the save did not load");
+        var resumed = new SimulationEngine(catalog, read.State!);
+        resumed.Advance(500);
+
+        var straight = Preparing(builder);
+        straight.Advance(1_000);
+
+        Assert.That(
+            resumed.State.Vessel.Facilities.Single(f => f.Id == Smelter).Built,
+            Is.True, "the space was readied and the waiting unit commissioned on the far side of the save");
+        Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));
+        Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
+    }
+
+    [Test]
+    public void ARetunedPrice_LoadsAndKeepsTheOldOne()
+    {
+        // Prices follow the opening stock's rule: an edit reaches new games, and a game in progress
+        // keeps what it began with, without being called drift.
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        var engine = Preparing(builder);
+        var retuned = UnfinishedVessel(prices: new long[] { 7_000, 11_000 }).Scenario();
+
+        var result = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, new[] { retuned });
+
+        Assert.That(result.Errors.Select(e => e.ToString()), Is.Empty);
+        var loaded = new SimulationEngine(catalog, result.State!);
+        Assert.That(loaded.State.Vessel.Facilities.Single(f => f.Id == Smelter).Space.Price, Is.EqualTo(6_000));
+        loaded.PrepareSpace(Press);
+        Assert.That(
+            loaded.State.Vessel.Facilities.Single(f => f.Id == Press).Space.Price,
+            Is.EqualTo(10_000), "the second start takes the second saved price, not the retuned one");
+    }
+
+    [TestCase("supply line")]
+    [TestCase("slot")]
+    public void AChangedSupplyLineOrSlot_IsDrift(string change)
+    {
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        // The smelter's line renamed to another that reaches its buffer, or the smelter no longer
+        // bare at all: either way the saved smelter disagrees with its scenario.
+        var edited = change == "supply line"
+            ? new[] { new BareSlot(Smelter, SmelterOut, "Gutted."), BothBare[1] }
+            : new[] { BothBare[1] };
+        var scenario = UnfinishedVessel(slots: edited).Scenario();
+
+        var result = WorldSave.Read(WorldSave.Write(catalog, Preparing(builder).State), catalog, new[] { scenario });
+
+        Assert.That(result.Succeeded, Is.False);
+        var error = result.Errors.Single();
+        Assert.That(error.Path, Is.EqualTo("vessel.facilities[0].space"));
+        Assert.That(error.Message, Does.Contain(Smelter.Value));
+    }
+
+    /// <summary>
+    /// A space no play could have left, written into a mid-preparation save: each is reported at
+    /// the space, or at the count of starts, and never loaded into a world that would then fit,
+    /// commission or price it wrongly.
+    /// </summary>
+    [TestCase("fitted above price", "vessel.facilities[0].space")]
+    [TestCase("preparing at no price", "vessel.facilities[0].space")]
+    [TestCase("built and not ready", "vessel.facilities[1].space")]
+    [TestCase("started below the spaces preparing", "vessel.preparation.started")]
+    [TestCase("bare with a price", "vessel.facilities[1].space")]
+    [TestCase("ready short of its price", "vessel.facilities[0].space")]
+    [TestCase("not ready with nothing to prepare", "vessel.facilities[0].space")]
+    [TestCase("started past the prices", "vessel.preparation.started")]
+    public void ASpaceThatCannotBe_IsRefused(string situation, string path)
+    {
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        var engine = Preparing(builder);
+        engine.Advance(100);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
+        var vessel = tree["state"]!["vessel"]!.AsObject();
+        var smelter = vessel["facilities"]![0]!.AsObject();
+        var press = vessel["facilities"]![1]!.AsObject();
+        Assert.That((string)smelter["id"]!, Is.EqualTo(Smelter.Value), "fixture: the smelter is first");
+
+        switch (situation)
+        {
+            case "fitted above price":
+                smelter["space"]!["fitted"] = 7_000;
+                break;
+            case "preparing at no price":
+                smelter["space"]!["price"] = 0;
+                smelter["space"]!["fitted"] = 0;
+                break;
+            case "built and not ready":
+                press["built"] = true;
+                break;
+            case "started below the spaces preparing":
+                vessel["preparation"]!["started"] = 0;
+                break;
+            case "bare with a price":
+                press["space"]!["price"] = 10_000;
+                break;
+            case "ready short of its price":
+                smelter["space"]!["state"] = nameof(SpaceState.Ready);
+                break;
+            case "not ready with nothing to prepare":
+                vessel.Remove("preparation");
+                break;
+            default:
+                vessel["preparation"]!["started"] = 3;
+                break;
+        }
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, new[] { builder.Scenario() });
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Select(e => e.Path), Has.Member(path), string.Join("\n", result.Errors));
+    }
+
+    [TestCase("material")]
+    [TestCase("linesLeftUnbuilt")]
+    [TestCase("supplyLine")]
+    public void APreparationNamingWhatIsGone_IsReportedAsDrift(string field)
+    {
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Preparing(builder).State))!;
+        var vessel = tree["state"]!["vessel"]!;
+        var path = field switch
+        {
+            "material" => "vessel.preparation.material",
+            "linesLeftUnbuilt" => "vessel.preparation.linesLeftUnbuilt",
+            _ => "vessel.facilities[0].space.supplyLine",
+        };
+        switch (field)
+        {
+            case "material":
+                vessel["preparation"]!["material"] = "gone_item";
+                break;
+            case "linesLeftUnbuilt":
+                vessel["preparation"]!["linesLeftUnbuilt"] = new System.Text.Json.Nodes.JsonArray("gone_item");
+                break;
+            default:
+                vessel["facilities"]![0]!["space"]!["supplyLine"] = "gone_item";
+                break;
+        }
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, new[] { builder.Scenario() });
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(
+            result.Errors.Any(e => e.Path == path && e.Message.Contains("gone_item", StringComparison.Ordinal)),
+            Is.True,
+            string.Join("\n", result.Errors));
     }
 
     [Test]
@@ -807,7 +1084,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo($"this save is version {version}, from before the hangar, and this build reads version 5 only. Start a new game."));
+            Is.EqualTo($"this save is version {version}, from before the hangar, and this build reads version 5 and later. Start a new game."));
     }
 
     [Test]
@@ -1218,7 +1495,9 @@ public class WorldSaveTests
     private static readonly HashSet<string> OptionalFields = new(StringComparer.Ordinal)
     {
         "state.vessel.storages[].nameOverride",
+        "state.vessel.preparation",
         "state.vessel.facilities[].nameOverride",
+        "state.vessel.facilities[].space.supplyLine",
         "state.vessel.facilities[].configured",
         "state.vessel.facilities[].switchTarget",
         "state.vessel.facilities[].current",
@@ -1308,13 +1587,7 @@ public class WorldSaveTests
     [Test]
     public void EveryFieldTheSaveWrites_IsReportedWhenMissing_UnlessTheStateHoldsItAsOptional()
     {
-        var catalog = Shipped.Catalog;
-        var written = System.Text.Json.Nodes.JsonNode.Parse(Populated())!;
-
-        // One removal per field shape: the first facility's `built` stands for every facility's.
-        var fields = new List<(string Path, string Shape)>();
-        var shapes = new HashSet<string>(StringComparer.Ordinal);
-        Walk(written, string.Empty, string.Empty);
+        var (shapes, silent, refusedOptional) = RemoveEachField(Populated(), Shipped.Catalog, Scenarios);
 
         Assert.That(shapes, Has.Member("state.tasks.tasks[].conditions[].operands[].kind"), "the fixture has no conditions");
         Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
@@ -1322,6 +1595,57 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
         Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
         Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
+        Assert.That(shapes, Has.Member("state.vessel.facilities[].space.fitted"), "the save does not write a facility's space");
+
+        Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
+        Assert.That(refusedOptional, Is.Empty, "an optional field was required");
+
+        // The shipped vessel has no reactors, and the fixture's mission was mounted for no plan, so
+        // some optional paths are never written here. Each must still name a real save field, or a
+        // typo in the list would quietly excuse nothing.
+        var properties = typeof(SaveEnvelope).Assembly.GetTypes()
+            .Where(t => t.Namespace == typeof(SaveEnvelope).Namespace && t.Name.EndsWith("Dto", StringComparison.Ordinal))
+            .SelectMany(t => t.GetProperties())
+            .Select(p => char.ToLowerInvariant(p.Name[0]) + p.Name[1..])
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.That(
+            OptionalFields.Select(f => f[(f.LastIndexOf('.') + 1)..]).Where(name => !properties.Contains(name)),
+            Is.Empty,
+            "an optional field names no save field");
+    }
+
+    [Test]
+    public void EveryFieldOfASpaceUnderPreparation_IsReportedWhenMissing()
+    {
+        // The shipped vessel is whole, so it writes no preparation and no supply line. This walks a
+        // save mid-preparation, where the preparation is written, and holds it to the same rule.
+        var builder = UnfinishedVessel();
+        var catalog = builder.Catalog();
+        var engine = Preparing(builder);
+        engine.Advance(100);
+
+        var (shapes, silent, refusedOptional) = RemoveEachField(
+            WorldSave.Write(catalog, engine.State), catalog, new[] { builder.Scenario() });
+
+        Assert.That(shapes, Has.Member("state.vessel.preparation.linesLeftUnbuilt"), "the save does not write the preparation");
+        Assert.That(shapes, Has.Member("state.vessel.facilities[].space.supplyLine"), "the save does not write a supply line");
+        Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
+        Assert.That(refusedOptional, Is.Empty, "an optional field was required");
+    }
+
+    /// <summary>
+    /// Removes each field a written save holds, one field shape at a time (the first facility's
+    /// <c>built</c> stands for every facility's), and loads what is left. Answers every shape
+    /// walked, the required fields that went unreported at their own path, and the optional ones
+    /// whose absence was refused at their own path.
+    /// </summary>
+    private static (HashSet<string> Shapes, List<string> Silent, List<string> RefusedOptional) RemoveEachField(
+        string save, ContentCatalog catalog, IReadOnlyList<Core.Content.Scenario> scenarios)
+    {
+        var written = System.Text.Json.Nodes.JsonNode.Parse(save)!;
+        var fields = new List<(string Path, string Shape)>();
+        var shapes = new HashSet<string>(StringComparer.Ordinal);
+        Walk(written, string.Empty, string.Empty);
 
         var silent = new List<string>();
         var refusedOptional = new List<string>();
@@ -1329,7 +1653,7 @@ public class WorldSaveTests
         {
             var copy = System.Text.Json.Nodes.JsonNode.Parse(written.ToJsonString())!;
             Remove(copy, path);
-            var result = WorldSave.Read(copy.ToJsonString(), catalog, Scenarios);
+            var result = WorldSave.Read(copy.ToJsonString(), catalog, scenarios);
 
             var relative = path.StartsWith("state.", StringComparison.Ordinal) ? path["state.".Length..] : path;
 
@@ -1356,21 +1680,7 @@ public class WorldSaveTests
             }
         }
 
-        Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
-        Assert.That(refusedOptional, Is.Empty, "an optional field was required");
-
-        // The shipped vessel has no reactors, and the fixture's mission was mounted for no plan, so
-        // some optional paths are never written here. Each must still name a real save field, or a
-        // typo in the list would quietly excuse nothing.
-        var properties = typeof(SaveEnvelope).Assembly.GetTypes()
-            .Where(t => t.Namespace == typeof(SaveEnvelope).Namespace && t.Name.EndsWith("Dto", StringComparison.Ordinal))
-            .SelectMany(t => t.GetProperties())
-            .Select(p => char.ToLowerInvariant(p.Name[0]) + p.Name[1..])
-            .ToHashSet(StringComparer.Ordinal);
-        Assert.That(
-            OptionalFields.Select(f => f[(f.LastIndexOf('.') + 1)..]).Where(name => !properties.Contains(name)),
-            Is.Empty,
-            "an optional field names no save field");
+        return (shapes, silent, refusedOptional);
 
         void Walk(System.Text.Json.Nodes.JsonNode? node, string path, string shape)
         {

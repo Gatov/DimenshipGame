@@ -64,7 +64,37 @@ public sealed record Scenario(
     /// </para>
     /// </summary>
     public bool StoryLocks { get; init; }
+
+    /// <summary>
+    /// The slots this campaign opens as bare hull, and what preparing them costs, or null when the
+    /// vessel is whole. An init property with a default for the reason <see cref="StoryLocks"/> is:
+    /// no scenario but the unfinished one names a bare slot, and every other would otherwise have to
+    /// spell a value it never uses.
+    /// </summary>
+    public ScenarioUnfinished? Unfinished { get; init; }
 }
+
+/// <summary>
+/// A campaign's unfinished vessel: the material preparation is paid in, the price list indexed by
+/// how many spaces have been started, the lines preparation leaves unbuilt, and each bare slot.
+/// </summary>
+public sealed record ScenarioUnfinished(
+    ItemId Material,
+
+    /// <summary>
+    /// Milli-units of <see cref="Material"/>, as every quantity in the kernel is: 6 bulkheads is
+    /// <c>6000</c>. The loader holds each to a whole number of units and never lower than the one
+    /// before.
+    /// </summary>
+    IReadOnlyList<long> Prices,
+    IReadOnlyList<ExecutorId> LinesLeftUnbuilt,
+    IReadOnlyList<BareSlot> Slots);
+
+/// <summary>
+/// One slot that opens as bare hull: its facility, the line that will bring its material, and one
+/// line of what happened to it, which the shell shows and the kernel never reads.
+/// </summary>
+public sealed record BareSlot(ExecutorId Facility, ExecutorId SupplyLine, string History);
 
 /// <summary>
 /// A scenario's opening text: a kicker line, a title and one to four paragraphs, each with an

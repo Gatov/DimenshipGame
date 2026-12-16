@@ -8,7 +8,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`CampaignIntro`, `docs/superpowers/specs/2026-12-12-projection-panel-and-campaign-intro-design.md`,
   whose Part 1 projection panel this replaced and was never built). No shipped scenario has one
   since the Introduction was removed, so it shows only for content that adds one. The start screen
-  offers Campaign, then one button per scenario (Free play), then Settings and Quit, and records the
+  offers Campaign, then one button per scenario (Free play and Unfinished vessel), then Settings and Quit, and records the
   press in `ShellLaunch` across `ChangeSceneToFile`, as `DemoSession` does; the driver starts from
   `ShellContent.NewGame(ShellLaunch.Scenario)`, and `ShellLaunch.TakeIntro()` answers true once
   per new game, so nothing records that the intro was seen. Campaign records the `campaign` scenario,

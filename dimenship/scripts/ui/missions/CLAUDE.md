@@ -8,7 +8,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/superpowers/specs/2026-12-13-mission-monitor-dock-design.md`), and it shows every craft away
   in any campaign. `MissionMonitorPanel` is a row: the featured feed takes the width, and every other
   feed is a square `MissionCard` at the right edge. There is a feed per Launch Pad with something to
-  show, in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
+  show whose space is ready (`MissionMonitorModel.ReadyPads`; a bare pad has none, and selecting it
+  features nothing), in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
   always last. What is featured, whether the player chose it, which landings were seen and how many
   events are unseen are `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
   it). The model features a new launch on its own only over an events feed the player did not
@@ -27,7 +28,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
   model so a console panel switch does not restart it) and `LatestNews`, worded by `EventNews.Sentence`
   and coloured by `EventLogPanel.Tag`, the log's own table. **The card and a pad feed's ticker show news
-  in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built,
+  in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built, a space made ready (`SpaceReady`; starting one is not news),
   an order done or short, an alert, the story moving on and a frozen belt, and nothing routine (runs,
   hauls, queued tasks, claims, waits), and the count is of news only. They once showed the log's own
   line, `T+00:06:43 LAUNC DOCK_A mission=0.001`, under a count of every event, which read `76 NEW` over

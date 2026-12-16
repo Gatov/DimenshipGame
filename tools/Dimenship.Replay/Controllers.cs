@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -44,12 +45,33 @@ public sealed class ControllerContext
 {
     private readonly Replay.Accumulators _run;
 
-    internal ControllerContext(Replay.Accumulators run)
+    internal ControllerContext(
+        Replay.Accumulators run, ContentCatalog catalog, Scenario scenario, IReadOnlyList<ExecutorId> buildOrder)
     {
         _run = run;
+        Catalog = catalog;
+        Scenario = scenario;
+        BuildOrder = buildOrder;
     }
 
     public long Now => _run.Engine.Snapshot.Tick;
+
+    /// <summary>
+    /// The rulebook the run is played under. A policy finds what it needs here by rule (the first
+    /// mining site, the bot it requires, the recipe that makes it) rather than naming shipped ids,
+    /// so a renamed item or a second site changes what it reads, not whether it compiles.
+    /// </summary>
+    public ContentCatalog Catalog { get; }
+
+    /// <summary>
+    /// The scenario the run opened, for what the snapshot does not carry: which dock is first in
+    /// declaration order, the hold's return routes, the archetype of an unbuilt slot. The shell's
+    /// projections take it for the same reasons.
+    /// </summary>
+    public Scenario Scenario { get; }
+
+    /// <summary>The script's <see cref="ReplayScript.BuildOrder"/>: empty when it names none.</summary>
+    public IReadOnlyList<ExecutorId> BuildOrder { get; }
 
     public WorldSnapshot Snapshot => _run.Engine.Snapshot;
 
@@ -80,10 +102,18 @@ public sealed class ControllerContext
     /// manual move that decided situation A. An assignment the draft cannot honour, such as a
     /// facility of the wrong type, makes approval refuse the order, and it counts for nothing.
     /// </para>
+    /// <para>
+    /// <paramref name="assemble"/> makes it a construction draft, the inspector's BUILD, exactly as
+    /// a scripted demand's <c>assemble</c> does; the unit is then delivered into the slot's own
+    /// buffer when no destination is given.
+    /// </para>
     /// </summary>
     public PlanId? Order(
-        ItemAmount goal, StorageId? destination = null, IReadOnlyList<ScriptedAssignment>? assign = null) =>
-        _run.Order(goal, destination, assign);
+        ItemAmount goal,
+        StorageId? destination = null,
+        IReadOnlyList<ScriptedAssignment>? assign = null,
+        ExecutorId? assemble = null) =>
+        _run.Order(goal, destination, assign, assemble);
 }
 
 /// <summary>
@@ -169,14 +199,21 @@ public sealed class SimpleReplenishment : IController
 /// </summary>
 public static class Policies
 {
-    /// <summary>In the order the scheduling design lists them; the first is the default.</summary>
-    public static IReadOnlyList<string> Names { get; } = new[] { "queue-order", "replenishment", "improved" };
+    /// <summary>
+    /// In the order the scheduling design lists them; the first is the default. The two ways of
+    /// playing the unfinished vessel are appended after them, and decide nothing on a script with no
+    /// build order, so every report of the first three still reads as it did.
+    /// </summary>
+    public static IReadOnlyList<string> Names { get; } =
+        new[] { "queue-order", "replenishment", "improved", "attentive", "relaxed" };
 
     public static IController? Create(string name) => name switch
     {
         "queue-order" => new QueueOrder(),
         "replenishment" => new SimpleReplenishment(),
         "improved" => new ImprovedController(),
+        "attentive" => new UnfinishedPlay("attentive", 0),
+        "relaxed" => new UnfinishedPlay("relaxed", UnfinishedPlay.RelaxedRestTicks),
         _ => null,
     };
 }

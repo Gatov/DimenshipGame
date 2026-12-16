@@ -92,6 +92,28 @@ public class EventNewsTests
         Assert.That(EventNews.Sentence(other, snapshot, Vessel.Catalog), Is.EqualTo("The story moved on"));
     }
 
+    /// <summary>
+    /// A space made ready is the end of hours of bulkheads, and the slot can be built in from then
+    /// on, so it is news; starting one is the press the player just made, so it is not.
+    /// </summary>
+    [Test]
+    public void ASpaceMadeReady_IsNews_AndStartingOneIsNot()
+    {
+        var snapshot = new Vessel("unfinished_vessel").Engine.Snapshot;
+        var ready = new SimEvent(10, EventCategory.Production, EventCode.SpaceReady, "factory_b", SimEvent.NoData);
+        var started = ready with
+        {
+            Code = EventCode.SpacePreparationStarted,
+            Data = new Dictionary<string, long> { ["price"] = 6_000 },
+        };
+
+        Assert.That(EventNews.IsNews(ready), Is.True);
+        Assert.That(EventNews.Sentence(ready, snapshot, Vessel.Catalog), Is.EqualTo("Factory Beta's space is ready"));
+        Assert.That(EventNews.Sentence(ready, snapshot, Vessel.Catalog, about: new ExecutorId("factory_b")), Is.EqualTo("Space ready"));
+        Assert.That(EventNews.IsNews(started), Is.False);
+        Assert.That(EventNews.Sentence(started, snapshot, Vessel.Catalog), Is.Null);
+    }
+
     [Test]
     public void RoutineWork_IsNotNews()
     {

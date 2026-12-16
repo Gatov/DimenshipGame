@@ -227,13 +227,20 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// <summary>
     /// The plan whose delivery ends at this storage, or null when none ever did. See the type's own
     /// remarks for why this does not filter by <see cref="PlanState"/>.
+    /// <para>
+    /// A plan for the vessel's preparation material is skipped. It ends at the same buffer, but it
+    /// prepares the space and builds nothing; read as the slot's construction, a finished one would
+    /// leave a space just made ready attributed to a plan with nothing to build, and BUILD would
+    /// never be offered. The material is null on a vessel with no bare hull, so nothing is skipped
+    /// there and Free play reads exactly as it did.
+    /// </para>
     /// </summary>
     private static CommittedPlanState? FindPlan(WorldSnapshot snapshot, StorageId localStorage)
     {
         CommittedPlanState? found = null;
         foreach (var candidate in snapshot.Plans)
         {
-            if (candidate.Destination == localStorage)
+            if (candidate.Destination == localStorage && candidate.Goal.Item != snapshot.PreparationMaterial)
             {
                 found = candidate;
             }

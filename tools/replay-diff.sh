@@ -19,16 +19,24 @@
 # fallback taken on a failed run, because a load failure that quietly changes the comparison is how
 # a real failure hides.
 #
-# usage: tools/replay-diff.sh [--base-content] [base-ref]     (default: master)
+# --ignore-hash drops the "Final state SHA-256" line from both reports before they are compared. It
+# exists for a commit that changes the save format: a new save version moves the hash of every
+# final state while every metric stays put, and the metrics are what the check is for (unfinished
+# vessel spec, "How we know it works"). Every other line is still compared, so a run that differs in
+# any number still differs. Without the switch the hash is compared as always.
+#
+# usage: tools/replay-diff.sh [--base-content] [--ignore-hash] [base-ref]     (default: master)
 # exit:  0 every report identical, 1 a report differs or a replay failed, 2 the base or a build failed
 
 set -euo pipefail
 
 base_content=0
+ignore_hash=0
 base_ref=""
 for arg in "$@"; do
     case "$arg" in
         --base-content) base_content=1 ;;
+        --ignore-hash) ignore_hash=1 ;;
         -*) echo "unknown option '$arg'" >&2; exit 2 ;;
         *)
             if [ -n "$base_ref" ]; then
@@ -101,6 +109,13 @@ for script in "$repo"/tools/Dimenship.Replay/scripts/*.json; do
             continue
         fi
 
+        if [ "$ignore_hash" -eq 1 ]; then
+            for side in base head; do
+                grep -v '^Final state SHA-256: ' "$work/$name.$policy.$side" >"$work/$name.$policy.$side.nohash" || true
+                mv "$work/$name.$policy.$side.nohash" "$work/$name.$policy.$side"
+            done
+        fi
+
         if cmp -s "$work/$name.$policy.base" "$work/$name.$policy.head"; then
             same=$((same + 1))
         else
@@ -115,6 +130,9 @@ done
 inputs="the working tree's content"
 if [ "$base_content" -eq 1 ]; then
     inputs="each build's own content"
+fi
+if [ "$ignore_hash" -eq 1 ]; then
+    inputs="$inputs, final-state hashes ignored"
 fi
 echo "replay-diff against $base_ref, on $inputs: $same identical, $differ differ, $failed failed to run, $new new"
 [ "$differ" -eq 0 ] && [ "$failed" -eq 0 ]

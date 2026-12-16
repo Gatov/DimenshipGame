@@ -30,11 +30,11 @@
     {
       "id": "synthesize_basic",
       "output": { "item": "basic_metals", "quantity": 200 },
-      "inputs": [ { "item": "hydrogen", "quantity": 6000 } ],
+      "inputs": [ { "item": "hydrogen", "quantity": 1500 } ],
       "effortPerRun": 1600,
       "energyPerRun": 9600,
       "requiredFacilityType": "matter_reactor",
-      "notes": "Emergency synthesis: thirty times the input for half the output, at four times the energy and twice the time. Defined and unconfigured - nothing selects a schematic yet - so it sits in the catalog as the path back the GDD's recovery invariant requires, and the hydrogen accumulating in storage is what would pay for it."
+      "notes": "Emergency synthesis: 1.5 Hydrogen a run for 0.2 Basic Metals, at four times the energy and twice the time of a separation. It took 6 Hydrogen until the unfinished vessel (docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md, Decision 7), whose opening hold is 18 Hydrogen so that misspent metals can be made again: at 1.5 a lost miner is replaced from the extractor alone in about an hour, where it took over four, and it is still a poor source beside one mining trip. Shared by every scenario, and still never chosen by the planner, which takes the first schematic that makes an item and finds separate_basic declared above, so no plan anywhere moved. It sits in the catalog as the path back the GDD's recovery invariant requires, and the hydrogen accumulating in storage is what pays for it."
     },
     {
       "id": "press_components",

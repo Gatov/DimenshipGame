@@ -50,6 +50,12 @@ internal sealed class Vessel
     /// </summary>
     public static Scenario Campaign => Content.Scenarios.Single(s => s.Id == "campaign");
 
+    /// <summary>
+    /// The unfinished vessel: Free play's layout with four slots opening as bare hull, Launch Pad 2
+    /// among them, so a test can ask what the shell offers of a pad with no space yet.
+    /// </summary>
+    public static Scenario Unfinished => Content.Scenarios.Single(s => s.Id == "unfinished_vessel");
+
     public ComposerModel Model { get; }
 
     /// <summary>A fresh composer over the same engine, as a remount builds one.</summary>

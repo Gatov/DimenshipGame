@@ -114,6 +114,7 @@ internal sealed class SnapshotBuilder
                 _resolve.SwitchOverTicks(executor))
             {
                 Hangar = executor.Hangar,
+                Space = SpaceOf(executor),
             });
         }
 
@@ -226,7 +227,34 @@ internal sealed class SnapshotBuilder
                     m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m)))
                 .ToList(),
             _state.StoryLocks,
-            _state.StoryFlags.ToList());
+            _state.StoryFlags.ToList())
+        {
+            PreparationMaterial = _state.Vessel.Preparation?.Material,
+        };
+    }
+
+    /// <summary>
+    /// A slot's space as the state holds it, except that a bare slot reads the price the next start
+    /// would fix, <c>Prices[Started]</c>, since it has none of its own yet. With every price taken
+    /// there is none to quote, and it reads zero; the command refuses that start in words.
+    /// </summary>
+    private SpaceReading SpaceOf(FacilityInstance facility)
+    {
+        var space = facility.Space;
+        if (space.State == SpaceState.Ready && space.Price == 0 && space.Fitted == 0)
+        {
+            return SpaceReading.ReadySpace;
+        }
+
+        var price = space.Price;
+        if (space.State == SpaceState.Bare)
+        {
+            price = _state.Vessel.Preparation is { } preparation && preparation.Started < preparation.Prices.Count
+                ? preparation.Prices[preparation.Started]
+                : 0;
+        }
+
+        return new SpaceReading(space.State, price, space.Fitted, _storage.Owed(facility));
     }
 
     private static UtilizationReading Reading(UtilizationWindow window) =>

@@ -3,7 +3,7 @@
 The one place the story is written down. It records what the owner has settled, holds the words
 the demo shows, and carries a full draft of the story for the owner to change.
 
-**Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship and
+**Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship, its craft and
 the shift. Drafted by Claude for the owner to change: the demo's words (section 2) and the whole
 story (section 3).
 
@@ -50,6 +50,17 @@ does not replace them):
 - **How it travels.** It does not fly and it does not land. It **shifts**: the world folds round
   it and it is in the void of a distant stratum. It stays in that void. Whatever reaches a
   stratum's surface is a machine it sends.
+
+### The unfinished vessel, and the craft (the owner, 2026-12-15)
+
+- **It left unfinished.** The departure was an emergency, and the Dimenship was not yet fully
+  built. One launch pad was nearly done, with its materials aboard. Nothing else had been started,
+  and even the space for it has to be prepared. Completing the vessel takes most of the campaign.
+- **The craft belongs to its pad.** A craft is the part of a launch pad that is shifted into
+  another stratum. It keeps a pull back to the pad, which returns it to the exact stratum and
+  coordinates it left.
+- **What can be lost.** The craft always comes back. The machines it carried may not, and when a
+  trip fails the cargo already aboard is lost with them.
 
 The demo's intro shows the opening and the shift, and nothing later.
 
@@ -251,6 +262,16 @@ these are the ones that would change the most if the owner answers differently:
    has it). Acts 1 and 2 below still speak of sampling and of hearings as the clock, and follow the
    spec when it is settled.
 
+8. **Why Ilan cannot ride a craft home** (2026-12-15). A craft is always pulled back to its pad, so
+   "I can't go back — but my machines can" needs a reason he cannot go for an hour. Claude's
+   proposal: in an emergency the pull holds only the craft, because only the craft is part of the
+   pad, and whatever is aboard is left in the strata. He can risk a machine that way and not
+   himself. The answer also bears on Act 2, where the stranded crews would have to ride a craft
+   to be rescued.
+9. **Whether the craft's return is Ilan's lead in the race** (2026-12-15). The charter goes to the
+   first vessel that shifts and *returns reliably* (§3.1), and his craft do. Claude's proposal:
+   that is his invention, proved for machines before it is proved for people.
+
 ## 5. Revision notes
 
 - v0.1 (2026-12-12): the document is started. It collects the premise from the GDD and the demo's
@@ -285,3 +306,7 @@ these are the ones that would change the most if the owner answers differently:
   a craft drops onto a rock of the stratum. A HUD frame round the strip is shared out among the
   four drawings. The sentences do not change. The artist's captions under each panel were left
   out, because a drawing holds no words and the plate has no place for them yet.
+- 2026-12-15: section 1 gains the owner's unfinished vessel and the craft that belongs to its pad:
+  the craft always returns, and its crew and loaded cargo can be lost. Section 4 gains the two
+  questions this opens, why Ilan cannot ride a craft home and whether its return is his lead in the
+  race. No sentence the demo shows changes.

@@ -12,7 +12,7 @@
 | **Core Mode** | Single-player deterministic strategy with autonomous missions, operational-time simulation, storyline-driven progression, and SCADA-style vessel supervision. |
 | **Campaign Frame** | Fugitive investigation: reconstruct a fabricated murder case through autonomous strata operations, witness discovery, contradiction analysis, and final return to Native Strata. |
 | **Technical Direction** | C# .NET 10 simulation core. UI/engine layer remains replaceable. Deterministic, serializable, testable simulation state. |
-| **Last Updated** | 2026-09-24 |
+| **Last Updated** | 2026-12-15 |
 
 > **Design shift in v0.9**  
 > The production layer is named. The schematic shows only the facilities a player can meaningfully schedule, prioritize, automate, or optimize — Mission Docks, Resource Storage, Matter Reactors, Factories. Everything else the vessel runs, including the Power Core and the Stabilization Array, is a state card rather than a node. Missions recover Matter Mix rather than a dozen separate ores, and reactors separate it under selectable processing modes. See §5.8 and §5.9.
@@ -26,7 +26,7 @@
 2. v0.8 Design Decision
 3. Preserved Identity
 4. Core Gameplay Loop
-5. Vessel SCADA Schematic (5.8 Production Facilities and Material Flow, 5.9 Passive Systems and Emergency Recovery, 5.10 Equipment, Salvage and Facility Upgrades)
+5. Vessel SCADA Schematic (5.8 Production Facilities and Material Flow, 5.9 Passive Systems and Emergency Recovery, 5.10 Equipment, Salvage and Facility Upgrades, 5.11 The Unfinished Vessel, 5.12 The Craft and Its Pad)
 6. Base Layer Without Base-Building
 7. Core Systems Impact
 8. UX / UI Information Architecture
@@ -67,7 +67,7 @@ The team considered whether to add a base-building aspect. The updated decision 
 - Autonomous systems remain central: robots execute doctrines; the player does not manually pilot them.
 - Operational time remains central: the player runs, pauses, accelerates, observes, and revises the simulation during an active PC session.
 - Determinism remains central: identical inputs should produce identical outcomes, including mission events, production results, bottlenecks, and AI estimates.
-- Failure remains informative: poor preparation costs energy, damage, operational time, missed opportunity, or weak evidence, but produces actionable telemetry.
+- Failure remains informative: poor preparation costs energy, damage, operational time, missed opportunity, weak evidence, or a robot crew and the cargo it had loaded (§5.12), but produces actionable telemetry.
 - Investigation remains systems play: truth is reconstructed from contradictions, leads, witness candidates, verification questions, and cross-stratum comparison.
 - Optimization supports the story: optimization improves readiness, stability, autonomy, and evidence yield, but generic efficiency targets are not the quest spine.
 - Control-room readability remains a pillar: dashboards, timeline lanes, logs, charts, inspectors, and the SCADA vessel schematic must expose state and cause.
@@ -224,14 +224,14 @@ Factory Alpha forms and finishes, and both Matter Reactors are joined to it by t
 
 ### 5.10 Equipment, Salvage and Facility Upgrades
 
-Progression is expressed through equipment and facility upgrades rather than through construction as a separate activity. Both use the production layer already described; neither introduces a parallel system.
+Progression is expressed through equipment, facility upgrades and the completion of an unfinished vessel (§5.11). All three use the production layer already described; none introduces a parallel system.
 
 > **Design rule**  
 > A fitted module is an item occupying a socket. A robot's loadout and a facility's upgrade sockets are storage locations, and a machine's effective work rate, capacity and capability come from what its sockets currently hold.
 
 The consequence is that fitting and removing equipment are material movements, not separate mechanics. A part is always somewhere the player can see — in a socket, in transit, in a buffer, or consumed — and a machine with an empty socket simply runs at its unequipped rating. Upgrade downtime is therefore visible rather than abstracted.
 
-A part in transit is never lost. If its destination is not ready — a reactor mid-run, a full buffer — the transport holds it and retries until the destination frees, rather than dropping it or diverting it somewhere it does not belong.
+A part in transit aboard the vessel is never lost. (A failed expedition is the exception: what its craft was carrying is lost, §5.12.) If its destination is not ready — a reactor mid-run, a full buffer — the transport holds it and retries until the destination frees, rather than dropping it or diverting it somewhere it does not belong.
 
 **Fitted modules are not stockpiled.** In MVP such a module lives in a socket, in a facility buffer, or in transit between them, and never as a line in Resource Storage. There is no spare-parts inventory: equipment cannot be hoarded, cannot be built in advance of the refit that needs it, and a part once removed has nowhere to sit. Resource Storage stays a materials ledger rather than becoming an equipment manager, and upgrade downtime cannot be softened by preparation. Materials and components are ordinary stored goods and are unaffected by this; it restricts only the things that occupy sockets. A **workpiece** (§5.8) is also kept out of Resource Storage, but it is not a fitted module and is kept out for a different reason under a separate rule: it is interchangeable, never occupies a socket, and is excluded to make committing it a decision, not to prevent a spare-parts inventory.
 
@@ -252,7 +252,77 @@ The material chain of §5.8 therefore has a second inflow, which rejoins it alre
 
 **ROBOT SLOT -> FACTORY (disassembly) -> MATTER REACTOR (purification) -> STORAGE**
 
-**Facility upgrades.** A facility does not travel, so it is upgraded in place. A Factory builds a **specialized construction unit** for the target system, and commissioning that unit installs it into the target's upgrade socket. The cost of an upgrade is therefore Factory occupancy: it appears as node utilization with a named current job, competes against components and mission loadouts in the same queue under the same priorities, and is subject to the same energy pressure. Upgrading the vessel means not building something else, which is the intended tension. Constructing a facility that does not yet exist works the same way against an authored empty slot; the schematic layout stays fixed, and §5.3's exclusion of freeform placement is unaffected.
+**Facility upgrades.** A facility does not travel, so it is upgraded in place. The one part of a facility that does travel is a Mission Dock's craft, and it is upgraded as part of its dock (§5.12). A Factory builds a **specialized construction unit** for the target system, and commissioning that unit installs it into the target's upgrade socket. The cost of an upgrade is therefore Factory occupancy: it appears as node utilization with a named current job, competes against components and mission loadouts in the same queue under the same priorities, and is subject to the same energy pressure. Upgrading the vessel means not building something else, which is the intended tension. Constructing a facility that does not yet exist works the same way against an authored empty slot, once that slot's space has been prepared (§5.11); the schematic layout stays fixed, and §5.3's exclusion of freeform placement is unaffected.
+
+### 5.11 The Unfinished Vessel
+
+The Dimenship left in an emergency, before it was finished. The player starts with a vessel that works but is incomplete, and completing it lasts most of the campaign.
+
+- **One job was under way.** The first Launch Pad was being built when the vessel left, and its materials were aboard. The opening hold is barely enough to finish it.
+- **Nothing else was started.** Every facility still missing waits for what mining brings back and what the Matter Reactor separates from it.
+- **Space comes before construction.** A slot where work never started is not ready to be built in. Its space must be prepared first, and preparing it is expensive.
+- **The player chooses the order.** Which space to prepare next depends on the resources at hand and on what the player wants the vessel to do. There is no fixed sequence.
+- **Upgrades come first.** An upgrade to a facility the player already has is considerably cheaper than a new facility, and is meant to be the obvious first purchase.
+
+The opening schematic is quieter for it: the player reads the few systems that work, and not the many that do not exist yet. The layout is still fixed, and no facility is placed freely.
+
+> **Proposed, not decided (2026-12-15)**  
+> The rules above are the direction. Everything from here to the end of §5.11 is a proposal with first-pass numbers, worked out from the shipped recipes and not yet simulated.
+
+**Three slot states.** *Bare hull*: a faint, empty position with no readings and no lines, whose purpose and price the inspector gives. *Prepared*: today's unbuilt slot, ready for its construction unit. *Built*: a live node with its lines. Preparing a slot also installs the transport lines that serve it.
+
+**Price.** Preparing a slot costs **Bulkheads**, which the opening facilities can make and nothing else consumes. The price rises with each slot prepared, whichever one it is, so the cost falls mainly on Factory time.
+
+| Slot prepared | Bulkheads | Expeditions (80 Matter Mix each) | Factory time, one factory |
+|---|---|---|---|
+| First | 6 | 3 | 48 min |
+| Second | 10 | 5 | 1 h 20 min |
+| Third | 16 | 8 | 2 h 10 min |
+| Fourth | 24 | 12 | 3 h 10 min |
+
+**Upgrades.** A factory or reactor has one upgrade socket, so its two upgrades are alternatives.
+
+| Upgrade | Effect | Mk1 | Mk2 |
+|---|---|---|---|
+| Factory | +25% work rate, or half the changeover time | 2 Robot Modules | 5 Robot Modules |
+| Matter Reactor | +25% work rate, or +20% yield | 2 Robot Modules | 5 Robot Modules |
+| Power Core | +1,000 energy capacity | 2 Robot Modules, 2 Technical Materials | 5 Robot Modules, 2 Technical Materials |
+
+A faster facility needs faster lines, because its lines are sized to its present rate. The completed vessel leaves less spare energy than one reactor run draws, so Power Core upgrades are needed before the end.
+
+**Opening hold and basic costs.**
+
+| Item | Cost |
+|---|---|
+| Opening hold | 2.4 Basic Metals, 18 Hydrogen, no Matter Mix |
+| Mission Dock unit | 0.4 Basic Metals (as shipped) |
+| Extraction bot | 2 Basic Metals (as shipped) |
+| Evidence bot | 3 Basic Metals (as shipped) |
+| Factory unit | 0.4 Basic Metals (as shipped) |
+| Matter Reactor unit | 0.4 Basic Metals (as shipped) |
+
+The metals cover the first pad and the first extraction bot exactly; the hydrogen synthesizes as much again if the player misspends them, once emergency synthesis takes a quarter of the hydrogen it does now. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time.
+
+### 5.12 The Craft and Its Pad
+
+A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and it keeps a pull back to the pad that returns it to the exact stratum and coordinates it left. It does not fly there or back.
+
+- **A pad upgrade is a craft upgrade.** What the craft can carry, and how many robots, are properties of its pad.
+- **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad.
+- **Robots can be lost.** A failed expedition can cost its whole crew.
+- **Loaded cargo is lost with them.** On a failed expedition, cargo that has already reached the craft is lost too, and the craft comes back empty.
+
+> **Proposed, not decided (2026-12-15)**  
+> The rest of §5.12 is a proposal that gives these rules a mechanism.
+
+- **Two returns.** In an ordinary return the craft secures its robots and cargo and brings them home. In an emergency the pull back holds only the craft, because only the craft is part of the pad, and whatever was aboard is left behind.
+- **Tether.** The pull back is a *tether* that draws energy while the craft is away, more for strata close to home, where stabilization costs most (§7.3).
+- **Pad upgrades.** *Tether*, which reaches harder strata, has its own socket. *Hold* (100 to 160 units) and *Bays* (two robots to three) compete for a second. Prices as for a facility, and all of them installed only while the craft is home.
+- **No dice.** A loss follows from the site and what was sent, including the robot's program, and the report says why. Identical expeditions end identically (§3).
+- **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
+
+> **Recovery after a loss**  
+> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe it takes more than four.
 
 ## 6. Base Layer Without Base-Building
 
@@ -260,7 +330,7 @@ Dimenship still has a base layer: the dimensional vessel. The updated design rem
 
 | Classical Base-Builder Feature | Dimenship Replacement | Reason |
 |---|---|---|
-| Room placement | Facility unlocks and upgrades in authored schematic locations | Avoids building-placement scope while preserving progression. |
+| Room placement | Space preparation, construction and upgrades in authored schematic locations (§5.11) | Avoids building-placement scope while preserving progression. |
 | Corridor/path layout | Transport line load and capacity telemetry | Shows logistics pressure without pathfinding or construction editing. |
 | Workers walking between buildings | Process queues and transport throughput | Keeps focus on deterministic systems and scheduling. |
 | Adjacency bonuses | Facility modules, power budget, queue priority, capacity, and readiness dependencies | Supports planning without forcing spatial optimization. |
@@ -437,9 +507,19 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 - Should damaged or degraded facilities be represented mechanically in MVP, or only later?
 - Should the static schematic layout be hand-authored per campaign stage, or generated from data definitions?
 - What is the minimum visual fidelity required for Steam screenshots to communicate control-room fantasy without promising a base-builder?
+- How is an unprepared slot shown, and what does preparing it cost? §5.11 proposes bare hull and a rising price in Bulkheads.
+- Is one Factory always the best first slot to prepare, and if so, what makes the others worth choosing?
+- Are a facility's upgrades alternatives that share one socket (§5.11), or can a facility hold all of them in time?
+- How long is the campaign, measured in expeditions? §5.11's first-pass numbers give about 44.
+- What ends an expedition in a loss, and what does holding a craft in another stratum cost in energy? §5.12 proposes a tether and no chance rolls.
+- How quickly must the vessel recover when its last extraction bot is lost?
 
 ## 15. Revision Notes
 
+- v0.9.3: Added §5.11, **the unfinished vessel**. The emergency departure left one Launch Pad nearly finished and nothing else started. A slot's space must be prepared, expensively, before a facility is built in it; the player chooses the order; upgrades are considerably cheaper and come first; and the opening hold barely finishes the first pad.
+- v0.9.3: Added §5.12, **the craft and its pad**. The craft is part of its Mission Dock, so a pad upgrade is a craft upgrade. The craft always returns. A failed expedition can lose its robots, and the cargo already loaded with them.
+- v0.9.3: Reworded §3 and §5.10 to match: failure can cost a crew, completing the vessel is progression beside upgrades, an empty slot is prepared before it is built, and "never lost" speaks of transport aboard the vessel and not of expeditions.
+- v0.9.3: The slot states, prices, upgrade tables, tether, emergency return and recovery target in §5.11 and §5.12 are proposals with first-pass numbers, marked there and listed in §14.
 - v0.9.2: Added **workpieces** to §5.8: intermediates that are never held in Resource Storage and live only in the buffers of facilities that work them, or on the lines between. Resource Storage no longer sits between every stage; it sits between every stage except a workpiece's.
 - v0.9.2: A storage accepts a workpiece only if it is the buffer of a facility whose type has a recipe consuming or producing it. Read from the recipes, never authored per storage. Every other item is accepted wherever there is room, as before.
 - v0.9.2: Added **treatment lines** between a factory and a reactor, and the first revisit chain: Plate Blank and Hardened Blank (workpieces) and Bulkhead (stored). The Matter Reactor's role widens from separation to separation and treatment.
@@ -482,7 +562,9 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Matter Mix | Bulk material recovered by expeditions, carrying a composition profile determined by the site or stratum. | The single raw input to the production chain. |
 | Matter Reactor | Facility that separates Matter Mix into standardized resources under a selectable processing mode. Not the Power Core. | Production node and optimization decision. |
 | Processing Mode | The selected conversion a Matter Reactor runs, trading processing time, energy and yield against which output is favored. | Reactor optimization. |
-| Mission Dock | Facility that receives expedition cargo and stages outbound missions. Connected to Resource Storage only. | Production node; mission staging. |
+| Mission Dock | Facility that receives expedition cargo and stages outbound missions. Connected to Resource Storage only. Shown to the player as a Launch Pad. | Production node; mission staging. |
+| Craft | The part of a Mission Dock that is shifted into another stratum and pulled back to the exact place it left. Upgraded with its dock, and never lost. | Expeditions. |
+| Space Preparation | The expensive work that makes a never-started slot ready for a facility to be built in it. | Completing the vessel. |
 | State-Card System | A passive or support system shown as a compact status card rather than a schematic node: Power Core, Stabilization Array, drives, research systems. | Keeps the schematic to what can be optimized. |
 | Emergency Hydrogen Extractor | Passive orbital collector gathering hydrogen at a very low rate, outside the automation graph. | The recovery floor. |
 | Emergency Synthesis | Intentionally inefficient reactor process converting hydrogen into low-tier material. | Path back to expedition capability. |

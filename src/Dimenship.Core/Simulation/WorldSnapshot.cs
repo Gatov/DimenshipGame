@@ -121,6 +121,31 @@ public sealed record ExecutorState(
     /// facility is a dock.
     /// </summary>
     public StorageId? Hangar { get; init; }
+
+    /// <summary>
+    /// The hull around this slot: ready, bare, or being prepared, with what preparing it costs. A
+    /// property beside the positional list, as <see cref="Hangar"/> is, and defaulting to a ready
+    /// space with nothing to pay, which is every slot of a vessel nobody called unfinished.
+    /// </summary>
+    public SpaceReading Space { get; init; } = SpaceReading.ReadySpace;
+}
+
+/// <summary>
+/// One slot's space as the shell sees it, every amount in milli-units of the preparation material
+/// (<see cref="WorldSnapshot.PreparationMaterial"/>).
+/// <para>
+/// For a <see cref="SpaceState.Bare"/> slot <paramref name="Price"/> is the price it would take if
+/// started now, the next on the vessel's list, so the inspector quotes what PREPARE will fix and not
+/// a number that changes after the press; it moves when another space is started first. For a space
+/// being prepared it is the price fixed at its start. <paramref name="Owed"/> is what is still to be
+/// sent (<see cref="SimulationEngine.Owed"/>), which is the quantity the order for the remainder asks
+/// for; it is zero unless the space is being prepared.
+/// </para>
+/// </summary>
+public sealed record SpaceReading(SpaceState State, long Price, long Fitted, long Owed)
+{
+    /// <summary>A ready space with nothing to pay: every slot of a whole vessel.</summary>
+    public static readonly SpaceReading ReadySpace = new(SpaceState.Ready, 0, 0, 0);
 }
 
 /// <summary>One item on one line's belt, summed over every slot carrying it.</summary>
@@ -256,7 +281,15 @@ public sealed record WorldSnapshot(
     IReadOnlyList<AlertState> Alerts,
     IReadOnlyList<MissionState> Missions,
     bool StoryLocks,
-    IReadOnlyList<string> StoryFlags);
+    IReadOnlyList<string> StoryFlags)
+{
+    /// <summary>
+    /// The item a bare slot is prepared with, or null on a vessel with no bare hull. Carried so the
+    /// inspector names the material and counts it in storage from the snapshot alone, as it reads
+    /// everything else, rather than from a scenario a save may have moved past.
+    /// </summary>
+    public ItemId? PreparationMaterial { get; init; }
+}
 
 /// <summary>
 /// An expedition as the shell sees it, in ledger order. Delivered missions stay listed rather

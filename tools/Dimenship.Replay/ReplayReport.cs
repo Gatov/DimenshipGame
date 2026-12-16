@@ -52,6 +52,23 @@ public static class ReplayReport
             DemandRow(text, d);
         }
 
+        if (result.Built.Count > 0)
+        {
+            // Only a script with a build order has the table, so every report before the unfinished
+            // vessel reads exactly as it did.
+            Line(text);
+            Line(text, "## Facilities finished");
+            Line(text);
+            Line(text, "The script's build order, and the tick each facility was built.");
+            Line(text);
+            Line(text, "| Facility | Finished |");
+            Line(text, "| :--- | ---: |");
+            foreach (var (facility, tick) in result.Built)
+            {
+                Line(text, $"| {facility} | {(tick is { } t ? N(t) : "not finished")} |");
+            }
+        }
+
         if (result.Commands.Count > 0)
         {
             Line(text);

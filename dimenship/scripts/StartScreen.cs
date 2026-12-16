@@ -157,7 +157,8 @@ public partial class StartScreen : Control
     }
 
     /// <summary>
-    /// One button per scenario, in manifest order, after Campaign: today only Free play
+    /// One button per scenario, in manifest order, after Campaign and except the campaign scenario
+    /// itself, which the Campaign door starts: today Free play and Unfinished vessel
     /// (<c>docs/superpowers/specs/2026-12-14-start-screen-design.md</c>, Decision 1). A separate
     /// scenario-selection screen was rejected: so few entries do not need a screen, and a step
     /// between the title and the game is one every player pays for.

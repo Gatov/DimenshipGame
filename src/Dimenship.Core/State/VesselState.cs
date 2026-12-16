@@ -305,6 +305,15 @@ public sealed class FacilityInstance : IExecutorInstance
     /// </summary>
     public required bool Built { get; set; }
 
+    /// <summary>
+    /// Whether the hull here can take a facility. Beside <see cref="Built"/> and not a value of it,
+    /// so every check that reads <c>Built</c> stays right; commissioning asks for a
+    /// <see cref="SpaceState.Ready"/> space as well as a whole unit, so a unit that reaches bare
+    /// hull by any route waits in the buffer and is never lost. Ready by default, which is every
+    /// facility of every scenario that is not the unfinished one.
+    /// </summary>
+    public FacilitySpace Space { get; init; } = new();
+
     /// <summary>1000 = the archetype's rate. Upgrades move this; nothing does yet.</summary>
     public long WorkRatePermille { get; set; } = 1000;
 
@@ -596,4 +605,10 @@ public sealed class VesselState
     public required ComputeLedger Compute { get; init; }
 
     public required ReservationLedger Reservations { get; init; }
+
+    /// <summary>
+    /// The preparation of bare slots, or null on a vessel that has none. Null rather than an empty
+    /// object so that "this vessel is finished" is one answer a reader cannot get wrong.
+    /// </summary>
+    public VesselPreparation? Preparation { get; init; }
 }

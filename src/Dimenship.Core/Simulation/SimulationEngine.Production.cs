@@ -17,12 +17,29 @@ public sealed partial class SimulationEngine
     /// After transport, before production: unbuilt facilities whose local storage holds a whole
     /// construction unit become Built. Local storage stands in for an upgrade socket until sockets
     /// exist — nothing here builds a line.
+    /// <para>
+    /// A slot whose space is not <see cref="SpaceState.Ready"/> is passed over, with its unit left
+    /// in the buffer: commissioning a facility into bare hull would build a machine in a place the
+    /// vessel has not got, and withdrawing the unit to do it would lose material the player may
+    /// still need once the space is prepared.
+    /// </para>
+    /// <para>
+    /// Spaces are fitted first (<see cref="FitSpaces"/>), so a unit that waited in the buffer of a
+    /// space readied this tick commissions this tick, as a unit delivered this tick does.
+    /// </para>
     /// </summary>
     private void CommissionFacilities()
     {
+        FitSpaces();
+
         foreach (var facility in State.Vessel.Facilities)
         {
             if (facility.Built)
+            {
+                continue;
+            }
+
+            if (facility.Space.State != SpaceState.Ready)
             {
                 continue;
             }

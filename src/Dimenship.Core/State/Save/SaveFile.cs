@@ -131,6 +131,49 @@ public sealed record VesselDto
     public BudgetDto? Compute { get; init; }
 
     public IReadOnlyList<ReservationDto>? Reservations { get; init; }
+
+    /// <summary>
+    /// The preparation of bare slots (version 6). Null on a vessel with none, which is a value and
+    /// not a gap; a space that is not ready on such a vessel is reported instead.
+    /// </summary>
+    public PreparationDto? Preparation { get; init; }
+}
+
+/// <summary>
+/// The vessel's preparation, copied from its scenario when the game began and saved rather than
+/// re-read: the prices are indexed by starts the world has made, and a list read back from content
+/// would re-price a campaign under way. A retuned price list is therefore not drift.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PreparationDto
+{
+    public string? Material { get; init; }
+
+    /// <summary>In milli-units of the material, in the scenario's order, which <see cref="Started"/> indexes.</summary>
+    public IReadOnlyList<long>? Prices { get; init; }
+
+    /// <summary>In the scenario's order, as copied.</summary>
+    public IReadOnlyList<string>? LinesLeftUnbuilt { get; init; }
+
+    public int? Started { get; init; }
+}
+
+/// <summary>
+/// One slot's space (version 6), on every facility: a version 5 save is upgraded with a ready one
+/// on each, which is what every slot then was.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SpaceDto
+{
+    /// <summary>By name.</summary>
+    public string? State { get; init; }
+
+    public long? Price { get; init; }
+
+    public long? Fitted { get; init; }
+
+    /// <summary>Null on a space that was never bare, which is a value and not a gap.</summary>
+    public string? SupplyLine { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -198,6 +241,9 @@ public sealed record FacilityDto
     public string? Hangar { get; init; }
 
     public bool? Built { get; init; }
+
+    /// <summary>Whether the hull around the slot can take a facility yet (version 6). Required on every facility.</summary>
+    public SpaceDto? Space { get; init; }
 
     public long? WorkRatePermille { get; init; }
 

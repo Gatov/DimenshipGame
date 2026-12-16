@@ -195,8 +195,9 @@ ASSEMBLE finishes needs no hand to put the new bot in; choosing another kind or 
 choice, which were about the old one. A bot that adds no round, because the work is as many rounds
 with it as without (a third bot at the Rift), is noted `SAVES NO TIME`, counted by bots aboard and not by
 bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
-built pad with no craft under way, else the first built pad, else the first pad, so the command never
-answers nothing while a pad exists (a button that did nothing on a new campaign would read as broken),
+built pad with no craft under way, else the first built pad, else the first pad, among the pads whose
+space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read too), so a bare pad is
+never chosen and the command answers nothing only when no ready pad exists (a button that did nothing on a new campaign would read as broken),
 in the pads' declaration order, which the Missions feeds keep too.
 `Story/` holds step C's two rules. `StoryPlates.Lawyer` is Mara Quell's plate (kicker `A MESSAGE FROM HOME`,
 the `lawyer` drawing and the story's Beat 4 sentence), a `ScenarioIntro` so the campaign plays it on the

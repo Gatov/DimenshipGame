@@ -3,6 +3,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Shell;
 using Godot;
 
@@ -73,6 +74,16 @@ public sealed partial class ExecutorCard : NodeCard
         // commissioning sets it, with no second path duplicating what the snapshot already says.
         SetBuilt(executor.Built);
 
+        // A bare slot is a plate with nothing written on it (NodeCard.SetBare), so there is nothing
+        // to read for it. Its space moves on only to Preparing, which shows the card again.
+        var space = executor.Space;
+        SetBare(space.State == SpaceState.Bare);
+        if (space.State == SpaceState.Bare)
+        {
+            TooltipText = string.Empty;
+            return;
+        }
+
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
         // down, and a facility waiting for input it asked for is amber, not the fault colour.
         var condition = ExecutorCondition.For(snapshot, _id);
@@ -105,10 +116,16 @@ public sealed partial class ExecutorCard : NodeCard
             ? mission is not null
                 ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"
                 : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}"
-            : progress.Phase == ConstructionPhase.Unplanned && _buildable
-                ? "DOUBLE-CLICK TO BUILD"
-                : Phase(progress);
-        TooltipText = progress is null ? Conditions.Explain(condition) : Conditions.Explain(progress);
+            : space.State == SpaceState.Preparing
+                ? Preparing(space)
+                : progress.Phase == ConstructionPhase.Unplanned && _buildable
+                    ? "DOUBLE-CLICK TO BUILD"
+                    : Phase(progress);
+        TooltipText = progress is null
+            ? Conditions.Explain(condition)
+            : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
+                ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
+                : Conditions.Explain(progress);
 
         var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(
             t => t.Executor == _id && t.State != TaskState.Complete);
@@ -145,6 +162,16 @@ public sealed partial class ExecutorCard : NodeCard
             _run.Clear();
         }
     }
+
+    /// <summary>
+    /// A space being prepared, as <c>PREPARING 4/6</c>: bulkheads fitted of the price fixed when it
+    /// started, in whole units. Fitted is rounded down, by integer division, because the space is
+    /// ready only at the whole price, and a count rounded up would read 6/6 over a slot that still
+    /// cannot be built in. This line and not the construction phase, which would say UNBUILT or
+    /// DOUBLE-CLICK TO BUILD of a slot whose hull is not yet there to build on.
+    /// </summary>
+    private static string Preparing(SpaceReading space) =>
+        $"PREPARING {space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
 
     /// <summary>
     /// Where an unbuilt slot's construction has got to, in one word. The same vocabulary the

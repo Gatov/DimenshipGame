@@ -129,6 +129,52 @@ internal sealed class StorageMath
         Math.Max(0, Available(storage, item) - _state.Claims.HeldAt(storage, item));
 
     /// <summary>
+    /// How much of the preparation material a space being prepared still needs sent, in milli-units:
+    /// its price, less what is fitted, the free stock in its buffer, and what every unfinished
+    /// transfer of the material into the buffer has still to deliver. Zero for any space that is not
+    /// <see cref="SpaceState.Preparing"/>, and never below zero.
+    /// <para>
+    /// The buffer's <see cref="Free"/> stock and not what is present, because free stock is what the
+    /// commissioning phase fits (<c>SimulationEngine.FitSpaces</c>): a bulkhead some plan held there
+    /// would be counted toward the space and never fitted, so the remainder ordered around it would
+    /// leave the space short for good. One reading, so the two cannot disagree.
+    /// </para>
+    /// <para>
+    /// Read off the task registry and not off the plans, as a hangar's room is: a transfer's
+    /// undelivered remainder is both what is ordered and not yet loaded and what is aboard its line,
+    /// and a cancel cuts a transfer to what it loaded, so cargo a cancel left on the line still
+    /// counts and the remainder ordered after it never sends it twice. A standing transfer has no
+    /// quantity and owes nothing here; an order for a space has one. Here, beside the stock it reads,
+    /// so the engine's answer and the snapshot's are one sum.
+    /// </para>
+    /// </summary>
+    public long Owed(FacilityInstance facility)
+    {
+        if (facility.Space.State != SpaceState.Preparing || _state.Vessel.Preparation is not { } preparation)
+        {
+            return 0;
+        }
+
+        var material = preparation.Material;
+        var buffer = facility.LocalStorage;
+        var owed = facility.Space.Price - facility.Space.Fitted - Free(buffer, material);
+        foreach (var task in _state.Tasks.All)
+        {
+            if (task.IsFinished
+                || task.Script.Action is not Transfer { Quantity: { } quantity } transfer
+                || transfer.To != buffer
+                || transfer.Item != material)
+            {
+                continue;
+            }
+
+            owed -= Math.Max(0, quantity - task.MovedQuantity);
+        }
+
+        return Math.Max(0, owed);
+    }
+
+    /// <summary>
     /// How much of an item the whole vessel holds, summed over its storages in declaration order.
     /// </summary>
     public long TotalOf(ItemId item)

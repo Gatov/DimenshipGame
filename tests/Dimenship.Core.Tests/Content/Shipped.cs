@@ -31,6 +31,19 @@ internal static class Shipped
         }
     }
 
+    /// <summary>
+    /// The unfinished vessel: Free play's vessel with four slots bare and its own thin opening hold
+    /// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, Decisions 6 and 7).
+    /// </summary>
+    public static Scenario Unfinished
+    {
+        get
+        {
+            _ = Catalog;
+            return Result.Scenarios.Single(s => s.Id == "unfinished_vessel");
+        }
+    }
+
     /// <summary>Every shipped scenario, in manifest order: the order the start screen offers them.</summary>
     public static IReadOnlyList<Scenario> Scenarios
     {

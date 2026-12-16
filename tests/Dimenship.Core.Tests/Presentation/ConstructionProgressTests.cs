@@ -106,6 +106,38 @@ public class ConstructionProgressTests
     }
 
     [Test]
+    public void APlanForThePreparationMaterial_IsNotTheSlotsConstruction()
+    {
+        var engine = new WorldBuilder()
+            .Item(Unit)
+            .Item(Metal)
+            .Storage(Hold)
+            .Storage(SlotStorage)
+            .Producer(
+                Slot, FacilityType.MissionDock, null,
+                storage: SlotStorage, builtAtStart: false, constructionUnit: Unit)
+            .Transport(Supply, Hold, SlotStorage, throughputPerTick: 1000)
+            .Unfinished(Metal, new long[] { 1_000 }, new[] { new BareSlot(Slot, Supply, "Gutted.") })
+            .Engine();
+        engine.PrepareSpace(Slot);
+
+        var preparation = new PlannedTask(
+            new TaskScript(Array.Empty<Condition>(), new Transfer(Metal, 1000, Hold, SlotStorage)), Supply, 0);
+        engine.Commit(new ProductionPlan(
+            new ItemAmount(Metal, 1000), SlotStorage, new[] { preparation }, Array.Empty<Unplannable>(), EstimatedTicks: 1));
+        Assume.That(engine.Snapshot.Plans, Has.Count.EqualTo(1));
+
+        Assert.That(ConstructionProgress.For(engine.Snapshot, Slot).Phase, Is.EqualTo(ConstructionPhase.Unplanned),
+            "the plan ends at the slot's buffer, but it prepares the space and builds nothing");
+        Assert.That(ConstructionProgress.ActivePlan(engine.Snapshot, Slot), Is.Null);
+
+        var construction = Commit(engine, SlotStorage, TransferTask(Unit, 1000, Hold, SlotStorage, Supply));
+
+        Assert.That(ConstructionProgress.For(engine.Snapshot, Slot).Plan, Is.EqualTo(construction),
+            "the unit's own plan is still found, though the preparation plan came first");
+    }
+
+    [Test]
     public void AnUnstartedPlan_ReadsQueued()
     {
         var engine = new WorldBuilder()

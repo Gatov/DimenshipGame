@@ -10,7 +10,7 @@ namespace Dimenship.ShellModel.Missions;
 /// the log.
 /// <para>
 /// News is what happened that the player did not just do and would want to know: a craft launched,
-/// landed or called back, a facility built, an order done or short, a plan left waiting, the story
+/// landed or called back, a facility built, a slot's space made ready, an order done or short, a plan left waiting, the story
 /// moving on, a belt frozen with cargo it cannot put down. Routine work is not: a run, a haul, a
 /// queued task, a claim, a switch-over, a wait for input. The card once counted and showed every
 /// event, so a quiet vessel read <c>76 NEW</c> over <c>RUN EXTRACTOR_01 task=0.001</c>, which is
@@ -30,6 +30,10 @@ public static class EventNews
     {
         EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled => true,
         EventCode.FacilityBuilt or EventCode.PlanCompleted or EventCode.PlanUnplannable => true,
+
+        // A space made ready is hours of bulkheads finished and a slot that can be built in from now
+        // on. Starting one is not: it is the CONFIRM PREPARE the player has just pressed.
+        EventCode.SpaceReady => true,
         EventCode.AlertRaised or EventCode.StoryFlagRecorded => true,
 
         // A frozen belt is cargo it cannot put down, a fault. A facility with nothing it can start
@@ -61,6 +65,8 @@ public static class EventNews
                 return own ? $"Trip to {Site(e, snapshot, catalog)} cancelled" : $"{Executor(e.Subject, snapshot)}'s trip to {Site(e, snapshot, catalog)} was cancelled";
             case EventCode.FacilityBuilt:
                 return own ? "Built" : $"{Executor(e.Subject, snapshot)} is built";
+            case EventCode.SpaceReady:
+                return own ? "Space ready" : $"{Executor(e.Subject, snapshot)}'s space is ready";
             case EventCode.PlanCompleted:
                 return $"Order done: {Amount(e.Data.GetValueOrDefault("goal"), e.Subject, catalog)}";
             case EventCode.PlanUnplannable:
