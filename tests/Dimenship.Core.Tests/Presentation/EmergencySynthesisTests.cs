@@ -91,7 +91,7 @@ public class EmergencySynthesisTests
 
         // Every opening metal goes into components, which is the misspend the button exists for.
         Accept(engine, new OrderGoal(new ItemAmount(DefaultVessel.Component, 1_200)));
-        Assume.That(FreeIn(engine, Hold, DefaultVessel.BasicMetals), Is.Zero);
+        Assert.That(FreeIn(engine, Hold, DefaultVessel.BasicMetals), Is.Zero);
 
         var dock = engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.DockA);
         var dockArchetype = catalog.Facility(
@@ -227,7 +227,7 @@ public class EmergencySynthesisTests
     public void AnUnbuiltReactor_HasNoButton()
     {
         var engine = Unfinished();
-        Assume.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.ReactorB).Built, Is.False);
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.ReactorB).Built, Is.False);
 
         Assert.That(For(engine, DefaultVessel.ReactorB), Is.Null);
     }

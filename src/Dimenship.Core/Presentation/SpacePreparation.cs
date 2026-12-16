@@ -52,10 +52,14 @@ public sealed record SpacePreparation(
     /// <b>stopgap</b>. One order for 3.8 or more bulkheads never completes, because the Factory
     /// Alpha and Reactor Alpha buffers each fill with what the other is waiting to send it
     /// (<c>docs/reviews/2026-12-16-co-input-deadlock.md</c>), and every preparation costs six or
-    /// more, so a slot is ordered in sequential batches that each fit under the threshold. The
-    /// project owner approved this on 2026-12-16 while the kernel fix is designed separately; this
-    /// constant, and the "no active plan" condition beside it, go when that fix lands. Raising it
-    /// past the threshold brings the deadlock back and leaves every slot unpreparable.
+    /// more, so the owner approved ordering a slot in sequential batches of three on 2026-12-16
+    /// while the kernel fix is designed separately. It did <b>not</b> clear the deadlock: measured,
+    /// batches of three stall too, and so do batches of one
+    /// (<c>docs/reviews/2026-12-16-unfinished-vessel-first-choices.md</c>), so the limit is a
+    /// smaller order, not a safe one, and no slot is yet finishable. This constant, and the "no
+    /// active plan" condition on <see cref="Remainder"/>, go when the co-input fix
+    /// (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>) lands; until then do not
+    /// read a batch under the limit as a guarantee that it completes.
     /// </summary>
     public const long BatchLimit = 3_000;
 

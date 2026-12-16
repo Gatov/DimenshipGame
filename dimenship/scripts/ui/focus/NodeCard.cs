@@ -219,7 +219,8 @@ public abstract partial class NodeCard : Control
     /// <para>
     /// Hidden rather than dimmed further, because a name at a lower alpha is still a name to read,
     /// and a plate with text on it is the unbuilt slot it is not yet. Like <see cref="SetBuilt"/> it
-    /// may be called before the body exists, and <see cref="_Ready"/> applies it then.
+    /// must be called after the card is in the tree: <c>ApplyChrome</c> dereferences the frame
+    /// <see cref="_Ready"/> makes, unguarded.
     /// </para>
     /// </summary>
     public void SetBare(bool bare)

@@ -85,8 +85,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   under reduce motion); a press while it rises finishes it and is consumed. Along the foot of the sky, outside
   the glass and still from the first frame, `StartScreen.PrototypeNotice` says the game is a proof of
   concept whose art, music and voice are mostly AI-generated placeholders. **After Campaign it offers one button per
-  scenario in the manifest**, so today *Free play* and *Unfinished vessel* (`StartScreen.AddScenarioButtons`; its
-  doc comment still says only Free play, which is out of date).
+  scenario in the manifest**, so today *Free play* and *Unfinished vessel* (`StartScreen.AddScenarioButtons`).
 - **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu and by
   the lawyer's plate** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
   beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their

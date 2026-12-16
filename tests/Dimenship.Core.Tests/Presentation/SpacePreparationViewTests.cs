@@ -84,7 +84,7 @@ public class SpacePreparationViewTests
         var batch = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.Remainder!;
         Assert.That(engine.Execute(batch), Is.InstanceOf<CommandAccepted>());
         var stock = engine.Snapshot.Storages.Single(s => s.Id == Hold).Items.Single(i => i.Id == Bulkhead);
-        Assume.That(stock.Held, Is.EqualTo(3_000));
+        Assert.That(stock.Held, Is.EqualTo(3_000));
 
         Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(stock.Amount - stock.Held));
         Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(2_000));
@@ -115,7 +115,7 @@ public class SpacePreparationViewTests
     {
         var engine = Unfinished();
         engine.Execute(new PrepareSpace(ReactorB));
-        Assume.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(6_000));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(6_000));
 
         var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
 
@@ -153,7 +153,7 @@ public class SpacePreparationViewTests
         {
             engine.Advance(1);
         }
-        Assume.That(engine.Snapshot.Plans.Single(p => p.Id == plan).State, Is.Not.EqualTo(PlanState.Active));
+        Assert.That(engine.Snapshot.Plans.Single(p => p.Id == plan).State, Is.Not.EqualTo(PlanState.Active));
 
         var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
 
@@ -218,13 +218,13 @@ public class SpacePreparationViewTests
         StockTheHold(engine, 6_000);
         Order(engine, ReactorB);
         engine.Advance(2_000);
-        Assume.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.State, Is.EqualTo(SpaceState.Ready));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.State, Is.EqualTo(SpaceState.Ready));
 
         var archetype = Shipped.Catalog.Facility(
             engine.State.Vessel.Facilities.Single(f => f.Id == ReactorB).Archetype)!;
         var build = ConstructionOrder.For(archetype, ReactorB, BufferOf(engine, ReactorB))!;
         var result = engine.Execute(new OrderGoal(build.Goal, build.Destination, build.Slot));
-        Assume.That(result, Is.InstanceOf<CommandAccepted>());
+        Assert.That(result, Is.InstanceOf<CommandAccepted>());
 
         Assert.That(ConstructionProgress.For(engine.Snapshot, ReactorB).Phase, Is.Not.EqualTo(ConstructionPhase.Unplanned));
         Assert.That(ConstructionProgress.ActivePlan(engine.Snapshot, ReactorB), Is.EqualTo(((CommandAccepted)result).Plan));

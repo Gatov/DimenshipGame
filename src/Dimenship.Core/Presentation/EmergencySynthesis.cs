@@ -152,7 +152,10 @@ public sealed record EmergencySynthesis(
 
     /// <summary>
     /// Whether any plan still active spawned a run of <paramref name="schematic"/>, wherever it runs.
-    /// A run retired past the task window is not seen; a plan of three tasks is far inside it.
+    /// A run retired past the task window is not seen. The window (512 finished tasks) is shared by
+    /// the whole vessel, so a return leg stalled while 512 other tasks finish could let the run age
+    /// out, and a second press would order again; that is accepted, since it is a valid extra
+    /// order and not corruption.
     /// </summary>
     private static bool UnderWayFor(WorldSnapshot snapshot, SchematicId schematic)
     {

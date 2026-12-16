@@ -1,10 +1,9 @@
 Status: diagnosis, awaiting the owner's decision. Found while building the unfinished vessel's replay policy (Task 8).
 # Deadlock diagnosis: one order for 4 or more bulkheads never completes
 
-Status: diagnosis only, nothing committed. Four kernel prototypes were built in the working tree
-behind environment variables, measured with the tracer and `tools/replay-diff.sh HEAD`, and then
-reverted. `git status` is clean. The tracer is a scratch console project outside the repository:
-(scratch, not kept).
+Four kernel prototypes were built in the working tree behind environment variables, measured with
+the tracer and `tools/replay-diff.sh HEAD`, and then reverted. The tracer is a scratch console
+project outside the repository (scratch, not kept).
 
 ## Summary
 
