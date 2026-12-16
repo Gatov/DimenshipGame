@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Godot;
 
@@ -14,6 +16,14 @@ namespace Dimenship.Ui;
 /// reviewer could not trust, and it would cost nothing to be wrong.
 /// </para>
 /// <para>
+/// A recipe-bound bot is the exception to that comparison: its shortage is the order's, read off the
+/// draft ASSEMBLE would commit (<see cref="RecipeSupply"/>), because the planner makes an input the
+/// hold lacks from rock or from the extractor's hydrogen and the order finishes. Compared with the raw
+/// hold, three demo screens read SHORT in warning colours over an ASSEMBLE that then worked. Such an
+/// input reads where it comes from instead (<see cref="Labels.MadeFrom"/>), in the caption's colour,
+/// and only an input the draft itself is short of reads SHORT. The held column stays the raw hold.
+/// </para>
+/// <para>
 /// Nothing is reserved, queued or spent: the vessel does not know this template exists.
 /// </para>
 /// </summary>
@@ -23,6 +33,7 @@ public sealed partial class CostBox : VBoxContainer
 
     private VBoxContainer _rows = null!;
     private IReadOnlyList<ItemCost> _cost = new List<ItemCost>();
+    private IReadOnlyList<InputSupply>? _supply;
 
     public CostBox(VesselStock stock)
     {
@@ -36,9 +47,12 @@ public sealed partial class CostBox : VBoxContainer
         Rebuild();
     }
 
-    public void Refresh(IReadOnlyList<ItemCost> cost)
+    /// <param name="supply">Where each input of a recipe-bound template's order comes from, or null
+    /// for a template only composed, whose lines compare with the hold as before.</param>
+    public void Refresh(IReadOnlyList<ItemCost> cost, IReadOnlyList<InputSupply>? supply)
     {
         _cost = cost;
+        _supply = supply;
 
         // Told before it is in the tree when the view builds its first template: _Ready does the
         // first draw, and IsNodeReady is what says which of the two happened first.
@@ -88,12 +102,27 @@ public sealed partial class CostBox : VBoxContainer
         var stock = ShellTheme.Text($"/ {Labels.Quantity(new ItemId(line.ItemId), held)} HELD", ShellTheme.Caption);
         row.AddChild(stock);
 
-        if (missing <= 0)
+        var source = _supply?.FirstOrDefault(s => s.Input.Item.Value == line.ItemId);
+
+        if (source is { Source: InputSource.Made })
+        {
+            row.AddChild(ShellTheme.Text(Labels.MadeFrom(source.MadeFrom), ShellTheme.Caption));
+            return row;
+        }
+
+        var isShort = source is null ? missing > 0 : source.Source == InputSource.Short;
+
+        if (!isShort)
         {
             return row;
         }
 
-        var shortfall = new Label { Text = $"SHORT {Labels.Quantity(new ItemId(line.ItemId), missing)}" };
+        // The draft can be short of an input the raw hold seems to cover (stock some other plan
+        // holds), so the quantity is shown only when there is one to show.
+        var shortfall = new Label
+        {
+            Text = missing > 0 ? $"SHORT {Labels.Quantity(new ItemId(line.ItemId), missing)}" : "SHORT",
+        };
         shortfall.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
         shortfall.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         row.AddChild(shortfall);

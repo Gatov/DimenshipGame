@@ -35,7 +35,9 @@ public enum AssembleState
 /// <para>
 /// Every state is said in words as well as colour: an over-budget template reads
 /// <c>OVER BUDGET BY 120</c>, a template with no core reads <c>NO POWER SOURCE</c>, and a cost
-/// the vessel cannot cover reads <c>SHORT</c>.
+/// the vessel cannot cover reads <c>SHORT</c>. For a recipe-bound bot that means what the order's
+/// draft is short of (<see cref="RecipeSupply"/>), and an input the draft makes instead reads where it
+/// comes from (<c>FROM HYDROGEN</c>) in the caption's colour, as the cost box does.
 /// </para>
 /// <para>
 /// For a recipe-bound template the strip also carries ASSEMBLE, which is built once and only shown
@@ -217,7 +219,9 @@ public sealed partial class LoadoutStrip : PanelContainer
     /// <summary>Sets the toggle without raising <see cref="DetailsToggled"/>, for a view restoring its session state.</summary>
     public void SetDetails(bool open) => _details.SetPressedNoSignal(open);
 
-    public void Refresh(Rollup current, Rollup? preview)
+    /// <param name="supply">Where each input of a recipe-bound template's order comes from, or null
+    /// for a template only composed, whose cost compares with the hold as before.</param>
+    public void Refresh(Rollup current, Rollup? preview, IReadOnlyList<InputSupply>? supply = null)
     {
         if (!IsNodeReady())
         {
@@ -245,12 +249,21 @@ public sealed partial class LoadoutStrip : PanelContainer
 
         foreach (var (item, amount, change) in CostLines(current, preview))
         {
+            var source = supply?.FirstOrDefault(s => s.Input.Item.Value == item);
+            var note = source switch
+            {
+                { Source: InputSource.Made } => (Labels.MadeFrom(source.MadeFrom), false),
+                { Source: InputSource.Short } => ("SHORT", true),
+                null when amount > _stock.Held(item) => ("SHORT", true),
+                _ => ((string Text, bool Warn)?)null,
+            };
+
             _cost.AddChild(Cell(
                 string.Empty,
                 ("item", item),
                 Labels.Quantity(new ItemId(item), amount),
                 change != 0 ? (change > 0 ? "+" : string.Empty) + Labels.Quantity(new ItemId(item), change) : null,
-                shortfall: amount > _stock.Held(item)));
+                note));
         }
     }
 
@@ -389,7 +402,10 @@ public sealed partial class LoadoutStrip : PanelContainer
         return column;
     }
 
-    private static Control Cell(string header, (string Domain, string Name)? icon, string value, string? change, bool shortfall)
+    /// <param name="note">A word after the reading: <c>SHORT</c> in the warning colour, or where an
+    /// input comes from in the caption's, which is information and not a fault.</param>
+    private static Control Cell(
+        string header, (string Domain, string Name)? icon, string value, string? change, (string Text, bool Warn)? note)
     {
         var cell = new HBoxContainer();
         cell.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
@@ -413,12 +429,16 @@ public sealed partial class LoadoutStrip : PanelContainer
             cell.AddChild(delta);
         }
 
-        if (shortfall)
+        if (note is { Warn: true } warn)
         {
-            var warning = new Label { Text = "SHORT" };
+            var warning = new Label { Text = warn.Text };
             warning.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
             warning.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
             cell.AddChild(warning);
+        }
+        else if (note is { } source)
+        {
+            cell.AddChild(ShellTheme.Text(source.Text, ShellTheme.Caption));
         }
 
         return cell;

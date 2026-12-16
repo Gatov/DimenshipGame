@@ -22,7 +22,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and never re-derived in the view. QUEUE BUILD is hidden for them because ASSEMBLE is the control
   that orders. Every other template is still
   only composed. Its live reading is the build cost, which compares against
-  `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. Its vocabulary is fixed and deliberate — **loadout
+  `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. For the two
+  bots, SHORT is the order's: the cost box and the strip read `Presentation/RecipeSupply` off the same
+  draft HANGAR FULL reads (composed once per snapshot and recipe), so an input the planner makes from
+  rock or hydrogen reads `FROM MATTER MIX` / `FROM HYDROGEN` (`Labels.MadeFrom`) in the caption colour,
+  and only an input the draft is short of (a material shortage or a locked schematic, at any depth
+  beneath it) reads SHORT. The raw comparison read SHORT over three demo orders that then worked. Its vocabulary is fixed and deliberate — **loadout
   template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
   shipped bulk commodity; *fitting* is the word `2026-08-21-bot-composition-design.md` settled, and
   the mock's earlier placeholder *part* is gone. It is presented as a **glass console**

@@ -92,6 +92,17 @@ public static class Labels
         $"{Quantity(id, milliUnits)} {(milliUnits == Units.MilliPerUnit ? Item(id) : Plural(id).ToUpperInvariant())}";
 
     /// <summary>
+    /// Where an input the hold lacks will come from, named by the inputs of the schematic the
+    /// order's draft chose to make it with (<see cref="RecipeSupply"/>): <c>FROM MATTER MIX</c>,
+    /// <c>FROM HYDROGEN</c>, two or more joined with <c>+</c>. Read off the draft and never written
+    /// from item ids here, so a recipe added to content names itself. One wording for the Loadouts
+    /// cost box and its strip, which once read SHORT in warning colours over orders the planner then
+    /// made from rock or hydrogen; an empty list (a schematic with no inputs) reads <c>MADE</c>.
+    /// </summary>
+    public static string MadeFrom(IReadOnlyList<ItemId> inputs) =>
+        inputs.Count == 0 ? "MADE" : $"FROM {string.Join(" + ", inputs.Select(Item))}";
+
+    /// <summary>
     /// A facility's kind in the player's words, for the inspector's subtitle. The enum's own name
     /// read <c>MISSIONDOCK</c> under a card the whole game calls a Launch Pad; a kind added to the
     /// enum and not here falls back to that name rather than to nothing.

@@ -101,6 +101,17 @@ public sealed partial class LoadoutsFocus : PanelBase
     private ShellContext? _context;
     private WorldSnapshot? _snapshot;
 
+    /// <summary>
+    /// The draft of the selected bot's order, as the snapshot and the recipe it was composed for left
+    /// it. HANGAR FULL and the cost readouts' sources both read it, and composing one walks every
+    /// storage, belt and task, so it is composed once per snapshot (the shell replaces the snapshot
+    /// wholesale, and reference inequality is the change test) and once per recipe, never per frame.
+    /// </summary>
+    private (WorldSnapshot? Snapshot, string Recipe, PlanDraft Draft)? _orderDraft;
+
+    /// <summary>The last <see cref="RecipeSupply"/> shown, so a snapshot that moves no source redraws nothing.</summary>
+    private IReadOnlyList<InputSupply>? _supply;
+
     /// <summary>The template as it stood before the edit in progress. What an undo entry is made of.</summary>
     private LoadoutDraft? _baseline;
     private int _selected;
@@ -176,7 +187,11 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         _snapshot = snapshot;
 
-        if (_stock.Update(snapshot))
+        // Both, never short-circuited: the stock has to take this snapshot either way.
+        var stockMoved = _stock.Update(snapshot);
+        var supplyMoved = !SameSupply(Supply(), _supply);
+
+        if (stockMoved || supplyMoved)
         {
             RefreshReadouts();
         }
@@ -518,9 +533,10 @@ public sealed partial class LoadoutsFocus : PanelBase
         var rollup = LoadoutRollup.Of(template);
         var preview = _preview is null ? null : LoadoutRollup.Of(_preview);
 
-        _strip.Refresh(rollup, preview);
+        _supply = Supply();
+        _strip.Refresh(rollup, preview, _supply);
         _rollup.Refresh(rollup);
-        _cost.Refresh(rollup.Cost);
+        _cost.Refresh(rollup.Cost, _supply);
 
         RefreshAssemble();
     }
@@ -572,8 +588,51 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// would be one more place for the two to disagree. False before the view is mounted.
     /// </summary>
     private bool HangarFull(RecipeOrder order) =>
-        _context?.ComposeDraft(order.Order.Goal, order.Order.Destination, order.Order.AssemblyTarget)
-            .Issues.Any(i => i.Kind == DraftIssueKind.HangarFull) == true;
+        OrderDraft(order)?.Issues.Any(i => i.Kind == DraftIssueKind.HangarFull) == true;
+
+    /// <summary>
+    /// The draft ASSEMBLE would approve for <paramref name="order"/>, composed through
+    /// <see cref="ShellContext.ComposeDraft"/> as the button's order is planned, and kept until the
+    /// snapshot or the recipe changes. Null before the view is mounted.
+    /// </summary>
+    private PlanDraft? OrderDraft(RecipeOrder order)
+    {
+        if (_context is null)
+        {
+            return null;
+        }
+
+        var recipe = order.Recipe.Id.Value;
+        if (_orderDraft is { } kept && ReferenceEquals(kept.Snapshot, _snapshot) && kept.Recipe == recipe)
+        {
+            return kept.Draft;
+        }
+
+        var draft = _context.ComposeDraft(order.Order.Goal, order.Order.Destination, order.Order.AssemblyTarget);
+        _orderDraft = (_snapshot, recipe, draft);
+        return draft;
+    }
+
+    /// <summary>
+    /// Where each input of the selected bot's order comes from, read off its draft
+    /// (<see cref="RecipeSupply"/>), or null for a template only composed, whose cost compares with
+    /// the raw hold as it always has. The cost readouts once compared a bot's recipe with the raw hold
+    /// too, and read SHORT over orders the planner then made from rock or hydrogen.
+    /// </summary>
+    private IReadOnlyList<InputSupply>? Supply() =>
+        Current is { Recipe: { } recipe }
+        && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order
+        && OrderDraft(order) is { } draft
+            ? RecipeSupply.Of(draft, order.Recipe, ShellContent.Catalog.Schematics)
+            : null;
+
+    /// <summary>Two supply readings are the same when every input has the same source and the same makings, in order.</summary>
+    private static bool SameSupply(IReadOnlyList<InputSupply>? a, IReadOnlyList<InputSupply>? b) =>
+        a is null || b is null
+            ? a is null && b is null
+            : a.Count == b.Count && a.Zip(b).All(pair => pair.First.Input == pair.Second.Input
+                && pair.First.Source == pair.Second.Source
+                && pair.First.MadeFrom.SequenceEqual(pair.Second.MadeFrom));
 
     /// <summary>
     /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press places the recipe's order through
