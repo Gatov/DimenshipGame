@@ -112,7 +112,190 @@ public sealed partial class SimulationEngine
 
         var places = _covered.ToList();
         _covered.Clear();
+        SettleAt(places);
+    }
 
+    /// <summary>
+    /// Settles every facility buffer and item a plan's live work touches (fix round 2): what its runs
+    /// take and make there, and what its legs bring there or carry away. Run after an accepted amend
+    /// and an accepted move, the two commands that change a plan's need without new stock arriving.
+    /// An amend replans against the hold and nets nothing the plan already holds in a buffer, so the
+    /// holding plus its new work could pass the need by up to that holding; its runs drew their own
+    /// holding, no free stock was drawn, and nothing cut the surplus, which waited for good behind the
+    /// press that would have carried it away (<c>CoInputRoomTests.AnAmendDown_...</c>). A move keeps
+    /// need and inbound together at every buffer, so for it this finds nothing, and runs as the net
+    /// for a change that one day does not.
+    /// </summary>
+    private void SettlePlan(CommittedPlan plan)
+    {
+        if (plan.State != PlanState.Active)
+        {
+            return;
+        }
+
+        var places = new SortedSet<(long Plan, string Storage, string Item)>(_covered.Comparer);
+        foreach (var id in plan.SpawnedTasks)
+        {
+            if (State.Tasks.Task(id) is not { IsFinished: false } task)
+            {
+                continue;
+            }
+
+            if (task.IsProduce && _facilitiesById.TryGetValue(task.ExecutorId, out var facility))
+            {
+                var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
+                foreach (var input in schematic.Inputs)
+                {
+                    places.Add((plan.Id.Value, facility.LocalStorage.Value, input.Item.Value));
+                }
+
+                places.Add((plan.Id.Value, facility.LocalStorage.Value, schematic.Output.Item.Value));
+            }
+            else if (task.IsTransfer)
+            {
+                foreach (var end in new[] { task.Transfer.From, task.Transfer.To })
+                {
+                    if (IsFacilityBuffer(end))
+                    {
+                        places.Add((plan.Id.Value, end.Value, task.Transfer.Item.Value));
+                    }
+                }
+            }
+        }
+
+        SettleAt(places.ToList());
+    }
+
+    /// <summary>
+    /// Free stock at a facility buffer that queued work there takes is cover for the earliest plan in
+    /// the queue that takes it (fix round 2, the designer's ruling, widened from admitted work to
+    /// queued work as below). Run once a tick, after expeditions and before admission. For each
+    /// buffer, in facility order, and each item with free stock there, in catalog order, the
+    /// unfinished <see cref="Produce"/> tasks working out of the buffer are walked in task-id order,
+    /// as admission walks them; the first with a run still to start that takes the item as an input
+    /// is its taker. A plan's task claims the free stock up to the plan's need there, and the plan's
+    /// own making of it is then cut by <see cref="CutCover"/>, as any cover is; what is left goes to
+    /// the next taker. A held plan is passed over, as allocation passes it over; a task queued by hand
+    /// ends the walk, because it spends free stock as it is.
+    /// <para>
+    /// Without it one order alone waited for good beside free stock its own runs would spend: a
+    /// cancelled order left Factory Alpha's buffer full of Component and technical materials, the
+    /// new order's kit floor was counted on top of them, and its run and its feeds read
+    /// <see cref="PostponeReason.DestinationFull"/> with every room rule holding
+    /// (<c>CoInputRoomTests.AnOrderAlone_BesideFreeStockItsRunsTake_...</c>). The ruling named the
+    /// earliest <i>admitted</i> plan; that plan was not admitted, because its floor did not fit
+    /// beside the free stock, so queued work is what must be walked. Claiming free stock for a plan
+    /// never raises the one sum, admitted or not: below its floor the stock now meets the floor it
+    /// sat beside, and above it the stock is that plan's surplus, counted as it was. The cut that
+    /// follows only lowers floors. Free stock no queued work there takes stays where it is: the
+    /// spec's stranded case.
+    /// </para>
+    /// </summary>
+    private void ClaimQueuedCover()
+    {
+        List<(long Plan, string Storage, string Item)>? places = null;
+        var seen = new HashSet<StorageId>();
+        foreach (var facility in State.Vessel.Facilities)
+        {
+            var storage = facility.LocalStorage;
+            if (!seen.Add(storage) || _storage.Find(storage) is null)
+            {
+                continue;
+            }
+
+            var queued = new List<TaskInstance>();
+            foreach (var worker in _storage.WorkingOutOf(storage))
+            {
+                foreach (var task in _resolve.Queued(worker))
+                {
+                    if (!task.IsFinished && task.IsProduce)
+                    {
+                        queued.Add(task);
+                    }
+                }
+            }
+
+            if (queued.Count == 0)
+            {
+                continue;
+            }
+
+            queued.Sort((a, b) => a.Id.Value.CompareTo(b.Id.Value));
+            foreach (var item in Catalog.Items)
+            {
+                var free = Free(storage, item.Id);
+                if (free <= 0)
+                {
+                    continue;
+                }
+
+                foreach (var task in queued)
+                {
+                    if (!TakesWithRunToStart(task, item.Id))
+                    {
+                        continue;
+                    }
+
+                    if (State.Plans.Owning(task.Id) is not { } plan)
+                    {
+                        break;
+                    }
+
+                    if (plan.State != PlanState.Active || plan.Held)
+                    {
+                        continue;
+                    }
+
+                    var take = Math.Min(free,
+                        ClaimMath.Need(Catalog, State, plan, storage, item.Id) - State.Claims.Held(plan.Id, storage, item.Id));
+                    if (take <= 0)
+                    {
+                        continue;
+                    }
+
+                    State.Claims.Change(plan.Id, storage, item.Id, take);
+                    Emit(EventCategory.Planning, EventCode.ClaimAllocated, $"{storage}/{item.Id}",
+                        new Dictionary<string, long> { ["plan"] = plan.Id.Value, ["quantity"] = take });
+                    (places ??= new()).Add((plan.Id.Value, storage.Value, item.Id.Value));
+                    free -= take;
+                    if (free <= 0)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (places is not null)
+        {
+            SettleAt(places);
+        }
+    }
+
+    private bool TakesWithRunToStart(TaskInstance task, ItemId item)
+    {
+        if (task.Produce.Runs is { } runs && task.CompletedRuns + (task.RunActive ? 1 : 0) >= runs)
+        {
+            return false;
+        }
+
+        foreach (var input in Catalog.Schematics.Get(task.Produce.Schematic).Inputs)
+        {
+            if (input.Item == item)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Settles each (plan, storage, item) in the order given (<see cref="CutCover"/>), then finishes
+    /// what the cuts left with nothing to do and offers what the trims freed to allocation.
+    /// </summary>
+    private void SettleAt(List<(long Plan, string Storage, string Item)> places)
+    {
         var cut = new List<TaskInstance>();
         var trimmed = new SortedSet<(string Storage, string Item)>(
             Comparer<(string Storage, string Item)>.Create((a, b) =>

@@ -259,21 +259,110 @@ public class CoInputRoomTests
         var frame = Order(engine, new ItemAmount(DefaultVessel.RobotFrame, 1_000));
         engine.Advance(2_100);
         Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
-        Order(engine, new ItemAmount(Bulkhead, 2_000));
+        var reorder = Order(engine, new ItemAmount(Bulkhead, 4_000));
+        Assert.That(reorder.SpawnedTasks, Is.Not.Empty, "fixture: the reorder has work beyond the hold's bulkheads");
 
+        var broken = Watch(engine, 22_100, modules, frame, reorder);
+
+        Assert.That(broken, Is.Empty, "a room rule broke");
+        Assert.That(new[] { modules.State, frame.State, reorder.State }, Is.All.EqualTo(PlanState.Complete));
+    }
+
+    /// <summary>
+    /// The fix round 2 review's amend (repro A): modules and a frame ordered together, the modules
+    /// amended down at tick 600, and the frame cancelled a little later. An amend replans against the
+    /// hold and nets nothing the plan already holds in Factory Alpha's buffer, so the plan's holding
+    /// there plus its new work passed its need by up to that holding. Its runs drew their own
+    /// holding, so no free stock was ever drawn and nothing cut the surplus: with a gap of 400 the
+    /// prefix lost the amended press, and with 200 its last legs waited for good to carry Component
+    /// and technical materials into a full buffer where it needed none.
+    /// </summary>
+    [Category("Slow")]
+    [TestCase(200)]
+    [TestCase(400)]
+    public void AnAmendDown_SettlesWhatItsBufferHoldingCovers_AndTheAmendedOrderCompletes(int gap)
+    {
+        var engine = Shipped.Engine();
+        var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
+        var frame = Order(engine, new ItemAmount(DefaultVessel.RobotFrame, 1_000));
+        engine.Advance(600);
+        Assert.That(engine.Execute(new AmendPlan(modules.Id, 1_500)), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(gap);
+        Assert.That(engine.Execute(new CancelPlan(frame.Id)), Is.InstanceOf<CommandAccepted>());
+
+        var broken = Watch(engine, 16_000, modules);
+
+        Assert.That(broken, Is.Empty, "a room rule broke");
+        Assert.That(modules.State, Is.EqualTo(PlanState.Complete));
+    }
+
+    /// <summary>
+    /// Repro B of the same review: the cancel sequence above, then the modules amended down at tick
+    /// 2,300 and the frame cancelled at 2,700.
+    /// </summary>
+    [Test]
+    [Category("Slow")]
+    public void TheCancelSequence_ThenAnAmendAndASecondCancel_StillCompletes()
+    {
+        var engine = Shipped.Engine();
+        var bulkheads = Order(engine, new ItemAmount(Bulkhead, 4_000));
+        var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
+        var frame = Order(engine, new ItemAmount(DefaultVessel.RobotFrame, 1_000));
+        engine.Advance(2_100);
+        Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(200);
+        Assert.That(engine.Execute(new AmendPlan(modules.Id, 1_500)), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(400);
+        Assert.That(engine.Execute(new CancelPlan(frame.Id)), Is.InstanceOf<CommandAccepted>());
+
+        var broken = Watch(engine, 30_000, modules);
+
+        Assert.That(broken, Is.Empty, "a room rule broke");
+        Assert.That(modules.State, Is.EqualTo(PlanState.Complete));
+    }
+
+    /// <summary>
+    /// The spec's Goal case, found in fix round 2 and older than this change: one order alone, beside
+    /// free stock a cancelled order left in Factory Alpha's buffer that its own runs take. Its kit
+    /// floor was counted on top of the free stock it would draw, so its run and its feeds waited
+    /// <see cref="PostponeReason.DestinationFull"/> for good with every room rule holding. Free stock
+    /// that queued work there takes is now claimed for the earliest plan in the queue that takes it,
+    /// and that plan's own making of it is cut, as any cover is.
+    /// </summary>
+    [Test]
+    [Category("Slow")]
+    public void AnOrderAlone_BesideFreeStockItsRunsTake_ClaimsIt_AndCompletes()
+    {
+        var engine = Shipped.Engine();
+        var first = Order(engine, new ItemAmount(DefaultVessel.Module, 5_000));
+        engine.Advance(1_200);
+        Assert.That(engine.Execute(new CancelPlan(first.Id)), Is.InstanceOf<CommandAccepted>());
+        var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 1_500));
+        Assert.That(modules.SpawnedTasks, Is.Not.Empty, "fixture: the order has work");
+
+        var broken = Watch(engine, 20_000, modules);
+
+        Assert.That(broken, Is.Empty, "a room rule broke");
+        Assert.That(modules.State, Is.EqualTo(PlanState.Complete));
+    }
+
+    /// <summary>
+    /// Steps one tick at a time until every plan named is no longer active or the horizon is reached,
+    /// checking every room rule on every tick, and returns what broke (at most twenty).
+    /// </summary>
+    private static List<string> Watch(SimulationEngine engine, long horizon, params CommittedPlan[] plans)
+    {
         var watch = new RoomWatch(engine);
         var broken = new List<string>(watch.AfterTick());
-        while ((modules.State != PlanState.Complete || frame.State != PlanState.Complete)
-            && engine.State.Clock.Tick < 22_100 && broken.Count < 20)
+        while (plans.Any(p => p.State == PlanState.Active) && engine.State.Clock.Tick < horizon && broken.Count < 20)
         {
             engine.Advance(1);
             broken.AddRange(watch.AfterTick());
         }
 
-        TestContext.Out.WriteLine($"modules {modules.State}, frame {frame.State} at tick {engine.State.Clock.Tick}");
-        Assert.That(broken, Is.Empty, "a room rule broke");
-        Assert.That(modules.State, Is.EqualTo(PlanState.Complete));
-        Assert.That(frame.State, Is.EqualTo(PlanState.Complete));
+        TestContext.Out.WriteLine(
+            $"{string.Join(", ", plans.Select(p => $"p{p.Id} {p.Goal.Item} {p.State}"))} at tick {engine.State.Clock.Tick}");
+        return broken;
     }
 
     /// <summary>

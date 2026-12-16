@@ -198,6 +198,9 @@ public sealed partial class SimulationEngine : IWorldView
 
         // Who may take room is decided once, for the whole tick, from the state as the expeditions
         // left it: a step inside the tick and not a phase of its own, because it changes nothing.
+        // Free stock in a buffer that queued work there takes is claimed for the earliest plan that
+        // takes it, and that plan stops making its own, before admission reads the buffer.
+        ClaimQueuedCover();
         AdmitWork();
 
         // Transport runs before production, so material delivered this tick is available to the

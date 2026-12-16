@@ -179,6 +179,10 @@ public sealed partial class SimulationEngine
             {
                 AllocateFree(storage, item);
             }
+
+            // The new goal was planned against the hold, so what the plan already holds in a buffer
+            // can cover work it has just been given: settle it now, as a free draw would be.
+            SettlePlan(committed);
         }
 
         Emit(EventCategory.Planning, EventCode.PlanAmended, goal.Item.Value,
@@ -377,6 +381,7 @@ public sealed partial class SimulationEngine
 
         // After the append, so a plan whose old work is all cut short is not finished by it.
         FinishCutShort(cut);
+        SettlePlan(committed);
 
         Emit(EventCategory.Planning, EventCode.WorkMoved, to.Value,
             new Dictionary<string, long>
