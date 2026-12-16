@@ -1,0 +1,146 @@
+# Dimenship Balance
+
+Status: Draft, 2026-12-16. Nothing here is in the content yet. The change that puts it there is
+`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`.
+
+This is the home of the economy's numbers: what things cost, what a trip brings, and why. Once the
+change is built, the JSON under `dimenship/content/` holds the values the game runs on and this
+document holds the reasons. A retune edits both in one commit.
+
+## What the numbers are for
+
+1. **The opening stock pays for one Launch Pad and one miner, and almost nothing is left.**
+2. **The second bot, the evidence bot, needs a mining trip.** One trip brings a little more than it
+   costs.
+3. **After that, bots are cheap and facilities are the goals.** A facility costs several trips.
+4. **Running out of metal is a setback, not a defeat.** Hydrogen pays for one miner in about 75 game
+   minutes, which is 2.5 real minutes at ×30. Making the metal and the bot takes a few minutes more.
+5. **Masses are believable.** A pad and its craft weigh tonnes, a bot weighs hundreds of kilograms at
+   most, and a thing made of parts never costs less than the parts in it.
+
+## Units
+
+- **Bulk goods are in kilograms:** Matter Mix, Hydrogen, Basic Metals, Technical Materials, Plate
+  Blanks and Hardened Blanks.
+- **Built things are counted:** components, modules, frames, bulkheads, construction units and bots.
+- In content, 1 kg or 1 piece is 1,000 milli-units. One tick is one game second.
+
+## What a tonne of rock is worth
+
+The Matter Reactor refines Matter Mix one way or the other, never both at once.
+
+| Mode | Out of 1,000 kg of Matter Mix | 1 kg costs |
+|---|---|---|
+| Basic Metals | 200 kg (20%) | 5 kg of rock |
+| Technical Materials | 5 kg (0.5%) | 200 kg of rock |
+
+Technical Materials are the rare part of the rock. That is what lets a 100 kg evidence bot cost
+nearly a whole trip while a 300 kg miner does not.
+
+## The opening
+
+| | Cost | In Matter Mix |
+|---|---|---|
+| Launch Pad, with its craft | 6,000 kg metal | 30,000 kg |
+| Extraction bot (miner) | 300 kg metal | 1,500 kg |
+| **Opening stock** | 6,200 kg metal + 1,500 kg Matter Mix | **32,500 kg, 1,000 left over** |
+| Evidence bot | 65 kg metal + 35 kg Technical Materials | 7,500 kg (7,325 before rounding to whole runs) |
+| **One Shallow Rift trip** | | **8,000 kg, 500 over** |
+
+The pad takes 6,000 of the 6,200 kg of metal. The miner takes the last 200 kg and 100 kg refined from
+500 kg of rock, so the first bot also shows the player the reactor working.
+
+The 1,000 kg of rock left over, 3% of the stock, cannot make an evidence bot. It is there because,
+with what the first trip leaves, it pays for a second miner. The demo asks for one at that point, and
+with 500 kg less the second miner had to wait for another trip.
+
+### Why a pad is 6 tonnes
+
+A pad is sold with its craft.
+
+- **The craft, about 4 t.** It carries up to six bots (1.8 t) and an 8 t load. That is light for its
+  load, because it never lands under gravity. It ships with 2 bays; the mass leaves room for more.
+- **The pad, about 2 t.** Clamps, fuelling and cargo handling.
+
+## Facilities
+
+| | Metal | In Matter Mix | Rift trips |
+|---|---|---|---|
+| Launch Pad 2, with its craft | 6,000 kg | 30,000 kg | just under 4 |
+| Matter Reactor | 8,000 kg | 40,000 kg | 5 |
+| Factory | 10,000 kg | 50,000 kg | just over 6 |
+
+## Parts and bulkheads
+
+| | Made from | Mass | In Matter Mix |
+|---|---|---|---|
+| Component | 5 kg metal | 5 kg | 25 kg |
+| Robot Module | 4 components + 0.25 kg Technical Materials | about 20 kg | 150 kg |
+| Robot Frame | 4 modules | about 81 kg | 600 kg |
+| Plate Blank, Hardened Blank | metal, kilogram for kilogram | | 5 kg per kg |
+| Bulkhead | 80 kg Hardened Blank + 4 components | 100 kg | 500 kg |
+
+A frame now costs less than half of a miner. Before, it cost six miners.
+
+Neither shipped bot is built from these parts yet. When bots are assembled from a frame and
+fittings, the frame and its fittings must add up to the prices above, or the opening breaks.
+
+## Upgrades (planned, not built)
+
+No upgrade exists in the game. These are targets for whoever builds the first ones. An upgrade costs
+about a quarter of its facility in metal, plus Technical Materials, so it is worth one to two trips.
+
+| | Metal | Technical Materials | In Matter Mix |
+|---|---|---|---|
+| Reactor, first upgrade | 2,000 kg | 20 kg | 14,000 kg |
+| Factory, first upgrade | 2,500 kg | 20 kg | 16,500 kg |
+| Craft, two more bays | 1,500 kg | 10 kg | 9,500 kg |
+
+## Hydrogen, the way back
+
+| | Value |
+|---|---|
+| Extractor | 20 kg a minute, always on |
+| Synthesis | 5 kg of hydrogen makes 1 kg of metal |
+| One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, about 8 more to make the metal and the bot |
+| The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
+
+- **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. So nothing
+  else can be ordered until the first Launch Pad stands, and the opening metal cannot be spent on
+  anything else.
+- **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
+  more than 20 tonnes.
+- **It makes no Technical Materials,** so an evidence bot always needs a trip.
+
+## Changeover
+
+**60 ticks on every facility, down from 120.** Each new kind of bot makes the factory change over,
+and an evidence bot makes the reactor change over twice. At ×5, a changeover is now 12 real seconds.
+
+120 was the smallest value at which the October scheduling experiment showed badly ordered work
+costing anything (`docs/reviews/2026-10-09-k1-changeover-rebalance.md`). The new recipes change that
+experiment, so it is measured again at 60 and 120 before 60 is final.
+
+## Measured
+
+The demo's scripted playthrough, run on a scratch copy of the content with these numbers. Times are
+ticks; divide by 5 for seconds at the demo's ×5.
+
+| Step | Today | Draft, changeover 120 | Draft, changeover 60 |
+|---|---:|---:|---:|
+| Build the pad | 180 | 265 | **205** |
+| Make the miner | 223 | 181 | **121** |
+| First Rift trip, unloaded | 370 | 226 | **226** |
+| Make the evidence bot | 270 | 526 | **406** |
+| Whole demo | 1,983 | 2,138 | **1,898** |
+
+- The evidence bot takes 81 seconds at ×5, against 54 today. Most of it is the reactor refining 7.5 t
+  of rock and changing over twice. A presenter skips the wait with F8, as today.
+- At 60, the second miner and the two-bot trip finish 102 ticks before Mara replies. At 120, the trip
+  is still out when she does.
+- A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
+  reactor is the bottleneck by then, which is the reason to build a second.
+
+**Not measured:** the hydrogen path, which is arithmetic, because the planner cannot order it yet;
+parts and bulkheads; upgrades; and anything later than the second pad. The second pad was timed with
+500 kg less opening rock, which does not change the refining time.
