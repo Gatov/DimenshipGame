@@ -166,6 +166,11 @@ public static class Replay
                 $"The script runs '{script.Scenario}', not '{scenario.Id}'.", nameof(scenario));
         }
 
+        if (script.Stock is { } stock)
+        {
+            scenario = scenario.WithHoldStock(stock);
+        }
+
         var engine = SimulationEngine.NewGame(catalog, scenario);
         var run = new Accumulators(engine, script.BuildOrder);
         var context = new ControllerContext(run, catalog, scenario, script.BuildOrder);

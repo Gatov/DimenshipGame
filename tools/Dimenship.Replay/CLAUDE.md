@@ -28,6 +28,13 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   same tick and go through `SimulationEngine.Execute`. Accepted ones are interventions; a refused
   one is listed with the kernel's reason and counts for nothing. A field given to a kind that has
   no use for it is a parse error.
+- **A script may carry `stock`**, a list of `{ item, quantity }` (milli-units) that replaces the scenario's
+  main hold's opening stock, and an item it leaves out opens at 0. `Replay.Run` applies it through
+  `Scenario.WithHoldStock` before `SimulationEngine.NewGame`, and the hold is the scenario's own `Hold`, never a
+  named id. It is for the scheduling scripts, which ask for far more material than the shipped vessel
+  opens with; kernel tests that want a stocked vessel use `Shipped.StockedEngine()`. Each entry is held to
+  what a storage's `initial` is in content: a known item, a positive quantity, each item once, accepted by the
+  hold (so no workpiece and no bot), and fitting its capacity. An empty list opens the hold empty.
 - **A controller (E2) is `IController`, called once per tick** after that tick's scripted demands
   and commands. It reads the snapshot and acts only through `ControllerContext.Execute` and
   `Order`, which is the draft, approve and commit path. Both are counted as interventions.

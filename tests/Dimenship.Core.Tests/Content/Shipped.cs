@@ -44,6 +44,20 @@ internal static class Shipped
         }
     }
 
+    /// <summary>
+    /// The default vessel with a hold stocked for a test that needs material in bulk: 100,000 kg of
+    /// matter mix and 40,000 kg of basic metals. The shipped vessel opens with a few tonnes, as a
+    /// vessel left in an emergency would, so a test that plans and runs a campaign asks for this
+    /// rather than hoping the opening hold is enough. It names no hold: <see cref="Scenario.WithHoldStock"/>
+    /// finds the scenario's own.
+    /// </summary>
+    public static Scenario StockedVessel =>
+        DefaultVessel.WithHoldStock(new[]
+        {
+            new ItemAmount(new ItemId("matter_mix"), 100_000_000),
+            new ItemAmount(new ItemId("basic_metals"), 40_000_000),
+        });
+
     /// <summary>Every shipped scenario, in manifest order: the order the start screen offers them.</summary>
     public static IReadOnlyList<Scenario> Scenarios
     {
@@ -56,6 +70,9 @@ internal static class Shipped
 
     /// <summary>A fresh campaign on the shipped vessel.</summary>
     public static SimulationEngine Engine() => SimulationEngine.NewGame(Catalog, DefaultVessel);
+
+    /// <summary>A fresh campaign on <see cref="StockedVessel"/>.</summary>
+    public static SimulationEngine StockedEngine() => SimulationEngine.NewGame(Catalog, StockedVessel);
 
     /// <summary>A fresh world, for tests that want the state rather than the engine over it.</summary>
     public static WorldState State() => ScenarioSeeder.Seed(Catalog, DefaultVessel);

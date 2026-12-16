@@ -428,4 +428,109 @@ public class ReplayTests
         Assert.That(Campaign(moved), Is.LessThan(Campaign(unmoved)));
         Assert.That(moved.Demands.Single(d => d.Demand.Id == "campaign_frames").Delivered, Is.EqualTo(1000));
     }
+
+    [Test]
+    public void AScriptsStock_ReplacesTheHoldsOpeningStock()
+    {
+        // The shipped hold opens with matter mix. A script that lists only hydrogen
+        // starts with it at nothing, not at the vessel's amounts: the list replaces, it does
+        // not add to what was there.
+        var script = Script("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2,
+              "stock": [ { "item": "hydrogen", "quantity": 7000 } ],
+              "demands": [
+                { "id": "h", "tick": 0, "item": "hydrogen", "quantity": 1000 },
+                { "id": "m", "tick": 0, "item": "matter_mix", "quantity": 1000 }
+              ]
+            }
+            """);
+
+        Assert.That(script.Stock, Is.EqualTo(new[] { new ItemAmount(new ItemId("hydrogen"), 7000) }));
+
+        var result = Run(script);
+        long Held(string item) => result.EndStock.Single(e => e.Item == new ItemId(item)).Amount;
+
+        Assert.That(Held("hydrogen"), Is.EqualTo(7000));
+        Assert.That(Held("matter_mix"), Is.Zero);
+    }
+
+    [Test]
+    public void AScriptWithNoStock_RunsOnTheScenariosOwn()
+    {
+        var plain = Script("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2,
+              "demands": [ { "id": "m", "tick": 0, "item": "matter_mix", "quantity": 1000 } ]
+            }
+            """);
+
+        Assert.That(plain.Stock, Is.Null);
+
+        var scenario = Content.Scenarios.Single(s => s.Id == "default_vessel");
+        var own = scenario.Storages.Single(s => s.Id == scenario.Hold).Initial
+            .Single(a => a.Item == new ItemId("matter_mix")).Quantity;
+        Assert.That(Run(plain).EndStock.Single().Amount, Is.EqualTo(own));
+    }
+
+    [TestCase("""{ "item": "no_such_item", "quantity": 1000 }""", "stock[0].item", "no item 'no_such_item'")]
+    [TestCase("""{ "quantity": 1000 }""", "stock[0].item", "missing")]
+    [TestCase("""{ "item": "hydrogen" }""", "stock[0].quantity", "positive")]
+    [TestCase("""{ "item": "hydrogen", "quantity": 0 }""", "stock[0].quantity", "positive")]
+    [TestCase("""{ "item": "hydrogen", "quantity": -5 }""", "stock[0].quantity", "positive")]
+    [TestCase("""{ "item": "plate_blank", "quantity": 1000 }""", "stock[0].item", "plate_blank")]
+    [TestCase("""{ "item": "extraction_bot", "quantity": 1000 }""", "stock[0].item", "extraction_bot")]
+    [TestCase("""{ "item": "hydrogen", "quantity": 99999999000 }""", "stock[0]", "holds at most")]
+    public void ABadStockEntry_IsReportedByPath(string entry, string path, string reason)
+    {
+        var result = Parse($$"""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2,
+              "stock": [ {{entry}} ],
+              "demands": []
+            }
+            """);
+
+        Assert.That(result.Script, Is.Null);
+        Assert.That(result.Errors, Has.Some.StartsWith(path).And.Contains(reason));
+    }
+
+    [Test]
+    public void AnItemNamedTwiceInTheStock_IsReported_AndEveryBadEntryIsListed()
+    {
+        var result = Parse("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2,
+              "stock": [
+                { "item": "hydrogen", "quantity": 1000 },
+                { "item": "hydrogen", "quantity": 2000 },
+                { "item": "no_such_item", "quantity": 1000 }
+              ],
+              "demands": []
+            }
+            """);
+
+        Assert.That(result.Errors, Has.Some.StartsWith("stock[1].item").And.Contains("twice"));
+        Assert.That(result.Errors, Has.Some.StartsWith("stock[2].item"), "errors are collected, not stopped at the first");
+    }
+
+    [Test]
+    public void AnUnknownFieldInAStockEntry_IsRefused()
+    {
+        var result = Parse("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2,
+              "stock": [ { "item": "hydrogen", "quantity": 1000, "storage": "resource_storage" } ],
+              "demands": []
+            }
+            """);
+
+        Assert.That(result.Script, Is.Null);
+        Assert.That(result.Errors, Is.Not.Empty);
+    }
 }

@@ -97,13 +97,21 @@ public sealed record ScriptedCommand(
 /// author can write down: a script that scheduled the unfinished vessel by demands would be
 /// measuring its author's guesses.
 /// </para>
+/// <para>
+/// <see cref="Stock"/> is what the scenario's main hold opens with, in place of the scenario's own,
+/// and null when the script names none. A scheduling script asks for far more material than the
+/// shipped vessel opens with, and the vessel's opening hold is a campaign's balance, so the script
+/// carries the stock its question needs rather than the content being stocked for the script.
+/// <see cref="Replay.Run"/> applies it before the game opens.
+/// </para>
 /// </summary>
 public sealed record ReplayScript(
     string Scenario,
     long EndTick,
     IReadOnlyList<ScriptedDemand> Demands,
     IReadOnlyList<ScriptedCommand> Commands,
-    IReadOnlyList<ExecutorId> BuildOrder)
+    IReadOnlyList<ExecutorId> BuildOrder,
+    IReadOnlyList<ItemAmount>? Stock = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -240,10 +248,89 @@ public sealed record ReplayScript(
 
         var commands = ParseCommands(dto.Commands, list, endTick, scenario, catalog, errors);
         var buildOrder = ParseBuildOrder(dto.BuildOrder, scenario, errors);
+        var stock = ParseStock(dto.Stock, scenario, catalog, errors);
 
         return errors.Count > 0 || scenario is null
             ? new ScriptLoadResult(null, errors)
-            : new ScriptLoadResult(new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder), errors);
+            : new ScriptLoadResult(
+                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock), errors);
+    }
+
+    /// <summary>
+    /// The opening stock of the main hold, linked, or null when the script has none. Each entry is
+    /// held to the rules a storage's own <c>initial</c> is in content: a known item, a positive
+    /// quantity in milli-units, one entry per item, a hold that accepts the item (so no workpiece
+    /// and no bot), and an amount that fits. The last matters here because a script that over-filled
+    /// the hold would open a world no save could hold, and nothing downstream would say why.
+    /// An empty list is allowed and opens the hold empty, which is a question a script may ask.
+    /// </summary>
+    private static IReadOnlyList<ItemAmount>? ParseStock(
+        IReadOnlyList<StockDto>? list, Scenario? scenario, ContentCatalog catalog, List<string> errors)
+    {
+        if (list is null)
+        {
+            return null;
+        }
+
+        var acceptance = scenario is null
+            ? null
+            : ItemAcceptance.For(
+                catalog,
+                scenario.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type, f.Hangar)));
+        var hold = scenario?.Storages.FirstOrDefault(s => s.Id == scenario.Hold);
+
+        var stock = new List<ItemAmount>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var entry = list[i];
+            var at = $"stock[{i}]";
+            var before = errors.Count;
+
+            ItemDefinition? item = null;
+            if (entry.Item is null)
+            {
+                errors.Add($"{at}.item: missing.");
+            }
+            else if (catalog.Item(new ItemId(entry.Item)) is not { } known)
+            {
+                errors.Add($"{at}.item: no item '{entry.Item}' in the catalog.");
+            }
+            else if (!seen.Add(entry.Item))
+            {
+                errors.Add($"{at}.item: '{entry.Item}' is listed twice; one entry gives the hold all of it.");
+            }
+            else
+            {
+                item = known;
+                if (acceptance is not null && hold is not null && !acceptance.Accepts(hold.Id, known.Id))
+                {
+                    errors.Add($"{at}.item: {acceptance.Refusal(known.Id, hold.Id)}");
+                }
+            }
+
+            if (entry.Quantity is not { } quantity || quantity <= 0)
+            {
+                errors.Add($"{at}.quantity: missing, or not a positive number of milli-units.");
+                quantity = 0;
+            }
+            else if (item is not null && hold is not null)
+            {
+                var room = item.HoldCapacity * catalog.Storage(hold.Archetype)!.CapacityPermille
+                    / StorageArchetype.FullHold;
+                if (quantity > room)
+                {
+                    errors.Add($"{at}: {quantity} {item.Id} but the hold holds at most {room}.");
+                }
+            }
+
+            if (errors.Count == before)
+            {
+                stock.Add(new ItemAmount(item!.Id, quantity));
+            }
+        }
+
+        return stock;
     }
 
     /// <summary>
@@ -587,6 +674,17 @@ public sealed record ReplayScript(
 
         /// <summary>Facility ids, each a bare slot of the scenario, in the order to build them.</summary>
         public IReadOnlyList<string>? BuildOrder { get; init; }
+
+        /// <summary>What the main hold opens with, in place of the scenario's own.</summary>
+        public IReadOnlyList<StockDto>? Stock { get; init; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    private sealed record StockDto
+    {
+        public string? Item { get; init; }
+
+        public long? Quantity { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

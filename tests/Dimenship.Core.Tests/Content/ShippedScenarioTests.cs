@@ -157,4 +157,25 @@ public class ShippedScenarioTests
     {
         Assert.That(Shipped.DefaultVessel.Intro, Is.Null);
     }
+
+    [Test]
+    public void WithHoldStock_ReplacesTheHoldsOpeningList_AndTouchesNoOtherStorage()
+    {
+        var vessel = Shipped.DefaultVessel;
+        var stock = new[] { new ItemAmount(new ItemId("hydrogen"), 5000) };
+
+        var stocked = vessel.WithHoldStock(stock);
+
+        Assert.That(stocked.Storages.Single(s => s.Id == vessel.Hold).Initial, Is.EqualTo(stock));
+        Assert.That(
+            stocked.Storages.Where(s => s.Id != vessel.Hold),
+            Is.EqualTo(vessel.Storages.Where(s => s.Id != vessel.Hold)));
+        Assert.That(
+            vessel.Storages.Single(s => s.Id == vessel.Hold).Initial, Has.Some.Matches<ItemAmount>(a => a.Item.Value == "matter_mix"),
+            "the scenario it copied from is unchanged");
+
+        var world = ScenarioSeeder.Seed(Shipped.Catalog, stocked);
+        var hold = world.Vessel.Storages.Single(s => s.Id == vessel.Hold);
+        Assert.That(hold.Stock.Select(i => (i.Item.Value, i.Amount)), Is.EqualTo(new[] { ("hydrogen", 5000L) }));
+    }
 }
