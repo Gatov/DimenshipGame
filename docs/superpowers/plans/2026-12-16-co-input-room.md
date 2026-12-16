@@ -4,9 +4,9 @@
 
 Status: Draft
 
-**Goal:** Any single order the planner accepts completes: lines book room when they load, every admitted schematic keeps room for one run's missing inputs, and the unfinished vessel's stopgaps come out once that holds.
+**Goal:** Any single order the planner accepts completes: lines book room when they load, every admitted schematic keeps room for one run's missing inputs and its output, and the unfinished vessel's stopgaps come out once that holds.
 
-**Architecture:** The rounding fix lands first, alone. A new stateless collaborator, `RoomBudget`, holds the co-input rules (admission, kits, hold-backs, shares, bookable room) over `StorageMath`, which keeps stock, volume, belts aboard and runs pending. The engine derives each storage's admission once per tick, before transport, into never-saved scratch, and asks `RoomBudget` at every load, start and launch. Then the unfinished vessel's follow-ups: the inspector's PREPARE orders nothing, the batch limit goes, the replay policy waits for Pad 1, and the first choices are measured.
+**Architecture:** The rounding fix lands first, alone. A new stateless collaborator, `RoomBudget`, holds the co-input rules (admission, the floors every rule counts alike, shares, bookable room) over `StorageMath`, which keeps stock, volume, belts aboard and runs pending. The engine derives each storage's admission once per tick, before transport, into never-saved scratch, and asks `RoomBudget` at every load, start and launch. Then the unfinished vessel's follow-ups: the inspector's PREPARE orders nothing, the batch limit goes, the replay policy waits for Pad 1, and the first choices are measured.
 
 **Tech Stack:** C# on .NET 8, NUnit 4.5.1, Godot 4.7.1 (`dimenship/`), the replay harness (`tools/Dimenship.Replay`).
 
@@ -46,11 +46,11 @@ One order for 3.8 or more bulkheads, or 2.5 or more Robot Modules, never complet
 These are choices the spec leaves open; each is the plan's, with its reason, for the controller to check.
 
 1. **Admission is derived once per tick and held for the tick** (`SimulationEngine._admitted`, scratch like `_powerGrants`, rebuilt from state after `AdvanceExpeditions` and before transport, never saved). The spec's "derived each tick". Deriving it at every room question costs a queue scan per load attempt per line per tick, which the 100,000-tick unfinished runs cannot afford. Holding it for the tick is safe: within a tick tasks only finish, so a stale prefix over-reserves a finished task's kit until the next tick, and a prefix that could grow grows one tick late. Between ticks (commands, the public `RoomForDelivery`, a launch's room check) the admission is derived live from state by the same method.
-2. **The co-input rules live in a new collaborator, `RoomBudget`**, not in `StorageMath`. `StorageMath` keeps what a storage physically holds and what is aboard or pending; `RoomBudget` decides who may take room. `StorageMath` is already 550 lines, and `ReservedVolume` needs admissions, which would otherwise make `StorageMath` depend on queues twice over.
-3. **Admission does not count hold-backs; booking does** — exactly as spec D2 rule 3 and rule 1 say. Liveness then also leans on spec proof step 5 (an output always leaves its buffer by a leg); see the report on the spec.
-4. **`Need(S, X)` is a per-item maximum over the admitted schematics, not a sum**, as the spec's table says.
-5. **A share's weight is `Vol_S(Need(S, X))`**: "one run's volume of each input", read through the same `Need`. The room shared is `FullVolume − Returning(S) − Σ Vol(hold-back)` over every built facility at `S`, a busy facility's hold-back being its run's output. `ShareVolume(X) = max(Vol(Need X), R × w_X / Σ w)`, integer division; `R × w_X` ≤ 10¹⁸ fits a `long`. An item that is no admitted input has no share.
-6. **Hold-back ties** go to the configured schematic, then queue order. Only the volume matters to the rules; the tie fixes which item the volume is tallied under.
+2. **The co-input rules live in a new collaborator, `RoomBudget`**, not in `StorageMath`. `StorageMath` keeps what a storage physically holds and what is aboard or pending; `RoomBudget` decides who may take room. `StorageMath` is already 550 lines, and the output floors need admissions, which would otherwise make `StorageMath` depend on queues twice over.
+3. **Admission, booking, the run rule and the launch all measure one sum, `L = Σ_X Vol(max(base(X), Floor(X)))`, against `FullVolume − Returning(S)`** (spec D2 and D3 as amended at plan review). There is no reserve one of them counts and another does not, which is what makes an admitted kit's missing inputs always bookable and the admitted prefix never shrink; `RoomBudget` computes `L` in one private method that all four call, so the rules cannot drift apart in code either.
+4. **`NeedIn(S, X)` is a per-item maximum over the admitted schematics, not a sum**, as the spec's table says. **`NeedOut(S, X)` is a per-item maximum per facility, summed over the facilities working out of `S`, built or not**, over each facility's configured schematic and its admitted tasks; `Floor = NeedIn + NeedOut`. `Admission` carries both lists, so `RoomWatch` and the tests can read them.
+5. **A share's weight is `Vol_S(NeedIn(S, X))`**: "one run's volume of each input". The room shared is `R = FullVolume − Returning(S) − Σ_X Vol(NeedOut(S, X))`. `ShareVolume(X) = max(Vol(NeedIn X), R × w_X / Σ w)`, integer division; `R × w_X` ≤ 10¹⁸ fits a `long`. An item that is no admitted input has no share.
+6. **A facility switching over counts both schematics**: its configured one through `NeedOut`'s configured term, and its target's through the target task, which is admitted (a switch-over is begun only toward a task `CanStart` passed, and `CanStart` refuses an unadmitted task). No special case for the target is written; the spec's monotonicity argument is what keeps the target admitted.
 7. **`Unload` lands a head by the exact physical check alone** (`StorageMath.MostThatLands`: stock only, no bookings, no reservations), because the cargo landing *is* the booking; counting it, or a reservation made after it loaded, would refuse it its own room. `Freeze` stays as the defensive path.
 8. **A production deposit and `Room` are exact and count cargo aboard**; `TryDeposit` asks `StorageMath.Fits(..., countAboard: true)` instead of comparing a quantity to a floored room, or the rounding defect of spec D6 would make `RunAwaitingDeposit` reachable.
 9. **`StorageMath.Fits` gains `countAboard`, and the reservation-aware check moves to `RoomBudget.FitsBesideReservations`.** A launch counts cargo aboard (spec D1); `EngineWorldView.HangarHasRoom` does not, because it already adds every unfinished transfer's undelivered remainder, which includes what is aboard, and counting it twice would refuse a bot that fits. An expedition's landing stays physical (its room is held by `Returning`, which booking never takes).
@@ -65,8 +65,8 @@ These are choices the spec leaves open; each is the plan's, with its reason, for
 
 | File | Responsibility |
 | :--- | :--- |
-| `src/Dimenship.Core/Simulation/Admission.cs` (new) | `Admission`: one storage's admitted prefix and its `Need` |
-| `src/Dimenship.Core/Simulation/RoomBudget.cs` (new) | Admission, kit invariant, hold-backs, shares, bookable room, the reservation-aware fit |
+| `src/Dimenship.Core/Simulation/Admission.cs` (new) | `Admission`: one storage's admitted prefix and its `NeedIn` and `NeedOut` |
+| `src/Dimenship.Core/Simulation/RoomBudget.cs` (new) | Admission, the kit invariant over the floors, shares, bookable room, the reservation-aware fit |
 | `src/Dimenship.Core/Simulation/StorageMath.cs` | Exact occupancy, `RunFits`, aboard, pending, `MostThatLands`, `MostWithin` |
 | `src/Dimenship.Core/Simulation/SimulationEngine{,.Transport,.Production,.Expeditions}.cs`, `EngineWorldView.cs` | Wiring: per-tick admission, booking at load, exact landing and deposit |
 | `tests/Dimenship.Core.Tests/Simulation/RoomWatch.cs` (new) | Per-tick invariants, re-derived from state independently of `RoomBudget` |
@@ -137,46 +137,53 @@ Nothing calls the new members yet, so behaviour is unchanged; Task 4 wires them.
   - `long MostThatLands(StorageId storage, ItemId item)`: the most of `item` whose deposit keeps the exact occupancy (stock only) at or under `FullVolume`; 0 where `Room` answers 0.
   - `internal static long MostWithin(long capacity, long volume)`: the largest amount `T` with `⌊T × FullVolume ÷ capacity⌋ ≤ volume`, which is `⌊((volume + 1) × capacity − 1) ÷ FullVolume⌋`, and 0 for a negative volume or a capacity of 0.
   - `long VolumeOf(StorageId storage, ItemId item, long amount)` and `long ReturningVolume(StorageId storage)`, made reachable for `RoomBudget`.
-- Produces, `Admission`: `internal sealed record Admission(IReadOnlyList<TaskId> Tasks, IReadOnlyList<ItemAmount> Need)` with `static Admission None`.
+- Produces, `Admission`: `internal sealed record Admission(IReadOnlyList<TaskId> Tasks, IReadOnlyList<ItemAmount> NeedIn, IReadOnlyList<ItemAmount> NeedOut)` with `long Floor(ItemId item)` (the two summed) and `static Admission None`.
 - Produces, `internal sealed class RoomBudget(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage)`:
   - `Admission Admit(StorageId storage)`
-  - `ItemAmount? HoldBack(FacilityInstance facility, Admission admitted)`
   - `bool KitHolds(StorageId storage, Admission admitted)`
   - `long Bookable(StorageId storage, ItemId item, Admission admitted)`
   - `long? ShareVolume(StorageId storage, ItemId item, Admission admitted)`
-  - `bool RunFits(StorageInstance storage, SchematicDefinition schematic, Admission admitted)`
-  - `long ReservedVolume(StorageId storage, Admission admitted)`: `Returning` plus every built facility's hold-back volume (spec D3).
-  - `bool FitsBesideReservations(StorageId storage, IReadOnlyList<ItemAmount> amounts, bool countAboard)`: occupancy (with aboard if asked) + amounts + `ReservedVolume(storage, Admit(storage))` ≤ `FullVolume`.
+  - `bool RunFits(StorageInstance storage, TaskInstance task, Admission admitted)`: false for a task not in `admitted.Tasks`.
+  - `bool FitsBesideReservations(StorageId storage, IReadOnlyList<ItemAmount> amounts, bool countAboard)`: the kit invariant over `Admit(storage)` with the amounts added to the base (spec D1's launch check, reading the same sum as everything else).
 - Produces, tests: `Collaborators` gains `RoomBudget Budget` and an overload `Over(ContentCatalog catalog, WorldState state)` for a world an engine has already moved.
 
-The rules, for one storage `S` with the per-item tally `base(X) = Stock + Aboard + Pending` (the spec's terms):
+The rules, for one storage `S` with the per-item tally `base(X) = Stock + Aboard + Pending` (the spec's terms), and one private sum every rule calls (Calls, 3):
 
-- **Admit.** The queued work is the unfinished `Produce` tasks on built facilities working out of `S`, held or not, at any priority, merged across those facilities by task id. Scan prefixes in order; `Need_k(X)` is the most of `X` one run of any schematic in the first `k` takes. Stop at the first `k` for which `Σ_X Vol(max(base(X), Need_k(X))) > FullVolume − Returning(S)`. Hold-backs are not counted here (Calls, 3).
-- **HoldBack.** A facility with a run in progress: that run's output. Idle (including switching over): the bulkiest one-run output by `Vol_S` among its configured schematic and its admitted queued ones, ties to the configured one, then queue order. Null with none, and for an unbuilt facility.
-- **KitHolds.** `Σ_X Vol(max(base(X), Need(X))) ≤ FullVolume − Returning(S)`.
-- **Bookable(X).** With `H(Y)` the idle facilities' hold-backs added to `Pending`:
+```
+L(base, floors) = Σ_X Vol_S(max(base(X), Floor(X)))      fits when  L ≤ FullVolume − Returning(S)
+```
+
+- **Admit.** The queued work is the unfinished `Produce` tasks on facilities working out of `S`, held or not, at any priority, merged across those facilities by task id. For the first `k` tasks, `NeedIn_k(X)` is the most of `X` one run of any of their schematics takes, and `NeedOut_k(X)` is the sum, over every facility working out of `S` (built or not), of the most of `X` one run makes of that facility's configured schematic or of one of those `k` tasks queued on it. `NeedOut_0` is the configured schematics alone. Stop at the first `k` for which `L(base, NeedIn_k + NeedOut_k)` does not fit. A storage no facility works out of (the hold, a pad's hold, a hangar) admits `None`, whose floors are empty.
+- **KitHolds.** `L(base, Floor)` fits.
+- **Bookable(X).**
   ```
-  other   = Σ_{Y ≠ X} Vol(max(base(Y) + H(Y), Need(Y)))
-  byKit   = MostWithin(cap_X, FullVolume − Returning(S) − other) − (base(X) + H(X))
+  0 if X is taken by some unfinished queued work at S and by no admitted task (spec D2 rule 1)
+  other   = Σ_{Y ≠ X} Vol(max(base(Y), Floor(Y)))
+  byKit   = MostWithin(cap_X, FullVolume − Returning(S) − other) − base(X)
   byShare = ShareVolume(X) is { } v ? MostWithin(cap_X, v) − (Stock(X) + Aboard(X)) : unlimited
   Bookable = max(0, min(byKit, byShare)); 0 where Room answers 0 (unknown, not accepted)
   ```
-- **ShareVolume(X)** as Calls 5; null unless `Need` has two or more items and `X` is one of them.
-- **RunFits(admitted).** `Σ_X Vol(max(Stock(X) − in(X) + Aboard(X) + Pending(X) + [X = output] × out, Need(X))) ≤ FullVolume − Returning(S)`.
+  When `KitHolds`, `FullVolume − Returning(S) − other ≥ Vol(Floor(X))`, so `byKit ≥ Floor(X) − base(X) ≥ NeedIn(X) − Stock(X) − Aboard(X)` (because `Pending(X) ≤ NeedOut(X)`), and `byShare ≥ NeedIn(X) − Stock(X) − Aboard(X)` (because a share is at least `Vol(NeedIn X)`). That is the spec's "an admitted kit's missing inputs are always bookable", written as arithmetic; the doc comment on `Bookable` carries it.
+- **ShareVolume(X)** as Calls 5; null unless `NeedIn` has two or more items and `X` is one of them.
+- **RunFits(admitted).** The task is in `admitted.Tasks`, and `L` fits with `Stock(X) − in(X)` for each input and `Pending(output) + out`. A run whose output stays within its floor raises `L` by nothing.
 
 - [ ] **Step 1: Write the failing tests** (`RoomBudgetTests`, through `Collaborators.Over`, unless named otherwise):
   - `StorageMathTests.MostWithin_IsTheLargestAmountWhoseFlooredVolumeFits`: `MostWithin(1_500, 16_666_666)` is 25, `MostWithin(1_500, 16_666_665)` is 24, `MostWithin(1_000, -1)` is 0.
   - `StorageMathTests.Aboard_CountsEveryBeltBoundForTheStorage_AndNothingElse`, `Pending_IsTheOutputOfRunsInProgressThere`.
   - `Admission_IsTheLongestPrefixWhoseKitsFit_InTaskIdOrder`: a buffer with room for two schematics' kits and a third whose kit does not fit, then a fourth tiny one: `Tasks` is the first two; the fourth is not admitted.
   - `AHeldTask_StaysInThePrefix`.
-  - `Need_IsTheMostOneRunOfAnyAdmittedSchematicTakes_NotTheSum`.
-  - `HoldBack_IsTheRunsOutput_WhileARunIsInProgress`, and `HoldBack_IsTheBulkiestOutput_OfTheConfiguredAndAdmitted_WhenIdle`.
-  - `ABooking_NeverTakesAnUnfilledKitsRoom`: one input fills to everything above the partner's kit and its own hold-back, and no further.
+  - `NeedIn_IsTheMostOneRunOfAnyAdmittedSchematicTakes_NotTheSum`.
+  - `NeedOut_CountsTheConfiguredSchematic_WithNothingQueued_AndOnAnUnbuiltFacility`, and `NeedOut_CountsEveryAdmittedOutput_NotOnlyTheBulkiest`.
+  - `AnInputOnlyUnadmittedWorkTakes_IsNotBookable`, and `AnItemNoQueuedWorkTakes_IsBookableUpToTheRoom` (a construction unit into its unbuilt slot).
+  - `ABooking_NeverTakesAnUnfilledKitsRoom`: one input fills to everything above the partner's kit and every output floor, and no further.
   - `ABookingWithinItsKit_IsAllowed_WhenTheBufferIsAtTheEdge`.
+  - `ABookingWithinAKit_IsAllowed_WithAnIdleFacilitysHoldBack_AtTheAdmissionEdge`: the case the plan review found. A two-input schematic `P` (inputs A and B, output Q, `Vol(Q)` well above zero) on one idle facility whose configured schematic is a different one making R. Stock A to its whole kit, put no B, and fill the rest of the buffer with A beyond the kit until one more milli-unit of A would push `L` past `FullVolume` (the admission edge: `P` is admitted, `KitHolds` is true, and the idle facility's output floors for Q and R are both counted). `Bookable(B)` is at least B's kit, and booking exactly B's kit leaves `KitHolds` true. The test's comment names the plan review's finding (a reserve booking counted and admission did not, which refused B here for good), so a return to that rule is recognised.
+  - `TheAdmittedPrefix_KeepsEveryUnfinishedTask_AcrossARunsStartAndCompletion`: on `Shipped.State()` with `factory_a` built and idle, queue by hand one run each of `form_blanks`, `press_components` and `assemble_bulkheads` on `factory_a`, and stock `factory_a_buffer` so that all three are admitted with `L` within one output's volume of `FullVolume − Returning`. Through `Collaborators.Over(catalog, state)`, record `Admit`; then mutate the state as the engine would, re-deriving `Admit` after each step: start `press_components`' run (inputs withdrawn, `RunActive`, the output now `Pending`); complete it (the output deposited into Stock, the task finished, `factory_a` idle); switch `factory_a`'s configured schematic to `assemble_bulkheads` (a switch-over's end); hold and release the bulkheads' task (`TaskInstance.Held`); and cut `form_blanks` to nothing (cancel by truncation). After every step, each task that was admitted and is still unfinished is still admitted, and `KitHolds` is true. The completion step is the one the first version failed, as the idle facility reserved its bulkiest output again.
   - `AShare_IsNeverBelowAKit`, and `ASingleInputBuffer_HasNoShare`.
-  - `FactoryAlphasShares_Are280_350And350Permille`: on `Shipped.Engine()`, with one run each of `form_blanks`, `press_components` and `assemble_bulkheads` queued on `factory_a` by hand and `factory_a` idle, `ShareVolume ÷ 1_000_000` is 280 for `basic_metals`, 350 for `hardened_blank` and 350 for `component`.
+  - `FactoryAlphasShares_Are268_335And335Permille`: on `Shipped.Engine()`, with one run each of `form_blanks`, `press_components` and `assemble_bulkheads` queued on `factory_a` by hand and `factory_a` idle, `ShareVolume ÷ 1_000_000` is 268 for `basic_metals`, 335 for `hardened_blank` and 335 for `component` (`R` = 1,000 − 3 × 20 output floors = 940 permille, split 16 : 20 : 20).
   - `RunFits_HoldsTheKitFloor`: a run whose inputs sit inside their kit frees no room for its output.
-  - `ReservedVolume_IsReturningPlusEveryHoldBack`.
+  - `RunFits_IsTrue_ForAFedAdmittedRun_WhoseOutputItemIsNotAlreadyInTheBuffer`, at the admission edge: no reserve but the floor is needed for a fed run to start. `RunFits_IsFalse_ForAnUnadmittedTask`.
+  - `FitsBesideReservations_IsTheKitInvariant_WithTheAmountsAdded`: at a pad's hold (no floors), it is today's `Returning` check, so a launch reads as before.
 - [ ] **Step 2:** Run `dotnet test tests/Dimenship.Core.Tests --filter "RoomBudgetTests|StorageMathTests"`. Expected: does not compile.
 - [ ] **Step 3: Implement.** Doc comments cite spec D1 to D4 and say what each rule prevents.
 - [ ] **Step 4:** Run `dotnet test DimenshipGame.sln`, then `tools/replay-diff.sh HEAD`. Expected: all pass; `48 identical, 0 differ, 0 failed`.
@@ -197,12 +204,12 @@ The rules, for one storage `S` with the per-item tally `base(X) = Stock + Aboard
 The engine's side, in one place each:
 - `CanLoad`: `quantity = min(throughput, outstanding, spendable at source, Bookable(To, item, _admitted[To]))`; reason as Calls 10. `Load`'s selection order is unchanged, so passing over a transfer with no room to load the next is what `TryLoad` returning false already does; there is no fallback load.
 - `Unload`: `min(head, MostThatLands(To, item))`; any remainder freezes (defensive).
-- `CanStart`: `RoomBudget.RunFits(instance, schematic, _admitted[storage])`.
+- `CanStart`: `RoomBudget.RunFits(instance, task, _admitted[storage])`, which also makes an unadmitted task not ready, so no run starts and no switch-over begins toward one (spec D2 rule 2, Calls 6). Its reason is `DestinationFull`, the reason a transfer row already gives for an unadmitted kit (spec D7).
 - `TryDeposit`: `Fits(storage, [output], countAboard: true)`.
 - Launch: `FitsBesideReservations(pad hold, yield, countAboard: true)`; `HangarHasRoom`: `countAboard: false` (Calls 9), so `EngineWorldView` takes the `RoomBudget` in its constructor.
 - A storage missing from `_admitted` reads `Admission.None`.
 
-- [ ] **Step 1: Write `RoomWatch`.** It re-derives everything from `engine.State` and `engine.Catalog` without calling `RoomBudget` or the new `StorageMath` members, so a bug there cannot hide itself. After each tick it reports, by storage and tick: the kit invariant broken at a facility buffer; `Σ_X Vol(Stock + Aboard) > FullVolume` at any storage; any line with a `BlockReason` or `AllQueuedTasksBlocked`; any task `RunAwaitingDeposit`; a task in last tick's admitted prefix, still unfinished, missing from this tick's; and every line of `engine.ClaimInvariantViolations()`.
+- [ ] **Step 1: Write `RoomWatch`.** It re-derives everything from `engine.State` and `engine.Catalog` without calling `RoomBudget` or the new `StorageMath` members, so a bug there cannot hide itself. After each tick it reports, by storage and tick: the kit invariant broken at a facility buffer (over its own derivation of the prefix, `NeedIn` and `NeedOut`); **an admitted kit's missing input that is not bookable while its source holds it**: for each admitted task's input X at its buffer with `Stock + Aboard < NeedIn(X)`, and each unfinished transfer of X into that buffer whose source has free stock, `engine.RoomForDelivery(buffer, X)` is at least the least of the shortfall and that free stock (the one place `RoomWatch` asks the engine, because bookability is the engine's answer to test); `Σ_X Vol(Stock + Aboard) > FullVolume` at any storage; any line with a `BlockReason` or `AllQueuedTasksBlocked`; any task `RunAwaitingDeposit`; a task in last tick's admitted prefix, still unfinished, missing from this tick's; and every line of `engine.ClaimInvariantViolations()`.
 - [ ] **Step 2: Write the failing tests** in `CoInputRoomTests`, each order committed alone on `Shipped.Engine()` at tick 0 through `PlanDraftEditor.Create(goal, engine)`, `Approve` (a `PlanApprovalCommitted`) and `Execute(new CommitPlan(plan))`, stepped one tick at a time with `RoomWatch.AfterTick()` empty on every tick:
   - `OneOrderAlone_Completes_WithinTwiceThePrototype_AndKeepsEveryRoomRule(string item, long quantity, long bound)`, cases (item, milli-units, ticks): `bulkhead` 3,750 / 4,348; `bulkhead` 3,800 / 4,348; `bulkhead` 4,000 / 4,348; `bulkhead` 6,000 / 6,748; `bulkhead` 10,000 / 11,068; `module` 2,500 / 2,110; `module` 10,000 / 6,818; `robot_frame` 5,000 / 12,338. The plan is `Complete` by `bound`.
   - Review Focus 1: `AHeldPlansHalfKit_KeepsItsRoom_AndBothPlansComplete`: 4 bulkheads, then 2.5 modules; hold the first when its first Component lands in `factory_a_buffer`, release it 500 ticks later; both complete, watch clean.
@@ -210,7 +217,7 @@ The engine's side, in one place each:
   - Review Focus 4: `SavingMidOrder_ContinuesIdentically`: 4 bulkheads, save at tick 1,000 (cargo aboard, prefix partial), load, run to 2,500; the save text equals an unsaved run's at 2,500.
   - In `TransportTests` on `WorldBuilder` vessels:
     - `ALine_PassesOverATransferWithNoRoom_ToLoadTheOneBehindIt`, and `ALine_LoadsNothing_WhenNoTransferHasRoom` (the line reads `NothingToCarry`, the waiting transfers `DestinationFull`).
-    - `ACargoBookedBeforeAReservationAppeared_StillLands`: load toward a buffer, then queue work there whose hold-back would refuse that booking now; the head lands whole.
+    - `ACargoBookedBeforeAReservationAppeared_StillLands`: load toward a buffer, then queue work there whose floors would refuse that booking now; the head lands whole.
     - Review Focus 3: `AFeedIntoThePad_WaitsAtItsSource_AndTheReturnLandsOnItsTick` (replacing `ExpeditionTests.AFeedIntoThePad_LeavesRoomForAnExpeditionAway_SoTheReturnLandsOnItsTick`'s frozen head), and `ALaunch_CountsCargoAboardBoundForThePad`.
     - Review Focus 5: `AStandingFeed_StopsAtItsShare_AndThePartnerStillArrives`.
 - [ ] **Step 3:** Run `dotnet test tests/Dimenship.Core.Tests --filter "CoInputRoomTests|TransportTests"`. Expected: the 3.8-and-up bulkheads, both module orders and the frames never complete; the line tests fail.
@@ -219,7 +226,7 @@ The engine's side, in one place each:
 - [ ] **Step 6: Bring the existing suites to the new rule.** Run `dotnet test DimenshipGame.sln`. For each failure:
   - A test that pinned a belt freezing through play (`TransportTests` `AFrozenBelt_*`, `AFullDestination_FreezesTheBelt_*`, `ADestinationBlock_StopsTheWholeLine_*`, `SharedHoldVolumeTests.ATransportStops_*` / `AFeedLine_StopsShortOf_*`, and their like) keeps pinning the defensive path by writing the cargo onto the belt in state, and gains or is paired with a test of the booked behaviour.
   - A test that pinned a tick count is re-pinned only with the cause written in the commit body.
-  - A test that pinned `RoomForDelivery`'s value is re-derived from the rules (spec D3 changes an idle facility's hold-back only where outputs differ in volume).
+  - A test that pinned `RoomForDelivery`'s value is re-derived from the rules (spec D3 as amended: the reservation is now an output floor for the configured schematic and every admitted one, where it was one output per facility, so a value moves wherever a facility has queued work with another output).
   - A test whose ready demand or completed plan no longer completes is a stop: report it to the controller.
   - `DeterminismSurvivesASave_WhichIsWhatCatchesAFieldLivingOnlyInTheEngine` must pass unedited.
   Expected at the end: all four suites pass.
