@@ -247,7 +247,31 @@ internal sealed class WorldBuilder
             _transportArchetypes,
             _sinks,
             Array.Empty<ReactorArchetype>(),
-            _strata);
+            _strata,
+            Programs);
+
+    /// <summary>
+    /// The two shipped room programs, Basic first, built step for step as <c>programs.json</c> authors
+    /// them: every room starts on the first, so a built world needs them as a loaded one does.
+    /// <c>RoomProgramTests.TheTestBuilder_CarriesTheShippedPrograms_StepForStep</c> holds them to the file.
+    /// </summary>
+    private static readonly IReadOnlyList<RoomProgram> Programs = new[]
+    {
+        new RoomProgram(new ProgramId("basic"), "Basic", new ProgramStep[]
+        {
+            new WhenStep(ProgramReading.RoomIsEmpty, new ProgramStep[] { new GetBatchStep() }),
+        }),
+        new RoomProgram(new ProgramId("full_load"), "Full Load", new ProgramStep[]
+        {
+            new WhenStep(ProgramReading.RoomIsEmpty, new ProgramStep[]
+            {
+                new IfStep(
+                    ProgramReading.TotalNeededFitsRoom,
+                    new ProgramStep[] { new GetTotalNeededStep() },
+                    new ProgramStep[] { new GetBatchStep() }),
+            }),
+        }),
+    };
 
     public Scenario Scenario() =>
         new(

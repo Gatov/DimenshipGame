@@ -1,4 +1,10 @@
 {
-  "notes": "Empty, and required to be. The program language - rules, conditions, operands, actions - is specified by the programming design and belongs to the work that builds it; a schema guessed at here would be one more thing for that work to disagree with. The loader reads this envelope and reports any program it finds rather than half-parsing one.",
-  "programs": []
+  "notes": "The room programs, a small tree a room runs to decide what material to call (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 10). The first program is every room's starting program, so the file may not be empty. A step is exactly one verb: when (a reading, and do: steps), if (a reading, then: steps and else: steps) or get (batch or total_needed). The readings are room_is_empty and total_needed_fits_room. The loader refuses any other word, by path. The text the player reads is printed from this tree, so what is shown is what runs; batch(n) shows the room's own batch size, which is the room's and not the program's.",
+  "programs": [
+    { "id": "basic", "label": "Basic", "body": [
+      { "when": "room_is_empty", "do": [ { "get": "batch" } ] } ] },
+    { "id": "full_load", "label": "Full Load", "body": [
+      { "when": "room_is_empty", "do": [
+        { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] }
+  ]
 }

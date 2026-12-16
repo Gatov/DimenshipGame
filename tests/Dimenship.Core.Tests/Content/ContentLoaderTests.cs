@@ -545,21 +545,6 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void AShippedProgram_IsReported_BecauseTheLanguageIsNotReadYet()
-    {
-        // The file exists so the catalog field it feeds can arrive with the programming work. A
-        // program appearing before then is reported rather than half-parsed.
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Programs, """{ "programs": [ { "id": "balance_refining" } ] }""")
-            .Load();
-
-        Assert.That(
-            result.Errors.Any(e => e.File == ContentTree.Programs),
-            Is.True,
-            string.Join("\n", Messages(result)));
-    }
-
-    [Test]
     public void ACatalogFileTheManifestDoesNotList_IsALoadError()
     {
         var result = ContentTree.Valid()

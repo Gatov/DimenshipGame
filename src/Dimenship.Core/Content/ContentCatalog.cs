@@ -1,5 +1,7 @@
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Core.Content;
 
@@ -16,10 +18,9 @@ namespace Dimenship.Core.Content;
 /// is what <see cref="SchematicCatalog"/> was, and is how the unlock set came to live in it.
 /// </para>
 /// <para>
-/// Shipped preset programs are absent, and deliberately: the program language belongs to the
-/// programming work, and a field typed against records that do not exist yet would be a schema
-/// nobody can fill. <c>catalog/programs.json</c> exists and is required to be empty until then, so
-/// the file is in place before the field that reads it.
+/// <see cref="Programs"/> are the room programs <c>catalog/programs.json</c> ships, in file order
+/// (room programs spec, Decision 10). The first is every room's starting program, so the loader
+/// refuses a file with none: a room with nothing to run would call no material, and wait for good.
 /// </para>
 /// </summary>
 public sealed record ContentCatalog(
@@ -31,7 +32,8 @@ public sealed record ContentCatalog(
     IReadOnlyList<TransportArchetype> Transports,
     IReadOnlyList<PowerSinkDefinition> Sinks,
     IReadOnlyList<ReactorArchetype> Reactors,
-    IReadOnlyList<StratumDefinition> Strata)
+    IReadOnlyList<StratumDefinition> Strata,
+    IReadOnlyList<RoomProgram> Programs)
 {
     /// <summary>
     /// The pattern every catalog id matches. The colon in the authored tier's <c>user:</c> prefix
@@ -100,6 +102,19 @@ public sealed record ContentCatalog(
             if (stratum.Id == id)
             {
                 return stratum;
+            }
+        }
+
+        return null;
+    }
+
+    public RoomProgram? Program(ProgramId id)
+    {
+        foreach (var program in Programs)
+        {
+            if (program.Id == id)
+            {
+                return program;
             }
         }
 

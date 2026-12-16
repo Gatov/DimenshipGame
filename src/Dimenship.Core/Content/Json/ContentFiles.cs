@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Dimenship.Core.Content.Json;
@@ -244,18 +243,46 @@ public sealed record ReactorsFile
     public string? Notes { get; init; }
 }
 
-/// <summary>
-/// The programs file, as far as this loader reads it: the envelope and nothing else. The program
-/// language — rules, conditions, operands, actions — belongs to the programming work, and a schema
-/// guessed at here would be one more thing for that work to disagree with. A non-empty array is
-/// reported rather than half-parsed.
-/// </summary>
+/// <summary>The room programs a room may run (room programs spec, Decision 10). The first is every room's starting program.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramsFile
 {
-    public IReadOnlyList<JsonElement>? Programs { get; init; }
+    public IReadOnlyList<ProgramDto>? Programs { get; init; }
 
     public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ProgramDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Body { get; init; }
+}
+
+/// <summary>
+/// One step, as authored: exactly one verb, <c>when</c> (with <c>do</c>), <c>if</c> (with
+/// <c>then</c> and <c>else</c>) or <c>get</c>. One record with every field rather than a
+/// polymorphic shape, so that a step naming two verbs, or a branch beside the wrong verb, reaches
+/// the link phase and is refused there by path, rather than one of the two being dropped by a
+/// discriminator that read only the first.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ProgramStepDto
+{
+    public string? When { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Do { get; init; }
+
+    public string? If { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Then { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Else { get; init; }
+
+    public string? Get { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

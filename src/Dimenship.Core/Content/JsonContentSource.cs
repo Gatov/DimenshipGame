@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -66,6 +67,32 @@ public sealed class JsonContentSource : IContentSource
             ["mining"] = MissionKind.Mining,
             ["scavenging"] = MissionKind.Scavenging,
             ["investigation"] = MissionKind.Investigation,
+        };
+
+    /// <summary>A room program's readings by their JSON names, for the reason <see cref="FacilityTypes"/> is a table.</summary>
+    private static readonly IReadOnlyDictionary<string, ProgramReading> ProgramReadings =
+        new Dictionary<string, ProgramReading>
+        {
+            ["room_is_empty"] = ProgramReading.RoomIsEmpty,
+            ["total_needed_fits_room"] = ProgramReading.TotalNeededFitsRoom,
+        };
+
+    /// <summary>
+    /// What a <c>get</c> may name. An enum private to the loader, because the tree holds one record
+    /// per word (<see cref="GetBatchStep"/>, <see cref="GetTotalNeededStep"/>) and this only lets
+    /// <see cref="Named{T}"/> refuse an unknown word with the known ones listed, as every other table does.
+    /// </summary>
+    private enum ProgramGet
+    {
+        Batch,
+        TotalNeeded,
+    }
+
+    private static readonly IReadOnlyDictionary<string, ProgramGet> ProgramGets =
+        new Dictionary<string, ProgramGet>
+        {
+            ["batch"] = ProgramGet.Batch,
+            ["total_needed"] = ProgramGet.TotalNeeded,
         };
 
     private readonly IContentFileSystem _files;
@@ -232,18 +259,7 @@ public sealed class JsonContentSource : IContentSource
         CheckWorkpieces(itemList, schematicList, facilityList, stratumList, paths, errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        // The envelope is read; the language is not. Reporting a program rather than half-parsing
-        // one keeps the file in place without inventing a schema the programming work has to live
-        // with.
-        if (programs.Programs is { Count: > 0 })
-        {
-            errors.Add(new ContentError(
-                paths["programs.json"],
-                "programs",
-                $"{programs.Programs.Count} shipped program(s) are declared, and the program " +
-                "language is not read yet. The file exists so the field it feeds can arrive with " +
-                "the programming work; until then it must be empty."));
-        }
+        var programList = LinkPrograms(programs, paths["programs.json"], errors);
 
         return new ContentCatalog(
             version,
@@ -254,7 +270,154 @@ public sealed class JsonContentSource : IContentSource
             transportList,
             sinkList,
             reactorList,
-            stratumList);
+            stratumList,
+            programList);
+    }
+
+    /// <summary>
+    /// The room programs (room programs spec, Decision 10), in file order. At least one is required,
+    /// because the first is every room's starting program and a room with none would call nothing
+    /// and wait for good. Every word is checked against the language, so a misspelled reading or an
+    /// unknown <c>get</c> is a collected error naming its path, never a step a room silently skips.
+    /// </summary>
+    private static IReadOnlyList<RoomProgram> LinkPrograms(
+        ProgramsFile file, string path, List<ContentError> errors)
+    {
+        var result = new List<RoomProgram>();
+        var seen = new HashSet<string>();
+        if (file.Programs is not { Count: > 0 })
+        {
+            errors.Add(new ContentError(
+                path, "programs", "declares no program; the first is every room's starting program."));
+            return result;
+        }
+
+        for (var i = 0; i < file.Programs.Count; i++)
+        {
+            var dto = file.Programs[i];
+            var at = $"programs[{i}]";
+            var before = errors.Count;
+            var id = Id(dto.Id, path, at, seen, errors);
+            var label = Required(dto.Label, path, $"{at}.label", errors);
+            var body = Steps(dto.Body, path, $"{at}.body", errors);
+
+            if (errors.Count > before || id is null || label is null || body is null)
+            {
+                continue;
+            }
+
+            result.Add(new RoomProgram(new ProgramId(id), label, body));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// A list of steps: required and never empty, since an empty <c>do</c>, branch or body is a
+    /// program that reads as doing something and does nothing. Null when any step is refused.
+    /// </summary>
+    private static IReadOnlyList<ProgramStep>? Steps(
+        IReadOnlyList<ProgramStepDto>? steps, string path, string at, List<ContentError> errors)
+    {
+        if (steps is not { Count: > 0 })
+        {
+            errors.Add(new ContentError(path, at, "needs at least one step."));
+            return null;
+        }
+
+        var result = new List<ProgramStep>();
+        var valid = true;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (Step(steps[i], path, $"{at}[{i}]", errors) is { } step)
+            {
+                result.Add(step);
+            }
+            else
+            {
+                valid = false;
+            }
+        }
+
+        return valid ? result : null;
+    }
+
+    /// <summary>
+    /// One step: exactly one of <c>when</c>, <c>if</c> or <c>get</c>, and only the branches its verb
+    /// takes. A step with two verbs is refused rather than read as either, because the text would
+    /// show one and the player could not tell the other was dropped.
+    /// </summary>
+    private static ProgramStep? Step(ProgramStepDto dto, string path, string at, List<ContentError> errors)
+    {
+        var verbs = new[] { ("when", dto.When), ("if", dto.If), ("get", dto.Get) }
+            .Where(v => v.Item2 is not null)
+            .Select(v => v.Item1)
+            .ToList();
+        if (verbs.Count != 1)
+        {
+            errors.Add(new ContentError(
+                path, at,
+                verbs.Count == 0
+                    ? "names no verb; a step is one of when, if or get."
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of when, if or get."));
+            return null;
+        }
+
+        var before = errors.Count;
+        var verb = verbs[0];
+        Stray(dto.Do, verb != "when", path, $"{at}.do", "only a when has do.", errors);
+        Stray(dto.Then, verb != "if", path, $"{at}.then", "only an if has then.", errors);
+        Stray(dto.Else, verb != "if", path, $"{at}.else", "only an if has else.", errors);
+
+        ProgramStep? step = null;
+        switch (verb)
+        {
+            case "when":
+            {
+                var reading = Named(ProgramReadings, "reading", dto.When, path, $"{at}.when", errors);
+                var todo = Steps(dto.Do, path, $"{at}.do", errors);
+                if (reading is not null && todo is not null)
+                {
+                    step = new WhenStep(reading.Value, todo);
+                }
+
+                break;
+            }
+
+            case "if":
+            {
+                var reading = Named(ProgramReadings, "reading", dto.If, path, $"{at}.if", errors);
+                var then = Steps(dto.Then, path, $"{at}.then", errors);
+                var otherwise = Steps(dto.Else, path, $"{at}.else", errors);
+                if (reading is not null && then is not null && otherwise is not null)
+                {
+                    step = new IfStep(reading.Value, then, otherwise);
+                }
+
+                break;
+            }
+
+            default:
+                step = Named(ProgramGets, "thing a room can get", dto.Get, path, $"{at}.get", errors) switch
+                {
+                    ProgramGet.Batch => new GetBatchStep(),
+                    ProgramGet.TotalNeeded => new GetTotalNeededStep(),
+                    _ => null,
+                };
+                break;
+        }
+
+        return errors.Count > before ? null : step;
+    }
+
+    private static void Stray(
+        IReadOnlyList<ProgramStepDto>? branch, bool stray, string path, string at, string message,
+        List<ContentError> errors)
+    {
+        if (branch is not null && stray)
+        {
+            errors.Add(new ContentError(path, at, message));
+        }
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(

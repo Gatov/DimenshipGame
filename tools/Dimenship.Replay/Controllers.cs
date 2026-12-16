@@ -8,8 +8,8 @@ namespace Dimenship.Replay;
 /// <summary>
 /// A reference controller (E2): a policy the replay runs beside a script, deciding once per tick.
 /// <para>
-/// It is C#, not a program, by the scheduling plan's Decision 6: the program language does not
-/// exist, and <c>programs.json</c> is required to be empty. What keeps it honest is the door it
+/// It is C#, not a program, by the scheduling plan's Decision 6: the room programs in
+/// <c>programs.json</c> decide only what material a room calls, and cannot place an order. What keeps it honest is the door it
 /// uses. It reads the snapshot, and changes the world only through <see cref="ControllerContext"/>,
 /// which is <see cref="SimulationEngine.Execute"/> and the composer's draft, approve and commit
 /// path. Those are the player's own controls, so a policy that wins here is one a player could
