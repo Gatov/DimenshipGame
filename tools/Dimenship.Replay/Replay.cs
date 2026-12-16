@@ -95,6 +95,12 @@ public sealed record EndStock(ItemId Item, long Amount);
 /// <summary>
 /// Everything a replay measured. Integers only, ratios in permille, and every list in the
 /// declaration order of the content or script it came from.
+/// <para>
+/// <see cref="Built"/> is the script's build order with the tick each facility was finished, null
+/// when it was not by the end of the run, and empty when the script names no build order. It is
+/// the unfinished vessel's measure (spec, "How we know it works"): when each facility of one first
+/// choice is finished, under one way of playing.
+/// </para>
 /// </summary>
 public sealed record ReplayResult(
     string Scenario,
@@ -114,6 +120,7 @@ public sealed record ReplayResult(
     IReadOnlyList<FacilityTime> FacilityTime,
     IReadOnlyList<UnfinishedTask> Unfinished,
     IReadOnlyList<WaitingAlert> WaitingAlerts,
+    IReadOnlyList<(ExecutorId Facility, long? Tick)> Built,
     string FinalStateSha256);
 
 /// <summary>
@@ -160,8 +167,8 @@ public static class Replay
         }
 
         var engine = SimulationEngine.NewGame(catalog, scenario);
-        var run = new Accumulators(engine);
-        var context = new ControllerContext(run);
+        var run = new Accumulators(engine, script.BuildOrder);
+        var context = new ControllerContext(run, catalog, scenario, script.BuildOrder);
 
         for (var now = 0L; ; now++)
         {
@@ -215,6 +222,7 @@ public static class Replay
             run.Time(),
             run.Unfinished(script.Demands.Concat(run.Orders)),
             run.WaitingAlerts,
+            run.Built,
             hash);
     }
 
@@ -235,14 +243,22 @@ public static class Replay
         private readonly int _categories = Enum.GetValues<UtilizationCategory>().Length;
         private readonly List<KnownPlan> _known = new();
         private readonly List<(string Kind, int Accepted, int Refused)> _controllerCommands = new();
+        private readonly List<(ExecutorId Facility, long? Tick)> _built;
         private long _seen;
         private long _samples;
 
-        public Accumulators(SimulationEngine engine)
+        public Accumulators(SimulationEngine engine, IReadOnlyList<ExecutorId> buildOrder)
         {
             _engine = engine;
             _seen = engine.Snapshot.TotalEventsEmitted;
+            _built = buildOrder.Select(f => (f, (long?)null)).ToList();
         }
+
+        /// <summary>
+        /// The build order, each with the tick its <see cref="EventCode.FacilityBuilt"/> was emitted,
+        /// caught as events drain because a commissioning is in the journal only for a while.
+        /// </summary>
+        public IReadOnlyList<(ExecutorId Facility, long? Tick)> Built => _built;
 
         public int Interventions { get; private set; }
 
@@ -284,10 +300,11 @@ public static class Replay
         /// A controller's order, through the same path as a scripted demand, named
         /// <c>{item}#{n}</c> in the order placed. Null when approval refused it.
         /// </summary>
-        public PlanId? Order(ItemAmount goal, StorageId? destination, IReadOnlyList<ScriptedAssignment>? assign)
+        public PlanId? Order(
+            ItemAmount goal, StorageId? destination, IReadOnlyList<ScriptedAssignment>? assign, ExecutorId? assemble)
         {
             var order = new ScriptedDemand(
-                $"{goal.Item}#{Orders.Count + 1}", _engine.Snapshot.Tick, goal, destination, Assemble: null,
+                $"{goal.Item}#{Orders.Count + 1}", _engine.Snapshot.Tick, goal, destination, assemble,
                 Assign: assign is { Count: > 0 } ? assign : null);
             Orders.Add(order);
             return Commit(order, byController: true);
@@ -508,6 +525,15 @@ public static class Replay
                         if (open >= 0)
                         {
                             WaitingAlerts[open] = WaitingAlerts[open] with { ClearedAtTick = e.Tick };
+                        }
+
+                        break;
+
+                    case EventCode.FacilityBuilt:
+                        var finished = _built.FindIndex(b => b.Facility.Value == e.Subject && b.Tick is null);
+                        if (finished >= 0)
+                        {
+                            _built[finished] = (_built[finished].Facility, e.Tick);
                         }
 
                         break;

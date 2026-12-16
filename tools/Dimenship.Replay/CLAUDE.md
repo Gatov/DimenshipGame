@@ -45,3 +45,13 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   a parse error, because the picker never offers one. `e1-a-manual.json` and `e1-b-manual.json`
   are the design's manual-scheduling policy on A and B. The go/no-go is
   `docs/reviews/2026-10-10-e3-experiment-report.md`.
+- **The unfinished vessel is played by policy, not by script** (unfinished vessel spec, "How we
+  know it works"). A script may carry `buildOrder`, bare slots of its scenario, each once; the
+  `scripts/unfinished/first-*.json` scripts give one per first choice. The policies `attentive`
+  and `relaxed` (`UnfinishedPlay`, rest 0 and 600 ticks between an unloaded pad and the next trip)
+  build Pad 1, make miners, fly, unload, synthesize when the metals are gone, and prepare and build
+  the first unbuilt slot of the order, each move through a shell projection. With no build order
+  they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
+  `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
+  and its non-recursive glob; `--ignore-hash` drops the final-state hash line for a commit that
+  moves the save version.

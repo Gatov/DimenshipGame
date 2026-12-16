@@ -1,0 +1,7 @@
+{
+  "notes": "The unfinished vessel with Factory Beta chosen first, then the rest in the spec's table order (docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md, 'How we know it works'). It asks for nothing itself: the attentive and relaxed policies build Pad 1, make and fly the miners, unload each trip and prepare and build the build order one slot at a time, and the report's 'Facilities finished' table says when each was built. Run it under one of those two policies; under any other it decides nothing.",
+  "scenario": "unfinished_vessel",
+  "endTick": 100000,
+  "buildOrder": [ "factory_b", "reactor_b", "factory_c", "dock_b" ],
+  "demands": []
+}

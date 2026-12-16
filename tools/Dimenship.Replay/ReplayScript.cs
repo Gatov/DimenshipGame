@@ -90,9 +90,20 @@ public sealed record ScriptedCommand(
 /// <c>t</c>, before the tick that takes it to <c>t + 1</c>, so a demand at 0 is in the queues
 /// before anything has run. Commands at a tick follow the demands at that tick, so a command can
 /// act on a demand committed the same tick.
+/// <para>
+/// <see cref="BuildOrder"/> is the order in which a vessel's bare slots are to be prepared and built,
+/// and empty when the script names none. It is read by a policy, never by the run itself
+/// (<see cref="UnfinishedPlay"/>), because "as soon as the last one is built" is not a tick an
+/// author can write down: a script that scheduled the unfinished vessel by demands would be
+/// measuring its author's guesses.
+/// </para>
 /// </summary>
 public sealed record ReplayScript(
-    string Scenario, long EndTick, IReadOnlyList<ScriptedDemand> Demands, IReadOnlyList<ScriptedCommand> Commands)
+    string Scenario,
+    long EndTick,
+    IReadOnlyList<ScriptedDemand> Demands,
+    IReadOnlyList<ScriptedCommand> Commands,
+    IReadOnlyList<ExecutorId> BuildOrder)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -228,10 +239,70 @@ public sealed record ReplayScript(
         }
 
         var commands = ParseCommands(dto.Commands, list, endTick, scenario, catalog, errors);
+        var buildOrder = ParseBuildOrder(dto.BuildOrder, scenario, errors);
 
         return errors.Count > 0 || scenario is null
             ? new ScriptLoadResult(null, errors)
-            : new ScriptLoadResult(new ReplayScript(scenario.Id, endTick, demands, commands), errors);
+            : new ScriptLoadResult(new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder), errors);
+    }
+
+    /// <summary>
+    /// The build order, linked: every entry a bare slot of the scenario, none named twice. Optional,
+    /// and an absent list means no order at all. A facility that opens built or merely unbuilt is
+    /// refused rather than skipped, because the policy prepares each entry's space first, and a
+    /// slot with no space to prepare is an author's slip that would otherwise read as a facility
+    /// the vessel never finished. An empty list is refused as an empty <c>assign</c> is.
+    /// </summary>
+    private static IReadOnlyList<ExecutorId> ParseBuildOrder(
+        IReadOnlyList<string>? list, Scenario? scenario, List<string> errors)
+    {
+        if (list is null)
+        {
+            return Array.Empty<ExecutorId>();
+        }
+
+        if (list.Count == 0)
+        {
+            errors.Add("buildOrder: empty. A script that builds nothing leaves the field out.");
+            return Array.Empty<ExecutorId>();
+        }
+
+        var order = new List<ExecutorId>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var id = list[i];
+            var at = $"buildOrder[{i}]";
+            if (id is null)
+            {
+                errors.Add($"{at}: missing.");
+                continue;
+            }
+
+            if (scenario is null)
+            {
+                continue;
+            }
+
+            if (scenario.Facilities.All(f => f.Id.Value != id))
+            {
+                errors.Add($"{at}: no facility '{id}' in scenario '{scenario.Id}'.");
+            }
+            else if (scenario.Unfinished?.Slots.Any(s => s.Facility.Value == id) != true)
+            {
+                errors.Add($"{at}: '{id}' is not a bare slot of scenario '{scenario.Id}'.");
+            }
+            else if (!seen.Add(id))
+            {
+                errors.Add($"{at}: '{id}' is named twice; a slot is built once.");
+            }
+            else
+            {
+                order.Add(new ExecutorId(id));
+            }
+        }
+
+        return order;
     }
 
     /// <summary>
@@ -513,6 +584,9 @@ public sealed record ReplayScript(
         public IReadOnlyList<DemandDto>? Demands { get; init; }
 
         public IReadOnlyList<CommandDto>? Commands { get; init; }
+
+        /// <summary>Facility ids, each a bare slot of the scenario, in the order to build them.</summary>
+        public IReadOnlyList<string>? BuildOrder { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
