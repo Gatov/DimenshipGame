@@ -50,7 +50,7 @@ interprets, never code written per program.
 - Programs for pads, missions, storage or the Power Core.
 - Automatic resolution of orders that compete for the same material.
 - Splitting one job between two rooms.
-- Changing prices, recipes (except the bulkhead's, Decision 8), or machine and line speeds.
+- Changing prices, recipes (except the bulkhead's, Decision 8, and Scrap's, Decision 9), or machine and line speeds.
 
 ## Anti-goals
 
@@ -111,7 +111,7 @@ replaces priority levels.
 
 A room works on the first unfinished job in its list, ordered by the order's rank and then by the
 job's place in its order. It looks again at every call, so it stays on one job until that job is done
-or something above it appears: a re-rank, a release, a move or a `REPLAN`. The batch in progress
+or something above it appears: a re-rank, or a hold being released. The batch in progress
 always finishes first. Changing recipe costs 120 ticks, which is why a room does not rotate its jobs.
 
 A room whose first job lacks material **waits and says so**. It does not skip to the next job. The
@@ -119,13 +119,16 @@ player can re-rank, hold the order or mine. Skipping is a word for a later progr
 
 A held order is passed over. A run in progress finishes, and the rest of its batch goes back.
 
-### 3. Planning picks the room, and the player may move a job
+### 3. The room is chosen when planning, and is then fixed
 
 A job goes to the built room expected to finish it soonest, counting the work already listed, one
 changeover if needed, and its slowest line to or from storage; then the first in declaration order.
 This keeps today's rule (builder's call): counting work alone once sent pressing to Factory Gamma,
-whose line home is the slowest aboard. The player can move a job's remaining runs to another built room that can do it.
-The batch in progress finishes where it is.
+whose line home is the slowest aboard.
+
+Before approval the player may pick another built room for any job (designer's call: today's picker
+stays). **After approval a job never moves.** The owner, 2026-12-16: cancel and start again, because
+poor planning is discouraged.
 
 The player no longer chooses lines. A haul takes the fastest built line between its two ends, then
 the first in declaration order.
@@ -159,7 +162,7 @@ Two kernel rules hold whatever the program says:
 1. **A call is never larger than fits**, counting what is in the room, what is on the way, and one
    run's output.
 2. **Leftovers go back.** Anything in a room that its current batch does not need returns to storage,
-   as happens after a cancel, a hold or a move.
+   as happens after a cancel or a hold.
 
 Together these replace reserved room, admission and claims.
 
@@ -188,10 +191,11 @@ Two orders may therefore count on the same stock. The game **shows this and does
   `USES 2 COMPONENTS FROM STORAGE · BULKHEADS #1 NEEDS THEM TOO`.
 - **When it bites**, the blocked room says whether help is coming: `NEEDS 2 COMPONENTS · NOBODY IS
   MAKING THEM`.
-- **The remedy is a press.** `REPLAN` on an order plans what it still has to make against storage as
-  it is now, and adds the missing jobs. The order keeps its rank.
+- **The remedy is to cancel and order again.** What was already made is in storage, so the new order
+  plans from it and lists what is really missing. There is no press that repairs an order in place
+  (designer's call, from the owner's rule that poor planning is discouraged).
 
-Doing this ahead of time is skilled planning. Doing it automatically is a later program.
+Seeing it before approval is skilled planning. Handling it automatically is a later program.
 
 ### 7. Deliveries that are not to a room
 
@@ -227,12 +231,31 @@ and used in a factory, adding a stage and a changeover with no decision in it.
 So nothing is left that storage may not hold except bots, and "always from storage" has no exception to
 learn. The workpiece tier, its routing and the four treatment lines are removed from every scenario.
 
-### 9. Changing your mind
+### 9. Changing your mind costs something
 
-- **Cancel** removes the order's unstarted runs. A run in progress finishes, leftovers return to
-  storage, and goods already made stay there.
-- **Changing the quantity** is a cancel and a new order at the same rank, in one press.
-- **Changing a room's program or batch size** takes effect at its next call.
+The owner, 2026-12-16: an order is never edited. Its quantity, rooms and recipe are fixed at approval.
+The player cancels it and orders again, and pays for the poor planning. A cancel does this:
+
+| What | Where it goes |
+|---|---|
+| Materials not yet used, in the room or on a line | Back to storage, all of it |
+| Finished goods | To storage, or to the order's destination if storage does not take them (a bot to the hangar) |
+| **The run being made** | It stops, and its materials become **Scrap** |
+
+Scrap is what half-made work leaves. It is stored, has no other use, and a reactor recycles it into
+Basic Metals **at half its weight**, as an ordinary order the player gives. Planning never picks that
+recipe by itself. So the loss is half of one run's materials plus reactor time, and the order's rank
+and any changeover already paid.
+
+Designer's calls, for the owner to check:
+
+- Scrap travels through storage, because factories have no line of their own to a reactor.
+- Its amount is the plain sum of the run's inputs (0.3 for a bulkhead run, 2 for a mining bot).
+- A **reactor's** run in progress finishes instead. Its product is a raw material that storage always
+  takes, so there is nothing half-made to recycle.
+
+**Holding** an order loses nothing: the run in progress finishes and the rest of its batch goes back.
+**Changing a room's program or batch size** takes effect at its next call.
 
 ### 10. Programs are content, read by the kernel
 
@@ -255,7 +278,7 @@ Take the highest-ranked order not held, and its first unfinished job. Every room
 for that job has it at the top of its list, because rank is the same everywhere. What the job needs
 was either made by a job above it, which is finished, or counted in storage. So it runs, unless:
 
-- another order used the stock: shown, and `REPLAN` fixes it;
+- another order used the stock: shown, and cancelling and ordering again fixes it;
 - it needs mined material: shown, and a mission fixes it;
 - storage is full: shown, and ejecting fixes it. If nothing ejectable is left, storage is full of made
   goods, and cancelling and ordering again plans from those goods and uses them up.
@@ -280,7 +303,7 @@ setting is removed and the number is changed in the program text, in project 2.
 
 - `RoomBudget`, `Admission`, the claims ledger and everything that settles claims.
 - Whole-order hauls, line choice, and choosing a room for each step before approval.
-- Priority levels; relinquishing and reassigning stock; amending an order in place.
+- Priority levels; relinquishing and reassigning stock; amending an order or moving its work.
 - The workpiece tier: both blanks, the forming and hardening recipes, and the treatment lines. The bot tier stays.
 - The `waiting behind another plan's stock` explanation and its alert, replaced by Decision 6's text.
 
@@ -288,8 +311,8 @@ setting is removed and the number is changed in the program text, in project 2.
 
 - **GDD §5.8** changes: its workpiece and treatment passage is withdrawn, as its own scope note allows,
   the bulkhead recipe is restated, and rooms call from storage. §5.10's mention of workpieces goes too. The co-input room, claims and workpiece-routing specs are marked superseded.
-- **Saves** move to version 7. Older saves are refused, with a message saying so. No released build
-  has written a player save.
+- **Saves** move to version 7. Older saves are refused with a message, and the code that upgrades them
+  is removed (the owner, 2026-12-16: scrap those for now).
 - **The publisher demo** plays on these same rules, so its production times move. The work stays on
   its branch until the demo's checkpoints are re-recorded and a rehearsal runs clean. Master, and the
   demo on it, stay as they are until the owner chooses to merge.
@@ -300,11 +323,11 @@ setting is removed and the number is changed in the program text, in project 2.
 ## How we know it works
 
 1. **Random play, built with the kernel and before any screen.** Seeded sequences of orders, cancels,
-   holds, re-ranks, moves, replans, ejects and program changes. At every tick: no material appears or
-   vanishes (an eject excepted), no room is over full, and a room standing still names a cause from this document. Once
-   mined material is supplied, blocked orders are replanned and a full storage is ejected from, every
+   holds, re-ranks, ejects and program changes. At every tick: no material appears or
+   vanishes (an eject and the loss in recycling excepted), no room is over full, and a room standing still names a cause from this document. Once
+   mined material is supplied, blocked orders are cancelled and ordered again and a full storage is ejected from, every
    order finishes.
-2. **The known stalls** (cancel beside two orders, amend then cancel, reorder after a cancel) are named
+2. **The known stalls** (cancel beside two orders, two orders cancelled in turn, reorder after a cancel) are named
    tests, and finish.
 3. **Large orders** of 4, 6 and 10 bulkheads and of 10 Robot Modules finish on Free play.
 4. **The unfinished vessel:** Pad 1 built and the first miner flying within the first 600 ticks; the
