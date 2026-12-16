@@ -154,21 +154,19 @@ every tick.
 
 ### 5. A room can never choke
 
-Three kernel rules hold whatever the program says:
+Two kernel rules hold whatever the program says:
 
 1. **A call is never larger than fits**, counting what is in the room, what is on the way, and one
    run's output.
 2. **Leftovers go back.** Anything in a room that its current batch does not need returns to storage,
    as happens after a cancel, a hold or a move.
-3. **Storage keeps its last tenth for the rooms.** Unloading a pad and the hydrogen extractor both
-   stop when storage is 90% full. Production may use the rest. Without this, mining can fill storage
-   until no room can put anything down. Six of the eight unfinished vessel runs ended with storage
-   full of Basic Metals; whether mining or separation filled it was not investigated.
 
 Together these replace reserved room, admission and claims.
 
-**Storage itself can still fill**, because most recipes take up more of it than they free. The player
-has two ways to deal with that (the owner, 2026-12-16):
+**Storage itself can still fill, and then it blocks** (the owner, 2026-12-16). Mining can fill it, and
+so can production, because most recipes take up more of it than they free. No space is kept back for
+anyone: rooms, pads and the extractor all wait and say `STORAGE FULL`. A pad's program may manage this
+in a later project. Until then the player has two ways to deal with it:
 
 - **Eject** a portion of a less valuable resource. The player picks the amount and presses twice; it
   is gone for good. Which items may be ejected is marked in content: Matter Mix, Hydrogen and Basic
@@ -208,7 +206,7 @@ bots other orders have still to make** are counted, so a finished bot never sits
 for one.
 
 Two things the player presses today stay (designer's calls). **UNLOAD** on a pad is still the player's
-press, and the haul pauses while storage is at 90%. **EMERGENCY SYNTHESIS** becomes an order with one
+press, and the haul waits while storage is full. **EMERGENCY SYNTHESIS** becomes an order with one
 job, which planning never picks by itself. Queueing a single task by hand goes away.
 
 ### 8. Bulkheads lose their hardening step
@@ -283,7 +281,7 @@ setting is removed and the number is changed in the program text, in project 2.
 - `RoomBudget`, `Admission`, the claims ledger and everything that settles claims.
 - Whole-order hauls, line choice, and choosing a room for each step before approval.
 - Priority levels; relinquishing and reassigning stock; amending an order in place.
-- The workpiece tier: both blanks, their three recipes and the treatment lines. The bot tier stays.
+- The workpiece tier: both blanks, the forming and hardening recipes, and the treatment lines. The bot tier stays.
 - The `waiting behind another plan's stock` explanation and its alert, replaced by Decision 6's text.
 
 ## Documents, saves and the demo
@@ -310,7 +308,8 @@ setting is removed and the number is changed in the program text, in project 2.
    tests, and finish.
 3. **Large orders** of 4, 6 and 10 bulkheads and of 10 Robot Modules finish on Free play.
 4. **The unfinished vessel:** Pad 1 built and the first miner flying within the first 600 ticks; the
-   first slot no later than today under the same replay player (20,304 attentive, 20,915 relaxed); all four slots finished in all eight first-choice runs.
+   first slot no later than today under the same replay player (20,304 attentive, 20,915 relaxed); all four slots finished in all eight first-choice runs. The
+   replay player ejects Basic Metals when storage is full, as a person would.
 5. **The improvement can be felt:** 5 Components on Full Load take at most half the time of Basic at
    batch 1.
 6. **The owner plays the first ten minutes**, and can say why a room is waiting without being told.
