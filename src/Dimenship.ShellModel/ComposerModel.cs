@@ -322,9 +322,14 @@ public sealed class ComposerModel
         return true;
     }
 
-    /// <summary>A slot not yet reporting built, or one the snapshot has no row for, which counts as unbuilt.</summary>
+    /// <summary>
+    /// A slot that can be ordered built: not yet reporting built, and with a space that is ready. A
+    /// bare or half-prepared slot is left out of the Build list, because a unit sent to it would
+    /// wait in the buffer and build nothing. One the snapshot has no row for counts as unbuilt.
+    /// </summary>
     private static bool StillUnbuilt(ExecutorId facility, WorldSnapshot snapshot) =>
-        snapshot.Executors.FirstOrDefault(e => e.Id == facility) is not { Built: true };
+        snapshot.Executors.FirstOrDefault(e => e.Id == facility) is not { } row
+        || (!row.Built && row.Space.State == SpaceState.Ready);
 
     private bool GoalChanged() =>
         Goal != _trackedGoal || Destination != _trackedDestination || AssemblyTarget != _trackedAssemblyTarget;

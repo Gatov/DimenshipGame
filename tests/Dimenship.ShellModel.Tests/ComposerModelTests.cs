@@ -1,4 +1,6 @@
 using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -119,6 +121,27 @@ public class ComposerModelTests
         Assert.That(model.QuantityEditInProgress, Is.False);
         Assert.That(parked.Undo, Has.Count.EqualTo(1), "the typed quantity was not committed as one undo entry");
         Assert.That(parked.Draft, Is.SameAs(model.Draft));
+    }
+
+    [Test]
+    public void AnUnreadySlot_IsNotOfferedByBuild_UntilItsSpaceIsReady()
+    {
+        var vessel = new Vessel("unfinished_vessel");
+        var model = vessel.Model;
+        model.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EqualTo(new[] { "dock_a" }),
+            "reactor_b, the factories and Pad 2 are bare hull, which nothing can be built in");
+
+        vessel.Engine.Execute(new PrepareSpace(new ExecutorId("reactor_b")));
+        vessel.Tick();
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EqualTo(new[] { "dock_a" }),
+            "preparing is not ready");
+
+        vessel.Engine.State.Vessel.Facilities.Single(f => f.Id == new ExecutorId("reactor_b"))
+            .Space.State = SpaceState.Ready;
+        vessel.Tick();
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EquivalentTo(new[] { "dock_a", "reactor_b" }));
     }
 
     [Test]

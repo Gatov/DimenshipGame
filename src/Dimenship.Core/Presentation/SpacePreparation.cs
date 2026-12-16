@@ -1,0 +1,84 @@
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Presentation;
+
+/// <summary>
+/// What the shell reads of one slot's space: where it stands, what it costs, how much of that is
+/// fitted, what the hold has of the material, the plan bringing it, and the order that would bring
+/// the rest. A pure projection over a snapshot, thrown away when the caller is done, like
+/// <see cref="ConstructionProgress"/> and for the same reason: the inspector and the Operations
+/// composer need one answer, and the kernel owning interface vocabulary would be worse than either.
+/// <para>
+/// The projection names no content id. The material comes from the snapshot
+/// (<see cref="WorldSnapshot.PreparationMaterial"/>) and the hold is the caller's argument, so the
+/// kernel stays free of any shipped vessel and a scenario that calls its material something else
+/// needs no change here.
+/// </para>
+/// <para>
+/// <paramref name="Plan"/> is the newest plan still <see cref="PlanState.Active"/> whose goal is the
+/// material and which ends at the slot's own buffer, and null when there is none. "Newest" is the
+/// highest id, because a cancelled order is followed by the remainder's and two can be live for a
+/// moment; the inspector's HOLD and CANCEL should reach the one the player last asked for.
+/// <paramref name="InHold"/> is what the hold physically contains, not what is free: a plan's claim
+/// on it is the plan's business, and what the inspector says is how much of the material there is
+/// aboard to send.
+/// </para>
+/// <para>
+/// <paramref name="Remainder"/> is the order for what is still owed, delivered into the slot's
+/// buffer, and null unless the space is <see cref="SpaceState.Preparing"/> and something is owed.
+/// <see cref="SpaceReading.Owed"/> is already net of cargo on the line and of every plan still to
+/// send, so a covered space owes nothing and offers nothing, and an offer can never be an
+/// over-order, which the kernel would refuse at commit
+/// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, Decision 4). It has no
+/// assembly target: nothing is commissioned by it.
+/// </para>
+/// </summary>
+public sealed record SpacePreparation(
+    SpaceState State,
+    ItemId Material,
+    long Price,
+    long Fitted,
+    long InHold,
+    PlanId? Plan,
+    OrderGoal? Remainder)
+{
+    /// <summary>
+    /// Projects <paramref name="slot"/>'s space from a snapshot, or null when the vessel has no
+    /// preparation. Throws, as <see cref="ConstructionProgress.For"/> does, when the snapshot has no
+    /// such executor: a caller naming a slot that is not there has a bug to find, not a state to draw.
+    /// </summary>
+    public static SpacePreparation? For(WorldSnapshot snapshot, ExecutorId slot, StorageId hold)
+    {
+        if (snapshot.PreparationMaterial is not { } material)
+        {
+            return null;
+        }
+
+        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == slot)
+            ?? throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
+        var space = executor.Space;
+
+        var inHold = snapshot.Storages
+            .FirstOrDefault(s => s.Id == hold)?.Items
+            .FirstOrDefault(i => i.Id == material)?.Amount ?? 0;
+
+        PlanId? plan = null;
+        foreach (var candidate in snapshot.Plans)
+        {
+            if (candidate.State == PlanState.Active
+                && candidate.Goal.Item == material
+                && candidate.Destination == executor.LocalStorage
+                && (plan is not { } newest || candidate.Id.Value > newest.Value))
+            {
+                plan = candidate.Id;
+            }
+        }
+
+        var remainder = space.State == SpaceState.Preparing && space.Owed > 0
+            ? new OrderGoal(new ItemAmount(material, space.Owed), executor.LocalStorage)
+            : null;
+
+        return new SpacePreparation(space.State, material, space.Price, space.Fitted, inHold, plan, remainder);
+    }
+}
