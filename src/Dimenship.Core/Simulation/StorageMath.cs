@@ -130,9 +130,15 @@ internal sealed class StorageMath
 
     /// <summary>
     /// How much of the preparation material a space being prepared still needs sent, in milli-units:
-    /// its price, less what is fitted, what is in its buffer, and what every unfinished transfer of
-    /// the material into the buffer has still to deliver. Zero for any space that is not
+    /// its price, less what is fitted, the free stock in its buffer, and what every unfinished
+    /// transfer of the material into the buffer has still to deliver. Zero for any space that is not
     /// <see cref="SpaceState.Preparing"/>, and never below zero.
+    /// <para>
+    /// The buffer's <see cref="Free"/> stock and not what is present, because free stock is what the
+    /// commissioning phase fits (<c>SimulationEngine.FitSpaces</c>): a bulkhead some plan held there
+    /// would be counted toward the space and never fitted, so the remainder ordered around it would
+    /// leave the space short for good. One reading, so the two cannot disagree.
+    /// </para>
     /// <para>
     /// Read off the task registry and not off the plans, as a hangar's room is: a transfer's
     /// undelivered remainder is both what is ordered and not yet loaded and what is aboard its line,
@@ -151,7 +157,7 @@ internal sealed class StorageMath
 
         var material = preparation.Material;
         var buffer = facility.LocalStorage;
-        var owed = facility.Space.Price - facility.Space.Fitted - Available(buffer, material);
+        var owed = facility.Space.Price - facility.Space.Fitted - Free(buffer, material);
         foreach (var task in _state.Tasks.All)
         {
             if (task.IsFinished

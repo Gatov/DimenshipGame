@@ -110,6 +110,10 @@ public sealed partial class SimulationEngine
     /// blocks that restored the tasks' scripts but not a line's <c>Current</c>, which the cut may
     /// have cleared.
     /// </para>
+    /// <para>
+    /// A plan preparing a slot's space is refused outright (<see cref="RefuseAmendingPreparation"/>):
+    /// cancelling it and ordering what is still owed does the same, and cannot overship.
+    /// </para>
     /// </summary>
     public PlanApproval Amend(PlanId plan, long quantity)
     {
@@ -119,6 +123,8 @@ public sealed partial class SimulationEngine
             throw new ArgumentOutOfRangeException(
                 nameof(quantity), quantity, "An amend asks for at least one unit; cancel the plan to ask for none.");
         }
+
+        RefuseAmendingPreparation(committed);
 
         // Planned against the cut, so the facilities' queued load the planner balances on is the
         // load that will exist.
@@ -335,6 +341,19 @@ public sealed partial class SimulationEngine
         {
             RequireQueueable(script, executor);
         }
+
+        // The legs this move cuts no longer count toward a slot's buffer once cut, so the new legs
+        // are checked against what is owed plus what the cuts release, before either is made.
+        var released = new Dictionary<StorageId, long>();
+        foreach (var (task, by) in cuts)
+        {
+            if (task.IsTransfer)
+            {
+                released[task.Transfer.To] = released.GetValueOrDefault(task.Transfer.To) + by;
+            }
+        }
+
+        RefuseSurplus(scripts.Select(s => s.Script), released);
 
         var cut = new List<TaskInstance>();
         foreach (var (task, by) in cuts)
