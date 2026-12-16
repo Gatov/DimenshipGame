@@ -222,6 +222,8 @@ Factory Alpha forms and finishes, and both Matter Reactors are joined to it by t
 > **Recovery invariant**  
 > From any recoverable game state, operational time + energy + the hydrogen source must provide a path back to basic expedition capability.
 
+How far that path reaches is a limit of the design, not an accident. Emergency synthesis leads back to one miner in about 75 to 90 game minutes: the extractor gathers the hydrogen, which is most of that time, and the reactor and the factory then make the metal and the bot. It does not lead back to a Launch Pad in any reasonable time, because a pad's metal would take about 25 game hours. A player who spends the opening metal before the first pad restarts. So early in the game a restart costs only the opening minutes. The planner chooses synthesis by itself, only when the hold cannot pay for the ordinary recipe and the vessel cannot mine, so there is no emergency button to press; the player orders the miner and the order finishes on its own.
+
 ### 5.10 Equipment, Salvage and Facility Upgrades
 
 Progression is expressed through equipment, facility upgrades and the completion of an unfinished vessel (§5.11). All three use the production layer already described; none introduces a parallel system.
@@ -273,12 +275,14 @@ The opening schematic is quieter for it: the player reads the few systems that w
 
 **Price.** Preparing a slot costs **Bulkheads**, which the opening facilities can make and nothing else consumes. The price rises with each slot prepared, whichever one it is, so the cost falls mainly on Factory time.
 
-| Slot prepared | Bulkheads | Expeditions (80 Matter Mix each) | Factory time, one factory |
-|---|---|---|---|
-| First | 6 | 3 | 48 min |
-| Second | 10 | 5 | 1 h 20 min |
-| Third | 16 | 8 | 2 h 10 min |
-| Fourth | 24 | 12 | 3 h 10 min |
+A bulkhead is a hull section of about 820 kg: 800 kg of Hardened Blank and four components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The prices in `docs/Dimenship Balance.md` (Preparing a slot) are these:
+
+| Slot prepared | Bulkheads | Metal | Expeditions (8,000 kg Matter Mix each) | Factory time, one factory |
+|---|---|---|---|---|
+| First | 6 | 4,920 kg | about 3 | 48 min |
+| Second | 10 | 8,200 kg | about 5 | 1 h 20 min |
+| Third | 16 | 13,120 kg | about 8 | 2 h 10 min |
+| Fourth | 24 | 19,680 kg | about 12 | 3 h 10 min |
 
 **Upgrades.** A factory or reactor has one upgrade socket, so its two upgrades are alternatives.
 
@@ -294,14 +298,14 @@ A faster facility needs faster lines, because its lines are sized to its present
 
 | Item | Cost |
 |---|---|
-| Opening hold | 2.4 Basic Metals, 18 Hydrogen, no Matter Mix |
-| Mission Dock unit | 0.4 Basic Metals (as shipped) |
-| Extraction bot | 2 Basic Metals (as shipped) |
-| Evidence bot | 3 Basic Metals (as shipped) |
-| Factory unit | 0.4 Basic Metals (as shipped) |
-| Matter Reactor unit | 0.4 Basic Metals (as shipped) |
+| Opening hold | 6,300 kg Basic Metals, 1,500 kg Hydrogen, no Matter Mix |
+| Mission Dock unit | 6,000 kg Basic Metals |
+| Extraction bot | 300 kg Basic Metals |
+| Evidence bot | 65 kg Basic Metals and 35 kg Technical Materials |
+| Factory unit | 10,000 kg Basic Metals |
+| Matter Reactor unit | 8,000 kg Basic Metals |
 
-The metals cover the first pad and the first extraction bot exactly; the hydrogen synthesizes as much again if the player misspends them, once emergency synthesis takes a quarter of the hydrogen it does now. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time.
+The metals cover the first pad and the first extraction bot exactly. The hydrogen is one miner's metal by synthesis, if the player misspends them: the planner chooses synthesis by itself when the hold cannot pay for the ordinary recipe and the vessel cannot mine (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time.
 
 ### 5.12 The Craft and Its Pad
 
@@ -322,7 +326,7 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
 
 > **Recovery after a loss**  
-> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe it takes more than four.
+> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe and its kilogram prices it takes about 77 game minutes, measured from a pad and an empty hold (`docs/Dimenship Balance.md`, Hydrogen, the way back).
 
 ## 6. Base Layer Without Base-Building
 
@@ -516,6 +520,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 
 ## 15. Revision Notes
 
+- v0.9.4: §5.9 and §5.11 are priced in kilograms (`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`, numbers in `docs/Dimenship Balance.md`). A bulkhead is about 820 kg, so the slot prices of 6, 10, 16 and 24 bulkheads stay and mean about 3, 5, 8 and 12 trips of 8,000 kg of Matter Mix; the opening hold and every unit cost are in kilograms. Emergency synthesis is the planner's choice and no longer a reactor button, and §5.9 states what it reaches: one miner in about 75 to 90 game minutes, and not a Launch Pad in any reasonable time. A player who spends the opening before the first pad restarts.
 - v0.9.3: Added §5.11, **the unfinished vessel**. The emergency departure left one Launch Pad nearly finished and nothing else started. A slot's space must be prepared, expensively, before a facility is built in it; the player chooses the order; upgrades are considerably cheaper and come first; and the opening hold barely finishes the first pad.
 - v0.9.3: Added §5.12, **the craft and its pad**. The craft is part of its Mission Dock, so a pad upgrade is a craft upgrade. The craft always returns. A failed expedition can lose its robots, and the cargo already loaded with them.
 - v0.9.3: Reworded §3 and §5.10 to match: failure can cost a crew, completing the vessel is progression beside upgrades, an empty slot is prepared before it is built, and "never lost" speaks of transport aboard the vessel and not of expeditions.

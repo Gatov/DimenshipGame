@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built, except Task 4 (deferred to the simpler room rules)
 
 **Goal:** Put the economy of `docs/Dimenship Balance.md` into the game: kilogram prices, an opening stock that one pad and one miner nearly empty, and a hydrogen path the planner can order. Orders that give their material back when cancelled (Task 4) wait for the simpler room rules.
 

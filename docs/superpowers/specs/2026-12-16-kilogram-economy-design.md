@@ -1,7 +1,7 @@
 # Kilogram Economy — Design
 
 Date: 2026-12-16
-Status: Draft
+Status: Built, except Task 4 (deferred to the simpler room rules)
 
 ## Goal
 
