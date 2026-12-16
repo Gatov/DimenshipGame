@@ -4,7 +4,7 @@
 
 Status: Draft
 
-**Goal:** Put the economy of `docs/Dimenship Balance.md` into the game: kilogram prices, an opening stock that one pad and one miner nearly empty, orders that give their material back when cancelled, and a hydrogen path the planner can order.
+**Goal:** Put the economy of `docs/Dimenship Balance.md` into the game: kilogram prices, an opening stock that one pad and one miner nearly empty, and a hydrogen path the planner can order. Orders that give their material back when cancelled (Task 4) wait for the simpler room rules.
 
 **Architecture:** The kernel gains two rules, each testable on today's content: a cancelled or amended order queues transfers that carry its unused material home, and the planner picks among an item's recipes by what the hold can pay for. Items gain a display unit that one formatter reads. The new numbers then land in one commit with the tests, replay scripts and demo checkpoints that depend on them.
 
@@ -23,11 +23,19 @@ A spike in a throwaway copy of the repository tried the two kernel rules before 
 
 Not tried: anything in the Godot project, and the display unit.
 
+**The spike ran on `478e9d8`.** Master has since gained the unfinished vessel and the co-input room rules (`a9a3852`), and the owner decided on 2026-12-16 (the spec's revision section):
+
+- A bulkhead is about 820 kg (800 kg of Hardened Blank and 4 components), so the unfinished vessel's slot prices of 6, 10, 16 and 24 bulkheads stay (Task 6).
+- The planner fallback replaces EMERGENCY SYNTHESIS, which Task 3 removes.
+- Task 4 waits for the simpler room rules, and is not built by this plan.
+
+The spike's results for Tasks 3 and 6 were taken before the co-input room rules, so their "no existing test changes" and "every script finishes" are expectations to check, not facts. A difference is reported, not fixed by moving a price.
+
 ## Global Constraints
 
 - `Dimenship.Core` references neither Godot nor `Dimenship.Shell`, and holds no `float`, `double` or `decimal`.
 - 1 kg and 1 piece are each 1,000 milli-units. `Units.MilliPerUnit` does not change.
-- Saves stay **version 5**. No save field is added.
+- Saves stay **version 6** (the unfinished vessel's). No save field is added.
 - Every command validates before it mutates. A refusal changes nothing.
 - Enums are appended to, never inserted into. Declaration order is the determinism contract.
 - The planner's supply stays the main hold's free stock and nothing else.
@@ -41,11 +49,12 @@ Not tried: anything in the Godot project, and the display unit.
 
 Inputs the spec implies and does not name, most likely first. Each has a test in the task shown.
 
-1. **Cancelling a paused (held) order.** Its material must still come home, though a held plan loads nothing. (Task 4)
-2. **Amending an order down to what the hold already covers.** The plan has no new work, so it completes at once; the material in its buffers must still come home. (Task 4)
-3. **Amending a bot order while a bot is being made and the hangar is nearly full.** The bot under way and the new goal must both fit, or the amend is refused. Otherwise a bot freezes the hangar line for good. (Task 4)
-4. **Saving while returned material is on its way.** The load must succeed and the material must land. (Task 4)
-5. **A draft left open while the hold changes.** It must switch recipe without duplicate rows, and a row the player locked must not move. (Task 3)
+1. **A draft left open while the hold changes.** It must switch recipe without duplicate rows, and a row the player locked must not move. (Task 3)
+2. **The unfinished vessel before its first miner.** A miner ordered with no metal and no Matter Mix plans on hydrogen and finishes by itself; ordering bulkheads before Pad 1 plans on what the hold covers and never strands Pad 1's metal behind Matter Mix that cannot come. (Task 3)
+3. **A slot prepared at the new bulkhead weight.** The fourth price, 24 bulkheads, arrives through a slot buffer that holds 25, and its supply line never freezes. (Task 6)
+4. **A game saved before the content change.** A version 6 save of the unfinished vessel keeps the prices it began with and loads without drift. (Task 6)
+
+Task 4's own review focus (a held order, an amend to what the hold covers, an overfull bot amend, a save on the way home) moves with it.
 
 ---
 
@@ -53,7 +62,7 @@ Inputs the spec implies and does not name, most likely first. Each has a test in
 
 **Files:**
 - Create: `src/Dimenship.Core/Presentation/ItemQuantity.cs`
-- Modify: `src/Dimenship.Core/Content/Archetypes.cs:26`, `Content/Json/ContentFiles.cs` (the item DTO), `Content/JsonContentSource.cs:262-292`, `Presentation/WaitCause.cs`, `Presentation/FacilityQueue.cs:70`, `Simulation/SimulationEngine.Expeditions.cs:175`, `src/Dimenship.ShellModel/Missions/EventNews.cs:94`
+- Modify: `src/Dimenship.Core/Content/Archetypes.cs`, `Content/Json/ContentFiles.cs` (the item DTO), `Content/JsonContentSource.cs` (the item loader), `Presentation/WaitCause.cs`, `Presentation/FacilityQueue.cs`, `Simulation/SimulationEngine.Expeditions.cs` (the launch refusal), `Simulation/SimulationEngine.Space.cs` (the two surplus-bulkhead refusals), `src/Dimenship.ShellModel/Missions/EventNews.cs`. Line numbers moved with master; find each by `grep -n "Units.Format"`.
 - Modify: `dimenship/content/catalog/items.json`, `dimenship/content/CLAUDE.md`
 - Test: `tests/Dimenship.Core.Tests/Presentation/ItemQuantityTests.cs` (create), `Content/ContentTree.cs`, `Content/WorkpieceLoaderTests.cs`, `Content/HangarLoaderTests.cs`, `WorldBuilder.cs:67`, `Simulation/ExpeditionTests.cs:699`
 
@@ -85,7 +94,7 @@ Expected: does not compile, `ItemQuantity` is missing.
 
 - [ ] **Step 4: Implement.** `Format` is integer arithmetic and `CultureInfo.InvariantCulture`. `Short` truncates toward zero when the magnitude is at least one whole unit, and is `Format` otherwise. The loader accepts exactly `"kg"` and `"count"`. In `items.json`, `"kg"` for `matter_mix`, `hydrogen`, `basic_metals`, `technical_materials`, `plate_blank`, `hardened_blank`; `"count"` for every other item. Test trees and `WorldBuilder` use kilograms, except bots and construction units.
 
-- [ ] **Step 5: Move the kernel's and `EventNews`' own sentences onto it.** `WaitCause` and the launch refusal use `Format`; `EventNews` uses `Short`. The refusal then reads `'hangar' has ×1 bot free to send; the site needs ×2.`; update `ExpeditionTests.cs:699` and any `EventNews` test to the new text.
+- [ ] **Step 5: Move the kernel's and `EventNews`' own sentences onto it.** `WaitCause`, the launch refusal and the surplus-bulkhead refusals use `Format`; `EventNews` uses `Short`. The refusal then reads `'hangar' has ×1 bot free to send; the site needs ×2.`; update `ExpeditionTests.cs:699` and any `EventNews` test to the new text.
 
 - [ ] **Step 6: Note `unit` beside `workpiece` and `bot` in `dimenship/content/CLAUDE.md`,** then run `dotnet test tests/Dimenship.Core.Tests && dotnet test tests/Dimenship.ShellModel.Tests && dotnet test tests/Dimenship.Replay.Tests`. Expected: all pass.
 
@@ -105,7 +114,7 @@ Expected: does not compile, `ItemQuantity` is missing.
 
 - [ ] **Step 1: Add the two `Labels` methods.**
 
-- [ ] **Step 2: Replace `Units.Format*` at every item quantity.**
+- [ ] **Step 2: Replace `Units.Format*` at every item quantity.** The line numbers below are from `478e9d8` and have moved; `grep -n "Units.Format" <file>` finds each. Master added three sites: `Labels.Pieces` (the `6 BULKHEADS` reading, which becomes `Labels.Quantity` plus the label), and the preparation rows in `panels/FacilityInspectorPanel.Space.cs` and the `PREPARING 4/6` readings in `focus/ExecutorCard.cs` / `focus/NodeCard.cs` if they format a quantity. The synthesis rows in `FacilityInspectorPanel.Space.cs` go in Task 3, not here.
 
 | File (`dimenship/scripts/ui/`) | Lines today | Use |
 |---|---|---|
@@ -135,9 +144,11 @@ Where a count is followed by the item's label, keep the order `×1 EXTRACTION BO
 ### Task 3: The planner picks a recipe the hold can pay for
 
 **Files:**
-- Modify: `src/Dimenship.Core/Planning/IWorldView.cs`, `Simulation/EngineWorldView.cs` (both views), `Simulation/SimulationEngine.cs:293-307`, `Planning/Draft/PlanDraftEditor.cs:379-460`
-- Modify: `src/Dimenship.Core/CLAUDE.md`
-- Test: `tests/Dimenship.Core.Tests/Planning/RecipeChoiceTests.cs` (create), `Simulation/EngineWorldViewTests.cs`
+- Modify: `src/Dimenship.Core/Planning/IWorldView.cs`, `Simulation/EngineWorldView.cs` (both views), `Simulation/SimulationEngine.cs` (the engine's own view), `Planning/Draft/PlanDraftEditor.cs` (`Require` and the expansion)
+- Delete: `src/Dimenship.Core/Presentation/EmergencySynthesis.cs`, `tests/Dimenship.Core.Tests/Presentation/EmergencySynthesisTests.cs`
+- Modify: `dimenship/scripts/ui/panels/FacilityInspectorPanel.Space.cs` (the `Synthesis` row), `tools/Dimenship.Replay/UnfinishedPlay.cs` (the `Synthesize` step), `tests/Dimenship.Core.Tests/Content/ShippedScenarioTests.cs` (`EmergencySynthesis_TakesOneAndAHalfHydrogenARun_…`)
+- Modify: `src/Dimenship.Core/CLAUDE.md`, `dimenship/scripts/ui/CLAUDE.md`, `tools/Dimenship.Replay/CLAUDE.md`, `docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md` Decision 7
+- Test: `tests/Dimenship.Core.Tests/Planning/RecipeChoiceTests.cs` (create), `Simulation/EngineWorldViewTests.cs`, `tests/Dimenship.Replay.Tests/UnfinishedPlayTests.cs`
 
 **Interfaces:**
 - Produces: `bool IWorldView.CanMine { get; }`
@@ -165,13 +176,17 @@ Run: `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~Recipe
 
 - [ ] **Step 4: Let an open draft choose again.** In `Require`, a preserved production row with neither lock and with a shortfall takes the fresh path when `ChooseRecipe` names another schematic than its own. A row with the quantity or the facility locked keeps its recipe. Its step id is reused, because `Mint` looks the key up.
 
-- [ ] **Step 5: Run** the three suites as in Task 1 Step 6. Expected: all pass, with no existing test changed.
+- [ ] **Step 5: Remove EMERGENCY SYNTHESIS.** Delete the projection and its tests, the inspector's `Synthesis` row, and `UnfinishedPlay.Synthesize`: the policy's `MakeMiners` already orders a miner, and with no miner and no Matter Mix that order now plans on hydrogen. Replace `EmergencySynthesis_TakesOneAndAHalfHydrogenARun_…` with `TheUnfinishedVessel_WithNoMetalAndNoMiner_AMinerOrder_PlansOnHydrogen`: on `Shipped.Unfinished`, spend the opening metals on something else, order one extraction bot, and assert the draft names `synthesize_basic` and the bot reaches the hangar. Add `UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner` if the existing misspent-metals test pressed the button. Rewrite the notes that describe the button in the three `CLAUDE.md` files, and mark the unfinished vessel spec's Decision 7 button paragraph superseded by this plan's spec.
 
-- [ ] **Step 6: Add the rule to the planner notes in `src/Dimenship.Core/CLAUDE.md`** and commit `feat: the planner falls back to a recipe the hold can pay for`
+- [ ] **Step 6: Run** the three suites as in Task 1 Step 6. Expected: all pass. Tests on the default vessel should not change (the spike's result); unfinished-vessel tests may, because before the first miner its hydrogen now pays for orders short of metal. Report each one that moves and why, before changing it.
+
+- [ ] **Step 7: Add the rule to the planner notes in `src/Dimenship.Core/CLAUDE.md`** and commit `feat: the planner falls back to a recipe the hold can pay for, and the synthesis button goes`
 
 ---
 
-### Task 4: A cancelled order sends its material home
+### Task 4: A cancelled order sends its material home (deferred)
+
+**Not built by this plan.** The owner chose, on 2026-12-16, to build it after the simpler room rules that follow the co-input change (`docs/reviews/2026-12-16-known-issues.md`). The co-input change rewrote `SimulationEngine.Claims.cs`, `StorageMath` and the transport phase, so this task's line references and the spike's result are from `478e9d8` and must be tried again on the rules then in force. It may also close known issues 3 and 4 (an amend or a lone order leaving material stranded). Its tests, including the cancel-at-any-tick balance test that was in Task 6, go with it. The later tasks below do not depend on it.
 
 **Files:**
 - Create: `src/Dimenship.Core/Simulation/SimulationEngine.Returns.cs`
@@ -235,7 +250,7 @@ Run: `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~Cancel
 
 **Interfaces:**
 - Produces: `Scenario Scenario.WithHoldStock(IReadOnlyList<ItemAmount> stock)`, a copy whose `Hold` storage has `stock` as its `Initial`
-- Produces: `ReplayScript.Stock`, an `IReadOnlyList<ItemAmount>?`, null when the script has no `stock`
+- Produces: `ReplayScript.Stock`, an `IReadOnlyList<ItemAmount>?`, null when the script has no `stock`, the record's last parameter after master's `BuildOrder`. The loader's `openingStock` (scenario JSON) already replaces a base's stock; `WithHoldStock` is the code-level copy a script needs, and may share its helper.
 - Produces: `Shipped.StockedVessel` (a `Scenario`) and `Shipped.StockedEngine()`, the default vessel with 100,000 kg of matter mix and 40,000 kg of basic metals
 
 - [ ] **Step 1: Write the failing tests:** `AScriptsStock_ReplacesTheHoldsOpeningStock` (an item the list leaves out starts at 0); `AScriptWithNoStock_RunsOnTheScenariosOwn`; `ABadStockEntry_IsReportedByPath`, one case each for an unknown item, a missing or non-positive quantity, an item named twice, and a workpiece or bot (paths `stock[0].item`, `stock[0].quantity`). Run `dotnet test tests/Dimenship.Replay.Tests --filter "FullyQualifiedName~Stock"`; expected: does not compile.
@@ -253,7 +268,7 @@ Run: `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~Cancel
 One commit: content, tests, scripts and checkpoints cannot pass apart.
 
 **Files:**
-- Modify: `dimenship/content/manifest.json`, `catalog/{items,schematics,storages,facilities,transports,strata}.json`, `scenarios/default_vessel.json`
+- Modify: `dimenship/content/manifest.json`, `catalog/{items,schematics,storages,facilities,transports,strata}.json`, `scenarios/default_vessel.json`, `scenarios/unfinished_vessel.json` (its `openingStock` and `notes`; the `prices` stay 6,000 / 10,000 / 16,000 / 24,000)
 - Modify: every file in `tools/Dimenship.Replay/scripts/`, `dimenship/scripts/ui/focus/loadouts/LoadoutCatalog.cs`, `dimenship/demo/checkpoints/`
 - Modify: `docs/Dimenship Balance.md`
 - Test: `tests/Dimenship.Core.Tests/Content/ShippedBalanceTests.cs` (create), and the tests listed in Step 5
@@ -268,21 +283,21 @@ One commit: content, tests, scripts and checkpoints cannot pass apart.
     // pad then miner finish; hold then has 0 metal and 1,000 kg of rock; an evidence bot ordered next is not made in 3,600 ticks
 [Test] public void OneRiftTrip_PaysForTheEvidenceBot_AndNotForASecond()
     // launch, land, Unload, order two evidence bots one after the other: the first is made, the second is not in 3,600 ticks
-[Test] public void AFactoryOrderCancelledAtAnyTick_GivesEveryKilogramBack([Values] bool minerAboard)
-    // every 7th tick of 0..900; within 200 ticks: every item's stock in the hold equals its stock on the vessel (hydrogen excepted: its extractor never stops)
-    // minerAboard: metal × 5 + rock == 32,500 kg. Otherwise metal >= 6,200 kg and rock == 1,500 kg, because the order planned hydrogen
-    // then the pad can be ordered and built
+[Test] public void TheUnfinishedOpening_PaysForOnePadAndOneMiner_AndNothingElse()
+    // Shipped.Unfinished: pad then miner finish; the hold then has 0 metal, 0 rock and 1,500 kg of hydrogen or more
+[Test] public void AFirstSpace_CostsAboutThreeRiftTrips()
+    // the first price's bulkheads, priced by their recipes back to Matter Mix, over one Rift yield: between 2.5 and 3.5
 [Test] public void WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes()
     // build the pad, clear the hold, order one extraction bot: in the hangar after 4,500 to 5,400 ticks (the spike measured 4,600)
 [Test] public void EverySchematic_FitsTheBufferOfEveryFacilityThatRunsIt()
     // for each facility and each schematic of its type: the sum of inputs/holdCapacity plus output/holdCapacity, in permille rounded up, is at most the buffer's permille
 ```
 
-- [ ] **Step 2: Write the numbers into the content** from the spec's Decision 2 (recipes) and Decision 3 (capacities, lines, sites, craft, opening stock, changeover), times 1,000. `contentVersion` is `0.3.0`. The buffer's 50 permille is written **twice**: `facility_buffer` in `storages.json`, and `bufferPermille` on every archetype in `facilities.json`. Rewrite each `notes` whose argument uses a changed number, and delete none.
+- [ ] **Step 2: Write the numbers into the content** from the spec's Decision 2 (recipes, with the 800 kg blank and bulkhead runs of the revision) and Decision 3 (capacities, lines, sites, craft, opening stock, changeover), times 1,000. `synthesize_basic` becomes 100,000 hydrogen for 20,000 metal, replacing master's 1,500 for 200; rewrite its `notes`, which still describe the button. The unfinished vessel opens with 6,300,000 `basic_metals` and 1,500,000 `hydrogen` and nothing else. `contentVersion` is `0.3.0`. The buffer's 50 permille is written **twice**: `facility_buffer` in `storages.json`, and `bufferPermille` on every archetype in `facilities.json`. Rewrite each `notes` whose argument uses a changed number, and delete none.
 
 - [ ] **Step 3: Run** `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~ShippedBalance"`. Expected: PASS. A failure here is a wrong number or a kernel fault; do not adjust a price to make it pass without asking the owner.
 
-- [ ] **Step 4: Give every replay script its stock and its new quantities.** `stock` is 100,000 kg of `matter_mix` and 40,000 kg of `basic_metals` in each. Ticks, destinations, priorities, assignments and commands do not change. Construction units stay at one.
+- [ ] **Step 4: Give every replay script its stock and its new quantities.** `stock` is 100,000 kg of `matter_mix` and 40,000 kg of `basic_metals` in each. Ticks, destinations, priorities, assignments and commands do not change. Construction units stay at one. A bulkhead now costs about eight times the metal the spike used, so a script with bulkheads may no longer finish on that stock: raise its stock, never its quantities, and say so in the commit. The `scripts/unfinished/` scripts take no stock; the unfinished vessel brings its own.
 
 | Scripts | Frames | Modules | Bulkheads | Components | Technical |
 |---|---:|---:|---:|---:|---:|
@@ -313,6 +328,8 @@ One commit: content, tests, scripts and checkpoints cannot pass apart.
 | `ControllerTests.SimpleReplenishment_…` | raise the frame order until its first order is unfinished at two readings |
 | `ReplayTests.AMoveCommand_…`, `AHeldPlansStock_…`, `ADemandStarvedForAnHour_…` | the fixture's order must outlast the command or the hour, so raise its quantity; the demands and reasons named stay |
 | `ExperimentTests.InSituationA_AHardeningAssignment_…` | Reactor Beta now works without the assignment, so total working ticks no longer prove it. Assert that Beta, and not Alpha, ran the assigned hardening runs |
+| Added by master, on the unfinished vessel: `ShippedScenarioTests`, `ScenarioSeederTests`, `SpacePreparationTests`, `SpacePreparationViewTests`, `DrawnGraphTests`, `PreparingFirstTests`, `ComposerModelTests`, `EventNewsTests`, `LaunchPadChoiceTests`, `MissionMonitorModelTests` | the opening hold's numbers and any wording of a quantity. Prices in bulkheads do not change |
+| `UnfinishedPlayTests.EverySlot_CanBeFirst_AndAllFourAreFinished` (`Slow`) | run all eight first choices. Record which finish all four in `docs/reviews/2026-12-16-known-issues.md` issue 1, and ignore by name only those that stall, citing it. Do not tune a price to make one finish |
 
 - [ ] **Step 6: Re-scale the Loadouts mock.** In `LoadoutCatalog.Fittings`, multiply every `BasicMetals` cost by 10 (the laser's 6,000 becomes 60,000, so 60 kg). Technical materials, components, modules and frames stay. The two demo presets read their recipes and need nothing.
 
@@ -323,7 +340,7 @@ Expected: the playthrough finishes near tick 1,898. If a suggestion in the last 
 
 - [ ] **Step 8: Run `dotnet test DimenshipGame.sln`.** Expected: all pass.
 
-- [ ] **Step 9: Update `docs/Dimenship Balance.md`:** Status `Built`; the rescue measured at the value Step 1 gives; "Not measured" loses the hydrogen path. Grep `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md` and `src/Dimenship.ShellModel/CLAUDE.md` for old numbers (`20 units`, `3600 / 6150`, `120000`, changeover 120) and correct them.
+- [ ] **Step 9: Update `docs/Dimenship Balance.md`:** Status `Built`; the slot table measured from the unfinished replays; the rescue measured at the value Step 1 gives; "Not measured" loses the hydrogen path. Grep `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md` and `src/Dimenship.ShellModel/CLAUDE.md` for old numbers (`20 units`, `3600 / 6150`, `120000`, changeover 120) and correct them.
 
 - [ ] **Step 10: Commit** `feat: the economy is priced in kilograms, and the opening buys one pad and one miner`
 
@@ -345,9 +362,9 @@ Expected: the playthrough finishes near tick 1,898. If a suggestion in the last 
 ### Task 8: Documents, and the game itself
 
 **Files:**
-- Modify: `docs/Game Design v0.9.md` §5.9 and its revision list, `docs/publisher-demo-rehearsal-sheet.md`, the design spec and this plan (Status `Built`)
+- Modify: `docs/Game Design v0.9.md` §5.9, §5.11 and its revision list, `docs/publisher-demo-rehearsal-sheet.md`, the design spec and this plan (Status `Built`)
 
-- [ ] **Step 1: GDD §5.9.** After the recovery invariant, add: emergency synthesis leads back to one miner in about 75 to 90 game minutes; it does not lead back to a Launch Pad in any reasonable time; a player who spends the opening before the first pad cancels what is unfinished, or restarts. Add a revision line.
+- [ ] **Step 1: GDD §5.9 and §5.11.** After the recovery invariant, add: emergency synthesis leads back to one miner in about 75 to 90 game minutes; it does not lead back to a Launch Pad in any reasonable time; a player who spends the opening before the first pad restarts. In §5.11, put the slot table in kilograms (6 bulkheads of about 820 kg, about 3 trips of 8,000 kg Matter Mix, and so on), the opening hold and unit costs in kilograms, and replace the sentence on emergency synthesis's quarter of the hydrogen with the planner choosing it. Its "Proposed, not decided" note stays. Add a revision line.
 
 - [ ] **Step 2: The rehearsal sheet.** Beat 5's wait is now about 81 seconds at ×5 without F8; say so beside its F8 entry. Targets stay.
 
@@ -355,6 +372,6 @@ Expected: the playthrough finishes near tick 1,898. If a suggestion in the last 
 
 - [ ] **Step 4: Rehearse.** `tools/rehearse.sh build/rehearsal/kilogram`. Expected: exit 0. Report any finding rather than changing a target.
 
-- [ ] **Step 5: Look at a new campaign by hand:** the storage card and inspector, a pad built, a miner assembled, a factory ordered and then cancelled with the metal seen returning, and a draft's row naming `synthesize_basic` when there is no miner and no rock. If Godot is not available for Steps 3 to 5, say they were not done.
+- [ ] **Step 5: Look at a new campaign and an unfinished vessel by hand:** the storage card and inspector, a pad built, a miner assembled, a slot's PREPARE SPACE reading 6 bulkheads and its preparation in kilograms of metal, a reactor with no synthesis button, and a draft's row naming `synthesize_basic` when there is no miner and no rock. If Godot is not available for Steps 3 to 5, say they were not done.
 
 - [ ] **Step 6: Commit** `docs: the recovery path and the demo sheet follow the kilogram economy`

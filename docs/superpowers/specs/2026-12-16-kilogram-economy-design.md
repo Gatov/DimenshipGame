@@ -23,6 +23,32 @@ progression."
   design", which left this pass to be done.
 - `docs/reviews/2026-10-09-k1-changeover-rebalance.md`: why a changeover is 120 ticks today.
 
+## After the unfinished vessel (revision, 2026-12-16)
+
+While this design was in review, master gained the unfinished vessel
+(`2026-12-15-unfinished-vessel-design.md`) and the co-input room rules
+(`2026-12-16-co-input-room-design.md`). The owner decided, on 2026-12-16:
+
+- **A bulkhead weighs about 820 kg:** 800 kg of Hardened Blank and 4 components. The unfinished
+  vessel's prices of 6, 10, 16 and 24 bulkheads therefore stay, and keep meaning about 3, 5, 8 and
+  12 Rift trips and the factory times GDD §5.11 gives. With the 100 kg bulkhead first drafted here,
+  a first space would cost under half a trip and stop being a long goal. Decision 2's blank and
+  bulkhead recipes are rescaled; nothing else in it moves.
+- **The planner fallback (Decision 5) replaces EMERGENCY SYNTHESIS.** The reactor's button, its
+  projection and the replay policy's step that pressed it are removed, superseding the unfinished
+  vessel spec's Decision 7 on that point. The miner order the replay policy already places then
+  plans on hydrogen by itself.
+- **Decision 4 waits for the simpler room rules** the owner asked for after the co-input change
+  (`docs/reviews/2026-12-16-known-issues.md`, issues 3, 4 and the closing note), so that it is
+  written once. Until then a cancel leaves material where it lies, as today, and a player who spends
+  the opening before the first pad restarts.
+
+*(Claude's call)* The unfinished vessel's opening hold becomes 6,300 kg of Basic Metals and 1,500 kg
+of Hydrogen, with no Matter Mix: exactly one pad and one miner, as its 2.4 Basic Metals were, and
+hydrogen for one miner, which is all synthesis is for in this economy. Free play and Campaign keep
+Decision 3's opening. Synthesis is Decision 2's 100 kg of hydrogen for 20 kg of metal, not master's
+1.5 for 0.2. Saves are version 6 since the unfinished vessel; this change still adds no save field.
+
 ## What is wrong today
 
 - The opening stock is worth about 760 units of metal; the pad and first miner cost 2.4.
@@ -94,9 +120,9 @@ Quantities are kilograms or pieces for one run. Effort and energy per run do not
 | `press_components` | 80 kg basic metals | 16 components |
 | `assemble_modules` | 16 components, 1 kg technical materials | 4 modules |
 | `assemble_frames` | 4 modules | 1 frame |
-| `form_blanks` | 80 kg basic metals | 80 kg plate blank |
-| `harden_blanks` | 80 kg plate blank | 80 kg hardened blank |
-| `assemble_bulkheads` | 80 kg hardened blank, 4 components | 1 bulkhead |
+| `form_blanks` | 800 kg basic metals | 800 kg plate blank |
+| `harden_blanks` | 800 kg plate blank | 800 kg hardened blank |
+| `assemble_bulkheads` | 800 kg hardened blank, 4 components | 1 bulkhead |
 | `assemble_dock_unit` | 6,000 kg basic metals | 1 unit |
 | `assemble_reactor_unit` | 8,000 kg basic metals | 1 unit |
 | `assemble_factory_unit` | 10,000 kg basic metals | 1 unit |
@@ -143,6 +169,8 @@ The manifest's `contentVersion` moves to `0.3.0`. Each file's `notes` that argue
 are rewritten with it.
 
 ### 4. A cancelled order gives its material back
+
+**Waits for the simpler room rules** (revision above). The rule below is approved and not yet built.
 
 Today a cancel frees what the order had claimed, but leaves it where it lies. Metal already carried
 into a factory's buffer stays there, and the planner counts only the main hold, so cancelling a

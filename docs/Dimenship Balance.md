@@ -78,9 +78,28 @@ A pad is sold with its craft.
 | Robot Module | 4 components + 0.25 kg Technical Materials | about 20 kg | 150 kg |
 | Robot Frame | 4 modules | about 81 kg | 600 kg |
 | Plate Blank, Hardened Blank | metal, kilogram for kilogram | | 5 kg per kg |
-| Bulkhead | 80 kg Hardened Blank + 4 components | 100 kg | 500 kg |
+| Bulkhead | 800 kg Hardened Blank + 4 components | about 820 kg | 4,100 kg |
 
 A frame now costs less than half of a miner. Before, it cost six miners.
+
+A bulkhead is a hull section, so it is the heaviest part: it carries the unfinished vessel's slot
+prices (below) at the trip counts GDD §5.11 was written for.
+
+## Preparing a slot (the unfinished vessel)
+
+The unfinished vessel opens with four slots as bare hull. Each is prepared with bulkheads before its
+facility can be built, and the price rises with each slot started, whichever it is. A Rift trip
+brings 8,000 kg of Matter Mix, which refines to 1,600 kg of metal.
+
+| Slot started | Bulkheads | Metal | In Matter Mix | Rift trips |
+|---|---:|---:|---:|---:|
+| First | 6 | 4,920 kg | 24,600 kg | about 3 |
+| Second | 10 | 8,200 kg | 41,000 kg | about 5 |
+| Third | 16 | 13,120 kg | 65,600 kg | about 8 |
+| Fourth | 24 | 19,680 kg | 98,400 kg | about 12 |
+
+The facility's own construction unit comes on top. Its opening hold is 6,300 kg of Basic Metals and
+1,500 kg of Hydrogen, with no Matter Mix: one pad and one miner, and hydrogen for one miner more.
 
 Neither shipped bot is built from these parts yet. When bots are assembled from a frame and
 fittings, the frame and its fittings must add up to the prices above, or the opening breaks.
@@ -106,8 +125,9 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
 - **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. A player who
-  spends the opening metal before the first pad can cancel an unfinished order and get its unused
-  material back, or restart: nothing but the opening minutes is lost.
+  spends the opening metal before the first pad restarts: nothing but the opening minutes is lost.
+  Once a cancelled order gives its unused material back, cancelling will do as well; that waits for
+  the simpler room rules.
 - **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
