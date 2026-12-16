@@ -22,8 +22,8 @@ The 60 tree is `dimenship/content` as shipped. The 120 tree is a copy of it in a
 lines changed, `"switchOverTicks": 60,` to `"switchOverTicks": 120,`, one per facility archetype (the `notes`
 text beside them still says 60, and was not touched). `diff -r` shows eight differing lines, four pairs.
 
-The four scripts were run under `queue-order` (QO) and `improved` (Imp) against both trees, sixteen runs, with
-the harness built once (`dotnet build tools/Dimenship.Replay`):
+The four scripts were run under `queue-order` (QO) and `improved` (Imp) against both trees, sixteen runs, and
+`e1-c-held-out` the same way, four more, twenty in all, with the harness built once (`dotnet build tools/Dimenship.Replay`):
 
 ```
 dotnet run --no-build --project tools/Dimenship.Replay -- <content root> \
@@ -89,8 +89,8 @@ under `improved` to within 2 ticks; it is the same story and its table is not re
 
 | Demand | Committed | QO 60 | QO 120 | Imp 60 | Imp 120 |
 |---|---:|---:|---:|---:|---:|
-| `build_factory_c` | 0 | 285 | 345 | 285 | 2423 |
-| `upgrade_modules` | 0 | 1202 | 1406 | 2195 | 3460 |
+| `build_factory_c` | 0 | 285 | 345 | 285 | 2,423 |
+| `upgrade_modules` | 0 | 1202 | 1406 | 2,195 | 3,460 |
 | `upgrade_technical` | 0 | 633 | 693 | 1527 | 2219 |
 | `expedition_bulkheads` | 300 | 1858 | 2182 | 978 | 1987 |
 | Changeovers, count / ticks | | 8 / 480 | 7 / 840 | 13 / 760 | 32 / 3,094 |
@@ -110,7 +110,7 @@ under `improved` to within 2 ticks; it is the same story and its table is not re
   everything else suffers: `build_factory_c` is ready at 2,423 instead of 285, `upgrade_modules` at 3,460 instead of
   2,195, and the controller pays 32 changeovers and 3,094 ticks of switching against 13 and 760.
 - **Under QO the expansion's own demands finish sooner at 60 as well** (`upgrade_modules` 1,202 against 1,406),
-  which fits the changeover being paid more often than it is saved; the run does not isolate the cause.
+  so the lower price helps queue order across the board. The run does not isolate why.
 
 ### Situation C, held out, reported once
 
@@ -138,14 +138,18 @@ neither better nor worse at either value. Under QO everything finishes, last at 
 
 **Yes.** Under plain queue order the urgent bulkheads in B are ready 870 ticks (88%) later than on a quiet vessel,
 and the improved controller has them 10 ticks sooner than the quiet time. In A, queue order makes each expedition's
-bulkheads wait 336 to 398 ticks where the improved controller has them at 4.
+bulkheads wait 336 to 398 ticks where, from the second expedition on, the improved controller has them at 4.
 
-Two cautions, so the answer is not read as more than it is:
+Three cautions, so the answer is not read as more than it is:
 
 - **It is not the changeover price that carries the cost at 60.** QO in B pays only 480 ticks of changeover, the
   improved controller 760, and the improved controller still finishes 880 ticks sooner. So the lost time is
   not changeover ticks. The likely place is the order the queue serves work in and room at a buffer taken first
   come, first served (known issue 8); these runs measure that the loss exists, not which mechanism makes it. The price makes it worse at 120 (+1,074 for QO), and 60 does not remove it.
+- **`improved` pays for the bulkheads with the expansion, at 60 as well as at 120.** In B at 60 it is much slower
+  than queue order on the expansion work: `upgrade_modules` 2,195 against 1,202 (+993), `upgrade_technical` 1,527
+  against 633 (+894), and 13 changeovers against 8. It trades the expansion for the bulkheads. At 120 the trade
+  is worse (see Situation B), but it is not a 120-only cost.
 - **`improved` is a restock policy as well as a scheduler.** In A its readiness of 4 is a hold already stocked, not
   a shorter changeover. The experiment shows that ordering matters at 60, not that grouping alone is what pays.
 
@@ -157,7 +161,9 @@ Two cautions, so the answer is not read as more than it is:
 - 120 makes everything slower under QO, by about a quarter in A, 324 ticks in B's bulkheads, and 60 to 120 ticks
   on every build, which the Changeover section's demo timings already count against it.
 - 120 hurts the reference controller worst: in B it turns a 978-tick bulkhead run into 1,987 and moves
-  `build_factory_c` from 285 to 2,423. 60 is the value at which `improved` still behaves as designed.
+  `build_factory_c` from 285 to 2,423. At 60 the improved controller's bulkhead gain still comes at the
+  expansion's expense (see the cautions above), only a smaller one than at 120. Nothing measured here shows that 60
+  makes the controller good, only that it hurts it less than 120 does.
 
 The measurement does not move the kilogram recipes or the Changeover section's reasons for 60 (a new kind of bot
 makes a factory change over, an evidence bot makes the reactor change over twice).
