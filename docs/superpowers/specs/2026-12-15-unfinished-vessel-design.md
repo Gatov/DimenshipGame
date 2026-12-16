@@ -189,6 +189,14 @@ commits a fixed plan that carries the hold's Hydrogen to the reactor, up to one 
 synthesizes, and returns the metals. A planner fallback was rejected because it would change plans
 and replays everywhere; a general recipe picker is more than this needs.
 
+> **Superseded, 2026-12-16** by `2026-12-16-kilogram-economy-design.md` (its revision section and
+> Decision 5). The owner chose the planner fallback after all: an item with several recipes is made
+> by the first the hold can pay for, or, on a vessel with no miner, by the first a passive source
+> feeds. A miner ordered with no metal and no Matter Mix therefore plans on hydrogen by itself, and
+> the EMERGENCY SYNTHESIS button, its projection and the replay policy's step that pressed it were
+> removed. The default vessel's plans and replays did not move. The opening hold and the cheaper
+> synthesis above stand until that spec's later tasks rescale them.
+
 ### 8. The graph lays out everything and draws what exists
 
 Routes are worked out once for every authored line, as now, and lines or clamps that touch an

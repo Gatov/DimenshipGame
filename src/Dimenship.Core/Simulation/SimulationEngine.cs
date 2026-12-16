@@ -374,6 +374,8 @@ public sealed partial class SimulationEngine : IWorldView
     /// <inheritdoc cref="EngineWorldView.InHold"/>
     public long InHold(ItemId item) => _view.InHold(item);
 
+    bool IWorldView.CanMine => _view.CanMine;
+
     /// <summary>The facility or line a task is queued on, facilities first, as the indexes were built.</summary>
     private IExecutorInstance? ExecutorOf(ExecutorId id) =>
         _facilitiesById.TryGetValue(id, out var facility) ? facility

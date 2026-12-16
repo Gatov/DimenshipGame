@@ -110,6 +110,23 @@ public interface IWorldView
     long InHold(ItemId item);
 
     /// <summary>
+    /// Whether the vessel has, or will have, a bot that a site with a yield takes: one in any
+    /// storage (a hangar, a factory buffer), on a belt, crewing a trip still under way, or the
+    /// output of unfinished production. The planner asks it only when no recipe for an item is
+    /// covered by the hold (<c>2026-12-16-kilogram-economy-design.md</c>, Decision 5): a vessel that
+    /// can mine waits for the first recipe's mined input, and one that cannot plans on what a
+    /// passive source makes instead.
+    /// <para>
+    /// It is a question about the world and not about the plan, and it reads every place a bot can
+    /// be, because a miner the view missed would be read as none, and an order then committed to
+    /// synthesis would spend hydrogen while a trip was bringing the rock home. A miner being made
+    /// counts, or the first miner's own order would read the vessel as one that cannot mine and send
+    /// every later order to the passive source while the miner was on the line.
+    /// </para>
+    /// </summary>
+    bool CanMine { get; }
+
+    /// <summary>
     /// Whether the player may build from a schematic. The planner asks the world rather than the
     /// catalog: what is unlocked is a property of campaign progress, and the catalog holding that
     /// set today is where it lives, not where it belongs.

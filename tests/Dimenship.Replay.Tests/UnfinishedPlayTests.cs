@@ -152,6 +152,47 @@ public class UnfinishedPlayTests
             "the first slot is prepared, two trips launched, and the first trip's cargo unloaded");
     }
 
+    /// <summary>
+    /// Spends every opening metal on components before the policy's first move, which is the
+    /// misspend the reactor's EMERGENCY SYNTHESIS once existed for, and then lets the policy play.
+    /// </summary>
+    private sealed class Misspend(IController inner) : IController
+    {
+        private bool _spent;
+
+        public string Name => inner.Name;
+
+        public void Decide(ControllerContext context)
+        {
+            if (!_spent)
+            {
+                _spent = true;
+                context.Order(new ItemAmount(new ItemId("component"), 1_200));
+            }
+
+            inner.Decide(context);
+        }
+    }
+
+    [Test]
+    public void AVesselThatMisspentItsMetals_StillGetsAMiner()
+    {
+        // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5: with no metal, no
+        // Matter Mix and no miner, the policy's own orders for Pad 1 and a miner plan on hydrogen, and
+        // nothing presses a synthesis button, which the shell no longer has.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 3 * Units.TicksPerHour };
+        var watch = new Watch(new Misspend(Policies.Create("attentive")!));
+
+        var result = Replay.Run(
+            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+
+        Assert.That(result.ControllerOrders[0].Demand.Goal.Item.Value, Is.EqualTo("component"));
+        var miner = result.ControllerOrders.First(o => o.Demand.Goal.Item.Value == "extraction_bot");
+        Assert.That(miner.ReadyAtTick, Is.Not.Null, ReplayReport.Format(result));
+        Assert.That(watch.PadBuiltAt, Is.Not.Null, "Pad 1 is built from hydrogen too");
+        Assert.That(watch.Trips, Is.Not.Empty, "and the miner flies");
+    }
+
     [Test]
     public void OneBuildOrder_RunTwice_GivesByteIdenticalReports()
     {

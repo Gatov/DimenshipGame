@@ -12,12 +12,14 @@ namespace Dimenship.Ui;
 /// <summary>
 /// The inspector's controls for an unfinished vessel
 /// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, What the player sees and
-/// Decisions 2, 3 and 7): PREPARE SPACE on a bare slot, which orders nothing, ORDER for what a
-/// preparing slot still owes, and a built reactor's EMERGENCY SYNTHESIS. Every reading comes from a kernel projection
-/// (<see cref="SpacePreparation"/>, <see cref="EmergencySynthesis"/>) and every word naming the
-/// material from the catalog, so this file decides only what to show and which command a press
-/// sends. A part of the panel and not a panel of its own, because it shares the one action button,
-/// the feedback line and the rows, and a second panel would have a second selection to disagree with.
+/// Decisions 2 and 3): PREPARE SPACE on a bare slot, which orders nothing, and ORDER for what a
+/// preparing slot still owes. Every reading comes from a kernel projection
+/// (<see cref="SpacePreparation"/>) and every word naming the material from the catalog, so this
+/// file decides only what to show and which command a press sends. A reactor once had EMERGENCY
+/// SYNTHESIS here too; the planner now plans on hydrogen by itself when nothing else can pay
+/// (<c>2026-12-16-kilogram-economy-design.md</c>, Decision 5), so the button went. A part of the
+/// panel and not a panel of its own, because it shares the one action button, the feedback line and
+/// the rows, and a second panel would have a second selection to disagree with.
 /// </summary>
 public sealed partial class FacilityInspectorPanel
 {
@@ -173,43 +175,5 @@ public sealed partial class FacilityInspectorPanel
         ShowRefusal(_context.Actions.PlanApproved(draft) is PlanApprovalRefused refused
             ? Labels.Refusal(refused)
             : null);
-    }
-
-    /// <summary>
-    /// A built reactor's EMERGENCY SYNTHESIS (spec Decision 7): hidden where the projection offers
-    /// none, and otherwise a row saying what one press makes, or why it cannot be pressed. One press
-    /// and no second: the order is cut to what the hold's free input covers, and a second press
-    /// while it runs is disabled by the projection's own <see cref="EmergencySynthesis.UnderWay"/>.
-    /// </summary>
-    private void Synthesis(WorldSnapshot snapshot, ExecutorState executor)
-    {
-        if (EmergencySynthesis.For(ShellContent.Catalog, Playing, snapshot, executor.Id) is not { } synthesis)
-        {
-            return;
-        }
-
-        var (text, color) = synthesis.Reason switch
-        {
-            SynthesisReason.Available => (
-                $"{Units.FormatCompact(synthesis.Takes.Quantity)} {Labels.Item(synthesis.Takes.Item)} → "
-                + $"{Units.FormatCompact(synthesis.Makes.Quantity)} {Labels.Item(synthesis.Makes.Item)}",
-                ShellPalette.TextPrimary),
-            SynthesisReason.UnderWay => ("SYNTHESIZING", ShellPalette.TextPrimary),
-            SynthesisReason.ShortOfARun => (
-                $"NEEDS {Units.FormatCompact(synthesis.PerRun.Quantity)} {Labels.Item(synthesis.PerRun.Item)}",
-                ShellPalette.StateWarn),
-            SynthesisReason.LineNotBuilt => ("LINE NOT BUILT", ShellPalette.StateWarn),
-            _ => ($"UNWORDED REASON ({synthesis.Reason.ToString().ToUpperInvariant()})", ShellPalette.StateWarn),
-        };
-        Row("SYNTHESIS", text, color, null, new IconRef("item", synthesis.Makes.Item.Value));
-
-        _actionButton.Text = synthesis.UnderWay ? "SYNTHESIZING" : "EMERGENCY SYNTHESIS";
-        _actionButton.Disabled = synthesis.Order is null;
-        _actionButton.Visible = true;
-        if (synthesis.Order is { } order)
-        {
-            _pendingActionCommand = () =>
-                ShowRefusal(_context?.Actions.Execute(order) is CommandRefused refused ? Labels.Refusal(refused) : null);
-        }
     }
 }

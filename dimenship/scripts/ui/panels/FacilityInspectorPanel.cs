@@ -30,9 +30,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <summary>
     /// The construction action, outside the recycled <see cref="DetailRow"/>s: nothing in that
     /// index-reconciled mechanism can be clicked, so the one row that needs to be is a real
-    /// persistent child instead. BUILD and VIEW PLAN on an unbuilt slot, PREPARE SPACE and ORDER on
-    /// an unprepared one, and EMERGENCY SYNTHESIS on a reactor that offers it (the
-    /// <c>FacilityInspectorPanel.Space.cs</c> part) — see <see cref="OnSnapshot"/> and
+    /// persistent child instead. BUILD and VIEW PLAN on an unbuilt slot, and PREPARE SPACE and ORDER
+    /// on an unprepared one (the <c>FacilityInspectorPanel.Space.cs</c> part) — see <see cref="OnSnapshot"/> and
     /// <see cref="Executor"/> — and hidden by default so every other selection leaves it alone.
     /// </summary>
     private Button _actionButton = null!;
@@ -53,7 +52,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private string? _actionFor;
 
     /// <summary>
-    /// The refusal of the last action pressed here (BUILD, PREPARE, ORDER, EMERGENCY SYNTHESIS),
+    /// The refusal of the last action pressed here (BUILD, PREPARE, ORDER),
     /// worded by <see cref="Labels.Refusal(CommandRefused)"/>, and shown until the selection changes.
     /// </summary>
     private string? _refusal;
@@ -383,7 +382,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         Row("SETUP", Conditions.Setup(condition));
         Power(executor);
-        Synthesis(snapshot, executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
         {

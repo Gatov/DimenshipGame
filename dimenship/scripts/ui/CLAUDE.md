@@ -132,17 +132,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Operations. A built facility's QUEUE renders `FacilityQueue`. A `DetailRow` whose line names a
   plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
   plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
-  are worded by `Labels.Issue` and nowhere else. **It also prepares a bare slot and offers a reactor's
-  emergency synthesis** (unfinished vessel spec Decisions 3 and 7; `FacilityInspectorPanel.Space.cs`). A bare
+  are worded by `Labels.Issue` and nowhere else. **It also prepares a bare slot** (unfinished vessel
+  spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
   sends a command); a preparing slot then offers VIEW PLAN, or ORDER BULKHEADS for `SpacePreparation.Remainder`,
   which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
-  over `snapshot.PreparationMaterial`. EMERGENCY SYNTHESIS is one press on `EmergencySynthesis.Order`, disabled
-  with its `Reason` worded in the row. Because CONFIRM PREPARE orders nothing, preparing a slot before building
+  over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
-  `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`), and synthesis stays the way back from a
-  stall the player orders themselves. **The side zone is a fixed width**
+  `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor's EMERGENCY SYNTHESIS button was
+  removed (`2026-12-16-kilogram-economy-design.md`, Decision 5): a player with no metal and no miner presses
+  ASSEMBLE on a miner, and the planner plans it on hydrogen by itself. **The side zone is a fixed width**
   (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value

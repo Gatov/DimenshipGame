@@ -1,4 +1,6 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -91,14 +93,43 @@ public class ShippedScenarioTests
     }
 
     [Test]
-    public void EmergencySynthesis_TakesOneAndAHalfHydrogenARun_SoTheExtractorAloneCanReplaceAMiner()
+    public void TheUnfinishedVessel_WithNoMetalAndNoMiner_AMinerOrder_PlansOnHydrogen()
     {
-        // Decision 7: 1.5 Hydrogen a run instead of 6, shared by every scenario. The planner never
-        // picks it (separate_basic, declared first, also makes Basic Metals), so no plan moves.
-        var recipe = Shipped.Catalog.Schematics.Get(new SchematicId("synthesize_basic"));
+        // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5, which replaced
+        // the reactor's EMERGENCY SYNTHESIS: a player who spent the opening metals on something else
+        // presses ASSEMBLE on a miner once, and the order plans on hydrogen and finishes by itself.
+        var catalog = Shipped.Catalog;
+        var engine = SimulationEngine.NewGame(catalog, Shipped.Unfinished);
+        Accept(engine, new OrderGoal(new ItemAmount(DefaultVessel.Component, 1_200)));
+        Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "every opening metal went into components");
 
-        Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(new ItemId("hydrogen"), 1_500) }));
-        Assert.That(recipe.Output, Is.EqualTo(new ItemAmount(new ItemId("basic_metals"), 200)));
+        var miner = RecipeOrder.For(catalog, Shipped.Unfinished, DefaultVessel.ExtractionBot)!.Order;
+        var draft = PlanDraftEditor.Create(miner.Goal, engine, miner.Destination);
+
+        Assert.That(
+            draft.Steps.Select(s => s.Work).OfType<DraftProduce>().Select(p => p.Schematic),
+            Has.Member(DefaultVessel.SynthesizeBasic).And.No.Member(new SchematicId("separate_basic")),
+            "no Matter Mix and no miner: the metals are synthesized from hydrogen");
+        Assert.That(draft.IsCommittable, Is.True, string.Join("; ", draft.Issues));
+
+        Accept(engine, miner);
+        var bound = Units.TicksPerHour * 3;
+        for (var tick = 0L; tick < bound && !MinerInTheHangar(engine); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(MinerInTheHangar(engine), Is.True, $"no miner reached the hangar within {bound} ticks");
+    }
+
+    private static bool MinerInTheHangar(SimulationEngine engine) =>
+        engine.Snapshot.Storages.Single(s => s.Id == DefaultVessel.Hangar).Items
+            .Any(i => i.Id == DefaultVessel.ExtractionBot && i.Amount >= SimulationEngine.WholeConstructionUnit);
+
+    private static void Accept(SimulationEngine engine, Command command)
+    {
+        var result = engine.Execute(command);
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
     [Test]

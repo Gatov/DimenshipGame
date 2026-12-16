@@ -49,10 +49,12 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   know it works"). A script may carry `buildOrder`, bare slots of its scenario, each once; the
   `scripts/unfinished/first-*.json` scripts give one per first choice. The policies `attentive`
   and `relaxed` (`UnfinishedPlay`, rest 0 and 600 ticks between an unloaded pad and the next trip)
-  build Pad 1, make miners, fly, unload, synthesize when the metals are gone, and, once Pad 1 is built,
+  build Pad 1, make miners, fly, unload, and, once Pad 1 is built,
   prepare and build the first unbuilt slot of the order (its bulkheads in one order for the whole remainder, which
   `SpacePreparation.Remainder` offers and withdraws while a plan covers it), each move through a shell projection.
-  The first space waits for Pad 1 because preparing first spent the opening metals' factory time. With no build order
+  The first space waits for Pad 1 because preparing first spent the opening metals' factory time. They no
+  longer press EMERGENCY SYNTHESIS when the metals are gone: their miner order then plans on hydrogen by
+  itself (`2026-12-16-kilogram-economy-design.md`, Decision 5; `AVesselThatMisspentItsMetals_StillGetsAMiner`). With no build order
   they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
   and its non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter "TestCategory!=Slow"` skips it). Two of its

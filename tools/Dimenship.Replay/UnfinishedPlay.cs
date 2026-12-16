@@ -16,15 +16,16 @@ namespace Dimenship.Replay;
 /// These are the policy's moves and not scripted commands because none of them has a tick an author
 /// could write down: "as soon as the craft is unloaded" depends on everything before it, so a script
 /// that tried would measure its author's guesses and not the prices. Each tick, it does whatever
-/// applies of six things, in this order, each through <see cref="ControllerContext.Execute"/> or
+/// applies of five things, in this order, each through <see cref="ControllerContext.Execute"/> or
 /// <see cref="ControllerContext.Order"/> and so each counted as an intervention:
 /// </para>
 /// <list type="number">
 /// <item>Pad 1 unbuilt with no build under way: order it built.</item>
-/// <item>No miner anywhere, and the hold has neither the mined material nor free metals for a miner:
-/// commit the reactor's EMERGENCY SYNTHESIS.</item>
 /// <item>Fewer miners than wanted, none being made: order one. One is wanted until the hold has
-/// <see cref="SecondMinerAt"/> of the mined material free, and two from then on.</item>
+/// <see cref="SecondMinerAt"/> of the mined material free, and two from then on. With no miner, no
+/// mined material and no metals, the order plans on the reactor's synthesis from hydrogen by itself
+/// (<c>2026-12-16-kilogram-economy-design.md</c>, Decision 5), so the policy no longer presses an
+/// EMERGENCY SYNTHESIS of its own, which the shell no longer has.</item>
 /// <item>A delivered trip's cargo in the pad's hold: unload it to the main hold.</item>
 /// <item>The pad idle, and its hold empty for <paramref name="restTicks"/> since it emptied: launch
 /// with as many free miners as the site and two allow.</item>
@@ -35,17 +36,16 @@ namespace Dimenship.Replay;
 /// </list>
 /// <para>
 /// It names no shipped id, so it plays any vessel laid out the same way, and finds each thing by
-/// rule, as <see cref="EmergencySynthesis"/> finds its recipe. Pad 1 is the scenario's first mission
-/// dock in declaration order, which is also the dock whose hangar <see cref="RecipeOrder"/> delivers
-/// bots to. The site is the catalog's first mining site, the miner is the bot it requires, the mined
-/// material is its yield, and "metals for a miner" is the miner's recipe's inputs. With no build
-/// order the policy decides nothing at all, so naming it on any other script reproduces the
-/// queue-order report.
+/// rule. Pad 1 is the scenario's first mission dock in declaration order, which is also the dock
+/// whose hangar <see cref="RecipeOrder"/> delivers bots to. The site is the catalog's first mining
+/// site, the miner is the bot it requires, and the mined material is its yield. With no build order
+/// the policy decides nothing at all, so naming it on any other script reproduces the queue-order
+/// report.
 /// </para>
 /// <para>
 /// Every move goes through a projection the shell's own buttons read
 /// (<see cref="ConstructionOrder"/>, <see cref="RecipeOrder"/>, <see cref="PadCargo"/>,
-/// <see cref="PadMissions"/>, <see cref="SpacePreparation"/>, <see cref="EmergencySynthesis"/>), so
+/// <see cref="PadMissions"/>, <see cref="SpacePreparation"/>), so
 /// what it measures is what a player pressing those buttons at the same moments would get.
 /// Everything it iterates is a list in declaration or snapshot order, and nothing it reads is a
 /// clock, as <see cref="IController"/> requires.
@@ -86,7 +86,6 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         var rules = _rules ??= Rules.Find(context);
 
         BuildPad(context, rules);
-        Synthesize(context, rules);
         MakeMiners(context, rules);
         Unload(context, rules);
         Launch(context, rules);
@@ -96,34 +95,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// <summary>Step 1: the first pad, from the opening hold.</summary>
     private static void BuildPad(ControllerContext context, Rules rules) => Build(context, rules.Pad.Id);
 
-    /// <summary>
-    /// Step 2: the way back from misspent metals. A miner being made counts as one, because its
-    /// order holds the metals it was made from, and reading those as missing would synthesize a
-    /// second miner's worth the moment the first was ordered.
-    /// </summary>
-    private static void Synthesize(ControllerContext context, Rules rules)
-    {
-        if (Miners(context, rules) > 0
-            || RecipeOrder.UnderWay(context.Snapshot, rules.Miner)
-            || context.FreeInHold(rules.Mined) > 0
-            || rules.MinerRecipe.Inputs.All(i => context.FreeInHold(i.Item) >= i.Quantity))
-        {
-            return;
-        }
-
-        foreach (var reactor in context.Snapshot.Executors)
-        {
-            if (reactor.Type == FacilityType.MatterReactor && reactor.Built
-                && EmergencySynthesis.For(context.Catalog, context.Scenario, context.Snapshot, reactor.Id) is
-                    { Order: { } order })
-            {
-                context.Execute(order);
-                return;
-            }
-        }
-    }
-
-    /// <summary>Step 3: one miner, then two once the hold can spare the material for the second.</summary>
+    /// <summary>Step 2: one miner, then two once the hold can spare the material for the second.</summary>
     private void MakeMiners(ControllerContext context, Rules rules)
     {
         _wantTwo |= context.FreeInHold(rules.Mined) >= SecondMinerAt;
@@ -138,7 +110,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>
-    /// Step 4: what a trip brought home, to the main hold. Idempotent between ticks. Only once a trip
+    /// Step 3: what a trip brought home, to the main hold. Idempotent between ticks. Only once a trip
     /// has been delivered: until the pad is built its hold is the buffer its construction unit is
     /// delivered into, half at a time down the supply line, and the first half is free stock, which
     /// an unload would carry straight back to the hold and leave the pad unbuilt for good.
@@ -157,7 +129,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>
-    /// Step 5: the next trip. The rest is counted from the tick the pad's hold was last seen to
+    /// Step 4: the next trip. The rest is counted from the tick the pad's hold was last seen to
     /// empty; a pad whose hold has never held a trip's cargo has nothing to rest from, so the first
     /// trip of either way of playing leaves as soon as the pad and a miner are ready.
     /// </summary>
@@ -199,7 +171,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>
-    /// Step 6: the first slot of the build order not yet built, and only that one, so the next space
+    /// Step 5: the first slot of the build order not yet built, and only that one, so the next space
     /// is started when the last facility is built, as the spec's two players do. Nothing is started
     /// before Pad 1 is built: Pad 1 is a facility, so it is the last one built before the first space,
     /// and preparing first spent the opening metals' factory time on bulkheads while the pad's unit
@@ -261,7 +233,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
 
     /// <summary>
     /// Miners aboard: in the hangar, or crewing a trip still under way. One being made is not
-    /// counted here, because step 3 asks after it separately.
+    /// counted here, because step 2 asks after it separately.
     /// </summary>
     private static long Miners(ControllerContext context, Rules rules)
     {
@@ -286,8 +258,6 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         ScenarioFacility Pad, StorageId Hangar, StratumDefinition Site, ItemId Miner, ItemId Mined,
         RecipeOrder MinerOrder)
     {
-        public Core.Production.SchematicDefinition MinerRecipe => MinerOrder.Recipe;
-
         public static Rules Find(ControllerContext context)
         {
             var catalog = context.Catalog;

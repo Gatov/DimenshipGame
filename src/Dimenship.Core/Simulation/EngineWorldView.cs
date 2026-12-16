@@ -218,6 +218,87 @@ internal sealed class EngineWorldView(
     /// exist to end.
     /// </remarks>
     public long InHold(ItemId item) => storages.Free(state.Vessel.Hold, item);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The miners are found by rule, never named: every bot some site with a yield requires. Stock
+    /// is read physically present (<see cref="StorageMath.TotalOf"/>), whoever holds it, since a
+    /// bot held for the plan that made it is still a bot aboard. A production task is read as it
+    /// will be cut (<see cref="AfterCut"/>), so an amend that cuts the last miner's runs plans as a
+    /// vessel without one. A belt is read whether its line is built or not: cargo aboard always
+    /// arrives.
+    /// </remarks>
+    public bool CanMine
+    {
+        get
+        {
+            var miners = new HashSet<ItemId>();
+            foreach (var site in catalog.Strata)
+            {
+                if (site.Yields.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var required in site.Requires)
+                {
+                    if (acceptance.IsBot(required.Item))
+                    {
+                        miners.Add(required.Item);
+                    }
+                }
+            }
+
+            if (miners.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (var miner in miners)
+            {
+                if (storages.TotalOf(miner) > 0)
+                {
+                    return true;
+                }
+            }
+
+            foreach (var line in state.Vessel.Transports)
+            {
+                foreach (var slot in line.Belt)
+                {
+                    if (slot is { } cargo && miners.Contains(cargo.Item))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            foreach (var mission in state.Missions.Missions)
+            {
+                if (mission.IsUnderWay && mission.Manifest.Any(a => miners.Contains(a.Item)))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var task in state.Tasks.All)
+            {
+                if (task.IsFinished || !task.IsProduce)
+                {
+                    continue;
+                }
+
+                var produce = cut?.GetValueOrDefault(task.Id) as Produce ?? task.Produce;
+                if ((produce.Runs is null || produce.Runs > task.CompletedRuns)
+                    && miners.Contains(catalog.Schematics.Get(produce.Schematic).Output.Item))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 }
 
 /// <summary>
@@ -237,6 +318,8 @@ internal sealed class AmendView(IWorldView inner, ClaimLedger claims, PlanId pla
     public IReadOnlyList<PlannerTransport> TransportLines => inner.TransportLines;
 
     public long InHold(ItemId item) => inner.InHold(item) + claims.Held(plan, inner.Hold, item);
+
+    public bool CanMine => inner.CanMine;
 
     public bool IsUnlocked(SchematicId schematic) => inner.IsUnlocked(schematic);
 

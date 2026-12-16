@@ -342,6 +342,12 @@ public static class PlanDraftEditor
         private readonly HashSet<RequirementKey> _emittedKeys = new();
         private long _nextId = 1;
 
+        /// <summary>
+        /// <see cref="IWorldView.CanMine"/>, asked at most once a pass: it walks every storage, belt,
+        /// mission and task, and the world cannot change while a pure planning pass runs.
+        /// </summary>
+        private bool? _canMine;
+
         private readonly Dictionary<ExecutorId, long> _facilityWorkRate;
         private readonly Dictionary<ExecutorId, long> _transportThroughput;
         private readonly Dictionary<ExecutorId, long> _transportLength;
@@ -388,7 +394,13 @@ public static class PlanDraftEditor
         {
             var outputKey = new RequirementKey(parent, DraftRole.Output, 0, item);
             var available = Spend(item, quantity);
+            var deficit = quantity - available;
+            var candidates = Candidates(item);
 
+            // A recipe chosen again (Decision 5) makes a preserved row take the fresh path: it keeps
+            // its id, because Mint looks its key up, and leaves its old executor behind, which was
+            // chosen for the other recipe and may not even be of its type.
+            var rechosen = false;
             if (_adjustment is not null
                 && _adjustment.TryGet(outputKey, out var preservedProduce)
                 && preservedProduce is not null
@@ -397,11 +409,17 @@ public static class PlanDraftEditor
                 && (preservedProduce.QuantityLocked || preservedProduce.ExecutorLocked
                     || !_adjustment.ReoptimiseUnlocked))
             {
-                return EmitPreservedProduce(
-                    preservedProduce, preservedWork, item, quantity, available, depth, visiting, parent, deliverTo);
+                rechosen = !preservedProduce.QuantityLocked && !preservedProduce.ExecutorLocked
+                    && deficit > 0
+                    && candidates.Count > 1
+                    && ChooseRecipe(candidates, deficit).Id != preservedWork.Schematic;
+                if (!rechosen)
+                {
+                    return EmitPreservedProduce(
+                        preservedProduce, preservedWork, item, quantity, available, depth, visiting, parent, deliverTo);
+                }
             }
 
-            var deficit = quantity - available;
             if (deficit <= 0)
             {
                 return available;
@@ -413,16 +431,6 @@ public static class PlanDraftEditor
                 return available;
             }
 
-            var producers = _world.Schematics.ForOutput(item);
-            var candidates = new List<SchematicDefinition>(producers.Count);
-            foreach (var producer in producers)
-            {
-                if (_world.IsUnlocked(producer.Id))
-                {
-                    candidates.Add(producer);
-                }
-            }
-
             if (candidates.Count == 0)
             {
                 // A raw material nothing aboard makes. The work that needs it is still planned in
@@ -432,12 +440,14 @@ public static class PlanDraftEditor
                 MarkIssue(
                     item,
                     deficit,
-                    producers.Count > 0 ? DraftIssueKind.LockedSchematic : DraftIssueKind.MaterialShortage);
+                    _world.Schematics.ForOutput(item).Count > 0
+                        ? DraftIssueKind.LockedSchematic
+                        : DraftIssueKind.MaterialShortage);
 
                 return available;
             }
 
-            var schematic = candidates[0];
+            var schematic = ChooseRecipe(candidates, deficit);
 
             if (!visiting.Add(schematic.Id))
             {
@@ -446,7 +456,9 @@ public static class PlanDraftEditor
             }
 
             var runs = IntMath.CeilDiv(deficit, schematic.Output.Quantity);
-            var facility = ChooseFacility(schematic, runs, outputKey, deliverTo);
+            var facility = rechosen
+                ? ResolveFacility(schematic, runs, outputKey, preserved: null, deliverTo)
+                : ChooseFacility(schematic, runs, outputKey, deliverTo);
             if (facility is null)
             {
                 MarkIssue(item, deficit, DraftIssueKind.NoExecutorOrLine);
@@ -457,6 +469,105 @@ public static class PlanDraftEditor
             return EmitProduce(
                 schematic, facility, runs, item, quantity, available, deficit, depth, visiting, parent,
                 deliverTo: deliverTo);
+        }
+
+        /// <summary>The unlocked schematics that make <paramref name="item"/>, in declaration order.</summary>
+        private List<SchematicDefinition> Candidates(ItemId item)
+        {
+            var producers = _world.Schematics.ForOutput(item);
+            var candidates = new List<SchematicDefinition>(producers.Count);
+            foreach (var producer in producers)
+            {
+                if (_world.IsUnlocked(producer.Id))
+                {
+                    candidates.Add(producer);
+                }
+            }
+
+            return candidates;
+        }
+
+        /// <summary>
+        /// The recipe a shortfall of <paramref name="deficit"/> is made by
+        /// (<c>docs/superpowers/specs/2026-12-16-kilogram-economy-design.md</c>, Decision 5), from
+        /// candidates in declaration order:
+        /// <list type="number">
+        /// <item>the first whose every direct input is covered for the whole shortfall's runs by what
+        /// this draft has left of it: the hold's free stock less what earlier rows of the draft
+        /// spent, which is the budget <see cref="Spend"/> keeps;</item>
+        /// <item>if the vessel cannot mine (<see cref="IWorldView.CanMine"/>), the first whose every
+        /// input is made by a schematic a passive source is set up for;</item>
+        /// <item>the first.</item>
+        /// </list>
+        /// <para>
+        /// One candidate is returned at once, so an item with one recipe plans exactly as before, and
+        /// nothing here spends: the rows the recipe needs spend for themselves when they are
+        /// required. It replaced <c>candidates[0]</c>, under which Basic Metals were always planned
+        /// through separation and the hydrogen rescue the GDD's recovery invariant requires could
+        /// not be ordered. Without step 2, a vessel with no miner and no Matter Mix would commit an
+        /// order to Matter Mix that can never arrive and hold its last metal while it waited, with
+        /// nothing to tell the player to cancel. Cover counts the whole shortfall and not one run,
+        /// or a hold with rock for one run of two would start separating and then wait on a trip.
+        /// </para>
+        /// </summary>
+        private SchematicDefinition ChooseRecipe(IReadOnlyList<SchematicDefinition> candidates, long deficit)
+        {
+            if (candidates.Count == 1)
+            {
+                return candidates[0];
+            }
+
+            foreach (var candidate in candidates)
+            {
+                var runs = IntMath.CeilDiv(deficit, candidate.Output.Quantity);
+                if (candidate.Inputs.All(input => Left(input.Item) >= input.Quantity * runs))
+                {
+                    return candidate;
+                }
+            }
+
+            if (!(_canMine ??= _world.CanMine))
+            {
+                foreach (var candidate in candidates)
+                {
+                    if (candidate.Inputs.All(input => IsPassivelyMade(input.Item)))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return candidates[0];
+        }
+
+        /// <summary>What this draft has left of an item to spend: its budget once a row has spent it, the hold's free stock before.</summary>
+        private long Left(ItemId item) =>
+            _budget.TryGetValue(item, out var left) ? left : _world.InHold(item);
+
+        /// <summary>
+        /// Whether some passive source is set up for a schematic making <paramref name="item"/>. Such
+        /// a source is scheduled by nobody, so what it makes arrives in the hold by itself, which is
+        /// what lets an order planned on it finish without a miner.
+        /// </summary>
+        private bool IsPassivelyMade(ItemId item)
+        {
+            foreach (var facility in _facilities)
+            {
+                if (facility.Commandable || facility.Setups is not { } setups)
+                {
+                    continue;
+                }
+
+                foreach (var setup in setups)
+                {
+                    if (_world.Schematics.Get(setup).Output.Item == item)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private long EmitPreservedProduce(
