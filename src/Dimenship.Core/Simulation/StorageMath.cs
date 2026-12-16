@@ -527,25 +527,91 @@ internal sealed class StorageMath
         item.HoldCapacity * _resolve.Archetype(storage).CapacityPermille / StorageArchetype.FullHold;
 
     /// <summary>
-    /// Room for a schematic's output in a facility's own buffer, measured as the run itself would
-    /// leave it: inputs withdrawn first, output deposited second. The inputs come off the
-    /// occupancy rather than out of the storage, so a run that turns out not to fit has changed
-    /// nothing.
+    /// Whether a run can start in a buffer: the buffer, as the run would leave it, is not over full.
+    /// The run is measured the way it happens, inputs withdrawn and output deposited, and the
+    /// result is one occupancy (<see cref="OccupancyAfter"/>) compared once with
+    /// <see cref="StorageArchetype.FullVolume"/>. The inputs come off the holdings rather than out
+    /// of the storage, so a run that turns out not to fit has changed nothing.
+    /// <para>
+    /// It replaced a room check that subtracted each input's floored volume from the occupancy and
+    /// then asked how many units of the output the remainder held. A run whose output takes
+    /// exactly its inputs' volume, 25 frames for 50 modules in a buffer full of modules, was
+    /// answered 24, because the inputs were floored one at a time and the output once, in the other
+    /// direction: it could never start in a completely full buffer, and the feed that filled the
+    /// buffer then waited behind it for ever. A holding is floored once, after the run's change,
+    /// exactly as <see cref="OccupiedVolume"/> floors it, so what the run leaves is what the next
+    /// <see cref="FillPermille"/> will read and a buffer can still never come out over full.
+    /// </para>
+    /// <para>
+    /// False when the catalog does not know the output, or the storage has no capacity for it: a
+    /// buffer that cannot hold the thing has nowhere to put it, and a volume of nothing would
+    /// otherwise say it fits.
+    /// </para>
     /// </summary>
-    public long RoomAfterConsuming(StorageInstance storage, SchematicDefinition schematic)
+    public bool RunFits(StorageInstance storage, SchematicDefinition schematic)
     {
-        var occupied = OccupiedVolume(storage);
+        if (!_items.TryGetValue(schematic.Output.Item, out var output) || CapacityOf(storage, output) <= 0)
+        {
+            return false;
+        }
 
+        var change = new List<(ItemId Item, long Delta)>(schematic.Inputs.Count + 1);
         foreach (var input in schematic.Inputs)
         {
-            if (_items.TryGetValue(input.Item, out var known))
+            change.Add((input.Item, -input.Quantity));
+        }
+
+        change.Add((schematic.Output.Item, schematic.Output.Quantity));
+        return OccupancyAfter(storage, change) <= StorageArchetype.FullVolume;
+    }
+
+    /// <summary>
+    /// The occupancy a storage would read after a signed change to its holdings, in
+    /// <see cref="StorageArchetype.FullVolume"/>ths. Each item's resulting holding (what it holds
+    /// plus every delta that names it, never below nothing) is floored once through
+    /// <see cref="VolumeOf(StorageInstance, ItemDefinition, long)"/>, which is how
+    /// <see cref="OccupiedVolume"/> reads a holding, so the answer is what the occupancy would be
+    /// had the change been written. Summing floored volumes of the change on its own would round
+    /// the same holding twice, which is the defect <see cref="RunFits"/> was written to remove.
+    /// An item the catalog does not know takes none, as in <see cref="OccupiedVolume"/>.
+    /// </summary>
+    private long OccupancyAfter(StorageInstance storage, IReadOnlyList<(ItemId Item, long Delta)> change)
+    {
+        var occupied = 0L;
+
+        foreach (var stored in storage.Stock)
+        {
+            occupied += VolumeAfter(storage, stored.Item, stored.Amount, change);
+        }
+
+        // An item the storage has never held has no stock entry to find, so it is read from the
+        // change; one named twice is counted at its first mention, with every delta summed.
+        for (var i = 0; i < change.Count; i++)
+        {
+            var item = change[i].Item;
+            if (storage.Stock.Any(s => s.Item == item) || change.Take(i).Any(c => c.Item == item))
             {
-                occupied -= VolumeOf(storage, known, input.Quantity);
+                continue;
+            }
+
+            occupied += VolumeAfter(storage, item, 0, change);
+        }
+
+        return occupied;
+    }
+
+    /// <summary>One item's volume once every delta in the change that names it has been applied.</summary>
+    private long VolumeAfter(
+        StorageInstance storage, ItemId item, long amount, IReadOnlyList<(ItemId Item, long Delta)> change)
+    {
+        foreach (var (changed, delta) in change)
+        {
+            if (changed == item)
+            {
+                amount += delta;
             }
         }
 
-        return _items.TryGetValue(schematic.Output.Item, out var output)
-            ? RoomIn(storage, output, occupied)
-            : 0;
+        return amount > 0 && _items.TryGetValue(item, out var known) ? VolumeOf(storage, known, amount) : 0;
     }
 }

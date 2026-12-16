@@ -137,4 +137,41 @@ public class StorageMathTests
 
         Assert.That(world.Storage.Fits(new StorageId("nowhere"), new[] { new ItemAmount(Ore, 1) }), Is.False);
     }
+
+    /// <summary>
+    /// A buffer full of 3,000 of M, with a schematic turning 50 of M into 25 of F, F filling the
+    /// buffer at <paramref name="fullAt"/> of it: at 1,500 the output takes exactly its inputs' volume.
+    /// </summary>
+    private static (Collaborators World, StorageInstance Buffer, SchematicDefinition Run) FullOfM(long fullAt)
+    {
+        var m = new ItemId("m");
+        var f = new ItemId("f");
+        var run = new SchematicId("m_to_f");
+        var world = Collaborators.Over(new WorldBuilder()
+            .Item(m, holdCapacity: 3_000)
+            .Item(f, holdCapacity: fullAt)
+            .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(m, 3_000))
+            .Schematic(run, new ItemAmount(f, 25), FacilityType.MatterReactor, inputs: new ItemAmount(m, 50))
+            .Producer(Smelter, FacilityType.MatterReactor, run, storage: Buffer));
+        return (world, world.State.Vessel.Storages.Single(s => s.Id == Buffer), world.Catalog.Schematics.Get(run));
+    }
+
+    [Test]
+    public void RunFits_AtExactlyFull_WhenTheOutputTakesExactlyItsInputsVolume()
+    {
+        // 50 of 3,000 M and 25 of 1,500 F are each a sixtieth of the buffer's volume: the run
+        // leaves a full buffer exactly as full, and nothing about it is over.
+        var (world, buffer, run) = FullOfM(fullAt: 1_500);
+
+        Assert.That(world.Storage.RunFits(buffer, run), Is.True);
+    }
+
+    [Test]
+    public void RunFits_IsFalse_WhenTheRunWouldLeaveTheBufferOverFull()
+    {
+        // The same run with F at 1,000 a buffer: 25 of it takes more volume than the 50 M it came from.
+        var (world, buffer, run) = FullOfM(fullAt: 1_000);
+
+        Assert.That(world.Storage.RunFits(buffer, run), Is.False);
+    }
 }

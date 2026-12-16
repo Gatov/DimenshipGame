@@ -388,13 +388,16 @@ public sealed partial class SimulationEngine
         // Room is checked before anything is consumed. A facility that cannot place its output
         // must not shred its input for nothing.
         //
-        // It is measured against the volume the run's own inputs are about to free, not against
-        // the volume they still occupy. A buffer full of the metal a run consumes has no room for
-        // the components that metal becomes, so checking it before the withdrawal would deadlock
-        // every facility whose feed line kept its buffer full. A run whose output is bulkier than
-        // its inputs still needs the difference to be free, which this says and the previous
-        // wording did not.
-        if (_storage.RoomAfterConsuming(instance, schematic) < schematic.Output.Quantity)
+        // It is measured against the buffer as the run itself would leave it, inputs withdrawn and
+        // output deposited, not against the volume the inputs still occupy. A buffer full of the
+        // metal a run consumes has no room for the components that metal becomes, so checking it
+        // before the withdrawal would deadlock every facility whose feed line kept its buffer full.
+        // A run whose output is bulkier than its inputs still needs the difference to be free. And
+        // the buffer is read as one occupancy, each holding floored once after the change: a run
+        // whose output takes exactly its inputs' volume starts in a buffer that is completely full,
+        // where subtracting each input's floored volume and then asking for room by the output's
+        // had answered one unit short of the run.
+        if (!_storage.RunFits(instance, schematic))
         {
             reason = PostponeReason.DestinationFull;
             return false;
