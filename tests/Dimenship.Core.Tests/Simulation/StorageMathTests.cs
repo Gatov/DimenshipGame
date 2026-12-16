@@ -272,6 +272,29 @@ public class StorageMathTests
         Assert.That(world.Storage.Pending(Buffer, Alloy), Is.Zero, "a deposited run is stock, not pending");
     }
 
+    [Test]
+    public void Fits_CountingCargoAboard_FloorsTheArrivalWithTheHolding_AsTheOccupancyWillRead()
+    {
+        // Three thousand million of a fine powder fill the buffer, so one of it is a third of a
+        // volume unit and floors to nothing alone. One in stock and one aboard read as nothing;
+        // 3,000,000,001 arriving reads as exactly full alone. Floored apart, the arrival fits;
+        // landed together, 3,000,000,003 read one unit over full. Counting cargo aboard is the
+        // deposit's question (co-input plan, Calls 8), so it is asked of the holding as it will be.
+        var powder = new ItemId("powder");
+        var world = Collaborators.Over(Vessel()
+            .Item(powder, holdCapacity: 3_000_000_000)
+            .Transport(new ExecutorId("feed_one"), Hold, Buffer, 10, lengthTicks: 2));
+        world.Storage.Deposit(Buffer, powder, 1);
+        Load(world, "feed_one", 0, powder, 1);
+
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(powder, 3_000_000_000) }, countAboard: true), Is.True,
+            "3,000,000,002 together read exactly full");
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(powder, 3_000_000_001) }, countAboard: true), Is.False,
+            "3,000,000,003 together read one unit over full");
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(powder, 3_000_000_001) }), Is.True,
+            "without cargo aboard the answer floors the arrival apart, as it always did");
+    }
+
     /// <summary>Writes cargo onto one slot of a line's belt, as a load would leave it.</summary>
     private static void Load(Collaborators world, string line, int slot, ItemId item, long quantity) =>
         world.State.Vessel.Transports.Single(t => t.Id == new ExecutorId(line)).Belt[slot] =

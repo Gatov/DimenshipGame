@@ -150,7 +150,13 @@ internal sealed class RoomBudget(ContentCatalog catalog, Resolver resolve, Stora
     /// <item>By the kit, the most that keeps the one sum within the room:
     /// <c>MostWithin(cap, FullVolume − Returning − other) − base(X)</c>, where <c>other</c> is the
     /// sum over every other item. A booking that tops X up to no more than its floor leaves the sum
-    /// unchanged.</item>
+    /// unchanged. That reads as "keeps the sum within the room" only while <see cref="KitHolds"/>.
+    /// When the sum is already past the room (stock stranded by a cancel, which the kernel never
+    /// evicts), it still allows a top-up of X within its floor: as much of X as fits beside every
+    /// other item's term, which is less than the floor there. Such a booking raises the sum by
+    /// nothing, since X's term stays its floor, and it is physically safe, since every other
+    /// item's term is at least the volume it will occupy, so X's new holding fits in what they
+    /// leave.</item>
     /// <item>By the share, where the item has one (<see cref="ShareVolume"/>): no booking brings
     /// <c>Stock + Aboard</c> of it past its share. A share is never below a kit.</item>
     /// <item>Nothing where <see cref="StorageMath.Room"/> answers nothing for want of the storage,
@@ -263,7 +269,9 @@ internal sealed class RoomBudget(ContentCatalog catalog, Resolver resolve, Stora
             return weight;
         }
 
-        return Math.Max(weight, shared * weight / weights);
+        // A room shared below nothing (a stale admission's floors past the room) shares nothing,
+        // and the kit is the share; clamping first keeps the product from running off the bottom.
+        return Math.Max(weight, Math.Max(0, shared) * weight / weights);
     }
 
     /// <summary>

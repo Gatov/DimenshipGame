@@ -273,11 +273,11 @@ public class RoomBudgetTests
 
         Assert.That(admitted.Tasks, Has.Count.EqualTo(1), "fixture: the pair is admitted");
         Assert.That(admitted.NeedOut, Is.EqualTo(new[] { new ItemAmount(R, 50), new ItemAmount(Q, 50) }),
-            "fixture: the idle maker's output floor and the pair's are both counted");
+            "admission must count the idle maker's configured output floor and the pair's, or it undercounts the reserve booking reads");
         Assert.That(world.Budget.KitHolds(Buffer, admitted), Is.True);
 
         world.Storage.Deposit(Buffer, A, 1);
-        Assert.That(world.Budget.Admit(Buffer).Tasks, Is.Empty, "fixture: one more A is past the admission edge");
+        Assert.That(world.Budget.Admit(Buffer).Tasks, Is.Empty, "one more A must be past the admission edge: admission that undercounts the floors admits it");
         world.Storage.Withdraw(Buffer, A, 1);
 
         Assert.That(world.Budget.Bookable(Buffer, B, admitted), Is.GreaterThanOrEqualTo(200));
@@ -291,13 +291,18 @@ public class RoomBudgetTests
     public void TheAdmittedPrefix_KeepsEveryUnfinishedTask_AcrossARunsStartAndCompletion()
     {
         // Factory Alpha, idle and set up for pressing, with one run each of forming, pressing and
-        // finishing queued by hand. Stocked with 11,200 Basic Metals beside one run's Hardened
-        // Blanks and Components, the sum is 896 + 20 + 40 (the Components' floor is the bulkheads'
-        // kit and the pressing's output) + 20 (Plate Blanks) + 20 (Bulkheads) = 996 permille: all
-        // three admitted, within one output of full. Every step below is a change the engine makes;
-        // after each, the prefix keeps every task still unfinished and the kit still fits. The
-        // completion is the step the first version of spec Decision 3 failed: the idle facility
-        // reserved its bulkiest output again, room the buffer did not have.
+        // finishing queued by hand. Stocked with 11,250 Basic Metals and one run's Components, and
+        // no Hardened Blanks at all, the sum is exactly full: 900 + 20 (the Hardened Blanks' floor,
+        // their whole kit still to come) + 40 (the Components' floor is the bulkheads' kit and the
+        // pressing's output) + 20 (Plate Blanks) + 20 (Bulkheads) = 1,000 permille, and all three
+        // are admitted at the edge. Every step below is a change the engine makes; after each, the
+        // prefix keeps every task still unfinished, the kit still fits, and every admitted input's
+        // shortfall (the finishing's 100 Hardened Blanks) is still bookable.
+        //
+        // The completion is the step the first version of spec Decision 3 failed. The pressing's
+        // start frees 16 permille of metal, so the sum reads 984 at its completion; an idle facility
+        // that reserved its bulkiest output again (+20) would ask for 1,004, room the buffer does not
+        // have, and the Hardened Blanks' booking would be refused below their kit.
         var state = Shipped.State();
         var engine = new SimulationEngine(Shipped.Catalog, state);
         var form = QueueByHand(engine, FormBlanks);
@@ -307,13 +312,12 @@ public class RoomBudgetTests
         var world = Collaborators.Over(Shipped.Catalog, state);
         var buffer = state.Vessel.Storages.Single(s => s.Id == DefaultVessel.FactoryABuffer);
         var factory = state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
-        world.Storage.Deposit(buffer.Id, DefaultVessel.BasicMetals, 11_200);
-        world.Storage.Deposit(buffer.Id, HardenedBlank, 100);
+        world.Storage.Deposit(buffer.Id, DefaultVessel.BasicMetals, 11_250);
         world.Storage.Deposit(buffer.Id, DefaultVessel.Component, 100);
 
         var admitted = world.Budget.Admit(buffer.Id);
         Assert.That(admitted.Tasks, Is.EqualTo(new[] { form.Id, press.Id, finish.Id }), "fixture: all three admitted");
-        Assert.That(world.Storage.FillPermille(buffer.Id), Is.EqualTo(936), "fixture: what is physically in");
+        Assert.That(world.Storage.FillPermille(buffer.Id), Is.EqualTo(920), "fixture: what is physically in");
 
         void StillAdmitted(string step)
         {
@@ -327,7 +331,21 @@ public class RoomBudgetTests
             }
 
             Assert.That(world.Budget.KitHolds(buffer.Id, now), Is.True, $"{step}: the kit invariant broke");
+
+            // An admitted kit's missing inputs are always bookable (spec Decision 2, rule 1).
+            foreach (var need in now.NeedIn)
+            {
+                var shortfall = need.Quantity - world.Storage.Available(buffer.Id, need.Item)
+                    - world.Storage.Aboard(buffer.Id, need.Item);
+                if (shortfall > 0)
+                {
+                    Assert.That(world.Budget.Bookable(buffer.Id, need.Item, now), Is.GreaterThanOrEqualTo(shortfall),
+                        $"{step}: {need.Item}'s missing kit is not bookable");
+                }
+            }
         }
+
+        StillAdmitted("the fixture");
 
         // The pressing starts: its metals are withdrawn and its Components are pending.
         Assert.That(world.Budget.RunFits(buffer, press, admitted), Is.True, "fixture: the engine would start it");

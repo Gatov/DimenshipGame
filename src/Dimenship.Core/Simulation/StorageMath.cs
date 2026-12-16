@@ -666,10 +666,12 @@ internal sealed class StorageMath
     /// </para>
     /// <para>
     /// <paramref name="countAboard"/> also counts the cargo aboard every line bound for the storage
-    /// (<see cref="Aboard"/>), each item's holding taken with its cargo and floored once, as it
-    /// will read once the cargo lands. A launch will ask it (co-input spec Decision 1): cargo
-    /// aboard has booked its room, and a yield promised the same room would find it taken.
-    /// Without it the answer is the stock alone, as it always was.
+    /// (<see cref="Aboard"/>), and it is exact: each item's holding is taken with its cargo and its
+    /// amount and floored once, as the occupancy will read once everything lands. A production
+    /// deposit will ask it (co-input plan, Calls 8) and must never leave its buffer over full, and
+    /// cargo aboard has booked its room (spec Decision 1), so an arrival promised the same room
+    /// would find it taken. Without it the answer is the stock and the amounts floored apart, as
+    /// it always was.
     /// </para>
     /// <para>
     /// False for a storage the vessel does not have, an item the catalog does not know, and an
@@ -687,10 +689,24 @@ internal sealed class StorageMath
             return false;
         }
 
-        var held = countAboard
-            ? OccupancyAfter(instance, Array.Empty<(ItemId, long)>(), countAboard: true)
-            : OccupiedVolume(instance);
-        var occupied = held + VolumeOf(instance, amounts) + (besideReservations ? ReservedVolume(instance) : 0);
+        if (countAboard)
+        {
+            // Exact: the amounts arrive as a change to the holdings, so stock, cargo and arrival
+            // are floored once per item, as the occupancy will read them. Flooring the amounts
+            // apart from the holding can accept an arrival one volume unit over full, and a
+            // production deposit asking this must never leave its buffer over full.
+            var change = new List<(ItemId Item, long Delta)>(amounts.Count);
+            foreach (var amount in amounts)
+            {
+                change.Add((amount.Item, amount.Quantity));
+            }
+
+            return OccupancyAfter(instance, change, countAboard: true)
+                + (besideReservations ? ReservedVolume(instance) : 0) <= StorageArchetype.FullVolume;
+        }
+
+        var occupied = OccupiedVolume(instance) + VolumeOf(instance, amounts)
+            + (besideReservations ? ReservedVolume(instance) : 0);
         return occupied <= StorageArchetype.FullVolume;
     }
 
