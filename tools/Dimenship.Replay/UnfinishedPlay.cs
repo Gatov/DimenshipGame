@@ -29,7 +29,8 @@ namespace Dimenship.Replay;
 /// <item>The pad idle, and its hold empty for <paramref name="restTicks"/> since it emptied: launch
 /// with as many free miners as the site and two allow.</item>
 /// <item>The first facility of the build order not yet built: prepare its space when bare, order
-/// what its space still owes, and order its construction once the space is ready.</item>
+/// the next batch of what its space still owes (the projection offers one only while no batch is
+/// under way, and at most three bulkheads), and order its construction once the space is ready.</item>
 /// </list>
 /// <para>
 /// It names no shipped id, so it plays any vessel laid out the same way, and finds each thing by

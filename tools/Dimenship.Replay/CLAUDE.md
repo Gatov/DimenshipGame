@@ -50,7 +50,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `scripts/unfinished/first-*.json` scripts give one per first choice. The policies `attentive`
   and `relaxed` (`UnfinishedPlay`, rest 0 and 600 ticks between an unloaded pad and the next trip)
   build Pad 1, make miners, fly, unload, synthesize when the metals are gone, and prepare and build
-  the first unbuilt slot of the order, each move through a shell projection. With no build order
+  the first unbuilt slot of the order (a slot's bulkheads in batches of three, the next once the last plan ends, because `SpacePreparation.Remainder` offers no more), each move through a shell projection. With no build order
   they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
   and its non-recursive glob; `--ignore-hash` drops the final-state hash line for a commit that

@@ -86,10 +86,63 @@ public class SpacePreparationViewTests
         Assert.That(reading.State, Is.EqualTo(SpaceState.Preparing));
         Assert.That(reading.Plan, Is.Null, "the cancelled plan is not active");
         Assert.That(reading.Remainder, Is.EqualTo(new OrderGoal(
-            new ItemAmount(Bulkhead, engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed),
+            new ItemAmount(Bulkhead, SpacePreparation.BatchLimit),
             BufferOf(engine, ReactorB))));
-        Assert.That(reading.Remainder!.Goal.Quantity, Is.EqualTo(6_000));
+        Assert.That(reading.Remainder!.Goal.Quantity, Is.EqualTo(SpacePreparation.BatchLimit));
         Assert.That(reading.Remainder.AssemblyTarget, Is.Null);
+    }
+
+    [Test]
+    public void TheRemainder_IsAtMostThreeUnits()
+    {
+        var engine = Unfinished();
+        engine.Execute(new PrepareSpace(ReactorB));
+        Assume.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(6_000));
+
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+
+        Assert.That(SpacePreparation.BatchLimit, Is.EqualTo(3_000));
+        Assert.That(reading.Remainder!.Goal.Quantity, Is.EqualTo(3_000));
+        Assert.That(reading.Remainder.Destination, Is.EqualTo(BufferOf(engine, ReactorB)));
+    }
+
+    [Test]
+    public void WhileABatchIsUnderWay_NoRemainderIsOffered()
+    {
+        var engine = Unfinished();
+        engine.Execute(new PrepareSpace(ReactorB));
+        StockTheHold(engine, 6_000);
+        var first = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.Remainder!;
+        Assert.That(engine.Execute(first), Is.InstanceOf<CommandAccepted>());
+
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+
+        Assert.That(reading.Plan, Is.Not.Null);
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(3_000));
+        Assert.That(reading.Remainder, Is.Null, "the next batch waits for this one to finish");
+    }
+
+    [Test]
+    public void AfterABatchCompletes_TheNextIsOffered()
+    {
+        var engine = Unfinished();
+        engine.Execute(new PrepareSpace(ReactorB));
+        StockTheHold(engine, 6_000);
+        var first = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.Remainder!;
+        var plan = ((CommandAccepted)engine.Execute(first)).Plan!.Value;
+        for (var i = 0; i < 5_000
+            && engine.Snapshot.Plans.Single(p => p.Id == plan).State == PlanState.Active; i++)
+        {
+            engine.Advance(1);
+        }
+        Assume.That(engine.Snapshot.Plans.Single(p => p.Id == plan).State, Is.Not.EqualTo(PlanState.Active));
+
+        var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
+
+        Assert.That(reading.Plan, Is.Null);
+        Assert.That(reading.State, Is.EqualTo(SpaceState.Preparing));
+        Assert.That(reading.Remainder, Is.EqualTo(new OrderGoal(
+            new ItemAmount(Bulkhead, 3_000), BufferOf(engine, ReactorB))));
     }
 
     [Test]

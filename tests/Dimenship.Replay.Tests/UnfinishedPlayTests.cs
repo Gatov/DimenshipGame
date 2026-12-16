@@ -46,10 +46,11 @@ public class UnfinishedPlayTests
         select new TestCaseData(file, policy);
 
     [TestCaseSource(nameof(EveryFirstChoice))]
-    [Ignore("No slot can be finished yet: a single order for 4 or more bulkheads deadlocks Factory Alpha's and "
-        + "Reactor Alpha's buffers (each full of what the other is waiting to send it), and the cheapest preparation "
-        + "is 6. Diagnosed in docs/reviews/2026-12-16-co-input-deadlock.md. Remove this once the owner has "
-        + "decided the fix.")]
+    [Ignore("Still no slot can be finished: with orders batched at three bulkheads (SpacePreparation.BatchLimit), "
+        + "all eight runs stall on the first batch, committed at tick 0, before the first slot is built (Factory "
+        + "Alpha's buffer full of Basic Metals and Hardened Blanks while the pressing waits for what is stuck behind "
+        + "them). Even batches of one stall, at the 11th bulkhead of the third slot. The same co-input deadlock "
+        + "(docs/reviews/2026-12-16-co-input-deadlock.md); remove this once the kernel fix lands.")]
     public void EverySlot_CanBeFirst_AndAllFourAreFinished(string file, string policy)
     {
         var script = Unfinished(file);
