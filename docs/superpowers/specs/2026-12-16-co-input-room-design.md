@@ -1,7 +1,7 @@
 # Room for a Run's Other Inputs — Design
 
 Date: 2026-12-16
-Status: Built, 2026-12-16 (Task 4 of `docs/superpowers/plans/2026-12-16-co-input-room.md`).
+Status: Built, 2026-12-16 (Task 4 of `docs/superpowers/plans/2026-12-16-co-input-room.md`). What is still open is in `docs/reviews/2026-12-16-known-issues.md`.
 Approved by the owner, 2026-12-16 (lines book room at loading); the other three questions are
 settled below as the designer's calls, for the owner to overturn
 Amended 2026-12-16 at plan review, by the designer: admission left the hold-back out while booking

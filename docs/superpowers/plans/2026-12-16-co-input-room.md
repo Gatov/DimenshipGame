@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built through Task 4 and Task 6; Task 5 and the measurement not built (known issues, docs/reviews/2026-12-16-known-issues.md)
 
 **Goal:** Any single order the planner accepts completes: lines book room when they load, every admitted schematic keeps room for one run's missing inputs and its output, and the unfinished vessel's stopgaps come out once that holds.
 

@@ -1,7 +1,7 @@
 # The Unfinished Vessel: Space Preparation — Design
 
 Date: 2026-12-15
-Status: Built, except the first-choice measurement, which waits on the co-input deadlock fix (docs/reviews/2026-12-16-co-input-deadlock.md). Approved by the owner, 2026-12-16.
+Status: Built; first-choice measurement not taken (see docs/reviews/2026-12-16-known-issues.md). Approved by the owner, 2026-12-16.
 
 ## Goal
 
