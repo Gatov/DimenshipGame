@@ -29,6 +29,8 @@ internal sealed class WorldBuilder
     public static readonly StorageId Hold = new("hold");
 
     private readonly List<ItemDefinition> _items = new();
+    private readonly HashSet<ItemId> _unitsChosen = new();
+    private readonly HashSet<ItemId> _constructionUnits = new();
     private readonly List<SchematicDefinition> _schematics = new();
     private readonly List<SchematicId> _unlocked = new();
     private readonly List<StorageArchetype> _storageArchetypes = new();
@@ -76,8 +78,15 @@ internal sealed class WorldBuilder
     public WorldBuilder Item(
         ItemId id, long holdCapacity = 1_000_000, bool workpiece = false, bool bot = false, ItemUnit? unit = null)
     {
-        // Kilograms, as the shipped materials are, except a bot, which is counted; a test that wants a
-        // counted construction unit says so.
+        // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
+        // facility names as its construction unit (settled in Catalog(), since the facility is added
+        // after its item). A test whose item is counted for another reason, such as the preparation
+        // bulkhead, passes the unit.
+        if (unit is not null)
+        {
+            _unitsChosen.Add(id);
+        }
+
         _items.Add(new ItemDefinition(
             id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), workpiece, bot));
         return this;
@@ -136,6 +145,11 @@ internal sealed class WorldBuilder
         int? craftBays = null)
     {
         var archetype = new FacilityArchetypeId($"{id.Value}_kind");
+        if (constructionUnit is { } built)
+        {
+            _constructionUnits.Add(built);
+        }
+
         _facilityArchetypes.Add(new FacilityArchetype(
             archetype, id.Value, type, workRate, standingDraw, switchOverTicks,
             BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
@@ -225,7 +239,9 @@ internal sealed class WorldBuilder
         new(
             "test",
             new SchematicCatalog(_schematics),
-            _items,
+            _items.Select(item => _constructionUnits.Contains(item.Id) && !_unitsChosen.Contains(item.Id)
+                ? item with { Unit = ItemUnit.Count }
+                : item).ToList(),
             _storageArchetypes,
             _facilityArchetypes,
             _transportArchetypes,

@@ -37,7 +37,7 @@ public class SpacePreparationTests
     /// </summary>
     private static WorldBuilder Vessel(long bufferPermille, long unitCapacity, params ItemAmount[] hold) =>
         new WorldBuilder()
-            .Item(Bulkhead, holdCapacity: 100_000)
+            .Item(Bulkhead, holdCapacity: 100_000, unit: ItemUnit.Count)
             .Item(DockUnit, holdCapacity: unitCapacity)
             .Storage(Hold, StorageArchetype.FullHold, hold)
             .Storage(Buffer, bufferPermille, new ItemAmount(DockUnit, 1_000))
@@ -439,11 +439,11 @@ public class SpacePreparationTests
         Assert.That(done(), "the condition never came true");
     }
 
-    [TestCase("over the price", "'smelter' is owed 6 kg more and cannot be sent 6.001 kg.")]
-    [TestCase("beside an order under way", "'smelter' is owed 0 kg more and cannot be sent 0.001 kg.")]
-    [TestCase("open-ended", "'smelter' is owed 6 kg more and cannot be sent an open-ended supply.")]
-    [TestCase("bare", "'smelter' is owed 0 kg more and cannot be sent 1 kg.")]
-    [TestCase("ready, not built", "'other' is owed 0 kg more and cannot be sent 1 kg.")]
+    [TestCase("over the price", "'smelter' is owed ×6 more and cannot be sent ×6.001.")]
+    [TestCase("beside an order under way", "'smelter' is owed ×0 more and cannot be sent ×0.001.")]
+    [TestCase("open-ended", "'smelter' is owed ×6 more and cannot be sent an open-ended supply.")]
+    [TestCase("bare", "'smelter' is owed ×0 more and cannot be sent ×1.")]
+    [TestCase("ready, not built", "'other' is owed ×0 more and cannot be sent ×1.")]
     public void MoreThanIsOwed_IsRefused(string situation, string reason)
     {
         var engine = TwoBareSlots(otherBare: situation != "ready, not built");
@@ -603,7 +603,7 @@ public class SpacePreparationTests
 
     private static WorldBuilder Presses() =>
         new WorldBuilder()
-            .Item(Bulkhead, holdCapacity: 100_000)
+            .Item(Bulkhead, holdCapacity: 100_000, unit: ItemUnit.Count)
             .Item(DockUnit, holdCapacity: 40_000)
             .Item(Ore, holdCapacity: 100_000)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 20_000))

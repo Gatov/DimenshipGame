@@ -77,6 +77,13 @@ public sealed partial class SimulationEngine
         _facilitiesById.TryGetValue(facility, out var slot) ? _storage.Owed(slot) : 0;
 
     /// <summary>
+    /// A quantity of the preparation material in its own unit, for the surplus refusals. The catalog
+    /// always has the material (the loader checks it), so a missing one is a bug and not a fallback.
+    /// </summary>
+    private string Material(VesselPreparation preparation, long milliUnits) =>
+        ItemQuantity.Format(Catalog.Item(preparation.Material)!, milliUnits);
+
+    /// <summary>
     /// Refuses a batch of tasks that would send an unbuilt facility's buffer more of the preparation
     /// material than its space is still owed (<see cref="StorageMath.Owed"/>), or an open-ended
     /// supply of it. Transfers are summed per buffer across the whole batch, so a plan cannot split
@@ -99,9 +106,6 @@ public sealed partial class SimulationEngine
     /// about the net, not refused for sending the same bulkheads twice.
     /// </para>
     /// </summary>
-    private string Material(VesselPreparation preparation, long milliUnits) =>
-        ItemQuantity.Format(Catalog.Item(preparation.Material)!, milliUnits);
-
     private void RefuseSurplus(
         IEnumerable<TaskScript> scripts, IReadOnlyDictionary<StorageId, long>? released = null)
     {
