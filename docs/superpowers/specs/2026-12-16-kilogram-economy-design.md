@@ -49,7 +49,9 @@ progression."
 
 ## Anti-goals
 
-- A player stranded with no sensible way back, in any order of clicks.
+- A player with a pad stranded with no sensible way back. Before the first pad, a restart is the way
+  back.
+- Material lost by cancelling.
 - Two sources for a price. The shell reads costs from the catalog, as it does now.
 
 ## Approaches
@@ -64,8 +66,8 @@ progression."
 ## Decisions
 
 The owner decided: kilograms; the setback-level rescue; a pad priced in tonnes with its craft; a
-shorter changeover; and the pad-first rule. Decisions marked *(Claude's call)* are open to
-correction.
+shorter changeover; that a cancelled order's material comes back; and that a player who wastes the
+opening restarts. Decisions marked *(Claude's call)* are open to correction.
 
 ### 1. Kilograms and counts
 
@@ -122,8 +124,8 @@ fits an emptied pad and two do not, as today.
 |---|---|---|---|
 | `extractor_output` | 0.4 | `factory_link_components` | 2.1 |
 | `reactor_feed` | 33 | `factory_link_modules` | 0.55 |
-| `reactor_return_basic` | 7 | `factory_return_frames` | 0.15 |
-| `reactor_return_technical` | 1 | `treatment_line` | 11 |
+| `reactor_return_basic` | 7 | `factory_return_frames` | 50 |
+| `reactor_return_technical` | 7 | `treatment_line` | 11 |
 | `factory_feed_metals` | 50 | `factory_feed`, `factory_return` | 50 |
 | `factory_feed_technical` | 1 | `dock_link` | 500 |
 
@@ -140,27 +142,31 @@ play and Campaign share it.
 The manifest's `contentVersion` moves to `0.3.0`. Each file's `notes` that argue from an old number
 are rewritten with it.
 
-### 4. The first Launch Pad comes first
+### 4. A cancelled order gives its material back
 
-Until a mission dock is built, the vessel accepts exactly one order: one whole construction unit,
-delivered into an unbuilt dock's own buffer, planned as the planner plans it. The kernel plans that
-goal itself and refuses a plan that differs, so an edited draft that feeds too little metal, or five
-units ordered to the hold, cannot take the opening stock and lock the campaign. Only one such order
-is accepted at a time. That order cannot be cancelled, amended or moved, because metal
-already carried into the factory's buffer is out of the planner's reach and a second pad order would
-then be short for good. Hold and release still work.
+Today a cancel frees what the order had claimed, but leaves it where it lies. Metal already carried
+into a factory's buffer stays there, and the planner counts only the main hold, so cancelling a
+10,000 kg factory order would lose the whole opening stock. From now on it comes home.
 
-- A scenario carries an optional `padFirst: true`, copied onto the world when it is seeded and saved,
-  as `storyLocks` is. `default_vessel` sets it and `campaign` inherits it through `basedOn`. A
-  scenario without it, which is every test vessel, behaves as today.
-- The kernel refuses with one sentence, and the draft shows the same reason before approval, so the
-  composer, ASSEMBLE and the inspector's BUILD all explain themselves.
-- It lifts for good when any dock is built, read from the state and not recorded separately.
-- It covers work queued by hand as well as plans. The extractor is unaffected.
+- **Unused material goes back to the hold, all of it.** The cancel queues ordinary transfers from each
+  facility buffer the order had stocked, over the lines that already join it to the hold. What was
+  still on a belt at the cancel finishes its trip and is then sent back too.
+- **A run under way finishes, as now, and its product is kept:** a bot goes to the hangar, anything
+  else the hold accepts goes to the hold. A construction unit kept this way is used by the next order
+  for one.
+- **Amending an order down** returns the surplus the same way.
+- **Stock another order holds is never touched.**
+- **Workpieces stay in the buffer,** because the hold does not accept them. A later bulkhead order does
+  not count them, as now.
+- A construction unit already on its way to its slot still arrives and builds it, as now.
+- `factory_return_frames` and `reactor_return_technical` are faster than their own goods need, so that Factory Gamma and Reactor Beta can send tonnes back in a sensible time.
 
-*(Claude's call)* Rejected: shipping the first pad already built, which removes the demo's first
-beat; and pricing alone, because an order the stock cannot cover is still accepted and still takes
-the metal.
+Nothing is lost because nothing was made from it yet. Taking apart a finished thing at a loss is
+salvage (GDD §5.10), which stays a separate piece of work.
+
+**A player can still spend the opening stock badly before the first pad, and then restarts.** The owner
+decided this: so early in the game a restart costs only minutes. An earlier draft of this design
+refused every order but the first pad's; it was dropped as more restriction than the problem is worth.
 
 ### 5. The planner falls back to a recipe that can be paid for
 
@@ -200,9 +206,9 @@ and can be added later.
 
 ### 7. The replay scripts keep a stocked vessel
 
-The scheduling scripts run on `default_vessel` and need thousands of units of stock and no pad-first
-rule. A script gains an optional `stock` list that replaces the main hold's opening stock, and
-setting it also turns `padFirst` off. *(Claude's call: this replaces the separate stocked scenario
+The scheduling scripts run on `default_vessel` and need far more stock than
+it now opens with. A script gains an optional `stock` list that replaces the main hold's opening
+stock. *(Claude's call: this replaces the separate stocked scenario
 proposed in conversation, because every scenario in the manifest is offered on the start screen.)*
 
 Each script keeps its orders, their ticks and their destinations. Quantities are set anew so that
@@ -219,16 +225,19 @@ On the shipped content:
 - From a new game, the pad and one miner can be ordered and finished, and an evidence bot cannot be
   finished from what is left.
 - One Rift trip then pays for the evidence bot, and what is left does not pay for a second.
-- Before a pad is built, every other order is refused and nothing changes.
+- A factory ordered from the opening stock and then cancelled, at any tick, gives every kilogram back
+  to the hold: the metal, the rock not yet refined, and the metal refined from the rest. The pad can
+  then be built.
 - A vessel with a pad, no bot, no metal, no rock and no hydrogen gets a miner from one order placed at
   once, in 75 to 90 game minutes.
-- An order that edits the first pad's plan, or asks for more than one unit, is refused.
 - Every schematic's inputs, with its output's reserved room, fit the buffer of every facility that
   runs it. This guards against the next price that silently cannot be fed.
 
 ## Documents that move with it
 
-- The GDD §5.9 gains the pad-first rule and what the rescue does and does not cover.
+- The GDD §5.9 gains what the rescue does and does not cover.
+- `docs/superpowers/specs/2026-09-24-demand-objectives-and-material-claims-design.md`, Decision 7, which
+  says a cancel only frees what it held.
 - `dimenship/content/CLAUDE.md`, `src/Dimenship.Core/CLAUDE.md` and
   `src/Dimenship.ShellModel/CLAUDE.md` where they quote old numbers, plus the new rules.
 - `docs/publisher-demo-rehearsal-sheet.md`.
@@ -236,7 +245,7 @@ On the shipped content:
 ## Left to the builder
 
 - The formatter's name and place, and how cards with little room shorten a quantity.
-- The wording of the pad-first refusal.
+- How material still on a belt at the cancel is recognised when it lands.
 - How existing tests that lean on the shipped vessel's old stock get theirs: a seeded stock helper is
   the expected answer.
 - The order of work, provided the content and the code it needs land together.

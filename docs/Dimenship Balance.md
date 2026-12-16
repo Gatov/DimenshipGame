@@ -105,9 +105,9 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 | One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, about 8 more to make the metal and the bot |
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
-- **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. So nothing
-  else can be ordered until the first Launch Pad stands, and the opening metal cannot be spent on
-  anything else.
+- **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. A player who
+  spends the opening metal before the first pad can cancel an unfinished order and get its unused
+  material back, or restart: nothing but the opening minutes is lost.
 - **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
