@@ -1,7 +1,8 @@
 # Room for a Run's Other Inputs — Design
 
 Date: 2026-12-16
-Status: Draft (for the project owner's review)
+Status: Approved by the owner, 2026-12-16 (lines book room at loading); the other three questions are
+settled below as the designer's calls, for the owner to overturn
 
 ## Goal
 
@@ -396,7 +397,19 @@ Before landing:
 - **Withdrawing the stopgap.** Once this lands, the unfinished vessel's sequential batches of 3 can
   go, and Task 11 can be measured again. That is a follow-up commit, not part of this one.
 
-## Open questions for the owner
+## Questions put to the owner, and how they were settled
+
+1. **Answered yes by the owner (2026-12-16).** Lines book room at loading; §5.10's retry clause is
+   reworded as below, and the new replay baseline is accepted under the bar in "How we know it works".
+2. **Designer's call: yes.** It follows from 1: booking is what costs the latency, and the bar (no
+   ready demand becomes unready without an explanation the owner accepts) is what limits it.
+3. **Designer's call: no.** The sentence stays a description of what a workpiece costs; Approach C is
+   not built, because this spec is live without it.
+4. **Designer's call: no warning yet.** The transfer row's `DestinationFull`, naming the plan holding
+   the room, is the answer, as Ruling R5 of the unfinished vessel left an over-order to Commit's
+   refusal. Stranded stock comes only from a cancel, and a warning can be added in ShellModel later.
+
+The questions as they were put:
 
 1. **Do lines book room at loading, so that a part waits at its source and not on a frozen belt?**
    - This reverses the conveyor design's decision that loading ignores the destination.

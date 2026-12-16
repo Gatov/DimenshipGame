@@ -66,8 +66,9 @@ BARE HULL  →  PREPARING 4/6  →  today's unbuilt slot  →  built
 1. **Bare hull.** A faint plate in the slot's authored place: no name, badge, readings or lines. It
    can be selected. The inspector gives the facility's name and purpose, one line on why it is
    bare, and the price: `PREPARE SPACE · 6 BULKHEADS`, with how many are in storage.
-2. **Preparing.** Pressing PREPARE, then CONFIRM PREPARE, starts it. The card takes its name and
-   reads `PREPARING 4/6`, its supply line appears, and bulkheads ride it like any cargo.
+2. **Preparing.** Pressing PREPARE, then CONFIRM PREPARE, starts it and orders nothing. The card
+   takes its name and reads `PREPARING 0/6`, and its supply line appears. Pressing `ORDER BULKHEADS`
+   sends them, and they ride it like any cargo (`PREPARING 4/6`).
 3. **Ready.** At the last bulkhead the slot becomes the unbuilt slot of today, and BUILD works
    unchanged. Its other lines appear, idle and dimmed as an unbuilt facility's lines are.
 4. **Built.** As today.
@@ -98,12 +99,19 @@ press.
 
 ### 3. The work is an ordinary order for bulkheads
 
-After the command succeeds, the shell commits a normal plan: the bulkheads still owed, delivered
-into the slot's own buffer. Production, hauling, shortages, priority, hold and cancel are the ones
-the player already knows, and no new task type exists.
+Starting orders nothing (amended by the owner, 2026-12-16). The player presses `ORDER BULKHEADS`
+when they choose, and the shell then commits a normal plan: the bulkheads still owed, delivered into
+the slot's own buffer. Production, hauling, shortages, priority, hold and cancel are the ones the
+player already knows, and no new task type exists.
 
-If that plan is cancelled or cannot be committed, the space stays `Preparing` with what was fitted,
-and the inspector offers `ORDER BULKHEADS` for the remainder. This is what makes a started slot
+**Why the order is a second, separate press.** The first build ordered the bulkheads the moment
+PREPARE was confirmed. Task 10's playtest showed the trap: a slot prepared before Pad 1 is built takes
+the opening 2.4 Basic Metals into its bulkhead plan, waits for Matter Mix only a miner can bring, and
+leaves EMERGENCY SYNTHESIS as the only way back. Fixing the price and spending material are now two
+choices, and the second is made with the hold in view.
+
+If the plan is cancelled or cannot be committed, the space stays `Preparing` with what was fitted,
+and the inspector still offers `ORDER BULKHEADS` for the remainder. This is what makes a started slot
 always finishable.
 
 ### 4. Bulkheads are fitted as they arrive
