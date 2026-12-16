@@ -881,16 +881,373 @@ public sealed class JsonContentSource : IContentSource
             {
                 linked[i] = LinkBasedScenario(file, path, vessels, ownVessel, based, errors);
             }
+
+            // A based scenario's campaign fields are checked against the vessel it takes, so they are
+            // applied after it is taken; an own vessel's, after its vessel links clean. Applied to the
+            // linked record in both cases, which keeps one set of rules for the two.
+            if (linked[i] is { } vessel)
+            {
+                linked[i] = WithCampaign(catalog, vessel, file, path, errors);
+            }
         }
 
         return linked.OfType<Scenario>().ToList();
     }
 
     /// <summary>
+    /// A scenario's <c>openingStock</c> and <c>unfinished</c> applied to its linked vessel, or null
+    /// when either is refused (unfinished vessel spec, Decision 6). Both are a campaign's and not a
+    /// vessel's, which is why they are allowed beside <c>basedOn</c>: the unfinished vessel takes
+    /// Free play's whole, so a layout edit reaches both, and differs only in what it opens with.
+    /// <para>
+    /// Applied to the linked record, after the vessel's own rules have passed, rather than inside
+    /// <see cref="LinkScenario"/>: a based scenario has no storages or routes of its own to check
+    /// against, and two copies of these rules, one per kind of scenario, would drift.
+    /// </para>
+    /// </summary>
+    private static Scenario? WithCampaign(
+        ContentCatalog catalog, Scenario scenario, ScenarioFile file, string path, List<ContentError> errors)
+    {
+        if (file.OpeningStock is null && file.Unfinished is null)
+        {
+            return scenario;
+        }
+
+        var before = errors.Count;
+        var acceptance = ItemAcceptance.For(
+            catalog,
+            scenario.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type, f.Hangar)));
+        var storages = file.OpeningStock is null
+            ? scenario.Storages
+            : LinkOpeningStock(catalog, scenario, file.OpeningStock, acceptance, path, errors);
+        var unfinished = file.Unfinished is null
+            ? null
+            : LinkUnfinished(catalog, scenario, file.Unfinished, acceptance, file.BasedOn, path, errors);
+
+        return errors.Count > before ? null : scenario with { Storages = storages, Unfinished = unfinished };
+    }
+
+    /// <summary>
+    /// The storages with <c>openingStock</c> in place of every <c>initial</c>: a storage it lists
+    /// opens with that list, and every other opens empty. Replacing all of it rather than merging was
+    /// chosen because a merge would let the base's stock reach this campaign by a storage someone
+    /// forgot to list, and the unfinished vessel's opening hold is the balance it is built around.
+    /// Each amount is held to the rules a storage's own <c>initial</c> is: it fits, and it is accepted.
+    /// </summary>
+    private static IReadOnlyList<ScenarioStorage> LinkOpeningStock(
+        ContentCatalog catalog,
+        Scenario scenario,
+        IReadOnlyList<OpeningStockDto> opening,
+        ItemAcceptance acceptance,
+        string path,
+        List<ContentError> errors)
+    {
+        var listed = new Dictionary<StorageId, List<ItemAmount>>();
+        for (var i = 0; i < opening.Count; i++)
+        {
+            var dto = opening[i];
+            var at = $"openingStock[{i}]";
+            ScenarioStorage? storage = null;
+            if (Required(dto.Storage, path, $"{at}.storage", errors) is { } name)
+            {
+                storage = scenario.Storages.FirstOrDefault(s => s.Id.Value == name);
+                if (storage is null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.storage", $"no storage '{name}' in this scenario."));
+                }
+                else if (listed.ContainsKey(storage.Id))
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.storage",
+                        $"'{name}' is listed twice; one entry gives a storage its whole opening stock."));
+                    storage = null;
+                }
+            }
+
+            if (dto.Initial is null)
+            {
+                errors.Add(new ContentError(path, $"{at}.initial", "is required; an empty list opens the storage empty."));
+                continue;
+            }
+
+            var initial = new List<ItemAmount>();
+            for (var j = 0; j < dto.Initial.Count; j++)
+            {
+                if (Amount(dto.Initial[j], path, $"{at}.initial[{j}]", null, errors) is not { } stock)
+                {
+                    continue;
+                }
+
+                var item = catalog.Item(stock.Item);
+                if (item is null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.initial[{j}].item", $"no item '{stock.Item}'."));
+                    continue;
+                }
+
+                if (storage is not null)
+                {
+                    // The same arithmetic a storage's own initial is held to, and the same sentence.
+                    var room = item.HoldCapacity * catalog.Storage(storage.Archetype)!.CapacityPermille
+                        / StorageArchetype.FullHold;
+                    if (stock.Quantity > room)
+                    {
+                        errors.Add(new ContentError(
+                            path, $"{at}.initial[{j}]",
+                            $"starts with {stock.Quantity} {stock.Item} but holds at most {room}."));
+                    }
+
+                    if (!acceptance.Accepts(storage.Id, stock.Item))
+                    {
+                        errors.Add(new ContentError(
+                            path, $"{at}.initial[{j}]", acceptance.Refusal(stock.Item, storage.Id)));
+                    }
+                }
+
+                initial.Add(stock);
+            }
+
+            if (storage is not null)
+            {
+                listed[storage.Id] = initial;
+            }
+        }
+
+        return scenario.Storages
+            .Select(s => s with
+            {
+                Initial = listed.TryGetValue(s.Id, out var stock) ? stock : Array.Empty<ItemAmount>(),
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The scenario's bare slots and what preparing them costs (unfinished vessel spec, Decision 6).
+    /// Every rule here is one whose breach the kernel would meet as a slot that could be started and
+    /// never finished, which is the design's first anti-goal: a slot already built has no hull to
+    /// prepare; one with no construction unit could never be built once prepared; a supply line that
+    /// does not run from the hold to the slot's buffer would carry the material nowhere it is fitted;
+    /// a price list one short leaves the last start with no price; a price that is not whole units
+    /// is one no order of whole bulkheads can meet; and a material the buffer refuses never arrives.
+    /// A price lower than the one before is refused because the list is indexed by starts, and a
+    /// cheaper later start would reward waiting.
+    /// <para>
+    /// The lines left unbuilt must open unbuilt, since preparation builds lines and never unbuilds
+    /// one. And an initial transfer on a line touching a bare slot is refused: the seeder opens that
+    /// line unbuilt, so the transfer would never run, and the material sent into the buffer by one
+    /// would pass round the kernel's refusal of a surplus.
+    /// </para>
+    /// </summary>
+    private static ScenarioUnfinished? LinkUnfinished(
+        ContentCatalog catalog,
+        Scenario scenario,
+        UnfinishedDto dto,
+        ItemAcceptance acceptance,
+        string? baseId,
+        string path,
+        List<ContentError> errors)
+    {
+        var before = errors.Count;
+
+        ItemId? material = null;
+        if (Required(dto.Material, path, "unfinished.material", errors) is { } materialName)
+        {
+            if (catalog.Item(new ItemId(materialName)) is null)
+            {
+                errors.Add(new ContentError(path, "unfinished.material", $"no item '{materialName}'."));
+            }
+            else
+            {
+                material = new ItemId(materialName);
+            }
+        }
+
+        var slots = new List<BareSlot>();
+        var buffers = new List<StorageId>();
+        var seen = new HashSet<ExecutorId>();
+        if (dto.Slots is null || dto.Slots.Count == 0)
+        {
+            errors.Add(new ContentError(
+                path, "unfinished.slots", "needs at least one bare slot; a vessel with none is whole and omits unfinished."));
+        }
+
+        for (var i = 0; i < (dto.Slots?.Count ?? 0); i++)
+        {
+            var slot = dto.Slots![i];
+            var at = $"unfinished.slots[{i}]";
+            var history = Required(slot.History, path, $"{at}.history", errors);
+            if (history is not null && string.IsNullOrWhiteSpace(history))
+            {
+                errors.Add(new ContentError(path, $"{at}.history", "is blank; the inspector shows it as why the slot is bare."));
+                history = null;
+            }
+
+            ScenarioFacility? facility = null;
+            if (Required(slot.Facility, path, $"{at}.facility", errors) is { } facilityName)
+            {
+                facility = scenario.Facilities.FirstOrDefault(f => f.Id.Value == facilityName);
+                if (facility is null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.facility", $"no facility '{facilityName}' in this scenario."));
+                }
+                else if (!seen.Add(facility.Id))
+                {
+                    errors.Add(new ContentError(path, $"{at}.facility", $"'{facilityName}' is listed twice; a slot is bare once."));
+                    continue;
+                }
+                else if (facility.BuiltAtStart)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.facility", $"'{facilityName}' is built at start, so there is no bare hull to prepare."));
+                    facility = null;
+                }
+                else if (catalog.Facility(facility.Archetype)!.ConstructionUnit is null)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.facility",
+                        $"'{facilityName}' is a {facility.Archetype}, which has no construction unit, so its space " +
+                        "could be prepared and never built in."));
+                    facility = null;
+                }
+            }
+
+            ScenarioRoute? supply = null;
+            if (Required(slot.SupplyLine, path, $"{at}.supplyLine", errors) is { } lineName)
+            {
+                supply = scenario.Routes.FirstOrDefault(r => r.Id.Value == lineName);
+                if (supply is null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.supplyLine", $"no transport line '{lineName}' in this scenario."));
+                }
+                else if (facility is not null && (supply.From != scenario.Hold || supply.To != facility.LocalStorage))
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.supplyLine",
+                        $"'{lineName}' runs '{supply.From}' to '{supply.To}', and a supply line runs from the hold " +
+                        $"'{scenario.Hold}' to the slot's buffer '{facility.LocalStorage}'."));
+                    supply = null;
+                }
+            }
+
+            if (facility is not null && supply is not null && history is not null)
+            {
+                slots.Add(new BareSlot(facility.Id, supply.Id, history));
+                buffers.Add(facility.LocalStorage);
+            }
+        }
+
+        var prices = new List<long>();
+        if (dto.Prices is null)
+        {
+            errors.Add(new ContentError(path, "unfinished.prices", "is required."));
+        }
+        else
+        {
+            var slotCount = dto.Slots?.Count ?? 0;
+            if (dto.Prices.Count != slotCount)
+            {
+                errors.Add(new ContentError(
+                    path, "unfinished.prices",
+                    $"has {dto.Prices.Count} prices for {slotCount} bare slots; there is one price per bare slot, " +
+                    "indexed by how many spaces have been started."));
+            }
+
+            for (var i = 0; i < dto.Prices.Count; i++)
+            {
+                var price = dto.Prices[i];
+                var at = $"unfinished.prices[{i}]";
+                if (price <= 0)
+                {
+                    errors.Add(new ContentError(path, at, $"is {price}; a price has to be positive."));
+                }
+                else if (price % Units.MilliPerUnit != 0)
+                {
+                    errors.Add(new ContentError(
+                        path, at,
+                        $"is {price} milli-units, not a whole number of units; a slot is prepared with whole ones."));
+                }
+                else if (i > 0 && price < dto.Prices[i - 1])
+                {
+                    errors.Add(new ContentError(
+                        path, at,
+                        $"is {price}, lower than the {dto.Prices[i - 1]} before it; a later start never costs less."));
+                }
+                else
+                {
+                    prices.Add(price);
+                }
+            }
+        }
+
+        var left = new List<ExecutorId>();
+        if (dto.LinesLeftUnbuilt is null)
+        {
+            errors.Add(new ContentError(path, "unfinished.linesLeftUnbuilt", "is required; an empty list leaves none."));
+        }
+
+        for (var i = 0; i < (dto.LinesLeftUnbuilt?.Count ?? 0); i++)
+        {
+            var at = $"unfinished.linesLeftUnbuilt[{i}]";
+            var name = dto.LinesLeftUnbuilt![i];
+            var route = scenario.Routes.FirstOrDefault(r => r.Id.Value == name);
+            if (route is null)
+            {
+                errors.Add(new ContentError(path, at, $"no transport line '{name}' in this scenario."));
+            }
+            else if (route.BuiltAtStart)
+            {
+                errors.Add(new ContentError(
+                    path, at,
+                    $"'{name}' is built at start; a line preparation leaves unbuilt has to open unbuilt, since " +
+                    "preparing a slot builds lines and never unbuilds one."));
+            }
+            else
+            {
+                left.Add(route.Id);
+            }
+        }
+
+        if (material is { } accepted)
+        {
+            foreach (var buffer in buffers)
+            {
+                if (!acceptance.Accepts(buffer, accepted))
+                {
+                    errors.Add(new ContentError(path, "unfinished.material", acceptance.Refusal(accepted, buffer)));
+                }
+            }
+        }
+
+        for (var j = 0; j < scenario.InitialTransfers.Count; j++)
+        {
+            var transfer = scenario.InitialTransfers[j];
+            var route = scenario.Routes.First(r => r.Id == transfer.Executor);
+            var bare = buffers.Contains(route.From) ? route.From : buffers.Contains(route.To) ? route.To : (StorageId?)null;
+            if (bare is null)
+            {
+                continue;
+            }
+
+            var whose = baseId is null ? "" : $"This transfer is '{baseId}''s: ";
+            var bypass = transfer.Item == material
+                ? $", and {transfer.Item} sent into a bare slot would pass round the refusal of more than it still needs"
+                : "";
+            errors.Add(new ContentError(
+                path, $"initialTransfers[{j}]",
+                $"{whose}'{route.Id}' touches '{bare}', which opens as bare hull, so the line opens unbuilt and the " +
+                $"transfer would never run{bypass}."));
+        }
+
+        return errors.Count > before ? null : new ScenarioUnfinished(material!.Value, prices, left, slots);
+    }
+
+    /// <summary>
     /// A scenario that names another's vessel instead of authoring one: the Introduction is the
     /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
     /// label, intro and <c>storyLocks</c> (the campaign's, not the vessel's), so nothing downstream (the seeder, the engine, a save, the replay harness)
-    /// knows it was based on anything.
+    /// knows it was based on anything. Its <c>openingStock</c> and <c>unfinished</c>, the campaign's
+    /// too, are applied afterwards by <see cref="WithCampaign"/>; a base's own are not taken with its
+    /// vessel, as its intro is not.
     /// <para>
     /// Copying the vessel instead was rejected: two copies of one vessel drift, a layout edit
     /// reaching one and not the other, and the symptom would be an introduction teaching a vessel

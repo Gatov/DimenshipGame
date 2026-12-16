@@ -80,6 +80,12 @@ public sealed record Scenario(
 /// </summary>
 public sealed record ScenarioUnfinished(
     ItemId Material,
+
+    /// <summary>
+    /// Milli-units of <see cref="Material"/>, as every quantity in the kernel is: 6 bulkheads is
+    /// <c>6000</c>. The loader holds each to a whole number of units and never lower than the one
+    /// before.
+    /// </summary>
     IReadOnlyList<long> Prices,
     IReadOnlyList<ExecutorId> LinesLeftUnbuilt,
     IReadOnlyList<BareSlot> Slots);

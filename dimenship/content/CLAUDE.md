@@ -9,11 +9,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `manifest.json` lists every catalog file and every scenario. **A catalog file listed must exist**,
   and the required set is fixed in `JsonContentSource` rather than inferred from the manifest.
   Scenarios are listed in the order the start screen offers them, after *Campaign*: today
-  `default_vessel` (labelled *Free play*). `campaign` is listed too but is the scenario the Campaign
+  `default_vessel` (labelled *Free play*), then `unfinished_vessel` (*Unfinished vessel*). `campaign` is listed too but is the scenario the Campaign
   door starts under the director, never a button of its own (`ShellContent.CampaignId`). Scenario ids are
   unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
-  drift. Beside it only `id`, `label`, `notes`, `intro` and `storyLocks` are allowed, one level only. The
+  drift. Beside it only `id`, `label`, `notes`, `intro`, `storyLocks`, `openingStock` and `unfinished` are allowed, one level only. The
   linker resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
   `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
   campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a
@@ -36,6 +36,21 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   recorded on `campaign`, and from `05-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
   content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
+- **A scenario may open with its own stock and with bare slots** (unfinished vessel spec, Decision 6),
+  in any scenario and beside `basedOn`. `openingStock` (`[{ storage, initial: [{ item, quantity }] }]`)
+  replaces every storage's `initial` whole: a storage it does not list opens empty. `unfinished`
+  (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
+  slots that open as bare hull. The linker applies both to the linked vessel (`WithCampaign`), so a based
+  scenario's are checked against the vessel it takes, and a base's own are not inherited. It refuses, by
+  field: a slot built at start, listed twice or with no construction unit; a supply line not from the
+  hold to the slot's buffer; a price count other than the slot count; a price not positive, not whole
+  units (prices are milli-units) or lower than the one before; a material a slot's buffer refuses; a
+  line left unbuilt that is authored built (preparation never unbuilds one, and the seeder does not force
+  it: the shipped two are authored unbuilt by Free play's vessel); a blank history; and any
+  `initialTransfers` entry on a line touching a bare slot, the base's included (the line opens unbuilt,
+  and the material sent that way would pass round the kernel's surplus refusal). Only
+  `unfinished_vessel` uses them; `synthesize_basic` was cut to 1.5 Hydrogen a run for it, shared by
+  every scenario and never chosen by the planner, so no plan moved.
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
   unknown enum name) then **link** (resolve every id, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
