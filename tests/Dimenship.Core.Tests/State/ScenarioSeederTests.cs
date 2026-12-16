@@ -258,7 +258,7 @@ public class ScenarioSeederTests
             .Transport(Supply, WorldBuilder.Hold, Buffer, throughputPerTick: 1_000, builtAtStart: true)
             .Transport(SupplyOut, Buffer, WorldBuilder.Hold, throughputPerTick: 1_000, builtAtStart: true)
             .Transport(Elsewhere, WorldBuilder.Hold, OtherBuffer, throughputPerTick: 1_000, builtAtStart: true)
-            .Unfinished(Bulkhead, new long[] { 6 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
+            .Unfinished(Bulkhead, new long[] { 6_000 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
             .State();
 
         bool BuiltOf(ExecutorId id) => state.Vessel.Transports.Single(t => t.Id == id).Built;
@@ -275,7 +275,7 @@ public class ScenarioSeederTests
             .Transport(Supply, WorldBuilder.Hold, Buffer, throughputPerTick: 1_000)
             .Unfinished(
                 Bulkhead,
-                new long[] { 6, 10, 16, 24 },
+                new long[] { 6_000, 10_000, 16_000, 24_000 },
                 new[] { new BareSlot(Smelter, Supply, "Gutted.") },
                 Elsewhere);
         var scenario = scenarioBuilder.Scenario();

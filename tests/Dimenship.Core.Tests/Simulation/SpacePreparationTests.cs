@@ -36,7 +36,7 @@ public class SpacePreparationTests
     public void ABareSlot_HoldingAWholeConstructionUnit_IsNotBuilt_AndKeepsTheUnit()
     {
         var engine = Vessel()
-            .Unfinished(Bulkhead, new long[] { 6 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
+            .Unfinished(Bulkhead, new long[] { 6_000 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
             .Engine();
 
         engine.Advance(10);
@@ -66,7 +66,7 @@ public class SpacePreparationTests
     public void ASlotWhoseSpaceIsPreparing_IsNotCommissioned_UntilItIsReady()
     {
         var engine = Vessel()
-            .Unfinished(Bulkhead, new long[] { 6 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
+            .Unfinished(Bulkhead, new long[] { 6_000 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
             .Engine();
         var slot = engine.State.Vessel.Facilities.Single(f => f.Id == Smelter);
         slot.Space.State = SpaceState.Preparing;
