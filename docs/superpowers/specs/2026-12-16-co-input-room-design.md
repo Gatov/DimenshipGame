@@ -6,6 +6,12 @@ settled below as the designer's calls, for the owner to overturn
 Amended 2026-12-16 at plan review, by the designer: admission left the hold-back out while booking
 counted it, so a buffer at the admission edge refused even a kit's own missing input, for good.
 Decisions 2 and 3 now count one reserve everywhere, and the proof is rewritten to match.
+Revised at Task 4 by the designer after measurement; owner accepted the two replenishment losses and
+first-come room, 2026-12-16. The first build of Decisions 2 to 4 lost 200 ready demands across the 48
+replays. Decisions 2, 3 and 4 and the proof are restated below for what was built instead: the
+configured schematic keeps no floor, floors belong to an owner, a task with no run left to start
+keeps no input kit, the head owner alone books past its floor, and work queued by hand counts the
+plans' surplus. The measurements are in `docs/reviews/2026-12-16-co-input-room-replays.md`, section 2.
 
 ## Goal
 
@@ -134,13 +140,18 @@ The terms below are used for one facility buffer `S`.
 
 | Term | Meaning |
 | :--- | :--- |
-| **Aboard(S, X)** | Item X on the belts of every line whose destination is `S`. |
-| **Pending(S, X)** | The outputs of item X from runs in progress at facilities working out of `S`. |
+| **Owner** | A committed plan, or *none*: free stock and work queued by hand. A task's owner is its plan, read through `PlanRegistry.Owning`. |
+| **Stock_o(S, X)** | For a plan, what it holds of X in `S` (`ClaimLedger`); for none, the free stock. |
+| **Aboard_o(S, X)** | X on the belts of every line whose destination is `S`, in slots whose task `o` owns. |
+| **Pending_o(S, X)** | The outputs of X of `o`'s runs in progress at facilities working out of `S`. |
+| **base_o(S, X)** | `Stock_o + Aboard_o + Pending_o`. |
 | **Queued work at S** | The unfinished `Produce` tasks on those facilities, held or not, at any priority, in task-id order. |
-| **Admitted schematics A(S)** | The longest prefix of the queued work whose floors fit (Decision 2). |
-| **NeedIn(S, X)** | The most of X that one run of any admitted schematic takes. Zero if no admitted schematic takes X. |
-| **NeedOut(S, X)** | Summed over the facilities working out of `S`, built or not: the most of X that one run makes of the facility's configured schematic or of an admitted task queued on it. Zero otherwise. A facility runs one run at a time, so `Pending(S, X) ≤ NeedOut(S, X)` always. On the shipped vessel one facility works out of each buffer, and the sum has one term. |
-| **Floor(S, X)** | NeedIn(S, X) + NeedOut(S, X): one run's kit of X and one run's output of X. |
+| **Admitted tasks A(S)** | The longest prefix of the queued work whose floors fit (Decision 2, rule 3). |
+| **NeedIn_o(S, X)** | The most of X that one run of any of `o`'s admitted tasks takes, counting only tasks with a run still to start. Zero otherwise. |
+| **NeedOut_o(S, X)** | Summed over the facilities working out of `S`: the most of X that one run of `o`'s admitted tasks queued on that facility makes. Zero otherwise. A facility runs one run at a time and its output is its task's owner's, so `Pending_o(S, X) ≤ NeedOut_o(S, X)` always. |
+| **Floor_o(S, X)** | `NeedIn_o(S, X) + NeedOut_o(S, X)`: one run's kit of X and one run's output of X, for one owner. |
+| **Surplus(S, X)** | Over the plans `p`: `Σ_p max(0, base_p(S, X) − Floor_p(S, X))`, the plans' stock above their own floors. |
+| **Head H(S)** | The owner of the first task of A(S), in task-id order, that is not held; where every admitted task is held, the owner of the first. |
 | **Vol_S(q of X)** | The volume `q` of X occupies in `S`, floored, exactly as `OccupiedVolume` floors one holding. |
 
 ### 1. A line books room when it loads, and loads only what will land
@@ -169,65 +180,122 @@ appears, the cargo is up to `LengthTicks` away. The shipped star legs are two or
 instead of on a frozen belt. §5.10's "the transport holds it and retries" needs one clause changed
 (open question 1).
 
-### 2. Every admitted schematic keeps room for one run's missing inputs and its output (the floor)
+### 2. Every admitted task keeps room for one run's missing inputs and its output, per owner (the floor)
 
 **The kit invariant**, which holds at every tick boundary for every facility buffer `S`:
 
 ```
-  Σ over items X of  Vol_S( max( Stock(S,X) + Aboard(S,X) + Pending(S,X),  Floor(S,X) ) )
-      ≤  FullVolume − Returning(S)
+  L  =  Σ over items X of  Vol_S( T(X) )   ≤   FullVolume − Returning(S)
+
+  T(X)  =  Σ over plans p of  max( base_p(X), Floor_p(X) )
+           + max( base_none(X) + Surplus(X), Floor_none(X) ) − Surplus(X)
+        =  Σ over plans p of Floor_p(X)  +  max( base_none(X) + Surplus(X), Floor_none(X) )
 ```
 
-In words: land everything aboard, finish every run in progress, top up each admitted schematic's
-inputs to one run, and keep room for one run's output of each admitted schematic (Decision 3). The
-buffer must still fit. `Returning` is today's room for expeditions away, and it is zero at a factory
-buffer. Admission, booking and the run rule all measure this one sum: there is no reserve that one
-of them counts and another does not.
+In words: land everything aboard and finish every run in progress; top each owner's holding up to
+that owner's floor; and keep the room. `Returning` is today's room for expeditions away, and it is
+zero at a factory buffer. Admission, booking, the run rule and the launch all measure this one sum
+(`RoomBudget.Sum`): there is no reserve that one of them counts and another does not.
 
-The three rules that keep it:
+**Why per owner.** Claims make one plan's holding unspendable to another. Kept per item over the
+whole buffer, a floor read as met by stock its kit's owner could not withdraw. In the first build,
+two plans at one buffer each held what the other's run lacked, and neither line booked, for good.
+The held upgrade of e1-b under `improved` stalled the expedition the same way, through its 4,341
+metals. A plan's floor is therefore met by its own stock, its own cargo and its own runs only.
 
-1. **A booking** of `q` of X into `S` is made only if:
-   - X is an input of some admitted schematic at `S`, or of no unfinished queued work at `S` (a
-     construction unit, the preparation material). An input that only unadmitted work takes waits
-     at its source until that work is admitted, because arriving early it would fill the room that
-     work's own floor will need; and
-   - the invariant still holds with `q` added to Aboard.
+**The hand-queued floor.** Work queued by hand spends free stock only. Its floor counts the plans'
+stock above their own floors as already there, which is the `− Surplus` term. That term is what
+makes the second form of `T(X)` hold. Without it, `AllocateFree` handing free stock that lay inside
+a hand-queued kit to a plan raised `L` with no booking that checked it. Now moving stock from none
+to a plan lowers `base_none` by what it raises `Surplus` at most, so `L` cannot rise. The cost is
+that a hand-queued kit may wait for a plan to draw its surplus down. That is a wait on another
+plan's claim, never on room. No shipped flow queues production by hand: the shell and the demo
+queue it only through plans.
 
-   This rule replaces `RoomForDelivery`. A booking that tops X up to no more than `Floor(S, X)`
-   leaves the left side unchanged, so **an admitted kit's missing inputs are always bookable**: the
-   invariant holds (below), and filling a floor costs nothing above it.
-2. **A run** starts only if its task is admitted and the invariant still holds with its inputs
-   withdrawn and its output added to Pending. This replaces the room test in `CanStart`, so it also
-   decides which tasks are ready to be a switch-over's target. A run's output lands inside its own
-   floor unless an earlier output of the same item is still in the buffer, and then the run waits
-   for that one to leave. A run in progress always has room to deposit, and `RunAwaitingDeposit`
-   becomes a defensive path.
+The three rules that keep the invariant:
+
+1. **A booking** of `q` of X into `S` by owner `o`, the plan that owns the transfer, is made only if
+   all of these hold:
+   - **The licence.** X is an input of `o`'s own admitted work at `S`, or no unfinished queued work
+     at `S` takes X (a construction unit, the preparation material). An input that only
+     unadmitted work takes waits at its source until that work is admitted, because arriving early
+     it would fill the room that work's own floor will need. **Another plan's admitted kit is no
+     licence**: in the first build it was, and a later plan stocked up ahead of its own admission
+     and claimed the stock where an earlier kit needed the room.
+   - **The invariant** still holds with `q` added to `Aboard_o`.
+   - **Who batches.** The head may book past its floor, up to its share (Decision 4). Every other
+     owner books only to its own kit: `Stock_o + Aboard_o` of X up to `NeedIn_o(S, X)`.
+
+   **An admitted kit's missing inputs are always bookable by its owner.** A booking that tops X up
+   to no more than `Floor_o(S, X)` leaves `T(X)` unchanged, because `Pending_o ≤ NeedOut_o`. The
+   invariant holds (below), so the booking fits whatever else fills the buffer, at the admission
+   edge included. For work queued by hand, the bookable shortfall is less by `Surplus(X)`.
+2. **A run** starts only if its task is admitted and the invariant still holds once the run has
+   started:
+   - its inputs are withdrawn from its plan's holding first, then from free stock;
+   - its output is added to its owner's `Pending`.
+
+   This replaces the room test in `CanStart`, so it also decides which tasks are ready to be a
+   switch-over's target. A run's output lands inside its owner's floor, unless an earlier output of
+   the same item is still in the buffer above it; then the run waits for that output to leave. A
+   run in progress always has room to deposit, and `RunAwaitingDeposit` becomes a defensive path.
 3. **Admission.** `A(S)` is the longest prefix of the queued work, in task-id order, for which the
-   invariant holds, every facility's configured schematic counted in `NeedOut` at every prefix.
-   A(S) is derived each tick and never saved.
-   - A held plan stays in the prefix. Dropping it and re-inserting it on release is exactly what
-     could shrink the prefix and strand a later plan's half-delivered kit.
+   invariant holds. It is derived each tick and never saved.
+   - **A facility's configured schematic keeps no floor.** The first build counted it at every
+     prefix. Factory Alpha, set up for a reactor unit, then kept half its 1,000-permille buffer for
+     one. A factory unit queued behind it needs 500 + 500 + its metals, so it was never admitted,
+     and the set-up never changed. Every construction-unit loss under `queue-order` and
+     `replenishment` came from this. An output in progress belongs to an unfinished task, which
+     the prefix keeps, so nothing pending is left without its floor.
+   - **A task with no run left to start keeps no input kit.** Its last run took its inputs at its
+     start. Without this, a cancel that cuts a plan back to its run in progress lets the plan's
+     holdings go free while the kit is still counted, and `L` rises by up to one kit. The task's
+     output floor stays until it finishes.
+   - **A held task stays in the prefix.** Dropping it and re-inserting it on release is exactly
+     what could shrink the prefix and strand a later plan's half-delivered kit.
+   - **Priority does not reorder the prefix: room is first come, first served** (the owner's
+     decision, 2026-12-16). A newer, more urgent order waits behind older orders' kits. Priority
+     still ranks selection among work that has room.
 
-**The prefix never loses an unfinished task.** Write `L` for the left side over the current prefix.
-Every change to the world keeps `L ≤ FullVolume − Returning(S)`:
+**The prefix never loses an unfinished task.** Every change to the world keeps
+`L ≤ FullVolume − Returning(S)`:
 
-- A booking checks it, and so does a run's start.
-- A landing moves cargo from Aboard to Stock, and a deposit moves an output from Pending to Stock,
-  each within one item, so `L` is unchanged. **A run's completion therefore asks for no new room**,
-  even as its facility goes idle: the output was counted in Pending from the run's start, inside its
-  floor or above it, and nothing reappears when the run ends.
-- A load out of `S`, commissioning, fitting a space and consuming a run's inputs only lower
-  holdings. `NeedOut` counts a facility's configured schematic whether it is built or not (the
-  seeder configures an unbuilt one), so commissioning adds no reserve either.
-- A task finishing, a cancel (which finishes tasks by truncation), an amend or a move removes tasks,
-  which can only lower `NeedIn` and `NeedOut`, or appends new ones after every existing task, which
-  leaves the prefix before them alone.
-- A hold, a release and a priority change move no task in or out of the queued work.
-- A facility's configured schematic changes only at a switch-over's end, or at a run's start on a
-  facility with no switch-over cost, and always to the schematic of a task that was admitted
-  (rule 2), whose output `NeedOut` already counted. A target cancelled during its switch-over is
-  finished in the same step that configures it, so its output stays counted, now through the
-  configured schematic. The schematic configured before is dropped, which only lowers `NeedOut`.
+- **A booking and a run's start** check the invariant.
+- **A landing** moves cargo from `Aboard_o` to `Stock_o`: a plan's own delivery is held for it. **A
+  deposit** moves an output from `Pending_o` to `Stock_o` in the same way. Each happens within one
+  owner and one item, so `L` is unchanged. **A run's completion therefore asks for no new room**,
+  even as its facility goes idle.
+- **A load out of `S`, commissioning, fitting a space and consuming a run's inputs** only lower a
+  base. A plan's lower base lowers `Surplus` by no more than its own term falls; free stock only
+  lowers `base_none`. Either way `L` does not rise. Commissioning adds no reserve, because a
+  facility's set-up has none, and an unbuilt facility has no tasks (`Enqueue` refuses it).
+- **Free stock offered to a plan's claim** (`AllocateFree`, on arrival, commit, release, cancel,
+  amend and completion) moves stock from none to a plan. `base_none` falls by `d` and `Surplus`
+  rises by at most `d`, so the second form of `T(X)` does not rise.
+- **Removing tasks** (a task finishing, or a cancel, amend or move cutting tasks back) can only
+  lower floors. When a plan's floor falls by `δ`, `Surplus` rises by at most `δ`, so `T(X)` does
+  not rise. A cancel lets the plan's holdings go free in the same step. What it releases is above
+  the plan's new floor, because the cut leaves only the run in progress, whose output is pending,
+  and the refinement drops its input kit. So the release is a move of surplus, which does not
+  raise `T`.
+- **Appending tasks** (a commit, or new work from an amend or a move) puts them after every
+  existing task, which leaves the prefix before them alone.
+- **A hold, a release and a priority change** move no task in or out of the queued work. A
+  release's allocation is covered above.
+- **A switch-over** begins only toward an admitted task (rule 2). A target cancelled during its
+  switch-over is finished in the step that configures it, with nothing pending, so its floor drops
+  harmlessly. The configured schematic is no longer part of the sum, so the change of set-up needs
+  no argument.
+
+**The step this argument does not discharge.** Stock can leave one plan's claim for another while
+the giver's own floor still counts it. When the giver's base is below its floor and the receiver's
+is above, `L` rises by the amount moved. Four paths can do this:
+- `RelinquishStock` and `ReassignStock`, kernel and harness commands that the shell does not offer;
+- an arrival or a deposit beyond the plan's remaining need, which only a cut can leave aboard;
+- an amend's trim of a holding that the plan's floor counts through an output it is not making.
+
+No shipped flow has been found to reach any of them. `RoomWatch` checks the invariant on every tick
+of the shipped orders and of the held, stranded and saved orders.
 
 So at the next derivation the old prefix, less its finished tasks, still satisfies the invariant,
 and it is a prefix of the new queue because new tasks are appended. `L` grows with the prefix, so
@@ -237,7 +305,7 @@ the longest satisfying prefix contains it. A test asserts this on every tick.
 over-reserved: 6 bulkheads still deadlocked behind frozen metals, and with pass-over it ping-ponged
 112 times. One run per schematic is the least room that still lets every schematic make progress.
 
-**Why every admitted schematic, and not only half-fed runs.** The half-fed variant was measured and
+**Why every admitted task, and not only half-fed runs.** The half-fed variant was measured and
 opened new deadlocks: "the half-fed lack vanishes whenever a run is momentarily fully fed".
 
 **Why production is bound too.** The prototype limited deliveries only. Outputs that wait in a
@@ -245,15 +313,16 @@ buffer, such as Plate Blanks waiting for a full reactor, could then fill the roo
 That makes the bulkhead cycle again, with the outputs in the blanks' place.
 
 **Why rounding cannot break it.** Every term is the occupancy the buffer would read once the change
-had happened. No separately rounded volume is ever subtracted, so a check that passes never leaves
-the buffer over full. A check also never refuses something that fits (Decision 6).
+had happened, and each item is floored once. No separately rounded volume is ever subtracted, so a
+check that passes never leaves the buffer over full. A check also never refuses something that fits
+(Decision 6).
 
 ### 3. The output reservation becomes part of the floor
 
 The output reservation is kept, because without it a buffer full of input whose output is bulkier
 deadlocks. That was the original Matter Mix case. It changes from one hold-back per facility to
-`NeedOut`: room for one run's output of every admitted schematic and of each facility's configured
-one, per item, inside the floor.
+`NeedOut_o`: room for one run's output of each owner's admitted tasks, per facility and per item,
+inside that owner's floor.
 
 - **The same reserve in every rule.** The first version of this decision held back, per facility,
   the bulkiest output it might start next, and booking counted it while admission did not. A buffer
@@ -261,48 +330,63 @@ one, per item, inside the floor.
   facility's hold-back, so every booking was refused, a kit's own missing input included. The
   facility waited for that input, nothing left the buffer, and it waited for good. In the floor, the
   reserve is counted by admission, booking and the run rule alike.
-- **A run fills its own reserve.** A run's output is Pending from its start, inside its floor, and
-  stays inside it once deposited. A hold-back that reappeared when the facility went idle would make
-  each completion ask for room the buffer may not have, and shrink the prefix. That is the shrink
-  the monotonicity argument above rules out.
+- **A run fills its own reserve.** A run's output is Pending from its start, inside its owner's
+  floor, and stays inside it once deposited. A hold-back that reappeared when the facility went idle
+  would make each completion ask for room the buffer may not have, and shrink the prefix. That is
+  the shrink the monotonicity argument above rules out.
 - **Every admitted output, not the bulkiest.** A reserve shared by a facility's schematics would have
   to be satisfied by whichever output is sitting in the buffer, and an output of one item cannot
   stand in for the room another needs. One floor per item is the reserve the arithmetic can keep.
-- **The configured schematic counts**, as the old reservation's did, so a standing feed into a
-  buffer whose facility has nothing queued still stops short of the room that facility's output
-  needs.
+- **The configured schematic keeps no floor** (Decision 2, rule 3). The price is a buffer filled to
+  the brim with an input while nothing there was queued. A run queued afterwards finds no room for
+  its output, as with stock stranded by a cancel. Only stock booked while no queued work there took
+  the item can cause it: a hand-queued feed, or stock a cut left behind. That is the precondition
+  the kernel cannot supply (below).
 
-The cost is room. At Factory Alpha with all three stages queued, the outputs hold 60 permille
-(Plate Blanks, Components and Bulkheads, 20 each) where the bulkiest alone held 20. One run's
-Components are both the bulkheads' kit and the pressing's output, and their floor is both, 40.
+The cost is room. At Factory Alpha with all three stages queued for one owner, the outputs hold 60
+permille (Plate Blanks, Components and Bulkheads, 20 each) where the bulkiest alone held 20. One
+run's Components are both the bulkheads' kit and the pressing's output, and their floor is both, 40.
+Two owners at one buffer keep a floor each, so plans stack: six repair plans and a construction unit
+at Factory Alpha in e1-c keep seven kits.
 
-### 4. At a buffer with two or more inputs, each input gets a share
+### 4. The head owner gets the room above the floors, split between its co-inputs
 
-This is for throughput, not liveness. Decision 2 alone is live but slow, because the bulk input
-takes everything above the kits:
+This is for throughput, not liveness. Decision 2 alone is live but slow:
 
-- The partner then arrives one run at a time, and the facility switches over on every run.
-- The prototype variant closest to this took 14,422 ticks for 6 bulkheads.
+- Without shares the bulk input takes everything above the kits. The partner then arrives one run
+  at a time, and the facility switches over on every run. The prototype variant closest to this
+  took 14,422 ticks for 6 bulkheads.
+- With the room above the floors split between every admitted owner, the running plan got one
+  run's inputs at a time. Factory Alpha changed over 47 times in e1-c, where the base had 16, and
+  all eight of e1-c's demands under `queue-order` went unready.
 - The owner has ruled out setup hysteresis, so the cure is allocation.
 
-**The rule.** Where the admitted queued work at `S` has two or more distinct input items:
+**The rule.**
+- **Only the head books past its floor.** Every other owner books to its own kit. Kits stay
+  reserved for every owner, so this decides who batches, never who is fed.
+- **A held plan is never the head**, so a hold never keeps the room from work that will run. Where
+  every admitted task is held, the first admitted owner is head. Otherwise a feed into a held run's
+  buffer would be refused for want of a head.
+- **The head's inputs that arrive by line each get a share**, where there are two or more of them:
+  - A booking of X by the head may not bring `Stock_H + Aboard_H` of X past X's share.
+  - The shares split the room every other term of the sum leaves, in proportion to one run's volume
+    of each such input.
+  - A share is never smaller than `NeedIn_H(S, X)`, and the head's own kit shortfall is never
+    refused, so a share can never block a kit.
+- **An input the head also makes at `S`** (in its `NeedOut`) gets no share. It arrives by deposit,
+  and weighting it shrank its partners' shares: with the robot module weighted beside the frames'
+  components, Factory Alpha still changed over 31 times in e1-c. A head with fewer than two such
+  inputs has no shares, and books up to the invariant.
+- **When the head finishes**, the next owner becomes head. Nothing already booked or aboard is
+  taken away: the sum only shrinks as the old head's stock leaves.
 
-- A booking of X may not bring Stock + Aboard of X past X's share.
-- The shares split the room left after Returning and the output floors (`NeedOut`, Decision 3), in
-  proportion to one run's volume of each input.
-- A share is never smaller than NeedIn(S, X), so a share can never block a kit.
-- A buffer with one input has no partner to starve and no share. That leaves every single-input
-  chain as it is apart from booking.
+On Factory Alpha with all three bulkhead stages queued for one owner, the shares are about 408
+permille for metals and 511 for Hardened Blanks. Components get no share: that owner presses them
+there. In e1-c under `queue-order` all eight demands are ready, each faster than before this change,
+with 13 changeovers against the base's 16.
 
-On Factory Alpha with all three stages queued, the shares are about 268 permille for metals, 335
-for blanks and 335 for components (280, 350 and 350 before the output floors replaced the single
-hold-back). The facility then switches over once per batch, not once per
-run: the prototype paid 240 to 720 switch-over ticks per order.
-
-**Shares shrink when work is queued.** An item above a smaller share is not removed. It only takes
-no more until its runs consume it, and the kit floor keeps those runs fed. This is the question the
-prototype left open. Its four regressions were suspected to come from exactly this, and the kit
-floor is what now makes it safe.
+**Shares shrink when work is queued, or the head changes.** An item above a smaller share is not
+removed. It only takes no more until its runs consume it, and the kit floor keeps those runs fed.
 
 ### 5. Nothing is saved
 
@@ -335,49 +419,64 @@ then not mixed into this spec's, and Decision 2 builds on the same "measure the 
 
 ## Why it is deadlock-free
 
-Take one order alone on the vessel, and assume its inputs exist.
+Take one order alone on the vessel, and assume its inputs exist. The order's plan is then the only
+owner at every buffer it uses, and nothing is queued by hand, so the plan is every buffer's head.
 
 1. **No belt freezes.** By Decision 1 every head lands, so every line's tail is free every tick.
    Every load books room, so a transfer with room is never stuck behind one without it.
-2. **Every admitted schematic can be fed.** Let X be an input an admitted schematic is short of
-   for one run: `Stock(S,X) + Aboard(S,X) < NeedIn(S,X)`. Booking the shortfall raises X's base to
-   `NeedIn(S,X) + Pending(S,X) ≤ Floor(S,X)`, which leaves the left side of the invariant
-   unchanged. The invariant holds before the booking, so it holds after, whatever else fills the
-   buffer, at the admission edge included. X's share is at least NeedIn(S,X) (Decision 4), so the
-   share does not refuse it either. Its legs can therefore load as soon as material is at their
-   source. No other priority tier exists, and every other transfer on the line is finite or passed
-   over.
-   - The prefix never loses an unfinished task (Decision 2), so a kit half-fed today is admitted,
+2. **Every admitted kit can be fed.** Let X be an input that an admitted task of owner `o` is short
+   of for one run: `Stock_o(S,X) + Aboard_o(S,X) < NeedIn_o(S,X)`.
+   - The licence holds, because `o`'s own admitted work takes X.
+   - Booking the shortfall raises `base_o(X)` to `NeedIn_o(S,X) + Pending_o(S,X) ≤ Floor_o(S,X)`.
+     That leaves `T(X)` unchanged, so the invariant holds after the booking as it did before,
+     whatever else fills the buffer, at the admission edge included.
+   - The share side never refuses an owner its own kit shortfall, head or not (Decision 4).
+   - So its legs can load as soon as material spendable to `o` is at their source. No other
+     priority tier exists, and every other transfer on the line is finite or passed over.
+   - The prefix never loses an unfinished task (Decision 2), so a kit half-fed today stays admitted,
      and therefore bookable, until its task finishes.
 3. **Material reaches the source.** This follows by induction over the plan's schematic chain,
    which is acyclic and bounded by `MaxDepth`:
    - A hold input is there by assumption.
-   - A made input is made by a live upstream stage, and its leg books room in the downstream kit.
+   - A made input is made by a live upstream stage. Its output is the plan's own, and its leg books
+     room in the downstream kit by step 2.
    - The F → R → F loop is a cycle of storages but not of (storage, item) pairs. Each run changes
      the item, so waits for room run downstream and waits for material run upstream. Neither can
      close a cycle.
 4. **A fed run starts, or waits on an output that exists.** Withdrawing its inputs and adding its
-   output to Pending raises the left side only if the output item's base would pass its floor,
-   that is, only if more of that item than its kits need is already in the buffer, aboard or
-   pending. Its inputs stay in place, because they are its plan's claim and the kit floor protects
-   them. Selection always starts or switches toward a ready task. A switch-over ends in finite
-   ticks. Its target stays ready, since no other tier exists.
-5. **That output leaves.** A run in progress finishes. Material in Stock beyond the kits is either
-   an input of an admitted schematic at the same buffer, which is fed by step 2 and consumes it,
-   or an output on a leg that books room downstream. That holds back to the hold, which has room by
-   assumption. Step 4 waits only on such material, so step 5 always has an output to move: the
-   wait the first version of this proof could not discharge was on a reserve with nothing in it.
+   output to `Pending_o` raises `L` only if `base_o` of the output item would pass `Floor_o` of it.
+   That needs more of that item than the owner's floor already in the buffer, aboard or pending.
+   - Its inputs stay in place: they are its plan's claim, and the plan's floor protects their room.
+   - Selection always starts, or switches toward, a ready task.
+   - A switch-over ends in finite ticks, and its target stays ready, since no other tier exists.
+5. **That output leaves.** A run in progress finishes. The owner's stock beyond its floor is one of
+   two things:
+   - an input of its admitted work at the same buffer, which step 2 feeds and the run consumes;
+   - or an output on one of its legs, which books room downstream, back to the hold, which has
+     room by assumption.
+
+   Step 4 waits only on such material, so step 5 always has an output to move.
 
 So every task of the order finishes, and the plan reaches `PlanCompleted`.
 
-With several orders, steps 1 and 2 still hold. A plan can wait only on priority, a hold, another
-plan's claim, or admission order, and none of those waits on room in a cycle.
+**With several orders**, steps 1 and 2 still hold for every admitted kit, by its own owner. The
+head rule changes only who books above the floors, never whose floor is kept. A plan can wait only
+on one of four things:
+- **priority**;
+- **a hold**;
+- **another plan's claim**, which includes a hand-queued kit waiting for a plan's surplus;
+- **admission order** at a buffer.
+
+Admission order is first come, first served. A task outside the prefix waits for earlier tasks to
+finish, and the earliest unfinished task never waits for a later one. So none of these waits on
+room in a cycle.
 
 **The precondition the kernel cannot supply.** A buffer clogged with stranded stock may be unable
-to hold one kit of the first queued schematic. Stranded stock is an item no queued work there
-touches, for example left over from a cancelled plan. The kernel never evicts it, because that is
-the "diverting" §5.10 forbids. The schematic then waits unadmitted, and its rows say
-`DestinationFull` (open question 4).
+to hold one kit of the first queued task. Stranded stock is an item no queued work there takes, for
+example stock left over from a cancelled plan or brought by a hand-queued feed. The kernel never
+evicts it, because that is the "diverting" §5.10 forbids. The task then waits unadmitted, and its
+rows say `DestinationFull` (open question 4). The same holds for the claims step that Decision 2
+names and does not discharge.
 
 ## Rejected
 
@@ -393,6 +492,12 @@ the "diverting" §5.10 forbids. The schematic then waits unadmitted, and its row
 | Evicting stock above a shrunken share | It diverts material, which §5.10 forbids, and the kit floor makes it unnecessary. |
 | An accumulating belt | The owner specified a rigid belt (conveyor Decision 5). It would not remove Cause 1 either. |
 | Setup hysteresis against ping-pong | The owner's standing decision. Shares cure it by allocation instead. |
+| The configured schematic's output in the floor, at every prefix (the first build) | Two construction units at one factory never admitted (500 + 500 + metals), so the set-up never changed: most of the first build's 200 lost demands. |
+| Floors per item over the whole buffer (the first build) | Met by another plan's holding, which claims made unspendable: two plans each held what the other's run lacked, for good, and a held plan's stock stalled the expedition it was held for. |
+| Shares over every admitted owner (Decision 4 as first written) | The running plan got one run's inputs at a time: 47 changeovers in e1-c against 16, and its eight demands unready. |
+| The head uncapped, with no shares | Single orders broke their bounds (3.75 bulkheads at 3,495 ticks against 2,054), because the bulk input took everything above the kits. |
+| A selection tie-break preferring the head's run | Offered for the two late `replenishment` orders. The owner declined it on 2026-12-16 and accepted the late orders. |
+| Priority-aware admission | Declined by the owner on 2026-12-16: room is first come, first served. Reordering the prefix by priority is what could shrink it. |
 | B and C | See Approaches. |
 
 ## How we know it works
@@ -484,6 +589,18 @@ Before landing:
    the room, is the answer, as Ruling R5 of the unfinished vessel left an over-order to Commit's
    refusal. Stranded stock comes only from a cancel, and a warning can be added in ShellModel later.
 
+Two further decisions, put after the first build's measurements and decided by the owner on
+2026-12-16:
+
+5. **The two late orders under `replenishment` are accepted.** smoke's `frame` and e1-c's
+   `campaign_frames` finish late, at 4,073 and 9,072 ticks against 1,697 and 1,973, and are not
+   stuck. The replenishment controller commits a small plan every few hundred ticks, and each
+   one's kit is reserved. Selection then interleaves those ready runs with the head's. No selection
+   tie-break is built.
+6. **Room is first come, first served, and priority does not jump the room queue.** Priority still
+   ranks selection among work that has room. A newer, more urgent order waits behind older orders'
+   kits. In e1-b the prioritised expedition is ready in 550 ticks, against 1,381 under `queue-order`.
+
 The questions as they were put:
 
 1. **Do lines book room at loading, so that a part waits at its source and not on a frozen belt?**
@@ -498,6 +615,8 @@ The questions as they were put:
    - Some orders finish later: e1-b-urgent's four orders were 12% slower in the prototype.
    - Held plans keep one kit of room idle, because that is what keeps admission monotone.
    - A newer, higher-priority plan waits behind older kits for admission at a buffer.
+
+   (Decided as question 6 above.)
 3. **Should the GDD's "commits a facility's space until the finished product leaves" become a
    kernel rule (Approach C)?** Or should it stay a description of what workpieces cost? This spec
    does not need it, but a longer workpiece chain might.

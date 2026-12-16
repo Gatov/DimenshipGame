@@ -43,6 +43,17 @@ One order for 3.8 or more bulkheads, or 2.5 or more Robot Modules, never complet
 
 ## Calls the plan makes
 
+> **Amended 2026-12-16, at Task 4.** Task 4's measurements revised spec Decisions 2 to 4, and Calls
+> 3, 4, 5 and 6 below are superseded where they differ:
+> - the one sum is kept per owner;
+> - a facility's configured schematic keeps no floor, so Call 6's "configured term" is gone;
+> - a task with no run left to start keeps no input kit;
+> - only the head owner books past its floor, and the shares are taken within its own inputs that
+>   arrive by line;
+> - work queued by hand counts the plans' surplus.
+>
+> The spec governs. The tasks below are left as written.
+
 These are choices the spec leaves open; each is the plan's, with its reason, for the controller to check.
 
 1. **Admission is derived once per tick and held for the tick** (`SimulationEngine._admitted`, scratch like `_powerGrants`, rebuilt from state after `AdvanceExpeditions` and before transport, never saved). The spec's "derived each tick". Deriving it at every room question costs a queue scan per load attempt per line per tick, which the 100,000-tick unfinished runs cannot afford. Holding it for the tick is safe: within a tick tasks only finish, so a stale prefix over-reserves a finished task's kit until the next tick, and a prefix that could grow grows one tick late. Between ticks (commands, the public `RoomForDelivery`, a launch's room check) the admission is derived live from state by the same method.
