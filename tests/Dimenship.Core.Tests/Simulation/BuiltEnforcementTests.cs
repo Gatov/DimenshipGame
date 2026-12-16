@@ -23,7 +23,7 @@ public class BuiltEnforcementTests
     private static readonly ExecutorId Return = new("return");
 
     [Test]
-    public void UnbuiltFacility_DrawsNothing_StepsNothing_AndReservesNoRoom()
+    public void UnbuiltFacility_DrawsNothing_StepsNothing_AndKeepsOnlyItsConfiguredRunsRoom()
     {
         // Task is seeded past Enqueue (WorldBuilder → ScenarioSeeder) so the step skip is what is
         // under test; the loader refuses authoring the same thing.
@@ -46,10 +46,13 @@ public class BuiltEnforcementTests
             engine.Snapshot.Executors.Single(e => e.Id == Smelter).PowerDraw, Is.Zero);
         Assert.That(engine.Available(Buffer, Alloy), Is.Zero, "unbuilt is never stepped");
         Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(50));
-        Assert.That(
-            engine.RoomForDelivery(Buffer, Ore),
-            Is.EqualTo(engine.Room(Buffer, Ore)),
-            "unbuilt reserves no room for an output it cannot produce");
+        // An unbuilt facility keeps the room of one run of its configured schematic, two alloy,
+        // which is a fifth of the buffer, because the seeder configures it and commissioning must
+        // add no reserve of its own (co-input spec, NeedOut, built or not). The run's ten ore are
+        // already in the buffer, so nothing more is held: 50 ore of room, 20 of it the floor. Before
+        // the floors an unbuilt facility kept no room at all.
+        Assert.That(engine.Room(Buffer, Ore), Is.EqualTo(50));
+        Assert.That(engine.RoomForDelivery(Buffer, Ore), Is.EqualTo(30), "one configured run's output, and no more");
     }
 
     [Test]

@@ -30,16 +30,24 @@ public class StorageMathTests
             .Storage(Buffer);
 
     [Test]
-    public void RoomForDelivery_HoldsBackOneRunsOutput_ForTheFacilitySetUpThere_AndRoomDoesNot()
+    public void Bookable_HoldsBackOneRunsOutput_ForTheQueuedRun_AndRoomDoesNot()
     {
         // A hundred alloy is a fifth of the buffer, so a feed may fill four fifths of it with ore
-        // and production still has somewhere to put its run.
+        // and the queued run still has somewhere to put its output. The hold-back is the admitted
+        // run's output floor (co-input spec Decision 3), which a line books against; a facility set
+        // up for the run with nothing queued keeps none, and its feed may fill the buffer.
         var world = Collaborators.Over(Vessel()
             .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer));
+        Assert.That(world.Budget.Bookable(Buffer, Ore, world.Budget.Admit(Buffer)), Is.EqualTo(1_000), "nothing queued");
 
-        Assert.That(world.Storage.Room(Buffer, Ore), Is.EqualTo(1_000));
-        Assert.That(world.Storage.RoomForDelivery(Buffer, Ore), Is.EqualTo(800));
+        var queued = Collaborators.Over(Vessel()
+            .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
+            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
+            .Task(Smelt, 1, Smelter));
+
+        Assert.That(queued.Storage.Room(Buffer, Ore), Is.EqualTo(1_000));
+        Assert.That(queued.Budget.Bookable(Buffer, Ore, queued.Budget.Admit(Buffer)), Is.EqualTo(800));
     }
 
     [Test]
@@ -138,67 +146,27 @@ public class StorageMathTests
         Assert.That(world.Storage.Fits(new StorageId("nowhere"), new[] { new ItemAmount(Ore, 1) }), Is.False);
     }
 
-    /// <summary>
-    /// A buffer full of 3,000 of M, with a schematic turning 50 of M into 25 of F, F filling the
-    /// buffer at <paramref name="fullAt"/> of it: at 1,500 the output takes exactly its inputs' volume.
-    /// </summary>
-    private static (Collaborators World, StorageInstance Buffer, SchematicDefinition Run) FullOfM(long fullAt)
-    {
-        var m = new ItemId("m");
-        var f = new ItemId("f");
-        var run = new SchematicId("m_to_f");
-        var world = Collaborators.Over(new WorldBuilder()
-            .Item(m, holdCapacity: 3_000)
-            .Item(f, holdCapacity: fullAt)
-            .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(m, 3_000))
-            .Schematic(run, new ItemAmount(f, 25), FacilityType.MatterReactor, inputs: new ItemAmount(m, 50))
-            .Producer(Smelter, FacilityType.MatterReactor, run, storage: Buffer));
-        return (world, world.State.Vessel.Storages.Single(s => s.Id == Buffer), world.Catalog.Schematics.Get(run));
-    }
-
     [Test]
-    public void RunFits_AtExactlyFull_WhenTheOutputTakesExactlyItsInputsVolume()
-    {
-        // 50 of 3,000 M and 25 of 1,500 F are each a sixtieth of the buffer's volume: the run
-        // leaves a full buffer exactly as full, and nothing about it is over.
-        var (world, buffer, run) = FullOfM(fullAt: 1_500);
-
-        Assert.That(world.Storage.RunFits(buffer, run), Is.True);
-    }
-
-    [Test]
-    public void RunFits_IsFalse_WhenTheRunWouldLeaveTheBufferOverFull()
-    {
-        // The same run with F at 1,000 a buffer: 25 of it takes more volume than the 50 M it came from.
-        var (world, buffer, run) = FullOfM(fullAt: 1_000);
-
-        Assert.That(world.Storage.RunFits(buffer, run), Is.False);
-    }
-
-    [Test]
-    public void DepositFits_WhereverRunFitsAdmitted_OnceTheInputsAreGone()
+    public void FitsCountingCargoAboard_AndRoom_AgreeWithTheOccupancy_AfterABoundaryRunsInputsAreGone()
     {
         // A buffer full of a bulky ore, a third of it spent, and one thing that is a third of the
-        // buffer's volume rounded. The start check admits the run; the deposit has to as well, and
-        // asking Room (a ceiling against a floor) is one unit short of it.
+        // buffer's volume rounded. A production deposit asks Fits counting cargo aboard (co-input
+        // plan, Calls 8), and Room is exact too: both say one fits and two do not, which is what
+        // the occupancy reads, each holding floored once. The deposit's old question, a ceiling of
+        // the output's volume against a floor of the free volume, said no to the one.
         var ore = new ItemId("m");
         var thing = new ItemId("x");
-        var run = new SchematicId("m_to_x");
         var world = Collaborators.Over(new WorldBuilder()
             .Item(ore, holdCapacity: 1_000_000_000)
             .Item(thing, holdCapacity: 3)
-            .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(ore, 1_000_000_000))
-            .Schematic(run, new ItemAmount(thing, 1), FacilityType.MatterReactor, inputs: new ItemAmount(ore, 333_333_333))
-            .Producer(Smelter, FacilityType.MatterReactor, run, storage: Buffer));
-        var buffer = world.State.Vessel.Storages.Single(s => s.Id == Buffer);
-
-        Assert.That(world.Storage.RunFits(buffer, world.Catalog.Schematics.Get(run)), Is.True, "fixture: the run starts");
+            .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(ore, 1_000_000_000)));
 
         world.Storage.Withdraw(Buffer, ore, 333_333_333);
 
-        Assert.That(world.Storage.Room(Buffer, thing), Is.Zero, "fixture: the plain room says no");
-        Assert.That(world.Storage.DepositFits(buffer, thing, 1), Is.True);
-        Assert.That(world.Storage.DepositFits(buffer, thing, 2), Is.False, "two of it would leave the buffer over full");
+        Assert.That(world.Storage.Room(Buffer, thing), Is.EqualTo(1));
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(thing, 1) }, countAboard: true), Is.True);
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(thing, 2) }, countAboard: true), Is.False,
+            "two of it would leave the buffer over full");
     }
 
     [Test]
@@ -311,14 +279,27 @@ public class StorageMathTests
     }
 
     [Test]
-    public void DepositFits_IsFalse_ForAnItemTheCatalogDoesNotKnow_AndOneTheStorageCannotHold()
+    public void FitsCountingCargoAboard_IsFalse_ForAnItemTheCatalogDoesNotKnow_AndRoomIsNothing_WhereThereIsNoCapacity()
     {
+        // The deposit's question refuses an item the catalog does not know. An output a buffer has
+        // no capacity for never gets as far as a deposit: the run rule refuses it at the start
+        // (RoomBudget.RunFits), and Room answers nothing for it.
         var sealedHold = new StorageId("sealed");
         var world = Collaborators.Over(Vessel().Storage(sealedHold, capacityPermille: 0));
-        var buffer = world.State.Vessel.Storages.Single(s => s.Id == Buffer);
-        var sealedStorage = world.State.Vessel.Storages.Single(s => s.Id == sealedHold);
 
-        Assert.That(world.Storage.DepositFits(buffer, new ItemId("unknown"), 1), Is.False);
-        Assert.That(world.Storage.DepositFits(sealedStorage, Ore, 1), Is.False, "no capacity for it at all");
+        Assert.That(world.Storage.Fits(Buffer, new[] { new ItemAmount(new ItemId("unknown"), 1) }, countAboard: true), Is.False);
+        Assert.That(world.Storage.Room(sealedHold, Ore), Is.Zero, "no capacity for it at all");
+    }
+
+    [Test]
+    public void Room_CountsCargoAboard_AndIsExact()
+    {
+        // Room is what a booked line leaves (co-input plan, Calls 8): 300 ore aboard a line into the
+        // buffer have booked three tenths of it, so 700 more fit, or 350 alloy.
+        var world = Collaborators.Over(Vessel().Transport(new ExecutorId("feed_one"), Hold, Buffer, 10, lengthTicks: 2));
+        Load(world, "feed_one", 1, Ore, 300);
+
+        Assert.That(world.Storage.Room(Buffer, Ore), Is.EqualTo(700));
+        Assert.That(world.Storage.Room(Buffer, Alloy), Is.EqualTo(350));
     }
 }

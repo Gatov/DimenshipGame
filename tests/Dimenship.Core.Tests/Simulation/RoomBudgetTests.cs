@@ -149,11 +149,13 @@ public class RoomBudgetTests
     }
 
     [Test]
-    public void NeedOut_CountsTheConfiguredSchematic_WithNothingQueued_AndOnAnUnbuiltFacility()
+    public void NeedOut_IsEmpty_WithNothingQueued_HoweverTheFacilitiesAreSetUp()
     {
         // Two built makers set up for X and an unbuilt slot set up for Y share the buffer, and none
-        // has anything queued. Each needs room for its own run's output: commissioning the slot must
-        // add no reserve, so its configured output is counted before it is built.
+        // has anything queued. A facility's configured schematic keeps no floor: an output floor
+        // comes only from an admitted task, so a facility set up for work nobody has ordered holds
+        // no room against the work that is ordered (the reactor unit's floor that kept the factory
+        // unit's kit out of Factory Alpha's buffer for good).
         var twin = new ExecutorId("twin");
         var slot = new ExecutorId("slot");
         var world = Collaborators.Over(Vessel()
@@ -165,14 +167,14 @@ public class RoomBudgetTests
 
         Assert.That(admitted.Tasks, Is.Empty);
         Assert.That(admitted.NeedIn, Is.Empty);
-        Assert.That(admitted.NeedOut, Is.EqualTo(new[] { new ItemAmount(X, 20), new ItemAmount(Y, 10) }));
+        Assert.That(admitted.NeedOut, Is.Empty);
     }
 
     [Test]
     public void NeedOut_CountsEveryAdmittedOutput_NotOnlyTheBulkiest()
     {
-        // A maker set up for X with Y, W and another X queued: one output of an item cannot stand in
-        // for the room another needs, so each item has its floor, and one X run is all X needs.
+        // A maker set up for X with Y, W and X queued: one output of an item cannot stand in for the
+        // room another needs, so each item has its floor, in the order the admitted tasks name them.
         var world = Collaborators.Over(Vessel()
             .Producer(Maker, FacilityType.Factory, MakeX, storage: Buffer)
             .Task(MakeY, 1, Maker)
@@ -183,7 +185,7 @@ public class RoomBudgetTests
 
         Assert.That(admitted.Tasks, Has.Count.EqualTo(3));
         Assert.That(admitted.NeedOut,
-            Is.EqualTo(new[] { new ItemAmount(X, 10), new ItemAmount(Y, 10), new ItemAmount(W, 50) }));
+            Is.EqualTo(new[] { new ItemAmount(Y, 10), new ItemAmount(W, 50), new ItemAmount(X, 10) }));
     }
 
     [Test]
@@ -204,17 +206,37 @@ public class RoomBudgetTests
     [Test]
     public void AnItemNoQueuedWorkTakes_IsBookableUpToTheRoom()
     {
-        // A construction unit bound for its unbuilt slot: nothing queued takes it, so it books
-        // everything but the floor the slot's configured output keeps, ten units of X.
+        // A construction unit bound for its unbuilt slot: nothing queued takes it, and nothing
+        // queued keeps a floor, so it books the whole buffer.
         var world = Collaborators.Over(Vessel()
             .Producer(Maker, FacilityType.Factory, MakeX, storage: Buffer, builtAtStart: false, constructionUnit: U));
         var admitted = world.Budget.Admit(Buffer);
 
-        Assert.That(world.Budget.Bookable(Buffer, U, admitted), Is.EqualTo(990));
+        Assert.That(world.Budget.Bookable(Buffer, U, admitted), Is.EqualTo(1_000));
 
         world.Storage.Deposit(Buffer, U, 300);
         Aboard(world, U, 100);
-        Assert.That(world.Budget.Bookable(Buffer, U, admitted), Is.EqualTo(590), "stock and cargo aboard both count");
+        Assert.That(world.Budget.Bookable(Buffer, U, admitted), Is.EqualTo(600), "stock and cargo aboard both count");
+    }
+
+    [Test]
+    public void FreeStockClaimedByAPlan_RaisesNothing_BesideWorkQueuedByHand()
+    {
+        // The pair is queued by hand, so its kit is met from free stock. 300 A lies free beside it.
+        // When a plan's claim takes that A (AllocateFree), the stock is the plan's and the pair can
+        // no longer spend it; counted as the plan's alone, the pair's kit would need its 200 A
+        // again and the sum would rise by it, which no booking checked. Work queued by hand counts
+        // every plan's stock above that plan's floor towards its own floor, so a reallocation moves
+        // stock between two things the sum already counts alike.
+        var world = PairQueued();
+        world.Storage.Deposit(Buffer, A, 300);
+        var admitted = world.Budget.Admit(Buffer);
+        var before = world.Budget.Bookable(Buffer, U, admitted);
+
+        world.State.Claims.Change(new PlanId(9), Buffer, A, 300);
+
+        Assert.That(world.Budget.Bookable(Buffer, U, world.Budget.Admit(Buffer)), Is.EqualTo(before));
+        Assert.That(world.Budget.KitHolds(Buffer, admitted), Is.True);
     }
 
     [Test]
@@ -256,28 +278,27 @@ public class RoomBudgetTests
     }
 
     [Test]
-    public void ABookingWithinAKit_IsAllowed_WithAnIdleFacilitysHoldBack_AtTheAdmissionEdge()
+    public void ABookingWithinAKit_IsAllowed_BesideAnIdleFacilitysSetUp_AtTheAdmissionEdge()
     {
         // The case the plan review found. The first version of spec Decisions 2 and 3 held back, for
         // an idle facility, the bulkiest output it might start next; booking counted that reserve and
-        // admission did not. Here the maker is idle, set up for R, with the pair queued, and A fills
-        // the buffer to the admission edge: 700 A, B's floor of 200, Q's 50 and R's 50. Under that
-        // rule B was refused here for good: the pair waited for B, nothing left the buffer, and
-        // nothing ever would. In the floor, admission and booking count the same reserve, so B's kit
-        // tops its floor up and is always bookable.
+        // admission did not, and B was refused at the admission edge for good. The revised floors
+        // count no reserve for a facility's set-up at all, so the maker set up for R holds nothing,
+        // and A fills the buffer to the edge of the pair's own floors: 750 A, B's 200 and Q's 50.
+        // B's kit tops its floor up and is always bookable.
         var world = Collaborators.Over(Vessel(qOutput: 50)
             .Producer(Maker, FacilityType.Factory, Other, storage: Buffer)
             .Task(Pair, 1, Maker));
-        world.Storage.Deposit(Buffer, A, 700);
+        world.Storage.Deposit(Buffer, A, 750);
         var admitted = world.Budget.Admit(Buffer);
 
         Assert.That(admitted.Tasks, Has.Count.EqualTo(1), "fixture: the pair is admitted");
-        Assert.That(admitted.NeedOut, Is.EqualTo(new[] { new ItemAmount(R, 50), new ItemAmount(Q, 50) }),
-            "admission must count the idle maker's configured output floor and the pair's, or it undercounts the reserve booking reads");
+        Assert.That(admitted.NeedOut, Is.EqualTo(new[] { new ItemAmount(Q, 50) }),
+            "the idle maker's set-up keeps no floor; the pair's output does");
         Assert.That(world.Budget.KitHolds(Buffer, admitted), Is.True);
 
         world.Storage.Deposit(Buffer, A, 1);
-        Assert.That(world.Budget.Admit(Buffer).Tasks, Is.Empty, "one more A must be past the admission edge: admission that undercounts the floors admits it");
+        Assert.That(world.Budget.Admit(Buffer).Tasks, Is.Empty, "one more A must be past the admission edge");
         world.Storage.Withdraw(Buffer, A, 1);
 
         Assert.That(world.Budget.Bookable(Buffer, B, admitted), Is.GreaterThanOrEqualTo(200));
@@ -397,10 +418,8 @@ public class RoomBudgetTests
         // An admission held for a tick can go stale, and one whose kits no longer fit the room
         // would split it below them: 500 units after a 500-unit output floor, split 1 : 9, would
         // give A 50 against a kit of 100. The share never refuses a kit, so it is the kit.
-        var stale = new Admission(
-            Array.Empty<TaskId>(),
-            new[] { new ItemAmount(A, 100), new ItemAmount(B, 900) },
-            new[] { new ItemAmount(Q, 500) });
+        var kit = new KitFloor(null, new[] { new ItemAmount(A, 100), new ItemAmount(B, 900) }, new[] { new ItemAmount(Q, 500) });
+        var stale = new Admission(admitted.Tasks, new[] { kit }, kit.NeedIn, kit.NeedOut);
         Assert.That(world.Budget.ShareVolume(Buffer, A, stale), Is.EqualTo(100 * Unit));
         Assert.That(world.Budget.ShareVolume(Buffer, B, stale), Is.EqualTo(900 * Unit));
     }
@@ -421,14 +440,17 @@ public class RoomBudgetTests
 
         var pair = PairQueued();
         Assert.That(pair.Budget.ShareVolume(Buffer, U, pair.Budget.Admit(Buffer)), Is.Null, "an item no admitted task takes has none either");
+        Assert.That(pair.Budget.ShareVolume(Buffer, A, Admission.None), Is.Null, "nor does a buffer with nothing admitted");
     }
 
     [Test]
-    public void FactoryAlphasShares_Are268_335And335Permille()
+    public void FactoryAlphasHeadShares_SplitTheMetalsAndHardenedBlanks_AndNotTheComponentsItPresses()
     {
-        // R = 1,000 − 3 × 20 output floors (Plate Blanks, Components, Bulkheads) = 940 permille,
-        // split in proportion to one run's volume of each input: 200 metals are 16 permille, 100
-        // Hardened Blanks and 100 Components 20 each.
+        // All three stages queued by hand: one owner, the head. Its floors take 116 permille (metals
+        // 16, Hardened Blanks 20, Components 40 as both the bulkheads' kit and the pressing's output,
+        // Plate Blanks 20, Bulkheads 20). Components are made here, so only the metals and the
+        // Hardened Blanks, which arrive by line, are split: the room every other term leaves, 1,000 −
+        // 116 + their own 36 = 920 permille, in proportion 16 : 20.
         var engine = Shipped.Engine();
         QueueByHand(engine, FormBlanks);
         QueueByHand(engine, DefaultVessel.PressComponents);
@@ -438,9 +460,9 @@ public class RoomBudgetTests
         var admitted = world.Budget.Admit(buffer);
         Assert.That(admitted.Tasks, Has.Count.EqualTo(3), "fixture: all three admitted");
 
-        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted) / 1_000_000, Is.EqualTo(268));
-        Assert.That(world.Budget.ShareVolume(buffer, HardenedBlank, admitted) / 1_000_000, Is.EqualTo(335));
-        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.Component, admitted) / 1_000_000, Is.EqualTo(335));
+        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted) / 1_000_000, Is.EqualTo(408));
+        Assert.That(world.Budget.ShareVolume(buffer, HardenedBlank, admitted) / 1_000_000, Is.EqualTo(511));
+        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.Component, admitted), Is.Null);
     }
 
     [Test]
@@ -462,7 +484,10 @@ public class RoomBudgetTests
         var admitted = world.Budget.Admit(Buffer);
         Assert.That(admitted.Admits(task.Id), Is.True, "fixture: admitted at the edge");
 
-        Assert.That(world.Storage.RunFits(buffer, world.Catalog.Schematics.Get(MakeX)), Is.True, "fixture: it would fit physically");
+        world.Storage.Withdraw(Buffer, A, 200);
+        var physically = world.Storage.Fits(Buffer, new[] { new ItemAmount(X, 10) });
+        world.Storage.Deposit(Buffer, A, 200);
+        Assert.That(physically, Is.True, "fixture: it would fit physically");
         Assert.That(world.Budget.RunFits(buffer, task, admitted), Is.False);
     }
 
@@ -524,13 +549,9 @@ public class RoomBudgetTests
         var world = Collaborators.Over(engine.Catalog, engine.State);
 
         Assert.That(world.Budget.Admit(padHold).NeedOut, Is.Empty, "a pad's hold keeps no floors");
-        foreach (var amount in new long[] { 199, 200, 201 })
-        {
-            var arriving = new[] { new ItemAmount(slag, amount) };
-            Assert.That(world.Budget.FitsBesideReservations(padHold, arriving, countAboard: false),
-                Is.EqualTo(world.Storage.Fits(padHold, arriving, besideReservations: true)), $"{amount} slag, as today");
-        }
 
+        // 200 and 201 are what the launch's check beside the reservations answered before it read
+        // the room budget (StorageMath.Fits, besideReservations), which this replaced.
         Assert.That(world.Budget.FitsBesideReservations(padHold, new[] { new ItemAmount(slag, 200) }, countAboard: false), Is.True);
         Assert.That(world.Budget.FitsBesideReservations(padHold, new[] { new ItemAmount(slag, 201) }, countAboard: false), Is.False);
 

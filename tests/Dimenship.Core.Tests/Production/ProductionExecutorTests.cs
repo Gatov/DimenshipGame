@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Production;
@@ -251,39 +252,44 @@ public class ProductionExecutorTests
     [Test]
     public void FinishedRun_IsHeldWhenItsOutputNoLongerFits_AndLandsWhenRoomAppears()
     {
-        // Room is checked when a run starts, but a neighbour sharing the storage can fill it
-        // while the run is in flight. The finished run is held rather than discarded: its work
-        // and its consumed inputs both survive until there is somewhere to put the result.
+        // Room is checked when a run starts. The finished run is held rather than discarded if
+        // its room has gone by the time it ends: its work and its consumed inputs both survive
+        // until there is somewhere to put the result.
         //
-        // Two alloy fill it, not three: the thousand ore already in the hold take a thousandth of
-        // its volume, and the hold is one volume rather than a shelf per item, so the third alloy
-        // no longer has anywhere to be.
-        var hoarder = new ExecutorId("hoarder");
+        // Defensive since every admitted schematic keeps room for one run's output (co-input spec
+        // Decision 2): a neighbour sharing the storage, as this test once used, can no longer
+        // take it, so the room is taken here by writing two alloy into the hold mid-run. Two
+        // alloy fill it, not three: the 990 ore still in the hold take a thousandth of its volume.
         var slow = new ExecutorId("slow");
-        var mine = new SchematicId("mine");
 
         var engine = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy, holdCapacity: 3)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
-            // Listed first, so it claims the room while the refinery is still working.
-            .Schematic(mine, new ItemAmount(Alloy, 1), FacilityType.Extractor)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 300, inputs: new ItemAmount(Ore, 10))
-            .Producer(hoarder, FacilityType.Extractor, mine)
             .Producer(slow, FacilityType.MatterReactor, Smelt)
-            .Task(mine, 3, hoarder)
             .Task(Smelt, 1, slow)
             .Engine();
 
+        engine.Advance(1);
+        Assert.That(engine.Available(Hold, Ore), Is.EqualTo(990), "fixture: the run started");
+        engine.State.Vessel.Storages.Single(s => s.Id == Hold).Stock.Add(new StoredItem(Alloy, 2));
+
         engine.Advance(3);
 
-        Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(2), "the hoarder filled the storage");
-        var held = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single(t => t.Executor == slow);
+        var held = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single();
         Assert.That(held.State, Is.EqualTo(TaskState.Postponed));
         Assert.That(held.LastReason, Is.EqualTo(PostponeReason.DestinationFull));
         Assert.That(held.CompletedRuns, Is.EqualTo(0));
         Assert.That(engine.Available(Hold, Ore), Is.EqualTo(990), "its inputs are still spent, not refunded");
+
+        var hold = engine.State.Vessel.Storages.Single(s => s.Id == Hold);
+        hold.Stock[hold.Stock.FindIndex(x => x.Item == Alloy)] = new StoredItem(Alloy, 1);
+        engine.Advance(1);
+
+        Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(2), "it landed once there was room");
+        Assert.That(engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single().CompletedRuns, Is.EqualTo(1));
     }
 
     [Test]

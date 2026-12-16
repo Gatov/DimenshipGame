@@ -1,4 +1,7 @@
-Status: diagnosis, awaiting the owner's decision. Found while building the unfinished vessel's replay policy (Task 8).
+Status: fixed, 2026-12-16, by `docs/superpowers/plans/2026-12-16-co-input-room.md` (Task 4) under
+`docs/superpowers/specs/2026-12-16-co-input-room-design.md`: lines book room when they load, and every
+admitted task keeps room for one run per owner. Found while building the unfinished vessel's replay
+policy (Task 8).
 # Deadlock diagnosis: one order for 4 or more bulkheads never completes
 
 Four kernel prototypes were built in the working tree behind environment variables, measured with

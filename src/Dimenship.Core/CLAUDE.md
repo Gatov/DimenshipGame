@@ -43,8 +43,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   production the same tick; advancing before loading is what makes a slot loaded now sit a full
   `LengthTicks` from being deliverable. One slot holds one item for one task, because a line
   services at most one task per tick — which is why **capacity is `ThroughputPerTick × LengthTicks`
-  and is never authored**. A head that cannot be emptied **freezes the belt in place**: nothing
-  advances, nothing is picked up, and the fill stays exactly where it was, however partial. The
+  and is never authored**. **A line books room at its destination when it loads, and loads only
+  what will land** (`docs/superpowers/specs/2026-12-16-co-input-room-design.md` Decision 1): cargo
+  aboard counts against the destination's room from the tick it is loaded (`Room`, `Fits` with
+  `countAboard`, the launch), the line loads the first transfer in its usual order whose destination
+  `RoomBudget.Bookable` allows, no more than that, and nothing if none can book (no fallback). A
+  transfer passed over for room, or left waiting, postpones `DestinationFull` on its own row while the
+  line reads `NothingToCarry`; a transfer with nothing spendable at its source reports the source's
+  reason instead. So material that will not fit **waits at its source**, not on the belt. A head that
+  cannot be emptied still **freezes the belt in place** (nothing advances, nothing is picked up, the
+  fill stays where it was), but that is now a defensive path play never reaches, and its tests write
+  the cargo aboard by hand. The
   opposing direction of a two-way link is a separate `TransportInstance` with its own belt and
   `BlockReason`, and no code path lets one stop the other. **Blocked means cargo it cannot put
   down, and nothing else**: only a frozen belt sets `AllQueuedTasksBlocked` and a `BlockReason`, and
@@ -60,6 +69,33 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   §5.10 promise (*a part in transit is never lost*) made real; before it, `TryMove` withdrew and
   deposited inside one tick and nothing was ever in transit. See
   `docs/superpowers/specs/2026-09-04-conveyor-belt-design.md`.
+- **Every room rule at a facility buffer reads one sum** (`RoomBudget`, co-input spec Decisions 2
+  to 4 as revised at Task 4; the measurements are `docs/reviews/2026-12-16-co-input-room-replays.md`). Per item, summed over the
+  *owners* (each plan, and "no plan" for free stock and work queued by hand): the most of what that owner
+  holds there plus its cargo aboard plus its run outputs pending, and its *floor*: one run's kit of each
+  input of its admitted tasks that have a run still to start, plus one run's output of each of its admitted
+  tasks, per facility. **A plan's floor is met by its own stock only**, because claims make another plan's
+  holding unspendable to it. **A facility's configured schematic keeps no floor**: a set-up for work nobody
+  ordered held half of Factory Alpha's buffer for a construction unit and kept a different unit's kit out
+  for good. The sum must fit the buffer, less what expeditions away will bring back. **Admission** is the
+  longest task-id prefix of the unfinished `Produce` tasks working out of the buffer, held or not, whose
+  floors fit; it is derived once per tick in `Tick` (`AdmitWork`, after expeditions and before transport, a
+  step and not a phase), never saved. A booking (by the transfer's plan), a run's start
+  (`RoomBudget.RunFits`) and the launch all measure that sum, and nothing else holds room back. An input
+  the booking plan's admitted work does not take, and some queued work there does, books nothing. Only the
+  *head* (the owner of the first admitted task not held) books above its own floor, each of its inputs that
+  arrive by line capped at its share of what is left (Decision 4 taken within the head); every other owner
+  books to its floor. Work queued by hand is the residual owner: its floor counts every plan's stock above
+  that plan's floor, so free stock a claim takes never raises the sum. **Room is first come, first served**
+  (the owner, 2026-12-16): priority never reorders admission, so a newer, more urgent order waits behind older
+  kits, and priority ranks selection among work that has room. Consequences that read oddly: a buffer
+  brim-full of a run's own input admits no run, because its output floor has no room, which a feed into a
+  buffer with nothing queued can cause; a run whose earlier output still sits in the buffer above the floor
+  waits for it to leave; and a held plan keeps its kit's room, so work queued behind it may wait for the
+  release (`ReplayTests.AHeldPlansStock_IsNamedBehindTheRunsItBlocks`). The one move the spec's proof does
+  not discharge is stock passing between two plans' claims inside the giver's floor (`RelinquishStock`,
+  `ReassignStock`, which the shell does not offer). `RoomWatch` (tests) re-derives the sum independently and
+  checks it every tick of the shipped orders.
 - **`Built` gates an executor everywhere.** An unbuilt facility or transport line draws no standing
   power, is stepped by nothing, is invisible to `ProductionPlanner`, and is refused by
   `SimulationEngine.Enqueue` — the two old task entry points and today's one collapsed into a single
@@ -172,6 +208,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   order.
   - A run in progress is never displaced. A switch-over yields only to a strictly higher priority,
     by retarget, cancel or restart.
+  - **Priority does not jump the room queue** (the owner, 2026-12-16): admission at a buffer is
+    task-id order, whatever the priority, because reordering it is what could shrink the prefix.
   - `PostponeReason.Outranked` is recorded **only for a strictly higher priority**, never at equal
     priority. That is what keeps a world where nobody set a priority byte-identical to one from
     before K2. Do not "complete" it to equal priority without deciding the setup-preference
@@ -213,11 +251,12 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     sit there and freeze the line the construction unit comes in on. **An amend of a preparation plan is
     refused** (`RefuseAmendingPreparation`), because an amend replans against the hold and nets nothing
     already fitted or on the line; cancel it and order the remainder. A built facility's buffer is never
-    checked. **A large order does not complete yet**, for an older reason that is not the surplus rule's: one
-    input of a two-input run fills the shared factory buffer while its co-input waits behind a frozen belt
-    (`docs/reviews/2026-12-16-co-input-deadlock.md`; the draft fix is
-    `docs/superpowers/specs/2026-12-16-co-input-room-design.md`). Batches of three (`SpacePreparation.BatchLimit`)
-    are a stopgap that did not cure it.
+    checked. **A large order completes**: one input of a two-input run used to fill the shared factory buffer
+    while its co-input waited behind a frozen belt (`docs/reviews/2026-12-16-co-input-deadlock.md`). Lines
+    now book room when they load, and every admitted schematic keeps room for one run's missing inputs and
+    its output (`RoomBudget`; `docs/superpowers/specs/2026-12-16-co-input-room-design.md`), so one order of
+    any size on Free play finishes (`CoInputRoomTests.OneOrderAlone_Completes_...`). Batches of three
+    (`SpacePreparation.BatchLimit`) are a stopgap that did not cure it.
   - **Move (K6d, `MoveWork`) sends a plan's unstarted runs of one schematic to another
     facility.** Only runs whose material has not left its source move: the least of unstarted runs
     and each leg's unloaded remainder per run. A run in progress stays, and so does input already
@@ -356,12 +395,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     neither**: one that does not fit reads `Unloading`, deposits nothing, keeps its room held and
     retries each tick, and calls `AllocateFree` per item at its own storage, because a return is an
     arrival. The wait is made unreachable on purpose, and **each part's room is reserved at its own
-    destination from the launch on** (`RoomForDelivery`, `StorageMath.ReturningVolume`): a launch is
+    destination from the launch on** (`RoomBudget`, `StorageMath.ReturningVolume`): a launch is
     refused unless the yield fits the pad's hold as it stands, and the bot leaves the hangar at the
     launch and so frees the room it comes back to, which the reservation then holds back. A feed into
-    the pad therefore freezes visibly at its belt head rather than taking the yield's room, and a bot
+    the pad therefore waits at its source, its transfer reading `DestinationFull`, rather than taking the
+    yield's room (the launch's own check counts cargo already aboard for the pad), and a bot
     ordered while its brother is away is refused at the order when the brother's room is the last
-    (`DraftIssueKind.HangarFull`), and would otherwise wait at the factory's belt head rather than
+    (`DraftIssueKind.HangarFull`), and would otherwise wait in the factory's buffer rather than
     take it.
   - **A mining site's work is a whole number of sorties, derived and never saved**
     (`docs/superpowers/specs/2026-12-12-space-mining-bot-design.md`). `SiteWork.Of(site, craftHold, bots = 1)`
@@ -473,7 +513,7 @@ central decisions are ones an implementer would otherwise make differently and w
   `docs/superpowers/specs/2026-09-24-demand-objectives-and-material-claims-design.md` gives
   `CommittedPlan` a priority and a held flag, and adds no `Objective` type, because the GDD uses
   that word for story objectives. A claim is material held for one plan's withdrawals.
-  `RoomForDelivery`'s reservation is buffer *room*, and keeps that name. It is built through K6c
+  `RoomBudget`'s reservation (the floors, and what `RoomForDelivery` answers) is buffer *room*, and keeps that name. It is built through K6c
   (see the Gotchas). Two rules are easy to get wrong. Priority never moves stock that is already held; only a command
   does. A held plan still counts as coverage, or every pause reads as a shortage and a
   replenishment loop orders a duplicate.

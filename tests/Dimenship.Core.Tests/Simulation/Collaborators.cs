@@ -29,10 +29,10 @@ internal sealed record Collaborators(
         var acceptance = ItemAcceptance.For(
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, resolve.Archetype(f).Type, f.Hangar)));
         var storage = new StorageMath(catalog, state, resolve, acceptance);
-        return new Collaborators(catalog, state, resolve, acceptance, storage, new RoomBudget(catalog, resolve, storage));
+        return new Collaborators(catalog, state, resolve, acceptance, storage, new RoomBudget(catalog, state, resolve, storage));
     }
 
     public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage);
 
-    public EngineWorldView View() => new(Catalog, State, Resolve, Storage, Acceptance);
+    public EngineWorldView View() => new(Catalog, State, Resolve, Storage, Budget, Acceptance);
 }

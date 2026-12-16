@@ -1,7 +1,8 @@
 # Room for a Run's Other Inputs — Design
 
 Date: 2026-12-16
-Status: Approved by the owner, 2026-12-16 (lines book room at loading); the other three questions are
+Status: Built, 2026-12-16 (Task 4 of `docs/superpowers/plans/2026-12-16-co-input-room.md`).
+Approved by the owner, 2026-12-16 (lines book room at loading); the other three questions are
 settled below as the designer's calls, for the owner to overturn
 Amended 2026-12-16 at plan review, by the designer: admission left the hold-back out while booking
 counted it, so a buffer at the admission edge refused even a kit's own missing input, for good.
