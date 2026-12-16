@@ -222,6 +222,23 @@ public class RecipeChoiceTests
     }
 
     [Test]
+    public void ARowWithItsExecutorLocked_KeepsItsRecipe_OnRefresh()
+    {
+        var engine = Vessel();
+        var draft = PlanDraftEditor.Create(HundredMetal, engine);
+        var row = MetalRow(draft);
+        draft = PlanDraftEditor.Adjust(draft, engine, new SetLock(row.Id, DraftField.Executor, true));
+
+        AddToHold(engine, Rock, 500);
+        var refreshed = PlanDraftEditor.Adjust(draft, engine, new WorldRefresh());
+
+        Assert.That(MetalRecipes(refreshed), Is.EqualTo(new[] { Synthesize }),
+            "an executor lock pins the recipe as a quantity lock does, though rock now covers separation");
+        Assert.That(MetalRow(refreshed).Id, Is.EqualTo(row.Id));
+        Assert.That(MetalRow(refreshed).ExecutorLocked, Is.True);
+    }
+
+    [Test]
     public void ACommittedOrder_NeverChangesItsRecipe()
     {
         var engine = Vessel();

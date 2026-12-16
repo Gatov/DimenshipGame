@@ -227,6 +227,14 @@ internal sealed class EngineWorldView(
     /// will be cut (<see cref="AfterCut"/>), so an amend that cuts the last miner's runs plans as a
     /// vessel without one. A belt is read whether its line is built or not: cargo aboard always
     /// arrives.
+    /// <para>
+    /// Story locks are not read (<see cref="StoryLock.ClosedBy"/>). That is harmless on shipped
+    /// content, where the one story-locked site yields nothing and so names no miner. If a yielding
+    /// site were story-locked and its bot the vessel's only miner, this would answer true while no
+    /// launch could reach the yield, and the planner would plan on Matter Mix that cannot arrive
+    /// instead of falling back to hydrogen; the fix then is to skip a site that
+    /// <see cref="StoryLock.ClosedBy"/> names when collecting the miners.
+    /// </para>
     /// </remarks>
     public bool CanMine
     {

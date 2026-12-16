@@ -28,8 +28,9 @@ public class LineChoiceTests
     [Test]
     public void AtEqualLoad_TheFasterLineWins_EvenDeclaredSecond()
     {
-        // The Factory Beta case: two feeds at 7 and 50 a tick, and declaration order alone sent a
-        // whole construction unit down the slow one.
+        // The Factory Beta case: two feeds, at 1 kg and 50 kg a tick on the shipped vessel (7 and
+        // 50 when it was found), and declaration order alone sent a whole construction unit down the
+        // slow one.
         var lines = new[] { Line("slow", 0, 7), Line("fast", 0, 50) };
 
         Assert.That(LineChoice.Best(lines, Hold, Buffer, NothingPlaced)!.Id.Value, Is.EqualTo("fast"));

@@ -268,7 +268,7 @@
       "to": "resource_storage",
       "lengthTicks": 3,
       "builtAtStart": true,
-      "notes": "Hold-star leg, on the hub archetype rather than the interconnect it stands in for. A star leg carries whatever a plan puts on it, not one stage's flow: sized to the component stage at 13 a tick, returning one dock construction unit took 77 ticks on its own and the first Launch Pad plan could not land near its target."
+      "notes": "Hold-star leg, on the hub archetype rather than the interconnect it stands in for. A star leg carries whatever a plan puts on it, not one stage's flow: sized to the component stage (13 units a tick before the kilogram economy), returning one dock construction unit took 77 ticks on its own and the first Launch Pad plan could not land near its target. A unit is one piece now and would cross even the component link's 2.1 kg a tick in one, but the rule stands, because this leg carries every stage's goods home at once."
     },
     {
       "id": "factory_b_feed_components",

@@ -275,7 +275,7 @@ The opening schematic is quieter for it: the player reads the few systems that w
 
 **Price.** Preparing a slot costs **Bulkheads**, which the opening facilities can make and nothing else consumes. The price rises with each slot prepared, whichever one it is, so the cost falls mainly on Factory time.
 
-A bulkhead is a hull section of about 820 kg: 800 kg of Hardened Blank and four components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The prices in `docs/Dimenship Balance.md` (Preparing a slot) are these:
+A bulkhead is a hull section of about 820 kg: 800 kg of Hardened Blank and four components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The bulkhead, metal and expedition columns are the prices in `docs/Dimenship Balance.md` (Preparing a slot). The *Factory time, one factory* column is a first-pass figure from before the kilogram economy and has not been re-measured since; the balance document does not carry it.
 
 | Slot prepared | Bulkheads | Metal | Expeditions (8,000 kg Matter Mix each) | Factory time, one factory |
 |---|---|---|---|---|
@@ -305,7 +305,7 @@ A faster facility needs faster lines, because its lines are sized to its present
 | Factory unit | 10,000 kg Basic Metals |
 | Matter Reactor unit | 8,000 kg Basic Metals |
 
-The metals cover the first pad and the first extraction bot exactly. The hydrogen is one miner's metal by synthesis, if the player misspends them: the planner chooses synthesis by itself when the hold cannot pay for the ordinary recipe and the vessel cannot mine (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time.
+The metals cover the first pad and the first extraction bot exactly. The hydrogen is one miner's metal by synthesis, if the player misspends them: the planner chooses synthesis by itself when the hold cannot pay for the ordinary recipe and the vessel cannot mine (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
 
 ### 5.12 The Craft and Its Pad
 

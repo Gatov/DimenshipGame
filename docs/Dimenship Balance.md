@@ -138,6 +138,13 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
   spends the opening metal before the first pad restarts: nothing but the opening minutes is lost.
   Once a cancelled order gives its unused material back, cancelling will do as well; that waits for
   the simpler room rules.
+- **The fallback is not only for a miner.** The planner turns to hydrogen for any order placed while
+  the vessel cannot mine (`IWorldView.CanMine` false), not just a miner's. On a vessel with a pad and
+  no miner, a bulkhead or factory order plans on 19 to 23 tonnes of hydrogen, about 16 to 19 hours of
+  extraction, and its synthesis rows take the extractor's output ahead of a miner ordered after it,
+  so the miner waits behind it. The player has to cancel that order to get the miner. Until a
+  cancelled order gives its material back (the simpler room rules, not built), hydrogen already
+  carried to the reactor's buffer for it stays there. Order the miner first.
 - **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.

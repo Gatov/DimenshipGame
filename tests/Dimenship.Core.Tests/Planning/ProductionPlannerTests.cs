@@ -323,7 +323,8 @@ public class ProductionPlannerTests
     /// <summary>
     /// Declaration order is the last tiebreak, not the first. The slow line is declared first on
     /// purpose, because that is the shape that sent the shipped vessel's Factory Beta construction
-    /// unit down a 7-a-tick feed while a 50-a-tick one beside it sat idle.
+    /// unit down a 7-a-tick feed while a 50-a-tick one beside it sat idle (1 kg and 50 kg a tick
+    /// since the kilogram economy).
     /// </summary>
     [Test]
     public void AmongEquallyLoadedLines_TheFasterIsChosen_ThenDeclarationOrder()

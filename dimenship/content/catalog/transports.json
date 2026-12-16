@@ -69,7 +69,7 @@
       "label": "Factory Return Line",
       "throughputPerTick": 50000,
       "standingPowerDraw": 200,
-      "notes": "Generic hold-star return. Same exception as factory_feed: a hub line is not sized to one stage. At 50 kg or 50 pieces a tick it carries a construction unit off a factory in one tick, and feeds a factory unit's 10,000 kg of metal in 200, which is what keeps the first Launch Pad plan inside its window."
+      "notes": "Generic hold-star return. Same exception as factory_feed: a hub line is not sized to one stage. At 50 kg or 50 pieces a tick it carries a construction unit off a factory in one tick, as factory_feed brings in the 6,000 kg of metal a pad unit is made of in 120 ticks, which is what keeps the first Launch Pad plan inside its window."
     },
     {
       "id": "treatment_line",

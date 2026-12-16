@@ -343,7 +343,7 @@ public class RoomBudgetTests
         // pressing's output) + 32 (Plate Blanks) + 40 (Bulkheads) = 1,000 permille, and all three
         // are admitted at the edge. Every step below is a change the engine makes; after each, the
         // prefix keeps every task still unfinished, the kit still fits, and every admitted input's
-        // shortfall (the finishing's 100 Hardened Blanks) is still bookable.
+        // shortfall (the finishing's 800 kg of Hardened Blanks) is still bookable.
         //
         // The completion is the step the first version of spec Decision 3 failed. The pressing's
         // start frees 3.2 permille of metal, so the sum reads about 997 at its completion; an idle

@@ -13,10 +13,14 @@ namespace Dimenship.Core.Tests.Presentation;
 /// </summary>
 public class MissionSortiesTests
 {
-    /// <summary>The Rift: four sorties of 20 units, 80 in all.</summary>
+    /// <summary>
+    /// A hand-built site shaped like the Rift, not the shipped one: four sorties of 20 kg, 80 kg in
+    /// all, over the Rift's 160 ticks of work. The shipped Rift carries 2,000 kg a sortie; nothing
+    /// read here depends on the amount.
+    /// </summary>
     private static readonly SiteWork Rift = new(160, 4, 20000, new ItemId("matter_mix"), 80000);
 
-    /// <summary>The Rift under a 50-unit hold: three sorties, the last carrying 10.</summary>
+    /// <summary>The same site under a 50 kg hold: three sorties, the last carrying 10 kg.</summary>
     private static readonly SiteWork Capped = new(120, 3, 20000, new ItemId("matter_mix"), 50000);
 
     [TestCase(MissionPhase.Preparing)]
