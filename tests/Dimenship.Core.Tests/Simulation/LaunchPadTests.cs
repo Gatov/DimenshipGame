@@ -94,11 +94,18 @@ public class LaunchPadTests
     /// plan should estimate what the first Launch Pad's does, once the metal's own feed is taken off:
     /// a unit's kilograms over the feed's 50 a tick, which is what differs between a 6,000 kg pad and a
     /// 10,000 kg factory. The vessel is stocked, because the opening's 6,200 kg pay for a pad and no
-    /// more. Factory Beta is why that is
-    /// asserted: two lines feed its buffer, and the planner used to hand its unit to the 7-a-tick
-    /// Technical Materials feed rather than the 50-a-tick one beside it — 145 ticks against 23,
-    /// commissioning at 213 against 90, and inside <see cref="LongEnough"/> all the same, which is
-    /// why commissioning alone would not have caught it.
+    /// more.
+    /// </para>
+    /// <para>
+    /// Factory Beta is why the line is asserted as well: two lines feed its buffer from the hold, and
+    /// the planner used to hand its unit to the Technical Materials feed rather than the factory feed
+    /// beside it, 145 ticks against 23 when they carried 7 and 50 milli-units a tick. Since the kilogram
+    /// economy they carry 1,000 and 50,000, and a unit is 1,000 milli-units, so it crosses either in
+    /// one tick and the estimates no longer tell them apart. So the unit's last leg is asserted to run
+    /// on the fastest built line from its source into the slot's buffer, found by rule from the
+    /// state and the catalog, and at least one slot must offer a slower one, or the check proves
+    /// nothing. Commissioning alone never caught it: the slow line still built the slot inside
+    /// <see cref="LongEnough"/>.
     /// </para>
     /// </summary>
     [Test]
@@ -108,6 +115,7 @@ public class LaunchPadTests
         var slots = Shipped.State().Vessel.Facilities.Where(f => !f.Built).Select(f => f.Id).ToList();
 
         Assert.That(slots, Has.Count.EqualTo(5), "the thin opening build ships five slots unbuilt");
+        var slowerLineOffered = false;
 
         foreach (var slot in slots)
         {
@@ -127,11 +135,23 @@ public class LaunchPadTests
             var unit = plan.Runs().Single().Schematic;
             Assert.That(plan.EstimatedTicks - MetalFeedTicks(unit), Is.EqualTo(launchPadEstimate), $"'{slot}'");
 
+            var leg = plan.Transfers().Single(t => t.Item == order.Goal.Item && t.To == facility.LocalStorage);
+            var candidates = engine.State.Vessel.Transports
+                .Where(t => t.Built && t.From == leg.From && t.To == leg.To)
+                .Select(t => (t.Id, Rate: engine.Catalog.Transport(t.Archetype)!.ThroughputPerTick * t.ThroughputPermille))
+                .ToList();
+            var fastest = candidates.Max(c => c.Rate);
+            Assert.That(candidates.Single(c => c.Id == leg.Executor).Rate, Is.EqualTo(fastest),
+                $"'{slot}': the unit rides a slower line than the fastest into its buffer");
+            slowerLineOffered |= candidates.Any(c => c.Rate < fastest);
+
             engine.Commit(plan);
             engine.Advance(LongEnough);
 
             Assert.That(facility.Built, Is.True, $"'{slot}' did not commission");
         }
+
+        Assert.That(slowerLineOffered, Is.True, "fixture: no slot offers a slower line, so the line choice is untested");
     }
 
     [Test]

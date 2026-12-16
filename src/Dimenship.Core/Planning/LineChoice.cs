@@ -15,8 +15,8 @@ public static class LineChoice
     /// highest throughput, then the first declared. Load is a line's queued transfers plus what the
     /// caller has already placed on it (<paramref name="placed"/>), so legs one draft or one move
     /// emits spread across parallel lines. Throughput sits ahead of declaration order because two
-    /// lines feed Factory Beta's buffer at 7 and 50 a tick, and declaration order alone sent a whole
-    /// construction unit down the slow one. Null when no line runs the route.
+    /// lines feed Factory Beta's buffer from the hold, at 1 kg and 50 kg a tick, and declaration order
+    /// alone sent a whole construction unit down the slow one. Null when no line runs the route.
     /// </summary>
     public static PlannerTransport? Best(
         IEnumerable<PlannerTransport> lines,

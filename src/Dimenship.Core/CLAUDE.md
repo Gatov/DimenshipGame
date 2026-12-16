@@ -223,10 +223,13 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   can never leave. Every ordinary leg is untouched, so a draft outside the chain is byte-identical.
   A workpiece surplus is not added to the hold budget, because it is not in the hold.
 - When several lines run one leg, the planner picks by **least load, then highest throughput, then
-  declaration order**. Throughput sits ahead of declaration order because two lines already feed
-  Factory Beta's buffer at 7 and 50 a tick, and declaration order alone sent a whole construction
-  unit down the slow one. `EveryShippedUnbuiltSlot_CommissionsFromAQuietVessel_AsFastAsTheFirstLaunchPad`
-  pins it on shipped content.
+  declaration order**. Throughput sits ahead of declaration order because two lines feed Factory
+  Beta's buffer from the hold, the Technical Materials feed at 1 kg a tick and the factory feed at
+  50, and declaration order alone sent a whole construction unit down the slow one.
+  `EveryShippedUnbuiltSlot_CommissionsFromAQuietVessel_AsFastAsTheFirstLaunchPad` pins it on shipped
+  content by asserting the unit's leg rides the fastest built line into each slot's buffer. A unit
+  is 1,000 milli-units, so it crosses either line in one tick and the plan's estimate no longer
+  tells them apart; that is why the line, not the estimate, is asserted.
 - `EnergyState.CapHits` and `StarvedTicks` are independent; reading either alone will mislead.
 - **Priority ranks first in selection, and only among tasks that can start** (K2, D1 Decisions
   2–4). Within the top tier, the old order holds: current task, then `Configured`, then queue
