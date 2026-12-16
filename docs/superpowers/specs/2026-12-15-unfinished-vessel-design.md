@@ -1,7 +1,7 @@
 # The Unfinished Vessel: Space Preparation — Design
 
 Date: 2026-12-15
-Status: Draft, awaiting the owner's approval
+Status: Approved by the owner, 2026-12-16
 
 ## Goal
 
