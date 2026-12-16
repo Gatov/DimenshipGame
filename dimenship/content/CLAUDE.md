@@ -79,6 +79,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
   `items.json` requires `bot` on every item beside `workpiece`, and a bot is none of the other tiers.
+  **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, hydrogen,
+  basic metals, technical materials and the two blanks) or `"count"` (everything else, the bots and construction units
+  included), read into `ItemUnit` and never defaulted, so a new item is never written in a unit nobody chose. It is display
+  only, applied in one place (`ItemQuantity.Format` / `Short`), and changes no quantity: every amount is still milli-units.
   A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
   multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
   and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy

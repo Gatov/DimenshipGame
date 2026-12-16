@@ -61,6 +61,8 @@ public sealed record ItemDto
 
     public bool? Bot { get; init; }
 
+    public string? Unit { get; init; }
+
     public string? Notes { get; init; }
 }
 

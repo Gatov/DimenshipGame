@@ -74,9 +74,12 @@ internal sealed class WorldBuilder
     }
 
     public WorldBuilder Item(
-        ItemId id, long holdCapacity = 1_000_000, bool workpiece = false, bool bot = false)
+        ItemId id, long holdCapacity = 1_000_000, bool workpiece = false, bool bot = false, ItemUnit? unit = null)
     {
-        _items.Add(new ItemDefinition(id, id.Value, holdCapacity, workpiece, bot));
+        // Kilograms, as the shipped materials are, except a bot, which is counted; a test that wants a
+        // counted construction unit says so.
+        _items.Add(new ItemDefinition(
+            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), workpiece, bot));
         return this;
     }
 

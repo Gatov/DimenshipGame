@@ -1,3 +1,4 @@
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -98,6 +99,9 @@ public sealed partial class SimulationEngine
     /// about the net, not refused for sending the same bulkheads twice.
     /// </para>
     /// </summary>
+    private string Material(VesselPreparation preparation, long milliUnits) =>
+        ItemQuantity.Format(Catalog.Item(preparation.Material)!, milliUnits);
+
     private void RefuseSurplus(
         IEnumerable<TaskScript> scripts, IReadOnlyDictionary<StorageId, long>? released = null)
     {
@@ -118,7 +122,7 @@ public sealed partial class SimulationEngine
             if (transfer.Quantity is not { } quantity)
             {
                 throw new ArgumentException(
-                    $"'{WorldState.NameOf(Catalog, slot)}' is owed {Units.Format(OwedBeside(slot))} more " +
+                    $"'{WorldState.NameOf(Catalog, slot)}' is owed {Material(preparation, OwedBeside(slot))} more " +
                     "and cannot be sent an open-ended supply.");
             }
 
@@ -138,8 +142,8 @@ public sealed partial class SimulationEngine
             if (sent > owed)
             {
                 throw new ArgumentException(
-                    $"'{WorldState.NameOf(Catalog, facility)}' is owed {Units.Format(owed)} more " +
-                    $"and cannot be sent {Units.Format(sent)}.");
+                    $"'{WorldState.NameOf(Catalog, facility)}' is owed {Material(preparation, owed)} more " +
+                    $"and cannot be sent {Material(preparation, sent)}.");
             }
         }
 

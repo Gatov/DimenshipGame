@@ -85,8 +85,8 @@ internal static class ContentTree
             .Write(Items, """
                 {
                   "items": [
-                    { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "workpiece": false, "bot": false },
-                    { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false }
+                    { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "workpiece": false, "bot": false, "unit": "kg" },
+                    { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" }
                   ]
                 }
                 """)

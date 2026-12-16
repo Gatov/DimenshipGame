@@ -57,14 +57,14 @@ public class FacilityQueueTests
         engine.SetPriority(second.Id, Priority.High);
         engine.Advance(1);
 
-        var rows = FacilityQueue.For(engine.Snapshot, Refinery);
+        var rows = FacilityQueue.For(engine.Snapshot, engine.Catalog, Refinery);
 
         Assert.That(rows.Select(r => r.Task), Is.EqualTo(new[] { RunsOf(engine, second), RunsOf(engine, first) }));
         Assert.That(rows.Select(r => r.Current), Is.EqualTo(new[] { true, false }));
 
         engine.Advance(200);
 
-        Assert.That(FacilityQueue.For(engine.Snapshot, Refinery), Is.Empty);
+        Assert.That(FacilityQueue.For(engine.Snapshot, engine.Catalog, Refinery), Is.Empty);
     }
 
     [Test]
@@ -76,7 +76,7 @@ public class FacilityQueueTests
         engine.SetPriority(urgent.Id, Priority.High);
         engine.Advance(2);
 
-        var row = FacilityQueue.For(engine.Snapshot, Refinery).Single(r => r.Task == RunsOf(engine, waiting));
+        var row = FacilityQueue.For(engine.Snapshot, engine.Catalog, Refinery).Single(r => r.Task == RunsOf(engine, waiting));
 
         Assert.That(row.Plan, Is.EqualTo(waiting.Id));
         Assert.That(row.PlanGoal, Is.EqualTo(new ItemAmount(Alloy, 3)));
@@ -86,7 +86,7 @@ public class FacilityQueueTests
         Assert.That(row.Waiting?.Plan, Is.EqualTo(urgent.Id));
 
         engine.Hold(waiting.Id);
-        Assert.That(FacilityQueue.For(engine.Snapshot, Refinery).Single(r => r.Plan == waiting.Id).Held, Is.True);
+        Assert.That(FacilityQueue.For(engine.Snapshot, engine.Catalog, Refinery).Single(r => r.Plan == waiting.Id).Held, Is.True);
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class FacilityQueueTests
         // Enqueue, unlike a command, does not rebuild the snapshot; the next tick does.
         engine.Advance(1);
 
-        var row = FacilityQueue.For(engine.Snapshot, Refinery).Single();
+        var row = FacilityQueue.For(engine.Snapshot, engine.Catalog, Refinery).Single();
 
         Assert.That(row.Task, Is.EqualTo(task));
         Assert.That(row.Plan, Is.Null);
@@ -109,6 +109,7 @@ public class FacilityQueueTests
     [Test]
     public void AFacilityTheSnapshotDoesNotHave_IsRefused()
     {
-        Assert.Throws<ArgumentException>(() => FacilityQueue.For(Vessel().Snapshot, new ExecutorId("nowhere")));
+        var engine = Vessel();
+        Assert.Throws<ArgumentException>(() => FacilityQueue.For(engine.Snapshot, engine.Catalog, new ExecutorId("nowhere")));
     }
 }

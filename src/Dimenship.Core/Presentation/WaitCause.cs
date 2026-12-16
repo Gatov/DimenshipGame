@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -21,9 +22,13 @@ namespace Dimenship.Core.Presentation;
 /// </summary>
 /// <param name="Plan">The plan waited behind, when there is one.</param>
 /// <param name="Task">The task chosen instead, for an outranked task.</param>
+/// <remarks>
+/// A plan's goal is written in its item's own unit, which is why <c>For</c> takes the catalog: the
+/// snapshot names the item by id, and a quantity of <c>1.000</c> beside a bot reads as a mass.
+/// </remarks>
 public sealed record WaitCause(PostponeReason Reason, PlanId? Plan, TaskId? Task, string Text)
 {
-    public static WaitCause? For(WorldSnapshot snapshot, TaskId id)
+    public static WaitCause? For(WorldSnapshot snapshot, ContentCatalog catalog, TaskId id)
     {
         var task = snapshot.Tasks.FirstOrDefault(t => t.Id == id);
         if (task is not { LastReason: { } reason } || (task.WaitingOnTask is null && task.WaitingOnPlan is null))
@@ -33,7 +38,7 @@ public sealed record WaitCause(PostponeReason Reason, PlanId? Plan, TaskId? Task
 
         var plans = snapshot.Plans.ToDictionary(p => p.Id);
         string Describe(PlanId plan) => plans.TryGetValue(plan, out var p)
-            ? $"plan {plan} ({Units.Format(p.Goal.Quantity)} {p.Goal.Item}, {p.Priority}{(p.Held ? ", held" : string.Empty)})"
+            ? $"plan {plan} ({Goal(catalog, p.Goal)}, {p.Priority}{(p.Held ? ", held" : string.Empty)})"
             : $"plan {plan}";
 
         switch (reason)
@@ -59,4 +64,9 @@ public sealed record WaitCause(PostponeReason Reason, PlanId? Plan, TaskId? Task
                 return null;
         }
     }
+
+    private static string Goal(ContentCatalog catalog, ItemAmount goal) =>
+        catalog.Item(goal.Item) is { } item
+            ? $"{ItemQuantity.Format(item, goal.Quantity)} {goal.Item}"
+            : $"{Units.FormatCompact(goal.Quantity)} {goal.Item}";
 }

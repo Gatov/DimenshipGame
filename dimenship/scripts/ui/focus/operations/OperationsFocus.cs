@@ -1096,7 +1096,7 @@ public sealed partial class OperationsFocus : PanelBase
             // Who it waits behind, when its reason has another party (K8): the plan holding its
             // stock or its room, or the task that outranked it. Read from the kernel's projection,
             // so this detail and the replay report cannot word one cause two ways.
-            if (task.State == TaskState.Postponed && WaitCause.For(snapshot, task.Id) is { } cause)
+            if (task.State == TaskState.Postponed && WaitCause.For(snapshot, ShellContent.Catalog, task.Id) is { } cause)
             {
                 var because = new Label
                 {

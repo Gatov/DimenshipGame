@@ -418,7 +418,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
 
         Heading("QUEUE", new IconRef("status", "queue"));
-        var queue = FacilityQueue.For(snapshot, executor.Id);
+        var queue = FacilityQueue.For(snapshot, ShellContent.Catalog, executor.Id);
         if (queue.Count == 0)
         {
             Row("—", "NOTHING QUEUED", ShellPalette.TextFaint);

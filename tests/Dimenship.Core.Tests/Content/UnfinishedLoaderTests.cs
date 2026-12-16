@@ -90,11 +90,11 @@ public class UnfinishedLoaderTests
             .Edit(ContentTree.Manifest, "\"scenarios\": [ \"vessel.json\" ]", "\"scenarios\": [ \"vessel.json\", \"unfinished.json\" ]")
             .Edit(
                 ContentTree.Items,
-                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false }""",
+                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" }""",
                 """
-                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false },
-                { "id": "plate", "label": "Plate", "holdCapacity": 100000, "workpiece": false, "bot": false },
-                { "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true, "bot": false }
+                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" },
+                { "id": "plate", "label": "Plate", "holdCapacity": 100000, "workpiece": false, "bot": false, "unit": "kg" },
+                { "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true, "bot": false, "unit": "kg" }
                 """)
             .Write(ContentTree.Schematics, """
                 {

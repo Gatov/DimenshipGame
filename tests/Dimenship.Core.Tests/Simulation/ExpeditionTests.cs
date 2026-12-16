@@ -258,7 +258,7 @@ public class ExpeditionTests
     {
         AssertRefused(
             Vessel(bots: 400).Engine(), new LaunchExpedition(Pad, Rift),
-            $"'hangar' has {Units.Format(400)} bot free to send; the site needs {Units.Format(1_000)}.");
+            "'hangar' has ×0.4 bot free to send; the site needs ×1.");
     }
 
     [Test]
@@ -286,7 +286,7 @@ public class ExpeditionTests
 
         AssertRefused(
             engine, new LaunchExpedition(Pad, Rift),
-            $"'hangar' has {Units.Format(0)} bot free to send; the site needs {Units.Format(1_000)}.");
+            "'hangar' has ×0 bot free to send; the site needs ×1.");
     }
 
     [Test]
@@ -700,7 +700,7 @@ public class ExpeditionTests
     {
         AssertRefused(
             Vessel(botLimit: 2).Engine(), new LaunchExpedition(Pad, Rift, Bots: 2),
-            $"'hangar' has {Units.Format(1_000)} bot free to send; the site needs {Units.Format(2_000)}.");
+            "'hangar' has ×1 bot free to send; the site needs ×2.");
     }
 
     [Test]

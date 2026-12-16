@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -33,7 +34,7 @@ public sealed record FacilityQueueRow(
 /// </summary>
 public static class FacilityQueue
 {
-    public static IReadOnlyList<FacilityQueueRow> For(WorldSnapshot snapshot, ExecutorId facility)
+    public static IReadOnlyList<FacilityQueueRow> For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId facility)
     {
         var executor = snapshot.Executors.FirstOrDefault(e => e.Id == facility)
             ?? throw new ArgumentException($"No facility '{facility}' in this snapshot.", nameof(facility));
@@ -67,7 +68,7 @@ public static class FacilityQueue
                 task.Priority,
                 task.Held,
                 task.LastReason,
-                WaitCause.For(snapshot, task.Id));
+                WaitCause.For(snapshot, catalog, task.Id));
 
             if (row.Current)
             {

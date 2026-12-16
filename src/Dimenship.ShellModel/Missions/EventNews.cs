@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Story;
 
@@ -97,7 +98,9 @@ public static class EventNews
     }
 
     private static string Amount(long milliUnits, string item, ContentCatalog catalog) =>
-        $"{Units.FormatCompact(milliUnits)} {catalog.Item(new ItemId(item))?.Label ?? item}";
+        catalog.Item(new ItemId(item)) is { } definition
+            ? $"{ItemQuantity.Short(definition, milliUnits)} {definition.Label}"
+            : $"{Units.FormatCompact(milliUnits)} {item}";
 
     private static string Waiting(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
     {

@@ -77,7 +77,19 @@ public class EventNewsTests
 
         var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.PlanCompleted && e.Subject == "extraction_bot");
         Assert.That(EventNews.IsNews(done), Is.True);
-        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: 1 Extraction Bot"));
+        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Extraction Bot"));
+    }
+
+    [Test]
+    public void AWeighedGoal_IsNews_InKilograms_WithoutItsGrams()
+    {
+        var done = new SimEvent(
+            10, EventCategory.Planning, EventCode.PlanCompleted, "basic_metals",
+            new Dictionary<string, long> { ["goal"] = 6_199_600 });
+
+        Assert.That(
+            EventNews.Sentence(done, new Vessel().Engine.Snapshot, Vessel.Catalog),
+            Is.EqualTo("Order done: 6,199 kg Basic Metals"));
     }
 
     [Test]

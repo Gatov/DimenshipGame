@@ -80,7 +80,7 @@ public class ExplanationTests
             repair.SpawnedTasks.Contains(t.Id) && t.LastReason == PostponeReason.MaterialClaimed);
         Assert.That(waiting.WaitingOnPlan, Is.EqualTo(upgrade.Id));
 
-        var cause = WaitCause.For(engine.Snapshot, waiting.Id)!;
+        var cause = WaitCause.For(engine.Snapshot, engine.Catalog, waiting.Id)!;
         Assert.That(cause.Plan, Is.EqualTo(upgrade.Id));
         Assert.That(cause.Text, Does.Contain($"held for plan {upgrade.Id}"));
 
@@ -102,7 +102,7 @@ public class ExplanationTests
         var waiting = engine.Snapshot.Tasks.Single(t => t.Id == routine);
         Assert.That(waiting.LastReason, Is.EqualTo(PostponeReason.Outranked));
         Assert.That(waiting.WaitingOnTask, Is.EqualTo(urgent));
-        Assert.That(WaitCause.For(engine.Snapshot, routine)!.Text, Does.Contain($"task {urgent}, queued by hand at High"));
+        Assert.That(WaitCause.For(engine.Snapshot, engine.Catalog, routine)!.Text, Does.Contain($"task {urgent}, queued by hand at High"));
         Assert.That(engine.State.Tasks.Task(routine)!.History[^1].ByTask, Is.EqualTo(urgent));
     }
 
@@ -137,7 +137,7 @@ public class ExplanationTests
         engine.Advance(1);
 
         Assert.That(engine.Snapshot.Tasks.Single(t => t.Id == queued).LastReason, Is.EqualTo(PostponeReason.InsufficientInputMaterial));
-        Assert.That(WaitCause.For(engine.Snapshot, queued), Is.Null);
+        Assert.That(WaitCause.For(engine.Snapshot, engine.Catalog, queued), Is.Null);
     }
 
     [Test]

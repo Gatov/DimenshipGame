@@ -22,9 +22,26 @@ namespace Dimenship.Core.Content;
 /// the other tiers: never a workpiece, never a construction unit and never a site's yield, and
 /// some schematic must make it.
 /// </para>
+/// <para>
+/// <paramref name="Unit"/> is what the item is measured in, and how a quantity of it is written
+/// (<see cref="Presentation.ItemQuantity"/>). It is display only: every quantity stays in milli-units
+/// whatever the unit, so a count of bots and a mass of ore are the same arithmetic. It is required in
+/// <c>items.json</c> for the same reason as <paramref name="Workpiece"/>: a default would write a new
+/// item in a unit nobody chose, and a bot would read as <c>1 kg</c> until someone noticed.
+/// </para>
 /// </summary>
 public sealed record ItemDefinition(
-    ItemId Id, string Label, long HoldCapacity, bool Workpiece = false, bool Bot = false);
+    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Workpiece = false, bool Bot = false);
+
+/// <summary>
+/// What an item is measured in. <see cref="Kilogram"/> is a material, weighed; <see cref="Count"/> is
+/// a thing that comes in pieces, such as a bot or a construction unit. Appended to, never reordered.
+/// </summary>
+public enum ItemUnit
+{
+    Kilogram,
+    Count,
+}
 
 /// <summary>
 /// Something that draws power and does nothing else, such as the stabilization field. It owns no

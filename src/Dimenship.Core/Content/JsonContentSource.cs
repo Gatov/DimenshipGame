@@ -279,16 +279,39 @@ public sealed class JsonContentSource : IContentSource
             // ordinary stored good, and nothing would say a launch could not find it.
             var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
 
-            if (id is null || label is null || capacity is null || workpiece is null || bot is null)
+            // Required as well: an item whose author forgot its unit would be written in one nobody
+            // chose. Exactly two spellings, so a "t" or a "KG" is a collected error and not a guess.
+            var unit = ItemUnitOf(dto.Unit, path, $"{at}.unit", errors);
+
+            if (id is null || label is null || capacity is null || workpiece is null || bot is null
+                || unit is null)
             {
                 continue;
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, workpiece.Value, bot.Value));
+                new ItemId(id), label, capacity.Value, unit.Value, workpiece.Value, bot.Value));
         }
 
         return result;
+    }
+
+    private static ItemUnit? ItemUnitOf(string? value, string path, string at, List<ContentError> errors)
+    {
+        switch (value)
+        {
+            case "kg":
+                return ItemUnit.Kilogram;
+            case "count":
+                return ItemUnit.Count;
+            case null:
+                errors.Add(new ContentError(path, at, "is required: the unit an item is measured in, \"kg\" or \"count\"."));
+                return null;
+            default:
+                errors.Add(new ContentError(
+                    path, at, $"Unknown unit '{value}': an item is measured in \"kg\" or \"count\"."));
+                return null;
+        }
     }
 
     /// <summary>

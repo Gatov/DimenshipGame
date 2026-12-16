@@ -1,0 +1,61 @@
+using System.Globalization;
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.Core.Presentation;
+
+/// <summary>
+/// A quantity of one item written in that item's own unit: <c>300 kg</c> of a weighed material,
+/// <c>×2</c> of a counted one. It is the one place the unit is applied, so a sentence about
+/// an amount (the kernel's refusals, the wait cause, the event log) cannot call a bot a quantity
+/// of <c>1.000</c> beside ore that reads the same way.
+/// <para>
+/// Whole units get thousands separators and the fraction keeps only the digits it needs, so
+/// nothing is rounded away and nothing is padded: <c>0.25 kg</c>, never <c>0.250</c>. All of it is
+/// integer arithmetic under <see cref="CultureInfo.InvariantCulture"/>, because a separator that
+/// followed the machine's culture would make one refusal read two ways on two laptops, and a
+/// kernel sentence is part of what a replay compares.
+/// </para>
+/// </summary>
+public static class ItemQuantity
+{
+    /// <summary>
+    /// The quantity with every digit it needs: <c>8,000 kg</c>, <c>×0.25</c>, <c>-×300</c>. The
+    /// sign leads the whole reading, before the count's multiplication sign, so a negative count is
+    /// not mistaken for a negative multiplier.
+    /// </summary>
+    public static string Format(ItemDefinition item, long milliUnits) =>
+        Write(item, milliUnits, wholeOnly: false);
+
+    /// <summary>
+    /// <see cref="Format"/> without the fraction once there is a whole unit to read, truncated
+    /// toward zero: <c>6,199 kg</c> for 6,199.6. For a sentence that sits in a feed, where a
+    /// stock of thousands of kilograms is not made clearer by the grams. Below one whole unit the
+    /// fraction is all there is, and dropping it would write a real quantity as <c>0 kg</c>.
+    /// </summary>
+    public static string Short(ItemDefinition item, long milliUnits) =>
+        Write(item, milliUnits, wholeOnly: Math.Abs(milliUnits / Units.MilliPerUnit) >= 1);
+
+    private static string Write(ItemDefinition item, long milliUnits, bool wholeOnly)
+    {
+        // Both parts of a negative quantity are negative, so they are negated singly: negating the
+        // quantity would overflow at long.MinValue, and a quotient of zero has no sign of its own.
+        var negative = milliUnits < 0;
+        var whole = milliUnits / Units.MilliPerUnit;
+        var fraction = milliUnits % Units.MilliPerUnit;
+        if (negative)
+        {
+            whole = -whole;
+            fraction = -fraction;
+        }
+
+        var digits = whole.ToString("N0", CultureInfo.InvariantCulture);
+        if (!wholeOnly && fraction != 0)
+        {
+            digits += "." + fraction.ToString("000", CultureInfo.InvariantCulture).TrimEnd('0');
+        }
+
+        var sign = negative ? "-" : string.Empty;
+        return item.Unit == ItemUnit.Kilogram ? $"{sign}{digits} kg" : $"{sign}×{digits}";
+    }
+}

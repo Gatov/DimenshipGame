@@ -439,11 +439,11 @@ public class SpacePreparationTests
         Assert.That(done(), "the condition never came true");
     }
 
-    [TestCase("over the price", "'smelter' is owed 6.000 more and cannot be sent 6.001.")]
-    [TestCase("beside an order under way", "'smelter' is owed 0.000 more and cannot be sent 0.001.")]
-    [TestCase("open-ended", "'smelter' is owed 6.000 more and cannot be sent an open-ended supply.")]
-    [TestCase("bare", "'smelter' is owed 0.000 more and cannot be sent 1.000.")]
-    [TestCase("ready, not built", "'other' is owed 0.000 more and cannot be sent 1.000.")]
+    [TestCase("over the price", "'smelter' is owed 6 kg more and cannot be sent 6.001 kg.")]
+    [TestCase("beside an order under way", "'smelter' is owed 0 kg more and cannot be sent 0.001 kg.")]
+    [TestCase("open-ended", "'smelter' is owed 6 kg more and cannot be sent an open-ended supply.")]
+    [TestCase("bare", "'smelter' is owed 0 kg more and cannot be sent 1 kg.")]
+    [TestCase("ready, not built", "'other' is owed 0 kg more and cannot be sent 1 kg.")]
     public void MoreThanIsOwed_IsRefused(string situation, string reason)
     {
         var engine = TwoBareSlots(otherBare: situation != "ready, not built");

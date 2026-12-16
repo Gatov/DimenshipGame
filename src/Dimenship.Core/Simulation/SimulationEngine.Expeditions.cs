@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -170,9 +171,10 @@ public sealed partial class SimulationEngine
             if (free < need.Quantity)
             {
                 var label = Catalog.Item(need.Item)?.Label ?? need.Item.Value;
+                var definition = Catalog.Item(need.Item)!;
                 var hangarName = _storage.Find(hangar) is { } storage ? WorldState.NameOf(Catalog, storage) : hangar.Value;
                 throw new ArgumentException(
-                    $"'{hangarName}' has {Units.Format(free)} {label} free to send; the site needs {Units.Format(need.Quantity)}.");
+                    $"'{hangarName}' has {ItemQuantity.Format(definition, free)} {label} free to send; the site needs {ItemQuantity.Format(definition, need.Quantity)}.");
             }
         }
 

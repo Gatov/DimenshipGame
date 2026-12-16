@@ -9,7 +9,7 @@ namespace Dimenship.Core.Tests.Content;
 /// </summary>
 public class WorkpieceLoaderTests
 {
-    private const string Blank = """{ "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true, "bot": false }""";
+    private const string Blank = """{ "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true, "bot": false, "unit": "kg" }""";
 
     private const string Form = """
         {
@@ -60,8 +60,8 @@ public class WorkpieceLoaderTests
         return ContentTree.Valid()
             .Edit(
                 ContentTree.Items,
-                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false }""",
-                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false },""" + "\n" + Blank)
+                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" }""",
+                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" },""" + "\n" + Blank)
             .Write(ContentTree.Schematics, $$"""{ "schematics": [ {{string.Join(",\n", schematics)}} ] }""");
     }
 
@@ -87,6 +87,31 @@ public class WorkpieceLoaderTests
 
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].workpiece"),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void AnItemWithNoUnit_IsReported_NotDefaulted()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, ", \"unit\": \"kg\" },", " },")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].unit"),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void AnItemWithAnUnknownUnit_IsReported()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, ", \"unit\": \"kg\" },", ", \"unit\": \"t\" },")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].unit"
+                && e.Message.Contains("\"kg\"") && e.Message.Contains("\"count\"")),
             Is.True, Report(result));
     }
 
