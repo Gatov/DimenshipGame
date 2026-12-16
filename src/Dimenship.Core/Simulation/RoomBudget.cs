@@ -121,7 +121,10 @@ internal sealed class RoomBudget(ContentCatalog catalog, WorldState state, Resol
                 }
             }
 
-            RaiseTo(kit.Outputs[f], schematic.Output);
+            if (HasRunToCome(task))
+            {
+                RaiseTo(kit.Outputs[f], schematic.Output);
+            }
 
             if (Sum(storageId, parts, Floors(next)) > room)
             {
@@ -698,6 +701,16 @@ internal sealed class RoomBudget(ContentCatalog catalog, WorldState state, Resol
     /// </summary>
     private static bool HasRunToStart(TaskInstance task) =>
         task.Produce.Runs is not { } runs || task.CompletedRuns + (task.RunActive ? 1 : 0) < runs;
+
+    /// <summary>
+    /// Whether a task will still deposit anything: a run to start, or one in progress or awaiting
+    /// its deposit. One that will not is a cut task a switch-over is still loading toward, which a
+    /// cut leaves unfinished until the countdown ends (D1, Decision 4). Its output floor would hold
+    /// room for a deposit that never comes, and when the cut plan's holding of that output went free
+    /// the floor stopped being met by it and the sum rose for the switch-over's length (fix round 1).
+    /// </summary>
+    private static bool HasRunToCome(TaskInstance task) =>
+        HasRunToStart(task) || task.RunActive || task.RunAwaitingDeposit;
 
     /// <summary>The floors of each owner, its outputs summed over the facilities.</summary>
     private static List<KitFloor> Floors(List<OwnerKit> kits) =>

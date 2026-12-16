@@ -92,10 +92,20 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   brim-full of a run's own input admits no run, because its output floor has no room, which a feed into a
   buffer with nothing queued can cause; a run whose earlier output still sits in the buffer above the floor
   waits for it to leave; and a held plan keeps its kit's room, so work queued behind it may wait for the
-  release (`ReplayTests.AHeldPlansStock_IsNamedBehindTheRunsItBlocks`). The one move the spec's proof does
-  not discharge is stock passing between two plans' claims inside the giver's floor (`RelinquishStock`,
-  `ReassignStock`, which the shell does not offer). `RoomWatch` (tests) re-derives the sum independently and
-  checks it every tick of the shipped orders.
+  release (`ReplayTests.AHeldPlansStock_IsNamedBehindTheRunsItBlocks`). **A plan covered by stock it did
+  not make stops making the rest** (fix round 1): a run or leg that draws free stock at a facility buffer
+  lowers its plan's need without lowering its inbound, so at the end of the transport and production
+  phases `SettleCover` cuts the plan's unstarted runs making that item there (whole runs, through
+  `ApplyCut`), or its legs bringing it where it makes none, settles their inputs and sources in turn, and
+  takes a sub-run remainder from free stock or off the hold leg. Without it the surplus came home free
+  beside the press's output floor and a cancel beside two orders left a frame waiting for good. Cover in
+  the hold is not cut (no room is kept there, and it would spend a finished order's goods). A task with
+  nothing left to deposit (a cut switch-over target) keeps no output floor. The steps the spec's proof
+  bounds and does not discharge are `RelinquishStock` / `ReassignStock` (not offered by the shell), an
+  arrival beyond need (a cover remainder no hold leg absorbs, or cargo an amend's cut left aboard) and an
+  amend's trim; each is bounded by the stock it moves and lasts only while the giver's floor counts it
+  (spec, Decision 2). `RoomWatch` (tests) re-derives the sum independently and checks it every tick of the
+  shipped orders.
 - **`Built` gates an executor everywhere.** An unbuilt facility or transport line draws no standing
   power, is stepped by nothing, is invisible to `ProductionPlanner`, and is refused by
   `SimulationEngine.Enqueue` — the two old task entry points and today's one collapsed into a single
@@ -290,7 +300,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
 - **Committed plans own stock** (K6b, `ClaimLedger`; D3 Decision 5). The ledger stores only
   `held(plan, storage, item)`. Need and inbound are derived from the plan's tasks by `ClaimMath`,
   which the engine and the save validation share.
-  - A plan's task withdraws its own holding, then free stock. A plan-less task, and
+  - A plan's task withdraws its own holding, then free stock; free stock drawn at a facility buffer
+    cuts the plan's own making of that item there (`SettleCover`, above). A plan-less task, and
     commissioning, take free stock only (`SimulationEngine.Free`). Present-but-held stock
     postpones with `MaterialClaimed`.
   - A plan's own delivery is held for it. Free stock is offered to outstanding claims by priority,

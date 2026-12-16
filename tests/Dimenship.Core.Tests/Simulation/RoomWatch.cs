@@ -62,7 +62,10 @@ internal sealed class RoomWatch
 
             var (prefix, kits, sum) = Admit(storage);
 
-            // The kit invariant, over this derivation's own prefix (an empty prefix included).
+            // The kit invariant, over this derivation's own prefix (an empty prefix included). It is
+            // measured against the whole volume, without the engine's ReturningVolume, because that is
+            // 0 at every facility buffer: expeditions return to a pad's hold and a hangar, and neither
+            // is a buffer any facility works out of.
             if (sum > FullVolume)
             {
                 broken.Add($"tick {tick}: {storage.Id}'s kit invariant is broken: L = {sum}");
@@ -187,7 +190,8 @@ internal sealed class RoomWatch
             }
 
             // A task whose every run has started is owed no kit: its last run took its inputs.
-            if (task.Produce.Runs is not { } runs || task.CompletedRuns + (task.RunActive ? 1 : 0) < runs)
+            var toStart = task.Produce.Runs is not { } runs || task.CompletedRuns + (task.RunActive ? 1 : 0) < runs;
+            if (toStart)
             {
                 foreach (var input in schematic.Inputs)
                 {
@@ -195,7 +199,12 @@ internal sealed class RoomWatch
                 }
             }
 
-            Raise(kit.Item2[f], schematic.Output);
+            // And one with no run to start and none in progress, a cut switch-over target, is owed
+            // no output room either: nothing it will ever deposit.
+            if (toStart || task.RunActive || task.RunAwaitingDeposit)
+            {
+                Raise(kit.Item2[f], schematic.Output);
+            }
 
             var nextSum = Sum(storage, parts, Floors(next));
             if (nextSum > FullVolume)

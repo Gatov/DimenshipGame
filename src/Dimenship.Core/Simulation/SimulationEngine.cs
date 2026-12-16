@@ -212,6 +212,9 @@ public sealed partial class SimulationEngine : IWorldView
             StepHauler(hauler);
         }
 
+        // A plan whose transfer loaded free stock stops making that copy before any run starts.
+        SettleCover();
+
         // Facilities Built before commissioning this tick. Newly commissioned ones produce from
         // the next tick — the determinism contract with delivery: unit arrives → Built same tick,
         // work starts after.
@@ -236,6 +239,9 @@ public sealed partial class SimulationEngine : IWorldView
             executor.Utilization.Record(
                 UtilizationWindow.CategoryOf(executor.Status, executor.BlockReason));
         }
+
+        // And one whose run started on free stock, before the tick ends.
+        SettleCover();
 
         if (_starvedThisTick)
         {

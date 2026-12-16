@@ -204,7 +204,9 @@ public class CoInputRoomTests
     /// <see cref="PostponeReason.DestinationFull"/>, and never on a frozen belt. The kernel never
     /// evicts the stranded stock (GDD §5.10 forbids diverting it), so this asserts only that the
     /// wait is visible and honest, not that the order completes (spec, "The precondition the kernel
-    /// cannot supply").
+    /// cannot supply"), and that every room rule holds on every tick of it. Since a plan stops making
+    /// what free stock covers (fix round 1), the modules spend the stranded Component and finish; the
+    /// hardened blanks, which nothing queued takes, stay.
     /// </summary>
     [Test]
     [Category("Slow")]
@@ -216,21 +218,16 @@ public class CoInputRoomTests
         Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
 
         var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
-        var frozen = new List<string>();
-        for (var tick = 0; tick < 2_000; tick++)
+        var watch = new RoomWatch(engine);
+        var broken = new List<string>(watch.AfterTick());
+        for (var tick = 0; tick < 2_000 && broken.Count < 20; tick++)
         {
             Assert.DoesNotThrow(() => engine.Advance(1));
-            foreach (var line in engine.State.Vessel.Transports)
-            {
-                if (line.BlockReason is not null || line.Status == ExecutorStatus.AllQueuedTasksBlocked)
-                {
-                    frozen.Add($"tick {engine.State.Clock.Tick}: {line.Id}");
-                }
-            }
+            broken.AddRange(watch.AfterTick());
         }
 
         TestContext.Out.WriteLine($"modules {modules.State} at tick {engine.State.Clock.Tick}");
-        Assert.That(frozen, Is.Empty, "a line froze");
+        Assert.That(broken, Is.Empty, "a room rule broke, or a line froze");
         if (modules.State != PlanState.Complete)
         {
             var waiting = modules.SpawnedTasks
@@ -241,6 +238,81 @@ public class CoInputRoomTests
             Assert.That(waiting.Select(t => t!.LastReason), Has.Some.EqualTo(PostponeReason.DestinationFull),
                 "the order waits at its source, saying the buffer is full");
         }
+    }
+
+    /// <summary>
+    /// The Task 4 review's sequence, as the shell's Cancel reaches it: bulkheads, modules and a frame
+    /// ordered together, the bulkheads cancelled with their kit in Factory Alpha's buffer, and a
+    /// second bulkhead order behind. The cancel frees 1,970 Component there; the modules' and the
+    /// frame's runs spend it, so each plan's own pressing is cover it no longer needs. Before a plan
+    /// stopped making what it was covered for, its surplus pressing came home as free stock while its
+    /// press's output floor still counted it, the admitted prefix lost the frame's tasks, and the frame
+    /// waited for good at a buffer 98% full.
+    /// </summary>
+    [Test]
+    [Category("Slow")]
+    public void ACancelledOrdersKit_IsSpentByTheOrdersBesideIt_WhichStopMakingWhatItCovers_AndComplete()
+    {
+        var engine = Shipped.Engine();
+        var bulkheads = Order(engine, new ItemAmount(Bulkhead, 4_000));
+        var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
+        var frame = Order(engine, new ItemAmount(DefaultVessel.RobotFrame, 1_000));
+        engine.Advance(2_100);
+        Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
+        Order(engine, new ItemAmount(Bulkhead, 2_000));
+
+        var watch = new RoomWatch(engine);
+        var broken = new List<string>(watch.AfterTick());
+        while ((modules.State != PlanState.Complete || frame.State != PlanState.Complete)
+            && engine.State.Clock.Tick < 22_100 && broken.Count < 20)
+        {
+            engine.Advance(1);
+            broken.AddRange(watch.AfterTick());
+        }
+
+        TestContext.Out.WriteLine($"modules {modules.State}, frame {frame.State} at tick {engine.State.Clock.Tick}");
+        Assert.That(broken, Is.Empty, "a room rule broke");
+        Assert.That(modules.State, Is.EqualTo(PlanState.Complete));
+        Assert.That(frame.State, Is.EqualTo(PlanState.Complete));
+    }
+
+    /// <summary>
+    /// Cover a line loads, two buffers upstream: a bulkhead order cancelled mid-chain leaves its
+    /// blanks free in Reactor Alpha's buffer and its hardened blanks free in Factory Alpha's, and the
+    /// same order placed again spends them. Its hardening leg loads free hardened blanks at the
+    /// reactor, and its hardening runs start on free plate blanks there, so its own hardening and
+    /// forming are cut, through the workpiece legs between the two buffers, and it finishes having
+    /// made fewer blanks than it planned. Every room rule holds on every tick.
+    /// </summary>
+    [Test]
+    [Category("Slow")]
+    public void AReorder_SpendsTheBlanksACancelLeftInBothBuffers_AndMakesFewerOfItsOwn()
+    {
+        var engine = Shipped.Engine();
+        var first = Order(engine, new ItemAmount(Bulkhead, 4_000));
+        engine.Advance(1_000);
+        Assert.That(engine.Available(DefaultVessel.ReactorABuffer, new ItemId("hardened_blank")), Is.GreaterThan(0),
+            "fixture: the cancel leaves hardened blanks at the reactor");
+        Assert.That(engine.Execute(new CancelPlan(first.Id)), Is.InstanceOf<CommandAccepted>());
+
+        var again = Order(engine, new ItemAmount(Bulkhead, 4_000));
+        var hardening = again.SpawnedTasks.Select(id => engine.State.Tasks.Task(id)!)
+            .Single(t => t.Script.Action is Produce { Schematic: var s } && s.Value == "harden_blanks");
+        var planned = hardening.Produce.Runs;
+
+        var watch = new RoomWatch(engine);
+        var broken = new List<string>(watch.AfterTick());
+        while (again.State != PlanState.Complete && engine.State.Clock.Tick < 20_000 && broken.Count < 20)
+        {
+            engine.Advance(1);
+            broken.AddRange(watch.AfterTick());
+        }
+
+        TestContext.Out.WriteLine(
+            $"again {again.State} at tick {engine.State.Clock.Tick}; hardening ran {hardening.CompletedRuns} of {planned} planned");
+        Assert.That(broken, Is.Empty, "a room rule broke");
+        Assert.That(again.State, Is.EqualTo(PlanState.Complete));
+        Assert.That(hardening.CompletedRuns, Is.LessThan(planned), "the hardening the free blanks covered was cut");
     }
 
     /// <summary>

@@ -15,7 +15,11 @@ public sealed partial class SimulationEngine
         return own + Free(storage, item);
     }
 
-    /// <summary>A withdrawal by a plan's task draws its plan's holding first.</summary>
+    /// <summary>
+    /// A withdrawal by a plan's task draws its plan's holding first. What it draws beyond that is
+    /// free stock the plan did not make, which covers part of its need there; the place is noted for
+    /// <see cref="SettleCover"/>, which stops the plan making the copy it no longer needs.
+    /// </summary>
     private void ConsumeHeld(TaskInstance task, StorageId storage, ItemId item, long quantity)
     {
         if (State.Plans.Owning(task.Id) is not { } plan)
@@ -27,6 +31,244 @@ public sealed partial class SimulationEngine
         if (held > 0)
         {
             State.Claims.Change(plan.Id, storage, item, -Math.Min(held, quantity));
+        }
+
+        if (quantity > held && plan.State == PlanState.Active && IsFacilityBuffer(storage))
+        {
+            _covered.Add((plan.Id.Value, storage.Value, item.Value));
+        }
+    }
+
+    private bool IsFacilityBuffer(StorageId storage)
+    {
+        foreach (var facility in State.Vessel.Facilities)
+        {
+            if (facility.LocalStorage == storage)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Where a plan's task drew free stock this phase, in (plan, storage, item) order: the one
+    /// piece of per-tick scratch the claims keep. <see cref="SettleCover"/> empties it at the end
+    /// of the phase that filled it, so it is always empty between ticks and nothing of it can need
+    /// saving.
+    /// </summary>
+    private readonly SortedSet<(long Plan, string Storage, string Item)> _covered = new(
+        Comparer<(long Plan, string Storage, string Item)>.Create((a, b) =>
+        {
+            var byPlan = a.Plan.CompareTo(b.Plan);
+            if (byPlan != 0)
+            {
+                return byPlan;
+            }
+
+            var byStorage = string.CompareOrdinal(a.Storage, b.Storage);
+            return byStorage != 0 ? byStorage : string.CompareOrdinal(a.Item, b.Item);
+        }));
+
+    /// <summary>
+    /// A plan covered by stock it did not make stops making the rest (co-input spec, Decision 2 as
+    /// revised in fix round 1). Run at the end of the transport phase and of the production phase,
+    /// over every facility buffer where a plan's task drew free stock in it, in (plan, storage,
+    /// item) order.
+    /// <para>
+    /// Drawing free stock lowers a plan's need without lowering what its own work will bring, so
+    /// its own later arrivals there come in beyond need and are freed. Freed while its run's output
+    /// floor still counts them, they raised the one sum, and a cancel beside two orders left a frame
+    /// waiting for good at a buffer 98% full (<c>CoInputRoomTests.ACancelledOrdersKit_...</c>). So
+    /// the surplus is never made: the plan's unstarted runs making the item there are cut, by
+    /// whole runs and last task first, through <see cref="ApplyCut"/>, as a cancel cuts them. Where
+    /// the plan makes none of it there, its unloaded transfers bringing it are cut instead, and the
+    /// buffer they come from is settled in turn, which carries the cut up a workpiece chain. Each
+    /// cut run lowers the need for its inputs, so those are settled too: a holding beyond need goes
+    /// back to allocation, as an amend's does, and an input's own feed is cut.
+    /// </para>
+    /// <para>
+    /// The hold is never cut for cover. No room is kept there, and a plan's leg that loads free
+    /// stock in the hold may be loading a finished order's goods, which the plan's own work then
+    /// brings back, as it always did. Cut there, the plan would stop making its own and those goods
+    /// would be gone for good.
+    /// </para>
+    /// <para>
+    /// A cut only lowers floors and never takes back what a plan holds within its need, so it never
+    /// raises the sum. What is left over is less than one run's output. Where free stock beside it
+    /// makes up the rest of a run, one more run is cut and the plan claims the difference, which
+    /// is exact; otherwise the left-over is the one surplus still made, and the spec's proof bounds
+    /// it. Cutting the extra run without the free stock to cover it was rejected: a shortfall nothing
+    /// free can fill is a wait for good of its own.
+    /// </para>
+    /// </summary>
+    private void SettleCover()
+    {
+        if (_covered.Count == 0)
+        {
+            return;
+        }
+
+        var places = _covered.ToList();
+        _covered.Clear();
+
+        var cut = new List<TaskInstance>();
+        var trimmed = new SortedSet<(string Storage, string Item)>(
+            Comparer<(string Storage, string Item)>.Create((a, b) =>
+            {
+                var byStorage = string.CompareOrdinal(a.Storage, b.Storage);
+                return byStorage != 0 ? byStorage : string.CompareOrdinal(a.Item, b.Item);
+            }));
+
+        foreach (var (planId, storage, item) in places)
+        {
+            if (State.Plans.Plans.FirstOrDefault(p => p.Id.Value == planId) is { State: PlanState.Active } plan)
+            {
+                CutCover(plan, new StorageId(storage), new ItemId(item), cut, trimmed);
+            }
+        }
+
+        FinishCutShort(cut);
+        foreach (var (storage, item) in trimmed)
+        {
+            AllocateFree(new StorageId(storage), new ItemId(item));
+        }
+    }
+
+    /// <summary>
+    /// Brings one plan's holding and inbound of one item at one storage back within its need there:
+    /// the holding trimmed to the need, then the inbound cut by what the holding and the inbound
+    /// together still exceed it by. See <see cref="SettleCover"/>.
+    /// </summary>
+    private void CutCover(
+        CommittedPlan plan, StorageId storage, ItemId item, List<TaskInstance> cut,
+        SortedSet<(string Storage, string Item)> trimmed)
+    {
+        var need = ClaimMath.Need(Catalog, State, plan, storage, item);
+        var held = State.Claims.Held(plan.Id, storage, item);
+        if (held > need)
+        {
+            State.Claims.Change(plan.Id, storage, item, need - held);
+            trimmed.Add((storage.Value, item.Value));
+            held = need;
+        }
+
+        // Room is kept at facility buffers alone, so cover is cut there alone. Stock a plan's leg
+        // draws from the hold comes back with the plan's own work, as it always did, which keeps a
+        // finished order's goods in the hold from being spent and never replaced.
+        var excess = held + ClaimMath.Inbound(Catalog, State, plan, storage, item) - need;
+        if (excess <= 0 || !IsFacilityBuffer(storage))
+        {
+            return;
+        }
+
+        var live = plan.SpawnedTasks
+            .Select(id => State.Tasks.Task(id))
+            .OfType<TaskInstance>()
+            .Where(t => !t.IsFinished)
+            .ToList();
+
+        var makers = live
+            .Where(t => t.IsProduce && t.Produce.Runs is not null
+                && _facilitiesById.TryGetValue(t.ExecutorId, out var f) && f.LocalStorage == storage
+                && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
+            .ToList();
+
+        if (makers.Count > 0)
+        {
+            // Runs first: the plan's own transfers into a storage it makes the item at are its
+            // round trip through the hold, and cutting them for whole runs would only shorten
+            // the trip.
+            for (var i = makers.Count - 1; i >= 0 && excess > 0; i--)
+            {
+                var maker = makers[i];
+                var schematic = Catalog.Schematics.Get(maker.Produce.Schematic);
+                var unstarted = maker.Produce.Runs!.Value - maker.CompletedRuns
+                    - (maker.RunActive || maker.RunAwaitingDeposit ? 1 : 0);
+                var output = schematic.Output.Quantity;
+                var runs = Math.Min(unstarted, excess / output);
+                var claim = 0L;
+                if (runs < unstarted && excess > runs * output
+                    && Free(storage, item) >= (runs + 1) * output - excess)
+                {
+                    // Less than a run's output is left over. Free stock beside it makes up the
+                    // rest of one more run, so that run is cut too and the plan holds the
+                    // difference: exact, and claiming free stock never raises the sum.
+                    claim = (runs + 1) * output - excess;
+                    runs++;
+                }
+
+                if (runs <= 0)
+                {
+                    continue;
+                }
+
+                ApplyCut(maker, maker.Produce with { Runs = maker.Produce.Runs!.Value - (int)runs });
+                if (!cut.Contains(maker))
+                {
+                    cut.Add(maker);
+                }
+
+                if (claim > 0)
+                {
+                    State.Claims.Change(plan.Id, storage, item, claim);
+                    Emit(EventCategory.Planning, EventCode.ClaimAllocated, $"{storage}/{item}",
+                        new Dictionary<string, long> { ["plan"] = plan.Id.Value, ["quantity"] = claim });
+                }
+
+                excess = Math.Max(0, excess - runs * output);
+                foreach (var input in schematic.Inputs)
+                {
+                    CutCover(plan, storage, input.Item, cut, trimmed);
+                }
+            }
+
+            // Less than a run's output is left, and no free stock makes up the rest. It is taken
+            // off the plan's round trip instead: the leg bringing the item back from a storage that
+            // is not a facility buffer carries that much less, and the press's last run sends that
+            // much more home, where it is free stock in the hold and takes no buffer's room.
+            CutLegsIn(plan, storage, item, excess, fromBuffers: false, live, cut, trimmed);
+            return;
+        }
+
+        CutLegsIn(plan, storage, item, excess, fromBuffers: true, live, cut, trimmed);
+    }
+
+    /// <summary>
+    /// Cuts a plan's unloaded transfers of one item into one storage, last task first, by up to
+    /// <paramref name="excess"/> in all, and settles each source in turn (<see cref="CutCover"/>).
+    /// With <paramref name="fromBuffers"/> false, only transfers from storages that are no
+    /// facility's buffer are cut.
+    /// </summary>
+    private void CutLegsIn(
+        CommittedPlan plan, StorageId storage, ItemId item, long excess, bool fromBuffers,
+        List<TaskInstance> live, List<TaskInstance> cut, SortedSet<(string Storage, string Item)> trimmed)
+    {
+        for (var i = live.Count - 1; i >= 0 && excess > 0; i--)
+        {
+            var leg = live[i];
+            if (!leg.IsTransfer || leg.Transfer.To != storage || leg.Transfer.Item != item
+                || leg.Transfer.Quantity is not { } requested
+                || (!fromBuffers && IsFacilityBuffer(leg.Transfer.From)))
+            {
+                continue;
+            }
+
+            var by = Math.Min(excess, requested - leg.LoadedQuantity);
+            if (by <= 0)
+            {
+                continue;
+            }
+
+            ApplyCut(leg, leg.Transfer with { Quantity = requested - by });
+            if (!cut.Contains(leg))
+            {
+                cut.Add(leg);
+            }
+
+            excess -= by;
+            CutCover(plan, leg.Transfer.From, item, cut, trimmed);
         }
     }
 

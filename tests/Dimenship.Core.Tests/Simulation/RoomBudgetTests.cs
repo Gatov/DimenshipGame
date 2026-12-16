@@ -189,6 +189,31 @@ public class RoomBudgetTests
     }
 
     [Test]
+    public void ATaskWithNothingLeftToDeposit_StaysInThePrefix_AndKeepsNoOutputRoom()
+    {
+        // A cut leaves the task a switch-over is loading toward unfinished, with every run done and
+        // none in progress, until the countdown ends (D1, Decision 4). It keeps its place, as every
+        // unfinished task does, and no room for an output that will never come: that floor, once the
+        // cut plan's holding of the output went free, stopped being met by it and the sum rose for
+        // the switch-over's length (fix round 1).
+        var world = Collaborators.Over(Vessel()
+            .Producer(Maker, FacilityType.Factory, null, storage: Buffer)
+            .Task(MakeY, 1, Maker)
+            .Task(MakeX, 1, Maker));
+        var queued = Queue(world, Maker);
+        world.State.Tasks.Task(queued[1])!.Replace(world.State.Tasks.Task(queued[1])!.Script with
+        {
+            Action = new Produce(MakeX, 0),
+        });
+
+        var admitted = world.Budget.Admit(Buffer);
+
+        Assert.That(admitted.Tasks, Is.EqualTo(new[] { queued[0], queued[1] }));
+        Assert.That(admitted.NeedIn, Is.EqualTo(new[] { new ItemAmount(B, 200) }));
+        Assert.That(admitted.NeedOut, Is.EqualTo(new[] { new ItemAmount(Y, 10) }));
+    }
+
+    [Test]
     public void AnInputOnlyUnadmittedWorkTakes_IsNotBookable()
     {
         // C and D are taken only by the third and fourth tasks, which wait for admission. Arriving
