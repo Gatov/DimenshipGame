@@ -1,3 +1,5 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -212,5 +214,84 @@ public class ScenarioSeederTests
 
         Assert.That(state.Clock.Tick, Is.Zero);
         Assert.That(state.Clock.Flow, Is.EqualTo(TimeFlow.Paused));
+    }
+
+    private static readonly ItemId Bulkhead = new("bulkhead");
+    private static readonly ItemId DockUnit = new("dock_unit");
+    private static readonly StorageId Buffer = new("buffer");
+    private static readonly StorageId OtherBuffer = new("other_buffer");
+    private static readonly ExecutorId Smelter = new("smelter");
+    private static readonly ExecutorId Other = new("other");
+    private static readonly ExecutorId Supply = new("supply");
+    private static readonly ExecutorId SupplyOut = new("supply_out");
+    private static readonly ExecutorId Elsewhere = new("elsewhere");
+
+    private static WorldBuilder UnfinishedVessel() =>
+        new WorldBuilder()
+            .Item(Bulkhead, holdCapacity: 100_000)
+            .Item(DockUnit, holdCapacity: 40_000)
+            .Storage(WorldBuilder.Hold)
+            .Storage(Buffer)
+            .Storage(OtherBuffer)
+            .Producer(Smelter, FacilityType.MatterReactor, initialSchematic: null,
+                storage: Buffer, builtAtStart: false, constructionUnit: DockUnit)
+            .Producer(Other, FacilityType.MatterReactor, initialSchematic: null,
+                storage: OtherBuffer, builtAtStart: false, constructionUnit: DockUnit);
+
+    [Test]
+    public void AFacilityNobodyCalledBare_IsReady()
+    {
+        var state = Shipped.State();
+
+        Assert.That(state.Vessel.Preparation, Is.Null);
+        foreach (var facility in state.Vessel.Facilities)
+        {
+            Assert.That(facility.Space.State, Is.EqualTo(SpaceState.Ready), facility.Id.Value);
+            Assert.That(facility.Space.SupplyLine, Is.Null, facility.Id.Value);
+        }
+    }
+
+    [Test]
+    public void ALineTouchingABareSlot_StartsUnbuilt()
+    {
+        var state = UnfinishedVessel()
+            .Transport(Supply, WorldBuilder.Hold, Buffer, throughputPerTick: 1_000, builtAtStart: true)
+            .Transport(SupplyOut, Buffer, WorldBuilder.Hold, throughputPerTick: 1_000, builtAtStart: true)
+            .Transport(Elsewhere, WorldBuilder.Hold, OtherBuffer, throughputPerTick: 1_000, builtAtStart: true)
+            .Unfinished(Bulkhead, new long[] { 6 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") })
+            .State();
+
+        bool BuiltOf(ExecutorId id) => state.Vessel.Transports.Single(t => t.Id == id).Built;
+
+        Assert.That(BuiltOf(Supply), Is.False, "into the bare slot's buffer");
+        Assert.That(BuiltOf(SupplyOut), Is.False, "out of the bare slot's buffer");
+        Assert.That(BuiltOf(Elsewhere), Is.True, "touches no bare slot, so it keeps its authored value");
+    }
+
+    [Test]
+    public void TheSeederCopies_TheMaterialThePricesAndEachSupplyLine()
+    {
+        var scenarioBuilder = UnfinishedVessel()
+            .Transport(Supply, WorldBuilder.Hold, Buffer, throughputPerTick: 1_000)
+            .Unfinished(
+                Bulkhead,
+                new long[] { 6, 10, 16, 24 },
+                new[] { new BareSlot(Smelter, Supply, "Gutted.") },
+                Elsewhere);
+        var scenario = scenarioBuilder.Scenario();
+        var state = scenarioBuilder.State();
+
+        var preparation = state.Vessel.Preparation!;
+        Assert.That(preparation.Material, Is.EqualTo(scenario.Unfinished!.Material));
+        Assert.That(preparation.Prices, Is.EqualTo(scenario.Unfinished.Prices));
+        Assert.That(preparation.LinesLeftUnbuilt, Is.EqualTo(scenario.Unfinished.LinesLeftUnbuilt));
+        Assert.That(preparation.Started, Is.Zero);
+
+        var bare = state.Vessel.Facilities.Single(f => f.Id == Smelter);
+        Assert.That(bare.Space.State, Is.EqualTo(SpaceState.Bare));
+        Assert.That(bare.Space.SupplyLine, Is.EqualTo(Supply));
+        Assert.That(bare.Space.Price, Is.Zero);
+        Assert.That(bare.Space.Fitted, Is.Zero);
+        Assert.That(state.Vessel.Facilities.Single(f => f.Id == Other).Space.State, Is.EqualTo(SpaceState.Ready));
     }
 }

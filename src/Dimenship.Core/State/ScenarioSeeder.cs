@@ -25,13 +25,30 @@ public static class ScenarioSeeder
 
     public static WorldState Seed(ContentCatalog catalog, Scenario scenario, ulong seed = DefaultSeed)
     {
+        var unfinished = scenario.Unfinished;
         var vessel = new VesselState
         {
             Hold = scenario.Hold,
             Energy = new EnergyLedger { Capacity = scenario.EnergyCapacity },
             Compute = new ComputeLedger(),
             Reservations = new ReservationLedger(),
+
+            // Copied, as a dock's hangar is: the prices are indexed by starts the world has made, so
+            // a list read back from content could re-price a campaign already under way.
+            Preparation = unfinished is null
+                ? null
+                : new VesselPreparation
+                {
+                    Material = unfinished.Material,
+                    Prices = unfinished.Prices.ToArray(),
+                    LinesLeftUnbuilt = unfinished.LinesLeftUnbuilt.ToArray(),
+                },
         };
+
+        // The buffers of the slots that open as bare hull. A line touching one starts unbuilt, below.
+        var bareBuffers = new HashSet<StorageId>();
+        var supplyLines = unfinished?.Slots.Select(slot => slot.SupplyLine).ToHashSet()
+            ?? new HashSet<ExecutorId>();
 
         foreach (var authored in scenario.Storages)
         {
@@ -55,8 +72,17 @@ public static class ScenarioSeeder
 
         foreach (var authored in scenario.Facilities)
         {
+            var bare = unfinished?.Slots.FirstOrDefault(slot => slot.Facility == authored.Id);
+            if (bare is not null)
+            {
+                bareBuffers.Add(authored.LocalStorage);
+            }
+
             vessel.Facilities.Add(new FacilityInstance
             {
+                Space = bare is null
+                    ? new FacilitySpace()
+                    : new FacilitySpace { State = SpaceState.Bare, SupplyLine = bare.SupplyLine },
                 Id = authored.Id,
                 Archetype = authored.Archetype,
                 NameOverride = authored.NameOverride,
@@ -78,7 +104,15 @@ public static class ScenarioSeeder
                 From = authored.From,
                 To = authored.To,
                 LengthTicks = authored.LengthTicks,
-                Built = authored.BuiltAtStart,
+
+                // A line into or out of bare hull has nothing to carry to or from, and a line that
+                // authored itself built would be drawing standing power for a slot that does not
+                // exist yet. The supply line is among them, since it ends at that buffer; starting
+                // preparation builds it.
+                Built = authored.BuiltAtStart
+                    && !supplyLines.Contains(authored.Id)
+                    && !bareBuffers.Contains(authored.From)
+                    && !bareBuffers.Contains(authored.To),
             };
 
             line.SizeBelt();
