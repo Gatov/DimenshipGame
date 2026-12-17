@@ -1,6 +1,6 @@
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -86,9 +86,9 @@ public sealed partial class FacilityInspectorPanel
     }
 
     /// <summary>
-    /// A space being prepared: how much is fitted, then the plan bringing the rest, or the order for
+    /// A space being prepared: how much is fitted, then the order bringing the rest, or an order for
     /// everything the space still owes, when none is under way (spec Decision 3). Neither takes a second press: VIEW
-    /// PLAN changes nothing, and ORDER commits no more than the space still owes, which the kernel
+    /// ORDER changes nothing, and ORDER commits no more than the space still owes, which the kernel
     /// would refuse past anyway.
     /// </summary>
     private void Preparing(ExecutorState executor, FacilityArchetype? archetype, SpacePreparation space)
@@ -108,17 +108,17 @@ public sealed partial class FacilityInspectorPanel
             ShellMath.Fill(space.Fitted, space.Price),
             new IconRef("item", space.Material.Value));
 
-        if (space.Plan is { } plan)
+        if (space.Order is { } order)
         {
-            _actionButton.Text = "VIEW PLAN";
+            _actionButton.Text = "VIEW ORDER";
             _actionButton.Visible = true;
             _pendingActionCommand = () =>
-                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Plan: plan));
+                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: order));
             return;
         }
 
-        // No plan and nothing to order: what is owed is already on the line, so there is nothing to press.
-        if (space.Remainder is not { } remainder)
+        // No order and nothing to order: what is owed is already on the line, so there is nothing to press.
+        if (space.RemainderRequest is not { } remainder)
         {
             return;
         }
@@ -160,20 +160,9 @@ public sealed partial class FacilityInspectorPanel
     }
 
     /// <summary>
-    /// Orders everything the space still owes in one order, through the composer's own door with no slot, so it
-    /// is an ordinary plan for the material (spec Decision 3) and never reads as the slot's
-    /// construction. A refusal leaves the space preparing and ORDER offered again.
+    /// Orders everything the space still owes in one order with no assembly target, so it is an
+    /// ordinary order for the material (spec Decision 3) and never reads as the slot's construction. A
+    /// refusal leaves the space preparing and ORDER offered again.
     /// </summary>
-    private void OrderRemainder(OrderGoal remainder)
-    {
-        if (_context is null)
-        {
-            return;
-        }
-
-        var draft = _context.ComposeDraft(remainder.Goal, remainder.Destination, null);
-        ShowRefusal(_context.Actions.PlanApproved(draft) is PlanApprovalRefused refused
-            ? Labels.Refusal(refused)
-            : null);
-    }
+    private void OrderRemainder(OrderRequest remainder) => ShowRefusal(PlaceOrder(remainder));
 }

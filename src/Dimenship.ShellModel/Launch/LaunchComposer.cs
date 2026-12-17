@@ -41,7 +41,7 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// The launch holoscreen's model (launch holoscreen spec, Decisions 3, 4, 5, 9 and 14): the mission
 /// type, the site, the bays, the hangar's bots, the trip estimate, and the
 /// <see cref="LaunchExpedition"/> a LAUNCH press would issue. The screen renders it as
-/// <c>OperationsFocus</c> renders <see cref="ComposerModel"/>: a choice sets state here, then a
+/// <c>OperationsFocus</c> renders <see cref="OrderComposerModel"/>: a choice sets state here, then a
 /// <see cref="Refresh"/> against the latest snapshot, and the view draws what the model says.
 /// <para>
 /// It is <b>built afresh on each opening</b> and nothing about it is parked or saved. The bays'

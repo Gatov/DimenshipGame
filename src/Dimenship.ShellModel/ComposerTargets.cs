@@ -34,7 +34,7 @@ public readonly record struct ProduceTarget(ItemId Item, string Label, StorageId
 
 /// <summary>
 /// The composer's two target lists, resolved once from content, because content does not change
-/// mid-game. Which build targets are still unbuilt is state, and <see cref="ComposerModel"/> reads
+/// mid-game. Which build targets are still unbuilt is state, and <see cref="OrderComposerModel"/> reads
 /// it per snapshot rather than here.
 /// </summary>
 public static class ComposerTargets

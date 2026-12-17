@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
@@ -218,6 +219,50 @@ public static class Labels
     /// </summary>
     public static string Site(StratumId id) =>
         (ShellContent.Catalog.Stratum(id)?.Label ?? id.Value).ToUpperInvariant();
+
+    /// <summary>
+    /// A recipe in the player's words, upper-cased: <c>BASIC METALS FROM MATTER MIX</c>. The kernel's own
+    /// rule (<see cref="RecipeWords"/>), which its refusals use too, so the composer's job rows and a
+    /// refusal naming the same recipe read alike. An id the catalog lacks falls back to the id.
+    /// </summary>
+    public static string Recipe(SchematicId id) =>
+        ShellContent.Catalog.Schematics.TryGet(id, out var schematic)
+            ? RecipeWords.Of(schematic, Item)
+            : id.Value.ToUpperInvariant();
+
+    /// <summary>
+    /// What a recipe makes, upper-cased and plural for a counted item (<c>COMPONENTS</c>) and the bare
+    /// label for a weighed one (<c>BASIC METALS</c>): the short name of a job in a list, as the spec's
+    /// order list and room inspector name a job by what it makes.
+    /// </summary>
+    public static string Makes(SchematicId id)
+    {
+        if (!ShellContent.Catalog.Schematics.TryGet(id, out var schematic))
+        {
+            return id.Value.ToUpperInvariant();
+        }
+
+        var output = schematic.Output.Item;
+        return ShellContent.Catalog.Item(output) is { Unit: ItemUnit.Kilogram } ? Item(output) : Plural(output).ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// A share of a room's time in the player's words (the room inspector's TIME, and the spec's
+    /// <c>WORKING 42%   WAITING FOR DELIVERY 58%</c>). The fallback names the category, so one appended to
+    /// the kernel without words here is visibly unworded rather than blank.
+    /// </summary>
+    public static string Time(UtilizationCategory category) => category switch
+    {
+        UtilizationCategory.Working => "WORKING",
+        UtilizationCategory.Idle => "IDLE",
+        UtilizationCategory.WaitingForDelivery => "WAITING FOR DELIVERY",
+        UtilizationCategory.MissingMaterial => "MISSING MATERIAL",
+        UtilizationCategory.StorageFull => "STORAGE FULL",
+        UtilizationCategory.Throttled => "SHORT OF POWER",
+        UtilizationCategory.SwitchingOver => "CHANGING OVER",
+        UtilizationCategory.Held => "HELD",
+        _ => $"UNWORDED ({category.ToString().ToUpperInvariant()})",
+    };
 
     /// <summary>Why a committed plan could not supply something, in the same words a draft uses.</summary>
     public static string Unplannable(UnplannableReason reason) => reason switch

@@ -12,6 +12,13 @@ namespace Dimenship.Ui;
 /// <summary>One production facility: what it is set up for, what it is doing, and how far in.</summary>
 public sealed partial class ExecutorCard : NodeCard
 {
+    private string QueuedTasks(WorldSnapshot snapshot)
+    {
+        var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(
+            t => t.Executor == _id && t.State != TaskState.Complete);
+        return queued == 1 ? "1 TASK QUEUED" : $"{queued} TASKS QUEUED";
+    }
+
     private readonly ExecutorId _id;
     private readonly StorageId _buffer;
 
@@ -86,7 +93,8 @@ public sealed partial class ExecutorCard : NodeCard
 
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
         // down, and a facility waiting for input it asked for is amber, not the fault colour.
-        var condition = ExecutorCondition.For(snapshot, _id);
+        // With the catalog, so a room on its program reads its wait in the inspector's own words.
+        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, _id);
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, _id).UnderWay
             : null;
@@ -127,9 +135,11 @@ public sealed partial class ExecutorCard : NodeCard
                 ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : Conditions.Explain(progress);
 
-        var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(
-            t => t.Executor == _id && t.State != TaskState.Complete);
-        var tasks = queued == 1 ? "1 TASK QUEUED" : $"{queued} TASKS QUEUED";
+        // A room on its program has jobs, not queued tasks: its jobs are in no queue (the room programs
+        // spec, Decision 2), so a count of queued tasks read 0 over a room working through four orders.
+        var tasks = executor.Room is not null && RoomReport.For(snapshot, ShellContent.Catalog, _id) is { } room
+            ? room.Jobs.Count == 1 ? "1 JOB" : $"{room.Jobs.Count} JOBS"
+            : QueuedTasks(snapshot);
 
         // The facility's own buffer has no card of its own — it is drawn here — so this line is
         // the only place on the graph that a facility starved of input can be seen filling or

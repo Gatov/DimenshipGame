@@ -15,8 +15,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   its shortcut.
 - All commands route through `ShellActions`; accelerators and buttons never bind handlers directly.
   Every handler is a required init-only property, built once in `ShellRoot.WireActions`, so one
-  left unwired is a compile error rather than a button that does nothing; `ShellContext`'s
-  `ComposeDraft` and `AdjustDraft` are required the same way. A refusal is worded by
+  left unwired is a compile error rather than a button that does nothing; `ShellContext.PlanOrder`
+  (the engine's `PlanOrder` through `SimulationDriver`) is required the same way. A refusal is worded by
   `Labels.Refusal` and nowhere else, beside `Labels.Issue`.
   Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
@@ -125,19 +125,28 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   headings no longer use `StateWarn`. A new campaign starts paused, and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
 - **The inspector builds an unbuilt slot itself** (U4,
-  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`). It composes
-  the draft through `ShellContext.ComposeDraft`, renders `BuildQuote`, and commits through
-  `ShellActions.PlanApproved` on a second press (BUILD, then CONFIRM BUILD). Any other selection
-  disarms it. This reverses construction-interface Decision 3, which kept feasibility in
-  Operations. A built facility's QUEUE renders `FacilityQueue`. A `DetailRow` whose line names a
-  plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
-  plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
-  are worded by `Labels.Issue` and nowhere else. **It also prepares a bare slot** (unfinished vessel
+  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`; on orders since the
+  room programs' Task 11). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
+  `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
+  a second press (BUILD, then CONFIRM BUILD) plans again and places it through `ShellActions.Execute(new
+  PlaceOrder(plan))`; then VIEW ORDER opens Operations on `ConstructionProgress.ActiveOrder`. Any other
+  selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
+  `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
+  inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, CHANGE listing
+  the catalog's programs with theirs (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
+  `SimulationEngine.MostBatchRuns`), WAIT, TIME shares and the room's jobs with the current one marked, and
+  LOCAL STORAGE under them. A facility not on a program still reads its old QUEUE (`FacilityQueue`) until
+  Task 12, and no row opens a plan. **A storage** lists HELD from `Presentation/HeldStock` (who holds it:
+  a room's call, a delivery to a slot, an old plan's claim), which per item sums to the HELD figure beside
+  the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
+  Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`;
+  goods called and not loaded stay protected by the kernel, whose refusal the panel shows. The inspector's
+  column scrolls vertically, because a room's controls above its storage outgrow the window. **It also prepares a bare slot** (unfinished vessel
   spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
-  sends a command); a preparing slot then offers VIEW PLAN, or ORDER BULKHEADS for `SpacePreparation.Remainder`,
-  which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
+  sends a command); a preparing slot then offers VIEW ORDER (`SpacePreparation.Order`), or ORDER BULKHEADS for
+  `SpacePreparation.RemainderRequest`, which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor's EMERGENCY SYNTHESIS button was
@@ -151,7 +160,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
   `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
   line reading WORKING; the card and the inspector both read it.
-- **`ShellActions.OperationsRequested` is the inspector's VIEW PLAN and queue-row action**, carrying a
+- **`ShellActions.OperationsRequested` is the inspector's VIEW ORDER action**, carrying a
   `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
   same reason `CurrentSelection` is parked there, since the panel that will read it does not exist
   when the button is pressed. It is a separate command from `FocusRequested`, not a widening of it:

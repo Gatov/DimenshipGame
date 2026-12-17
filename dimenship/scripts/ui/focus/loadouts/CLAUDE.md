@@ -14,17 +14,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and cost; the collector draws 120 for its field), at +170 and COMPLETE. In both, `LoadoutDraft.Recipe` names the schematic that makes the bot, they
   are locked against every edit, and their cost is the recipe's inputs rather than a roll-up of
   frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
-  command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) place the
-  recipe's `OrderGoal` (`RecipeOrder`) through `ShellActions.Execute`, a planner order and never a
-  task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
-  robot created. While the order's draft carries `DraftIssueKind.HangarFull` the button reads
-  HANGAR FULL and is disabled rather than arming, read off the draft (`ShellContext.ComposeDraft`)
+  command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) plan the
+  recipe's `RecipeOrder.Request` through `ShellContext.PlanOrder` and place it through
+  `ShellActions.Execute(new PlaceOrder(plan))`, an order and never a task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
+  robot created. While the order's plan is refused with `OrderPlanner.NoHangarPlace` the button reads
+  HANGAR FULL and is disabled rather than arming, read off the plan (`ShellContext.PlanOrder`)
   and never re-derived in the view. QUEUE BUILD is hidden for them because ASSEMBLE is the control
   that orders. Every other template is still
   only composed. Its live reading is the build cost, which compares against
   `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. For the two
   bots, SHORT is the order's: the cost box and the strip read `Presentation/RecipeSupply` off the same
-  draft HANGAR FULL reads (composed once per snapshot and recipe), so an input the planner makes from
+  plan HANGAR FULL reads (planned once per snapshot and recipe), so an input the planner makes from
   rock or hydrogen reads `FROM MATTER MIX` / `FROM HYDROGEN` (`Labels.MadeFrom`) in the caption colour,
   and only an input the draft is short of (a material shortage or a locked schematic, at any depth
   beneath it) reads SHORT. The raw comparison read SHORT over three demo orders that then worked. Its vocabulary is fixed and deliberate — **loadout

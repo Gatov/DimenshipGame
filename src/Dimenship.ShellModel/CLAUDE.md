@@ -6,24 +6,23 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 State a view holds across frames and edits, and the rules about it, where those need kernel
 types and so cannot live in `Dimenship.Shell`. It references Core and Shell and never Godot
-(`ShellModelAssemblyTests` checks it). `ComposerModel` is the Operations composer: mode, target,
-quantity, draft, undo and redo, the approve lock, and the UX-01 park and restore through
-`ToState()` / `FromState(OperationsComposerState)`. It reaches the kernel through three delegates
-the view binds on mount (`Compose`, `Adjust`, `Approver`), and tells the view when a draft was
-re-expanded (`Adjusted`) and when the revision stack was thrown away (`RevisionsCleared`). Its
-choices only set state; the view follows each with `Refresh(snapshot, freshCompose: true)`, which
-says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
-lists from content once. **`OrderComposerModel` is the room programs' composer** (Task 10), beside
-`ComposerModel`, which Godot still binds until Task 11 switches the screen: no draft, undo, locks, line
-picks or step edits; the player sets the quantity and a job's room (`SetRoom`, kept in the request's
+(`ShellModelAssemblyTests` checks it). `ComposerTargets` resolves the build and produce
+lists from content once. **`OrderComposerModel` is the Operations composer** (Task 10; the plan composer
+`ComposerModel` and its tests were deleted at Task 11, when the screen moved onto orders): no draft, undo,
+locks, line picks or step edits; the player sets the quantity and a job's room (`SetRoom`, kept in the request's
 `Rooms` through every refresh and a quantity change, forgotten with a new target), the plan is made again
 from the request on every `Refresh` through `Planner` (the engine's `PlanOrder`), and `Approve` places it
-once through `Placer` and locks, as the plan composer's lock does; a kernel refusal is kept in `Refused`.
+once through `Placer` and locks; a kernel refusal is kept in `Refused`. **`Approve` plans again first**,
+and when the fresh plan does not read the same as the one shown (jobs, runs, rooms, shortages, uses, overfill
+and refusal; estimates ignored) it shows the fresh plan, sets `Replanned` and places nothing. `ToState()` /
+`FromState(OrderComposerState)` park and restore the mode, the build slot (by facility), the produce target,
+the quantity, the room picks and the approve lock across a view change (UX-01), and `RoomsFor(recipe,
+snapshot)` is what a job's room picker offers: the built rooms of the recipe's kind.
 `ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
 `ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
-(`HaulPurpose` Call, Return, Delivery) out of work queued by hand, and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
-plan CANCEL. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
+(`HaulPurpose` Call, Return, Delivery) out of work queued by hand, and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, an order's
+CANCEL and the hold's EJECT. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,

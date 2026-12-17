@@ -6,7 +6,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 - **A pad's LAUNCH opens the launch holoscreen, and the launch is chosen and confirmed there**
   (`LaunchHoloscreen`, `scripts/ui/launch/`; `docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md`
-  Decisions 3 and 12). It renders `LaunchComposer` as `OperationsFocus` renders `ComposerModel`: a choice
+  Decisions 3 and 12). It renders `LaunchComposer` as `OperationsFocus` renders `OrderComposerModel`: a choice
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
   the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,

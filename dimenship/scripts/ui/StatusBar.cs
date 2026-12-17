@@ -265,8 +265,8 @@ public sealed partial class StatusBar : HBoxContainer
             : null;
 
     /// <summary>
-    /// Opens the item under the cursor and moves the cursor on. A plan opens in Operations through
-    /// <see cref="ShellActions.OperationsRequested"/>, the inspector's own VIEW PLAN path. A
+    /// Opens the item under the cursor and moves the cursor on. An old plan's alert opens Operations,
+    /// which lists orders now and has no plan to show. A
     /// facility or line is selected, inspected, and the base graph shown again, which remounts it
     /// on the new selection: the graph reads the selection on mount, so a selection made from
     /// here would otherwise leave the old card highlighted.
@@ -281,9 +281,10 @@ public sealed partial class StatusBar : HBoxContainer
         var item = _items[_cursor % _items.Count];
         _cursor = (_cursor + 1) % _items.Count;
 
-        if (item.Plan is { } plan)
+        if (item.Plan is not null)
         {
-            _actions.OperationsRequested.Invoke(new PendingOperationsTarget(Plan: plan));
+            // An old plan's alert: Operations lists orders now, and opens on its list.
+            _actions.FocusRequested.Invoke(ShellRoot.ProcessesId);
         }
         else if (item.Selection is { } selection)
         {

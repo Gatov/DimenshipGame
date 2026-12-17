@@ -12,7 +12,7 @@ public class ShellModelAssemblyTests
     [Test]
     public void TheShellModel_ReferencesNoGodotAssembly()
     {
-        var references = typeof(ComposerModel).Assembly.GetReferencedAssemblies()
+        var references = typeof(OrderComposerModel).Assembly.GetReferencedAssemblies()
             .Select(a => a.Name ?? string.Empty)
             .Where(name => name.StartsWith("Godot", StringComparison.OrdinalIgnoreCase))
             .ToList();

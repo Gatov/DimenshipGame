@@ -1,5 +1,6 @@
 using System;
 using Dimenship.Core.Planning;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -36,7 +37,7 @@ public sealed partial class SimulationDriver : Node
     private int _resumeIndex = 1;
 
     /// <summary>
-    /// How many events the last <see cref="EventCode.PlanCompleted"/> scan has already accounted for.
+    /// How many events the last completion scan has already accounted for.
     /// <see cref="WorldSnapshot.RecentEvents"/> is a bounded window, not a log, so a scan has to
     /// know how much of it is new since the last look rather than re-reading the whole window
     /// every time and re-pausing on an event that already fired.
@@ -173,60 +174,16 @@ public sealed partial class SimulationDriver : Node
     }
 
     /// <summary>
-    /// A read-only proposal for how <paramref name="goal"/> could be fulfilled, against the
-    /// kernel's live state. Refuses after a fault along with every other call into the engine:
-    /// a faulted kernel's collections are not trusted for a read any more than for a write, so an
-    /// empty, unplannable-safe plan comes back rather than a call into state that may no longer be
-    /// consistent. Unlike <see cref="Commit"/> this never changes anything, so it needs no
-    /// try/catch of its own and never rebuilds <see cref="Snapshot"/> — nothing about the world
-    /// moved for it to reflect.
+    /// A read-only plan for <paramref name="request"/> against the kernel's live state, the engine's
+    /// <see cref="SimulationEngine.PlanOrder"/>, which the Operations composer and the inspector's BUILD,
+    /// ORDER and the Loadouts' ASSEMBLE read before they place it. After a fault the plan comes back
+    /// refused with the fault's words rather than a read into state that may no longer be consistent. It
+    /// never changes anything, so it never rebuilds <see cref="Snapshot"/>.
     /// </summary>
-    public ProductionPlan Plan(ItemAmount goal, StorageId? destination = null) =>
-        Draft(goal, destination).Flatten();
-
-    /// <summary>
-    /// A live draft proposal against the kernel's current state. Refuses after a fault the same
-    /// way <see cref="Plan"/> does — an empty draft rather than a read into inconsistent state.
-    /// </summary>
-    public PlanDraft Draft(
-        ItemAmount goal, StorageId? destination = null, ExecutorId? assemblyTarget = null) =>
+    public OrderPlan PlanOrder(OrderRequest request) =>
         FaultMessage is null
-            ? PlanDraftEditor.Create(goal, _engine, destination, assemblyTarget)
-            : EmptyDraft(goal, destination);
-
-    /// <summary>
-    /// Re-expands one edit against the live world. After a fault, returns an empty draft rather
-    /// than touching state that may no longer be consistent.
-    /// </summary>
-    public PlanDraft Adjust(PlanDraft draft, DraftEdit edit) =>
-        FaultMessage is null
-            ? PlanDraftEditor.Adjust(draft, _engine, edit)
-            : EmptyDraft(draft.Goal, draft.Destination);
-
-    /// <summary>
-    /// Validates and flattens a draft for commit. Wrapped like <see cref="Commit"/> because
-    /// approval is a player command that can throw on stale or inconsistent input.
-    /// </summary>
-    public PlanApproval Approve(PlanDraft draft)
-    {
-        if (FaultMessage is not null)
-        {
-            return new PlanApprovalRefused(Array.Empty<DraftIssue>());
-        }
-
-        try
-        {
-            return PlanDraftEditor.Approve(draft, _engine);
-        }
-        catch (Exception e)
-        {
-            Fault(e);
-            return new PlanApprovalRefused(Array.Empty<DraftIssue>());
-        }
-    }
-
-    private static PlanDraft EmptyDraft(ItemAmount goal, StorageId? destination) =>
-        new(goal, destination, null, Array.Empty<DraftStep>(), Array.Empty<DraftIssue>(), 0, 0);
+            ? _engine.PlanOrder(request)
+            : new OrderPlan(request, Array.Empty<PlannedJob>(), Array.Empty<Shortage>(), Array.Empty<StockUse>(), false, 0, FaultMessage);
 
     /// <summary>
     /// The shell's one door for changing the world other than by time: every player command goes
@@ -258,9 +215,8 @@ public sealed partial class SimulationDriver : Node
             return new CommandRefused(command, FaultMessage!, Array.Empty<DraftIssue>());
         }
 
-        // A plan whose every task was already satisfied, or one a cancel just finished, can
-        // complete inside the command itself, so this is checked here too rather than only after
-        // Advance.
+        // An order its free stock already covers, or one a cancel just finished, can complete inside
+        // the command itself, so this is checked here too rather than only after Advance.
         CheckPlanCompleted();
         return result;
     }
@@ -301,8 +257,9 @@ public sealed partial class SimulationDriver : Node
     }
 
     /// <summary>
-    /// Watches <see cref="WorldSnapshot.RecentEvents"/> for a <see cref="EventCode.PlanCompleted"/>
-    /// the player has not seen yet, and pauses on the first one found: the plan's completion is the
+    /// Watches <see cref="WorldSnapshot.RecentEvents"/> for an <see cref="EventCode.OrderCompleted"/> (or an
+    /// old plan's <see cref="EventCode.PlanCompleted"/>, until Task 12 removes the plans)
+    /// the player has not seen yet, and pauses on the first one found: the order's completion is the
     /// player's next turn, not something to keep running past. Only the events emitted since the
     /// last look are scanned — <see cref="WorldSnapshot.TotalEventsEmitted"/> against the window's
     /// own length says how many of the trailing entries are new — so a completion already reacted
@@ -326,7 +283,7 @@ public sealed partial class SimulationDriver : Node
 
         for (var i = start; i < events.Count; i++)
         {
-            if (events[i].Code == EventCode.PlanCompleted)
+            if (events[i].Code is EventCode.PlanCompleted or EventCode.OrderCompleted)
             {
                 PauseForCompletion();
                 return;

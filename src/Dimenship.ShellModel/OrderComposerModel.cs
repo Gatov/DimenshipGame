@@ -1,14 +1,36 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
 namespace Dimenship.ShellModel;
 
 /// <summary>
-/// The Operations composer for the room programs (room programs spec, Decision 3; plan Task 10): what
-/// to order, how much, and which room runs each job, with no widget in sight. It stands beside
-/// <see cref="ComposerModel"/>, which the Godot shell still binds until Task 11 switches the screen and
-/// Task 12 deletes the plan composer with the plans.
+/// The Operations composer as the player left it: the mode, the slot or the produce target, the
+/// quantity, the room picks and whether the last order was placed. Written by
+/// <see cref="OrderComposerModel.ToState"/> when the view unmounts and read back by
+/// <see cref="OrderComposerModel.FromState"/> when it mounts, because the zone frees the panel on every
+/// view change, and an order being written that lived only in the panel was thrown away by a glance at
+/// the vessel (UX-01).
+/// <para>
+/// No plan is kept: the plan is made again from what is asked on the first refresh after the mount,
+/// against the world as it is then, so nothing stale is shown as current. The build target is kept by
+/// facility, not by list index, because the list of unbuilt slots shrinks as they commission. The lock
+/// is kept because a remount that offered the order just placed would let one press place it twice.
+/// </para>
+/// </summary>
+public sealed record OrderComposerState(
+    bool BuildMode,
+    ExecutorId? BuildFacility,
+    int ProduceIndex,
+    long QuantityUnits,
+    IReadOnlyDictionary<SchematicId, ExecutorId> Rooms,
+    bool ApproveLocked);
+
+/// <summary>
+/// The Operations composer for the room programs (room programs spec, Decision 3): what to order, how
+/// much, and which room runs each job, with no widget in sight. It replaced the plan composer, its
+/// draft and its step editor, when the screens switched to orders (plan Task 11).
 /// <para>
 /// <b>It loses undo, locks, line picks and step edits.</b> Before approval the player changes only the
 /// quantity (<see cref="SetQuantity"/>) and a job's room (<see cref="SetRoom"/>); everything else is the
@@ -28,8 +50,15 @@ namespace Dimenship.ShellModel;
 /// The kernel is reached through two delegates the view binds: <see cref="Planner"/> (the engine's
 /// <c>PlanOrder</c>, which is pure) and <see cref="Placer"/> (<c>PlaceOrder</c> through the shell's
 /// command path). Unbound, the model plans nothing and places nothing. Park and restore across a view
-/// change (UX-01) is left to Task 11, which knows what the new screen keeps; with no draft to lose, it is
-/// the mode, the target, the quantity and the picks.
+/// change (UX-01) is <see cref="ToState"/> and <see cref="FromState"/>: with no draft to lose, it is the
+/// mode, the target, the quantity, the picks and the lock.
+/// </para>
+/// <para>
+/// <b>APPROVE places what the world allows now.</b> The plan shown is the last refresh's, up to a
+/// snapshot old, and a press between snapshots (paused, or the tick a room called the metal the plan
+/// counted on) placed a plan the world had already moved past. <see cref="Approve"/> plans again first,
+/// and when the new plan differs from the one shown in anything the player reads, it shows the new one
+/// and places nothing on that press (<see cref="Replanned"/>); the player approves what they have seen.
 /// </para>
 /// </summary>
 public sealed class OrderComposerModel
@@ -77,6 +106,12 @@ public sealed class OrderComposerModel
 
     /// <summary>Set the moment an order is placed, cleared by a real change of what is asked; never by a refresh.</summary>
     public bool ApproveLocked { get; private set; }
+
+    /// <summary>
+    /// True when the last press of APPROVE found the plan changed since it was shown, showed the new one,
+    /// and placed nothing; cleared by the next press or a change of what is asked.
+    /// </summary>
+    public bool Replanned { get; private set; }
 
     /// <summary>The player's room picks, by recipe, as the request carries them.</summary>
     public IReadOnlyDictionary<SchematicId, ExecutorId> Rooms => _rooms;
@@ -191,7 +226,23 @@ public sealed class OrderComposerModel
         }
 
         ApproveLocked = false;
+        Replanned = false;
         Refused = null;
+    }
+
+    /// <summary>
+    /// The rooms a job of <paramref name="recipe"/> may be given before approval: the built rooms of its
+    /// kind, in declaration order. A room no line reaches is still offered, and the kernel refuses the
+    /// pick with its reason, because a second copy of the planner's room rules here would one day offer
+    /// a room the kernel refuses or hide one it takes.
+    /// </summary>
+    public static IReadOnlyList<ExecutorState> RoomsFor(SchematicDefinition recipe, WorldSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Executors
+            .Where(e => e is { Built: true, Room: not null } && e.Type == recipe.RequiredFacilityType)
+            .ToList();
     }
 
     // ---- Keeping the plan current ----------------------------------------------------------------
@@ -242,13 +293,25 @@ public sealed class OrderComposerModel
 
     /// <summary>
     /// Places the plan as a new order, exactly once. Locked, with no plan, with a plan the planner refused,
-    /// or unbound, nothing is sent and the answer is null. Placed, the composer locks; refused, it keeps
-    /// the kernel's words in <see cref="Refused"/>. Returns what the kernel answered.
+    /// or unbound, nothing is sent and the answer is null. The request is planned again first; a plan
+    /// that differs from the one shown is shown instead (<see cref="Replanned"/>) and nothing is sent.
+    /// Placed, the composer locks; refused, it keeps the kernel's words in <see cref="Refused"/>. Returns
+    /// what the kernel answered.
     /// </summary>
     public CommandResult? Approve()
     {
-        if (ApproveLocked || Plan is not { Refusal: null } plan || Placer is not { } place)
+        Replanned = false;
+        if (ApproveLocked || Plan is not { Refusal: null } shown || Placer is not { } place
+            || Planner is not { } planner || Request is not { } request)
         {
+            return null;
+        }
+
+        var plan = planner(request);
+        if (!ReadsTheSame(shown, plan))
+        {
+            Plan = plan;
+            Replanned = true;
             return null;
         }
 
@@ -264,6 +327,61 @@ public sealed class OrderComposerModel
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Whether two plans read the same to the player: the same jobs (recipe, runs, room), shortages, stock
+    /// used and who else counts on it, overfill warning and refusal. The estimate is left out: it moves
+    /// with every tick a room works, and the composer does not show it.
+    /// </summary>
+    private static bool ReadsTheSame(OrderPlan shown, OrderPlan fresh) =>
+        shown.Refusal == fresh.Refusal
+        && shown.WillOverfillStorage == fresh.WillOverfillStorage
+        && shown.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)).SequenceEqual(fresh.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)))
+        && shown.Shortages.SequenceEqual(fresh.Shortages)
+        && shown.Uses.Count == fresh.Uses.Count
+        && shown.Uses.Zip(fresh.Uses).All(pair =>
+            pair.First.Item == pair.Second.Item && pair.First.Quantity == pair.Second.Quantity
+            && pair.First.AlsoCountedOnBy.SequenceEqual(pair.Second.AlsoCountedOnBy));
+
+    // ---- Park and restore (UX-01) ---------------------------------------------------------------
+
+    /// <summary>The composer as it stands, for the next mount.</summary>
+    public OrderComposerState ToState() =>
+        new(BuildMode, SelectedBuildTarget?.Facility, ProduceIndex, QuantityUnits,
+            new Dictionary<SchematicId, ExecutorId>(_rooms), ApproveLocked);
+
+    /// <summary>
+    /// Puts back what <see cref="ToState"/> kept. The build target is found again by facility and left
+    /// where it is when the slot is no longer listed. The plan is not kept: the view's first refresh
+    /// makes it again against the world as it is then.
+    /// </summary>
+    public void FromState(OrderComposerState kept)
+    {
+        ArgumentNullException.ThrowIfNull(kept);
+        BuildMode = kept.BuildMode;
+        if (kept.BuildFacility is { } facility
+            && _visibleBuildTargets.FindIndex(t => t.Facility == facility) is var index and >= 0)
+        {
+            BuildIndex = index;
+        }
+
+        if (ProduceTargets.Count > 0)
+        {
+            ProduceIndex = Math.Clamp(kept.ProduceIndex, 0, ProduceTargets.Count - 1);
+        }
+
+        QuantityUnits = Math.Max(1, kept.QuantityUnits);
+        _rooms.Clear();
+        foreach (var (recipe, room) in kept.Rooms)
+        {
+            _rooms[recipe] = room;
+        }
+
+        ApproveLocked = kept.ApproveLocked;
+        Replanned = false;
+        Refused = null;
+        Plan = null;
     }
 
     /// <summary>

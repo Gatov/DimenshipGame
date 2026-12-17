@@ -70,6 +70,30 @@ public sealed record ExecutorCondition(
     long ChangeoverTicksRemaining,
     long ChangeoverTicksTotal)
 {
+    /// <summary>
+    /// A room's wait in the player's words (<see cref="WaitText.For(WorldSnapshot, Content.ContentCatalog, ExecutorId)"/>),
+    /// when its standing was read from that wait and is one the player must read a cause for (waiting,
+    /// held, throttled or blocked); null otherwise, and always null from the catalog-free
+    /// <see cref="For(WorldSnapshot, ExecutorId)"/>. The card and the inspector show this and not
+    /// <see cref="Reason"/>, because no postponement reason says a kit is on its line or finished goods
+    /// are leaving, and the nearest one, missing input, is a cause the room does not have.
+    /// </summary>
+    public string? Cause { get; init; }
+
+    /// <summary>
+    /// <see cref="For(WorldSnapshot, ExecutorId)"/> with a room's <see cref="Cause"/> worded, which needs the
+    /// catalog for the items a room lacks.
+    /// </summary>
+    public static ExecutorCondition For(WorldSnapshot snapshot, Content.ContentCatalog catalog, ExecutorId id)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var condition = For(snapshot, id);
+        var readFromWait = snapshot.Executors.First(e => e.Id == id) is { Built: true, Room: not null } && snapshot.Orders.Count > 0;
+        return readFromWait && condition.Standing is not (ExecutorStanding.Working or ExecutorStanding.Idle or ExecutorStanding.ChangingOver)
+            ? condition with { Cause = WaitText.For(snapshot, catalog, id) }
+            : condition;
+    }
+
     public static ExecutorCondition For(WorldSnapshot snapshot, ExecutorId id)
     {
         var executor = snapshot.Executors.FirstOrDefault(e => e.Id == id)
@@ -104,7 +128,11 @@ public sealed record ExecutorCondition(
                 RoomWait.OrdersHeld => (ExecutorStanding.Held, PostponeReason.SafetyLock),
                 RoomWait.StorageFull => (ExecutorStanding.Blocked, PostponeReason.DestinationFull),
                 RoomWait.NoPower => (ExecutorStanding.Throttled, PostponeReason.InsufficientEnergy),
-                _ => (ExecutorStanding.Waiting, PostponeReason.InsufficientInputMaterial),
+                RoomWait.MissingMaterial => (ExecutorStanding.Waiting, PostponeReason.InsufficientInputMaterial),
+
+                // A kit on its line, or finished goods on their way out: waiting, for no reason a
+                // postponement names. Missing input was the nearest, and it is a cause the room does not have.
+                _ => (ExecutorStanding.Waiting, null),
             };
         }
 

@@ -101,10 +101,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   to transparent black. An
   edge reaching an unbuilt facility is dimmed too (`Edge.EndsBuilt`) while it is idle and empty
   (`Edge.Faded`), so a feed carrying the construction unit keeps its live colour. Only an unbuilt
-  line is dashed. Double-clicking an unbuilt card opens Operations on building it (its plan while
-  `ConstructionProgress.ActivePlan` names one, else the Build composer on that slot) through
-  `OperationsRequested`. `ActivePlan`, not `For(...).Plan`, is what a control navigates by: `For`
-  keeps attributing a cancelled plan, which is right for a phase and a dead end for a button.
+  line is dashed. Double-clicking an unbuilt card opens Operations on building it (its order while
+  `ConstructionProgress.ActiveOrder` names one, else the Build composer on that slot) through
+  `OperationsRequested`. `ActiveOrder`, not `For(...)`, is what a control navigates by: `For`
+  keeps attributing a cancelled build, which is right for a phase and a dead end for a button.
   `ExecutorCard.Refresh` reads `ExecutorState.Built` off every snapshot delivery, which is what
   re-chromes a card the tick commissioning sets it — there is no separate `FacilityBuilt` event
   handler, because the snapshot already carries the flag on every delivery there is one to read.
@@ -152,4 +152,4 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   plate (`BgSlot` edged in the `Border` hairline, no new colour) that still selects and wears the halo,
   and its double-click only selects. A **preparing** slot is an unbuilt card whose detail line reads
   `PREPARING 4/6` (fitted in whole units, rounded down), and its double-click opens its active
-  preparation plan, if any. On a vessel with no bare slot every line is drawn and every card is as before.
+  preparation order (`SpacePreparation.Order`), if any. On a vessel with no bare slot every line is drawn and every card is as before.

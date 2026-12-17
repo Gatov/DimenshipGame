@@ -126,6 +126,92 @@ public class OrderComposerModelTests
     }
 
     [Test]
+    public void ParkAndRestore_KeepsWhatIsAsked_AndThePicks_AcrossAViewChange()
+    {
+        // The zone frees Operations on every view change (UX-01): a composer that came back empty
+        // lost the order the player was writing for a glance at the vessel.
+        var vessel = new Vessel();
+        vessel.Commission(ReactorB);
+        var model = vessel.OrderComposer();
+        Produce(model, BasicMetals, 8_000);
+        model.Refresh(vessel.Engine.Snapshot);
+        var job = model.Plan!.Jobs.First();
+        var other = job.Room == ReactorA ? ReactorB : ReactorA;
+        model.SetRoom(job.Schematic, other);
+
+        var kept = model.ToState();
+        var remounted = vessel.OrderComposer();
+        remounted.FromState(kept);
+        remounted.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(remounted.BuildMode, Is.False);
+        Assert.That(remounted.Request, Is.EqualTo(model.Request).Using<OrderRequest>((a, b) =>
+            a.Goal == b.Goal && a.Recipe == b.Recipe && a.Destination == b.Destination
+            && a.Rooms!.SequenceEqual(b.Rooms!)));
+        Assert.That(remounted.Plan!.Jobs.Single(j => j.Schematic == job.Schematic).Room, Is.EqualTo(other));
+        Assert.That(remounted.QuantityUnits, Is.EqualTo(8_000));
+    }
+
+    [Test]
+    public void ParkAndRestore_KeepsTheBuildSlot_AndTheApproveLock()
+    {
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
+        model.OpenBuild(new ExecutorId("dock_b"));
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>());
+
+        var remounted = vessel.OrderComposer();
+        remounted.FromState(model.ToState());
+        remounted.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(remounted.SelectedBuildTarget!.Value.Facility, Is.EqualTo(new ExecutorId("dock_b")));
+        Assert.That(remounted.ApproveLocked, Is.True, "a remount does not offer the placed order again");
+        Assert.That(remounted.Approve(), Is.Null);
+        Assert.That(vessel.Engine.Snapshot.Orders, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Approve_PlansAgainFirst_AndPlacesNothing_WhenThePlanShownIsNoLongerWhatTheWorldAllows()
+    {
+        // Shown: Basic Metals covered by storage. Then storage loses them before the press. The press
+        // places what the world allows now, so it shows the new plan and waits for a second press.
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
+        Produce(model, Component, 16);
+        model.Refresh(vessel.Engine.Snapshot);
+        var shown = model.Plan!;
+        Assert.That(shown.Jobs.Select(j => j.Schematic.Value), Is.EqualTo(new[] { "press_components" }), "fixture");
+
+        var metals = vessel.Engine.Snapshot.Storages.Single(s => s.Id == Vessel.Scenario.Hold).Items.Single(i => i.Id == BasicMetals);
+        Assert.That(vessel.Engine.Execute(new EjectStock(BasicMetals, metals.Amount - metals.Held)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(model.Approve(), Is.Null, "the plan changed under the press");
+        Assert.That(model.Replanned, Is.True);
+        Assert.That(model.Plan!.Jobs, Has.Count.GreaterThan(1), "the new plan is shown: the metal is made first");
+        Assert.That(vessel.Engine.Snapshot.Orders, Is.Empty);
+
+        Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>(), "the second press places what was shown");
+        Assert.That(model.Replanned, Is.False);
+        Assert.That(vessel.Engine.Snapshot.Orders.Single().Jobs, Has.Count.EqualTo(model.Plan.Jobs.Count));
+    }
+
+    [Test]
+    public void ARoomPicker_OffersTheBuiltRoomsOfTheJobsKind_AndNothingElse()
+    {
+        var vessel = new Vessel();
+        var separate = Vessel.Catalog.Schematics.Get(new SchematicId("separate_basic"));
+        var press = Vessel.Catalog.Schematics.Get(new SchematicId("press_components"));
+
+        Assert.That(OrderComposerModel.RoomsFor(separate, vessel.Engine.Snapshot).Select(e => e.Id), Is.EqualTo(new[] { ReactorA }),
+            "Reactor Beta is not built yet");
+        vessel.Commission(ReactorB);
+        vessel.Engine.Advance(1);
+        Assert.That(OrderComposerModel.RoomsFor(separate, vessel.Engine.Snapshot).Select(e => e.Id), Is.EqualTo(new[] { ReactorA, ReactorB }));
+        Assert.That(OrderComposerModel.RoomsFor(press, vessel.Engine.Snapshot).Select(e => e.Id), Is.EqualTo(new[] { new ExecutorId("factory_a") }));
+    }
+
+    [Test]
     public void Discard_ForgetsThePlan_AndThePicks()
     {
         var vessel = new Vessel();

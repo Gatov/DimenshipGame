@@ -51,7 +51,12 @@ public sealed partial class PadControls : VBoxContainer
 
     private ExecutorId _dock;
     private MissionState? _underWay;
-    private IReadOnlyList<QueueTask> _unloadTasks = Array.Empty<QueueTask>();
+    /// <summary>
+    /// The room programs' one unload (<see cref="PadCargo.UnloadCommand"/>): one <c>UnloadPad</c>, which
+    /// the kernel turns into a haul per item. Null while there is nothing free to unload or an unload is
+    /// already under way, which is when the button is hidden.
+    /// </summary>
+    private UnloadPad? _unloadCommand;
 
     /// <summary>
     /// The pad and the mission under way that the refusal sentence was written against. A refusal
@@ -91,7 +96,13 @@ public sealed partial class PadControls : VBoxContainer
         };
 
         _unload = ControlButton(buttons, "UNLOAD TO HOLD");
-        _unload.Pressed += () => IssueAll(_unloadTasks);
+        _unload.Pressed += () =>
+        {
+            if (_unloadCommand is { } unload)
+            {
+                Issue(unload);
+            }
+        };
 
         _feedback = new Label
         {
@@ -106,10 +117,10 @@ public sealed partial class PadControls : VBoxContainer
 
     /// <summary>
     /// Brings the readings and the buttons in line with <paramref name="snapshot"/> for the pad
-    /// <paramref name="dock"/>, whose hold is <paramref name="padHold"/>. Sets text and visibility
+    /// <paramref name="dock"/>. Sets text and visibility
     /// only; no node is made or freed here.
     /// </summary>
-    public void Refresh(WorldSnapshot snapshot, ExecutorId dock, StorageId padHold)
+    public void Refresh(WorldSnapshot snapshot, ExecutorId dock)
     {
         _dock = dock;
 
@@ -131,13 +142,11 @@ public sealed partial class PadControls : VBoxContainer
 
         var idle = _underWay is null;
 
-        _unloadTasks = idle
-            ? PadCargo.Unload(snapshot, ShellContent.DefaultVessel, padHold)
-            : Array.Empty<QueueTask>();
+        _unloadCommand = idle ? PadCargo.UnloadCommand(snapshot, dock) : null;
 
         _launch.Visible = idle;
         _cancel.Visible = _underWay?.Phase == MissionPhase.Preparing;
-        _unload.Visible = _unloadTasks.Count > 0;
+        _unload.Visible = _unloadCommand is not null;
     }
 
     /// <summary>
@@ -157,24 +166,6 @@ public sealed partial class PadControls : VBoxContainer
         var minutes = left / Units.TicksPerMinute;
         var seconds = left % Units.TicksPerMinute;
         return string.Create(CultureInfo.InvariantCulture, $"{text} · {minutes}:{seconds:00} LEFT");
-    }
-
-    /// <summary>
-    /// Sends each command in turn and shows the first refusal. The rest are still sent: an unload
-    /// of two items where one is refused should still move the other, as two presses would.
-    /// </summary>
-    private void IssueAll<T>(IReadOnlyList<T> commands) where T : Command
-    {
-        string? refusal = null;
-        foreach (var command in commands.ToList())
-        {
-            if (_context.Actions.Execute.Invoke(command) is CommandRefused refused)
-            {
-                refusal ??= Labels.Refusal(refused);
-            }
-        }
-
-        ShowFeedback(refusal);
     }
 
     private void Issue(Command command) =>

@@ -88,6 +88,8 @@ public static class Conditions
     /// </summary>
     public static string Explain(ExecutorCondition condition) => condition.Standing switch
     {
+        ExecutorStanding.Waiting when condition.Cause is { } cause =>
+            $"Waiting: {cause.ToLowerInvariant()}. Not a fault: it carries on by itself when that changes.",
         ExecutorStanding.ChangingOver =>
             "Changeover: re-tooling for a different schematic; the headline counts the ticks left. "
             + "Nothing is made meanwhile, and every switch between schematics costs this time again.",
@@ -97,7 +99,7 @@ public static class Conditions
         ExecutorStanding.Throttled =>
             "Throttled: the vessel has not enough power for it to run at full rate.",
         ExecutorStanding.Held =>
-            "Held: its order is on hold. Release the plan in Operations to carry on.",
+            "Held: its order is on hold. Release the order in Operations to carry on.",
         ExecutorStanding.Blocked =>
             "Blocked: it has finished output it cannot put down. Make room where the output goes.",
         _ => string.Empty,
@@ -128,9 +130,19 @@ public static class Conditions
     /// it has asked for is not broken, and painting it the colour of one that is teaches the player
     /// to stop reading the colour.
     /// </summary>
+    /// <para>
+    /// A room on its program carries its wait in the player's words (<see cref="ExecutorCondition.Cause"/>,
+    /// which is the inspector's WAIT line word for word), and that is the reading here: no postponement
+    /// reason says a kit is on its line, and the nearest one told a room waiting for its delivery that it
+    /// was missing input (task 11 addendum, items 12 and 13).
+    /// </para>
     public static (string Text, Color Color, string Glyph) Standing(ExecutorCondition condition) =>
         condition.Standing switch
         {
+            ExecutorStanding.Waiting when condition.Cause is { } cause => (cause, ShellPalette.StateWarn, "queue"),
+            ExecutorStanding.Throttled when condition.Cause is { } cause => (cause, ShellPalette.StateWarn, "energy"),
+            ExecutorStanding.Held when condition.Cause is { } cause => (cause, ShellPalette.TextPrimary, "idle"),
+            ExecutorStanding.Blocked when condition.Cause is { } cause => (cause, ShellPalette.StateFault, "blocked"),
             ExecutorStanding.Working => ("Production", ShellPalette.StateOk, "active"),
             ExecutorStanding.ChangingOver =>
                 ($"Changeover · {condition.ChangeoverTicksRemaining}T", ShellPalette.StateWarn, "time"),
@@ -171,7 +183,7 @@ public static class Conditions
     /// </summary>
     public static string Setup(ExecutorCondition condition)
     {
-        var current = condition.Setup?.Value.ToUpperInvariant() ?? "UNCONFIGURED";
-        return condition.SwitchingTo is { } next ? $"{current} → {next.Value.ToUpperInvariant()}" : current;
+        var current = condition.Setup is { } setup ? Labels.Recipe(setup) : "UNCONFIGURED";
+        return condition.SwitchingTo is { } next ? $"{current} → {Labels.Recipe(next)}" : current;
     }
 }

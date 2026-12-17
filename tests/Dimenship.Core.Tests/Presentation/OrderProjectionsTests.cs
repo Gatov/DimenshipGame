@@ -152,6 +152,40 @@ public class OrderProjectionsTests
     }
 
     [Test]
+    public void ARoomWaitingForItsKit_IsNotSaidToMissInput_AndItsCardReadsWhatItsInspectorReads()
+    {
+        // A kit on its line is not missing input (task 11 addendum, items 12 and 13): the card's cause
+        // is the inspector's wait line, word for word, and no postponement reason is put in its mouth.
+        var engine = Shipped.Engine();
+        OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        engine.Advance(1);
+
+        var waiting = ExecutorCondition.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA);
+        Assert.That(waiting.Standing, Is.EqualTo(ExecutorStanding.Waiting));
+        Assert.That(waiting.Reason, Is.Null);
+        Assert.That(waiting.Cause, Is.EqualTo("WAITING FOR DELIVERY"));
+        Assert.That(waiting.Cause, Is.EqualTo(WaitText.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)));
+
+        var working = AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA).Room!.Wait == RoomWait.None);
+        Assert.That(ExecutorCondition.For(working, Shipped.Catalog, DefaultVessel.FactoryA).Cause, Is.Null, "working needs no cause");
+        Assert.That(ExecutorCondition.For(working, DefaultVessel.FactoryA).Cause, Is.Null, "the catalog-free reading words nothing");
+    }
+
+    [Test]
+    public void ARoomWhoseFinishedGoodsAreLeaving_IsNotSaidToMissInput()
+    {
+        // RoomTests' own fixture for goods leaving: the second factory unit's kit waits on the first going home.
+        var engine = Shipped.StockedEngine();
+        OrderEngine.Order(engine, DefaultVessel.FactoryConstructionUnit, 2_000, DefaultVessel.AssembleFactoryUnit);
+        var leaving = AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA).Room!.Wait == RoomWait.GoodsLeaving);
+        Assert.That(leaving.Executors.Single(e => e.Id == DefaultVessel.FactoryA).Room!.Wait, Is.EqualTo(RoomWait.GoodsLeaving), "fixture");
+
+        var condition = ExecutorCondition.For(leaving, Shipped.Catalog, DefaultVessel.FactoryA);
+        Assert.That(condition.Reason, Is.Null);
+        Assert.That(condition.Cause, Is.EqualTo(WaitText.For(leaving, Shipped.Catalog, DefaultVessel.FactoryA)));
+    }
+
+    [Test]
     public void ARoomWaitingForDelivery_AfterARunWaitedForRoom_IsNotReadAsBlocked()
     {
         // A job postponed once for want of room keeps its last reason while the room goes on to wait
@@ -191,6 +225,30 @@ public class OrderProjectionsTests
 
     private static ItemStock Stock(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Items.Single(i => i.Id == item);
+
+    [Test]
+    public void WhatAStorageHolds_IsListedByWhoHoldsIt_AndTheListSumsToTheHeldFigure()
+    {
+        // The storage inspector's HELD figure counts stock set aside for a room's call; the list under it
+        // once named old plans' claims alone, so the two disagreed (task 11 addendum, item 11).
+        var engine = Shipped.Engine();
+        OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        var snapshot = AdvanceUntil(engine, s => Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held > 0);
+
+        var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
+
+        foreach (var item in snapshot.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Items)
+        {
+            Assert.That(held.Where(h => h.Item == item.Id).Sum(h => h.Amount), Is.EqualTo(item.Held), item.Id.Value);
+        }
+
+        var call = held.Single(h => h.Item == DefaultVessel.BasicMetals);
+        Assert.That(call.For, Is.EqualTo("CALLED BY FACTORY ALPHA"));
+        Assert.That(HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.DockAHold), Is.Empty);
+    }
+
+    private static ItemStock Stock(WorldSnapshot snapshot, StorageId storage, ItemId item) =>
+        snapshot.Storages.Single(s => s.Id == storage).Items.Single(i => i.Id == item);
 
     private static WorldSnapshot AdvanceUntil(SimulationEngine engine, Func<WorldSnapshot, bool> done)
     {
