@@ -440,9 +440,12 @@ public sealed partial class SimulationEngine
         // not a thousand, and emitting it every tick would bury everything else in the console. A
         // room's haul or job says why it waits on its own row and on its room, and writes no event:
         // the room programs journal a job started, a job finished and an order complete, and nothing
-        // per haul (room programs spec, Decision 11).
+        // per haul or run (room programs spec, Decision 11). A job is no haul, so it is excluded by its
+        // order: without that a room with no power, or a run it cannot put down, wrote a postpone
+        // event, which an order's job never did before Task 12 (fix round 1, item 7).
         if (task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Postponed, reason)
-            && task.Purpose == HaulPurpose.None)
+            && task.Purpose == HaulPurpose.None
+            && State.Orders.Owning(task.Id) is null)
         {
             Emit(category, PostponeReasons.EventCodeOf(reason), executor.Value, data ?? SimEvent.NoData);
         }

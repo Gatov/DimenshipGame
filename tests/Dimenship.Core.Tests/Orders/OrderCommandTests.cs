@@ -283,6 +283,103 @@ public class OrderCommandTests
         Assert.That((reactor.Program, reactor.BatchRuns), Is.EqualTo((FullLoad, 10)));
     }
 
+    /// <summary>
+    /// Planning is a reading: a world with orders under way is planned against twice, and its save is
+    /// the same bytes after as before, and the two plans are the same plan.
+    /// </summary>
+    [Test]
+    public void PlanningAnOrder_ChangesNothing_AndPlanningItTwice_GivesTheSamePlan()
+    {
+        var engine = Shipped.StockedEngine();
+        Place(engine, new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 2_000)));
+        Place(engine, Press(2));
+        engine.Advance(40);
+        var written = Core.State.Save.WorldSave.Write(engine.Catalog, engine.State);
+        var snapshot = engine.Snapshot;
+        var request = new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 3_000));
+
+        var first = engine.PlanOrder(request);
+        var second = engine.PlanOrder(request);
+
+        Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+        Assert.That(engine.Snapshot, Is.SameAs(snapshot));
+        Assert.That(first.Jobs, Is.Not.Empty, "fixture: the plan makes something");
+        Assert.That(
+            (second.Jobs, second.Shortages, second.Uses.Select(u => (u.Item, u.Quantity, string.Join(",", u.AlsoCountedOnBy))),
+                second.WillOverfillStorage, second.EstimatedTicks, second.Refusal),
+            Is.EqualTo((first.Jobs, first.Shortages, first.Uses.Select(u => (u.Item, u.Quantity, string.Join(",", u.AlsoCountedOnBy))),
+                first.WillOverfillStorage, first.EstimatedTicks, first.Refusal)));
+    }
+
+    /// <summary>
+    /// A second order is planned on the free stock the first's call left: a kit and a half of Matter
+    /// Mix, one kit called, and the second refining is short the half it lacks.
+    /// </summary>
+    [Test]
+    public void ASecondOrder_PlansOnWhatTheFirstsCallLeftFree()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(MatterMix, 375_000));
+        Place(engine, new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic));
+        engine.Advance(1);
+        Assert.That(engine.Free(ResourceStorage, MatterMix), Is.EqualTo(125_000), "fixture: one kit is called");
+
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic));
+
+        Assert.That(plan.Shortages, Is.EqualTo(new[] { new Shortage(MatterMix, 125_000) }));
+        Assert.That(plan.Uses.Select(u => (u.Item, u.Quantity)), Is.EqualTo(new[] { (MatterMix, 125_000L) }));
+    }
+
+    /// <summary>
+    /// Stock outside the main storage is not supply: Basic Metals put by hand in Factory Alpha's room
+    /// are not counted, and a press still has its metal made.
+    /// </summary>
+    [Test]
+    public void StockInARoom_IsNotSupply()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(MatterMix, 1_000_000));
+        engine.State.Vessel.Storages.Single(s => s.Id == FactoryABuffer).Stock.Add(new StoredItem(BasicMetals, 80_000));
+
+        var plan = engine.PlanOrder(Press());
+
+        Assert.That(plan.Jobs.Select(j => (j.Schematic, j.Runs)), Is.EqualTo(new[] { (SeparateBasic, 2), (PressComponents, 1) }));
+        Assert.That(plan.Uses.Select(u => u.Item), Does.Not.Contain(BasicMetals));
+    }
+
+    /// <summary>
+    /// A line is a way into a room only in its own direction: with Reactor Alpha's feed unbuilt and its
+    /// return still built, the refining goes to Reactor Beta, though Alpha is declared first.
+    /// </summary>
+    [Test]
+    public void ALineRunningTheOtherWay_IsNoWayIntoARoom()
+    {
+        var engine = OrderEngine.WithReactorBeta(new ItemAmount(MatterMix, 1_000_000));
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic)).Jobs.Single().Room,
+            Is.EqualTo(ReactorA), "fixture: with both lines built, Alpha takes it");
+        engine.State.Vessel.Transports.Single(t => t.Id == ReactorAFeed).Built = false;
+        Assert.That(engine.State.Vessel.Transports.Single(t => t.Id == ReactorAReturn).Built, Is.True, "fixture");
+
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic));
+
+        Assert.That(plan.Jobs.Single().Room, Is.EqualTo(ReactorB));
+    }
+
+    /// <summary>A plan whose recipe was locked after it was made is refused at placing, in the player's words.</summary>
+    [Test]
+    public void PlacingAJobOfALockedRecipe_IsRefused_AndChangesNothing()
+    {
+        var engine = Shipped.Engine();
+        var plan = engine.PlanOrder(Press());
+        Assert.That(plan.Refusal, Is.Null, "fixture");
+        engine.State.Progress.UnlockedSchematics.Remove(PressComponents);
+        var written = Core.State.Save.WorldSave.Write(engine.Catalog, engine.State);
+
+        var result = engine.Execute(new PlaceOrder(plan));
+
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo("Component from Basic Metals is not unlocked."));
+        Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+    }
+
     [TestCase(0)]
     [TestCase(100)]
     public void ABatchOutsideOneTo99_IsRefused(int batch)

@@ -430,6 +430,90 @@ public class RoomTests
         Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, true)));
     }
 
+    /// <summary>
+    /// Power short goes to the oldest run in progress, by task id, and not to the room declared first
+    /// (D3, Decision 4; <c>GrantPowerToRunsInProgress</c>). Reactor Beta's job is placed first and so is
+    /// the older; Reactor Alpha is declared first, so visit order would feed it. The two runs drew power
+    /// together last tick, and the capacity is then set one short of that.
+    /// </summary>
+    [Test]
+    public void PowerShortOfTwoRuns_GoesToTheOlderJob_NotToTheRoomDeclaredFirst()
+    {
+        var engine = WithReactorBeta(new ItemAmount(MatterMix, 30 * Kit));
+        var older = Refine(engine, 1, ReactorB);
+        var younger = Refine(engine, 20, ReactorA);
+        Assert.That(Job(engine, older).Id.Value, Is.LessThan(Job(engine, younger).Id.Value), "fixture: Reactor Beta's job is the older");
+        long standing(ExecutorId room) => Shipped.Catalog.Facility(Room(engine, room).Archetype)!.StandingPowerDraw;
+        bool bothDrew() =>
+            Room(engine, ReactorA).PowerDrawLastTick > standing(ReactorA)
+            && Room(engine, ReactorB).PowerDrawLastTick > standing(ReactorB)
+            && Job(engine, older) is { RunActive: true, RunAwaitingDeposit: false }
+            && Job(engine, younger) is { RunActive: true, RunAwaitingDeposit: false };
+        for (var tick = 0; tick < 200 && !bothDrew(); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(bothDrew(), Is.True, "fixture: both runs drew power together and are still in progress");
+        engine.State.Vessel.Energy.Capacity = engine.State.Vessel.Energy.DrawLastTick - 1;
+
+        engine.Advance(1);
+
+        Assert.That((Room(engine, ReactorB).Wait, Room(engine, ReactorA).Wait), Is.EqualTo((RoomWait.None, RoomWait.NoPower)));
+    }
+
+    /// <summary>The journal's events about one room with the code a postpone for this reason writes.</summary>
+    private static int PostponeEvents(SimulationEngine engine, ExecutorId room, PostponeReason reason) =>
+        engine.State.Journal.Events.Count(e => e.Subject == room.Value && e.Code == PostponeReasons.EventCodeOf(reason));
+
+    /// <summary>
+    /// Fix round 1, item 7: a room's job says why it waits on its row and on its room, and writes no
+    /// postpone event (room programs spec, Decision 11), as an order's job never did at 47449b3. Task 12
+    /// narrowed the exclusion to hauls, and a room with no power wrote one at its first starved tick.
+    /// </summary>
+    [Test]
+    public void ARoomStarvedOfPower_WritesNoPostponeEvent()
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(MatterMix, Kit) }));
+        state.Vessel.Energy.Capacity = 0;
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+        Refine(engine, 1, ReactorA);
+        for (var tick = 0; tick < 100 && Room(engine, ReactorA).Wait != RoomWait.NoPower; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(Room(engine, ReactorA).Wait, Is.EqualTo(RoomWait.NoPower), "fixture: the room has its kit and no power");
+        engine.Advance(5);
+
+        Assert.That(PostponeEvents(engine, ReactorA, PostponeReason.InsufficientEnergy), Is.Zero);
+    }
+
+    /// <summary>The same for a run made whose output cannot be put down for a full room.</summary>
+    [Test]
+    public void ARoomWhoseOutputCannotBePutDown_WritesNoPostponeEvent()
+    {
+        var engine = WithHold(new ItemAmount(MatterMix, Kit));
+        var refine = Refine(engine, 1, ReactorA);
+        var job = Job(engine, refine);
+        for (var tick = 0; tick < 50 && !job.RunActive; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Fill(engine, ResourceStorage, MatterMix);
+        Fill(engine, ReactorABuffer, MatterMix);
+        for (var tick = 0; tick < 100 && !job.RunAwaitingDeposit; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(job.RunAwaitingDeposit, Is.True, "fixture: the run is made and waits to be put down");
+        engine.Advance(5);
+
+        Assert.That(PostponeEvents(engine, ReactorA, PostponeReason.DestinationFull), Is.Zero);
+    }
+
     /// <summary>Adds as much of an item to a storage as it has room for.</summary>
     private static void Fill(SimulationEngine engine, StorageId storage, ItemId item)
     {

@@ -3,6 +3,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
@@ -465,6 +466,68 @@ public class DeliveryTests
 
         Assert.That(engine.Available(DockAHold, MatterMix), Is.Zero);
         Assert.That(Refused(engine, new UnloadPad(DockA)), Is.EqualTo("'Launch Pad 1' has nothing in its hold to unload."));
+    }
+
+    /// <summary>Launch Pad 1 built with this cargo in its hold.</summary>
+    private static SimulationEngine PadHolding(params ItemAmount[] cargo)
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(Array.Empty<ItemAmount>()));
+        state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+        var hold = state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock;
+        foreach (var amount in cargo)
+        {
+            hold.Add(new StoredItem(amount.Item, amount.Quantity));
+        }
+
+        return new SimulationEngine(Shipped.Catalog, state);
+    }
+
+    [Test]
+    public void Unloading_SendsEveryItemInThePadsHold_OneHaulAnItem()
+    {
+        var engine = PadHolding(new ItemAmount(MatterMix, 2_000_000), new ItemAmount(BasicMetals, 300_000));
+        var ledger = new MaterialLedger(engine);
+
+        Accept(engine, new UnloadPad(DockA));
+
+        Assert.That(Hauls(engine, HaulPurpose.Unload).Select(h => (h.Transfer.Item, h.Transfer.From, h.Transfer.To, h.Transfer.Quantity)),
+            Is.EqualTo(new[]
+            {
+                (MatterMix, DockAHold, ResourceStorage, (long?)2_000_000),
+                (BasicMetals, DockAHold, ResourceStorage, (long?)300_000),
+            }));
+        ledger.AdvanceUntil(() => Hauls(engine, HaulPurpose.Unload).Count == 0, 500, "both hauls land");
+        Assert.That((InHold(engine, MatterMix), InHold(engine, BasicMetals)), Is.EqualTo((2_000_000L, 300_000L)));
+        Assert.That(engine.Available(DockAHold, MatterMix) + engine.Available(DockAHold, BasicMetals), Is.Zero);
+    }
+
+    [Test]
+    public void Unloading_IsRefused_WhenThePadHasNoBuiltLineHome_AndChangesNothing()
+    {
+        var engine = PadHolding(new ItemAmount(MatterMix, 2_000_000));
+        Line(engine, DockAReturn).Built = false;
+        var written = WorldSave.Write(engine.Catalog, engine.State);
+
+        Assert.That(Refused(engine, new UnloadPad(DockA)), Is.EqualTo("'Launch Pad 1' has no built line home to storage."));
+        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+    }
+
+    /// <summary>
+    /// A bot order goes to the hangar whatever destination it names: the main storage takes no bot, and
+    /// the order is not refused for naming it but sends the bot where every bot goes.
+    /// </summary>
+    [Test]
+    public void ABotOrderNamingTheMainStorage_StillGoesToTheHangar()
+    {
+        var engine = Shipped.Engine();
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 1_000), ResourceStorage));
+        Assert.That(plan.Refusal, Is.Null, "fixture");
+        Accept(engine, new PlaceOrder(plan));
+        var order = engine.State.Orders.Ranked.Single();
+
+        RunUntilComplete(engine, order.Id, 5_000);
+
+        Assert.That((engine.Available(Hangar, ExtractionBot), InHold(engine, ExtractionBot), order.Delivered), Is.EqualTo((1_000L, 0L, 1_000L)));
     }
 
     [Test]

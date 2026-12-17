@@ -154,6 +154,7 @@ public class KnownStallTests
     [TestCase("bulkhead", 6)]
     [TestCase("bulkhead", 10)]
     [TestCase("module", 10)]
+    [TestCase("robot_frame", 5)]
     public void ALargeOrder_Finishes(string item, int pieces)
     {
         foreach (var batch in new[] { 1, 5 })

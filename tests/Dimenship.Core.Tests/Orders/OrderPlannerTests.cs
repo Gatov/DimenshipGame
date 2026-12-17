@@ -368,6 +368,105 @@ public class OrderPlannerTests
         Assert.That(plan.Refusal, Is.EqualTo("The recipes that make a go round in a loop."), "an item the catalog lacks is named by its id");
     }
 
+    /// <summary>
+    /// An item whose only recipe is locked is planned around and reported short, never refused: the
+    /// plan stands, as a shortage of a mined material does, and storage is read for what it has.
+    /// </summary>
+    [Test]
+    public void AnItemWhoseOnlyRecipeIsLocked_IsAShortage_AndThePlanStands()
+    {
+        var plan = OrderPlanner.Plan(
+            World().With(MatterMix, 100_000_000).Locked(PressComponents), new(new(Bulkhead, 1_000)));
+
+        Assert.That(plan.Refusal, Is.Null);
+        Assert.That(plan.Shortages, Is.EqualTo(new[] { new Shortage(Component, 4_000) }));
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("separate_basic", 16), ("assemble_bulkheads", 1) }));
+    }
+
+    /// <summary>
+    /// An item only a by-request recipe makes is, unasked, a shortage of the item itself, as a locked
+    /// recipe's is, and not a refusal; asked for by name, the recipe runs.
+    /// </summary>
+    [Test]
+    public void AnItemOnlyARecipeByRequestMakes_IsAShortage_UntilTheRecipeIsAskedFor()
+    {
+        var rare = new ItemId("rare");
+        var dust = new ItemId("dust");
+        var schematics = new SchematicCatalog(new[]
+        {
+            Made("rare_from_dust", new ItemAmount(rare, 1_000), new ItemAmount(dust, 1_000)) with { ByRequestOnly = true },
+        });
+        FakeOrderWorld World() => new FakeOrderWorld(schematics).Factory(FactoryA).With(dust, 5_000);
+
+        var unasked = OrderPlanner.Plan(World(), new(new(rare, 2_000)));
+        var asked = OrderPlanner.Plan(World(), new(new(rare, 2_000), Recipe: new SchematicId("rare_from_dust")));
+
+        Assert.That((unasked.Refusal, unasked.Shortages, unasked.Jobs), Is.EqualTo(((string?)null, new[] { new Shortage(rare, 2_000) }, Array.Empty<PlannedJob>())));
+        Assert.That(JobsOf(asked), Is.EqualTo(new[] { ("rare_from_dust", 2) }));
+    }
+
+    /// <summary>
+    /// An item's whole need is summed before its runs are rounded. A smelt makes five alloy; a kit takes
+    /// three and its chip one more, so four alloy is one run, where rounding each user's need apart
+    /// would make two.
+    /// </summary>
+    [Test]
+    public void AnItemsWholeNeed_IsSummedBeforeItsRunsAreRounded()
+    {
+        var kit = new ItemId("kit");
+        var chip = new ItemId("chip");
+        var alloy = new ItemId("alloy");
+        var ore = new ItemId("ore");
+        var schematics = new SchematicCatalog(new[]
+        {
+            Made("make_kit", new ItemAmount(kit, 1_000), new ItemAmount(alloy, 3_000), new ItemAmount(chip, 1_000)),
+            Made("make_chip", new ItemAmount(chip, 1_000), new ItemAmount(alloy, 1_000)),
+            Made("smelt", new ItemAmount(alloy, 5_000), new ItemAmount(ore, 1_000)),
+        });
+
+        var plan = OrderPlanner.Plan(
+            new FakeOrderWorld(schematics).Factory(FactoryA).With(ore, 100_000), new(new(kit, 1_000)));
+
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("smelt", 1), ("make_chip", 1), ("make_kit", 1) }));
+    }
+
+    /// <summary>
+    /// Stock an item visited earlier spends is not counted again when a later item chooses its recipe. A
+    /// gear takes the one rock and one metal; metal is made from rock first, else from gas. Users are
+    /// visited first, so the gear has taken the rock before the metal chooses, and the metal is made
+    /// from gas.
+    /// </summary>
+    [Test]
+    public void StockAnEarlierItemSpends_IsNotCountedAgain_WhenALaterItemChoosesItsRecipe()
+    {
+        var gear = new ItemId("gear");
+        var metal = new ItemId("metal");
+        var rock = new ItemId("rock");
+        var gas = new ItemId("gas");
+        var schematics = new SchematicCatalog(new[]
+        {
+            Made("make_gear", new ItemAmount(gear, 1_000), new ItemAmount(rock, 1_000), new ItemAmount(metal, 1_000)),
+            Made("metal_from_rock", new ItemAmount(metal, 1_000), new ItemAmount(rock, 1_000)),
+            Made("metal_from_gas", new ItemAmount(metal, 1_000), new ItemAmount(gas, 1_000)),
+        });
+        var world = new FakeOrderWorld(schematics).Factory(FactoryA).With(rock, 1_000).With(gas, 1_000);
+
+        var plan = OrderPlanner.Plan(world, new(new(gear, 1_000)));
+
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("metal_from_gas", 1), ("make_gear", 1) }));
+        Assert.That(plan.Shortages, Is.Empty);
+    }
+
+    private static SchematicDefinition Made(string id, ItemAmount output, params ItemAmount[] inputs) => new()
+    {
+        Id = new SchematicId(id),
+        Output = output,
+        Inputs = inputs,
+        EffortPerRun = new WorkAmount(800),
+        EnergyPerRun = new EnergyAmount(2_400),
+        RequiredFacilityType = FacilityType.Factory,
+    };
+
     private static SchematicDefinition Recipe(string id, ItemId output, ItemId input) => new()
     {
         Id = new SchematicId(id),
