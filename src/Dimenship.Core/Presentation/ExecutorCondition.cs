@@ -52,6 +52,12 @@ public enum ExecutorStanding
 /// the journal and wrong for the card: the full buffer is the one the player has to act on (K8
 /// review, Open).
 /// </para>
+/// <para>
+/// <b>A room on its program stands as its wait says</b> (room programs spec, Decision 11), in a world
+/// with orders, where rooms run programs: the kernel's <see cref="RoomState.Wait"/> is the one answer,
+/// and reading the tasks instead took a job's old postponement, for room it found a tick later, as
+/// output the room could not put down while it was only waiting for its next kit.
+/// </para>
 /// </summary>
 /// <param name="Setup">The schematic the facility is set up for, or null if never configured.</param>
 /// <param name="SwitchingTo">The setup a changeover in progress is loading.</param>
@@ -86,6 +92,20 @@ public sealed record ExecutorCondition(
         if (!executor.Built)
         {
             return (ExecutorStanding.Unbuilt, null);
+        }
+
+        if (executor.Room is { } room && snapshot.Orders.Count > 0)
+        {
+            return room.Wait switch
+            {
+                RoomWait.None => (ExecutorStanding.Working, null),
+                RoomWait.NoOrders => (ExecutorStanding.Idle, null),
+                RoomWait.ChangingOver => (ExecutorStanding.ChangingOver, null),
+                RoomWait.OrdersHeld => (ExecutorStanding.Held, PostponeReason.SafetyLock),
+                RoomWait.StorageFull => (ExecutorStanding.Blocked, PostponeReason.DestinationFull),
+                RoomWait.NoPower => (ExecutorStanding.Throttled, PostponeReason.InsufficientEnergy),
+                _ => (ExecutorStanding.Waiting, PostponeReason.InsufficientInputMaterial),
+            };
         }
 
         switch (executor.Status)

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -67,6 +68,7 @@ internal sealed class SnapshotBuilder
                 item.Id, _storage.TotalOf(item.Id), _holdCapacity[item.Id], lastDelta[item.Id]));
         }
 
+        var setAside = SetAside();
         var storages = new List<StorageState>(_state.Vessel.Storages.Count);
         foreach (var storage in _state.Vessel.Storages)
         {
@@ -77,7 +79,7 @@ internal sealed class SnapshotBuilder
                     item.Id,
                     _storage.Available(storage.Id, item.Id),
                     _storage.CapacityOf(storage, item),
-                    _state.Claims.HeldAt(storage.Id, item.Id)));
+                    _state.Claims.HeldAt(storage.Id, item.Id) + setAside.GetValueOrDefault((storage.Id, item.Id))));
             }
 
             storages.Add(new StorageState(
@@ -175,7 +177,10 @@ internal sealed class SnapshotBuilder
                 _resolve.PriorityOf(task),
                 _resolve.IsHeld(task),
                 cause?.ByTask,
-                cause?.ByPlan));
+                cause?.ByPlan)
+            {
+                Purpose = task.Purpose,
+            });
         }
 
         var plans = new List<CommittedPlanState>(_state.Plans.Plans.Count);
@@ -233,7 +238,31 @@ internal sealed class SnapshotBuilder
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Orders = Orders(),
+            Hold = _state.Vessel.Hold,
+            Scrap = _catalog.Scrap,
         };
+    }
+
+    /// <summary>
+    /// What every unfinished call and delivery has still to load, per storage and item: the stock set
+    /// aside for them (<see cref="StorageMath.SetAside"/>), summed in one pass over the tasks rather
+    /// than one pass per storage and item.
+    /// </summary>
+    private Dictionary<(StorageId, ItemId), long> SetAside()
+    {
+        var aside = new Dictionary<(StorageId, ItemId), long>();
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer)
+            {
+                var key = (transfer.From, transfer.Item);
+                aside[key] = aside.GetValueOrDefault(key) + Math.Max(0, quantity - task.LoadedQuantity);
+            }
+        }
+
+        return aside;
     }
 
     /// <summary>
@@ -250,7 +279,10 @@ internal sealed class SnapshotBuilder
         var job = facility.Batch?.Job
             ?? (firsts.TryGetValue(facility.Id, out var first) ? first.Job?.Id : null);
         return new RoomState(
-            facility.Program, facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job);
+            facility.Program, facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
+        {
+            PendingScrap = facility.PendingScrap,
+        };
     }
 
     /// <summary>Every order the book keeps, in placing order, with its place in the rank and its jobs.</summary>

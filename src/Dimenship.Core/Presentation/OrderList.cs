@@ -1,0 +1,175 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Presentation;
+
+/// <summary>
+/// One job of an order as the order list shows it: its recipe, its room by label, the runs made of
+/// its runs, and whether its room is working on it now.
+/// </summary>
+public sealed record OrderJobRow(TaskId Job, SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Runs, bool Now);
+
+/// <summary>
+/// One unfinished order as the order list shows it (room programs spec, "What the player sees"): its
+/// place in the rank (0 the top), its name (<c>BULKHEADS #1</c>), the goal, how much of it is done,
+/// what it is doing in words, whether it is held, and its jobs makers first.
+/// <para>
+/// <paramref name="Done"/> is what has arrived where the order sends it, for an order whose goods leave
+/// storage (a slot, or a bot's hangar), and otherwise what its last job has made, never more than the
+/// goal. An order fully covered by storage when placed has no jobs and is complete at once, so it is
+/// never listed here.
+/// </para>
+/// </summary>
+public sealed record OrderRow(
+    OrderId Id,
+    int Place,
+    string Name,
+    ItemAmount Goal,
+    long Done,
+    string Status,
+    bool Held,
+    IReadOnlyList<OrderJobRow> Jobs);
+
+/// <summary>
+/// The unfinished orders in rank order, each with its jobs and what it is doing, projected from the
+/// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). Operations shows it and
+/// <see cref="WaitText.Warnings"/> names orders by it, so a warning's <c>BULKHEADS #1</c> is the
+/// first line of the list the player is looking at.
+/// <para>
+/// An order is named by its item and its place in the rank, not its id: the id is the kernel's and
+/// grows with every order ever placed, while the place is the number on the list beside it. The cost
+/// is that a re-rank renames an order, which is what the list then shows too.
+/// </para>
+/// </summary>
+public static class OrderList
+{
+    /// <summary>Every unfinished order, top first.</summary>
+    public static IReadOnlyList<OrderRow> For(WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        return snapshot.Orders
+            .Where(o => o.State == OrderState.Active && o.Place >= 0)
+            .OrderBy(o => o.Place)
+            .Select(o => Row(snapshot, catalog, o))
+            .ToList();
+    }
+
+    /// <summary>
+    /// An order's name as the list shows it: <c>BULKHEADS #1</c>, its item's label for more than one and
+    /// its place counted from 1. A finished order, which has no place, reads <c>ORDER 12</c> by its id.
+    /// </summary>
+    public static string NameOf(WorldSnapshot snapshot, ContentCatalog catalog, OrderId id)
+    {
+        var order = snapshot.Orders.FirstOrDefault(o => o.Id == id);
+        if (order is null || order.Place < 0)
+        {
+            return $"ORDER {id}";
+        }
+
+        var label = catalog.Item(order.Goal.Item) is { } item ? WaitText.Plural(item) : order.Goal.Item.Value.ToUpperInvariant();
+        return $"{label} #{order.Place + 1}";
+    }
+
+    private static OrderRow Row(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
+    {
+        var jobs = order.Jobs
+            .Select(job => new OrderJobRow(
+                job.Id,
+                job.Schematic,
+                job.Room,
+                snapshot.Executors.FirstOrDefault(e => e.Id == job.Room)?.Label ?? job.Room.Value,
+                job.Made,
+                job.Runs,
+                IsNow(snapshot, job)))
+            .ToList();
+
+        return new OrderRow(
+            order.Id,
+            order.Place,
+            NameOf(snapshot, catalog, order.Id),
+            order.Goal,
+            Done(snapshot, catalog, order),
+            Status(snapshot, order, jobs),
+            order.Held,
+            jobs);
+    }
+
+    /// <summary>Whether the job's room is on it: its batch is for it, or it is its first job.</summary>
+    private static bool IsNow(WorldSnapshot snapshot, JobState job) =>
+        job.Made < job.Runs && snapshot.Executors.Any(e => e.Id == job.Room && e.Room?.Job == job.Id);
+
+    private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
+    {
+        if (LeavesStorage(snapshot, catalog, order))
+        {
+            return order.Delivered;
+        }
+
+        if (order.Jobs.Count == 0)
+        {
+            return 0;
+        }
+
+        var last = order.Jobs[^1];
+        var made = catalog.Schematics.TryGet(last.Schematic, out var schematic) && schematic.Output.Item == order.Goal.Item
+            ? (long)last.Made * schematic.Output.Quantity
+            : 0;
+        return Math.Min(made, order.Goal.Quantity);
+    }
+
+    /// <summary>Goods bound for a slot, or a bot, whose order counts arrivals where they were sent.</summary>
+    private static bool LeavesStorage(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order) =>
+        order.AssemblyTarget is not null
+        || (order.Destination is { } to && to != snapshot.Hold)
+        || catalog.Item(order.Goal.Item) is { Bot: true };
+
+    /// <summary>
+    /// What the order is doing: <c>HELD</c>; <c>WAITING: PREPARE THIS SPACE FIRST</c> when it goes to a
+    /// slot whose space is bare, which nobody is preparing and no line reaches until someone does
+    /// (random play's finding 6: the order sat ranked with nothing saying why); <c>MAKING</c> while a
+    /// room works on one of its jobs; <c>DELIVERING</c> once its jobs are made and its goods are still
+    /// going where it sends them; and <c>WAITING</c> otherwise, whose cause each room's own line names.
+    /// </summary>
+    private static string Status(WorldSnapshot snapshot, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
+    {
+        if (order.Held)
+        {
+            return "HELD";
+        }
+
+        if (SlotOf(snapshot, order) is { Space.State: SpaceState.Bare })
+        {
+            return "WAITING: PREPARE THIS SPACE FIRST";
+        }
+
+        if (jobs.Any(j => j.Now && snapshot.Executors.Any(e => e.Id == j.Room && e.Room?.Wait == RoomWait.None)))
+        {
+            return "MAKING";
+        }
+
+        if (jobs.All(j => j.Made >= j.Runs) && order.Delivered < order.Goal.Quantity
+            && (order.AssemblyTarget is not null || (order.Destination is { } to && to != snapshot.Hold)))
+        {
+            return "DELIVERING";
+        }
+
+        return "WAITING";
+    }
+
+    /// <summary>The unbuilt slot an order sends its goods to, or null.</summary>
+    private static ExecutorState? SlotOf(WorldSnapshot snapshot, OrderReading order)
+    {
+        if (order.AssemblyTarget is { } target)
+        {
+            return snapshot.Executors.FirstOrDefault(e => e.Id == target && !e.Built);
+        }
+
+        return order.Destination is { } to
+            ? snapshot.Executors.FirstOrDefault(e => !e.Built && e.LocalStorage == to)
+            : null;
+    }
+}

@@ -13,13 +13,19 @@ public enum StockPlace
 
     /// <summary>The expected output of a run in progress, not yet deposited.</summary>
     Run,
+
+    /// <summary>
+    /// Scrap a cancel left in a room, waiting to be put down in the room's buffer (room programs spec,
+    /// Decision 9). Appended, so the places before it keep their numbers.
+    /// </summary>
+    Scrap,
 }
 
 /// <summary>
 /// One place an item is, and how much of it. <paramref name="Storage"/> is set for a storage,
-/// <paramref name="Executor"/> for a belt or a run. <paramref name="Held"/> is the part held for
-/// committed plans (K6b), and is only ever non-zero in a storage: claims are on stock that is put
-/// down.
+/// <paramref name="Executor"/> for a belt, a run or a room's Scrap. <paramref name="Held"/> is the part
+/// that is not free (<see cref="ItemStock.Held"/>: held for committed plans, or set aside for a room's
+/// call or a delivery), and is only ever non-zero in a storage.
 /// </summary>
 public sealed record StockAt(StockPlace Place, StorageId? Storage, ExecutorId? Executor, long Amount, long Held);
 
@@ -71,6 +77,14 @@ public static class StockLocations
             }
         }
 
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.Room is { PendingScrap: > 0 } room && item == snapshot.Scrap)
+            {
+                places.Add(new StockAt(StockPlace.Scrap, null, executor.Id, room.PendingScrap, 0));
+            }
+        }
+
         return places;
     }
 
@@ -109,6 +123,14 @@ public static class StockLocations
             if (executor.LocalStorage == storage && executor.RunOutput is { } output)
             {
                 incoming.Add(new Incoming(StockPlace.Run, executor.Id, output.Item, output.Quantity));
+            }
+        }
+
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.LocalStorage == storage && executor.Room is { PendingScrap: > 0 } room && snapshot.Scrap is { } scrap)
+            {
+                incoming.Add(new Incoming(StockPlace.Scrap, executor.Id, scrap, room.PendingScrap));
             }
         }
 

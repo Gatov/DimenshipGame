@@ -142,7 +142,7 @@ public sealed partial class SimulationEngine
         var name = _storage.Find(to) is { } storage ? WorldState.NameOf(Catalog, storage) : to.Value;
         if (!Acceptance.Accepts(to, goal.Item))
         {
-            throw new ArgumentException($"{name} does not take {goal.Item}.");
+            throw new ArgumentException($"{name} does not take {Catalog.Item(goal.Item)?.Label ?? goal.Item.Value}.");
         }
 
         var hold = State.Vessel.Hold;
@@ -342,7 +342,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void EjectStock(ItemId item, long quantity)
     {
-        if (Catalog.Item(item) is null)
+        if (Catalog.Item(item) is not { } definition)
         {
             throw new ArgumentException($"There is no item {item}.");
         }
@@ -357,7 +357,8 @@ public sealed partial class SimulationEngine
         if (quantity > free)
         {
             throw new ArgumentException(
-                $"Only {free} of {item} is free in storage; the rest is called by rooms and not yet loaded.");
+                $"Only {Presentation.ItemQuantity.Short(definition, free)} {definition.Label} is free in storage; "
+                + "the rest is called by rooms and not yet loaded.");
         }
 
         _storage.Withdraw(hold, item, quantity);

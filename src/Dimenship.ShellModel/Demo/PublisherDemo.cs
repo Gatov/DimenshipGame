@@ -262,6 +262,11 @@ public static class PublisherDemo
     /// reached the hold. A bot the finished order has let go stays where it is until the presenter
     /// moves it.
     /// </para>
+    /// <para>
+    /// The demo places orders now (room programs plan, Task 10), and the rule reads them unchanged:
+    /// a bot's order is under way until the room's return has landed it in the hangar, which is when
+    /// the kernel counts it delivered and completes the order.
+    /// </para>
     /// </summary>
     private static bool Assembled(WorldSnapshot snapshot, string bot) =>
         Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));

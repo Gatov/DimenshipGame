@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Presentation;
@@ -21,6 +22,13 @@ namespace Dimenship.Core.Presentation;
 /// </summary>
 public sealed record ConstructionOrder(ItemAmount Goal, StorageId Destination, ExecutorId Slot)
 {
+    /// <summary>
+    /// The same order as the room programs plan it (<see cref="SimulationEngine.PlanOrder"/>): the unit
+    /// into the slot's buffer, with the slot as its assembly target, so the kernel can refuse a unit the
+    /// slot does not need and the order list can say which slot it is for.
+    /// </summary>
+    public OrderRequest Request => new(Goal, Destination, Slot);
+
     /// <summary>
     /// The order for <paramref name="slot"/>, or null when its archetype names no construction
     /// unit, which is a facility that is never commissioned this way.

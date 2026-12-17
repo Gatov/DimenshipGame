@@ -30,7 +30,7 @@ public static class EventNews
     public static bool IsNews(SimEvent e) => e.Code switch
     {
         EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled => true,
-        EventCode.FacilityBuilt or EventCode.PlanCompleted or EventCode.PlanUnplannable => true,
+        EventCode.FacilityBuilt or EventCode.PlanCompleted or EventCode.PlanUnplannable or EventCode.OrderCompleted => true,
 
         // A space made ready is hours of bulkheads finished and a slot that can be built in from now
         // on. Starting one is not: it is the CONFIRM PREPARE the player has just pressed.
@@ -70,6 +70,8 @@ public static class EventNews
                 return own ? "Space ready" : $"{Executor(e.Subject, snapshot)}'s space is ready";
             case EventCode.PlanCompleted:
                 return $"Order done: {Amount(e.Data.GetValueOrDefault("goal"), e.Subject, catalog)}";
+            case EventCode.OrderCompleted:
+                return Done(e, snapshot, catalog);
             case EventCode.PlanUnplannable:
                 return $"Short: {Amount(e.Data.GetValueOrDefault("quantity"), e.Subject, catalog)} cannot be made";
             case EventCode.AlertRaised:
@@ -101,6 +103,20 @@ public static class EventNews
         catalog.Item(new ItemId(item)) is { } definition
             ? $"{ItemQuantity.Short(definition, milliUnits)} {definition.Label}"
             : $"{Units.FormatCompact(milliUnits)} {item}";
+
+    /// <summary>
+    /// An order done, by its goal read off the snapshot's orders: the event carries the order's id and no
+    /// item, because an event's data is numbers only. An order the book has since let go of reads plainly.
+    /// </summary>
+    private static string Done(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        var order = e.Data.TryGetValue("order", out var id)
+            ? snapshot.Orders.FirstOrDefault(o => o.Id.Value == id)
+            : null;
+        return order is null
+            ? "An order is done"
+            : $"Order done: {Amount(order.Goal.Quantity, order.Goal.Item.Value, catalog)}";
+    }
 
     private static string Waiting(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
     {

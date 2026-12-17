@@ -329,4 +329,39 @@ public class FastForwardTests
 
         Assert.That(ticks, Is.EqualTo(0));
     }
+
+    private static Dimenship.Core.Orders.OrderId PlaceComponents(SimulationEngine engine, long units)
+    {
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(new ItemAmount(new ItemId("component"), units * 1_000)));
+        var placed = engine.Execute(new PlaceOrder(plan));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        return ((CommandAccepted)placed).Order!.Value;
+    }
+
+    [Test]
+    public void FastForward_WaitsOutAnOrder_AndStopsTheTickItIsDone()
+    {
+        // The room programs' order (Task 10) is under way as a plan was, and a room's calls and
+        // returns, which come and go many times a minute, never end the wait on their own.
+        var engine = new Vessel().Engine;
+        var order = PlaceComponents(engine, 2);
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
+
+        FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
+
+        var reading = engine.Snapshot.Orders.Single(o => o.Id == order);
+        Assert.That(reading.State, Is.EqualTo(OrderState.Complete));
+        Assert.That(engine.Snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted).Tick, Is.EqualTo(engine.Snapshot.Tick),
+            "it stopped on the tick the order was done, and not at a call's landing before it");
+    }
+
+    [Test]
+    public void FastForward_DoesNotWaitOnAHeldOrder()
+    {
+        var engine = new Vessel().Engine;
+        var order = PlaceComponents(engine, 2);
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.False, "a held order makes nothing until released");
+    }
 }

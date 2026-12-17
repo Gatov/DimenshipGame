@@ -1,3 +1,4 @@
+using Dimenship.Core.Orders;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -53,6 +54,13 @@ public sealed record InputSupply(ItemAmount Input, InputSource Source, IReadOnly
 /// for. The cost is that an input whose maker has no built facility at all reads as made; ASSEMBLE's
 /// two bots are made by a factory every vessel starts with, so the mock never shows that case.
 /// </para>
+/// <para>
+/// <b>An order plan is read the same way</b> (room programs plan, Task 10; the draft reading goes in
+/// Task 12), by <see cref="Of(OrderPlan, SchematicDefinition, SchematicCatalog)"/>: an input no job makes
+/// is held, or short when a shortage names it; one a job makes is made, unless a shortage names it or
+/// anything the jobs beneath it consume. A passively made input is neither job nor shortage in an order
+/// plan, so it reads held; an input made from it reads made from it, as above.
+/// </para>
 /// </summary>
 public static class RecipeSupply
 {
@@ -96,6 +104,71 @@ public static class RecipeSupply
                 ? chosen.Inputs.Select(i => i.Item).ToList()
                 : new List<ItemId>();
             supply.Add(new InputSupply(input, InputSource.Made, from));
+        }
+
+        return supply;
+    }
+
+    /// <summary>Where each input of <paramref name="recipe"/> comes from in an order plan.</summary>
+    public static IReadOnlyList<InputSupply> Of(OrderPlan plan, SchematicDefinition recipe, SchematicCatalog schematics)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var missing = plan.Shortages.Select(s => s.Item).ToHashSet();
+
+        SchematicDefinition? MakerOf(ItemId item)
+        {
+            foreach (var job in plan.Jobs)
+            {
+                if (job.Schematic != recipe.Id
+                    && schematics.TryGet(job.Schematic, out var schematic) && schematic.Output.Item == item)
+                {
+                    return schematic;
+                }
+            }
+
+            return null;
+        }
+
+        bool ShortBeneath(SchematicDefinition maker)
+        {
+            var seen = new HashSet<ItemId>();
+            var frontier = new Stack<SchematicDefinition>();
+            frontier.Push(maker);
+            while (frontier.Count > 0)
+            {
+                foreach (var input in frontier.Pop().Inputs)
+                {
+                    if (missing.Contains(input.Item))
+                    {
+                        return true;
+                    }
+
+                    if (seen.Add(input.Item) && MakerOf(input.Item) is { } below)
+                    {
+                        frontier.Push(below);
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        var supply = new List<InputSupply>(recipe.Inputs.Count);
+        foreach (var input in recipe.Inputs)
+        {
+            if (MakerOf(input.Item) is not { } maker)
+            {
+                supply.Add(new InputSupply(
+                    input, missing.Contains(input.Item) ? InputSource.Short : InputSource.Held, Array.Empty<ItemId>()));
+            }
+            else if (missing.Contains(input.Item) || ShortBeneath(maker))
+            {
+                supply.Add(new InputSupply(input, InputSource.Short, Array.Empty<ItemId>()));
+            }
+            else
+            {
+                supply.Add(new InputSupply(input, InputSource.Made, maker.Inputs.Select(i => i.Item).ToList()));
+            }
         }
 
         return supply;

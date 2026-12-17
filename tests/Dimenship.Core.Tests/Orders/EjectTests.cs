@@ -102,6 +102,8 @@ public class EjectTests
         var refused = engine.Execute(new EjectStock(Component, 4_001));
 
         Assert.That(refused, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)refused).Reason, Does.StartWith("Only ×4 Component is free in storage"),
+            "in the item's words, as the composer shows it");
         Assert.That(((CommandRefused)refused).Reason, Does.Contain("called by rooms"));
         Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(saved));
         Assert.That(engine.Execute(new EjectStock(Component, 4_000)), Is.TypeOf<CommandAccepted>(), "only what is beyond the call is free");

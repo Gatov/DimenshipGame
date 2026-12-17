@@ -57,6 +57,17 @@ public class DeliveryTests
         engine.State.Vessel.Transports.Single(t => t.Id == line);
 
     [Test]
+    public void AnOrderToAStorageThatRefusesItsItem_IsRefused_InTheItemsWords()
+    {
+        // The composer shows the kernel's refusal as it is (Task 10), so it names the item as the
+        // player reads it and never by its id.
+        var engine = Shipped.Engine();
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.MatterMix, 1_000), DefaultVessel.Hangar));
+
+        Assert.That(Refused(engine, new PlaceOrder(plan)), Does.EndWith("does not take Matter Mix."));
+    }
+
+    [Test]
     public void AConstructionUnit_IsDeliveredToItsSlot_AndTheSlotIsBuilt()
     {
         // Launch Pad 1's slot is ready from the start and its unit is the opening hold's metal: the

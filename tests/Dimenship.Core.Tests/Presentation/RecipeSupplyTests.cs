@@ -82,9 +82,20 @@ public class RecipeSupplyTests
             .Engine();
     }
 
-    private static IReadOnlyList<InputSupply> SupplyOfAProbe(SimulationEngine engine)
+    /// <summary>
+    /// A probe's supply, read off the draft the old rules would commit, or off the order plan the room
+    /// programs place (<paramref name="byOrder"/>). Every case below asks both, so the two readings
+    /// cannot part while the shell moves from one to the other.
+    /// </summary>
+    private static IReadOnlyList<InputSupply> SupplyOfAProbe(SimulationEngine engine, bool byOrder = false)
     {
         var recipe = engine.Catalog.Schematics.Get(MakeProbe);
+        if (byOrder)
+        {
+            var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(recipe.Output, Recipe: MakeProbe));
+            return RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics);
+        }
+
         var draft = PlanDraftEditor.Create(recipe.Output, engine);
         return RecipeSupply.Of(draft, recipe, engine.Catalog.Schematics);
     }
@@ -92,10 +103,11 @@ public class RecipeSupplyTests
     private static InputSupply Line(IReadOnlyList<InputSupply> supply, ItemId item) =>
         supply.Single(line => line.Input.Item == item);
 
-    [Test]
-    public void EveryInput_IsListed_InTheRecipesOrder_WithItsQuantity()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void EveryInput_IsListed_InTheRecipesOrder_WithItsQuantity(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10));
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10), byOrder);
 
         Assert.That(supply.Select(line => line.Input), Is.EqualTo(new[]
         {
@@ -104,58 +116,64 @@ public class RecipeSupplyTests
         }));
     }
 
-    [Test]
-    public void AnInputTheHoldCovers_IsHeld()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputTheHoldCovers_IsHeld(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10));
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10), byOrder);
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Held));
         Assert.That(Line(supply, Metal).MadeFrom, Is.Empty);
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Held));
     }
 
-    [Test]
-    public void AnInputTheDraftMakes_IsMade_FromTheInputsOfTheRecipeItChose()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputTheDraftMakes_IsMade_FromTheInputsOfTheRecipeItChose(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, rock: 500));
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, rock: 500), byOrder);
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Rock }), "rock covers two runs of separation");
     }
 
-    [Test]
-    public void AnInputMadeOnAPassiveSource_IsMade_FromWhatThatSourceGives()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputMadeOnAPassiveSource_IsMade_FromWhatThatSourceGives(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10));
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10), byOrder);
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Gas }),
             "no rock and no miner: the planner plans on the extractor's gas, which arrives by itself");
     }
 
-    [Test]
-    public void AnInputPartlyHeld_AndTheRestMade_IsMade()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputPartlyHeld_AndTheRestMade_IsMade(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 60, wire: 10, rock: 250));
+        var supply = SupplyOfAProbe(Vessel(metal: 60, wire: 10, rock: 250), byOrder);
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Rock }));
     }
 
-    [Test]
-    public void AnInputWhoseMakingIsShortOfARawMaterial_IsShort()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputWhoseMakingIsShortOfARawMaterial_IsShort(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true));
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true), byOrder);
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Short),
             "a miner aboard: separation is planned on rock the hold lacks, and the draft says so");
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Held), "the other input is not tarred with it");
     }
 
-    [Test]
-    public void AnInputTheHoldHasTooLittleOf_AndNothingUnlockedMakes_IsShort()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputTheHoldHasTooLittleOf_AndNothingUnlockedMakes_IsShort(bool byOrder)
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 5));
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 5), byOrder);
 
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Short));
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Held));
@@ -173,9 +191,21 @@ public class RecipeSupplyTests
     }
 
     [Test]
-    public void AnInputMadeFromAnotherInput_IsMade_WhenTheHoldCoversBoth()
+    public void AnInputMadeOnlyByALockedSchematic_IsShort_InAnOrderPlanToo()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 110, wire: 0, wireUnlocked: true));
+        var engine = Vessel(metal: 100, wire: 0);
+        var recipe = engine.Catalog.Schematics.Get(MakeProbe);
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(recipe.Output, Recipe: MakeProbe));
+
+        Assert.That(plan.Shortages.Select(s => s.Item), Does.Contain(Wire), "the precondition");
+        Assert.That(Line(RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics), Wire).Source, Is.EqualTo(InputSource.Short));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnInputMadeFromAnotherInput_IsMade_WhenTheHoldCoversBoth(bool byOrder)
+    {
+        var supply = SupplyOfAProbe(Vessel(metal: 110, wire: 0, wireUnlocked: true), byOrder);
 
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Wire).MadeFrom, Is.EqualTo(new[] { Metal }));

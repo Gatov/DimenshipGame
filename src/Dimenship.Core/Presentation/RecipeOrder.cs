@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -30,6 +31,13 @@ namespace Dimenship.Core.Presentation;
 /// </summary>
 public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
 {
+    /// <summary>
+    /// The same order as the room programs plan it (<see cref="SimulationEngine.PlanOrder"/>): one run's
+    /// output to the same destination. No recipe is named, so a bot's single recipe is the one planned and
+    /// an input with two recipes is chosen as any order's is (the kilogram economy's Decision 5).
+    /// </summary>
+    public OrderRequest Request => new(Order.Goal, Order.Destination);
+
     /// <summary>
     /// The order for <paramref name="item"/>: one run's output, delivered to the hangar of the
     /// scenario's first mission dock in declaration order when the item is a bot, and to the main
@@ -84,10 +92,7 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
     /// </para>
     /// </summary>
     public static bool UnderWay(WorldSnapshot snapshot, ItemId item) =>
-        Active(snapshot, item) is not null
-        || snapshot.Orders.Any(order => order.State == OrderState.Active && order.Goal.Item == item
-            && order.AssemblyTarget is null
-            && (order.Destination is null || snapshot.Executors.Any(e => e.Hangar == order.Destination)));
+        Active(snapshot, item) is not null || ActiveOrder(snapshot, item) is not null;
 
     /// <summary>
     /// How far the order under way for <paramref name="item"/> has got, in its plan's steps (the
@@ -95,11 +100,23 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
     /// way. It is what ASSEMBLING reads, which once said only that: a playtester could not tell
     /// whether anything was happening and went to the base graph to look. Steps and not a time,
     /// because a changeover or a shortage ahead of the run would make any estimate wrong.
+    /// <para>
+    /// An order's steps are its jobs, and one is done when all its runs are made: an extraction bot's
+    /// order reads <c>STEP 1 OF 2</c> once its metal is refined. A plan is read first, until Task 12.
+    /// </para>
     /// </summary>
     public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item) =>
         Active(snapshot, item) is { } plan
             ? new AssemblyProgress(plan.CompletedTasks, plan.SpawnedTasks.Count)
-            : null;
+            : ActiveOrder(snapshot, item) is { } order
+                ? new AssemblyProgress(order.Jobs.Count(j => j.Made >= j.Runs), order.Jobs.Count)
+                : null;
+
+    private static OrderReading? ActiveOrder(WorldSnapshot snapshot, ItemId item) =>
+        snapshot.Orders.FirstOrDefault(order => order.State == OrderState.Active && order.Goal.Item == item
+            && order.AssemblyTarget is null
+            && (order.Destination is null || order.Destination == snapshot.Hold
+                || snapshot.Executors.Any(e => e.Hangar == order.Destination)));
 
     private static CommittedPlanState? Active(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Plans.FirstOrDefault(plan => plan.State == PlanState.Active && plan.Goal.Item == item

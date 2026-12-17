@@ -15,8 +15,12 @@ public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long N
 
 /// <summary>
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
-/// <paramref name="Held"/> is the part of it held for committed plans (K6b), and the difference is
-/// free.
+/// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what
+/// committed plans hold there (K6b), and what a room's call or an order's delivery has set aside and
+/// its line has not loaded yet (room programs spec, Decision 4). One number for both, because every
+/// reader asks the same question of it, how much could be taken now: an order plans from free stock
+/// and an eject takes only free stock, and a reading that left the set-aside part in would offer the
+/// player material the kernel then refuses.
 /// </summary>
 public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held);
 
@@ -195,7 +199,16 @@ public sealed record RoomState(
     RoomWait Wait,
     ItemAmount? Missing,
     bool SomebodyIsMakingIt,
-    TaskId? Job);
+    TaskId? Job)
+{
+    /// <summary>
+    /// Scrap a cancel left in the room, in milli-units, waiting to be put down before the room does
+    /// anything else (Decision 9). A property beside the positional list, defaulting to none: without
+    /// it a room clearing Scrap read only as goods leaving or storage full, and the player could not
+    /// tell that the cancel they pressed was why.
+    /// </summary>
+    public long PendingScrap { get; init; }
+}
 
 /// <summary>
 /// One job of an order as the shell reads it: its recipe, its room, its runs and the runs made.
@@ -312,7 +325,16 @@ public sealed record TaskInstanceState(
     Priority Priority,
     bool Held,
     TaskId? WaitingOnTask,
-    PlanId? WaitingOnPlan);
+    PlanId? WaitingOnPlan)
+{
+    /// <summary>
+    /// Why the kernel made this haul (room programs spec, Decision 4), or <see cref="HaulPurpose.None"/>
+    /// for a job, a plan's task or one queued by hand. A property beside the positional list, so a view
+    /// can tell a room's call or return, which the kernel makes and forgets by itself, from work the
+    /// player is waiting on: an unload they pressed, or a transfer queued by hand.
+    /// </summary>
+    public HaulPurpose Purpose { get; init; }
+}
 
 /// <summary>
 /// A committed plan as the shell sees it. What it could not supply is omitted on purpose: a stale
@@ -385,6 +407,21 @@ public sealed record WorldSnapshot(
     /// none, as <see cref="PreparationMaterial"/> is.
     /// </summary>
     public IReadOnlyList<OrderReading> Orders { get; init; } = Array.Empty<OrderReading>();
+
+    /// <summary>
+    /// The vessel's main storage, where every room calls from and sends home to (room programs spec,
+    /// Decision 4). Carried so a reading of where goods are going (on their way home, storage full)
+    /// names the storage the kernel means and not one a view guessed; null only on a snapshot built
+    /// by hand.
+    /// </summary>
+    public StorageId? Hold { get; init; }
+
+    /// <summary>
+    /// The item a cancelled factory run becomes (<see cref="ContentCatalog.Scrap"/>), or null on content
+    /// that marks none. Carried so a room's waiting Scrap (<see cref="RoomState.PendingScrap"/>), which is
+    /// an amount and no item, can be listed among the places an item is.
+    /// </summary>
+    public ItemId? Scrap { get; init; }
 }
 
 /// <summary>

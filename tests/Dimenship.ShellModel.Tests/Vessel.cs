@@ -125,6 +125,18 @@ internal sealed class Vessel
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
+    /// <summary>
+    /// The room programs' composer over the same engine (Task 10), bound as the shell will bind it in
+    /// Task 11: plan with the engine's <c>PlanOrder</c>, place with <c>PlaceOrder</c>. Its produce list
+    /// offers the recipes planning never picks by itself, which this composer can order.
+    /// </summary>
+    public OrderComposerModel OrderComposer() =>
+        new(ComposerTargets.Build(Catalog, Scenario), ComposerTargets.Produce(Catalog, Scenario, item => item.Value, byRequest: true))
+        {
+            Planner = Engine.PlanOrder,
+            Placer = plan => Engine.Execute(new PlaceOrder(plan)),
+        };
+
     private ComposerModel Composer(ContentCatalog catalog, Scenario scenario) =>
         new(ComposerTargets.Build(catalog, scenario), ComposerTargets.Produce(catalog, scenario, item => item.Value))
         {

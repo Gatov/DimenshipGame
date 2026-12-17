@@ -13,7 +13,16 @@ the view binds on mount (`Compose`, `Adjust`, `Approver`), and tells the view wh
 re-expanded (`Adjusted`) and when the revision stack was thrown away (`RevisionsCleared`). Its
 choices only set state; the view follows each with `Refresh(snapshot, freshCompose: true)`, which
 says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
-lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
+lists from content once. **`OrderComposerModel` is the room programs' composer** (Task 10), beside
+`ComposerModel`, which Godot still binds until Task 11 switches the screen: no draft, undo, locks, line
+picks or step edits; the player sets the quantity and a job's room (`SetRoom`, kept in the request's
+`Rooms` through every refresh and a quantity change, forgotten with a new target), the plan is made again
+from the request on every `Refresh` through `Planner` (the engine's `PlanOrder`), and `Approve` places it
+once through `Placer` and locks, as the plan composer's lock does; a kernel refusal is kept in `Refused`.
+`ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
+`ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
+`PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
+(`HaulPurpose` Call, Return, Delivery) out of work queued by hand, and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
 plan CANCEL. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,

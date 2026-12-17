@@ -75,9 +75,30 @@ public class EventNewsTests
         Assert.That(EventNews.IsNews(built), Is.True);
         Assert.That(EventNews.Sentence(built, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 is built"));
 
-        var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.PlanCompleted && e.Subject == "extraction_bot");
+        // The demo places orders (Task 10): the bot's is done by its own event, which names the order.
+        var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "extraction_bot").Id.Value;
+        var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted && e.Data["order"] == bot);
         Assert.That(EventNews.IsNews(done), Is.True);
         Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Extraction Bot"));
+    }
+
+    [Test]
+    public void AFinishedRoomOrder_IsNews_InWords_ByItsGoal()
+    {
+        // The room programs' order (Task 10): its event carries the order's id and no item, so the
+        // sentence reads the goal off the snapshot's orders.
+        var vessel = new Vessel();
+        var plan = vessel.Engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(
+            new ItemAmount(new ItemId("component"), 2_000)));
+        Assert.That(vessel.Engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
+        for (var tick = 0; tick < 5_000 && !vessel.Engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.OrderCompleted); tick++)
+        {
+            vessel.Engine.Advance(1);
+        }
+
+        var done = Last(vessel, EventCode.OrderCompleted);
+        Assert.That(EventNews.IsNews(done), Is.True);
+        Assert.That(EventNews.Sentence(done, vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×2 Component"), "worded as a plan's done is");
     }
 
     [Test]

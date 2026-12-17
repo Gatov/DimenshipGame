@@ -1,3 +1,4 @@
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -40,6 +41,13 @@ namespace Dimenship.Core.Presentation;
 /// nothing and ORDER BULKHEADS is a separate press (Decision 3, amended). It has no assembly target:
 /// nothing is commissioned by it.
 /// </para>
+/// <para>
+/// <b>Orders are read beside the plans</b> (room programs plan, Task 10, until Task 12):
+/// <see cref="Order"/> is the newest unfinished order for the material into the slot's buffer, as
+/// <paramref name="Plan"/> is for plans, and <see cref="RemainderRequest"/> is the remainder as an order
+/// asks for it. <paramref name="InHold"/>'s held part already counts what a room's call or a delivery has
+/// set aside (<see cref="ItemStock.Held"/>), which is what an order cannot plan on either.
+/// </para>
 /// </summary>
 public sealed record SpacePreparation(
     SpaceState State,
@@ -50,6 +58,13 @@ public sealed record SpacePreparation(
     PlanId? Plan,
     OrderGoal? Remainder)
 {
+    /// <summary>The newest unfinished order bringing the material into the slot's buffer, or null.</summary>
+    public OrderId? Order { get; init; }
+
+    /// <summary><see cref="Remainder"/> as the room programs order it, or null when nothing is owed.</summary>
+    public OrderRequest? RemainderRequest =>
+        Remainder is { } remainder ? new OrderRequest(remainder.Goal, remainder.Destination) : null;
+
     /// <summary>
     /// Projects <paramref name="slot"/>'s space from a snapshot, or null when the vessel has no
     /// preparation. Throws, as <see cref="ConstructionProgress.For"/> does, when the snapshot has no
@@ -87,6 +102,18 @@ public sealed record SpacePreparation(
             ? new OrderGoal(new ItemAmount(material, space.Owed), executor.LocalStorage)
             : null;
 
-        return new SpacePreparation(space.State, material, space.Price, space.Fitted, inHold, plan, remainder);
+        OrderId? order = null;
+        foreach (var candidate in snapshot.Orders)
+        {
+            if (candidate.State == OrderState.Active
+                && candidate.Goal.Item == material
+                && candidate.Destination == executor.LocalStorage
+                && (order is not { } newest || candidate.Id.Value > newest.Value))
+            {
+                order = candidate.Id;
+            }
+        }
+
+        return new SpacePreparation(space.State, material, space.Price, space.Fitted, inHold, plan, remainder) { Order = order };
     }
 }

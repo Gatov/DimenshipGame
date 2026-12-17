@@ -1,3 +1,4 @@
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -75,9 +76,18 @@ public enum ConstructionPhase
 /// other way would read a plan whose oldest steps have simply aged out of memory as stuck at its
 /// first tick forever.
 /// </para>
+/// <para>
+/// <b>An order is read beside the plans</b> (room programs plan, Task 10, until Task 12 deletes the
+/// plans): the newest order for the slot, by its assembly target or its destination, is attributed first,
+/// and a slot with no order falls back to the plan reading above, so a slot built by either is read once
+/// and never twice. An order is read from its jobs and the rooms on them (<see cref="ForOrder"/>).
+/// </para>
 /// </summary>
 public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReason? BlockedReason, PlanId? Plan)
 {
+    /// <summary>The order building the slot, when an order is what this reads; null for a plan or nothing.</summary>
+    public OrderId? Order { get; init; }
+
     /// <summary>
     /// Projects one slot's construction phase from a snapshot. Pure: calling it twice on the same
     /// snapshot and slot always answers the same way, and nothing about the snapshot or the world
@@ -98,6 +108,11 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         if (executor is null)
         {
             throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
+        }
+
+        if (FindOrder(snapshot, executor) is { } order)
+        {
+            return ForOrder(snapshot, executor, order);
         }
 
         var plan = FindPlan(snapshot, executor.LocalStorage);
@@ -222,6 +237,90 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The order still building an unbuilt slot, or null: <see cref="ActivePlan"/>'s counterpart, for the
+    /// same reason. A cancelled order offers BUILD again.
+    /// </summary>
+    public static OrderId? ActiveOrder(WorldSnapshot snapshot, ExecutorId slot) =>
+        For(snapshot, slot) is { Phase: not ConstructionPhase.Complete, Order: { } id }
+        && snapshot.Orders.FirstOrDefault(o => o.Id == id) is { State: OrderState.Active }
+            ? id
+            : null;
+
+    /// <summary>
+    /// One slot's order read as a phase (room programs spec, Decisions 4 and 7): complete once the slot
+    /// is built or the order has delivered; unplanned once it was cancelled, which builds nothing; queued
+    /// until a job is begun; blocked while a room on one of its jobs is stopped by something the player
+    /// must answer (material nobody is making, a full storage, no power), named by the reason the old
+    /// rules would have given; producing while its jobs are under way; and in transit once every job is
+    /// made and the unit is still on its way to the slot.
+    /// </summary>
+    private static ConstructionProgress ForOrder(WorldSnapshot snapshot, ExecutorState slot, OrderReading order)
+    {
+        ConstructionProgress Read(ConstructionPhase phase, PostponeReason? reason = null) =>
+            new(phase, reason, null) { Order = order.Id };
+
+        if (slot.Built || order.State == OrderState.Complete)
+        {
+            return Read(ConstructionPhase.Complete);
+        }
+
+        if (order.State == OrderState.Cancelled)
+        {
+            return new ConstructionProgress(ConstructionPhase.Unplanned, null, null);
+        }
+
+        var rooms = snapshot.Executors
+            .Where(e => e.Room?.Job is { } job && order.Jobs.Any(j => j.Id == job && j.Made < j.Runs))
+            .Select(e => e.Room!)
+            .ToList();
+        var blocked = rooms.Select(r => r switch
+            {
+                { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false } => PostponeReason.InsufficientInputMaterial,
+                { Wait: RoomWait.StorageFull } => PostponeReason.DestinationFull,
+                { Wait: RoomWait.NoPower } => PostponeReason.InsufficientEnergy,
+                _ => (PostponeReason?)null,
+            })
+            .Where(r => r is not null)
+            .Select(r => r!.Value)
+            .ToList();
+        if (blocked.Count > 0)
+        {
+            return Read(ConstructionPhase.Blocked, PostponeReasons.RootCause(blocked));
+        }
+
+        if (order.Jobs.All(j => j.Made >= j.Runs))
+        {
+            return Read(ConstructionPhase.InTransit);
+        }
+
+        var begun = order.Jobs.Any(j => j.Made > 0)
+            || rooms.Any(r => r.Wait is not (RoomWait.NoOrders or RoomWait.OrdersHeld));
+        return Read(begun ? ConstructionPhase.ProducingUnit : ConstructionPhase.Queued);
+    }
+
+    /// <summary>
+    /// The newest order sending its goods to the slot, by assembly target or by destination, less one
+    /// for the preparation material, which prepares the space and builds nothing (as
+    /// <see cref="FindPlan"/> skips such plans). Newest is the highest id: a cancelled order is followed
+    /// by the one that replaced it.
+    /// </summary>
+    private static OrderReading? FindOrder(WorldSnapshot snapshot, ExecutorState slot)
+    {
+        OrderReading? found = null;
+        foreach (var order in snapshot.Orders)
+        {
+            if ((order.AssemblyTarget == slot.Id || order.Destination == slot.LocalStorage)
+                && order.Goal.Item != snapshot.PreparationMaterial
+                && (found is null || order.Id.Value > found.Id.Value))
+            {
+                found = order;
+            }
+        }
+
+        return found;
     }
 
     /// <summary>

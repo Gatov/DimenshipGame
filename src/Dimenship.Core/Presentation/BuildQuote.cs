@@ -1,3 +1,5 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -20,6 +22,13 @@ namespace Dimenship.Core.Presentation;
 /// may not finish, such as no line from the factory to the slot. Hiding them would put a clean BUILD
 /// over a plan that can never deliver.
 /// </para>
+/// <para>
+/// <b>An order plan is quoted too</b> (room programs plan, Task 10; the draft reading goes in Task 12):
+/// the room of the job making the unit, the stock it uses from storage, its shortages, its warnings in
+/// words (<see cref="Notes"/>, from <see cref="WaitText.Warnings"/>) and its refusal, which is all that
+/// blocks an order. An order plan has no draft issues, so its <see cref="Warnings"/> and
+/// <see cref="Blocking"/> are empty.
+/// </para>
 /// </summary>
 public sealed record BuildQuote(
     ExecutorId Slot,
@@ -31,8 +40,54 @@ public sealed record BuildQuote(
     IReadOnlyList<DraftIssue> Blocking,
     long EstimatedTicks)
 {
-    /// <summary>Whether approval would accept the draft: nothing structural is wrong with it.</summary>
-    public bool Committable => Blocking.Count == 0;
+    /// <summary>Whether approval would accept it: nothing structural is wrong with the draft, and the order plan is not refused.</summary>
+    public bool Committable => Blocking.Count == 0 && Refusal is null;
+
+    /// <summary>An order plan's warnings in the player's words; empty for a draft.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+    /// <summary>Why the order plan cannot be placed, in the kernel's words, or null.</summary>
+    public string? Refusal { get; init; }
+
+    /// <summary>
+    /// The quote of an order plan for a construction unit: what <see cref="For(PlanDraft, SchematicCatalog, StorageId)"/>
+    /// reads off a draft, read off the plan the room programs place. Cost is the stock it uses from storage
+    /// (<see cref="OrderPlan.Uses"/>), which is raw material and any unit already made, never an
+    /// intermediate the plan makes for itself.
+    /// </summary>
+    public static BuildQuote For(OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Request.AssemblyTarget is not { } slot)
+        {
+            throw new ArgumentException(
+                "A build quote reads a construction order, and this plan assembles nothing.", nameof(plan));
+        }
+
+        var unit = plan.Request.Goal.Item;
+        ExecutorId? madeAt = null;
+        foreach (var job in plan.Jobs)
+        {
+            if (catalog.Schematics.TryGet(job.Schematic, out var schematic) && schematic.Output.Item == unit)
+            {
+                madeAt = job.Room;
+            }
+        }
+
+        return new BuildQuote(
+            slot,
+            unit,
+            madeAt,
+            plan.Uses.Select(u => new ItemAmount(u.Item, u.Quantity)).ToList(),
+            plan.Shortages.Select(s => new ItemAmount(s.Item, s.Quantity)).ToList(),
+            Array.Empty<DraftIssue>(),
+            Array.Empty<DraftIssue>(),
+            plan.EstimatedTicks)
+        {
+            Notes = WaitText.Warnings(plan, snapshot, catalog),
+            Refusal = plan.Refusal,
+        };
+    }
 
     public static BuildQuote For(PlanDraft draft, SchematicCatalog schematics, StorageId hold)
     {
