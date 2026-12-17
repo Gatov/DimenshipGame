@@ -60,9 +60,6 @@ public sealed record ItemDto
 
     public string? Unit { get; init; }
 
-    /// <summary>Optional, false when absent: an item the player may not throw away by default.</summary>
-    public bool? Ejectable { get; init; }
-
     /// <summary>Milli-kilograms a piece. Required on a counted item a factory consumes, refused on a weighed one.</summary>
     public long? PieceWeight { get; init; }
 

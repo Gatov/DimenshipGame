@@ -497,7 +497,7 @@ public sealed class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.Ejectable ?? false, dto.PieceWeight));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight));
         }
 
         return result;

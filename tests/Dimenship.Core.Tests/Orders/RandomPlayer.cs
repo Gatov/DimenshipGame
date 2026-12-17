@@ -68,6 +68,9 @@ internal sealed class RandomPlayer
 
     private const long MinedDeposit = 8_000_000;
     private const long EjectPortion = 20_000_000;
+
+    /// <summary>The raw materials, which a trip or the extractor brings back: what random play ejects.</summary>
+    private static readonly ItemId[] RawMaterials = { new("matter_mix"), new("hydrogen"), new("basic_metals") };
     private const int MostReorders = 500;
 
     /// <summary>More passively made input than the extractor makes in about fifteen thousand ticks.</summary>
@@ -575,8 +578,7 @@ internal sealed class RandomPlayer
 
                 break;
             case 7:
-                var ejectable = Catalog.Items.Where(i => i.Ejectable).ToList();
-                var item = ejectable[_random.Next(ejectable.Count)].Id;
+                var item = RawMaterials[_random.Next(RawMaterials.Length)];
                 var free = FreeInHold(item);
                 var quantity = free <= 0 ? 1_000 : 1 + (long)(_random.NextDouble() * free);
                 Do(new EjectStock(item, quantity), out fault, new Dictionary<ItemId, long> { [item] = -quantity });
@@ -1257,7 +1259,7 @@ internal sealed class RandomPlayer
         fault = null;
         var waitedFor = State.Vessel.Facilities.Where(f => f.Built && f.Wait == RoomWait.MissingMaterial && f.Missing is not null)
             .Select(f => f.Missing!.Value.Item).ToHashSet();
-        foreach (var item in Catalog.Items.Where(i => i.Ejectable && i.Id != except && !waitedFor.Contains(i.Id)).Select(i => i.Id))
+        foreach (var item in RawMaterials.Where(i => i != except && !waitedFor.Contains(i)))
         {
             var free = FreeInHold(item);
             if (free > 0)

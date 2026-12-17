@@ -23,9 +23,9 @@ namespace Dimenship.Core.Content;
 /// chose, and a bot would read as <c>1 kg</c> until someone noticed.
 /// </para>
 /// <para>
-/// <paramref name="Ejectable"/> marks what the player may throw out of storage for good: the raw
-/// materials, which a trip or the extractor can bring back. It defaults to false, so an author who
-/// forgets it leaves an item the player cannot lose by a misclick rather than one they can.
+/// No item says whether it may be thrown out: anything in the main storage may be (the owner,
+/// 2026-12-17). An <c>Ejectable</c> mark limited it to the raw materials, and a storage full of made
+/// goods then left the player no way out (random play's finding 7).
 /// </para>
 /// <para>
 /// <paramref name="PieceWeight"/> is what one piece of a counted item weighs, in milli-kilograms
@@ -35,8 +35,7 @@ namespace Dimenship.Core.Content;
 /// </para>
 /// </summary>
 public sealed record ItemDefinition(
-    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, bool Ejectable = false,
-    long? PieceWeight = null)
+    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null)
 {
     /// <summary>
     /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity

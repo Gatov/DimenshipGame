@@ -53,14 +53,6 @@ public class ScrapContentTests
     }
 
     [Test]
-    public void OnlyRawMaterials_MayBeEjected()
-    {
-        Assert.That(
-            Shipped.Catalog.Items.Where(i => i.Ejectable).Select(i => i.Id),
-            Is.EqualTo(new[] { DefaultVessel.MatterMix, DefaultVessel.Hydrogen, DefaultVessel.BasicMetals }));
-    }
-
-    [Test]
     public void NothingShipped_NamesABlankOrATreatmentLine()
     {
         var catalog = Shipped.Catalog;

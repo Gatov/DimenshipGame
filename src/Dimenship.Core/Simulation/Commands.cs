@@ -193,10 +193,10 @@ public sealed record CancelOrder(OrderId Order) : Command;
 
 /// <summary>
 /// Throws <paramref name="Quantity"/> milli-units of an item out of the main storage for good (Decision
-/// 5): the way out of a full storage that always works, because it needs no room anywhere. Only an item
-/// content marks ejectable, and only storage's free stock, never what a room has called and its line
-/// has not loaded yet. Refused, changing nothing, for an unknown item, one not marked ejectable, an
-/// amount that is not positive, and more than is free.
+/// 5): the way out of a full storage that always works, because it needs no room anywhere. Any item
+/// (the owner, 2026-12-17), but only storage's free stock, never what a room has called and its line
+/// has not loaded yet. Refused, changing nothing, for an unknown item, an amount that is not positive,
+/// and more than is free.
 /// </summary>
 public sealed record EjectStock(ItemId Item, long Quantity) : Command;
 

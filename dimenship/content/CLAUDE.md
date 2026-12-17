@@ -88,9 +88,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   only, applied in one place (`ItemQuantity.Format` / `Short`), and changes no quantity: every amount is still milli-units.
   **A counted item a factory consumes requires `pieceWeight`** (milli-kg per piece, positive; refused on a `"kg"` item),
   because a cancelled run is scrapped by weight (room programs spec, Decision 9), and `ItemDefinition.WeightOf` throws
-  for a counted item with none: shipped, a component is 5 kg and a robot module 20.25 kg. Three more fields are optional
-  and default to false: `ejectable` (the raw materials alone, matter mix, hydrogen and basic metals, may be thrown
-  overboard), `scrap` (the item a cancelled run's half-made work becomes; at most one item, read as
+  for a counted item with none: shipped, a component is 5 kg and a robot module 20.25 kg. Two more fields are optional
+  and default to false (an `ejectable` mark went on 2026-12-17, when the owner let the player eject anything in
+  storage): `scrap` (the item a cancelled run's half-made work becomes; at most one item, read as
   `ContentCatalog.Scrap`, and it must be a `"kg"` item and not a bot, since a cancel adds its inputs' weight and sends it
   home to storage) and, on a schematic, `byRequestOnly` (never chosen by a plan's draft; shipped,
   `recycle_scrap`, 80 kg of Scrap for 72 kg of Basic Metals at a reactor, so the planner never turns scrap back into

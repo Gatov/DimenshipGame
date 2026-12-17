@@ -333,7 +333,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Throws stock out of the main storage for good (<see cref="Simulation.EjectStock"/>; Decision 5).
-    /// Only an item content marks ejectable, and only free stock: what is present less what a room has
+    /// Any item (the owner, 2026-12-17: a storage full of made goods, with the raw materials gone, left the
+    /// player no way out, random play's finding 7), but only free stock: what is present less what a room has
     /// called and its line has not loaded, and less what an old plan holds there, since either is
     /// already promised to work under way and an eject that took it would leave that work short with
     /// nothing on any card to say why. It touches no other storage: a room's own stock goes home by the
@@ -341,11 +342,9 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void EjectStock(ItemId item, long quantity)
     {
-        var definition = Catalog.Item(item)
-            ?? throw new ArgumentException($"There is no item {item}.");
-        if (!definition.Ejectable)
+        if (Catalog.Item(item) is null)
         {
-            throw new ArgumentException($"{item} cannot be ejected: only raw materials can be thrown out.");
+            throw new ArgumentException($"There is no item {item}.");
         }
 
         if (quantity <= 0)

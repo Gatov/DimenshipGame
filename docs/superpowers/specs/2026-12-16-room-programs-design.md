@@ -193,9 +193,12 @@ so can production, because factory goods take up more of it than their inputs di
 anyone: rooms, pads and the extractor all wait and say `STORAGE FULL`. A pad's program may manage this
 in a later project. Until then the player has two ways to deal with it:
 
-- **Eject** a portion of a less valuable resource. The player picks the amount and presses twice; it
-  is gone for good. Which items may be ejected is marked in content: Matter Mix, Hydrogen and Basic
-  Metals (designer's proposal). This is the way out that always works, since it needs no room.
+- **Eject** a portion of anything in storage. The player picks the item and the amount and presses
+  twice; it is gone for good. This is the way out that always works, since it needs no room. Only what
+  is free can go: what a room has called and its line has not loaded, and what an old plan holds, stay.
+  (The owner, 2026-12-17. The designer's proposal marked Matter Mix, Hydrogen and Basic Metals alone as
+  ejectable in content; random play then filled storage with made goods once those were gone, and the
+  player had no way out, finding 7 of the first measurements. The mark is gone.)
 - **Convert** resources in a reactor that is free, as an ordinary order. Refining Matter Mix into Basic Metals
   frees most of the space it took.
 
@@ -313,8 +316,8 @@ was either made by a job above it, which is finished, or counted in storage. So 
 
 - another order used the stock: shown, and cancelling and ordering again fixes it;
 - it needs mined material: shown, and a mission fixes it;
-- storage is full: shown, and ejecting fixes it. If nothing ejectable is left, storage is full of made
-  goods, and cancelling and ordering again plans from those goods and uses them up.
+- storage is full: shown, and ejecting fixes it, since anything in storage can be ejected (the owner,
+  2026-12-17; before, only raw materials could be, and storage full of made goods had no way out).
 
 Each exception is visible and has an action the player can take.
 
