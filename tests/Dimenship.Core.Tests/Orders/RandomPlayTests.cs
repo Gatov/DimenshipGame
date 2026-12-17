@@ -1,0 +1,129 @@
+using System.Collections.Concurrent;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Orders;
+
+/// <summary>
+/// Random play, the gate before any screen is built on the room programs (spec, "How we know it works",
+/// item 1; plan Task 8). Each session is one seed of <see cref="RandomPlayer"/> on one vessel: random
+/// orders, cancels, holds, re-ranks, ejects, program changes, launches, unloads and recycling for
+/// <see cref="RandomPlayer.PlayTicks"/> ticks, every tick checked for material that appeared or vanished,
+/// a storage over full and a room standing still without a true cause; then the design's remedies only,
+/// until every order has finished. One seed in ten (the fifth, in the quick suite) is saved and loaded at a tick of its own and must end
+/// its random part byte for byte where its twin, never saved, does.
+/// <para>
+/// Sessions run in parallel, each on its own engine. A failure lists every failing session with its
+/// seed, tick, the rooms and orders as they stood, and the actions that led there; the count of sessions
+/// and failures is written either way, with the remedies the finishing part needed.
+/// </para>
+/// </summary>
+public class RandomPlayTests
+{
+    /// <summary>
+    /// Five seeds a vessel in the quick suite, the fifth saved and loaded, where the brief asked for a
+    /// hundred: a session is 2 to 30 seconds in Release and about twice that in Debug, a hundred of each
+    /// vessel took seven and a half minutes on sixteen cores, and even ten took two and a half minutes in
+    /// Debug, far past the minute the quick suite can spare. The slow suite plays all two thousand of each,
+    /// one in ten saved.
+    /// </summary>
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) => Play(vessel, 1, 5, saveEvery: 5);
+
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    [Category("Slow")]
+    public void RandomPlay_LosesNothing_AndEveryOrderFinishes_TwoThousandSeeds(PlayedVessel vessel) => Play(vessel, 1, 2_000, saveEvery: 10);
+
+    private static void Play(PlayedVessel vessel, int first, int seeds, int saveEvery)
+    {
+        var failures = new ConcurrentBag<(int Seed, string Fault)>();
+        var finished = new ConcurrentBag<long>();
+        var remedies = new ConcurrentDictionary<string, int>();
+        Parallel.For(first, first + seeds, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, seed =>
+        {
+            var saveAt = seed % saveEvery == 0 ? new Random(~seed).Next(1, (int)RandomPlayer.PlayTicks) : (long?)null;
+            var result = RandomPlayer.Play(vessel, seed, saveAt: saveAt);
+            if (result.Fault is not null)
+            {
+                failures.Add((seed, result.Fault));
+                return;
+            }
+
+            finished.Add(result.FinishedAtTick);
+            foreach (var (remedy, count) in result.Remedies)
+            {
+                remedies.AddOrUpdate(remedy, count, (_, sum) => sum + count);
+            }
+
+            if (saveAt is { } at)
+            {
+                var twin = RandomPlayer.Play(vessel, seed, finish: false);
+                if (twin.Fault is not null)
+                {
+                    failures.Add((seed, "the twin, never saved, failed: " + twin.Fault));
+                }
+                else if (twin.PlayedSave != result.PlayedSave)
+                {
+                    failures.Add((seed, $"saved and loaded at tick {at}, it ended its random part unlike its twin"));
+                }
+            }
+        });
+
+        TestContext.Out.WriteLine(
+            $"{vessel}: {seeds} sessions, {failures.Count} failed; last order finished by tick {(finished.IsEmpty ? 0 : finished.Max())} at the latest"
+            + $" (median {(finished.IsEmpty ? 0 : finished.OrderBy(t => t).ElementAt(finished.Count / 2))}); remedies: "
+            + string.Join(", ", remedies.OrderBy(r => r.Key).Select(r => $"{r.Key} {r.Value}")));
+        Assert.That(failures, Is.Empty,
+            $"{failures.Count} of {seeds} sessions failed, seeds {string.Join(", ", failures.Select(f => f.Seed).OrderBy(s => s))}:\n\n"
+            + string.Join("\n\n", failures.OrderBy(f => f.Seed).Take(5).Select(f => f.Fault)));
+    }
+}
+
+/// <summary>One session by hand, for a seed a failure names: its result and how long it took.</summary>
+[Explicit("a single session, run by hand")]
+public class RandomPlaySession
+{
+    [TestCase(PlayedVessel.Stocked, 1)]
+    [TestCase(PlayedVessel.Unfinished, 1)]
+    [TestCase(PlayedVessel.Unfinished, 2)]
+    [TestCase(PlayedVessel.Stocked, 2)]
+    [TestCase(PlayedVessel.Stocked, 4)]
+    [TestCase(PlayedVessel.Stocked, 6)]
+    [TestCase(PlayedVessel.Stocked, 24)]
+    [TestCase(PlayedVessel.Stocked, 59)]
+    [TestCase(PlayedVessel.Stocked, 72)]
+    [TestCase(PlayedVessel.Unfinished, 35)]
+    [TestCase(PlayedVessel.Unfinished, 52)]
+    [TestCase(PlayedVessel.Stocked, 730)]
+    [TestCase(PlayedVessel.Unfinished, 911)]
+    [TestCase(PlayedVessel.Unfinished, 10)]
+    [TestCase(PlayedVessel.Stocked, 10)]
+    public void Play(PlayedVessel vessel, int seed)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var result = RandomPlayer.Play(vessel, seed);
+        TestContext.Out.WriteLine($"{clock.ElapsedMilliseconds} ms, finished at {result.FinishedAtTick}, remedies "
+            + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}")));
+        foreach (var action in result.Actions.SkipWhile(a => !a.Contains("--- finishing")))
+        {
+            TestContext.Out.WriteLine(action);
+        }
+
+        Assert.That(result.Fault, Is.Null, result.Fault);
+    }
+
+    [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
+    public void PlayThese(PlayedVessel vessel, string seeds)
+    {
+        var results = new System.Collections.Concurrent.ConcurrentDictionary<int, RandomPlayResult>();
+        Parallel.ForEach(seeds.Split(',').Select(int.Parse), seed => results[seed] = RandomPlayer.Play(vessel, seed));
+        foreach (var (seed, result) in results.OrderBy(r => r.Key))
+        {
+            TestContext.Out.WriteLine($"seed {seed}: {(result.Fault is null ? "finished" : "FAILED")} at {result.FinishedAtTick}, "
+                + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}")));
+        }
+
+        Assert.That(results.Where(r => r.Value.Fault is not null).Select(r => r.Value.Fault), Is.Empty);
+    }
+}

@@ -171,6 +171,19 @@ internal sealed class MaterialLedger
 
     private void Step()
     {
+        if (StepAndCheck() is { } fault)
+        {
+            Assert.Fail(fault);
+        }
+    }
+
+    /// <summary>
+    /// Advances one tick and answers what appeared or vanished in it, or null when nothing did. The
+    /// check <see cref="Advance"/> asserts, answered as text for a caller that must add its own
+    /// context to a failure (random play names its seed and its actions) before it fails.
+    /// </summary>
+    public string? StepAndCheck()
+    {
         _engine.Advance(1);
         var expected = new Dictionary<ItemId, long>(_weighed);
 
@@ -225,9 +238,10 @@ internal sealed class MaterialLedger
         var before = _weighed;
         Rebase();
         var change = Change(expected, _weighed);
-        Assert.That(change, Is.Empty,
-            $"tick {_engine.State.Clock.Tick}: material appeared or vanished: "
-            + string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"))
-            + "; it changed by " + string.Join(", ", Change(before, _weighed).Select(c => $"{c.Key} {c.Value:+#;-#}")));
+        return change.Count == 0
+            ? null
+            : $"tick {_engine.State.Clock.Tick}: material appeared or vanished: "
+              + string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"))
+              + "; it changed by " + string.Join(", ", Change(before, _weighed).Select(c => $"{c.Key} {c.Value:+#;-#}"));
     }
 }
