@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -336,6 +337,36 @@ public class RoomTests
 
         Assert.That(job.RunActive, Is.True, "fixture: the run is still in hand");
         Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, true)));
+    }
+
+    /// <summary>
+    /// Task 12, C: a call cut short by a hold keeps what it has aboard, which lands in a room that no
+    /// longer wants it and goes straight back to storage. Some of the item is on its way there, so a
+    /// room waiting for it is not told nobody is making it.
+    /// </summary>
+    [Test]
+    public void ACallCutShort_WithCargoAboard_IsHelpComing()
+    {
+        var engine = WithReactorBeta(new ItemAmount(MatterMix, 2 * Kit));
+        var first = Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
+        for (var tick = 0; tick < 20 && !Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new EjectStock(MatterMix, engine.Free(ResourceStorage, MatterMix))), Is.TypeOf<CommandAccepted>());
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorB);
+
+        engine.Advance(1);
+
+        var cut = Hauls(engine, HaulPurpose.Call).Single(h => h.Transfer.Item == MatterMix);
+        Assert.That(cut.LoadedQuantity - cut.MovedQuantity, Is.GreaterThan(0), "fixture: Matter Mix is still aboard the cut call");
+        Assert.That(Hauls(engine, HaulPurpose.Return), Is.Empty, "fixture: none of it has landed and been sent home yet");
+        Assert.That(engine.Free(ResourceStorage, MatterMix), Is.Zero, "fixture: storage has none to call");
+        var beta = Room(engine, ReactorB);
+        Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
+        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
     [Test]

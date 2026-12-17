@@ -210,11 +210,12 @@ public static class WaitText
     /// the kernel says some is: when it says none, nothing here could make it come.
     /// <para>
     /// Two readings of goods already made are kept apart. <see cref="InHand"/> is the kernel's own
-    /// <c>OnItsWayToStorage</c> (Scrap waiting in a room, a return or an unloading not yet landed, a run in
-    /// hand or waiting to be put down, whatever its order): any of it means the room is not stuck, so it
+    /// <c>OnItsWayToStorage</c> (Scrap waiting in a room, a return or an unloading not yet landed, a cut
+    /// call's cargo going back, a run of an order's job in hand or waiting to be put down, whatever its
+    /// order): any of it means the room is not stuck, so it
     /// rules out the loop reading. <see cref="GoingHome"/> is the narrower ON THE WAY: only goods made and
     /// travelling home (and Scrap waiting to go), never a run still being made, which reads BEING MADE,
-    /// and never a transfer queued by hand, which is not goods the vessel made for anyone.
+    /// and never a standing transfer, which is not goods the vessel made for anyone.
     /// </para>
     /// </summary>
     private static HelpReading? Help(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
@@ -291,9 +292,11 @@ public static class WaitText
 
     /// <summary>
     /// Whether some of the item is made and going home to the main storage: Scrap a cancel left in a room,
-    /// which goes home as an ordinary return once put down, or a room's return or a pad's unloading into
-    /// the main storage not yet fully landed. A transfer queued by hand is not counted: nothing says its
-    /// goods were made for anyone, and the kernel does not count it either.
+    /// which goes home as an ordinary return once put down, a room's return or a pad's unloading into
+    /// the main storage not yet fully landed, or cargo aboard a call cut short that goes back to storage
+    /// as it lands (<see cref="TaskInstanceState.GoingHome"/>, Task 12, C). A standing transfer the
+    /// scenario seeded is not counted: nothing says its goods were made for anyone, and the kernel does
+    /// not count it either.
     /// </summary>
     private static bool GoingHome(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
@@ -303,9 +306,9 @@ public static class WaitText
         }
 
         return snapshot.Hold is { } hold && snapshot.Tasks.Any(t => t.State != TaskState.Complete
-            && t.Purpose is HaulPurpose.Return or HaulPurpose.Unload
-            && t.Action is Transfer { Quantity: { } quantity } transfer
-            && transfer.Item == item && transfer.To == hold && t.MovedQuantity < quantity);
+            && t.Action is Transfer { Quantity: { } quantity } transfer && transfer.Item == item
+            && (t.Purpose is HaulPurpose.Return or HaulPurpose.Unload && transfer.To == hold && t.MovedQuantity < quantity
+                || t.GoingHome));
     }
 
     /// <summary>

@@ -511,6 +511,26 @@ internal sealed class StorageMath
     }
 
     /// <summary>
+    /// Whether a room's call has cargo aboard that will go straight back to storage when it lands: its
+    /// room has no kit left to start for the call's job, because a hold or a cancel let the batch go or
+    /// cut it to the kits already started. Such a call was cut to what it had loaded, and what lands is
+    /// more than the batch needs, so the room sends it home. The engine counts it as help coming and the
+    /// snapshot carries it (<see cref="TaskInstanceState.GoingHome"/>) so the room's words can too;
+    /// without it a room waiting for that item was told nobody is making it while it was on its way
+    /// (room programs plan, Task 12, C).
+    /// </summary>
+    public bool CutCallGoingHome(TaskInstance call)
+    {
+        if (call.IsFinished || call.Purpose != HaulPurpose.Call || call.LoadedQuantity <= call.MovedQuantity)
+        {
+            return false;
+        }
+
+        var room = _state.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To);
+        return room?.Batch is not { } batch || batch.Job != call.ForJob || batch.Started >= batch.Kits;
+    }
+
+    /// <summary>
     /// What a room has sent home and its lines have not loaded yet: every unfinished return out of the
     /// storage, at its quantity less what it has loaded. Still in the room and already spoken for, so
     /// it is neither sent home again nor read as a kit.

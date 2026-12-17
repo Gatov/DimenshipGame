@@ -369,9 +369,10 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Whether some of an item is already made and will reach the main storage by itself: Scrap a cancel
     /// left waiting in a room; a return or an unloading to storage not yet fully landed, which counts
-    /// goods in a room that are leaving and cargo aboard alike; or a run of an order's job in hand or
+    /// goods in a room that are leaving and cargo aboard alike; a run of an order's job in hand or
     /// waiting to be put down, whatever its order (a cancelled order's last run is finished, and its
-    /// goods go home). Each is something the player need not do anything for.
+    /// goods go home); or cargo aboard a call cut short, which lands in a room that no longer wants it
+    /// and goes home (<see cref="StorageMath.CutCallGoingHome"/>). Each is something the player need not do anything for.
     /// </summary>
     private bool OnItsWayToStorage(ItemId item)
     {
@@ -401,10 +402,16 @@ public sealed partial class SimulationEngine
             {
                 return true;
             }
+
+            if (task.IsTransfer && task.Transfer.Item == item && _storage.CutCallGoingHome(task))
+            {
+                return true;
+            }
         }
 
         return false;
     }
+
 
     /// <summary>
     /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put

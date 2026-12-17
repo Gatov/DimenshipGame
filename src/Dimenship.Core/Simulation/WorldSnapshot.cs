@@ -326,6 +326,14 @@ public sealed record TaskInstanceState(
     /// player is waiting on, such as an unload they pressed.
     /// </summary>
     public HaulPurpose Purpose { get; init; }
+
+    /// <summary>
+    /// A room's call cut short by a hold or a cancel whose cargo aboard will land in a room that no longer
+    /// wants it and go straight back to storage (<see cref="StorageMath.CutCallGoingHome"/>). The kernel
+    /// counts it as help coming; a view that could not see it would word that help as nobody making
+    /// the item. Defaulting to false, beside the positional list as <see cref="Purpose"/> is.
+    /// </summary>
+    public bool GoingHome { get; init; }
 }
 
 /// <summary>

@@ -453,7 +453,8 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
     /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
-    /// unloading to storage not fully landed, or a run of an order's job in hand or waiting to be put down.
+    /// unloading to storage not fully landed, a run of an order's job in hand or waiting to be put down, or
+    /// cargo aboard a call cut short that its room no longer wants.
     /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
     /// still read <see cref="SomebodyMakes"/> alone, as before.
     /// </summary>
@@ -463,7 +464,19 @@ internal sealed class RandomPlayer
             && (((t.Purpose == HaulPurpose.Return || t.Purpose == HaulPurpose.Unload)
                  && t.Transfer.Item == item && t.Transfer.To == Hold && t.MovedQuantity < (t.Transfer.Quantity ?? 0))
                 || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && State.Orders.Owning(t.Id) is not null
-                    && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)));
+                    && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
+                || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
+                    && NoKitLeftFor(t))));
+
+    /// <summary>
+    /// Whether a call's room has no kit left to start for the call's job (Task 12, C): no batch, a batch
+    /// for another job, or every kit started. Its cargo aboard is then more than the room needs, and goes
+    /// home as it lands.
+    /// </summary>
+    private bool NoKitLeftFor(TaskInstance call) =>
+        State.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To)?.Batch is not { } batch
+        || batch.Job != call.ForJob
+        || batch.Started >= batch.Kits;
 
     /// <summary>Whether a built passive source makes the item, or a job of an order not held, in another room, has runs of it left.</summary>
     private bool SomebodyMakes(ExecutorId? waiting, ItemId item)
