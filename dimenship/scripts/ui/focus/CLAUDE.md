@@ -104,7 +104,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   line is dashed. Double-clicking an unbuilt card opens Operations on building it (its order while
   `ConstructionProgress.ActiveOrder` names one, else the Build composer on that slot) through
   `OperationsRequested`. `ActiveOrder`, not `For(...)`, is what a control navigates by: `For`
-  keeps attributing a cancelled build, which is right for a phase and a dead end for a button.
+  names a finished build order as the slot's, which is right for a phase and a dead end for a button
+  (a cancelled one it reads as unplanned, naming no order).
   `ExecutorCard.Refresh` reads `ExecutorState.Built` off every snapshot delivery, which is what
   re-chromes a card the tick commissioning sets it — there is no separate `FacilityBuilt` event
   handler, because the snapshot already carries the flag on every delivery there is one to read.

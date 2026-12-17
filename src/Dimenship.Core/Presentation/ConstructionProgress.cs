@@ -84,10 +84,11 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     }
 
     /// <summary>
-    /// The order still building an unbuilt slot, or null: null too for a built slot and one whose order
-    /// was cancelled or finished without commissioning it. <see cref="For"/> keeps attributing an order
-    /// whatever its state, which is right for reading a phase and wrong for choosing where a control
-    /// sends the player: a cancelled order offers BUILD again.
+    /// The order still building an unbuilt slot, or null: null too for a built slot, for one whose newest
+    /// order was cancelled (<see cref="For"/> reads it unplanned and names no order, so the slot offers
+    /// BUILD again), and for one whose order finished without commissioning it. <see cref="For"/> names a
+    /// finished order as the slot's, which is right for reading a phase (complete) and wrong for choosing
+    /// where a control sends the player, so a control navigates by this and never by <see cref="For"/>.
     /// </summary>
     public static OrderId? ActiveOrder(WorldSnapshot snapshot, ExecutorId slot) =>
         For(snapshot, slot) is { Phase: not ConstructionPhase.Complete, Order: { } id }

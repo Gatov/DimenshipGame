@@ -12,12 +12,15 @@ namespace Dimenship.Ui;
 /// <summary>One production facility: what it is set up for, what it is doing, and how far in.</summary>
 public sealed partial class ExecutorCard : NodeCard
 {
-    private string QueuedTasks(WorldSnapshot snapshot)
-    {
-        var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(
-            t => t.Executor == _id && t.State != TaskState.Complete);
-        return queued == 1 ? "1 TASK QUEUED" : $"{queued} TASKS QUEUED";
-    }
+    /// <summary>
+    /// What a facility that is not a room has to say on its queue line: what it makes, for one set up
+    /// for a recipe (the extractor's standing order, <c>MAKES HYDROGEN</c>), and nothing for one that is
+    /// not (a Launch Pad). It once counted TASKS QUEUED, which on the extractor was its one standing
+    /// order for ever and on a pad was 0 for ever, since nothing in play queues work any more (ruling R31,
+    /// Task 12 fix round 1).
+    /// </summary>
+    private static string Standing(ExecutorState executor) =>
+        executor.Configured is { } recipe ? $"MAKES {Labels.Makes(recipe)}" : string.Empty;
 
     private readonly ExecutorId _id;
     private readonly StorageId _buffer;
@@ -139,7 +142,8 @@ public sealed partial class ExecutorCard : NodeCard
         // spec, Decision 2), so a count of queued tasks read 0 over a room working through four orders.
         var tasks = executor.Room is not null && RoomReport.For(snapshot, ShellContent.Catalog, _id) is { } room
             ? room.Jobs.Count == 1 ? "1 JOB" : $"{room.Jobs.Count} JOBS"
-            : QueuedTasks(snapshot);
+            : Standing(executor);
+        var lead = tasks.Length > 0 ? $"{tasks} · " : string.Empty;
 
         // The facility's own buffer has no card of its own — it is drawn here — so this line is
         // the only place on the graph that a facility starved of input can be seen filling or
@@ -147,8 +151,8 @@ public sealed partial class ExecutorCard : NodeCard
         // empty: the two look identical on a meter and mean entirely different things.
         var buffer = snapshot.Storages.FirstOrDefault(s => s.Id == _buffer);
         _queue.Text = buffer is null
-            ? $"{tasks} · BUFFER ABSENT"
-            : $"{tasks} · BUF {Units.FormatPermille(buffer.FillPermille)}";
+            ? $"{lead}BUFFER ABSENT"
+            : $"{lead}BUF {Units.FormatPermille(buffer.FillPermille)}";
 
         // The same reading as the text beside it, down the card's right edge, so a buffer filling
         // toward full is visible across a graph of cards without any of them being read.

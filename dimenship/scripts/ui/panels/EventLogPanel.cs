@@ -348,7 +348,6 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.ExpeditionReturned => ("BACK ", ShellPalette.StateOk),
             EventCode.ExpeditionLaunched => ("LAUNC", ShellPalette.TextPrimary),
             EventCode.ExpeditionCancelled => ("CANCL", ShellPalette.TextPrimary),
-            EventCode.TaskQueued => ("QUEUE", ShellPalette.TextPrimary),
             EventCode.StoryFlagRecorded => ("STORY", ShellPalette.TextPrimary),
             EventCode.SpacePreparationStarted => ("PREP ", ShellPalette.TextPrimary),
             EventCode.SwitchOverStarted => ("SWTCH", ShellPalette.TextPrimary),

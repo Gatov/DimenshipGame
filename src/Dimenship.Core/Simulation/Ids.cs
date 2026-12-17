@@ -275,7 +275,13 @@ public enum EventCategory
 /// </summary>
 public enum EventCode
 {
-    /// <summary>A task was added to an executor's queue.</summary>
+    /// <summary>
+    /// A task was added to an executor's queue. <b>No longer written</b> (Task 12 fix round 1, ruling
+    /// R30): nothing in play queues work, since a room's jobs are in no queue and a passive source's
+    /// standing order and a scenario's standing hauls are seeded before the first tick, and seeding
+    /// emitted nothing. It stays because the enum is saved by name and appended to, never edited, so
+    /// removing the first member would only make an old journal entry unreadable for nothing.
+    /// </summary>
     TaskQueued,
 
     /// <summary>One execution of a schematic began. Inputs were consumed this tick.</summary>

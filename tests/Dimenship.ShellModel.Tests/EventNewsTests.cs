@@ -160,7 +160,7 @@ public class EventNewsTests
         vessel.Engine.Advance(300);
         var routine = vessel.Engine.Snapshot.RecentEvents
             .Where(e => e.Code is EventCode.RunStarted or EventCode.RunCompleted or EventCode.TransferStarted
-                or EventCode.TransferCompleted or EventCode.TaskQueued or EventCode.TaskCompleted)
+                or EventCode.TransferCompleted or EventCode.TaskCompleted)
             .ToList();
 
         Assert.That(routine, Is.Not.Empty, "the vessel did some routine work to judge");

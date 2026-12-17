@@ -543,6 +543,48 @@ public class WorldSaveTests
             "the two worlds differ somewhere the snapshot does not show");
     }
 
+    [Test]
+    public void FiveHundredTicks_ASave_AndFiveHundredMore_EqualAThousand()
+    {
+        // The save contract as the kernel's notes word it, to the tick: advance 500, save, load, advance
+        // 500 more, against 1,000 in one go, byte for byte. The test above saves wherever a room is first
+        // mid-batch; this one saves at the round number whatever the rooms are doing, with two orders still
+        // under way on the stocked vessel at the save (five times the test above's, which both finish by
+        // then), so a value the engine keeps to itself diverges here as well.
+        var catalog = Shipped.Catalog;
+
+        static SimulationEngine Ordered()
+        {
+            var engine = Shipped.StockedEngine();
+            foreach (var request in new[]
+                     {
+                         new OrderRequest(new ItemAmount(DefaultVessel.Component, 800_000)),
+                         new OrderRequest(new ItemAmount(DefaultVessel.Module, 100_000)),
+                     })
+            {
+                var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(request)));
+                Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
+            }
+
+            return engine;
+        }
+
+        var interrupted = Ordered();
+        interrupted.Advance(500);
+        Assert.That(interrupted.State.Orders.Ranked, Is.Not.Empty, "fixture: an order is still under way at the save");
+        var resumed = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, interrupted.State), catalog));
+        resumed.Advance(500);
+
+        var straight = Ordered();
+        straight.Advance(1_000);
+
+        Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));
+        Assert.That(
+            WorldSave.Write(catalog, resumed.State),
+            Is.EqualTo(WorldSave.Write(catalog, straight.State)),
+            "the two worlds differ somewhere the snapshot does not show");
+    }
+
     private static readonly ProgramId FullLoad = new("full_load");
 
     /// <summary>
