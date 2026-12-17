@@ -34,8 +34,8 @@ public sealed record BeatEntered(int Visit, string BeatId, SimulationEngine Engi
 /// an <c>OrderGoal</c> and a transfer per item. No beat's text, aim or trip changed. The rooms run the
 /// shipped default program, a batch of one, so the evidence bot's 28 runs of Technical Materials are
 /// called, made and sent home one at a time, and that beat takes 709 ticks where the plan's streamed legs
-/// took 406; the build and the first bot are quicker (146 and 128 ticks, from 205 and 121), and the
-/// crew is home 49 ticks before the latest the reply allows, where it was 32.
+/// took 406; the build is quicker (146 ticks, from 205) and the first bot a little slower (128, from
+/// 121), and the crew is home 49 ticks before the latest the reply allows, where it was 32.
 /// </para>
 /// </summary>
 public static class DemoPlaythrough

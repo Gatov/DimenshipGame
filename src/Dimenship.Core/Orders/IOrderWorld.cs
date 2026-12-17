@@ -106,4 +106,13 @@ public interface IOrderWorld
     /// </para>
     /// </summary>
     long StorageVolumeAfter(IReadOnlyList<ItemAmount> takenOut, IReadOnlyList<ItemAmount> putIn);
+
+    /// <summary>
+    /// An item's label, for a refusal the composer shows as it is: a player reads Basic Metals, not
+    /// <c>basic_metals</c>. The id when the catalog has no such item.
+    /// </summary>
+    string LabelOf(ItemId item);
+
+    /// <summary>A room's name as the player reads it (<c>WorldState.NameOf</c>); the id for a room the vessel lacks.</summary>
+    string NameOf(ExecutorId room);
 }

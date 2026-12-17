@@ -102,9 +102,11 @@ public static class WaitText
                 continue;
             }
 
-            warnings.Add(Mined(catalog, shortage.Item)
-                ? $"NEEDS {Amount(item, shortage.Quantity)}: MINING ONLY"
-                : $"NOTHING ABOARD MAKES {Upper(item)}");
+            // The room's own test (Missing): NOTHING ABOARD MAKES only when no recipe in the catalog
+            // makes it, locked or not; an item a locked recipe makes can be made once it is opened.
+            warnings.Add(Mined(catalog, shortage.Item) ? $"NEEDS {Amount(item, shortage.Quantity)}: MINING ONLY"
+                : NothingMakes(catalog, shortage.Item) ? $"NOTHING ABOARD MAKES {Upper(item)}"
+                : $"NEEDS {Amount(item, shortage.Quantity)} · NOBODY IS MAKING {Pronoun(item, shortage.Quantity)}");
         }
 
         foreach (var use in plan.Uses)
@@ -143,7 +145,7 @@ public static class WaitText
         /// <summary>A job is making it, a passive source gathers it, or the snapshot cannot tell more.</summary>
         BeingMade,
 
-        /// <summary>Nothing is making it; some already made is on its way to storage.</summary>
+        /// <summary>Nothing is making it; some already made is on its way home to storage (a return or an unloading).</summary>
         OnTheWay,
 
         /// <summary>Its makers are rooms that each wait, in the end, on one of the others.</summary>
@@ -182,6 +184,14 @@ public static class WaitText
     /// <summary>
     /// What the snapshot shows of the help the kernel says is coming for a waiting room. Read only when
     /// the kernel says some is: when it says none, nothing here could make it come.
+    /// <para>
+    /// Two readings of goods already made are kept apart. <see cref="InHand"/> is the kernel's own
+    /// <c>OnItsWayToStorage</c> (Scrap waiting in a room, a return or an unloading not yet landed, a run in
+    /// hand or waiting to be put down, whatever its order): any of it means the room is not stuck, so it
+    /// rules out the loop reading. <see cref="GoingHome"/> is the narrower ON THE WAY: only goods made and
+    /// travelling home (and Scrap waiting to go), never a run still being made, which reads BEING MADE,
+    /// and never a transfer queued by hand, which is not goods the vessel made for anyone.
+    /// </para>
     /// </summary>
     private static HelpReading? Help(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
     {
@@ -193,20 +203,20 @@ public static class WaitText
         var item = missing.Item;
         var makers = RoomsMaking(snapshot, catalog, item, waiting.Id);
         var passive = PassiveMakers(snapshot, catalog, item);
-        var onTheWay = OnItsWay(snapshot, catalog, item);
+        var goingHome = GoingHome(snapshot, catalog, item);
 
         if (makers.Count == 0 && passive.Count == 0)
         {
-            return onTheWay ? new HelpReading(HelpKind.OnTheWay, Array.Empty<string>()) : null;
+            return goingHome ? new HelpReading(HelpKind.OnTheWay, Array.Empty<string>()) : null;
         }
 
-        if (passive.Count == 0 && !onTheWay && Loop(snapshot, catalog, waiting) is { Count: > 0 } loop)
+        if (passive.Count == 0 && !InHand(snapshot, catalog, item) && Loop(snapshot, catalog, waiting) is { Count: > 0 } loop)
         {
             return new HelpReading(HelpKind.Loop, loop);
         }
 
         var holdFull = HoldIsFull(snapshot);
-        if ((!onTheWay || holdFull)
+        if ((!goingHome || holdFull)
             && makers.All(m => m.Room?.Wait == RoomWait.StorageFull)
             && passive.All(p => holdFull || p.BlockReason == PostponeReason.DestinationFull))
         {
@@ -256,12 +266,12 @@ public static class WaitText
             .ToList();
 
     /// <summary>
-    /// Whether the snapshot shows some of the item already made and travelling to storage: Scrap a
-    /// cancel left in a room, or an unfinished transfer into the main storage not yet fully landed (a
-    /// room's return or a pad's unloading). The kernel's own reading counts a run in hand as well, which
-    /// here is still being made.
+    /// Whether some of the item is made and going home to the main storage: Scrap a cancel left in a room,
+    /// which goes home as an ordinary return once put down, or a room's return or a pad's unloading into
+    /// the main storage not yet fully landed. A transfer queued by hand is not counted: nothing says its
+    /// goods were made for anyone, and the kernel does not count it either.
     /// </summary>
-    private static bool OnItsWay(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
+    private static bool GoingHome(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
         if (item == catalog.Scrap && snapshot.Executors.Any(e => e.Room is { PendingScrap: > 0 }))
         {
@@ -269,19 +279,36 @@ public static class WaitText
         }
 
         return snapshot.Hold is { } hold && snapshot.Tasks.Any(t => t.State != TaskState.Complete
+            && t.Purpose is HaulPurpose.Return or HaulPurpose.Unload
             && t.Action is Transfer { Quantity: { } quantity } transfer
             && transfer.Item == item && transfer.To == hold && t.MovedQuantity < quantity);
     }
+
+    /// <summary>
+    /// The kernel's <c>OnItsWayToStorage</c> read off the snapshot: goods going home
+    /// (<see cref="GoingHome"/>), or a room's run of the item in hand or waiting to be put down, whatever
+    /// its order. Help in hand: a room waiting on it is not stuck.
+    /// </summary>
+    private static bool InHand(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
+        GoingHome(snapshot, catalog, item)
+        || snapshot.Executors.Any(e => e.Room is not null && e.RunOutput is { } output && output.Item == item);
 
     private static bool HoldIsFull(WorldSnapshot snapshot) =>
         snapshot.Hold is { } hold
         && snapshot.Storages.FirstOrDefault(s => s.Id == hold) is { FillPermille: >= StorageArchetype.FullHold };
 
     /// <summary>
-    /// The rooms of a true loop the waiting room is in, by label, or none. A room is
-    /// in one when it lacks material, nothing travelling or passive brings it, and every room with a job
-    /// making it is itself in the loop: the largest such set, found by striking out, until none is left
-    /// to strike, any room one of whose makers is not in it. What is left waits only on itself.
+    /// The loop the waiting room is stuck on, by label, or none. The stuck rooms are those that lack
+    /// material with no passive source and no help in hand, and whose every maker is itself stuck: the
+    /// largest such set, found by striking out, until none is left to strike, any room one of whose makers
+    /// is not in it. A stuck room waits only on stuck rooms, so following its makers always comes to a loop.
+    /// <para>
+    /// A room on a loop (it can reach itself back through its makers) names its loop, the rooms that reach
+    /// it and that it reaches, in the order it reaches them and itself last. A room behind a loop is not
+    /// in it and nothing it does could free it, so it names the first loop it reaches and not itself. Only
+    /// one loop is ever named: a loop that reaches another, which never reaches back, is a second loop, and
+    /// merging them would send the player to break a loop that is not theirs to break.
+    /// </para>
     /// </summary>
     private static IReadOnlyList<string> Loop(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
     {
@@ -290,45 +317,65 @@ public static class WaitText
         {
             if (executor.Room is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Missing: { } missing }
                 && PassiveMakers(snapshot, catalog, missing.Item).Count == 0
-                && !OnItsWay(snapshot, catalog, missing.Item))
+                && !InHand(snapshot, catalog, missing.Item))
             {
                 makersOf[executor.Id] = RoomsMaking(snapshot, catalog, missing.Item, executor.Id);
             }
         }
 
-        var loop = makersOf.Where(m => m.Value.Count > 0).Select(m => m.Key).ToHashSet();
+        var stuck = makersOf.Where(m => m.Value.Count > 0).Select(m => m.Key).ToHashSet();
         bool struck;
         do
         {
-            struck = loop.RemoveWhere(id => makersOf[id].Any(maker => !loop.Contains(maker.Id))) > 0;
+            struck = stuck.RemoveWhere(id => makersOf[id].Any(maker => !stuck.Contains(maker.Id))) > 0;
         }
         while (struck);
 
-        if (!loop.Contains(waiting.Id))
+        if (!stuck.Contains(waiting.Id))
         {
             return Array.Empty<string>();
         }
 
-        // The rooms the waiting room waits on, through the loop, and itself.
-        var reached = new HashSet<ExecutorId> { waiting.Id };
-        var frontier = new Stack<ExecutorId>(reached);
-        while (frontier.Count > 0)
+        // Every stuck room the waiting room reaches through its makers, in the order it reaches them:
+        // breadth first, each room's makers in declaration order.
+        var reach = Reach(makersOf, waiting.Id);
+        var onLoop = reach.Contains(waiting.Id);
+        var loopOf = onLoop ? waiting.Id : reach.First(id => Reach(makersOf, id).Contains(id));
+        var members = Reach(makersOf, loopOf).Where(id => Reach(makersOf, id).Contains(loopOf)).ToHashSet();
+
+        var labels = snapshot.Executors.ToDictionary(e => e.Id, e => e.Label.ToUpperInvariant());
+        var named = reach.Where(id => id != waiting.Id && members.Contains(id)).Select(id => labels[id]).ToList();
+        if (onLoop)
         {
-            foreach (var maker in makersOf[frontier.Pop()])
+            named.Add(labels[waiting.Id]);
+        }
+
+        return named;
+    }
+
+    /// <summary>
+    /// The rooms <paramref name="from"/> reaches through its makers, breadth first in declaration order,
+    /// not counting itself unless a path leads back to it.
+    /// </summary>
+    private static List<ExecutorId> Reach(IReadOnlyDictionary<ExecutorId, IReadOnlyList<ExecutorState>> makersOf, ExecutorId from)
+    {
+        var order = new List<ExecutorId>();
+        var seen = new HashSet<ExecutorId>();
+        var queue = new Queue<ExecutorId>();
+        queue.Enqueue(from);
+        while (queue.Count > 0)
+        {
+            foreach (var maker in makersOf[queue.Dequeue()])
             {
-                if (reached.Add(maker.Id))
+                if (seen.Add(maker.Id))
                 {
-                    frontier.Push(maker.Id);
+                    order.Add(maker.Id);
+                    queue.Enqueue(maker.Id);
                 }
             }
         }
 
-        // The rooms it waits on first, in declaration order, and the waiting room last: the sentence is
-        // about the rooms the player is not looking at.
-        return snapshot.Executors.Where(e => reached.Contains(e.Id) && e.Id != waiting.Id)
-            .Append(waiting)
-            .Select(e => e.Label.ToUpperInvariant())
-            .ToList();
+        return order;
     }
 
     // ---- Planning's passive shortfall -----------------------------------------------------------

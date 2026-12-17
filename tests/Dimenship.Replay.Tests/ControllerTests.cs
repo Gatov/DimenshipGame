@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -135,6 +136,49 @@ public class ControllerTests
         Assert.That(result.ControllerOrders.Single().PlacedAtTick, Is.Null);
         Assert.That(result.ControllerOrders.Single().Refusal, Is.Not.Empty);
         Assert.That((result.Interventions, result.Assignments), Is.EqualTo((1, 0)));
+    }
+
+    /// <summary>
+    /// Orders components at tick 0 and, from tick 1, reads the hold's free metal as a policy does,
+    /// beside the same number worked out from the hauls: present less what every unfinished call or
+    /// delivery out of the hold has still to load.
+    /// </summary>
+    private sealed class ReadsFreeMetal : IController
+    {
+        public string Name => "reads free metal";
+
+        public List<(long Read, long Expected, long SetAside)> Readings { get; } = new();
+
+        public void Decide(ControllerContext context)
+        {
+            var metal = new ItemId("basic_metals");
+            if (context.Now == 0)
+            {
+                context.Order(new ItemAmount(new ItemId("component"), 16_000));
+                return;
+            }
+
+            var snapshot = context.Snapshot;
+            var hold = snapshot.Hold!.Value;
+            var setAside = snapshot.Tasks
+                .Where(t => t.State != TaskState.Complete && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                    && t.Action is Transfer { Quantity: not null } transfer && transfer.From == hold && transfer.Item == metal)
+                .Sum(t => ((Transfer)t.Action).Quantity!.Value - t.LoadedQuantity);
+            var present = snapshot.Storages.Single(s => s.Id == hold).Items.Single(i => i.Id == metal).Amount;
+            Readings.Add((context.FreeInHold(metal), present - setAside, setAside));
+        }
+    }
+
+    [Test]
+    public void FreeInHold_SubtractsWhatRoomsHaveSetAside_Once()
+    {
+        // The snapshot's held stock counts what calls and deliveries have set aside (Task 10), and
+        // FreeInHold took it off a second time, so replenishment ordered for stock the hold had.
+        var reader = new ReadsFreeMetal();
+        Run(OneDemand("component", 1_000, 40), reader);
+
+        Assert.That(reader.Readings.Any(r => r.SetAside > 0), Is.True, "fixture: no call ever set metal aside");
+        Assert.That(reader.Readings.Select(r => r.Read), Is.EqualTo(reader.Readings.Select(r => r.Expected)));
     }
 
     [Test]

@@ -143,6 +143,159 @@ public class WaitTextTests
         Assert.That(WaitText.For(travelling, Shipped.Catalog, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · ON THE WAY"));
     }
 
+    [Test]
+    public void ThreeRoomsWaitingInACircle_AreNamed_InTheOrderTheRoomReachesThem_ItselfLast()
+    {
+        // The reactor waits on Components the first factory makes, which waits on Robot Modules the
+        // second makes, which waits on Basic Metals the reactor makes.
+        var snapshot = WithJobs(WithRooms(Shipped.Engine().Snapshot,
+                (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Short(DefaultVessel.Module, 4_000)),
+                (DefaultVessel.FactoryB, Short(DefaultVessel.BasicMetals, 800_000))),
+            Job(1, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA),
+            Job(3, DefaultVessel.AssembleModules, DefaultVessel.FactoryB));
+
+        Assert.That(Text(snapshot, DefaultVessel.ReactorA),
+            Is.EqualTo("NEEDS 2 COMPONENTS · FACTORY ALPHA, FACTORY BETA AND MATTER REACTOR ALPHA ARE WAITING ON EACH OTHER"));
+        Assert.That(Text(snapshot, DefaultVessel.FactoryB),
+            Is.EqualTo("NEEDS 800 kg BASIC METALS · MATTER REACTOR ALPHA, FACTORY ALPHA AND FACTORY BETA ARE WAITING ON EACH OTHER"));
+    }
+
+    [Test]
+    public void ARoomWaitingBehindALoop_NamesTheLoop_AndNotItself()
+    {
+        // Factory Beta waits on Components; Factory Alpha makes them and waits on the reactor, which
+        // waits on Factory Alpha. Factory Beta is behind the loop and not in it, so nothing it does
+        // could free it: the loop is what the player must break.
+        var snapshot = WithJobs(WithRooms(Shipped.Engine().Snapshot,
+                (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Short(DefaultVessel.BasicMetals, 800_000)),
+                (DefaultVessel.FactoryB, Short(DefaultVessel.Component, 2_000))),
+            Job(1, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA));
+
+        Assert.That(Text(snapshot, DefaultVessel.FactoryB),
+            Is.EqualTo("NEEDS 2 COMPONENTS · FACTORY ALPHA AND MATTER REACTOR ALPHA ARE WAITING ON EACH OTHER"));
+        Assert.That(Text(snapshot, DefaultVessel.ReactorA),
+            Is.EqualTo("NEEDS 2 COMPONENTS · FACTORY ALPHA AND MATTER REACTOR ALPHA ARE WAITING ON EACH OTHER"),
+            "a room behind the loop is never named as part of it");
+    }
+
+    [Test]
+    public void TwoSeparateLoops_AreNeverNamedAsOne()
+    {
+        // Loop one: Reactor Alpha and Factory Alpha. Loop two: Reactor Beta and Factory Beta. Factory
+        // Alpha's Basic Metals are made by both reactors, so loop one reaches loop two; loop two
+        // never reaches back.
+        var snapshot = WithJobs(WithRooms(Shipped.Engine().Snapshot,
+                (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Short(DefaultVessel.BasicMetals, 800_000)),
+                (DefaultVessel.ReactorB, Short(DefaultVessel.Module, 4_000)),
+                (DefaultVessel.FactoryB, Short(DefaultVessel.TechnicalMaterials, 1_000))),
+            Job(1, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA),
+            Job(3, DefaultVessel.SeparateBasic, DefaultVessel.ReactorB),
+            Job(4, DefaultVessel.SeparateTechnical, DefaultVessel.ReactorB),
+            Job(5, DefaultVessel.AssembleModules, DefaultVessel.FactoryB));
+
+        Assert.That(Text(snapshot, DefaultVessel.ReactorA),
+            Is.EqualTo("NEEDS 2 COMPONENTS · FACTORY ALPHA AND MATTER REACTOR ALPHA ARE WAITING ON EACH OTHER"));
+        Assert.That(Text(snapshot, DefaultVessel.ReactorB),
+            Is.EqualTo("NEEDS 4 ROBOT MODULES · FACTORY BETA AND MATTER REACTOR BETA ARE WAITING ON EACH OTHER"));
+    }
+
+    [Test]
+    public void ARunInHand_OfWhateverOrder_BreaksALoopReading_AndReadsBeingMade()
+    {
+        // The kernel counts a run in hand as help coming whatever its order (OnItsWayToStorage): the
+        // two rooms are not stuck on each other while Factory Gamma presses Components.
+        var loop = WithJobs(WithRooms(Shipped.Engine().Snapshot,
+                (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Short(DefaultVessel.BasicMetals, 800_000))),
+            Job(1, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA));
+
+        var pressing = WithRunInHand(loop, DefaultVessel.FactoryC, DefaultVessel.Component, 4_000);
+
+        Assert.That(Text(pressing, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 2 COMPONENTS · BEING MADE"));
+    }
+
+    [Test]
+    public void ARunInHand_WithNobodyElseMakingIt_ReadsBeingMade_NotOnTheWay()
+    {
+        var snapshot = WithRunInHand(
+            WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000))),
+            DefaultVessel.FactoryC, DefaultVessel.Component, 4_000);
+
+        Assert.That(Text(snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 2 COMPONENTS · BEING MADE"));
+    }
+
+    [Test]
+    public void OnlyAReturnOrAnUnload_IsOnTheWay_NotAnyTransferIntoStorage()
+    {
+        var waiting = WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryB, Short(DefaultVessel.Component, 2_000)));
+        WorldSnapshot With(HaulPurpose purpose) => waiting with
+        {
+            Tasks = waiting.Tasks
+                .Append(Haul(DefaultVessel.Component, 4_000, DefaultVessel.FactoryABuffer, DefaultVessel.ResourceStorage, purpose))
+                .ToList(),
+        };
+
+        Assert.That(Text(With(HaulPurpose.Return), DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · ON THE WAY"));
+        Assert.That(Text(With(HaulPurpose.Unload), DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · ON THE WAY"));
+        Assert.That(Text(With(HaulPurpose.None), DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · BEING MADE"),
+            "a transfer queued by hand is not goods made and going home");
+    }
+
+    [Test]
+    public void GoodsOnTheWay_BesideARoomMakingMore_ReadBeingMade()
+    {
+        var waiting = WithJobs(WithRooms(Shipped.Engine().Snapshot,
+                (DefaultVessel.FactoryB, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Room(RoomWait.None))),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA));
+        var both = waiting with
+        {
+            Tasks = waiting.Tasks.Append(Haul(DefaultVessel.Component, 4_000, DefaultVessel.FactoryABuffer, DefaultVessel.ResourceStorage)).ToList(),
+        };
+
+        Assert.That(Text(both, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · BEING MADE"));
+    }
+
+    [Test]
+    public void StorageIsFull_IsNotSaid_WhileOneMakerCanWork()
+    {
+        var engine = Shipped.Engine();
+        var waiting = WithJobs(WithFullHold(WithRooms(engine.Snapshot,
+                (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Room(RoomWait.StorageFull)),
+                (DefaultVessel.FactoryB, Room(RoomWait.None)))),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA),
+            Job(3, DefaultVessel.PressComponents, DefaultVessel.FactoryB));
+
+        Assert.That(Text(waiting, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 2 COMPONENTS · BEING MADE"));
+        Assert.That(Text(WithRooms(waiting, (DefaultVessel.FactoryB, Room(RoomWait.StorageFull))), DefaultVessel.ReactorA),
+            Is.EqualTo("NEEDS 2 COMPONENTS · STORAGE IS FULL"), "and said once neither can");
+    }
+
+    [Test]
+    public void TwoExtractors_GatherTwiceAsFast()
+    {
+        var engine = Shipped.Engine();
+        engine.Advance(1);
+        var snapshot = engine.Snapshot;
+        var extractor = snapshot.Executors.Single(e => e.Id == DefaultVessel.Extractor01);
+        var two = snapshot with
+        {
+            Executors = snapshot.Executors.Append(extractor with { Id = new ExecutorId("extractor_02") }).ToList(),
+        };
+        var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000));
+
+        Assert.That(WaitText.Warnings(plan, two, Shipped.Catalog),
+            Is.EqualTo(new[] { "NEEDS 210,000 kg HYDROGEN · ABOUT 88 HOURS TO GATHER" }), "87.5 hours, rounded");
+    }
+
     // ---- A plan's warnings ----------------------------------------------------------------------
 
     [Test]
@@ -162,6 +315,17 @@ public class WaitTextTests
 
         Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog),
             Is.EqualTo(new[] { "NOTHING ABOARD MAKES SCRAP" }));
+    }
+
+    [Test]
+    public void APlanShortOfAnItemALockedRecipeMakes_SaysNobodyIsMakingIt_NotThatNothingAboardDoes()
+    {
+        // The same test as the room's: a recipe in the catalog makes it, so it can be made aboard once
+        // the recipe is opened; nothing is making it for this plan.
+        var plan = Plan(new ItemAmount(DefaultVessel.Module, 1_000), shortages: new[] { new Shortage(DefaultVessel.Component, 2_000) });
+
+        Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog),
+            Is.EqualTo(new[] { "NEEDS 2 COMPONENTS · NOBODY IS MAKING THEM" }));
     }
 
     [Test]
@@ -242,7 +406,28 @@ public class WaitTextTests
                 .ToList(),
         };
 
-    private static TaskInstanceState Haul(ItemId item, long quantity, StorageId from, StorageId to) =>
+    private static TaskInstanceState Haul(
+        ItemId item, long quantity, StorageId from, StorageId to, HaulPurpose purpose = HaulPurpose.Return) =>
         new(new TaskId(9_999), DefaultVessel.FactoryAReturn, new Transfer(item, quantity, from, to), TaskState.Running,
-            null, null, 0, MovedQuantity: 0, LoadedQuantity: quantity, 0, 0, null, Priority.Normal, false, null, null);
+            null, null, 0, MovedQuantity: 0, LoadedQuantity: quantity, 0, 0, null, Priority.Normal, false, null, null)
+        {
+            Purpose = purpose,
+        };
+
+    private static RoomState Short(ItemId item, long quantity) =>
+        Room(RoomWait.MissingMaterial, new ItemAmount(item, quantity), somebody: true);
+
+    private static WorldSnapshot WithJobs(WorldSnapshot snapshot, params JobState[] jobs) =>
+        snapshot with { Orders = new[] { Order(1, 0, Bulkhead, jobs) } };
+
+    /// <summary>A run in hand in <paramref name="room"/>, of a job of no order the snapshot shows.</summary>
+    private static WorldSnapshot WithRunInHand(WorldSnapshot snapshot, ExecutorId room, ItemId item, long quantity) =>
+        snapshot with
+        {
+            Executors = snapshot.Executors
+                .Select(e => e.Id == room ? e with { RunOutput = new ItemAmount(item, quantity) } : e)
+                .ToList(),
+        };
+
+    private static string Text(WorldSnapshot snapshot, ExecutorId room) => WaitText.For(snapshot, Shipped.Catalog, room);
 }

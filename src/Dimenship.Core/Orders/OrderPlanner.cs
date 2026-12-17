@@ -249,7 +249,7 @@ public static class OrderPlanner
             var runs = RunsFor(deficit, schematic);
             if (runs > int.MaxValue)
             {
-                _refusal = $"{schematic.Id} would need more runs than one job can hold.";
+                _refusal = $"{RecipeWords(schematic)} would need more runs than one job can hold.";
                 return;
             }
 
@@ -258,12 +258,29 @@ public static class OrderPlanner
             {
                 if (_visited.Contains(input.Item))
                 {
-                    _refusal = $"The recipes that make {input.Item} go round in a loop.";
+                    _refusal = $"The recipes that make {_world.LabelOf(input.Item)} go round in a loop.";
                     return;
                 }
 
                 AddNeed(input.Item, input.Quantity * runs);
             }
+        }
+
+        /// <summary>
+        /// A recipe in the player's words: its output and what it is made from, <c>Basic Metals from
+        /// Matter Mix</c>, because a recipe has no label of its own and its output alone does not say
+        /// which of two recipes was refused. A recipe with no inputs is its output alone.
+        /// </summary>
+        private string RecipeWords(SchematicDefinition schematic)
+        {
+            var output = _world.LabelOf(schematic.Output.Item);
+            var inputs = schematic.Inputs.Select(i => _world.LabelOf(i.Item)).ToList();
+            return inputs.Count switch
+            {
+                0 => output,
+                1 => $"{output} from {inputs[0]}",
+                _ => $"{output} from {string.Join(", ", inputs.Take(inputs.Count - 1))} and {inputs[^1]}",
+            };
         }
 
         /// <summary>
@@ -406,7 +423,7 @@ public static class OrderPlanner
 
                     if (chosen is null)
                     {
-                        _refusal ??= $"{picked} cannot run {schematic.Id}.";
+                        _refusal ??= $"{_world.NameOf(picked)} cannot run {RecipeWords(schematic)}.";
                         continue;
                     }
                 }
@@ -423,7 +440,7 @@ public static class OrderPlanner
 
                     if (chosen is null)
                     {
-                        _refusal ??= $"No room can run {schematic.Id}.";
+                        _refusal ??= $"No room can run {RecipeWords(schematic)}.";
                         continue;
                     }
                 }

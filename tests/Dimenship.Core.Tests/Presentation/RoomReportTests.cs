@@ -84,6 +84,60 @@ public class RoomReportTests
     }
 
     [Test]
+    public void TheTimeShares_OfARoomWithNoHistory_AreEmpty_NotAHundredPercentOfAnything()
+    {
+        var engine = Shipped.Engine();
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.FactoryA).Utilization.Measured, Is.Zero, "fixture");
+
+        Assert.That(RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!.Time, Is.Empty);
+    }
+
+    [Test]
+    public void AnOrderARoomIsWorkingOn_IsMaking_AndIsDoneByWhatItsLastJobMade()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA).Room!.Wait == RoomWait.None);
+
+        var row = OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == order.Id);
+        Assert.That(row.Status, Is.EqualTo("MAKING"));
+        Assert.That(row.Jobs.Single(j => j.Room == DefaultVessel.FactoryA).Now, Is.True);
+
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == order.Id).Jobs[^1].Made >= 2);
+        var reading = engine.Snapshot.Orders.Single(o => o.Id == order.Id);
+        var perRun = Shipped.Catalog.Schematics.Get(reading.Jobs[^1].Schematic).Output.Quantity;
+        Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == order.Id).Done,
+            Is.EqualTo(Math.Min(reading.Jobs[^1].Made * perRun, 32_000L)));
+    }
+
+    [Test]
+    public void AConstructionOrderWhoseUnitIsMade_IsDelivering_AndIsDoneByWhatArrived()
+    {
+        var engine = Shipped.Engine();
+        var slot = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA);
+        var request = ConstructionOrder.For(engine.Catalog.Facility(slot.Archetype)!, slot.Id, slot.LocalStorage)!.Request;
+        var placed = (CommandAccepted)engine.Execute(new PlaceOrder(engine.PlanOrder(request)));
+        var id = placed.Order!.Value;
+
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == id) is { State: OrderState.Active } o && o.Jobs.All(j => j.Made >= j.Runs));
+
+        var row = OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == id);
+        Assert.That(row.Status, Is.EqualTo("DELIVERING"));
+        Assert.That(row.Done, Is.EqualTo(engine.Snapshot.Orders.Single(o => o.Id == id).Delivered).And.Zero,
+            "a slot's order is done by what arrived, and the unit is made but not there");
+    }
+
+    private static void AdvanceUntil(SimulationEngine engine, Func<WorldSnapshot, bool> done)
+    {
+        for (var tick = 0; tick < 3_000 && !done(engine.Snapshot); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(done(engine.Snapshot), "fixture: the condition never held");
+    }
+
+    [Test]
     public void AnythingNotARoom_HasNoReport()
     {
         var snapshot = Shipped.Engine().Snapshot;

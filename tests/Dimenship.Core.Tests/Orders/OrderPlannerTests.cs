@@ -228,8 +228,8 @@ public class OrderPlannerTests
             Assert.That(beta.Jobs.Single().Room, Is.EqualTo(ReactorB));
             Assert.That(beta.Jobs.Single().EstimatedTicks, Is.EqualTo(516));
             Assert.That(beta.Refusal, Is.Null);
-            Assert.That(factory.Refusal, Is.EqualTo("factory_a cannot run separate_basic."));
-            Assert.That(noWayHome.Refusal, Is.EqualTo("reactor_c cannot run separate_basic."));
+            Assert.That(factory.Refusal, Is.EqualTo("Factory Alpha cannot run Basic Metals from Matter Mix."));
+            Assert.That(noWayHome.Refusal, Is.EqualTo("reactor_c cannot run Basic Metals from Matter Mix."), "a room the fake names nothing is named by its id");
         });
     }
 
@@ -247,7 +247,7 @@ public class OrderPlannerTests
 
         Assert.That(withLine.Jobs.Single().Room, Is.EqualTo(FactoryB));
         Assert.That(withLine.Refusal, Is.Null);
-        Assert.That(withoutLine.Refusal, Is.EqualTo("No room can run assemble_extraction_bot."));
+        Assert.That(withoutLine.Refusal, Is.EqualTo("No room can run Extraction Bot from Basic Metals."));
     }
 
     [Test]
@@ -318,7 +318,7 @@ public class OrderPlannerTests
         var plan = OrderPlanner.Plan(
             World(), new(new(Bulkhead, long.MaxValue), Recipe: recipe is null ? null : new SchematicId(recipe)));
 
-        Assert.That(plan.Refusal, Is.EqualTo("assemble_bulkheads would need more runs than one job can hold."));
+        Assert.That(plan.Refusal, Is.EqualTo("Bulkhead from Basic Metals and Component would need more runs than one job can hold."));
         Assert.That(plan.Jobs.Select(j => j.Runs), Is.All.Positive);
     }
 
@@ -336,7 +336,7 @@ public class OrderPlannerTests
         var plan = OrderPlanner.Plan(
             new FakeOrderWorld(loop).Factory(FactoryA), new(new(a, 1_000)));
 
-        Assert.That(plan.Refusal, Is.EqualTo("The recipes that make a go round in a loop."));
+        Assert.That(plan.Refusal, Is.EqualTo("The recipes that make a go round in a loop."), "an item the catalog lacks is named by its id");
     }
 
     private static SchematicDefinition Recipe(string id, ItemId output, ItemId input) => new()

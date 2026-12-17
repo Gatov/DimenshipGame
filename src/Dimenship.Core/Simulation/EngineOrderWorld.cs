@@ -130,6 +130,13 @@ internal sealed class EngineOrderWorld(
     /// </remarks>
     public StorageId? HangarFor(ItemId item) => acceptance.IsBot(item) ? Hangar : null;
 
+    public string LabelOf(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
+
+    public string NameOf(ExecutorId room) =>
+        state.Vessel.Facilities.FirstOrDefault(f => f.Id == room) is { } facility
+            ? WorldState.NameOf(catalog, facility)
+            : room.Value;
+
     private StorageId? Hangar => state.Vessel.Facilities.FirstOrDefault(f => f.Hangar is not null)?.Hangar;
 
     /// <inheritdoc />

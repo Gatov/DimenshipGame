@@ -84,33 +84,17 @@ public sealed class ControllerContext
 
     /// <summary>
     /// What the hold has of an item that nothing has set aside, read off the snapshot: present less
-    /// what plans hold there (none, in a run of orders) less what every unfinished haul out of the
-    /// hold has still to load. In a run of orders every transfer out of the hold is a room's call or
-    /// an order's delivery, so this is the free stock an order plans from and an eject may take
-    /// (room programs spec, Decisions 4 and 5), and a controller reading it never disagrees with the
-    /// kernel it orders through.
+    /// its held part, which counts what plans hold there (none, in a run of orders) and what every
+    /// unfinished call or delivery out of the hold has still to load (<see cref="ItemStock.Held"/>). That
+    /// is the free stock an order plans from and an eject may take (room programs spec, Decisions 4 and 5),
+    /// so a controller reading it never disagrees with the kernel it orders through. It once summed the
+    /// hauls itself as well, and took set-aside stock off twice once the snapshot counted it, so
+    /// replenishment ordered for stock the hold had.
     /// </summary>
     public long FreeInHold(ItemId item)
     {
-        var snapshot = Snapshot;
-        var stock = snapshot.Storages.Single(s => s.Id == Hold).Items.FirstOrDefault(i => i.Id == item);
-        if (stock is null)
-        {
-            return 0;
-        }
-
-        var aside = 0L;
-        foreach (var task in snapshot.Tasks)
-        {
-            if (task.State != TaskState.Complete
-                && task.Action is Transfer { Quantity: { } quantity } transfer
-                && transfer.From == Hold && transfer.Item == item)
-            {
-                aside += Math.Max(0, quantity - task.LoadedQuantity);
-            }
-        }
-
-        return Math.Max(0, stock.Amount - stock.Held - aside);
+        var stock = Snapshot.Storages.Single(s => s.Id == Hold).Items.FirstOrDefault(i => i.Id == item);
+        return stock is null ? 0 : Math.Max(0, stock.Amount - stock.Held);
     }
 
     /// <summary>One command through <see cref="SimulationEngine.Execute"/>.</summary>

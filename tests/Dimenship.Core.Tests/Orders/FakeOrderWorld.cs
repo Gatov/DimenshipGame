@@ -35,6 +35,15 @@ internal sealed class FakeOrderWorld : IOrderWorld
 
     public SchematicCatalog Schematics { get; }
 
+    /// <summary>The shipped label, or the id for an item a test made up.</summary>
+    public string LabelOf(ItemId item) => Shipped.Catalog.Item(item)?.Label ?? item.Value;
+
+    /// <summary>The shipped vessel's name for a room it has, or the id for a room a test made up.</summary>
+    public string NameOf(ExecutorId room) =>
+        Shipped.DefaultVessel.Facilities.FirstOrDefault(f => f.Id == room) is { } facility
+            ? facility.NameOverride ?? Shipped.Catalog.Facility(facility.Archetype)!.Label
+            : room.Value;
+
     public StorageId Storage => Hold;
 
     public IReadOnlyList<RoomView> Rooms => _rooms;
