@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Godot;
@@ -193,7 +192,7 @@ public sealed partial class LoadoutStrip : PanelContainer
             _assembleButton.Text = state switch
             {
                 AssembleState.Armed => "CONFIRM ASSEMBLE",
-                AssembleState.HangarFull => Labels.Issue(DraftIssueKind.HangarFull),
+                AssembleState.HangarFull => "HANGAR FULL",
                 _ => "ASSEMBLE",
             };
         }

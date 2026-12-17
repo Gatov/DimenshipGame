@@ -170,10 +170,6 @@ public sealed class UtilizationWindow
             ExecutorStatus.AllQueuedTasksBlocked => reason switch
             {
                 PostponeReason.InsufficientInputMaterial or PostponeReason.InsufficientSourceMaterial
-
-                    // Input that is aboard and held for another plan is, to this facility, input
-                    // it does not have. The cause is named on the task (MaterialClaimed).
-                    or PostponeReason.MaterialClaimed
                     => UtilizationCategory.MissingMaterial,
                 PostponeReason.DestinationFull or PostponeReason.OutputRouteUnavailable
                     or PostponeReason.RouteUnsafe
@@ -181,13 +177,7 @@ public sealed class UtilizationWindow
                 PostponeReason.InsufficientEnergy or PostponeReason.InsufficientFuel
                     or PostponeReason.ComputeDeferred
                     => UtilizationCategory.Throttled,
-                PostponeReason.SafetyLock or PostponeReason.ConditionNotMet
-                    or PostponeReason.PrerequisiteMissing
-
-                    // A task-level reason: an executor running the winner is not blocked, so no
-                    // facility carries it. Held if one ever did — passed over by a decision, not
-                    // stopped by the physical world.
-                    or PostponeReason.Outranked
+                PostponeReason.SafetyLock or PostponeReason.PrerequisiteMissing
                     => UtilizationCategory.Held,
                 _ => throw new InvalidOperationException(
                     $"A blocked executor with reason '{reason?.ToString() ?? "none"}' has no category."),

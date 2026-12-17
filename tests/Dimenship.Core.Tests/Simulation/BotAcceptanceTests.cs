@@ -7,8 +7,8 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// Launch holoscreen spec Decision 2: a bot is accepted by a hangar and by the buffer of a facility
-/// whose type works it, and nowhere else, and a hangar takes bots only. Refused at <c>Enqueue</c>,
-/// and never at the belt head.
+/// whose type works it, and nowhere else, and a hangar takes bots only. Refused at the order
+/// (<c>OrderPlanner</c>, <c>PlaceOrder</c>), and never at the belt head.
 /// </summary>
 public class BotAcceptanceTests
 {
@@ -49,9 +49,6 @@ public class BotAcceptanceTests
             .Transport(new ExecutorId("factory_hangar"), FactoryBuffer, Hangar, throughputPerTick: 10_000)
             .Transport(HangarToPad, Hangar, PadHold, throughputPerTick: 10_000);
 
-    private static TaskScript Move(ItemId item, long quantity, StorageId from, StorageId to) =>
-        new(Array.Empty<Condition>(), new Transfer(item, quantity, from, to));
-
     [Test]
     public void ABot_IsAcceptedByAHangar_AndByTheBufferOfAFacilityTypeThatWorksIt_AndNowhereElse()
     {
@@ -88,38 +85,5 @@ public class BotAcceptanceTests
                     $"{item.Id} at {storage.Id}");
             }
         }
-    }
-
-    [Test]
-    public void ATransferOfABotIntoTheMainHold_IsRefusedAtEnqueue_NamingTheHangar()
-    {
-        var engine = Vessel().Engine();
-
-        var refusal = Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(Move(Bot, 1_000, FactoryBuffer, Hold), FactoryReturn));
-
-        Assert.That(refusal!.Message, Does.Contain("hangar"));
-    }
-
-    [Test]
-    public void ATransferOfABotIntoAPadsHold_IsRefusedAtEnqueue()
-    {
-        var engine = Vessel().Engine();
-
-        var refusal = Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(Move(Bot, 1_000, Hangar, PadHold), HangarToPad));
-
-        Assert.That(refusal!.Message, Does.Contain("hangar"));
-    }
-
-    [Test]
-    public void AnOrdinaryItemIntoTheHangar_IsRefusedAtEnqueue_WithTheBotSentence()
-    {
-        var engine = Vessel().Engine();
-
-        var refusal = Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(Move(Ore, 1_000, FactoryBuffer, Hangar), new ExecutorId("factory_hangar")));
-
-        Assert.That(refusal!.Message, Does.Contain("hangar"));
     }
 }

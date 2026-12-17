@@ -1,7 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
-using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -54,7 +53,7 @@ public sealed partial class SimulationEngine
         var task = new TaskInstance
         {
             Id = State.Tasks.Mint(),
-            Script = new TaskScript(Array.Empty<Condition>(), new Transfer(amount.Item, amount.Quantity, from, to)),
+            Script = new TaskScript(new Transfer(amount.Item, amount.Quantity, from, to)),
             ExecutorId = line.Id,
             EnqueuedAtTick = State.Clock.Tick,
             Purpose = purpose,
@@ -107,7 +106,7 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            haul.Replace(new TaskScript(haul.Script.Conditions, transfer with { Quantity = haul.LoadedQuantity }));
+            haul.Replace(new TaskScript(transfer with { Quantity = haul.LoadedQuantity }));
             var line = _linesById[haul.ExecutorId];
             if (line.Current == haul.Id)
             {
@@ -187,7 +186,7 @@ public sealed partial class SimulationEngine
     /// Unloads a Launch Pad's hold (<see cref="Simulation.UnloadPad"/>; Decision 7, the player's
     /// press): one <see cref="HaulPurpose.Unload"/> haul per item in it, the whole of what is there, on
     /// the fastest built line home to storage. Each loads only what storage can take
-    /// (<see cref="CanLoadHaul"/>), so a full storage makes it wait at the pad, reading
+    /// (<see cref="CanLoad"/>), so a full storage makes it wait at the pad, reading
     /// <see cref="PostponeReason.DestinationFull"/>, and nothing is lost; ejecting resumes it.
     /// <para>
     /// A second press while one is unloading is refused: what a press sends home is what the hold
@@ -272,39 +271,5 @@ public sealed partial class SimulationEngine
 
         hauler.Queue.Remove(task.Id);
         State.Tasks.Forget(task.Id);
-    }
-
-    /// <summary>
-    /// How much a haul may load now: the least of the line's throughput, what it still asks for, what
-    /// is at its source, and what its destination will take with every cargo aboard counted
-    /// (<see cref="StorageMath.RoomForHaul"/>). The room budget is not asked: a room's call already
-    /// fitted the kit, and nothing else books room in the room programs (Decision 5).
-    /// <para>
-    /// The source is read as it stands, set-aside stock included, because the stock set aside is this
-    /// haul's own; a call is only ever made when storage's free stock covers it, so a haul never loads
-    /// another's.
-    /// </para>
-    /// </summary>
-    private bool CanLoadHaul(TransportInstance hauler, TaskInstance task, out long quantity, out PostponeReason reason)
-    {
-        var transfer = task.Transfer;
-        var outstanding = (transfer.Quantity ?? 0) - task.LoadedQuantity;
-        quantity = Math.Min(Math.Min(Throughput(hauler), outstanding), Available(transfer.From, transfer.Item));
-        if (quantity <= 0)
-        {
-            quantity = 0;
-            reason = PostponeReason.InsufficientSourceMaterial;
-            return false;
-        }
-
-        quantity = Math.Min(quantity, _storage.RoomForHaul(transfer.To, transfer.Item));
-        if (quantity > 0)
-        {
-            reason = PostponeReason.SafetyLock;
-            return true;
-        }
-
-        reason = PostponeReason.DestinationFull;
-        return false;
     }
 }

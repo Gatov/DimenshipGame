@@ -388,8 +388,6 @@
     "recycle_scrap"
   ],
 
-  "initialTasks": [],
-
   "initialTransfers": [
     { "item": "hydrogen", "from": "extractor_buffer", "to": "resource_storage", "executor": "extractor_out" }
   ]

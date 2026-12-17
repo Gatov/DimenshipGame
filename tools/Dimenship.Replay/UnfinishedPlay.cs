@@ -142,7 +142,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             return;
         }
 
-        var order = rules.MinerOrder.Order;
+        var order = rules.MinerOrder.Request;
         OrderUnlessItWaitsForNothing(context, rules, order.Goal, order.Destination, assemble: null);
     }
 

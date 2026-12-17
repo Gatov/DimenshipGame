@@ -1,7 +1,5 @@
 using System;
-using Dimenship.Core.Planning;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Godot;
@@ -201,7 +199,7 @@ public sealed partial class SimulationDriver : Node
     {
         if (FaultMessage is not null)
         {
-            return new CommandRefused(command, FaultMessage, Array.Empty<DraftIssue>());
+            return new CommandRefused(command, FaultMessage);
         }
 
         CommandResult result;
@@ -212,12 +210,12 @@ public sealed partial class SimulationDriver : Node
         catch (Exception e)
         {
             Fault(e);
-            return new CommandRefused(command, FaultMessage!, Array.Empty<DraftIssue>());
+            return new CommandRefused(command, FaultMessage!);
         }
 
         // An order its free stock already covers, or one a cancel just finished, can complete inside
         // the command itself, so this is checked here too rather than only after Advance.
-        CheckPlanCompleted();
+        CheckOrderCompleted();
         return result;
     }
 
@@ -246,7 +244,7 @@ public sealed partial class SimulationDriver : Node
             return;
         }
 
-        CheckPlanCompleted();
+        CheckOrderCompleted();
     }
 
     private void Fault(Exception e)
@@ -257,8 +255,7 @@ public sealed partial class SimulationDriver : Node
     }
 
     /// <summary>
-    /// Watches <see cref="WorldSnapshot.RecentEvents"/> for an <see cref="EventCode.OrderCompleted"/> (or an
-    /// old plan's <see cref="EventCode.PlanCompleted"/>, until Task 12 removes the plans)
+    /// Watches <see cref="WorldSnapshot.RecentEvents"/> for an <see cref="EventCode.OrderCompleted"/>
     /// the player has not seen yet, and pauses on the first one found: the order's completion is the
     /// player's next turn, not something to keep running past. Only the events emitted since the
     /// last look are scanned — <see cref="WorldSnapshot.TotalEventsEmitted"/> against the window's
@@ -267,7 +264,7 @@ public sealed partial class SimulationDriver : Node
     /// events than the window holds still catches the completion as long as it is still in the
     /// window when this runs.
     /// </summary>
-    private void CheckPlanCompleted()
+    private void CheckOrderCompleted()
     {
         var snapshot = _engine.Snapshot;
         var newCount = snapshot.TotalEventsEmitted - _lastCheckedEventTotal;
@@ -283,7 +280,7 @@ public sealed partial class SimulationDriver : Node
 
         for (var i = start; i < events.Count; i++)
         {
-            if (events[i].Code is EventCode.PlanCompleted or EventCode.OrderCompleted)
+            if (events[i].Code == EventCode.OrderCompleted)
             {
                 PauseForCompletion();
                 return;

@@ -77,6 +77,19 @@ public class CoreAssemblyTests
         Assert.That(offenders, Is.Empty);
     }
 
+    [Test]
+    public void NothingLeft_KnowsPlansClaimsOrPriorities()
+    {
+        // The room programs replaced plans, claims, priority levels and room budgets (room programs
+        // spec, "What goes away"). A type of one of these names left in the kernel is the old rules
+        // kept alive under the new ones, which is the mixed world Task 12 exists to end.
+        var gone = new[] { "ProductionPlan", "CommittedPlan", "ClaimLedger", "RoomBudget", "Admission", "PlanDraft", "Priority" };
+
+        var left = Core.GetTypes().Select(t => t.Name).Where(gone.Contains).ToList();
+
+        Assert.That(left, Is.Empty);
+    }
+
     private static bool IsFloating(Type type)
     {
         var bare = Nullable.GetUnderlyingType(type) ?? type;

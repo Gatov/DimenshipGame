@@ -137,9 +137,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   no CHOOSE (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
   `SimulationEngine.MostBatchRuns`), WAIT, TIME shares (named by `WaitText.Time`, so
   the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and
-  LOCAL STORAGE under them. A facility not on a program still reads its old QUEUE (`FacilityQueue`) until
-  Task 12, and no row opens a plan. **A storage** lists HELD from `Presentation/HeldStock` (who holds it:
-  a room's call, a delivery to a slot, an old plan's claim), which per item sums to the HELD figure beside
+  LOCAL STORAGE under them. A facility that is no room (the extractor) shows its RUN and OUTPUT and
+  LOCAL STORAGE, and nothing else; the old QUEUE of tasks went with the plans at Task 12. **A storage** lists
+  HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside
   the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
   Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`, armed for that item and
   amount (`SubjectGate`): a change of either, by the player or by a refresh clamping the amount to what is left,

@@ -9,8 +9,8 @@ namespace Dimenship.Core.Tests.Orders;
 
 /// <summary>
 /// Orders in the world (room programs spec, Decisions 1 to 3 and 10): placed from a plan, ranked in
-/// one strict list, never moved, and every room on a program with a batch size. Nothing works on an
-/// order yet; these hold what the world keeps, and what a refusal leaves alone.
+/// one strict list, never moved, and every room on a program with a batch size. These hold what the
+/// world keeps, and what a refusal leaves alone; the rooms' work on an order is in <c>RoomTests</c>.
 /// </summary>
 public class OrderCommandTests
 {
@@ -33,6 +33,30 @@ public class OrderCommandTests
     private static OrderId[] Ranked(SimulationEngine engine) => engine.State.Orders.Ranked.Select(o => o.Id).ToArray();
 
     [Test]
+    public void APlacedOrder_KeepsItsRecipe_WhenStorageChangesUnderIt()
+    {
+        // Moved from the old RecipeChoiceTests.ACommittedOrder_NeverChangesItsRecipe (Task 12): the
+        // recipe is chosen when the order is planned, and placing records it; nothing replans it later.
+        var engine = Shipped.Engine();
+        var goal = new ItemAmount(BasicMetals, engine.Available(ResourceStorage, BasicMetals) + 50_000);
+        var placed = Place(engine, new OrderRequest(goal));
+        Assert.That(Recipes(engine, placed), Is.EqualTo(new[] { SeparateBasic }), "fixture: Matter Mix pays for it");
+
+        // Nothing has been called before the first tick, so all of it is free.
+        var mix = engine.Available(ResourceStorage, MatterMix);
+        Assert.That(engine.Execute(new EjectStock(MatterMix, mix)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.PlanOrder(new OrderRequest(goal)).Jobs.Select(j => j.Schematic),
+            Does.Not.Contain(SeparateBasic), "fixture: a fresh plan would choose another recipe now");
+
+        engine.Advance(5);
+
+        Assert.That(Recipes(engine, placed), Is.EqualTo(new[] { SeparateBasic }));
+    }
+
+    private static SchematicId[] Recipes(SimulationEngine engine, Order order) =>
+        order.Jobs.Select(j => engine.State.Tasks.Task(j)!.Produce!.Schematic).ToArray();
+
+    [Test]
     public void ANewOrder_JoinsAtTheBottom()
     {
         var engine = Shipped.Engine();
@@ -53,8 +77,8 @@ public class OrderCommandTests
         Assert.That(job.ExecutorId, Is.EqualTo(FactoryA));
         Assert.That(engine.State.Orders.Owning(job.Id), Is.SameAs(third));
 
-        // The old rules work on queues, and a job is in none, so they never run it: its room's
-        // program does (RoomTests), and the job stays out of every queue while it runs.
+        // A room runs its program and never reads a queue, so a job is in none, before it runs and
+        // while it runs (RoomTests).
         Assert.That(engine.State.Vessel.Facilities.SelectMany(f => f.Queue), Does.Not.Contain(job.Id));
         engine.Advance(50);
         Assert.That(engine.State.Vessel.Facilities.SelectMany(f => f.Queue), Does.Not.Contain(job.Id));
@@ -82,7 +106,7 @@ public class OrderCommandTests
             var ordinary = new TaskInstance
             {
                 Id = engine.State.Tasks.Mint(),
-                Script = new TaskScript(Array.Empty<Core.Programs.Condition>(), new Produce(PressComponents, 1)),
+                Script = new TaskScript(new Produce(PressComponents, 1)),
                 ExecutorId = FactoryA,
                 EnqueuedAtTick = 0,
                 State = TaskState.Complete,

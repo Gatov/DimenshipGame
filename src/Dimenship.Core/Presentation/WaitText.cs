@@ -10,8 +10,8 @@ namespace Dimenship.Core.Presentation;
 /// <summary>
 /// A room's wait and an order plan's warnings in the player's words (room programs spec, Decisions 1,
 /// 5, 6 and 11): <c>WAITING FOR DELIVERY</c>, <c>NEEDS 2 COMPONENTS · NOBODY IS MAKING THEM</c>,
-/// <c>WILL OVERFILL STORAGE</c>. Projected from the snapshot and the catalog and thrown away, like
-/// <see cref="WaitCause"/>, which words the old rules' waits the same way.
+/// <c>WILL OVERFILL STORAGE</c>. Projected from the snapshot and the catalog and thrown away, as the
+/// old rules' wait causes were until they went (room programs plan, Task 12).
 /// <para>
 /// <b>Readings, never rules.</b> The kernel names why a room waits (<see cref="RoomWait"/>, with what is
 /// missing and whether help is coming); everything here only words that answer, and where the snapshot
@@ -310,12 +310,15 @@ public static class WaitText
 
     /// <summary>
     /// The kernel's <c>OnItsWayToStorage</c> read off the snapshot: goods going home
-    /// (<see cref="GoingHome"/>), or a room's run of the item in hand or waiting to be put down, whatever
-    /// its order. Help in hand: a room waiting on it is not stuck.
+    /// (<see cref="GoingHome"/>), or a run of the item in hand or waiting to be put down that is a job of
+    /// an order, whatever that order's state. Help in hand: a room waiting on it is not stuck. A run that
+    /// is no order's job is not counted, as the kernel does not count it: read as help, it hid a loop the
+    /// kernel says nobody will break.
     /// </summary>
     private static bool InHand(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
         GoingHome(snapshot, catalog, item)
-        || snapshot.Executors.Any(e => e.Room is not null && e.RunOutput is { } output && output.Item == item);
+        || snapshot.Executors.Any(e => e.RunOutput is { } output && output.Item == item
+            && e.CurrentTask is { } task && snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == task)));
 
     private static bool HoldIsFull(WorldSnapshot snapshot) =>
         snapshot.Hold is { } hold

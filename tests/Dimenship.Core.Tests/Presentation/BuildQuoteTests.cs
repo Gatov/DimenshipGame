@@ -1,5 +1,5 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -10,7 +10,7 @@ namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
 /// <see cref="BuildQuote"/>: what the inspector says a construction will take before the player
-/// commits it (U4). It reads the composer's own draft, so the inspector and Build mode cannot
+/// commits it (U4). It reads the order plan BUILD places, so the inspector and Build mode cannot
 /// disagree about a cost or a shortage.
 /// </summary>
 public class BuildQuoteTests
@@ -54,9 +54,9 @@ public class BuildQuoteTests
 
     private static BuildQuote Quote(SimulationEngine engine, StorageId slotStorage, ExecutorId slot, ItemId unit) =>
         BuildQuote.For(
-            PlanDraftEditor.Create(new ItemAmount(unit, 1000), engine, slotStorage, slot),
-            engine.Catalog.Schematics,
-            engine.State.Vessel.Hold);
+            engine.PlanOrder(new OrderRequest(new ItemAmount(unit, 1000), slotStorage, slot)),
+            engine.Snapshot,
+            engine.Catalog);
 
     [Test]
     public void FactoryBeta_IsQuotedAtFactoryAlpha_WithItsMetalsFromTheHold_AndAnEstimate()
@@ -73,8 +73,8 @@ public class BuildQuoteTests
         Assert.That(quote.MadeAt, Is.EqualTo(DefaultVessel.FactoryA));
         Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.BasicMetals, 10_000_000) }));
         Assert.That(quote.Short, Is.Empty);
-        Assert.That(quote.Warnings, Is.Empty);
-        Assert.That(quote.Blocking, Is.Empty);
+        Assert.That(quote.Notes, Is.Empty);
+        Assert.That(quote.Refusal, Is.Null);
         Assert.That(quote.Committable, Is.True);
         Assert.That(quote.EstimatedTicks, Is.GreaterThan(0));
     }
@@ -87,24 +87,13 @@ public class BuildQuoteTests
         Assert.That(quote.Short.Select(s => s.Item), Is.EqualTo(new[] { Metal }));
         Assert.That(quote.Short.Single().Quantity, Is.GreaterThan(0));
         Assert.That(quote.Committable, Is.True, "a shortage waits; it never blocks approval");
-        Assert.That(quote.Warnings, Is.Empty, "a shortage is listed once, as a shortage");
-    }
-
-    [Test]
-    public void AUnitWithNoWayToItsSlot_IsAWarning_SoTheInspectorCanSaySo()
-    {
-        // NoExecutorOrLine is not structural, so the draft would commit. A clean BUILD over a plan
-        // that can never deliver is the failure this pins.
-        var quote = Quote(World(metal: 1000, routed: false), SlotStorage, Slot, Unit);
-
-        Assert.That(quote.Warnings.Select(w => w.Kind), Has.Member(DraftIssueKind.NoExecutorOrLine));
     }
 
     [Test]
     public void AUnitWhoseInputIsMadeInThePlan_CostsTheRawMaterial_NotTheIntermediate()
     {
-        // Ordinary intermediates travel producer, hold, consumer. The intermediate's leg out of the
-        // hold is the plan moving its own output, not a cost, and quoting it charged the build twice.
+        // Ordinary intermediates travel producer, hold, consumer. The intermediate's call out of the
+        // hold is the order moving its own output, not a cost, and quoting it charged the build twice.
         var ore = new ItemId("ore_raw");
         var smelt = new SchematicId("smelt_metal");
         var refinery = new ExecutorId("refinery");
@@ -141,7 +130,7 @@ public class BuildQuoteTests
     [Test]
     public void AUnitAlreadyInTheHold_IsItsOwnCost()
     {
-        // A cancelled build can leave a unit in the hold. The planner spends it rather than making
+        // A cancelled build can leave a unit in the hold. The order spends it rather than making
         // another, and the quote must say that a stocked unit is what the build takes.
         var engine = new WorldBuilder()
             .Item(Unit)
@@ -166,12 +155,11 @@ public class BuildQuoteTests
     }
 
     [Test]
-    public void ADraftThatBuildsNothing_IsNotAQuote()
+    public void AnOrderThatBuildsNothing_IsNotAQuote()
     {
         var engine = Shipped.Engine();
-        var draft = PlanDraftEditor.Create(new ItemAmount(DefaultVessel.Component, 1000), engine);
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.Component, 1000)));
 
-        Assert.Throws<ArgumentException>(() =>
-            BuildQuote.For(draft, engine.Catalog.Schematics, engine.State.Vessel.Hold));
+        Assert.Throws<ArgumentException>(() => BuildQuote.For(plan, engine.Snapshot, engine.Catalog));
     }
 }

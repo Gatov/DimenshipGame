@@ -16,8 +16,8 @@ namespace Dimenship.Ui;
 /// <c>docs/superpowers/specs/2026-10-19-ux-review-adoption-design.md</c>). The bar used to say
 /// NOMINAL whenever the simulation ran without a kernel fault, beside a red count of blocked
 /// facilities, and to count only what it derived itself: the kernel's own alert list never
-/// reached a screen, so a plan starving behind another for an hour was raised by
-/// <c>ReviewWaitingPlans</c> and seen by nobody.
+/// reached a screen, so an alert the kernel raised was seen by nobody. Nothing raises one now that
+/// the old plans' waiting alert went (room programs plan, Task 12), and the list is still read.
 /// </para>
 /// </summary>
 public sealed partial class StatusBar : HBoxContainer
@@ -199,9 +199,7 @@ public sealed partial class StatusBar : HBoxContainer
     /// <para>
     /// Each subject is counted once. The derived readings already cover a blocked executor, so an
     /// <see cref="AlertCode.ExecutorBlocked"/> alert (nothing raises one today) is skipped rather
-    /// than counted a second time beside it. A waiting plan is a plan, not a facility, and is its
-    /// own item even when the plan it waits behind is the one a blocked facility is running: the
-    /// two need different controls.
+    /// than counted a second time beside it.
     /// </para>
     /// </summary>
     private static System.Collections.Generic.List<AttentionItem> Attention(WorldSnapshot snapshot)
@@ -216,8 +214,7 @@ public sealed partial class StatusBar : HBoxContainer
                     executor.Label.ToUpperInvariant(),
                     AttentionKind.Blocked,
                     Fault: true,
-                    new GraphSelection(GraphNodeKind.Executor, executor.Id.Value),
-                    Plan: null));
+                    new GraphSelection(GraphNodeKind.Executor, executor.Id.Value)));
             }
         }
 
@@ -229,8 +226,7 @@ public sealed partial class StatusBar : HBoxContainer
                     line.Label.ToUpperInvariant(),
                     AttentionKind.Blocked,
                     Fault: true,
-                    new GraphSelection(GraphNodeKind.Transport, line.Id.Value),
-                    Plan: null));
+                    new GraphSelection(GraphNodeKind.Transport, line.Id.Value)));
             }
         }
 
@@ -241,33 +237,18 @@ public sealed partial class StatusBar : HBoxContainer
                 continue;
             }
 
-            var plan = PlanOf(alert.SubjectId);
             items.Add(new AttentionItem(
-                plan is { } id ? $"PLAN #{id}" : "ALERT",
-                alert.Code == AlertCode.PlanWaiting ? AttentionKind.PlanWaiting : AttentionKind.Alert,
+                "ALERT",
+                AttentionKind.Alert,
                 Fault: alert.Severity == AlertSeverity.Critical,
-                Selection: null,
-                plan));
+                Selection: null));
         }
 
         return items;
     }
 
     /// <summary>
-    /// The plan an alert names, from the kernel's <c>plan:{id}</c> subject. Anything else is an
-    /// alert about something that has no view to open yet, and is counted without a destination.
-    /// </summary>
-    private static PlanId? PlanOf(string subject) =>
-        subject.StartsWith("plan:", System.StringComparison.Ordinal)
-        && long.TryParse(subject.AsSpan(5), System.Globalization.NumberStyles.None,
-            System.Globalization.CultureInfo.InvariantCulture, out var id)
-            ? new PlanId(id)
-            : null;
-
-    /// <summary>
-    /// Opens the item under the cursor and moves the cursor on. An old plan's alert opens Operations,
-    /// which lists orders now and has no plan to show. A
-    /// facility or line is selected, inspected, and the base graph shown again, which remounts it
+    /// Opens the item under the cursor and moves the cursor on. A facility or line is selected, inspected, and the base graph shown again, which remounts it
     /// on the new selection: the graph reads the selection on mount, so a selection made from
     /// here would otherwise leave the old card highlighted.
     /// </summary>
@@ -281,12 +262,7 @@ public sealed partial class StatusBar : HBoxContainer
         var item = _items[_cursor % _items.Count];
         _cursor = (_cursor + 1) % _items.Count;
 
-        if (item.Plan is not null)
-        {
-            // An old plan's alert: Operations lists orders now, and opens on its list.
-            _actions.FocusRequested.Invoke(ShellRoot.ProcessesId);
-        }
-        else if (item.Selection is { } selection)
+        if (item.Selection is { } selection)
         {
             _actions.SelectionChanged.Invoke(selection);
             _actions.InspectRequested.Invoke();
@@ -294,11 +270,11 @@ public sealed partial class StatusBar : HBoxContainer
         }
     }
 
-    /// <summary>"2 BLOCKED · 1 PLAN WAITING": one count per kind present, in the kind's order.</summary>
+    /// <summary>"2 BLOCKED · 1 ALERT": one count per kind present, in the kind's order.</summary>
     private static string Summary(System.Collections.Generic.IReadOnlyList<AttentionItem> items)
     {
-        var parts = new System.Collections.Generic.List<string>(3);
-        foreach (var kind in new[] { AttentionKind.Blocked, AttentionKind.PlanWaiting, AttentionKind.Alert })
+        var parts = new System.Collections.Generic.List<string>(2);
+        foreach (var kind in new[] { AttentionKind.Blocked, AttentionKind.Alert })
         {
             var count = items.Count(i => i.Kind == kind);
             if (count == 0)
@@ -309,7 +285,6 @@ public sealed partial class StatusBar : HBoxContainer
             parts.Add(kind switch
             {
                 AttentionKind.Blocked => $"{count} BLOCKED",
-                AttentionKind.PlanWaiting => $"{count} PLAN{(count == 1 ? "" : "S")} WAITING",
                 _ => $"{count} ALERT{(count == 1 ? "" : "S")}",
             });
         }
@@ -322,13 +297,12 @@ public sealed partial class StatusBar : HBoxContainer
     private enum AttentionKind
     {
         Blocked,
-        PlanWaiting,
         Alert,
     }
 
-    /// <summary>One thing the attention summary can open: a graph selection, a plan, or neither.</summary>
+    /// <summary>One thing the attention summary can open: a graph selection, or nothing.</summary>
     private readonly record struct AttentionItem(
-        string Name, AttentionKind Kind, bool Fault, GraphSelection? Selection, PlanId? Plan);
+        string Name, AttentionKind Kind, bool Fault, GraphSelection? Selection);
 
     private Label AddLabel(string text)
     {

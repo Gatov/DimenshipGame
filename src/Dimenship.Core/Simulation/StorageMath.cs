@@ -165,7 +165,7 @@ internal sealed class StorageMath
     /// <summary>
     /// Every occupied belt slot bound for a storage, lines in declaration order, each belt from its
     /// destination end: <see cref="CargoBoundFor"/> before it is summed, so a reader that needs to
-    /// know whose transfer loaded the cargo (the room budget's plan partitions) can tell.
+    /// know whose transfer loaded the cargo can tell.
     /// </summary>
     public IEnumerable<BeltSlot> SlotsBoundFor(StorageId storage)
     {
@@ -194,8 +194,7 @@ internal sealed class StorageMath
     /// keep that room from a line (spec Decision 2) and makes a run's completion ask for no room
     /// it did not already hold.
     /// <para>
-    /// A facility runs one run at a time, so this is at most one output per facility, which is why
-    /// it never exceeds the output floor the room budget keeps for it.
+    /// A facility runs one run at a time, so this is at most one output per facility.
     /// </para>
     /// </summary>
     public long Pending(StorageId storage, ItemId item) => AmountIn(RunsPendingAt(storage), item);
@@ -285,12 +284,14 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// Stock at a storage that no plan holds. <see cref="Available"/> keeps meaning physically
-    /// present, which is what fill, room and the snapshot read; this is what a task with no plan,
-    /// commissioning and the planner may take.
+    /// Stock at a storage that no call or delivery has set aside (<see cref="SetAside"/>): free stock,
+    /// in the constraints' one definition. <see cref="Available"/> keeps meaning physically present,
+    /// which is what fill, room and the snapshot read; this is what a room may call, an eject may
+    /// throw out, commissioning and fitting may take, and planning counts on. It once took off what
+    /// the old plans' claims held instead; no order owns stock (room programs spec, Decision 6).
     /// </summary>
     public long Free(StorageId storage, ItemId item) =>
-        Math.Max(0, Available(storage, item) - _state.Claims.HeldAt(storage, item));
+        Math.Max(0, Available(storage, item) - SetAside(storage, item));
 
     /// <summary>
     /// How much of the preparation material a space being prepared still needs sent, in milli-units:
@@ -300,9 +301,8 @@ internal sealed class StorageMath
     /// <see cref="SpaceState.Preparing"/>, and never below zero.
     /// <para>
     /// The buffer's <see cref="Free"/> stock and not what is present, because free stock is what the
-    /// commissioning phase fits (<c>SimulationEngine.FitSpaces</c>): a bulkhead some plan held there
-    /// would be counted toward the space and never fitted, so the remainder ordered around it would
-    /// leave the space short for good. One reading, so the two cannot disagree.
+    /// commissioning phase fits (<c>SimulationEngine.FitSpaces</c>). One reading, so the two cannot
+    /// disagree.
     /// </para>
     /// <para>
     /// What is on its way is <see cref="OnItsWay"/>, which <see cref="UnitsOwed"/> reads too. Here,
@@ -348,13 +348,13 @@ internal sealed class StorageMath
 
     /// <summary>
     /// What is still on its way into <paramref name="buffer"/> of <paramref name="item"/>: every
-    /// unfinished transfer's undelivered remainder (old plans', hand-queued work's, and an order's
-    /// deliveries), and what every unfinished order sending the item there has still to send beyond
+    /// unfinished transfer's undelivered remainder (an order's deliveries, and any other transfer
+    /// there), and what every unfinished order sending the item there has still to send beyond
     /// what its deliveries carry. Each piece is counted once.
     /// <para>
-    /// Read off the task registry and not off the plans, as a hangar's room is: a transfer's
+    /// Read off the task registry, as a hangar's room is: a transfer's
     /// undelivered remainder is both what is ordered and not yet loaded and what is aboard its line,
-    /// and a cancel cuts a transfer to what it loaded, so cargo a cancel left on the line still
+    /// and a cancel cuts a delivery to what it loaded, so cargo a cancel left on the line still
     /// counts and the remainder ordered after it never sends it twice. A standing transfer has no
     /// quantity and is not counted.
     /// </para>
@@ -377,8 +377,7 @@ internal sealed class StorageMath
 
         // And what unfinished orders sending the item here have still to send: each one's goal
         // less what has arrived and less what its deliveries carry, which the loop above has counted
-        // already. Old plans and orders are counted alike until the old rules go (room programs plan,
-        // Task 12), so neither can be placed over the other's.
+        // already, so no order can be placed over another's.
         foreach (var order in _state.Orders.Ranked)
         {
             if (order.Goal.Item != item || DestinationOf(order) != buffer)
@@ -465,7 +464,7 @@ internal sealed class StorageMath
     /// launch's question of its pad's hold, whether the yield can come home to it (launch holoscreen
     /// spec Decision 7). Each item's stock, cargo and amount are floored once, as the occupancy will
     /// read them. It answers from the storage alone, as the room programs' rules do, where the old
-    /// rules asked the room budget, whose floors a pad's hold never had (room programs spec, "What
+    /// rules asked a room budget, whose floors a pad's hold never had (room programs spec, "What
     /// goes away"). False for a storage the vessel lacks, an item the catalog does not know, and an
     /// item the storage does not accept or has no capacity for.
     /// </summary>
@@ -636,7 +635,7 @@ internal sealed class StorageMath
     public long Room(StorageId storage, ItemId item)
     {
         // An item has no room where it is not accepted (a bot outside a hangar or a buffer that works
-        // it, anything else in a hangar). Enqueue already refuses a transfer
+        // it, anything else in a hangar). Placing an order already refuses a delivery
         // there; answering 0 keeps the one-answer rule true for a caller that forgets to ask.
         if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
         {
@@ -777,8 +776,7 @@ internal sealed class StorageMath
 
     /// <summary>
     /// The volume an amount of one item would occupy in one storage, floored exactly as a holding
-    /// is (<see cref="OccupiedVolume"/>). Reachable for the room budget, whose one sum is a sum of
-    /// these; nothing for a storage the vessel lacks, an item the catalog does not know, or an
+    /// is (<see cref="OccupiedVolume"/>); nothing for a storage the vessel lacks, an item the catalog does not know, or an
     /// amount of nothing, so a tally can name any item without asking first.
     /// </summary>
     public long VolumeOf(StorageId storage, ItemId item, long amount) =>
@@ -800,7 +798,7 @@ internal sealed class StorageMath
     /// Whether a room question about this item here has any answer but nothing: the storage exists,
     /// the catalog knows the item, the storage accepts it (not a bot outside a hangar or a buffer
     /// that works it, nor anything else in a hangar) and has some capacity for it. The guard <see cref="Room"/> answers 0
-    /// behind, written once so the room budget's bookable room asks the same one.
+    /// behind, written once so every room question asks the same one.
     /// </summary>
     public bool CanHold(StorageId storage, ItemId item) =>
         _acceptance.Accepts(storage, item) && CapacityOf(storage, item) > 0;
@@ -846,6 +844,33 @@ internal sealed class StorageMath
     }
 
     /// <summary>
+    /// Whether one run of <paramref name="schematic"/> may start in <paramref name="storage"/>: its
+    /// output can be held there at all, and the storage, with every cargo bound for it landed, the
+    /// run's inputs withdrawn and its output put down, is not over full. Room is checked before
+    /// anything is consumed, so a producer that cannot place its output never shreds its input for
+    /// nothing; and the inputs count as gone, because checking the output beside inputs still in the
+    /// storage would deadlock a full buffer whose run frees more than it makes. It is the run rule of a
+    /// facility that is not a room (a passive source and its standing order); a room calls only kits
+    /// that fit beside one output (<c>RoomReadings.Fits</c>), so it never asks.
+    /// </summary>
+    public bool RunFits(StorageId storage, SchematicDefinition schematic)
+    {
+        if (!_storages.TryGetValue(storage, out var instance) || !CanHold(storage, schematic.Output.Item))
+        {
+            return false;
+        }
+
+        var change = new List<(ItemId Item, long Delta)>(schematic.Inputs.Count + 1);
+        foreach (var input in schematic.Inputs)
+        {
+            change.Add((input.Item, -input.Quantity));
+        }
+
+        change.Add((schematic.Output.Item, schematic.Output.Quantity));
+        return OccupancyAfter(instance, change, countAboard: true) <= StorageArchetype.FullVolume;
+    }
+
+    /// <summary>
     /// Whether several amounts fit in a storage <b>together</b>, as one arrival. An expedition's
     /// return is the caller, once for its bots at the hangar and once for its yield at the pad's
     /// hold: it deposits its whole cargo or none of it, because depositing the part that fits and
@@ -860,8 +885,7 @@ internal sealed class StorageMath
     /// </para>
     /// <para>
     /// It counts no room held back: a landing return's room is its own, and the launch that asks
-    /// beside the room already held back asks <see cref="RoomBudget.FitsBesideReservations"/>,
-    /// which reads the same floors every other room rule reads.
+    /// beside the room already held back asks <see cref="FitsBesideReturns"/>.
     /// </para>
     /// <para>
     /// <paramref name="countAboard"/> also counts the cargo aboard every line bound for the storage
@@ -875,7 +899,7 @@ internal sealed class StorageMath
     /// <para>
     /// False for a storage the vessel does not have, an item the catalog does not know, and an
     /// item the storage does not accept (a bot outside a hangar, or anything else in one), as
-    /// <see cref="Room"/> answers 0 for each. A return depositing past <c>Enqueue</c> relies on
+    /// <see cref="Room"/> answers 0 for each. A return depositing past every line relies on
     /// that: it is the one check between a bot and a pad's hold.
     /// </para>
     /// </summary>

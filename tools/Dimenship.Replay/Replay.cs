@@ -138,8 +138,7 @@ public sealed record ReplayResult(
 /// Demands go through the path the player's order takes: <see cref="SimulationEngine.PlanOrder"/>,
 /// then <see cref="PlaceOrder"/> through <see cref="SimulationEngine.Execute"/>. The plan is placed
 /// as planned, the tick it was planned, so a harness number and a played session cannot diverge on
-/// how an order was made. The harness places no old plan and queues no task by hand: every room runs
-/// its program, which a world with at least one order does (until Task 12 removes the old rules).
+/// how an order was made. Every room runs its program, and nothing else makes work.
 /// </para>
 /// <para>
 /// The engine is stepped one tick at a time, because completions have to be caught as they happen.

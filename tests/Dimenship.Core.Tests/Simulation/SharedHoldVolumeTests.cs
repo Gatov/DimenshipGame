@@ -20,7 +20,6 @@ public class SharedHoldVolumeTests
     private static readonly SchematicId Smelt = new("smelt");
     private static readonly ExecutorId Smelter = new("smelter");
     private static readonly ExecutorId Feed = new("feed");
-    private static readonly ExecutorId Return = new("return");
 
     /// <summary>
     /// A hold that a thousand ore would fill, or five hundred alloy. So one ore occupies a
@@ -106,11 +105,11 @@ public class SharedHoldVolumeTests
     [Test]
     public void AFacilityRuns_WhenItsOutputFitsTheVolumeItsOwnInputsFree()
     {
-        // The buffer is full: 998 ore, and one alloy that sits inside the floor kept for one run's
-        // output. The run takes four ore out — four thousandths of the volume — and puts a second
-        // alloy in, two thousandths above the floor. It fits, but only afterwards: checking the
-        // output against a buffer still holding the inputs would deadlock the facility. (A buffer
-        // brim-full of ore, as this once was, now admits no run: the output's floor has no room.)
+        // The buffer is full: 998 ore and one alloy. The run takes four ore out — four thousandths
+        // of the volume — and puts a second alloy in, two thousandths. It fits, but only afterwards:
+        // checking the output against a buffer still holding the inputs would deadlock the facility.
+        // The facility is not a room (a room calls only a kit that fits beside its output), so its
+        // run is written onto its queue.
         var engine = new WorldBuilder()
             .Energy(100_000)
             .Item(Ore, holdCapacity: 1_000)
@@ -118,8 +117,8 @@ public class SharedHoldVolumeTests
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 998), new ItemAmount(Alloy, 1))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 4))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Task(Smelt, 1, Smelter)
+            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
+            .Queued(Smelt, 1, Smelter)
             .Engine();
 
         Assert.That(engine.FillPermille(Buffer), Is.EqualTo(1_000), "fixture: full");
@@ -143,8 +142,8 @@ public class SharedHoldVolumeTests
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
                 energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 2))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Task(Smelt, 1, Smelter)
+            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
+            .Queued(Smelt, 1, Smelter)
             .Engine();
 
         engine.Advance(2);
@@ -154,106 +153,6 @@ public class SharedHoldVolumeTests
 
         var facility = engine.Snapshot.Executors.Single(e => e.Id == Smelter);
         Assert.That(facility.BlockReason, Is.EqualTo(PostponeReason.DestinationFull));
-    }
-
-    /// <summary>
-    /// A buffer fed by a standing order, working a schematic whose output is bulkier than its
-    /// input: ten ore occupy a tenth of the buffer and become two alloy, which occupy a fifth.
-    /// This is the shape that deadlocked the shipped vessel, so it is the shape under test.
-    /// </summary>
-    private static WorldBuilder FedFacility() =>
-        new WorldBuilder()
-            .Energy(100_000)
-            .Item(Ore, holdCapacity: 1_000)
-            .Item(Alloy, holdCapacity: 100)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 500))
-            .Storage(Buffer, 100)
-            .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
-                energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 10))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Transport(Feed, Hold, Buffer, throughputPerTick: 5)
-            .Transfer(Ore, null, Hold, Buffer, Feed)
-            .Task(Smelt, null, Smelter);
-
-    [Test]
-    public void AFeedLine_StopsAtTheFloors_AndWaitsAtItsSource_WhenNothingTakesTheOutputAway()
-    {
-        var engine = FedFacility().Engine();
-
-        engine.Advance(500);
-
-        // Nothing carries the alloy away, so it gathers: eight of a ten-alloy buffer. The feed
-        // books every unit of room the floors leave (co-input spec Decision 2), here twenty ore,
-        // and then waits in the hold, its line empty and its transfer reading a full destination.
-        // A ninth and tenth alloy would land above the floor an earlier output already fills, so
-        // the smelter waits for those to leave, as rule 2 says, with ten ore spare beside its kit.
-        // Before the floors the line held back a fixed fifth of the buffer and stopped at 800
-        // permille, and the smelter starved instead; neither world could make a ninth alloy.
-        Assert.That(engine.Available(Buffer, Alloy), Is.EqualTo(8));
-        Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(20));
-        Assert.That(engine.FillPermille(Buffer), Is.EqualTo(1_000));
-        Assert.That(engine.RoomForDelivery(Buffer, Ore), Is.Zero);
-
-        var line = engine.Snapshot.Transports.Single(t => t.Id == Feed);
-        Assert.That(line.BlockReason, Is.Null, "nothing aboard, so nothing frozen");
-        Assert.That(line.Status, Is.EqualTo(ExecutorStatus.NothingToCarry));
-        Assert.That(
-            engine.Snapshot.Tasks.Single(t => t.Action is Transfer).LastReason,
-            Is.EqualTo(PostponeReason.DestinationFull));
-        Assert.That(
-            engine.Snapshot.Executors.Single(e => e.Id == Smelter).BlockReason,
-            Is.EqualTo(PostponeReason.DestinationFull), "the smelter waits for its earlier output to leave");
-    }
-
-    [Test]
-    public void AFedFacility_KeepsRunning_ForAsLongAsThereIsAnythingToFeedIt()
-    {
-        // The regression this whole reservation exists for. Without it the feed line fills the
-        // buffer to the brim, the run's own inputs free less volume than its output needs, and
-        // the facility never runs again — which is how the shipped vessel died four operational
-        // hours in. With the room held back, the chain runs until the ore runs out and stops on
-        // the shortage it actually has — never on a destination it cannot deposit into, which is
-        // the reading that would mean the deadlock was back.
-        var engine = FedFacility()
-            .Transport(Return, Buffer, Hold, throughputPerTick: 5)
-            .Transfer(Alloy, null, Buffer, Hold, Return)
-            .Engine();
-
-        engine.Advance(100);
-
-        var facility = engine.Snapshot.Executors.Single(e => e.Id == Smelter);
-        Assert.That(
-            facility.BlockReason, Is.EqualTo(PostponeReason.InsufficientInputMaterial),
-            "a hundred ticks of a five-a-tick feed is the whole of the hold's ore, so what stops "
-            + "it at the end is the shortage it actually has and never the buffer");
-        Assert.That(
-            engine.Available(Hold, Alloy),
-            Is.GreaterThanOrEqualTo(90),
-            "it turned nearly all the hold's ore into alloy, run after run");
-        Assert.That(
-            engine.FillPermille(Buffer),
-            Is.LessThanOrEqualTo(800),
-            "and the feed line never crowded out the deposit");
-
-        engine.Advance(400);
-
-        Assert.That(
-            engine.Snapshot.Executors.Single(e => e.Id == Smelter).BlockReason,
-            Is.EqualTo(PostponeReason.InsufficientInputMaterial),
-            "the chain ends on an empty hold, not on a buffer it cannot deposit into");
-    }
-
-    [Test]
-    public void AStorageNoFacilityWorksOutOf_ReservesNothing()
-    {
-        // The vessel's own hold is nobody's buffer. Nothing is held back there, or the room the
-        // player paid for would quietly be smaller than the number on the card.
-        var engine = FedFacility().Engine();
-
-        Assert.That(
-            engine.RoomForDelivery(Hold, Ore),
-            Is.EqualTo(engine.Room(Hold, Ore)),
-            "500 ore in a 1,000 hold leaves 500, spoken for by no one");
     }
 
     [Test]

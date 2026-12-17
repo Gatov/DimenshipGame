@@ -25,8 +25,8 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, ore))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: effort, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, runs, Reactor);
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, runs, Reactor);
 
     [Test]
     public void AnExecutor_NamesTheStorageItWorks()
@@ -70,8 +70,8 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 10))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 500, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, 2, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 2, Reactor)
             .Engine();
 
         engine.Advance(2);
@@ -188,8 +188,8 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 60))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, 20, Reactor);
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 20, Reactor);
         var engine = world.Engine();
 
         engine.Advance(20);
@@ -213,8 +213,8 @@ public class ProductionExecutorTests
             .Storage(Hold)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, 5, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 5, Reactor)
             .Engine();
 
         engine.Advance(200);
@@ -237,8 +237,8 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, 5, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 5, Reactor)
             .Engine();
 
         engine.Advance(5);
@@ -256,10 +256,8 @@ public class ProductionExecutorTests
         // its room has gone by the time it ends: its work and its consumed inputs both survive
         // until there is somewhere to put the result.
         //
-        // Defensive since every admitted schematic keeps room for one run's output (co-input spec
-        // Decision 2): a neighbour sharing the storage, as this test once used, can no longer
-        // take it, so the room is taken here by writing two alloy into the hold mid-run. Two
-        // alloy fill it, not three: the 990 ore still in the hold take a thousandth of its volume.
+        // The room is taken here by writing two alloy into the hold mid-run. Two alloy fill it, not
+        // three: the 990 ore still in the hold take a thousandth of its volume.
         var slow = new ExecutorId("slow");
 
         var engine = new WorldBuilder()
@@ -268,8 +266,8 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 300, inputs: new ItemAmount(Ore, 10))
-            .Producer(slow, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, 1, slow)
+            .Producer(slow, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 1, slow)
             .Engine();
 
         engine.Advance(1);
@@ -340,8 +338,8 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, initialSchematic: null, switchOverTicks: 50)
-            .Task(Smelt, 1, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, null, switchOverTicks: 50, commandable: false)
+            .Queued(Smelt, 1, Reactor)
             .Engine();
 
         engine.Advance(1);
@@ -365,10 +363,12 @@ public class ProductionExecutorTests
                 inputs: new ItemAmount(Ore, 10))
             .Schematic(Fabricate, new ItemAmount(Chip, 1), FacilityType.Factory,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Factory, FacilityType.Factory, Fabricate, switchOverTicks: 5)
-            .Task(Smelt, 1, Factory)
-            .Task(Fabricate, 1, Factory)
+            .Producer(Factory, FacilityType.Factory, null, switchOverTicks: 5, commandable: false)
+            .Queued(Smelt, 1, Factory)
+            .Queued(Fabricate, 1, Factory)
             .Engine();
+        // Set up by hand: a passive source configured in content would be given a standing order too.
+        engine.State.Vessel.Facilities.Single().Configured = Fabricate;
 
         engine.Advance(1);
 
@@ -389,9 +389,9 @@ public class ProductionExecutorTests
                 inputs: new ItemAmount(Ore, 10))
             .Schematic(Fabricate, new ItemAmount(Chip, 1), FacilityType.Factory,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Factory, FacilityType.Factory, Fabricate)
-            .Task(Smelt, 1, Factory)
-            .Task(Fabricate, 1, Factory)
+            .Producer(Factory, FacilityType.Factory, null, commandable: false)
+            .Queued(Smelt, 1, Factory)
+            .Queued(Fabricate, 1, Factory)
             .Engine();
 
         engine.Advance(1);
@@ -407,45 +407,6 @@ public class ProductionExecutorTests
             "'the vessel stopped' is useless; 'these two tasks lack ore' is not");
     }
 
-    [Test]
-    public void Enqueue_RejectsASchematicTheFacilityCannotExecute()
-    {
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Storage(Hold)
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor)
-            .Producer(Factory, FacilityType.Factory, initialSchematic: null)
-            .Engine();
-
-        var thrown = Assert.Throws<ArgumentException>(() => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 1)), Factory));
-
-        Assert.That(thrown!.Message, Does.Contain("MatterReactor").And.Contain("Factory"));
-    }
-
-    [Test]
-    public void Enqueue_RejectsALockedSchematic()
-    {
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Storage(Hold)
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor, unlocked: false)
-            .Producer(Reactor, FacilityType.MatterReactor, initialSchematic: null)
-            .Engine();
-
-        Assert.Throws<ArgumentException>(() => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 1)), Reactor));
-    }
-
-    [Test]
-    public void Enqueue_RejectsAnUnknownExecutorAndANonPositiveRunCount()
-    {
-        var engine = Smelter().Engine();
-
-        Assert.Throws<ArgumentException>(() => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 1)), new ExecutorId("nowhere")));
-        Assert.Throws<ArgumentOutOfRangeException>(() => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 0)), Reactor));
-    }
-
     private static WorldBuilder TwoSchematicFactory(long switchOverTicks) =>
         new WorldBuilder()
             .Item(Ore)
@@ -456,7 +417,7 @@ public class ProductionExecutorTests
                 inputs: new ItemAmount(Ore, 10))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.Factory,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Factory, FacilityType.Factory, Fabricate, switchOverTicks: switchOverTicks)
-            .Task(Fabricate, 1, Factory)
-            .Task(Smelt, 1, Factory);
+            .Producer(Factory, FacilityType.Factory, null, switchOverTicks: switchOverTicks, commandable: false)
+            .Queued(Fabricate, 1, Factory)
+            .Queued(Smelt, 1, Factory);
 }

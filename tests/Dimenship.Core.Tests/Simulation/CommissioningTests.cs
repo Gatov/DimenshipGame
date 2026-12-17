@@ -23,8 +23,8 @@ public class CommissioningTests
     [Test]
     public void AFacilityCommissions_TheTickItsUnitArrives_AndProducesTheTickAfter()
     {
-        // Task is seeded past Enqueue so the unbuilt facility can already hold work; Enqueue
-        // refuses unbuilt and that rule is covered elsewhere.
+        // The run is written onto the queue of a facility that is not a room, so the unbuilt facility
+        // already holds work, and the tick it first steps is what is under test.
         var engine = new WorldBuilder()
             .Energy(100_000)
             .Item(Ore, holdCapacity: 1_000)
@@ -35,10 +35,10 @@ public class CommissioningTests
             .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
                 energy: 0, effort: 100, inputs: new ItemAmount(Ore, 10))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, standingDraw: 0,
-                storage: Buffer, builtAtStart: false, constructionUnit: DockUnit)
+                storage: Buffer, builtAtStart: false, constructionUnit: DockUnit, commandable: false)
             .Transport(Feed, Hold, Buffer, throughputPerTick: 1_000)
             .Transfer(DockUnit, 1_000, Hold, Buffer, Feed)
-            .Task(Smelt, 1, Smelter)
+            .Queued(Smelt, 1, Smelter)
             .Engine();
 
         // Two ticks, not one: the feed line is a belt one tick long, so the unit is picked up on

@@ -98,18 +98,22 @@ public class EventNewsTests
 
         var done = Last(vessel, EventCode.OrderCompleted);
         Assert.That(EventNews.IsNews(done), Is.True);
-        Assert.That(EventNews.Sentence(done, vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×2 Component"), "worded as a plan's done is");
+        Assert.That(EventNews.Sentence(done, vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×2 Component"));
     }
 
     [Test]
     public void AWeighedGoal_IsNews_InKilograms_WithoutItsGrams()
     {
+        var vessel = new Vessel();
+        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(
+            new ItemAmount(new ItemId("basic_metals"), 6_199_600)))));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
         var done = new SimEvent(
-            10, EventCategory.Planning, EventCode.PlanCompleted, "basic_metals",
-            new Dictionary<string, long> { ["goal"] = 6_199_600 });
+            10, EventCategory.Planning, EventCode.OrderCompleted, "basic_metals",
+            new Dictionary<string, long> { ["order"] = ((CommandAccepted)placed).Order!.Value.Value });
 
         Assert.That(
-            EventNews.Sentence(done, new Vessel().Engine.Snapshot, Vessel.Catalog),
+            EventNews.Sentence(done, vessel.Engine.Snapshot, Vessel.Catalog),
             Is.EqualTo("Order done: 6,199 kg Basic Metals"));
     }
 

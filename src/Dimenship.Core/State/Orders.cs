@@ -22,8 +22,8 @@ public enum OrderState
 /// <summary>
 /// An order the player approved: a goal, where it goes, and the jobs that make it, each a
 /// <see cref="Production.TaskInstance"/> whose room never changes (room programs spec, Decisions 1 to
-/// 3 and 7). It replaces <see cref="CommittedPlan"/> for the room programs, built beside it until the
-/// old rules go.
+/// 3 and 7). It replaced the old committed plan, which went with the old rules (room programs plan,
+/// Task 12).
 /// <para>
 /// <b>An order is never edited</b> (Decision 9, the owner): its goal, its jobs and their rooms are
 /// fixed when it is placed, so everything here but its state, its hold and what it has delivered is

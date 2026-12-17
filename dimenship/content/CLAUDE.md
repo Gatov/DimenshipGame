@@ -92,7 +92,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and default to false (an `ejectable` mark went on 2026-12-17, when the owner let the player eject anything in
   storage): `scrap` (the item a cancelled run's half-made work becomes; at most one item, read as
   `ContentCatalog.Scrap`, and it must be a `"kg"` item and not a bot, since a cancel adds its inputs' weight and sends it
-  home to storage) and, on a schematic, `byRequestOnly` (never chosen by a plan's draft; shipped,
+  home to storage) and, on a schematic, `byRequestOnly` (never chosen by the order planner; shipped,
   `recycle_scrap`, 80 kg of Scrap for 72 kg of Basic Metals at a reactor, so the planner never turns scrap back into
   metal behind the player's back). A bulkhead is one factory run of 800 kg of Basic Metals and four Components.
   A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
@@ -108,8 +108,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   naming its path (`programs[0].body[0].do[0].get`). The player's text is printed from the tree by
   `ProgramText` and run from it by `ProgramRunner`, which names no program id, so a new program is JSON
   only. `batch(n)` shows the room's batch size, not a number in the file. Shipped: `basic` and `full_load`;
-  `ContentTree` and `WorldBuilder` carry the same two (held to the file by `RoomProgramTests`). These are not
-  the older `Programs/Condition` task-script gate, nor the Programs mock in `scripts/ui/focus/programs/`.
+  `ContentTree` and `WorldBuilder` carry the same two (held to the file by `RoomProgramTests`). They are not
+  the older task-script conditions (`Programs/Condition`, deleted at Task 12), nor the Programs mock in `scripts/ui/focus/programs/`.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
 - The test project copies the shipped tree beside the test binary, so the fidelity test reads the
   same files the game will. Every other loader test builds its tree in memory.

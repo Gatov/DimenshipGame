@@ -118,7 +118,7 @@ public class EjectTests
     public void AConstructionUnitSetAsideForADelivery_CannotBeEjected()
     {
         var engine = WithHold(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(MatterMix, 1_000_000));
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(MatterMix, 100_000, ResourceStorage, ReactorBBuffer)), ReactorBFeed);
+        engine.Queue(new Transfer(MatterMix, 100_000, ResourceStorage, ReactorBBuffer), ReactorBFeed);
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterReactorConstructionUnit, 1_000), ReactorBBuffer, ReactorB));
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
         engine.Advance(1);

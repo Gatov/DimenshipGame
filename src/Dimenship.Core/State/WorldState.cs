@@ -35,14 +35,10 @@ public sealed class WorldState
 
     public required ProgressLedger Progress { get; init; }
 
-    public required PlanRegistry Plans { get; init; }
-
-    /// <summary>Material held for committed plans (K6b). Empty in a world with no plan.</summary>
-    public required ClaimLedger Claims { get; init; }
-
     /// <summary>
-    /// The room programs' orders, ranked (room programs spec, Decision 2). Built beside
-    /// <see cref="Plans"/> until the old rules go; the old engine reads neither its jobs nor its rank.
+    /// The orders, ranked (room programs spec, Decision 2): the only demand a world holds. They
+    /// replaced the committed plans, their claims on stock and their priorities (room programs plan,
+    /// Task 12), so no order owns stock and the first room to call takes it (Decision 6).
     /// </summary>
     public required OrderBook Orders { get; init; }
 

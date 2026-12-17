@@ -6,7 +6,7 @@ namespace Dimenship.Core.Presentation;
 
 /// <summary>
 /// The order that builds one unbuilt slot: one whole construction unit, delivered into the slot's
-/// own buffer, with the slot as the draft's assembly target. The inspector's BUILD and the
+/// own buffer, with the slot as the order's assembly target. The inspector's BUILD and the
 /// Operations build composer both ask for it here, where each once assembled it by hand.
 /// <para>
 /// Both halves of the rule are load-bearing. Commissioning withdraws exactly

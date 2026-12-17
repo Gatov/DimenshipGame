@@ -11,9 +11,10 @@ namespace Dimenship.ShellModel.Missions;
 /// the log.
 /// <para>
 /// News is what happened that the player did not just do and would want to know: a craft launched,
-/// landed or called back, a facility built, a slot's space made ready, an order done or short, a plan left waiting, the story
+/// landed or called back, a facility built, a slot's space made ready, an order done, the story
 /// moving on, a belt frozen with cargo it cannot put down. Routine work is not: a run, a haul, a
-/// queued task, a claim, a switch-over, a wait for input. The card once counted and showed every
+/// switch-over, a wait for input. An old plan short or left waiting was news too until the plans went
+/// (room programs plan, Task 12). The card once counted and showed every
 /// event, so a quiet vessel read <c>76 NEW</c> over <c>RUN EXTRACTOR_01 task=0.001</c>, which is
 /// the log's own line, in the log's own terms, with an id printed as a quantity. The log itself is
 /// unchanged and still shows everything, because it is where an engineer goes to read the run.
@@ -30,12 +31,12 @@ public static class EventNews
     public static bool IsNews(SimEvent e) => e.Code switch
     {
         EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled => true,
-        EventCode.FacilityBuilt or EventCode.PlanCompleted or EventCode.PlanUnplannable or EventCode.OrderCompleted => true,
+        EventCode.FacilityBuilt or EventCode.OrderCompleted => true,
 
         // A space made ready is hours of bulkheads finished and a slot that can be built in from now
         // on. Starting one is not: it is the CONFIRM PREPARE the player has just pressed.
         EventCode.SpaceReady => true,
-        EventCode.AlertRaised or EventCode.StoryFlagRecorded => true,
+        EventCode.StoryFlagRecorded => true,
 
         // A frozen belt is cargo it cannot put down, a fault. A facility with nothing it can start
         // is usually a wait for ore, which its own card already says.
@@ -68,14 +69,8 @@ public static class EventNews
                 return own ? "Built" : $"{Executor(e.Subject, snapshot)} is built";
             case EventCode.SpaceReady:
                 return own ? "Space ready" : $"{Executor(e.Subject, snapshot)}'s space is ready";
-            case EventCode.PlanCompleted:
-                return $"Order done: {Amount(e.Data.GetValueOrDefault("goal"), e.Subject, catalog)}";
             case EventCode.OrderCompleted:
                 return Done(e, snapshot, catalog);
-            case EventCode.PlanUnplannable:
-                return $"Short: {Amount(e.Data.GetValueOrDefault("quantity"), e.Subject, catalog)} cannot be made";
-            case EventCode.AlertRaised:
-                return Waiting(e, snapshot, catalog);
             case EventCode.StoryFlagRecorded:
                 return e.Subject == LawyerRequest.Flag ? "The lawyer asked for evidence" : "The story moved on";
             case EventCode.AllTasksBlocked:
@@ -116,15 +111,5 @@ public static class EventNews
         return order is null
             ? "An order is done"
             : $"Order done: {Amount(order.Goal.Quantity, order.Goal.Item.Value, catalog)}";
-    }
-
-    private static string Waiting(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
-    {
-        var plan = e.Data.TryGetValue("plan", out var id)
-            ? snapshot.Plans.FirstOrDefault(p => p.Id.Value == id)
-            : null;
-        return plan is null
-            ? "An order is waiting behind another"
-            : $"The order for {Amount(plan.Goal.Quantity, plan.Goal.Item.Value, catalog)} is waiting behind another";
     }
 }

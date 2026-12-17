@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Planning;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -32,7 +31,7 @@ public class WorldSaveTests
 
     /// <summary>
     /// A vessel run far enough to have something in every interesting condition: a run in progress,
-    /// a postponed task, a switch-over under way, a partially-moved transfer and a committed plan.
+    /// a postponed haul, hauls part-moved and an order under way.
     /// A round-trip that only ever saw an idle world would prove very little.
     /// </summary>
     private static SimulationEngine Busy(long ticks = 300)
@@ -44,14 +43,24 @@ public class WorldSaveTests
         // of source material and keeps saying so. A facility will not do for this — a reactor with
         // a standing order always has something else it can run, which is the behaviour, not a
         // problem with the fixture.
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)), DefaultVessel.DockASupply);
+        engine.Queue(new Transfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold), DefaultVessel.DockASupply);
 
-        engine.Commit(ProductionPlanner.Plan(new ItemAmount(DefaultVessel.Component, 40), engine));
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
+            new OrderRequest(new ItemAmount(DefaultVessel.Component, 40_000)))));
+        Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
 
-        // Six ticks, not five: on the fifth the press run's metal is still coming off the feed, and a
-        // tick's net rate is scratch the save does not carry, so a save made on a tick when stock moved
-        // reloads reading zero. On the sixth the run is under way and nothing moves.
-        engine.Advance(6);
+        // Until a run is under way and no stock moved this tick: a tick's net rate is scratch the save
+        // does not carry, so a save made on a tick when stock moved reloads reading zero.
+        for (var i = 0; i < 500; i++)
+        {
+            engine.Advance(1);
+            if (engine.State.Tasks.All.Any(t => t.IsProduce && t.RunActive)
+                && engine.Snapshot.Resources.All(r => r.NetRatePerTick == 0))
+            {
+                break;
+            }
+        }
+
         return engine;
     }
 
@@ -95,16 +104,16 @@ public class WorldSaveTests
             Produce p =>
                 $"task {t.Id} produce {p.Schematic} {t.Executor} {t.CompletedRuns}/{p.Runs} "
                 + $"{t.State} {t.LastReason} {t.PostponedAtTick} "
-                + $"{t.EnqueuedAtTick}/{t.FirstStartedAtTick}/{t.CompletedAtTick} {t.Priority}",
+                + $"{t.EnqueuedAtTick}/{t.FirstStartedAtTick}/{t.CompletedAtTick} {t.Purpose}",
             Transfer x =>
                 $"task {t.Id} transfer {x.Item} {t.Executor} {x.From}->{x.To} "
                 + $"{t.MovedQuantity}/{x.Quantity} {t.State} {t.LastReason} {t.PostponedAtTick} "
-                + $"{t.EnqueuedAtTick}/{t.FirstStartedAtTick}/{t.CompletedAtTick} {t.Priority}",
+                + $"{t.EnqueuedAtTick}/{t.FirstStartedAtTick}/{t.CompletedAtTick} {t.Purpose}",
             _ => $"task {t.Id} unknown {t.Executor} {t.State}",
         }));
 
         lines.AddRange(snapshot.InProcess.Select(i => $"in-process {i.Id} {i.InRuns} {i.OnBelts}"));
-        lines.AddRange(snapshot.Claims.Select(c => $"claim {c.Plan} {c.Storage} {c.Item} {c.Held}"));
+        lines.AddRange(snapshot.Orders.Select(o => $"order {o.Id} {o.State} {o.Delivered}"));
         lines.AddRange(snapshot.Missions.Select(m =>
             $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} "
             + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}]"));
@@ -132,15 +141,14 @@ public class WorldSaveTests
             Is.True,
             "no run is in progress, so the round-trip proves less than it claims");
         Assert.That(
-            engine.State.Tasks.All.Where(t => t.IsProduce).Any(t => t.State == TaskState.Postponed)
-            || engine.State.Tasks.All.Where(t => t.IsTransfer).Any(t => t.State == TaskState.Postponed),
+            engine.State.Tasks.All.Where(t => t.IsTransfer).Any(t => t.State == TaskState.Postponed),
             Is.True,
             "nothing is postponed");
         Assert.That(
-            engine.State.Tasks.All.Where(t => t.IsTransfer).Any(t => t.MovedQuantity > 0),
+            engine.State.Tasks.All.Where(t => t.IsTransfer).Any(t => t.LoadedQuantity > 0),
             Is.True,
-            "no transfer is part-moved");
-        Assert.That(engine.State.Plans.Plans, Is.Not.Empty, "no plan was committed");
+            "no haul has loaded anything");
+        Assert.That(engine.State.Orders.Ranked, Is.Not.Empty, "no order is under way");
 
         var written = WorldSave.Write(catalog, engine.State);
         var reloaded = Load(written, catalog);
@@ -157,12 +165,39 @@ public class WorldSaveTests
     }
 
     [Test]
+    public void RoundTrip_KeepsARoomInEveryWait()
+    {
+        // Every room runs its program, so every room saves its wait. One room is given each wait in
+        // turn (one naming what it misses, as a room that misses material does) on the stocked vessel,
+        // and the save must load without an error and write the same bytes again: a wait the save
+        // could not carry would come back as another, and the room would tell the player something new
+        // after a load.
+        var catalog = Shipped.Catalog;
+        foreach (var wait in Enum.GetValues<RoomWait>())
+        {
+            var engine = Shipped.StockedEngine();
+            var room = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
+            room.Wait = wait;
+            if (wait == RoomWait.MissingMaterial)
+            {
+                room.Missing = new ItemAmount(DefaultVessel.BasicMetals, 80_000);
+                room.SomebodyIsMakingIt = true;
+            }
+
+            var written = WorldSave.Write(catalog, engine.State);
+            var loaded = Load(written, catalog);
+
+            Assert.That(loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA).Wait, Is.EqualTo(wait));
+            Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written), $"a room {wait} did not save as it was");
+        }
+    }
+
+    [Test]
     public void RoundTrip_KeepsASwitchOverUnderWay()
     {
-        // The one condition the shipped vessel cannot be made to hold: every facility on it runs a
-        // standing order, so its current task can always continue and it never has to reconfigure.
-        // A reconfiguration in flight is real state — ticks elapsed, and the task being switched to
-        // — and a save that dropped it would resume a facility set up for the wrong schematic.
+        // A reconfiguration in flight is real state — ticks elapsed, and the job being switched to —
+        // and a save that dropped it would resume a room set up for the wrong recipe. The reactor is
+        // set up to smelt and is ordered chips, so it changes over to forge.
         var reactor = new ExecutorId("reactor");
         var smelt = new SchematicId("smelt");
         var forge = new SchematicId("forge");
@@ -176,12 +211,15 @@ public class WorldSaveTests
                 inputs: new ItemAmount(WorldBuilder.Ore, 1))
             .Schematic(forge, new ItemAmount(WorldBuilder.Chip, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(WorldBuilder.Ore, 1))
-            .Producer(reactor, FacilityType.MatterReactor, smelt, switchOverTicks: 30)
-            .Task(smelt, 1, reactor)
-            .Task(forge, 5, reactor);
+            .Storage(new StorageId("reactor_buffer"))
+            .Producer(reactor, FacilityType.MatterReactor, smelt, switchOverTicks: 30, storage: new StorageId("reactor_buffer"))
+            .Transport(new ExecutorId("feed"), WorldBuilder.Hold, new StorageId("reactor_buffer"), 1_000)
+            .Transport(new ExecutorId("home"), new StorageId("reactor_buffer"), WorldBuilder.Hold, 1_000);
 
         var catalog = builder.Catalog();
         var engine = builder.Engine();
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(WorldBuilder.Chip, 5)))));
+        Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
         engine.Advance(5);
 
         var switching = engine.State.Vessel.Facilities.Single();
@@ -204,22 +242,6 @@ public class WorldSaveTests
             Is.EqualTo(forge),
             "the reconfiguration did not finish on the far side of the save");
     }
-
-    /// <summary>
-    /// A gate that opens partway through: hydrogen accumulates at the extractor's rate, so the
-    /// haul is refused with ConditionNotMet for a while and then runs. A save taken while the gate
-    /// is shut has to reload with it still shut, and one taken after has to reload open.
-    /// </summary>
-    private static Condition HydrogenGate(long threshold) =>
-        new(
-            ConditionKind.StorageItemAmount,
-            new Operand[]
-            {
-                new TargetRef(TargetKind.Storage, DefaultVessel.ResourceStorage.Value),
-                new TargetRef(TargetKind.Item, DefaultVessel.Hydrogen.Value),
-            },
-            Comparison.GreaterOrEqual,
-            new Literal(threshold));
 
     [Test]
     public void RoundTrip_KeepsCargoWhereItStandsOnTheBelt()
@@ -310,116 +332,6 @@ public class WorldSaveTests
             result.Errors.Select(e => e.Message),
             Is.EquivalentTo(new[] { "factory_a_hangar", "factory_b_hangar", "factory_c_hangar" }
                 .Select(id => $"the scenario has a route '{id}' this save does not.")));
-    }
-
-    [Test]
-    public void ATaskWithConditions_SurvivesASaveAndLoad()
-    {
-        var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
-
-        var stock = HydrogenGate(1_000);
-        var idle = new Condition(
-            ConditionKind.ExecutorStatus,
-            new Operand[] { new TargetRef(TargetKind.Executor, DefaultVessel.FactoryA.Value) },
-            Comparison.Equal,
-            new EnumRef(EnumNames.ExecutorStatusKind, (int)ExecutorStatus.NoTasksQueued));
-
-        engine.Enqueue(
-            new TaskScript(
-                new[] { stock, idle },
-                new Transfer(
-                    DefaultVessel.Hydrogen, 100,
-                    DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)),
-            DefaultVessel.DockASupply);
-
-        var written = WorldSave.Write(catalog, engine.State);
-        var reloaded = Load(written, catalog);
-
-        // Single, not First: before conditions were captured this line is what failed, because no
-        // reloaded task had any.
-        var script = reloaded.Tasks.All.Single(t => t.Script.Conditions.Count > 0).Script;
-
-        Assert.That(script.Conditions, Has.Count.EqualTo(2));
-        Assert.That(script.Conditions[0].Kind, Is.EqualTo(ConditionKind.StorageItemAmount));
-        Assert.That(script.Conditions[0].Op, Is.EqualTo(Comparison.GreaterOrEqual));
-        Assert.That(script.Conditions[0].Operands, Is.EqualTo(stock.Operands));
-        Assert.That(script.Conditions[0].Value, Is.EqualTo(new Literal(1_000)));
-        Assert.That(script.Conditions[1].Kind, Is.EqualTo(ConditionKind.ExecutorStatus));
-        Assert.That(script.Conditions[1].Operands, Is.EqualTo(idle.Operands));
-        Assert.That(
-            script.Conditions[1].Value,
-            Is.EqualTo(new EnumRef(EnumNames.ExecutorStatusKind, (int)ExecutorStatus.NoTasksQueued)));
-
-        Assert.That(WorldSave.Write(catalog, reloaded), Is.EqualTo(written));
-    }
-
-    /// <summary>
-    /// An enum member is written by name. An ordinal on the wire is a number whose meaning is a C#
-    /// declaration order, and inserting a member ahead of another would silently re-point every
-    /// saved condition with nothing in the file to show for it.
-    /// </summary>
-    [Test]
-    public void AnEnumRef_IsWrittenByName_NotByOrdinal()
-    {
-        var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
-
-        var idle = new Condition(
-            ConditionKind.ExecutorStatus,
-            new Operand[] { new TargetRef(TargetKind.Executor, DefaultVessel.FactoryA.Value) },
-            Comparison.Equal,
-            new EnumRef(EnumNames.ExecutorStatusKind, (int)ExecutorStatus.NoTasksQueued));
-
-        engine.Enqueue(
-            new TaskScript(
-                new[] { idle },
-                new Transfer(
-                    DefaultVessel.Hydrogen, 100,
-                    DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)),
-            DefaultVessel.DockASupply);
-
-        var written = WorldSave.Write(catalog, engine.State);
-
-        // Spelled with the field name: an executor's own Status is saved as a string too, so
-        // matching the bare member name would pass whether or not the condition was written.
-        Assert.That(
-            written,
-            Does.Contain($"\"enumName\": \"{nameof(ExecutorStatus.NoTasksQueued)}\""));
-        Assert.That(
-            written,
-            Does.Not.Contain("enumValue"),
-            "the ordinal must not reach the file at all");
-    }
-
-    [Test]
-    public void AConditionNamingAnIdTheCatalogLost_IsReportedAsDrift()
-    {
-        var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
-
-        engine.Enqueue(
-            new TaskScript(
-                new[] { HydrogenGate(1_000) },
-                new Transfer(
-                    DefaultVessel.Hydrogen, 100,
-                    DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)),
-            DefaultVessel.DockASupply);
-
-        var written = WorldSave.Write(catalog, engine.State)
-            .Replace($"\"{DefaultVessel.Hydrogen.Value}\"", "\"hydrogene\"", StringComparison.Ordinal);
-
-        var result = WorldSave.Read(written, catalog, Scenarios);
-
-        // The path, not just the message: renaming the item breaks several references at once, and
-        // only one of them is the condition operand this check exists for.
-        Assert.That(result.Succeeded, Is.False);
-        Assert.That(
-            result.Errors.Any(e =>
-                e.Path.Contains(".conditions[", StringComparison.Ordinal)
-                && e.Message.Contains("hydrogene", StringComparison.Ordinal)),
-            Is.True,
-            string.Join("\n", result.Errors.Select(e => e.ToString())));
     }
 
     /// <summary>
@@ -574,75 +486,53 @@ public class WorldSaveTests
     [Test]
     public void DeterminismSurvivesASave_WhichIsWhatCatchesAFieldLivingOnlyInTheEngine()
     {
-        // Five hundred ticks, a save, a load, five hundred more — against a straight thousand. Any
+        // Some ticks, a save, a load, five hundred more — against the same ticks straight through. Any
         // value the engine kept to itself rather than putting in the world diverges here, and the
         // divergence is a behaviour change rather than a cosmetic one.
         //
-        // A conditioned haul rides along, because a condition that is dropped by the save is
-        // invisible to every other assertion here: the two worlds would still write the same bytes,
-        // both having lost it.
+        // Two orders are under way across the save, so rooms are mid-batch, hauls are aboard and a
+        // changeover may be counting down when it is taken: the room programs' own state rides along.
         var catalog = Shipped.Catalog;
 
-        static void Gate(SimulationEngine engine) =>
-            engine.Enqueue(
-                new TaskScript(
-                    new[] { HydrogenGate(1_000) },
-                    new Transfer(
-                        DefaultVessel.Hydrogen, 100,
-                        DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)),
-                DefaultVessel.DockASupply);
+        static SimulationEngine Ordered()
+        {
+            var engine = Shipped.StockedEngine();
+            foreach (var request in new[]
+                     {
+                         new OrderRequest(new ItemAmount(DefaultVessel.Component, 160_000)),
+                         new OrderRequest(new ItemAmount(DefaultVessel.Module, 20_000)),
+                     })
+            {
+                var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(request)));
+                Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
+            }
 
-        var interrupted = Shipped.Engine();
-        Gate(interrupted);
-        interrupted.Advance(500);
+            return engine;
+        }
+
+        // Saved on the first tick from the fiftieth on that finds a room mid-batch, so the fixture does
+        // not lean on how long the orders take.
+        var interrupted = Ordered();
+        var start = interrupted.State.Clock.Tick;
+        interrupted.Advance(50);
+        while (interrupted.State.Clock.Tick - start < 500 && interrupted.State.Vessel.Facilities.All(f => f.Batch is null))
+        {
+            interrupted.Advance(1);
+        }
+
+        Assert.That(interrupted.State.Vessel.Facilities.Any(f => f.Batch is not null), "fixture: no room is mid-batch at the save");
+        var ran = interrupted.State.Clock.Tick - start;
         var resumed = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, interrupted.State), catalog));
         resumed.Advance(500);
 
-        var straight = Shipped.Engine();
-        Gate(straight);
-        straight.Advance(1_000);
+        var straight = Ordered();
+        straight.Advance(ran + 500);
 
         Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(straight.Snapshot)));
         Assert.That(
             WorldSave.Write(catalog, resumed.State),
             Is.EqualTo(WorldSave.Write(catalog, straight.State)),
             "the two worlds differ somewhere the snapshot does not show");
-    }
-
-    [Test]
-    public void APriority_SurvivesASave_ByName_AndKeepsWorking()
-    {
-        // Priority is state the player set, and selection reads it every boundary: a save that
-        // dropped it would resume the urgent order as an ordinary one and run the wrong work next.
-        var catalog = Shipped.Catalog;
-        var engine = Busy();
-        var plan = engine.State.Plans.Plans[^1];
-        engine.SetPriority(plan.Id, Priority.Critical);
-
-        var written = WorldSave.Write(catalog, engine.State);
-        Assert.That(written, Does.Contain("\"priority\": \"Critical\""), "a priority is written by name");
-
-        var resumed = new SimulationEngine(catalog, Load(written, catalog));
-        Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(written));
-
-        resumed.Advance(300);
-        engine.Advance(300);
-        Assert.That(Describe(resumed.Snapshot), Is.EqualTo(Describe(engine.Snapshot)));
-    }
-
-    [Test]
-    public void APlansPriorityAndHold_SurviveASave()
-    {
-        var catalog = Shipped.Catalog;
-        var engine = Busy();
-        var plan = engine.State.Plans.Plans[^1];
-        engine.SetPriority(plan.Id, Priority.High);
-        plan.Held = true;
-
-        var loaded = Load(WorldSave.Write(catalog, engine.State), catalog);
-
-        Assert.That(loaded.Plans.Plans[^1].Priority, Is.EqualTo(Priority.High));
-        Assert.That(loaded.Plans.Plans[^1].Held, Is.True);
     }
 
     private static readonly ProgramId FullLoad = new("full_load");
@@ -678,7 +568,6 @@ public class WorldSaveTests
         {
             Id = engine.State.Tasks.Mint(),
             Script = new TaskScript(
-                Array.Empty<Condition>(),
                 new Transfer(DefaultVessel.BasicMetals, 80_000, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)),
             ExecutorId = DefaultVessel.FactoryAFeed,
             EnqueuedAtTick = engine.State.Clock.Tick,
@@ -772,12 +661,14 @@ public class WorldSaveTests
     [TestCase("missing without its wait", "vessel.facilities[factory_a].missing")]
     [TestCase("somebody making nothing missing", "vessel.facilities[factory_a].somebodyIsMakingIt")]
     [TestCase("somebody making nothing named", "vessel.facilities[factory_a].somebodyIsMakingIt")]
+    [TestCase("missing material naming nothing", "vessel.facilities[factory_a].missing")]
     public void AStateNoPlayCouldLeave_IsReportedByPath(string edit, string path)
     {
         // Each one, loaded, would be a room or an order the rules cannot reach: a batch of 100 runs,
         // more runs started than called, scrap below nothing, an order for nothing or delivered past
-        // its goal, a job the old rules would also run, a job that is a haul, or a wait that names the
-        // wrong cause. Scrap waiting on a pad or the extractor is scrap nothing steps: only a room puts
+        // its goal, a job in a queue, a job that is a haul, or a wait that names the wrong cause or
+        // misses material it does not name (every room runs its program now, and a room that misses
+        // material names it; the old rules' rooms read the wait off their category and named nothing). Scrap waiting on a pad or the extractor is scrap nothing steps: only a room puts
         // it down, so it would sit there for good, outside every ledger the player reads.
         var catalog = Shipped.Catalog;
         var engine = Shipped.Engine();
@@ -818,6 +709,7 @@ public class WorldSaveTests
                 factory["wait"] = "MissingMaterial";
                 factory["somebodyIsMakingIt"] = true;
                 break;
+            case "missing material naming nothing": factory["wait"] = "MissingMaterial"; break;
             default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
         }
 
@@ -1024,9 +916,9 @@ public class WorldSaveTests
     {
         var engine = builder.Engine();
         engine.PrepareSpace(Smelter);
-        engine.Enqueue(
-            new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, 6_000, WorldBuilder.Hold, SmelterBuffer)),
-            SmelterSupply);
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
+            new OrderRequest(new ItemAmount(Bulkhead, 6_000), SmelterBuffer))));
+        Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
         return engine;
     }
 
@@ -1369,68 +1261,21 @@ public class WorldSaveTests
             "every flag no site waits for is listed, and the one the archive waits for is not");
     }
 
-    [Test]
-    public void ASaveFromBeforeK8_WithNoProgressTickOnItsPlans_Loads_ReadingProgressFromTheCommit()
+    [TestCase("plans")]
+    [TestCase("claims")]
+    public void AVersion7SaveCarryingTheOldPlansOrClaims_IsRefused_NotHalfRead(string field)
     {
-        // K8 added lastProgressAtTick after version 4 without a bump, so an early version 4 save
-        // carried no such field on any plan. Every save before version 7 is refused now, and the field
-        // is still read as optional, so a plan without it loads from its commit tick.
+        // Plans and claims went in Task 12 of the room programs plan. A save written between Task 1
+        // and Task 12 carried them beside the orders; read now, their work would be dropped in silence,
+        // so the file is refused at the field rather than loaded without it.
         var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;
-        foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
-        {
-            plan!.AsObject().Remove("lastProgressAtTick");
-        }
-
-        var loaded = Load(tree.ToJsonString(), catalog);
-
-        Assert.That(loaded.Plans.Plans, Is.Not.Empty, "fixture: the busy vessel has plans");
-        Assert.That(
-            loaded.Plans.Plans.Select(p => p.LastProgressAtTick),
-            Is.EqualTo(loaded.Plans.Plans.Select(p => p.CommittedAtTick)));
-    }
-
-    [Test]
-    public void ASave_WithAPriorityOnAPlanTask_IsReported()
-    {
-        // Two answers to one question. The loader does not get to pick one.
-        var catalog = Shipped.Catalog;
-        var engine = Busy();
-        var planTask = engine.State.Plans.Plans[^1].SpawnedTasks[0].Value;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
-        foreach (var task in tree["state"]!["tasks"]!["tasks"]!.AsArray())
-        {
-            if ((long)task!["id"]! == planTask)
-            {
-                task.AsObject()["priority"] = "High";
-            }
-        }
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        tree["state"]!.AsObject()[field] = new System.Text.Json.Nodes.JsonObject();
 
         var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
 
         Assert.That(result.Succeeded, Is.False);
-        Assert.That(result.Errors.Select(e => e.ToString()), Has.Some.Contains($"task {planTask} belongs to plan"));
-    }
-
-    [Test]
-    public void ASave_WithAPlanlessTaskMissingItsPriority_IsReported()
-    {
-        var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;
-        var stripped = 0;
-        foreach (var task in tree["state"]!["tasks"]!["tasks"]!.AsArray())
-        {
-            if (task!.AsObject().Remove("priority"))
-            {
-                stripped++;
-            }
-        }
-
-        Assert.That(stripped, Is.GreaterThan(0), "the fixture has no plan-less task");
-
-        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
-
-        Assert.That(result.Errors.Select(e => e.ToString()), Has.Some.Contains("has no plan, so it needs a priority"));
+        Assert.That(result.Errors.Select(e => e.ToString()), Has.Some.Contains(field));
     }
 
     [Test]
@@ -1487,25 +1332,20 @@ public class WorldSaveTests
     [Test]
     public void TheJournalSurvivesInFull()
     {
-        // Quiet opening emits little, so this fixture queues the built Alpha chain (and the still-
-        // built hold-star legs into unbuilt Beta/Gamma buffers) long enough that the journal fills.
-        // Produce on Reactor Beta / Factory Beta / Gamma is refused — those slots open unbuilt.
+        // Quiet opening emits little, so this fixture orders components on a stocked vessel and runs
+        // until the journal has dropped events: its rooms' jobs and runs and the extractor's standing
+        // runs fill it.
         var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.SeparateBasic, null)), DefaultVessel.ReactorA);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.PressComponents, null)), DefaultVessel.FactoryA);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.MatterMix, null, DefaultVessel.ResourceStorage, DefaultVessel.ReactorABuffer)), DefaultVessel.ReactorAFeed);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, null, DefaultVessel.ReactorABuffer, DefaultVessel.ResourceStorage)), DefaultVessel.ReactorAReturn);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.MatterMix, null, DefaultVessel.ResourceStorage, DefaultVessel.ReactorBBuffer)), DefaultVessel.ReactorBFeed);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.TechnicalMaterials, null, DefaultVessel.ReactorBBuffer, DefaultVessel.ResourceStorage)), DefaultVessel.ReactorBReturn);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, null, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)), DefaultVessel.FactoryAFeed);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.TechnicalMaterials, null, DefaultVessel.ResourceStorage, DefaultVessel.FactoryBBuffer)), DefaultVessel.FactoryBFeed);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Component, null, DefaultVessel.FactoryABuffer, DefaultVessel.ResourceStorage)), DefaultVessel.FactoryAReturn);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Component, null, DefaultVessel.ResourceStorage, DefaultVessel.FactoryBBuffer)), DefaultVessel.FactoryBFeedComponents);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Module, null, DefaultVessel.FactoryBBuffer, DefaultVessel.ResourceStorage)), DefaultVessel.FactoryBReturn);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Module, null, DefaultVessel.ResourceStorage, DefaultVessel.FactoryCBuffer)), DefaultVessel.FactoryCFeedModules);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.RobotFrame, null, DefaultVessel.FactoryCBuffer, DefaultVessel.ResourceStorage)), DefaultVessel.FactoryCReturn);
-        engine.Advance(JournalLedger.Capacity * 2);
+        var engine = Shipped.StockedEngine();
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
+            new OrderRequest(new ItemAmount(DefaultVessel.Component, 400_000)))));
+        Assert.That(placed.Accepted, (placed as CommandRefused)?.Reason);
+        for (var i = 0; i < 500 && engine.State.Journal.TotalEmitted <= JournalLedger.Capacity * 2; i++)
+        {
+            engine.Advance(100);
+        }
+
+        Assert.That(engine.State.Journal.TotalEmitted, Is.GreaterThan(JournalLedger.Capacity * 2), "fixture: the journal never filled");
 
         var reloaded = Load(WorldSave.Write(catalog, engine.State), catalog);
 
@@ -1637,15 +1477,10 @@ public class WorldSaveTests
         "state.tasks.tasks[].action.runs",
         "state.tasks.tasks[].action.quantity",
         "state.tasks.tasks[].history[].reason",
-        "state.tasks.tasks[].history[].byTask",
-        "state.tasks.tasks[].history[].byPlan",
         "state.tasks.tasks[].forJob",
         "state.tasks.tasks[].forOrder",
         "state.orders.orders[].destination",
         "state.orders.orders[].assemblyTarget",
-        "state.plans.plans[].destination",
-        "state.plans.plans[].lastProgressAtTick",
-        "state.missions.missions[].forPlan",
         "state.alerts.alerts[].rootCause",
         "state.alerts.alerts[].relatedSubjectId",
         "state.robots.robots[].nameOverride",
@@ -1654,19 +1489,15 @@ public class WorldSaveTests
     };
 
     /// <summary>
-    /// A world with something in most branches: the busy vessel, a conditioned haul (conditions
-    /// and operands), a robot with sockets, an expedition away with its manifest, an alert
-    /// carrying its optional fields, and orders with a batch, scrap waiting and a call haul.
+    /// A world with something in most branches: a standing haul postponed for want of material, a
+    /// robot with sockets, an expedition away with its manifest, an alert carrying its optional
+    /// fields, and orders with a batch, scrap waiting and a call haul.
     /// </summary>
     private static string Populated()
     {
-        var engine = Busy();
+        var engine = Shipped.Engine();
+        engine.Queue(new Transfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold), DefaultVessel.DockASupply);
         WithOrders(engine);
-        engine.Enqueue(
-            new TaskScript(
-                new[] { HydrogenGate(1_000) },
-                new Transfer(DefaultVessel.Hydrogen, 100, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold)),
-            DefaultVessel.DockASupply);
         engine.Advance(3);
 
         var state = engine.State;
@@ -1714,7 +1545,7 @@ public class WorldSaveTests
     {
         var (shapes, silent, refusedOptional) = RemoveEachField(Populated(), Shipped.Catalog, Scenarios);
 
-        Assert.That(shapes, Has.Member("state.tasks.tasks[].conditions[].operands[].kind"), "the fixture has no conditions");
+        Assert.That(shapes, Has.Member("state.tasks.tasks[].history[].reason"), "the fixture has no postponed haul");
         Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
@@ -1728,8 +1559,7 @@ public class WorldSaveTests
         Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
         Assert.That(refusedOptional, Is.Empty, "an optional field was required");
 
-        // The shipped vessel has no reactors, and the fixture's mission was mounted for no plan, so
-        // some optional paths are never written here. Each must still name a real save field, or a
+        // The shipped vessel has no reactors, so some optional paths are never written here. Each must still name a real save field, or a
         // typo in the list would quietly excuse nothing.
         var properties = typeof(SaveEnvelope).Assembly.GetTypes()
             .Where(t => t.Namespace == typeof(SaveEnvelope).Namespace && t.Name.EndsWith("Dto", StringComparison.Ordinal))
@@ -1943,19 +1773,16 @@ public class WorldSaveTests
         var builder = new WorldBuilder()
             .Item(WorldBuilder.Ore)
             .Item(drone)
-            .Storage(WorldBuilder.Hold, StorageArchetype.FullHold, new ItemAmount(WorldBuilder.Ore, 100))
-            .Storage(buffer, StorageArchetype.FullHold, new ItemAmount(WorldBuilder.Ore, 20))
+            .Storage(WorldBuilder.Hold, StorageArchetype.FullHold, new ItemAmount(drone, 1))
+            .Storage(buffer, StorageArchetype.FullHold, new ItemAmount(drone, 2))
             .Schematic(make, new ItemAmount(drone, 1), FacilityType.Factory, inputs: new ItemAmount(WorldBuilder.Ore, 10))
-            .Producer(factory, FacilityType.Factory, make, storage: buffer)
-            .Transport(new ExecutorId("feed"), WorldBuilder.Hold, buffer, throughputPerTick: 10)
+            // Not a room, so nothing sends the drones home but the two hauls the test queues.
+            .Producer(factory, FacilityType.Factory, null, storage: buffer, commandable: false)
             .Transport(home, buffer, WorldBuilder.Hold, throughputPerTick: 1, lengthTicks: 5);
         var engine = builder.Engine();
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(make, 2)), factory);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(drone, 1, buffer, WorldBuilder.Hold)), home);
-        engine.Advance(20);
-        Assert.That(engine.Available(WorldBuilder.Hold, drone), Is.EqualTo(1), "fixture: the first drone reached the hold");
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(drone, 1, buffer, WorldBuilder.Hold)), home);
-        engine.Advance(2);
+        engine.Queue(new Transfer(drone, 1, buffer, WorldBuilder.Hold), home);
+        engine.Queue(new Transfer(drone, 1, buffer, WorldBuilder.Hold), home);
+        engine.Advance(1);
         Assert.That(engine.State.Vessel.Transports.Single(l => l.Id == home).CargoQuantity, Is.EqualTo(1),
             "fixture: the second is aboard the line home");
         var written = WorldSave.Write(engine.Catalog, engine.State);

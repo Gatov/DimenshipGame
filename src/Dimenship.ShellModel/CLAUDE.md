@@ -21,7 +21,8 @@ snapshot)` is what a job's room picker offers: the built rooms of the recipe's k
 `ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
 `ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
-(`HaulPurpose` Call, Return, Delivery) out of work queued by hand, and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
+(`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (there is no other way to
+queue work since Task 12), and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
 Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject** (Task 11, fix round 1): the hold's
 EJECT arms for its item and amount, an order's CANCEL for its order and whether it would make Scrap, and `See` disarms
 on any other subject, whoever changed it (the player, a refresh clamping the amount, a run starting), so a confirming
@@ -67,9 +68,9 @@ checklist never un-ticks work the player did, and **an objective must also last 
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
 director misses and the beat then stands still. **The two bot beats' objective is a bot aboard with no
-order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's plan holds
-the bot until it reaches the hangar, a beat that opened sooner let the next order plan a second bot by
-the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
+order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's order is
+under way until the bot reaches the hangar, a beat that opened sooner let the next order plan a second bot
+by the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
 objective F8 could stop on and the director then miss. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
@@ -181,7 +182,7 @@ per bay of the pad's craft**, `craftBays`; those past `OpenBays`, the least of t
 the craft's bays, are closed and say `CLOSED · SITE LIMIT {n}`, and at a site that needs no bot the first
 says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no closed bay promises a limit
 the kernel does not hold), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
-takes free stock and a count that included a bot held for a plan would offer one the kernel then
+takes free stock and a count that included a bot set aside for a delivery would offer one the kernel then
 refuses), the `TripEstimate` from `SiteWork` and the phases the kernel will step, and the one
 `LaunchExpedition` a LAUNCH press issues, carrying `Crew`, the bays that hold a bot. `TripEstimate` has the
 rounds the crew flies and `OneBotTotal`, the same trip flown by one bot, so `Saving` is what the crew buys

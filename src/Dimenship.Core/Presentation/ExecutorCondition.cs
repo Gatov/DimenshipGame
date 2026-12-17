@@ -53,8 +53,8 @@ public enum ExecutorStanding
 /// review, Open).
 /// </para>
 /// <para>
-/// <b>A room on its program stands as its wait says</b> (room programs spec, Decision 11), in a world
-/// with orders, where rooms run programs: the kernel's <see cref="RoomState.Wait"/> is the one answer,
+/// <b>A room stands as its wait says</b> (room programs spec, Decision 11), with orders or without, since
+/// every room runs its program: the kernel's <see cref="RoomState.Wait"/> is the one answer,
 /// and reading the tasks instead took a job's old postponement, for room it found a tick later, as
 /// output the room could not put down while it was only waiting for its next kit.
 /// </para>
@@ -88,7 +88,7 @@ public sealed record ExecutorCondition(
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var condition = For(snapshot, id);
-        var readFromWait = snapshot.Executors.First(e => e.Id == id) is { Built: true, Room: not null } && snapshot.Orders.Count > 0;
+        var readFromWait = snapshot.Executors.First(e => e.Id == id) is { Built: true, Room: not null };
         return readFromWait && condition.Standing is not (ExecutorStanding.Working or ExecutorStanding.Idle or ExecutorStanding.ChangingOver)
             ? condition with { Cause = WaitText.For(snapshot, catalog, id) }
             : condition;
@@ -118,7 +118,7 @@ public sealed record ExecutorCondition(
             return (ExecutorStanding.Unbuilt, null);
         }
 
-        if (executor.Room is { } room && snapshot.Orders.Count > 0)
+        if (executor.Room is { } room)
         {
             return room.Wait switch
             {

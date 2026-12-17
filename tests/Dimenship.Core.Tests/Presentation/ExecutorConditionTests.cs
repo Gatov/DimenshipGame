@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -9,46 +10,83 @@ namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
 /// U3: a facility is blocked only by output it cannot put down. Missing input is waiting, a hold is
-/// held, and a changeover says what it is loading and how long is left.
+/// held, and a changeover says what it is loading and how long is left. Every room runs its program,
+/// so its standing is read off its wait, with orders or without (room programs plan, Task 12).
 /// </summary>
 public class ExecutorConditionTests
 {
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly ItemId Alloy = WorldBuilder.Alloy;
+    private static readonly ItemId Chip = WorldBuilder.Chip;
     private static readonly StorageId Hold = WorldBuilder.Hold;
+    private static readonly StorageId Buffer = new("reactor_buffer");
     private static readonly ExecutorId Reactor = new("reactor");
     private static readonly SchematicId Smelt = new("smelt");
     private static readonly SchematicId Cast = new("cast");
 
-    private static WorldBuilder Reactors(long alloyRoom, long ore, long switchOverTicks = 0) =>
+    /// <summary>
+    /// A reactor set up to smelt, fed from the hold and returning to it. Casting makes chips from
+    /// nothing, so a changeover has somewhere to go, and nothing makes ore, so an order short of it waits.
+    /// </summary>
+    private static SimulationEngine Reactors(long alloyRoom, long ore, long switchOverTicks = 0) =>
         new WorldBuilder()
             .Item(Ore)
             .Item(Alloy, holdCapacity: alloyRoom)
+            .Item(Chip)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, ore))
+            .Storage(Buffer)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Schematic(Cast, new ItemAmount(Ore, 1), FacilityType.MatterReactor, effort: 300)
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt, switchOverTicks: switchOverTicks);
+            .Schematic(Cast, new ItemAmount(Chip, 1), FacilityType.MatterReactor, effort: 300)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, switchOverTicks: switchOverTicks, storage: Buffer)
+            .Transport(new ExecutorId("feed"), Hold, Buffer, 1_000)
+            .Transport(new ExecutorId("home"), Buffer, Hold, 1_000)
+            .Engine();
+
+    private static OrderId Order(SimulationEngine engine, ItemId item, long quantity, SchematicId recipe)
+    {
+        var result = engine.Execute(new PlaceOrder(engine.PlanOrder(
+            new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe))));
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        return ((CommandAccepted)result).Order!.Value;
+    }
 
     [Test]
-    public void AFacilityShortOfInput_IsWaiting_NotBlocked()
+    public void ARoomWithNoOrder_IsIdle()
     {
-        var engine = Reactors(alloyRoom: 1_000, ore: 0).Task(Smelt, 1, Reactor).Engine();
+        var engine = Reactors(alloyRoom: 1_000, ore: 0);
         engine.Advance(1);
 
         var condition = ExecutorCondition.For(engine.Snapshot, Reactor);
 
-        Assert.That(engine.Snapshot.Executors.Single().Status, Is.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
+        Assert.That(condition.Standing, Is.EqualTo(ExecutorStanding.Idle));
+        Assert.That(condition.Reason, Is.Null);
+        Assert.That(condition.Setup, Is.EqualTo(Smelt));
+    }
+
+    [Test]
+    public void ARoomShortOfInput_IsWaiting_NotBlocked()
+    {
+        var engine = Reactors(alloyRoom: 1_000, ore: 0);
+        Order(engine, Alloy, 1, Smelt);
+        engine.Advance(1);
+
+        var condition = ExecutorCondition.For(engine.Snapshot, Reactor);
+
         Assert.That(condition.Standing, Is.EqualTo(ExecutorStanding.Waiting));
         Assert.That(condition.Reason, Is.EqualTo(PostponeReason.InsufficientInputMaterial));
         Assert.That(condition.Setup, Is.EqualTo(Smelt));
     }
 
     [Test]
-    public void AFacilityWithNowhereToPutItsOutput_IsBlocked()
+    public void ARoomWhoseGoodsHaveNowhereToGo_IsBlocked()
     {
-        var engine = Reactors(alloyRoom: 0, ore: 100).Task(Smelt, 1, Reactor).Engine();
-        engine.Advance(1);
+        var engine = Reactors(alloyRoom: 0, ore: 100);
+        Order(engine, Alloy, 1, Smelt);
+        for (var i = 0; i < 50 && engine.Snapshot.Executors.Single(e => e.Id == Reactor).Room!.Wait != RoomWait.StorageFull; i++)
+        {
+            engine.Advance(1);
+        }
 
         var condition = ExecutorCondition.For(engine.Snapshot, Reactor);
 
@@ -57,32 +95,11 @@ public class ExecutorConditionTests
     }
 
     [Test]
-    public void ATaskThatCannotDeposit_OutranksAHeldTask_ThatTheRootCauseRanksFirst()
+    public void ARoomWhoseOnlyOrderIsHeld_IsHeld()
     {
-        var engine = Reactors(alloyRoom: 0, ore: 100)
-            .Task(Smelt, 1, Reactor)
-            .Task(Cast, 1, Reactor)
-            .Engine();
-        var cast = engine.Snapshot.Tasks.Single(t => ((Produce)t.Action).Schematic == Cast).Id;
-        Assert.That(engine.Execute(new HoldTask(cast)), Is.InstanceOf<CommandAccepted>());
-
-        engine.Advance(1);
-
-        Assert.That(
-            engine.Snapshot.Executors.Single().BlockReason,
-            Is.EqualTo(PostponeReason.SafetyLock), "the engine's root cause is the hold");
-
-        var condition = ExecutorCondition.For(engine.Snapshot, Reactor);
-        Assert.That(condition.Standing, Is.EqualTo(ExecutorStanding.Blocked));
-        Assert.That(condition.Reason, Is.EqualTo(PostponeReason.DestinationFull));
-    }
-
-    [Test]
-    public void AHeldTaskAlone_IsHeld()
-    {
-        var engine = Reactors(alloyRoom: 1_000, ore: 100).Task(Cast, 1, Reactor).Engine();
-        var cast = engine.Snapshot.Tasks.Single().Id;
-        engine.Execute(new HoldTask(cast));
+        var engine = Reactors(alloyRoom: 1_000, ore: 100);
+        var order = Order(engine, Chip, 1, Cast);
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.InstanceOf<CommandAccepted>());
 
         engine.Advance(1);
 
@@ -94,7 +111,8 @@ public class ExecutorConditionTests
     [Test]
     public void AChangeover_NamesWhatItLoads_AndCountsDown_ThenWorks()
     {
-        var engine = Reactors(alloyRoom: 1_000, ore: 100, switchOverTicks: 5).Task(Cast, 1, Reactor).Engine();
+        var engine = Reactors(alloyRoom: 1_000, ore: 100, switchOverTicks: 5);
+        Order(engine, Chip, 1, Cast);
         engine.Advance(1);
 
         var changing = ExecutorCondition.For(engine.Snapshot, Reactor);

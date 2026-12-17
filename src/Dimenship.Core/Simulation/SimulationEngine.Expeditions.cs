@@ -46,12 +46,11 @@ public sealed partial class SimulationEngine
     /// home to the hangar it left, found from the pad (<c>StorageMath.HangarOf</c>). The bots
     /// leave the hangar at the launch and not at departure, because they are aboard the craft
     /// while it prepares: a bot left in the hangar for ten seconds could be taken by another pad's
-    /// launch or a plan, and the craft would leave without it. Public, like the other command
+    /// launch, and the craft would leave without it. Public, like the other command
     /// methods, for the kernel suite; everything else goes through <see cref="Execute"/>.
     /// <para>
-    /// It takes <b>free stock only</b>, as commissioning does. A bot held for the plan that made it
-    /// is that plan's until a command lets it go; launching it would leave the plan's claim
-    /// standing over stock that has left the vessel.
+    /// It takes <b>free stock only</b> (<see cref="StorageMath.Free"/>), as commissioning does: nothing
+    /// calls out of a hangar, so in play that is every bot in it.
     /// </para>
     /// <para>
     /// <paramref name="bots"/> is the crew: the site's <c>requires</c> is taken that many times, in
@@ -187,9 +186,8 @@ public sealed partial class SimulationEngine
         // them, which can refuse a launch one volume unit sooner than flooring the yield apart did,
         // and never later. A trip whose return could never land is refused here, where the player
         // can be told, rather than left waiting at the far end of the trip. Asked of the storage alone
-        // (StorageMath.FitsBesideReturns) and not of the room budget, which goes with the old rules
-        // (room programs spec, "What goes away"): a pad's hold has no floors, so the two answers are
-        // one, and the launch no longer leans on a rule a world of orders does not keep.
+        // (StorageMath.FitsBesideReturns): the room budget it once asked went with the old rules
+        // (room programs spec, "What goes away").
         if (!_storage.FitsBesideReturns(pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold)))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
@@ -208,9 +206,7 @@ public sealed partial class SimulationEngine
     /// The hangar always has room: <see cref="Mission.IsUnderWay"/> kept the room for the bots
     /// there from the launch on. The room check is still made, as the net
     /// under that reservation, because a bot deposited past capacity would be material from
-    /// nowhere. A cancel is an arrival, so each item put back is offered to outstanding claims
-    /// (<see cref="AllocateFree"/>); free stock left beside a plan that needs it would break the
-    /// claims invariant.
+    /// nowhere.
     /// </para>
     /// </summary>
     public void CancelExpedition(MissionId mission)
@@ -225,11 +221,6 @@ public sealed partial class SimulationEngine
         cancelled.Phase = MissionPhase.Cancelled;
         Emit(EventCategory.Logistics, EventCode.ExpeditionCancelled, cancelled.Dock.Value,
             new Dictionary<string, long> { ["mission"] = cancelled.Id.Value });
-
-        foreach (var amount in cancelled.Manifest)
-        {
-            AllocateFree(hangar, amount.Item);
-        }
 
         Snapshot = BuildSnapshot();
     }
@@ -320,8 +311,8 @@ public sealed partial class SimulationEngine
     /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
     /// part is checked whole (<see cref="StorageMath.Fits"/>) against the storage's stock alone,
     /// with no reservation counted at all, not only this mission's own. That is safe because every
-    /// other way in respects every reservation: a line, a bot's into the hangar included, books its
-    /// room at loading beside the room held for expeditions away (<see cref="RoomBudget.Bookable"/>,
+    /// other way in respects every reservation: a line, a bot's into the hangar included, loads only
+    /// what will land beside the room held for expeditions away (<see cref="StorageMath.RoomForHaul"/>,
     /// co-input spec Decision 1), so stock and every cargo aboard together still leave that room,
     /// and a launch holds its yield's room only where that room is free beside the reservations
     /// already held and the cargo aboard, and its bots' room by taking them out of it. The only arrivals that pass the reservations by are a mission's own return and its
@@ -336,14 +327,9 @@ public sealed partial class SimulationEngine
     /// <para>
     /// The split is what keeps a return from waiting for ever: a pad's hold accepts no bot, so a
     /// bot landed there could never fit, and the craft would sit in
-    /// <see cref="MissionPhase.Unloading"/> with nothing to free it. A return deposits past
-    /// <c>Enqueue</c>, so <see cref="StorageMath.Fits"/>'s acceptance check is the one guard, and
-    /// the hangar is the one place it lets a bot land.
-    /// </para>
-    /// <para>
-    /// Each item landed is offered to outstanding claims at its own storage
-    /// (<see cref="AllocateFree"/>): a return is an arrival, and free stock left beside a plan that
-    /// needs it breaks the claims invariant.
+    /// <see cref="MissionPhase.Unloading"/> with nothing to free it. A return deposits past every
+    /// line, so <see cref="StorageMath.Fits"/>'s acceptance check is the one guard, and the hangar is
+    /// the one place it lets a bot land.
     /// </para>
     /// </summary>
     private void Unload(Mission mission)
@@ -371,15 +357,5 @@ public sealed partial class SimulationEngine
         mission.Phase = MissionPhase.Delivered;
         Emit(EventCategory.Logistics, EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
-
-        foreach (var landed in bots)
-        {
-            AllocateFree(hangar!.Value, landed.Item);
-        }
-
-        foreach (var landed in yield)
-        {
-            AllocateFree(mission.Destination, landed.Item);
-        }
     }
 }

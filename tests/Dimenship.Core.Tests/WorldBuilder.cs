@@ -43,8 +43,8 @@ internal sealed class WorldBuilder
     private readonly List<ScenarioFacility> _facilities = new();
     private readonly List<ScenarioRoute> _routes = new();
     private readonly List<PowerSinkId> _vesselSinks = new();
-    private readonly List<ScenarioTask> _tasks = new();
     private readonly List<ScenarioTransfer> _transfers = new();
+    private readonly List<(SchematicId Schematic, int? Runs, ExecutorId Executor)> _queued = new();
 
     private long _energyCapacity = 1_000_000;
     private int _cell;
@@ -231,9 +231,15 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    public WorldBuilder Task(SchematicId schematic, int? runs, ExecutorId executor)
+    /// <summary>
+    /// Production written onto a facility's queue once the world is seeded, as the seeder writes a
+    /// passive source's standing order. A scenario authors no task since the old plans went (room
+    /// programs plan, Task 12), and a room never reads its queue, so this is for the tests of a
+    /// facility that is not a room (<c>commandable: false</c>): its run, its power, its changeover.
+    /// </summary>
+    public WorldBuilder Queued(SchematicId schematic, int? runs, ExecutorId executor)
     {
-        _tasks.Add(new ScenarioTask(schematic, runs, executor));
+        _queued.Add((schematic, runs, executor));
         return this;
     }
 
@@ -287,14 +293,30 @@ internal sealed class WorldBuilder
             new NodePlacement(-1, 0, "P"),
             _vesselSinks,
             _unlocked,
-            _tasks,
             _transfers)
         {
             StoryLocks = _storyLocks,
             Unfinished = _unfinished,
         };
 
-    public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
+    public WorldState State()
+    {
+        var state = ScenarioSeeder.Seed(Catalog(), Scenario());
+        foreach (var (schematic, runs, executor) in _queued)
+        {
+            var task = new TaskInstance
+            {
+                Id = state.Tasks.Mint(),
+                Script = new TaskScript(new Produce(schematic, runs)),
+                ExecutorId = executor,
+                EnqueuedAtTick = state.Clock.Tick,
+            };
+            state.Tasks.Add(task);
+            state.Vessel.Facilities.Single(f => f.Id == executor).Queue.Add(task.Id);
+        }
+
+        return state;
+    }
 
     public SimulationEngine Engine() => new(Catalog(), State());
 

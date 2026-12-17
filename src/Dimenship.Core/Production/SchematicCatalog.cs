@@ -7,7 +7,7 @@ namespace Dimenship.Core.Production;
 /// <para>
 /// It holds no unlock set. What a player has unlocked is campaign progress — it changes during
 /// play and differs between two players running the same build — so it belongs to the world, not
-/// to the rulebook. The planner asks <c>IWorldView.IsUnlocked</c>.
+/// to the rulebook. Planning asks <c>IOrderWorld.IsUnlocked</c>.
 /// </para>
 /// <para>
 /// Every ordered result is built from the declaration list, never from dictionary enumeration:

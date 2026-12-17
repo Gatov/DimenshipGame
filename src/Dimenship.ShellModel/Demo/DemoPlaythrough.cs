@@ -260,7 +260,6 @@ public static class DemoPlaythrough
                 switch (director.Current.Id)
                 {
                     case "build_pad" when !snapshot.Executors.Any(e => e.Id == Pad && e.Built)
-                                          && ConstructionProgress.ActivePlan(snapshot, Pad) is null
                                           && ConstructionProgress.ActiveOrder(snapshot, Pad) is null:
                         var order = ConstructionOrder.For(catalog.Facility(slot.Archetype)!, slot.Id, slot.LocalStorage)!;
                         Order(order.Request);

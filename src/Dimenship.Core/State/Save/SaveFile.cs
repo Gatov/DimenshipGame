@@ -53,8 +53,6 @@ public sealed record WorldStateDto
 
     public ProgressDto? Progress { get; init; }
 
-    public PlansDto? Plans { get; init; }
-
     /// <summary>The room programs' orders and their rank (version 7).</summary>
     public OrdersDto? Orders { get; init; }
 
@@ -69,12 +67,6 @@ public sealed record WorldStateDto
     public RobotsDto? Robots { get; init; }
 
     /// <summary>
-    /// Material held for committed plans (K6b), sorted by plan, storage, then item. Only what is
-    /// held: need and inbound are derived from the plan's tasks on every read and never saved.
-    /// </summary>
-    public IReadOnlyList<ClaimDto>? Claims { get; init; }
-
-    /// <summary>
     /// Whether the campaign's sites wait for their story flags, as its scenario says. Required; a
     /// value that disagrees with the scenario is drift, reported naming the scenario.
     /// </summary>
@@ -85,18 +77,6 @@ public sealed record WorldStateDto
     /// site's <c>unlock</c> names is drift, each one listed.
     /// </summary>
     public IReadOnlyList<string>? StoryFlags { get; init; }
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ClaimDto
-{
-    public long? Plan { get; init; }
-
-    public string? Storage { get; init; }
-
-    public string? Item { get; init; }
-
-    public long? Held { get; init; }
 }
 
 /// <summary>
@@ -419,15 +399,6 @@ public sealed record AttemptDto
     public string? Outcome { get; init; }
 
     public string? Reason { get; init; }
-
-    /// <summary>
-    /// Who a postponement waited behind (K8): the task chosen instead, or the plan holding the
-    /// stock or the room. Absent when the reason names no other party, and on every attempt saved
-    /// before K8, which named none.
-    /// </summary>
-    public long? ByTask { get; init; }
-
-    public long? ByPlan { get; init; }
 }
 
 /// <summary>
@@ -452,61 +423,12 @@ public sealed record TaskActionDto
     public string? To { get; init; }
 }
 
-/// <summary>
-/// A condition on disk. Written in the order the script declares them: conditions are an ordered
-/// list rather than a set, so unlike the sorted collections elsewhere in this file they keep their
-/// declaration order, which is the order the evaluator reads them in.
-/// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ConditionDto
-{
-    public string? Kind { get; init; }
-
-    public IReadOnlyList<OperandDto>? Operands { get; init; }
-
-    public string? Op { get; init; }
-
-    public OperandDto? Value { get; init; }
-}
-
-/// <summary>
-/// One operand on disk. <see cref="Kind"/> is the discriminator and decides which of the remaining
-/// fields must be present; the others stay null, which is why they cannot each be required the way
-/// a flat DTO's fields are.
-/// <para>
-/// An enum operand is written by <see cref="EnumName"/> and never by its ordinal. An ordinal on the
-/// wire is a number whose meaning lives in a C# declaration order: inserting a member ahead of
-/// another silently re-points every save that named it, and nothing about the file would look
-/// wrong. The name costs bytes and cannot drift.
-/// </para>
-/// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record OperandDto
-{
-    public string? Kind { get; init; }
-
-    public long? Literal { get; init; }
-
-    public string? Name { get; init; }
-
-    public string? TargetKind { get; init; }
-
-    public string? Id { get; init; }
-
-    public string? EnumKind { get; init; }
-
-    /// <summary>Enum member name on the wire; resolved to an ordinal on load.</summary>
-    public string? EnumName { get; init; }
-}
-
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TaskDto
 {
     public long? Id { get; init; }
 
     public string? Executor { get; init; }
-
-    public IReadOnlyList<ConditionDto>? Conditions { get; init; }
 
     public TaskActionDto? Action { get; init; }
 
@@ -541,20 +463,6 @@ public sealed record TaskDto
 
     public long? CompletedAtTick { get; init; }
 
-    /// <summary>
-    /// Saved by name, never by ordinal, and only for a task queued by hand: a plan task reads its
-    /// plan's priority, and an order's job or a kernel haul has none. A load reports either mistake —
-    /// such a task with one, a task queued by hand without — rather than guessing which was meant.
-    /// </summary>
-    public string? Priority { get; init; }
-
-    /// <summary>
-    /// Whether a task queued by hand is held, on the same terms as <see cref="Priority"/>: present
-    /// only for a task queued by hand, because a plan's task reads its plan's flag and a job its
-    /// order's. A load reports either mistake.
-    /// </summary>
-    public bool? Held { get; init; }
-
     /// <summary>What a kernel haul is for, by name (version 7); <c>None</c> on every other task. Required.</summary>
     public string? Purpose { get; init; }
 
@@ -585,45 +493,6 @@ public sealed record ProgressDto
     public IReadOnlyList<string>? DiscoveredItems { get; init; }
 
     public IReadOnlyList<string>? Flags { get; init; }
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record PlanDto
-{
-    public long? Id { get; init; }
-
-    public string? GoalItem { get; init; }
-
-    public long? GoalQuantity { get; init; }
-
-    public string? Destination { get; init; }
-
-    public long? CommittedAtTick { get; init; }
-
-    public IReadOnlyList<long>? SpawnedTasks { get; init; }
-
-    public int? CompletedTasks { get; init; }
-
-    public string? State { get; init; }
-
-    /// <summary>By name.</summary>
-    public string? Priority { get; init; }
-
-    public bool? Held { get; init; }
-
-    /// <summary>
-    /// Absent on a save from before K8, which loads it as the commit tick: a stall is then measured
-    /// from the commit, which can only raise a waiting alert sooner than the true figure would.
-    /// </summary>
-    public long? LastProgressAtTick { get; init; }
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record PlansDto
-{
-    public long? NextPlanId { get; init; }
-
-    public IReadOnlyList<PlanDto>? Plans { get; init; }
 }
 
 /// <summary>
@@ -699,8 +568,6 @@ public sealed record MissionDto
     public IReadOnlyList<ItemAmountDto>? Manifest { get; init; }
 
     public string? Destination { get; init; }
-
-    public long? ForPlan { get; init; }
 
     public ulong? RngStream { get; init; }
 }

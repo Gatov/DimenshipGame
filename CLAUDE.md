@@ -81,7 +81,7 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 
 | Notes | What they cover |
 | :--- | :--- |
-| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (planner choice, priority, hold / cancel / amend / move, claims, postponements, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
+| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, orders and rooms, hold / cancel / eject, deliveries, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and sorties, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
 | `src/Dimenship.ShellModel/CLAUDE.md` | `OrderComposerModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, story plates and `LawyerRequest`. |
@@ -150,15 +150,12 @@ new piece of data into the right tier is the first question to ask on any kernel
    catalog id pattern `^[a-z][a-z0-9_]*$` cannot represent, so the two id spaces are provably
    disjoint rather than disjoint by convention.
 
-A **plan draft** is none of the four: it is a proposal the shell holds across frames while the
-player edits it. It is never saved, never on the snapshot, and structurally incapable of reaching
-`SimulationEngine.Commit` — approval flattens to an ordinary `ProductionPlan` first. Identity of a
-draft step is its `RequirementKey` (parent + role + item), never the row index, so locks survive
-neighbours being inserted or removed. Legs merge at flatten by `(item, from, to, executor)`; line
-choice is per route per draft so an unedited draft still commits byte-identically to what the old
-flat planner emitted. An `ASSEMBLE` / `DraftAssemble` row is the root of a construction draft and
-flattens to **no** task — commissioning is already a tick phase and `ConstructionProgress.For`
-already reads it. See `docs/superpowers/specs/2026-09-16-editable-production-plans-design.md`.
+An **order plan** is none of the four: `SimulationEngine.PlanOrder` turns the player's `OrderRequest`
+into an `OrderPlan` (one job per recipe, each with its room) that the composer shows and throws away on
+every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
+into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. The old
+plan drafts, committed plans, claims, priorities and room budgets were deleted with it (room programs
+plan, Task 12): there is no second way to make work.
 
 Name resolution goes through `WorldState.NameOf(catalog, instance)` and nowhere else, so no call
 site can forget the archetype fallback.
@@ -175,12 +172,15 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 6; a version 5 save is upgraded and versions 1 to 4 are refused.
+  equals advancing 1,000, byte for byte. Saves are version 7; versions 1 to 6 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
-- **The planner's supply is the main hold's free stock and nothing else.** Do not reintroduce
-  netting of buffers, belts or queued output.
+- **Every room runs its program**: a commandable factory or reactor makes only the jobs of orders,
+  by rank, and never reads a queue. Only a passive source (`commandable: false`) and a scenario's
+  standing hauls still run off a queue, and nothing in play queues work by hand.
+- **The planner's supply is the main hold's free stock and nothing else** (present less what calls and
+  deliveries have set aside). Do not reintroduce netting of buffers, belts or queued output.
 
 ## Building and testing
 

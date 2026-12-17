@@ -37,15 +37,13 @@ public sealed class ItemAcceptance(BotAcceptance bots)
     /// </summary>
     public bool Accepts(StorageId storage, ItemId item) => bots.Accepts(storage, item);
 
-    /// <summary>Whether the catalog flags the item a bot. The planner's view answers
-    /// <c>IWorldView.IsBot</c> from here, so the draft and the engine read one flag.</summary>
+    /// <summary>Whether the catalog flags the item a bot. Planning and the engine read this one flag.</summary>
     public bool IsBot(ItemId item) => bots.IsBot(item);
 
-    /// <summary>Whether some facility names the storage as its hangar. The draft's issue kind reads
-    /// it, so ore sent to the hangar is told it is in a bots-only room.</summary>
+    /// <summary>Whether some facility names the storage as its hangar.</summary>
     public bool IsHangar(StorageId storage) => bots.IsHangar(storage);
 
-    /// <summary>The sentence for a refusal <see cref="Accepts"/> gave, the same at <c>Enqueue</c>, in
-    /// the draft and in a save's drift report.</summary>
+    /// <summary>The sentence for a refusal <see cref="Accepts"/> gave, the same when an order is placed
+    /// and in a save's drift report.</summary>
     public string Refusal(ItemId item, StorageId storage) => BotAcceptance.Refusal(item, storage);
 }

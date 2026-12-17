@@ -237,23 +237,6 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void ATaskQueuedOnAPassiveFacility_IsRejected_NamingTheRule()
-    {
-        // The GDD says three times that the extractor is not an automation node. Without the flag
-        // it becomes commandable by construction the moment programs are installable, and the rule
-        // then breaks by one extra row appearing in a target picker.
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Scenario, "\"archetype\": \"refinery\"", "\"archetype\": \"collector\"")
-            .Edit(ContentTree.Scenario, "\"initialSchematic\": \"smelt\"", "\"initialSchematic\": null")
-            .Load();
-
-        var error = result.Errors.Single(e => e.Path == "initialTasks[0].executor");
-
-        Assert.That(error.Message, Does.Contain("not commandable"));
-        Assert.That(error.Message, Does.Contain("scheduled by nobody"));
-    }
-
-    [Test]
     public void AFacilityConfiguredForASchematicItCannotRun_IsRejected()
     {
         var result = ContentTree.Valid()
@@ -587,42 +570,16 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void AnAbsentRunCount_IsAStandingOrder_RatherThanAMissingField()
+    public void AScenarioThatStillQueuesTasks_IsRejected_RatherThanLoadedWithoutThem()
     {
-        var result = ContentTree.Valid().Load();
-
-        var task = result.Scenarios.Single().InitialTasks.Single();
-
-        Assert.That(task.Runs, Is.Null);
-        Assert.That(task.Schematic, Is.EqualTo(new SchematicId("smelt")));
-    }
-
-    [Test]
-    public void ARunCountOfZero_IsRejected_AndSaysWhatToWriteInstead()
-    {
+        // Initial tasks went with the old plans (room programs plan, Task 12): rooms make what orders
+        // ask for. A scenario written before still naming them is told so, not run without its tasks.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Scenario, "{ \"schematic\": \"smelt\", \"executor\": \"refinery_a\" }",
-                "{ \"schematic\": \"smelt\", \"runs\": 0, \"executor\": \"refinery_a\" }")
+            .Edit(ContentTree.Scenario, "\"initialTransfers\": [",
+                "\"initialTasks\": [ { \"schematic\": \"smelt\", \"executor\": \"refinery_a\" } ],\n  \"initialTransfers\": [")
             .Load();
 
-        var error = result.Errors.Single(e => e.Path == "initialTasks[0].runs");
-
-        Assert.That(error.Message, Does.Contain("standing order"));
-    }
-
-    [Test]
-    public void ATaskQueuedOnAnUnbuiltFacility_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Edit(
-                ContentTree.Scenario,
-                "\"initialSchematic\": \"smelt\",\n      \"builtAtStart\": true",
-                "\"initialSchematic\": \"smelt\",\n      \"builtAtStart\": false")
-            .Load();
-
-        var error = result.Errors.Single(e => e.Path == "initialTasks[0].executor");
-
-        Assert.That(error.Message, Does.Contain("unbuilt"));
+        Assert.That(result.Errors.Select(e => e.Message), Has.Some.Contains("initialTasks"), string.Join("\n", Messages(result)));
     }
 
     [Test]

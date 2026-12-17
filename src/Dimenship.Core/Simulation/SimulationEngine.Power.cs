@@ -6,15 +6,17 @@ namespace Dimenship.Core.Simulation;
 public sealed partial class SimulationEngine
 {
     /// <summary>
-    /// D3, Decision 4: when power is short, it goes by (effective priority descending, task id
-    /// ascending) rather than by where a facility sits in the declaration. Every run already in
+    /// When power is short, it goes by task id, oldest first, rather than by where a facility sits in
+    /// the declaration (D3, Decision 4, which ranked by priority first until priorities went with the
+    /// old plans, room programs plan, Task 12; every run then read the same priority, so the order is
+    /// what it was). Every run already in
     /// progress at the start of the tick is granted or refused here, before any facility steps,
     /// skipping a charge that no longer fits as the visit-order loop always did. The facilities
     /// then step in visit order as before, and each applies its grant at its own turn.
     /// <para>
     /// A run that starts this tick is not known until its facility selects it, so it draws on what
     /// the grants left, in visit order. That is one tick of one run; from its second tick it ranks
-    /// by priority like every other. D3's literal three-pass order (select every facility, then
+    /// like every other. D3's literal three-pass order (select every facility, then
     /// grant, then advance every facility) was rejected because it reorders the journal and lets
     /// one facility's deposit land after the next facility's selection. A tick with enough power
     /// would then no longer be identical to the code before this, which D3 itself requires it to
@@ -37,11 +39,7 @@ public sealed partial class SimulationEngine
             }
         }
 
-        inProgress.Sort((a, b) =>
-        {
-            var byPriority = PriorityOf(b.Task).CompareTo(PriorityOf(a.Task));
-            return byPriority != 0 ? byPriority : a.Task.Id.Value.CompareTo(b.Task.Id.Value);
-        });
+        inProgress.Sort((a, b) => a.Task.Id.Value.CompareTo(b.Task.Id.Value));
 
         var available = State.Vessel.Energy.Capacity - State.Vessel.Energy.DrawLastTick;
         foreach (var (task, charge) in inProgress)

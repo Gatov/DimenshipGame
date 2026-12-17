@@ -30,8 +30,9 @@ public class StockLocationsTests
             .Transfer(Ore, 30, Hold, Buffer, Line)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 300, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null)
-            .Task(Smelt, 1, Reactor)
+            // Not a room: a run queued on it runs from the hold, which is the run this projection reads.
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 1, Reactor)
             .Engine();
 
     [Test]

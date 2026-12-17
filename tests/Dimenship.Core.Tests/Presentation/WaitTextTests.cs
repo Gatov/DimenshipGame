@@ -255,6 +255,32 @@ public class WaitTextTests
     }
 
     [Test]
+    public void ARunInHand_OfNoOrdersJob_IsNotHelp_AndTheLoopStillReads()
+    {
+        // The kernel's OnItsWayToStorage counts a run in hand only when it is a job of an order (held,
+        // cancelled or not): a run nobody ordered is no help the kernel knows of, so it must not break a
+        // loop reading the kernel would still be stuck on.
+        var loop = WithJobs(WithRooms(Shipped.Engine().Snapshot,
+                (DefaultVessel.ReactorA, Short(DefaultVessel.Component, 2_000)),
+                (DefaultVessel.FactoryA, Short(DefaultVessel.BasicMetals, 800_000))),
+            Job(1, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA),
+            Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA));
+        var stuck = Text(loop, DefaultVessel.ReactorA);
+        Assert.That(stuck, Does.Contain("WAITING ON EACH OTHER"), "fixture: the two rooms read as a loop");
+
+        var nobodys = loop with
+        {
+            Executors = loop.Executors
+                .Select(e => e.Id == DefaultVessel.FactoryC
+                    ? e with { RunOutput = new ItemAmount(DefaultVessel.Component, 4_000), CurrentTask = new TaskId(77) }
+                    : e)
+                .ToList(),
+        };
+
+        Assert.That(Text(nobodys, DefaultVessel.ReactorA), Is.EqualTo(stuck));
+    }
+
+    [Test]
     public void ARunInHand_WithNobodyElseMakingIt_ReadsBeingMade_NotOnTheWay()
     {
         var snapshot = WithRunInHand(
@@ -278,7 +304,7 @@ public class WaitTextTests
         Assert.That(Text(With(HaulPurpose.Return), DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · ON THE WAY"));
         Assert.That(Text(With(HaulPurpose.Unload), DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · ON THE WAY"));
         Assert.That(Text(With(HaulPurpose.None), DefaultVessel.FactoryB), Is.EqualTo("NEEDS 2 COMPONENTS · BEING MADE"),
-            "a transfer queued by hand is not goods made and going home");
+            "a standing transfer is not goods made and going home");
     }
 
     [Test]
@@ -442,7 +468,7 @@ public class WaitTextTests
     private static TaskInstanceState Haul(
         ItemId item, long quantity, StorageId from, StorageId to, HaulPurpose purpose = HaulPurpose.Return) =>
         new(new TaskId(9_999), DefaultVessel.FactoryAReturn, new Transfer(item, quantity, from, to), TaskState.Running,
-            null, null, 0, MovedQuantity: 0, LoadedQuantity: quantity, 0, 0, null, Priority.Normal, false, null, null)
+            null, null, 0, MovedQuantity: 0, LoadedQuantity: quantity, 0, 0, null)
         {
             Purpose = purpose,
         };
@@ -453,14 +479,23 @@ public class WaitTextTests
     private static WorldSnapshot WithJobs(WorldSnapshot snapshot, params JobState[] jobs) =>
         snapshot with { Orders = new[] { Order(1, 0, Bulkhead, jobs) } };
 
-    /// <summary>A run in hand in <paramref name="room"/>, of a job of no order the snapshot shows.</summary>
-    private static WorldSnapshot WithRunInHand(WorldSnapshot snapshot, ExecutorId room, ItemId item, long quantity) =>
-        snapshot with
+    /// <summary>
+    /// A run in hand in <paramref name="room"/>, of a job of a cancelled order: help the kernel counts
+    /// whatever its order, but only an order's.
+    /// </summary>
+    private static WorldSnapshot WithRunInHand(WorldSnapshot snapshot, ExecutorId room, ItemId item, long quantity)
+    {
+        var job = new TaskId(88);
+        var cancelled = Order(9, 0, item, new JobState(job, DefaultVessel.PressComponents, room, 1, 0))
+            with { State = OrderState.Cancelled };
+        return snapshot with
         {
             Executors = snapshot.Executors
-                .Select(e => e.Id == room ? e with { RunOutput = new ItemAmount(item, quantity) } : e)
+                .Select(e => e.Id == room ? e with { RunOutput = new ItemAmount(item, quantity), CurrentTask = job } : e)
                 .ToList(),
+            Orders = snapshot.Orders.Append(cancelled).ToList(),
         };
+    }
 
     private static string Text(WorldSnapshot snapshot, ExecutorId room) => WaitText.For(snapshot, Shipped.Catalog, room);
 }

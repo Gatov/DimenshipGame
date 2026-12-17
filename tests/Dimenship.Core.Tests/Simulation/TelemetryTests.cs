@@ -1,3 +1,4 @@
+using Dimenship.Core.Orders;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -31,8 +32,8 @@ public class TelemetryTests
                 effort: effort, energy: energy, inputs: new ItemAmount(Ore, 10))
             .Schematic(Forge, new ItemAmount(Chip, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, switchOverTicks: switchOverTicks)
-            .Task(Smelt, runs, Reactor);
+            .Producer(Reactor, FacilityType.MatterReactor, null, switchOverTicks: switchOverTicks, commandable: false)
+            .Queued(Smelt, runs, Reactor);
 
     private static UtilizationReading Reading(SimulationEngine engine) =>
         engine.Snapshot.Executors.Single(e => e.Id == Reactor).Utilization;
@@ -90,8 +91,7 @@ public class TelemetryTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, null, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(5);
@@ -114,7 +114,7 @@ public class TelemetryTests
     [Test]
     public void ASwitchOver_CountsExactlyItsTicks()
     {
-        var engine = Smelter(runs: 1, switchOverTicks: 30).Task(Forge, 1, Reactor).Engine();
+        var engine = Smelter(runs: 1, switchOverTicks: 30).Queued(Forge, 1, Reactor).Engine();
 
         engine.Advance(40);
 
@@ -124,30 +124,25 @@ public class TelemetryTests
     }
 
     [Test]
-    public void AShutGate_CountsHeld_NotMissingMaterial()
+    public void ARoomWhoseOrderIsHeld_CountsHeld_NotMissingMaterial()
     {
-        // A facility gated by a condition is neither short of input nor idle. Folding it into
-        // either would name the wrong cause, and a percentage without the right cause is the
+        // A room whose only order the player holds is neither short of input nor idle. Folding it
+        // into either would name the wrong cause, and a percentage without the right cause is the
         // thing the GDD says is not enough.
+        var buffer = new StorageId("reactor_buffer");
         var engine = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
+            .Storage(buffer)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null)
+            .Producer(Reactor, FacilityType.MatterReactor, null, storage: buffer)
+            .Transport(new ExecutorId("feed"), Hold, buffer, 1_000)
+            .Transport(new ExecutorId("home"), buffer, Hold, 1_000)
             .Engine();
-
-        var never = new Condition(
-            ConditionKind.StorageItemAmount,
-            new Operand[]
-            {
-                new TargetRef(TargetKind.Storage, Hold.Value),
-                new TargetRef(TargetKind.Item, Alloy.Value),
-            },
-            Comparison.GreaterOrEqual,
-            new Literal(1_000_000));
-        engine.Enqueue(new TaskScript(new[] { never }, new Produce(Smelt, 1)), Reactor);
+        var order = engine.PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Alloy, 1))));
+        Assert.That(engine.Execute(new HoldOrder(order.Id)), Is.InstanceOf<CommandAccepted>());
 
         engine.Advance(6);
 
@@ -222,9 +217,6 @@ public class TelemetryTests
             UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
             Is.EqualTo(UtilizationCategory.Held));
         Assert.That(
-            UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.ConditionNotMet),
-            Is.EqualTo(UtilizationCategory.Held));
-        Assert.That(
             UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.DestinationFull),
             Is.EqualTo(UtilizationCategory.StorageFull));
     }
@@ -235,7 +227,7 @@ public class TelemetryTests
         var engine = Smelter(runs: 2).Engine();
         engine.Advance(3);
 
-        var late = engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 1)), Reactor);
+        var late = engine.Queue(new Produce(Smelt, 1), Reactor);
         engine.Advance(3);
 
         var seeded = engine.Snapshot.Tasks.First();

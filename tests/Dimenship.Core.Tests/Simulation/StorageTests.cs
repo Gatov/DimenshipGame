@@ -145,8 +145,8 @@ public class StorageTests
             .Storage(Buffer, 10)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 energy: 1_000, inputs: new ItemAmount(Ore, 4))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Task(Smelt, 1, Smelter)
+            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
+            .Queued(Smelt, 1, Smelter)
             .Engine();
 
         engine.Advance(5);

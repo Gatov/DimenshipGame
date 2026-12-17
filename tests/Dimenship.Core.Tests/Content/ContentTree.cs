@@ -222,9 +222,6 @@ internal static class ContentTree
                   "power": { "column": 2, "row": 0, "badge": "P" },
                   "sinks": [ "stabilization_field" ],
                   "unlockedSchematics": [ "smelt" ],
-                  "initialTasks": [
-                    { "schematic": "smelt", "executor": "refinery_a" }
-                  ],
                   "initialTransfers": [
                     { "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" }
                   ]

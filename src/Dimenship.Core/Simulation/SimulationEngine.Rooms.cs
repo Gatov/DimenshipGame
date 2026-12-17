@@ -12,12 +12,11 @@ namespace Dimenship.Core.Simulation;
 /// placed in <see cref="Tick"/>: the call after expeditions and before transport, the room's own step
 /// in production's place, and sending home once every room has worked.
 /// <para>
-/// <b>Which rules a room follows is decided by the world and its queue, for now.</b> A world with no
-/// order runs the old rules everywhere, so a world of plans runs exactly as it did: an empty room
-/// sending home what a plan left in its buffer for the plan's own haul would break that plan. In a
-/// world with orders a room with an old queued task follows the old rules, and one with none follows
-/// these; a world never mixes the two, and nothing repairs the old rules. The old rules and this
-/// switch go together (room programs plan, Task 12).
+/// <b>Every room runs its program, always.</b> A room is a commandable factory or reactor
+/// (<see cref="EngineOrderWorld.IsRoom(Content.FacilityArchetype)"/>), with orders or without: one
+/// with no order reads <see cref="RoomWait.NoOrders"/> and sends home whatever it holds. The old rules
+/// ran a room from a queue of tasks and ran it only in a world with no order; they went, with that
+/// switch, in Task 12 of the room programs plan.
 /// </para>
 /// <para>
 /// <b>Everything the kernel does to a room is readable.</b> Each phase leaves the room's
@@ -30,11 +29,10 @@ namespace Dimenship.Core.Simulation;
 public sealed partial class SimulationEngine
 {
     /// <summary>
-    /// Whether a facility runs its program: a room (a commandable factory or reactor) with no old
-    /// task queued, in a world that has orders. Built or not; the phases ask only of built rooms.
+    /// Whether a facility is a room, and so runs its program: a commandable factory or reactor. Built
+    /// or not; the phases ask only of built rooms.
     /// </summary>
-    private bool RunsProgram(FacilityInstance facility) =>
-        State.Orders.All.Count > 0 && EngineOrderWorld.IsRoom(Archetype(facility)) && facility.Queue.Count == 0;
+    private bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Archetype(facility));
 
     /// <summary>Decision 4's <c>room is empty</c>: no batch, and no scrap waiting to be put down.</summary>
     private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
@@ -55,7 +53,7 @@ public sealed partial class SimulationEngine
         var firsts = RoomList.Of(State);
         foreach (var room in State.Vessel.Facilities)
         {
-            if (room.Built && RunsProgram(room) && IsEmpty(room)
+            if (room.Built && IsRoom(room) && IsEmpty(room)
                 && (!firsts.TryGetValue(room.Id, out var first) || first.Job is null))
             {
                 SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
@@ -67,7 +65,7 @@ public sealed partial class SimulationEngine
         {
             foreach (var room in State.Vessel.Facilities)
             {
-                if (room.Built && RunsProgram(room) && IsEmpty(room)
+                if (room.Built && IsRoom(room) && IsEmpty(room)
                     && firsts.TryGetValue(room.Id, out var first) && first.Order == order)
                 {
                     Call(room, first.Job!, order);
@@ -606,7 +604,7 @@ public sealed partial class SimulationEngine
     {
         foreach (var room in State.Vessel.Facilities)
         {
-            if (!room.Built || !RunsProgram(room))
+            if (!room.Built || !IsRoom(room))
             {
                 continue;
             }
@@ -701,12 +699,12 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Says why a room is not working, or that it is, and the status and reason the shell's older
-    /// readings take from it: the card and the status bar still read <see cref="ExecutorStatus"/> and
+    /// Says why a room is not working, or that it is, and the status and reason the shell's executor
+    /// readings take from it: the card and the status bar read <see cref="ExecutorStatus"/> and
     /// <see cref="FacilityInstance.BlockReason"/> through <c>ExecutorCondition</c>, so each wait is given
-    /// the old reading closest to it. Waiting for delivery reads as waiting on input, which is what it
-    /// was under the old rules, and so do goods leaving: the room waits for its kit to come in, and the
-    /// old reading for a full destination would name the fault the new wait exists to deny.
+    /// the reading closest to it. Waiting for delivery reads as waiting on input, and so do goods
+    /// leaving: the room waits for its kit to come in, and the reading for a full destination would
+    /// name the fault the goods-leaving wait exists to deny.
     /// </summary>
     private static void SetWait(FacilityInstance room, RoomWait wait, ItemAmount? missing = null, bool somebodyIsMakingIt = false)
     {
@@ -726,21 +724,4 @@ public sealed partial class SimulationEngine
             _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, "A room wait with no reading."),
         };
     }
-
-    /// <summary>
-    /// The wait a room on the old rules reads, from the category its step was counted under, so a room
-    /// still running a queued task names a cause in the same words as every other.
-    /// </summary>
-    private static RoomWait WaitOf(UtilizationCategory category) => category switch
-    {
-        UtilizationCategory.Working => RoomWait.None,
-        UtilizationCategory.Idle => RoomWait.NoOrders,
-        UtilizationCategory.WaitingForDelivery => RoomWait.WaitingForDelivery,
-        UtilizationCategory.MissingMaterial => RoomWait.MissingMaterial,
-        UtilizationCategory.StorageFull => RoomWait.StorageFull,
-        UtilizationCategory.Throttled => RoomWait.NoPower,
-        UtilizationCategory.SwitchingOver => RoomWait.ChangingOver,
-        UtilizationCategory.Held => RoomWait.OrdersHeld,
-        _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
-    };
 }

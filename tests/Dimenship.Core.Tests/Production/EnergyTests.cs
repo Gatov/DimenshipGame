@@ -5,6 +5,12 @@ using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Production;
 
+/// <summary>
+/// What a run draws. A room and a facility that is not a room charge a run by one rule
+/// (<c>RunCharge</c>, <c>PowerRefused</c>, <c>Work</c>), so these tests run it on a facility that is not
+/// a room (<c>commandable: false</c>) with its runs written onto its queue, which is how they count
+/// runs exactly; a room runs only what an order asks for.
+/// </summary>
 public class EnergyTests
 {
     private static readonly ItemId Ore = WorldBuilder.Ore;
@@ -30,9 +36,9 @@ public class EnergyTests
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: effort, energy: energy, inputs: new ItemAmount(Ore, 10))
             .Producer(
-                Reactor, FacilityType.MatterReactor, initialSchematic ?? Smelt,
-                workRate: workRate, standingDraw: standingDraw, switchOverTicks: switchOverTicks)
-            .Task(Smelt, runs, Reactor);
+                Reactor, FacilityType.MatterReactor, initialSchematic,
+                workRate: workRate, standingDraw: standingDraw, switchOverTicks: switchOverTicks, commandable: false)
+            .Queued(Smelt, runs, Reactor);
 
     /// <summary>Total draw across <paramref name="ticks"/> ticks, one tick at a time.</summary>
     private static long DrawOver(SimulationEngine engine, int ticks)
@@ -130,9 +136,9 @@ public class EnergyTests
                 energy: 9_000, inputs: new ItemAmount(Ore, 10))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.Factory,
                 energy: 9_000, inputs: new ItemAmount(Ore, 10))
-            .Producer(factory, FacilityType.Factory, fabricate, standingDraw: 300, switchOverTicks: 4)
-            .Task(fabricate, 1, factory)
-            .Task(Smelt, 1, factory)
+            .Producer(factory, FacilityType.Factory, null, standingDraw: 300, switchOverTicks: 4, commandable: false)
+            .Queued(fabricate, 1, factory)
+            .Queued(Smelt, 1, factory)
             .Engine();
 
         engine.Advance(1);
@@ -164,9 +170,9 @@ public class EnergyTests
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 200, energy: 4_000, inputs: new ItemAmount(Ore, 10))
             .Producer(hog, FacilityType.Extractor, mine)
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt)
-            .Task(mine, 1, hog)
-            .Task(Smelt, 1, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(mine, 1, hog)
+            .Queued(Smelt, 1, Reactor)
             .Engine();
 
         engine.Advance(1);

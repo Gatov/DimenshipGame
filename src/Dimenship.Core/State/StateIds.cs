@@ -1,24 +1,17 @@
 namespace Dimenship.Core.State;
 
 /// <summary>
-/// Identifier for a committed plan. Minted by <see cref="PlanRegistry"/>, which saves its counter:
-/// a registry that restarts from zero after a load mints an id already in use, which is not a
-/// crash and not visible until two entities that were never the same are indistinguishable.
+/// Identifier for a mission. Minted by <see cref="MissionLedger"/>, which saves its counter: a
+/// ledger that restarts from zero after a load mints an id already in use, which is not a crash and
+/// not visible until two entities that were never the same are indistinguishable.
 /// </summary>
-public readonly record struct PlanId(long Value)
-{
-    public override string ToString() =>
-        Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-}
-
-/// <inheritdoc cref="PlanId"/>
 public readonly record struct MissionId(long Value)
 {
     public override string ToString() =>
         Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
-/// <inheritdoc cref="PlanId"/>
+/// <inheritdoc cref="MissionId"/>
 public readonly record struct AlertId(long Value)
 {
     public override string ToString() =>
@@ -93,16 +86,6 @@ public enum RngDomain
     Analysis,
 }
 
-public enum PlanState
-{
-    Active,
-
-    /// <summary>Every task the plan spawned has finished.</summary>
-    Complete,
-
-    Abandoned,
-}
-
 public enum AlertSeverity
 {
     Info,
@@ -112,21 +95,15 @@ public enum AlertSeverity
 
 /// <summary>
 /// What an alert is about. Declared minimally: the alert system is populated by the telemetry work,
-/// and a code nothing raises is a code nobody can agree on the meaning of.
+/// and a code nothing raises is a code nobody can agree on the meaning of. Nothing raises any of
+/// these today: the one alert the kernel raised, a plan waiting behind another, went with the plans
+/// (room programs plan, Task 12), and a room now says why it waits on its own reading.
 /// </summary>
 public enum AlertCode
 {
     ExecutorBlocked,
     EnergyStarved,
     StorageFull,
-
-    /// <summary>
-    /// A plan has made no progress for an operational hour while waiting behind another plan:
-    /// outranked by its work, or short of stock it holds (K8; D3, Decision 4). Starvation is made
-    /// visible, never corrected silently; the alert names the plan it waits behind and leaves the
-    /// decision to the player or a controller. The first alert anything in the kernel raises.
-    /// </summary>
-    PlanWaiting,
 }
 
 /// <summary>

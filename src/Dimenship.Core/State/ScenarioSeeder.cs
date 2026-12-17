@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
-using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.State;
@@ -139,8 +138,6 @@ public static class ScenarioSeeder
             Vessel = vessel,
             Tasks = new TaskRegistry(),
             Progress = new ProgressLedger(),
-            Plans = new PlanRegistry(),
-            Claims = new ClaimLedger(),
             Orders = new OrderBook(),
             Missions = new MissionLedger(),
             Alerts = new AlertLedger(),
@@ -163,9 +160,11 @@ public static class ScenarioSeeder
         // has to work. What it is configured with is its standing order, which is the read-only
         // source the GDD describes rather than a job nobody ordered.
         //
-        // These are seeded before anything a scenario wrote, in facility declaration order,
+        // These are seeded before the scenario's standing hauls, in facility declaration order,
         // because that is what they are: a standing order is what an executor does absent
-        // instruction, so it exists before any instruction does.
+        // instruction, so it exists before any instruction does. A scenario authors no other task:
+        // rooms make what orders ask for, and initial tasks went with the old plans (room programs
+        // plan, Task 12).
         foreach (var facility in state.Vessel.Facilities)
         {
             var archetype = catalog.Facility(facility.Archetype);
@@ -180,20 +179,12 @@ public static class ScenarioSeeder
             }
         }
 
-        foreach (var authored in scenario.InitialTasks)
-        {
-            Queue(state, authored.Schematic, authored.Runs, authored.Executor);
-        }
-
         foreach (var authored in scenario.InitialTransfers)
         {
             var task = new TaskInstance
             {
                 Id = state.Tasks.Mint(),
-                Script = new TaskScript(
-                    Array.Empty<Condition>(),
-                    new Transfer(
-                        authored.Item, authored.Quantity, authored.From, authored.To)),
+                Script = new TaskScript(new Transfer(authored.Item, authored.Quantity, authored.From, authored.To)),
                 ExecutorId = authored.Executor,
                 EnqueuedAtTick = state.Clock.Tick,
             };
@@ -211,7 +202,7 @@ public static class ScenarioSeeder
         var task = new TaskInstance
         {
             Id = state.Tasks.Mint(),
-            Script = new TaskScript(Array.Empty<Condition>(), new Produce(schematic, runs)),
+            Script = new TaskScript(new Produce(schematic, runs)),
             ExecutorId = executor,
             EnqueuedAtTick = state.Clock.Tick,
         };

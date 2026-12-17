@@ -15,17 +15,14 @@ public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long N
 
 /// <summary>
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
-/// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what
-/// committed plans hold there (K6b), and what a room's call or an order's delivery has set aside and
-/// its line has not loaded yet (room programs spec, Decision 4). One number for both, because every
-/// reader asks the same question of it, how much could be taken now: an order plans from free stock
-/// and an eject takes only free stock, and a reading that left the set-aside part in would offer the
-/// player material the kernel then refuses.
+/// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what a
+/// room's call or an order's delivery has set aside and its line has not loaded yet (room programs
+/// spec, Decision 4; <see cref="StorageMath.SetAside"/>). Every reader asks the same question of it,
+/// how much could be taken now: an order plans from free stock and an eject takes only free stock,
+/// and a reading that left the set-aside part in would offer the player material the kernel then
+/// refuses. It counted what the old committed plans held there too, until the plans went (Task 12).
 /// </summary>
 public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held);
-
-/// <summary>Material one plan holds at one storage (K6b), in (plan, storage, item) order.</summary>
-public sealed record ClaimState(PlanId Plan, StorageId Storage, ItemId Item, long Held);
 
 /// <summary>
 /// One storage location's contents. Items are listed in world item order, including items the
@@ -304,10 +301,9 @@ public sealed record PowerSinkState(string Id, string Label, long PowerDraw);
 /// An immutable projection of one queued task — produce or transfer. Progress fields are a flat
 /// union for the same reason the live <c>TaskInstance</c> is: one shape the shell and a save can
 /// both read without a nested optional. The three lifecycle ticks are null until the moment they
-/// name has happened. <paramref name="Priority"/> and <paramref name="Held"/> are the effective
-/// ones: the plan's, for a task that has a plan. <paramref name="WaitingOnTask"/> and
-/// <paramref name="WaitingOnPlan"/> name who its <paramref name="LastReason"/> waits behind (K8),
-/// and are null when it is not postponed or its reason names no other party.
+/// name has happened. A task's priority, whether it was held, and which task or plan its last
+/// postponement waited behind (K8) were read here until the old plans went (room programs plan,
+/// Task 12): an order is ranked and held, not its tasks, and a room's wait names its own cause.
 /// </summary>
 public sealed record TaskInstanceState(
     TaskId Id,
@@ -321,36 +317,16 @@ public sealed record TaskInstanceState(
     long LoadedQuantity,
     long? EnqueuedAtTick,
     long? FirstStartedAtTick,
-    long? CompletedAtTick,
-    Priority Priority,
-    bool Held,
-    TaskId? WaitingOnTask,
-    PlanId? WaitingOnPlan)
+    long? CompletedAtTick)
 {
     /// <summary>
     /// Why the kernel made this haul (room programs spec, Decision 4), or <see cref="HaulPurpose.None"/>
-    /// for a job, a plan's task or one queued by hand. A property beside the positional list, so a view
-    /// can tell a room's call or return, which the kernel makes and forgets by itself, from work the
-    /// player is waiting on: an unload they pressed, or a transfer queued by hand.
+    /// for a job or a standing order the scenario seeded. A property beside the positional list, so a
+    /// view can tell a room's call or return, which the kernel makes and forgets by itself, from work the
+    /// player is waiting on, such as an unload they pressed.
     /// </summary>
     public HaulPurpose Purpose { get; init; }
 }
-
-/// <summary>
-/// A committed plan as the shell sees it. What it could not supply is omitted on purpose: a stale
-/// shortage is worse than none, and <see cref="Dimenship.Core.Planning.ProductionPlan.Unplannable"/>
-/// only exists on the plan a composer is still previewing, not on one already committed.
-/// </summary>
-public sealed record CommittedPlanState(
-    PlanId Id,
-    ItemAmount Goal,
-    StorageId? Destination,
-    long CommittedAtTick,
-    IReadOnlyList<TaskId> SpawnedTasks,
-    int CompletedTasks,
-    PlanState State,
-    Priority Priority,
-    bool Held);
 
 /// <summary>
 /// One item's material tied up in unfinished work: inputs a run has consumed and not yet turned
@@ -384,11 +360,9 @@ public sealed record WorldSnapshot(
     IReadOnlyList<TransportExecutorState> Transports,
     IReadOnlyList<PowerSinkState> Sinks,
     IReadOnlyList<TaskInstanceState> Tasks,
-    IReadOnlyList<CommittedPlanState> Plans,
     IReadOnlyList<SimEvent> RecentEvents,
     long TotalEventsEmitted,
     IReadOnlyList<ItemInProcess> InProcess,
-    IReadOnlyList<ClaimState> Claims,
     IReadOnlyList<AlertState> Alerts,
     IReadOnlyList<MissionState> Missions,
     bool StoryLocks,
@@ -459,7 +433,8 @@ public sealed record MissionState(
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is
-/// the other party, when there is one: the plan or task a waiting plan waits behind.
+/// the other party, when there is one. The one alert the kernel raised, a plan waiting behind
+/// another, went with the old plans (room programs plan, Task 12), so the ledger is empty in play.
 /// </summary>
 public sealed record AlertState(
     AlertId Id,

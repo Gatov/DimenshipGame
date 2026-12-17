@@ -161,8 +161,8 @@ public class ShippedBalanceTests
 
     private static void Order(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Order;
-        var result = engine.Execute(order);
+        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Request;
+        var result = engine.Execute(new PlaceOrder(engine.PlanOrder(order)));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
@@ -192,10 +192,7 @@ public class ShippedBalanceTests
         var landed = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
         Assert.That(landed, Is.EqualTo(8_000_000), "a Rift trip brings 8,000 kg");
         var home = engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix) + landed;
-        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold))
-        {
-            Assert.That(engine.Execute(task), Is.InstanceOf<CommandAccepted>());
-        }
+        Assert.That(engine.Execute(PadCargo.UnloadCommand(engine.Snapshot, DefaultVessel.DockA)!), Is.InstanceOf<CommandAccepted>());
 
         ShippedPads.AdvanceUntil(engine, () => engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix) == home);
     }

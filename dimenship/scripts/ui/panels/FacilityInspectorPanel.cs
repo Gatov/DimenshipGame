@@ -485,24 +485,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             return;
         }
 
-        Heading("QUEUE", new IconRef("status", "queue"));
-        var queue = FacilityQueue.For(snapshot, ShellContent.Catalog, executor.Id);
-        if (queue.Count == 0)
-        {
-            Row("—", "NOTHING QUEUED", ShellPalette.TextFaint);
-        }
-
-        foreach (var row in queue.Take(MaxQueueRows))
-        {
-            QueueRow(row);
-        }
-
-        // A side panel, not a campaign's ledger: past this many, Operations is where to read on.
-        if (queue.Count > MaxQueueRows)
-        {
-            Row($"+{queue.Count - MaxQueueRows} MORE", "SEE OPERATIONS", ShellPalette.TextFaint);
-        }
-
+        // A facility that is no room (the extractor, whose standing run is all it does) has its RUN and
+        // OUTPUT above, and nothing else to list. The old rules' QUEUE of tasks was read here, by plan
+        // and priority, until they went (room programs plan, Task 12).
         Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
         Contents(snapshot, executor.LocalStorage);
     }
@@ -775,9 +760,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     }
 
     /// <summary>
-    /// Who holds what here, as <see cref="HeldStock"/> lists it: a room's call, a delivery to a slot, an
-    /// old plan's claim. Per item it sums to the HELD figure beside the amount above it, which once
-    /// counted calls while this list named claims alone (task 11 addendum, item 11).
+    /// Who holds what here, as <see cref="HeldStock"/> lists it: a room's call or a delivery to a slot.
+    /// Per item it sums to the HELD figure beside the amount above it, which once counted calls while
+    /// this list named the old plans' claims alone (task 11 addendum, item 11).
     /// </summary>
     private void Held(WorldSnapshot snapshot, StorageId id)
     {
@@ -828,47 +813,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
     }
 
-    private const int MaxQueueRows = 8;
-
-    /// <summary>
-    /// One old task (a facility not on a room program, until Task 12 removes the old rules) in up to three
-    /// lines: what it runs and how far along; which plan it is for, or that it was queued by hand; and who
-    /// it waits behind, when K8 names someone. A standing order shows a running total rather than a ratio
-    /// with an invented denominator. Nothing here opens anything: Operations lists orders now.
-    /// </summary>
-    private void QueueRow(FacilityQueueRow row)
-    {
-        var progress = row.Runs is { } requested
-            ? $"{row.CompletedRuns}/{requested}"
-            : $"{row.CompletedRuns} · STANDING";
-        var (state, color, glyph) = row.Reason is { } reason
-            ? ($"WAITING — {Conditions.Describe(reason)}", Conditions.Colour(reason), "blocked")
-            : row.Current
-                ? ("RUNNING", ShellPalette.StateOk, "active")
-                : ("QUEUED", ShellPalette.TextFaint, "idle");
-        Row($"{(row.Current ? "▶ " : string.Empty)}{Labels.Recipe(row.Schematic)} {progress}", state, color, null,
-            new IconRef("status", glyph));
-
-        var held = row.Held ? " · HELD" : string.Empty;
-        if (row.Plan is { } plan && row.PlanGoal is { } goal)
-        {
-            Row($"  FOR PLAN {plan}", $"→ {Labels.Quantity(goal.Item, goal.Quantity)} {Labels.Item(goal.Item)}{held}",
-                ShellPalette.TextDim);
-        }
-        else
-        {
-            Row("  BY HAND", held.Length == 0 ? "—" : "HELD", ShellPalette.TextFaint);
-        }
-
-        if (row.Waiting is { } cause)
-        {
-            Row("  BEHIND", cause.Text, ShellPalette.StateWarn);
-        }
-    }
-
     /// <summary>
     /// The quote's rows. Cost is what leaves the hold. A shortage reads as a wait, because it never
-    /// blocks approval, and a warning as a note, because the draft would commit and might never
+    /// blocks placing, and a warning as a note, because the order would be placed and might never
     /// deliver. What blocks is named in the fault colour.
     /// </summary>
     private void Quote(WorldSnapshot snapshot, BuildQuote quote)

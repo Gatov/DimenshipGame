@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -206,7 +207,7 @@ public class TransportTests
             .Producer(extractor, FacilityType.Extractor, Mine, storage: Hold)
             .Transport(Line, Hold, Buffer, 100)
             .Transfer(Ore, 60, Hold, Buffer, Line)
-            .Task(Mine, 1, extractor)
+            .Queued(Mine, 1, extractor)
             .Engine();
 
         engine.Advance(1);
@@ -352,47 +353,6 @@ public class TransportTests
     }
 
     [Test]
-    public void AFeedWaitsAtItsSource_AndLoadsAgain_WhenARunFreesTheDestination()
-    {
-        // The booked behaviour the frozen belt became. A standing feed fills the buffer to all but
-        // the queued run's output floor and then waits in the hold, its line empty and nothing
-        // frozen. The run is held until then, so it takes nothing; released, it takes ten ore, and
-        // the line loads again into the room it freed. The run is queued first because an output
-        // floor is kept only for queued work: a feed into a buffer where nothing is queued fills it
-        // to the brim, and a run queued afterwards finds no room for its output.
-        var refinery = new ExecutorId("refinery");
-        var engine = new WorldBuilder()
-            .Item(Ore, holdCapacity: 1_000)
-            .Item(Alloy, holdCapacity: 1_000)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 500))
-            .Storage(Buffer, 30)
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                inputs: new ItemAmount(Ore, 10))
-            .Producer(refinery, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Transport(Line, Hold, Buffer, throughputPerTick: 10, lengthTicks: 4)
-            .Transfer(Ore, null, Hold, Buffer, Line)
-            .Engine();
-        var run = engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 1)), refinery);
-        engine.Hold(run);
-
-        engine.Advance(20);
-        var line = engine.Snapshot.Transports[0];
-        Assert.That(line.BlockReason, Is.Null, "the buffer filled and nothing froze");
-        Assert.That(line.Status, Is.EqualTo(ExecutorStatus.NothingToCarry));
-        Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(29), "all but the one alloy's floor");
-        var transfer = engine.State.Tasks.All.Single(t => t.IsTransfer);
-        Assert.That(transfer.LastReason, Is.EqualTo(PostponeReason.DestinationFull));
-        var loaded = transfer.LoadedQuantity;
-
-        engine.Release(run);
-        engine.Advance(3);
-
-        Assert.That(engine.Available(Buffer, Alloy), Is.EqualTo(1), "the run consumed the ore");
-        Assert.That(transfer.LoadedQuantity, Is.GreaterThan(loaded), "and the line loaded again");
-        Assert.That(engine.Snapshot.Transports[0].BlockReason, Is.Null);
-    }
-
-    [Test]
     public void AnEmptySource_IsReportedAsSourceMaterial_NotAsAFullDestination()
     {
         // With nothing to move and nowhere to put it, naming the destination would send the
@@ -477,10 +437,10 @@ public class TransportTests
             .Storage(Buffer)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(refinery, FacilityType.MatterReactor, Smelt, storage: Buffer)
+            .Producer(refinery, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
             .Transport(Line, Hold, Buffer, 10)
             .Transfer(Ore, 10, Hold, Buffer, Line)
-            .Task(Smelt, 1, refinery)
+            .Queued(Smelt, 1, refinery)
             .Engine();
 
         engine.Advance(2);
@@ -577,79 +537,6 @@ public class TransportTests
     }
 
     [Test]
-    public void AConditionStopsThePickup_ButCargoAlreadyAboardStillArrives()
-    {
-        // The producer's carve-out, in transfer form: a condition gates the next pickup and never
-        // strands what is already travelling. The gate closes once the hold is down to 70, with
-        // three ticks of cargo already on the belt behind it.
-        var engine = new WorldBuilder()
-            .Item(Ore, holdCapacity: 1_000)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
-            .Storage(Buffer)
-            .Transport(Line, Hold, Buffer, throughputPerTick: 10, lengthTicks: 3)
-            .Engine();
-
-        engine.Enqueue(
-            new TaskScript(
-                new[]
-                {
-                    new Condition(
-                        ConditionKind.StorageItemAmount,
-                        new Operand[]
-                        {
-                            new TargetRef(TargetKind.Storage, Hold.Value),
-                            new TargetRef(TargetKind.Item, Ore.Value),
-                        },
-                        Comparison.GreaterThan,
-                        new Literal(70)),
-                },
-                new Transfer(Ore, null, Hold, Buffer)),
-            Line);
-
-        engine.Advance(3);
-
-        Assert.That(engine.Snapshot.Transports[0].Cargo.Single().Amount, Is.EqualTo(30),
-            "three ticks of belt, three ticks of cargo, none of it arrived");
-        Assert.That(engine.Available(Buffer, Ore), Is.Zero);
-
-        engine.Advance(3);
-
-        var transfer = engine.Snapshot.Tasks.Where(t => t.Action is Transfer).Single();
-        Assert.That(transfer.LastReason, Is.EqualTo(PostponeReason.ConditionNotMet),
-            "the gate closed on the pickup");
-        Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(30), "and the belt still cleared");
-        Assert.That(engine.Snapshot.Transports[0].Cargo, Is.Empty);
-    }
-
-    [Test]
-    public void EnqueueTransfer_RejectsNonsenseRoutes()
-    {
-        var engine = Route(atSource: 10, quantity: 10).Engine();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 0, Hold, Buffer)), Line));
-        Assert.Throws<ArgumentException>(() => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 10, Hold, Hold)), Line));
-        Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 10, Hold, new StorageId("nowhere"))), Line));
-        Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 10, Hold, Buffer)), new ExecutorId("nobody")));
-        Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(new ItemId("unobtanium"), 10, Hold, Buffer)), Line));
-    }
-
-    [Test]
-    public void ALine_RefusesATransferThatIsNotOnItsRoute()
-    {
-        // Without this the transfer would sit in a queue no line aboard can serve, which reads as
-        // a stalled vessel rather than as the planning mistake it is. A two-way link is two lines,
-        // and this is the one that runs the other way refusing work that is not its own.
-        var engine = Route(atSource: 10, quantity: 10).Engine();
-
-        Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 10, Buffer, Hold)), Line),
-            "the line runs hold to buffer, and this asks it to run the other way");
-    }
-
-    [Test]
     public void LoadedLastTick_IsWhatTheLineTookOnThatTick()
     {
         var engine = Route(atSource: 100, quantity: 100, throughput: 10).Engine();
@@ -716,29 +603,33 @@ public class TransportTests
         Assert.That(engine.Snapshot.Transports[0].Cargo, Is.Empty);
         Assert.That(engine.Snapshot.Transports[0].CargoFillPermille, Is.Zero);
     }
+
     [Test]
-    public void DefaultWorld_HoldStarCanCarryFactoryOutput_WhenAPlanQueuesIt()
+    public void DefaultWorld_HoldStarCanCarryFactoryOutput_WhenAnOrderMakesItInFactoryAlpha()
     {
-        // Interconnects are unbuilt. A plan that produces components at Factory Alpha and hauls
-        // them through the hold must use the star return, not the A-B link. Two press runs take
-        // 160 kg of metal, all of it fed, so both are under way.
+        // Interconnects are unbuilt. An order that presses components at Factory Alpha sends them
+        // home through the hold's star return, not the A-B link.
         var engine = Shipped.StockedEngine();
+        var plan = engine.PlanOrder(new OrderRequest(
+            new ItemAmount(DefaultVessel.Component, 80_000),
+            Rooms: new Dictionary<SchematicId, ExecutorId> { [DefaultVessel.PressComponents] = DefaultVessel.FactoryA }));
+        Assert.That(plan.Jobs.Single().Room, Is.EqualTo(DefaultVessel.FactoryA), "fixture: Factory Alpha presses");
+        engine.Execute(new PlaceOrder(plan));
+        var sentHome = false;
 
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.PressComponents, 2)), DefaultVessel.FactoryA);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, 160_000, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)), DefaultVessel.FactoryAFeed);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.Component, null, DefaultVessel.FactoryABuffer, DefaultVessel.ResourceStorage)), DefaultVessel.FactoryAReturn);
-
-        engine.Advance(600);
+        // A haul is forgotten on its last landing, so the return is looked for while it is under way.
+        for (var tick = 0; tick < 600; tick++)
+        {
+            engine.Advance(1);
+            sentHome |= engine.State.Tasks.All.Any(t => t.ExecutorId == DefaultVessel.FactoryAReturn
+                && t.Purpose == HaulPurpose.Return && t.Script.Action is Transfer { Item: var item } && item == DefaultVessel.Component);
+        }
 
         Assert.That(
             engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.Component),
             Is.GreaterThan(0),
             "components reached the hold on the star return");
-        Assert.That(
-            engine.Snapshot.Tasks.Where(t => t.Action is Transfer)
-                .Single(t => t.Executor == DefaultVessel.FactoryAReturn)
-                .MovedQuantity,
-            Is.GreaterThan(0));
+        Assert.That(sentHome, Is.True, "on Factory Alpha's return");
         Assert.That(
             engine.Snapshot.Transports.Single(t => t.Id == DefaultVessel.FactoryLinkAb).Status,
             Is.EqualTo(ExecutorStatus.NoTasksQueued),
@@ -806,39 +697,6 @@ public class TransportTests
         Assert.That(engine.Available(Hold, Ore), Is.EqualTo(100), "and the material waits at its source");
     }
 
-    [Test]
-    public void ACargoBookedBeforeAReservationAppeared_StillLands()
-    {
-        // Eighty ore is aboard when a run is queued whose output floor would refuse that booking
-        // now. The cargo landing is the booking it made, so it lands against the buffer's physical
-        // room alone (StorageMath.MostThatLands), never against a reservation made after it loaded:
-        // counting that would refuse the cargo its own room and freeze the belt.
-        var refinery = new ExecutorId("refinery");
-        var engine = new WorldBuilder()
-            .Item(Ore, holdCapacity: 1_000)
-            .Item(Alloy, holdCapacity: 1_000)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 500))
-            .Storage(Buffer, 100)
-            .Schematic(Smelt, new ItemAmount(Alloy, 50), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 10))
-            .Producer(refinery, FacilityType.MatterReactor, null, storage: Buffer)
-            .Transport(Line, Hold, Buffer, throughputPerTick: 40, lengthTicks: 3)
-            .Transfer(Ore, 90, Hold, Buffer, Line)
-            .Engine();
-
-        engine.Advance(2);
-        var transfer = engine.State.Tasks.All.Single(t => t.IsTransfer);
-        Assert.That(transfer.LoadedQuantity, Is.EqualTo(80), "fixture: two loads aboard");
-
-        engine.Execute(new QueueTask(new TaskScript(Array.Empty<Condition>(), new Produce(Smelt, 1)), refinery));
-        engine.Advance(6);
-
-        Assert.That(transfer.LoadedQuantity, Is.EqualTo(80), "the queued run's kit leaves no room to book more");
-        Assert.That(transfer.LastReason, Is.EqualTo(PostponeReason.DestinationFull));
-        Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(80), "every unit booked landed whole");
-        Assert.That(engine.Snapshot.Transports[0].Cargo, Is.Empty);
-        Assert.That(engine.Snapshot.Transports[0].BlockReason, Is.Null, "and the belt never froze");
-    }
-
     private static readonly ItemId Bot = new("bot");
     private static readonly ItemId Slag = new("slag");
     private static readonly StorageId PadHold = new("pad_hold");
@@ -877,8 +735,7 @@ public class TransportTests
         var trip = SimulationEngine.LaunchPreparationTicks + 2 * 10 + 30;
         var engine = PadVessel(oreCapacity: 1_000_000).Engine();
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>());
-        engine.Execute(new QueueTask(
-            new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 1_000, SlagHeap, PadHold)), PadIn));
+        engine.Queue(new Transfer(Slag, 1_000, SlagHeap, PadHold), PadIn);
 
         for (var tick = 1; tick <= trip; tick++)
         {
@@ -908,8 +765,7 @@ public class TransportTests
         // stock and the cargo together do not, and a launch that forgot the cargo would promise
         // the return room the slag is about to land in.
         var engine = PadVessel(oreCapacity: 1_000, lengthTicks: 5).Engine();
-        engine.Execute(new QueueTask(
-            new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 600, SlagHeap, PadHold)), PadIn));
+        engine.Queue(new Transfer(Slag, 600, SlagHeap, PadHold), PadIn);
         engine.Advance(1);
         Assert.That(engine.Snapshot.Transports.Single().Cargo.Single().Amount, Is.EqualTo(600), "fixture: aboard");
         Assert.That(engine.Available(PadHold, Slag), Is.Zero, "fixture: and none landed");
@@ -922,56 +778,5 @@ public class TransportTests
         // Without the cargo the same launch is accepted, so it was the cargo that refused it.
         var empty = PadVessel(oreCapacity: 1_000, lengthTicks: 5).Engine();
         Assert.That(empty.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>());
-    }
-
-    [Test]
-    public void AStandingFeed_StopsAtItsShare_AndThePartnerStillArrives()
-    {
-        // Review Focus 5. A standing feed of one input into a buffer whose facility has two-input
-        // work queued stops at that input's share (co-input spec Decision 4): the room above the
-        // output floor, split in proportion to one run of each input. Then the partner, queued
-        // behind it on the same line, has room for its whole transfer. Without the share the feed
-        // takes everything above the kits, and the partner gets one run's kit and no more.
-        var mix = new SchematicId("mix");
-        var a = new ItemId("a");
-        var b = new ItemId("b");
-        var q = new ItemId("q");
-        var fab = new ExecutorId("fab");
-        var engine = new WorldBuilder()
-            .Item(a, holdCapacity: 10_000)
-            .Item(b, holdCapacity: 10_000)
-            .Item(q, holdCapacity: 10_000)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(a, 6_000), new ItemAmount(b, 1_000))
-            .Storage(Buffer)
-            .Schematic(mix, new ItemAmount(q, 100), FacilityType.MatterReactor,
-                inputs: new[] { new ItemAmount(a, 100), new ItemAmount(b, 100) })
-            .Producer(fab, FacilityType.MatterReactor, mix, storage: Buffer)
-            .Transport(Line, Hold, Buffer, throughputPerTick: 50, lengthTicks: 2)
-            .Engine();
-
-        // The work is queued and held, so it stays admitted and consumes nothing.
-        var work = (CommandAccepted)engine.Execute(new QueueTask(
-            new TaskScript(Array.Empty<Condition>(), new Produce(mix, 50)), fab));
-        engine.Execute(new HoldTask(work.Tasks.Single()));
-        engine.Execute(new QueueTask(new TaskScript(Array.Empty<Condition>(), new Transfer(a, null, Hold, Buffer)), Line));
-        var partner = (CommandAccepted)engine.Execute(new QueueTask(
-            new TaskScript(Array.Empty<Condition>(), new Transfer(b, 500, Hold, Buffer)), Line));
-
-        // One run's kit of each input is 100 of 10,000, a hundredth; the output floor another
-        // hundredth. The room above the floor, 990 thousandths, splits evenly: 4,950 of each.
-        const long share = 4_950;
-        for (var tick = 0; tick < 400; tick++)
-        {
-            engine.Advance(1);
-            var aboard = engine.State.Vessel.Transports.Single().Belt
-                .Where(s => s is not null && s.Item == a).Sum(s => s!.Quantity);
-            Assert.That(engine.Available(Buffer, a) + aboard, Is.LessThanOrEqualTo(share), $"past its share at tick {tick}");
-            Assert.That(engine.Snapshot.Transports.Single().BlockReason, Is.Null);
-        }
-
-        Assert.That(engine.Available(Buffer, a), Is.EqualTo(share), "the feed filled its share");
-        Assert.That(engine.State.Tasks.Task(partner.Tasks.Single()), Is.Null.Or.Property("IsFinished").True,
-            "and the partner arrived whole");
-        Assert.That(engine.Available(Buffer, b), Is.EqualTo(500));
     }
 }

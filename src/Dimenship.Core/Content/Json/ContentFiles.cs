@@ -396,23 +396,6 @@ public sealed record ScenarioRouteDto
     public string? Notes { get; init; }
 }
 
-/// <summary>
-/// A task the campaign starts with. An absent <c>runs</c> is a standing order — produce for as
-/// long as the inputs keep arriving. That is the meaning of the count being absent, so there is no
-/// default to fall back to and none is invented.
-/// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ScenarioTaskDto
-{
-    public string? Schematic { get; init; }
-
-    public int? Runs { get; init; }
-
-    public string? Executor { get; init; }
-
-    public string? Notes { get; init; }
-}
-
 /// <summary>A transfer the campaign starts with. An absent <c>quantity</c> is a standing order.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioTransferDto
@@ -536,8 +519,6 @@ public sealed record ScenarioFile
     public IReadOnlyList<string>? Sinks { get; init; }
 
     public IReadOnlyList<string>? UnlockedSchematics { get; init; }
-
-    public IReadOnlyList<ScenarioTaskDto>? InitialTasks { get; init; }
 
     public IReadOnlyList<ScenarioTransferDto>? InitialTransfers { get; init; }
 

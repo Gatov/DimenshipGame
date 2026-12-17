@@ -39,7 +39,6 @@ public class ShippedExpeditionTests
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "and the yield to the pad's hold");
         Assert.That(engine.State.Clock.Tick, Is.LessThanOrEqualTo(Bound));
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     [Test]

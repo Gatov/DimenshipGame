@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -154,6 +155,35 @@ public class RoomTests
         Assert.That(
             (alpha.Wait, alpha.Missing, alpha.SomebodyIsMakingIt, alpha.Job),
             Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, Kit), false, (TaskId?)second.Jobs.Single())));
+    }
+
+    [TestCase(10, 10, "first")]
+    [TestCase(10, 20, "second")]
+    public void ACall_RidesTheFastestBuiltLine_AndTheFirstDeclaredOfEquals(int first, int second, string carrier)
+    {
+        // Decision 3: the player no longer chooses lines, so the kernel's rule is the one the console
+        // shows. The faster line carries the call even declared second, and of two equal lines the
+        // first declared does, so a world never depends on anything but its own order.
+        var ore = WorldBuilder.Ore;
+        var buffer = new StorageId("reactor_buffer");
+        var engine = new WorldBuilder()
+            .Item(ore)
+            .Item(WorldBuilder.Alloy)
+            .Storage(WorldBuilder.Hold, StorageArchetype.FullHold, new ItemAmount(ore, 100))
+            .Storage(buffer)
+            .Schematic(new SchematicId("smelt"), new ItemAmount(WorldBuilder.Alloy, 1), FacilityType.MatterReactor,
+                inputs: new ItemAmount(ore, 10))
+            .Producer(new ExecutorId("reactor"), FacilityType.MatterReactor, null, storage: buffer)
+            .Transport(new ExecutorId("first"), WorldBuilder.Hold, buffer, first)
+            .Transport(new ExecutorId("second"), WorldBuilder.Hold, buffer, second)
+            .Transport(new ExecutorId("home"), buffer, WorldBuilder.Hold, 10)
+            .Engine();
+        engine.PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(WorldBuilder.Alloy, 1))));
+
+        engine.Advance(1);
+
+        var call = engine.State.Tasks.All.Single(t => t.Purpose == HaulPurpose.Call);
+        Assert.That(call.ExecutorId, Is.EqualTo(new ExecutorId(carrier)));
     }
 
     [Test]

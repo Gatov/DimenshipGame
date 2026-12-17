@@ -1,4 +1,3 @@
-using Dimenship.Core.Programs;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -15,8 +14,8 @@ public sealed partial class SimulationEngine
     /// rather than one short of it.
     /// </para>
     /// <para>
-    /// Every load books room at the far end (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>,
-    /// Decision 1), so a booked head always lands and the freeze below is a defensive path that
+    /// A line loads only what will land at the far end (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>,
+    /// Decision 1), so a loaded head always lands and the freeze below is a defensive path that
     /// play does not reach.
     /// </para>
     /// </summary>
@@ -52,12 +51,6 @@ public sealed partial class SimulationEngine
     /// unloaded against a free volume less one run's output per facility, and that is exactly how
     /// the co-input deadlock froze Factory Alpha's feed.
     /// </para>
-    /// <para>
-    /// Conditions are deliberately not consulted here. The spec's carve-out — a run already in
-    /// flight is never re-gated — now has the transfer analogue it once lacked, because cargo on a
-    /// belt <i>is</i> in flight: a condition that turns false stops the next pickup and never
-    /// strands what is already travelling.
-    /// </para>
     /// </summary>
     private bool Unload(TransportInstance hauler)
     {
@@ -73,7 +66,6 @@ public sealed partial class SimulationEngine
             head.Quantity -= quantity;
             hauler.DeliveredLastTick += quantity;
             Credit(hauler, head.Task, quantity);
-            AllocateArrival(head.Task, hauler.To, head.Item, quantity);
         }
 
         if (head.Quantity > 0)
@@ -105,7 +97,6 @@ public sealed partial class SimulationEngine
         }
 
         task.MovedQuantity += quantity;
-        Progressed(task);
 
         if (task.Transfer.Quantity is not { } target || task.MovedQuantity < target)
         {
@@ -181,58 +172,46 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Picks up for at most one transfer, into the tail slot. Selection is unchanged from when a
-    /// line moved material outright: the transfer in hand first, then queue order.
+    /// Picks up for at most one transfer, into the tail slot: the transfer in hand first, then queue
+    /// order, the first that can load (<see cref="CanLoad"/>). A transfer whose destination has no room
+    /// for any of it now is passed over to the next, and says so on its own row; when none can load,
+    /// each records why and the line loads nothing at all. There is no fallback load: the co-input
+    /// prototype measured that loading the usual pick anyway recreates the frozen head.
     /// <para>
-    /// A transfer whose destination will not book room now is not ready (<see cref="CanLoad"/>), so
-    /// the line passes over it to the next in that order and loads that one instead; that is
-    /// <see cref="TryLoad"/> answering false and nothing more. When no transfer can book room the
-    /// line loads nothing at all. There is no fallback load: the co-input prototype measured that
-    /// loading the usual pick anyway recreates the frozen head, and even four bulkheads deadlocked.
+    /// Priority tiers chose among transfers here until the old plans went (room programs plan,
+    /// Task 12). Every haul the kernel makes now joins the back of its line's queue, so queue order
+    /// is the order hauls were made in, which is the rank order the call phase made them in.
     /// </para>
     /// </summary>
     private void Load(TransportInstance hauler)
     {
-        // Priority picks which transfer the free tail slot takes (D1, Decision 3, carried over to
-        // lines): only the highest priority among transfers that could load now is considered,
-        // and within it the transfer in hand, then queue order. Cargo already aboard is never
-        // touched, and a transfer gives up the line exactly when it is entirely on the belt.
-        if (TopReadyPriority(hauler) is { } tier)
+        // Transfers passed over because their destination had no room: each says so on its own row
+        // (co-input spec Decision 1), or a jam would read as a transfer that is simply queued.
+        var noRoom = new List<TaskInstance>();
+
+        // Continue the transfer already in hand before looking at anything else, for the same reason
+        // a facility prefers its loaded configuration: finishing beats starting.
+        var loaded = CurrentOf(hauler) is { } current && Loadable(current) && TryLoad(hauler, current, noRoom);
+        if (!loaded)
         {
-            // Transfers of the chosen tier passed over because their destination would book no
-            // room: each says so on its own row (co-input spec Decision 1), as one left waiting
-            // when nothing loads does, or a jam would read as a transfer that is simply queued.
-            var noRoom = new List<TaskInstance>();
-
-            // Continue the transfer already in hand before looking at anything else, for the same
-            // reason a facility prefers its loaded configuration: finishing beats starting.
-            TaskId? chosen = CurrentOf(hauler) is { } current && !current.IsFinished
-                && PriorityOf(current) == tier && TryLoad(hauler, current, noRoom)
-                    ? current.Id
-                    : null;
-
-            if (chosen is null)
+            foreach (var task in Queued(hauler))
             {
-                foreach (var task in Queued(hauler))
+                if (Loadable(task) && TryLoad(hauler, task, noRoom))
                 {
-                    if (!task.IsFinished && PriorityOf(task) == tier && TryLoad(hauler, task, noRoom))
-                    {
-                        chosen = task.Id;
-                        break;
-                    }
+                    loaded = true;
+                    break;
                 }
             }
+        }
 
-            if (chosen is { } winner)
+        if (loaded)
+        {
+            foreach (var passed in noRoom)
             {
-                foreach (var passed in noRoom)
-                {
-                    Postpone(hauler, passed, PostponeReason.DestinationFull);
-                }
-
-                RecordPassedOver(hauler, tier, winner);
-                return;
+                Postpone(hauler, passed, PostponeReason.DestinationFull);
             }
+
+            return;
         }
 
         var pending = 0;
@@ -240,13 +219,13 @@ public sealed partial class SimulationEngine
         {
             // A transfer entirely on the belt is neither finished nor blocked — it is travelling.
             // Postponing it would report a stall that is not happening.
-            if (task.IsFinished || FullyLoaded(task))
+            if (!Loadable(task))
             {
                 continue;
             }
 
             pending++;
-            ReadyToLoad(hauler, task, out _, out var reason);
+            CanLoad(hauler, task, out _, out var reason);
             Postpone(hauler, task, reason);
         }
 
@@ -270,25 +249,6 @@ public sealed partial class SimulationEngine
             ? ExecutorStatus.NothingToCarry
             : ExecutorStatus.NoTasksQueued;
     }
-    /// <summary>
-    /// The highest priority among this line's transfers that could load now, if any. A transfer
-    /// entirely aboard is travelling, not waiting to load, so it takes no part.
-    /// </summary>
-    private Priority? TopReadyPriority(TransportInstance hauler) =>
-        TopReadyPriority(
-            hauler, Loadable,
-            (TaskInstance task, out PostponeReason reason) => ReadyToLoad(hauler, task, out _, out reason), null);
-
-    /// <summary>
-    /// The line's passed-over transfers (see the shared overload). Every reason a line records,
-    /// Outranked included, is a logistics event, as <see cref="Postpone(TransportInstance, TaskInstance, PostponeReason)"/>
-    /// files it.
-    /// </summary>
-    private void RecordPassedOver(TransportInstance hauler, Priority tier, TaskId chosen) =>
-        RecordPassedOver(
-            hauler, tier, chosen, Loadable,
-            (TaskInstance task, out PostponeReason reason) => ReadyToLoad(hauler, task, out _, out reason),
-            _ => EventCategory.Logistics);
 
     /// <summary>A transfer still to load: not finished, and not yet entirely aboard.</summary>
     private static bool Loadable(TaskInstance task) => !task.IsFinished && !FullyLoaded(task);
@@ -298,96 +258,42 @@ public sealed partial class SimulationEngine
         task.Transfer.Quantity is { } target && task.LoadedQuantity >= target;
 
     /// <summary>
-    /// Conditions and physical readiness together, the transport counterpart of
-    /// <see cref="ReadyToStart"/>, and evaluated on every tick a haul picks up.
+    /// How much a transfer can load now: the least of the line's throughput, what it still asks for
+    /// (everything, for a standing haul), what it may take at its source, and what its destination
+    /// will take with every cargo aboard counted, less the room held back for expeditions away
+    /// (<see cref="StorageMath.RoomForHaul"/>). A line loads only what will land, so a loaded head
+    /// always lands (co-input spec Decision 1).
     /// <para>
-    /// Gating pickup and not delivery is the transfer form of the spec's carve-out for a run in
-    /// flight — see <see cref="Unload"/>. Gating only the first tick of a haul instead would leave
-    /// every later tick of a long pickup unconditioned, which is the opposite of what a condition
-    /// is for.
-    /// </para>
-    /// </summary>
-    private bool ReadyToLoad(
-        TransportInstance hauler, TaskInstance task, out long quantity, out PostponeReason reason)
-    {
-        var conditionsMet = ConditionEvaluator.AllMet(task.Script.Conditions, State);
-        var canLoad = CanLoad(hauler, task, out quantity, out var physical);
-        var held = IsHeld(task);
-        if (conditionsMet && canLoad && !held)
-        {
-            reason = default;
-            return true;
-        }
-
-        var reasons = new List<PostponeReason>();
-        if (held)
-        {
-            reasons.Add(PostponeReason.SafetyLock);
-        }
-
-        if (!conditionsMet)
-        {
-            reasons.Add(PostponeReason.ConditionNotMet);
-        }
-
-        if (!canLoad)
-        {
-            reasons.Add(physical);
-        }
-
-        quantity = 0;
-        reason = PostponeReasons.RootCause(reasons)!.Value;
-        return false;
-    }
-
-    /// <summary>
-    /// How much a transfer can load now: the least of the line's throughput, what the transfer
-    /// still asks for, what it may spend at its source, and what its destination will book
-    /// (<see cref="RoomBudget.Bookable"/> over this tick's admission). Loading books that room:
-    /// from this tick the cargo counts against the destination, so nothing else can take the room
-    /// it will land in (<c>docs/superpowers/specs/2026-12-16-co-input-room-design.md</c>,
-    /// Decision 1).
-    /// <para>
-    /// This reverses the conveyor design's decision that the destination does not appear here
-    /// (<c>2026-09-04-conveyor-belt-design.md</c>, amended 2026-12-16). Asking at the far end
-    /// instead let a line load cargo the destination could not take, which froze the belt in front
-    /// of a co-input queued behind it, and one input of a two-input run then held its partner out
-    /// for good. The cost is latency: a line no longer pre-fills toward a buffer that is full now.
+    /// What a transfer may take at its source: a kernel haul takes what is there, set-aside stock
+    /// included, because the stock set aside is its own, and a call or a delivery is only made when
+    /// storage's free stock covers it. A standing haul the scenario seeded takes free stock only
+    /// (<see cref="StorageMath.Free"/>), so it can never load what a room has called. The room budget
+    /// and the claims were asked here until the old plans went (room programs plan, Task 12).
     /// </para>
     /// <para>
-    /// The source is asked first (co-input plan, Calls 10). A transfer with nothing it may spend
-    /// at its source reports the source, as it always did; it reads
-    /// <see cref="PostponeReason.DestinationFull"/> only when its material is there and the
-    /// destination will book none of it. A material wait belongs upstream, and naming the
-    /// destination over it would send the player to the wrong end of the route.
+    /// The source is asked first (co-input plan, Calls 10). A transfer with nothing at its source
+    /// reports the source; it reads <see cref="PostponeReason.DestinationFull"/> only when its
+    /// material is there and the destination will take none of it. A material wait belongs upstream,
+    /// and naming the destination over it would send the player to the wrong end of the route.
     /// </para>
     /// </summary>
     private bool CanLoad(TransportInstance hauler, TaskInstance task, out long quantity, out PostponeReason reason)
     {
-        if (task.Purpose != HaulPurpose.None)
-        {
-            return CanLoadHaul(hauler, task, out quantity, out reason);
-        }
-
-        var outstanding = task.Transfer.Quantity is { } requested
-            ? requested - task.LoadedQuantity
-            : long.MaxValue;
-        var atSource = Spendable(task, task.Transfer.From, task.Transfer.Item);
+        var transfer = task.Transfer;
+        var outstanding = transfer.Quantity is { } requested ? requested - task.LoadedQuantity : long.MaxValue;
+        var atSource = task.Purpose == HaulPurpose.None
+            ? Free(transfer.From, transfer.Item)
+            : Available(transfer.From, transfer.Item);
 
         quantity = Math.Min(Math.Min(Throughput(hauler), outstanding), atSource);
-
         if (quantity <= 0)
         {
             quantity = 0;
-            reason = Available(task.Transfer.From, task.Transfer.Item) > 0
-                ? PostponeReason.MaterialClaimed
-                : PostponeReason.InsufficientSourceMaterial;
+            reason = PostponeReason.InsufficientSourceMaterial;
             return false;
         }
 
-        quantity = Math.Min(
-            quantity, _budget.Bookable(task.Transfer.To, task.Transfer.Item, Admitted(task.Transfer.To), State.Plans.Owning(task.Id)?.Id));
-
+        quantity = Math.Min(quantity, _storage.RoomForHaul(transfer.To, transfer.Item));
         if (quantity > 0)
         {
             reason = PostponeReason.SafetyLock;
@@ -399,13 +305,13 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Loads one transfer into the tail slot if it is ready to, booking its room at the far end.
-    /// A transfer refused for want of that room is added to <paramref name="noRoom"/>, once, so
-    /// the caller can record why it was passed over.
+    /// Loads one transfer into the tail slot if it can load, which takes its room at the far end
+    /// from this tick. A transfer refused for want of that room is added to <paramref name="noRoom"/>,
+    /// once, so the caller can record why it was passed over.
     /// </summary>
     private bool TryLoad(TransportInstance hauler, TaskInstance task, List<TaskInstance> noRoom)
     {
-        if (!ReadyToLoad(hauler, task, out var quantity, out var reason))
+        if (!CanLoad(hauler, task, out var quantity, out var reason))
         {
             if (reason == PostponeReason.DestinationFull && !noRoom.Contains(task))
             {
@@ -416,7 +322,6 @@ public sealed partial class SimulationEngine
         }
 
         _storage.Withdraw(task.Transfer.From, task.Transfer.Item, quantity);
-        ConsumeHeld(task, task.Transfer.From, task.Transfer.Item, quantity);
         hauler.Belt[^1] = new BeltSlot
         {
             Task = task.Id,
@@ -425,7 +330,6 @@ public sealed partial class SimulationEngine
         };
 
         task.LoadedQuantity += quantity;
-        Progressed(task);
         hauler.LoadedLastTick += quantity;
         task.State = TaskState.Running;
         task.LastReason = null;
@@ -461,10 +365,10 @@ public sealed partial class SimulationEngine
     /// own <see cref="TransportInstance.BlockReason"/>: a postponed transfer is a fact about that
     /// transfer, and only <see cref="Freeze"/> — cargo aboard the destination will not take — is a
     /// fact about the line. Setting it here is what used to report an empty line as blocked. A
-    /// transfer whose destination will book no room is postponed here, at its source, reading
-    /// <see cref="PostponeReason.DestinationFull"/> and naming the plan holding that room: the line
-    /// itself is stopping nothing, so it reads <see cref="ExecutorStatus.NothingToCarry"/>, or
-    /// <see cref="ExecutorStatus.RunningTask"/> while it drains.
+    /// transfer whose destination has no room is postponed here, at its source, reading
+    /// <see cref="PostponeReason.DestinationFull"/>: the line itself is stopping nothing, so it reads
+    /// <see cref="ExecutorStatus.NothingToCarry"/>, or <see cref="ExecutorStatus.RunningTask"/> while
+    /// it drains.
     /// </summary>
     private void Postpone(TransportInstance hauler, TaskInstance task, PostponeReason reason) =>
         PostponeTask(hauler.Id, task, reason, EventCategory.Logistics);

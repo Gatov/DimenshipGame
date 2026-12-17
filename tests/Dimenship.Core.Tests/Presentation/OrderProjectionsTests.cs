@@ -1,5 +1,4 @@
 using Dimenship.Core.Orders;
-using Dimenship.Core.Planning;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Presentation;
@@ -12,10 +11,9 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
-/// The shell's projections read orders beside the old plans (room programs plan, Task 10): a slot's
-/// construction, its space, a build's quote, a room's standing, what is where, and the snapshot's free
-/// stock. Each is driven on the shipped vessel the way the shell will drive it, by placing an order.
-/// The plan readings these projections still carry are tested in their own files and go in Task 12.
+/// The shell's projections read orders (room programs plan, Tasks 10 and 12): a slot's construction,
+/// its space, a build's quote, a room's standing, what is where, and the snapshot's free stock. Each is
+/// driven on the shipped vessel the way the shell drives it, by placing an order.
 /// </summary>
 public class OrderProjectionsTests
 {
@@ -108,9 +106,9 @@ public class OrderProjectionsTests
         var hold = engine.State.Vessel.Hold;
         var before = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, hold)!;
         Assert.That(before.Order, Is.Null);
-        Assert.That(before.RemainderRequest, Is.Not.Null, "fixture: the space owes bulkheads");
+        Assert.That(before.Remainder, Is.Not.Null, "fixture: the space owes bulkheads");
 
-        var order = Place(engine, engine.PlanOrder(before.RemainderRequest!));
+        var order = Place(engine, engine.PlanOrder(before.Remainder!));
 
         var after = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, hold)!;
         Assert.That(after.Order, Is.EqualTo(order));
@@ -285,29 +283,6 @@ public class OrderProjectionsTests
         var label = snapshot.Storages.Single(s => s.Id == DefaultVessel.DockAHold).Label.ToUpperInvariant();
         Assert.That(held.Select(h => h.For), Does.Contain($"TO BE SENT TO {label}"));
         Assert.That(held.Select(h => h.For), Has.None.Contains(DefaultVessel.DockAHold.Value.ToUpperInvariant()));
-    }
-
-    [Test]
-    public void StockAnOldPlanClaims_IsListedAsHeldForThePlan_AndSumsToTheHeldFigure()
-    {
-        var engine = Shipped.Engine();
-        engine.Commit(new ProductionPlan(
-            new ItemAmount(DefaultVessel.BasicMetals, 500_000), DefaultVessel.FactoryABuffer,
-            new[]
-            {
-                new PlannedTask(new TaskScript(Array.Empty<Condition>(),
-                    new Transfer(DefaultVessel.BasicMetals, 500_000, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)),
-                    DefaultVessel.FactoryAFeed, 0),
-            },
-            Array.Empty<Unplannable>(), EstimatedTicks: 1));
-        var snapshot = engine.Snapshot;
-        Assume.That(Stock(snapshot, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held, Is.GreaterThan(0),
-            "fixture: the plan claims metal in the hold");
-
-        var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
-
-        SumsToTheHeldFigure(snapshot, held);
-        Assert.That(held.Single(h => h.Item == DefaultVessel.BasicMetals).For, Is.EqualTo($"HELD FOR PLAN #{snapshot.Plans[^1].Id}"));
     }
 
     // ---- What a cancel would scrap (fix round 1, item 6) -------------------------------------------

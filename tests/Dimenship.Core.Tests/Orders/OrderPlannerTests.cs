@@ -187,6 +187,22 @@ public class OrderPlannerTests
     }
 
     [Test]
+    public void ARoomNeverSetUp_PaysNoChangeover_InTheEstimate()
+    {
+        // Moved from the old planner's AFacilityNeverSetUp_PaysNoChangeover_AsInSelection (Task 12): a room
+        // that has run nothing starts its first recipe at once, so charging it 60 ticks would send the job
+        // to a busier room that only looks sooner.
+        var plan = OrderPlanner.Plan(
+            new FakeOrderWorld().With(MatterMix, 500_000)
+                .Reactor(ReactorA, listed: 50, last: null)
+                .Reactor(ReactorB, listed: 0, last: SeparateTechnical),
+            new OrderRequest(new(BasicMetals, 100_000)));
+
+        Assert.That(plan.Jobs.Single().Room, Is.EqualTo(ReactorA), "50 + 16 against 60 + 16");
+        Assert.That(plan.Jobs.Single().EstimatedTicks, Is.EqualTo(66));
+    }
+
+    [Test]
     public void ThisOrdersOwnEarlierJobs_CountAsListed()
     {
         // An evidence bot needs 65 kg of metal (2 separations) and 35 kg of Technical Materials (28).

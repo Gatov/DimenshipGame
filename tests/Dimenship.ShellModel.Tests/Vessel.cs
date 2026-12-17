@@ -54,7 +54,8 @@ internal sealed class Vessel
     /// </summary>
     public static Scenario Unfinished => Content.Scenarios.Single(s => s.Id == "unfinished_vessel");
 
-    public int PlanCount => Engine.Snapshot.Plans.Count;
+    /// <summary>Every order the book keeps, finished or not.</summary>
+    public int OrderCount => Engine.Snapshot.Orders.Count;
 
     /// <summary>One simulated tick.</summary>
     public void Tick() => Engine.Advance(1);

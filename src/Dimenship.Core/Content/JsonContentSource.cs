@@ -1499,7 +1499,6 @@ public sealed class JsonContentSource : IContentSource
         ("power", file.Power is not null),
         ("sinks", file.Sinks is not null),
         ("unlockedSchematics", file.UnlockedSchematics is not null),
-        ("initialTasks", file.InitialTasks is not null),
         ("initialTransfers", file.InitialTransfers is not null),
     };
 
@@ -1991,89 +1990,6 @@ public sealed class JsonContentSource : IContentSource
             unlocked.Add(schematicId);
         }
 
-        var tasks = new List<ScenarioTask>();
-        for (var i = 0; i < (file.InitialTasks?.Count ?? 0); i++)
-        {
-            var dto = file.InitialTasks![i];
-            var at = $"initialTasks[{i}]";
-            var schematicId = Required(dto.Schematic, path, $"{at}.schematic", errors);
-            var executorId = Required(dto.Executor, path, $"{at}.executor", errors);
-
-            if (dto.Runs is { } runs && runs <= 0)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.runs", "a task must request at least one run. Omit it for a standing order."));
-            }
-
-            SchematicDefinition? schematic = null;
-            if (schematicId is not null
-                && !catalog.Schematics.TryGet(new SchematicId(schematicId), out schematic))
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.schematic", $"no schematic '{schematicId}'."));
-            }
-
-            FacilityArchetype? archetype = null;
-            if (executorId is not null)
-            {
-                var executor = new ExecutorId(executorId);
-                if (!facilityArchetypes.TryGetValue(executor, out archetype))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.executor", $"no facility '{executorId}' in this scenario."));
-                }
-                else if (!archetype.Commandable)
-                {
-                    // A passive source runs what it is configured with and is scheduled by nobody.
-                    // Queueing work on one says the player ordered it, which is the misstatement
-                    // the flag exists to catch.
-                    errors.Add(new ContentError(
-                        path,
-                        $"{at}.executor",
-                        $"'{executorId}' is a {archetype.Id}, which is not commandable. A passive " +
-                        "facility runs what it is configured with and is scheduled by nobody."));
-                }
-                else
-                {
-                    ScenarioFacility? authoredFacility = null;
-                    foreach (var candidate in facilities)
-                    {
-                        if (candidate.Id.Value == executorId)
-                        {
-                            authoredFacility = candidate;
-                            break;
-                        }
-                    }
-
-                    if (authoredFacility is { BuiltAtStart: false })
-                    {
-                        errors.Add(new ContentError(
-                            path,
-                            $"{at}.executor",
-                            $"'{executorId}' is unbuilt. A scenario may not queue a task on a " +
-                            "facility that has not been commissioned."));
-                    }
-                }
-            }
-
-            if (schematic is not null && archetype is not null
-                && schematic.RequiredFacilityType != archetype.Type)
-            {
-                errors.Add(new ContentError(
-                    path,
-                    at,
-                    $"'{schematic.Id}' needs a {schematic.RequiredFacilityType} and " +
-                    $"'{executorId}' is a {archetype.Type}."));
-            }
-
-            if (schematicId is null || executorId is null || schematic is null || archetype is null)
-            {
-                continue;
-            }
-
-            tasks.Add(new ScenarioTask(schematic.Id, dto.Runs, new ExecutorId(executorId)));
-        }
-
         var transfers = new List<ScenarioTransfer>();
         for (var i = 0; i < (file.InitialTransfers?.Count ?? 0); i++)
         {
@@ -2250,7 +2166,7 @@ public sealed class JsonContentSource : IContentSource
 
         return new Scenario(
             id, label, capacity.Value, new StorageId(hold), storages, facilities, routes, power,
-            sinks, unlocked, tasks, transfers)
+            sinks, unlocked, transfers)
         {
             Intro = intro,
             StoryLocks = file.StoryLocks ?? false,

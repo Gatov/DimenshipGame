@@ -34,8 +34,8 @@ public sealed partial class SimulationEngine
     /// The plan is checked and never planned again: the player approved those jobs in those rooms, and
     /// replanning would quietly place a different order. Every check runs before the first write, so a
     /// refusal leaves the world and its snapshot as they were. The jobs go into the task registry and
-    /// into no executor's queue, which is what keeps the old rules, which work only on queues, from
-    /// running them.
+    /// into no executor's queue: a room finds its jobs through the orders (<see cref="RoomList"/>), and
+    /// a queue is left only to the standing order of a facility that takes no command.
     /// </para>
     /// </summary>
     public Order PlaceOrder(OrderPlan plan)
@@ -96,7 +96,7 @@ public sealed partial class SimulationEngine
             var task = new TaskInstance
             {
                 Id = State.Tasks.Mint(),
-                Script = new TaskScript(Array.Empty<Condition>(), new Produce(job.Schematic, job.Runs)),
+                Script = new TaskScript(new Produce(job.Schematic, job.Runs)),
                 ExecutorId = job.Room,
                 EnqueuedAtTick = State.Clock.Tick,
             };
@@ -132,8 +132,8 @@ public sealed partial class SimulationEngine
     /// its space is started, its other lines when it is ready, <see cref="LayLines"/>), because a
     /// delivery waits for a line and one no line will ever reach would wait for ever with the order
     /// still ranked; and a slot is never sent more of the preparation material than it is still owed
-    /// (<see cref="RefuseSurplus"/>, the old rules' own refusal and wording, which counts every
-    /// unfinished order and old plan alike), so a bare slot is sent none. A construction unit for a slot
+    /// (<see cref="RefuseSurplus"/>, which counts every unfinished order sending it there), so a bare
+    /// slot is sent none. A construction unit for a slot
     /// whose space is not ready is accepted: it waits in the slot's buffer and commissions once the
     /// space is ready, as it did under the old rules.
     /// </summary>
@@ -156,10 +156,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No line from storage reaches {name}, so nothing could be delivered there.");
         }
 
-        RefuseSurplus(new[]
-        {
-            new TaskScript(Array.Empty<Condition>(), new Transfer(goal.Item, goal.Quantity, hold, to)),
-        });
+        RefuseSurplus(goal, to);
     }
 
     /// <summary>
@@ -338,9 +335,9 @@ public sealed partial class SimulationEngine
     /// Throws stock out of the main storage for good (<see cref="Simulation.EjectStock"/>; Decision 5).
     /// Any item (the owner, 2026-12-17: a storage full of made goods, with the raw materials gone, left the
     /// player no way out, random play's finding 7), but only free stock: what is present less what a room has
-    /// called and its line has not loaded, and less what an old plan holds there, since either is
-    /// already promised to work under way and an eject that took it would leave that work short with
-    /// nothing on any card to say why. It touches no other storage: a room's own stock goes home by the
+    /// called, or a delivery is sending, and its line has not loaded (<see cref="StorageMath.Free"/>),
+    /// since that is already promised to work under way and an eject that took it would leave that
+    /// work short with nothing on any card to say why. It touches no other storage: a room's own stock goes home by the
     /// room's rules, never out of the vessel.
     /// </summary>
     public void EjectStock(ItemId item, long quantity)
@@ -356,7 +353,7 @@ public sealed partial class SimulationEngine
         }
 
         var hold = State.Vessel.Hold;
-        var free = Math.Max(0, Available(hold, item) - _storage.SetAside(hold, item) - State.Claims.HeldAt(hold, item));
+        var free = _storage.Free(hold, item);
         if (quantity > free)
         {
             throw new ArgumentException(

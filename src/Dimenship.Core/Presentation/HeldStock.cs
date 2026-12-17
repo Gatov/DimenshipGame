@@ -12,12 +12,13 @@ public sealed record HeldRow(ItemId Item, long Amount, string For);
 /// What a storage holds that is not free, by who holds it (task 11 addendum, item 11): stock set aside
 /// for a room's call (<c>CALLED BY FACTORY ALPHA</c>) or for a delivery to a slot (<c>TO BE SENT TO LAUNCH
 /// PAD 2</c>), as the kernel derives it (an unfinished call or delivery out of the storage, at its quantity
-/// less what it has loaded), and an old plan's claim (<c>HELD FOR PLAN #3</c>, until Task 12 removes them).
+/// less what it has loaded). The old plans' claims (<c>HELD FOR PLAN #3</c>) were listed too until the
+/// plans went (room programs plan, Task 12).
 /// <para>
 /// Per item the rows sum to the snapshot's <see cref="ItemStock.Held"/>, which is the figure the inspector
 /// shows beside the amount. The list once named old plans' claims alone while the figure counted calls
-/// too, so a hold read <c>160 kg HELD</c> over an empty list of who held it. Rows are in task order, then
-/// claims in the snapshot's order; one holder's several calls of one item are one row. A destination no
+/// too, so a hold read <c>160 kg HELD</c> over an empty list of who held it. Rows are in task order; one
+/// holder's several calls of one item are one row. A destination no
 /// facility owns is named by the storage's own label, never its id (fix round 1, item 10).
 /// </para>
 /// </summary>
@@ -59,14 +60,6 @@ public static class HeldStock
                          ?? "ANOTHER STORAGE";
                 Add(transfer.Item, Math.Max(0, quantity - task.LoadedQuantity),
                     task.Purpose == HaulPurpose.Call ? $"CALLED BY {to}" : $"TO BE SENT TO {to}");
-            }
-        }
-
-        foreach (var claim in snapshot.Claims)
-        {
-            if (claim.Storage == storage)
-            {
-                Add(claim.Item, claim.Held, $"HELD FOR PLAN #{claim.Plan}");
             }
         }
 

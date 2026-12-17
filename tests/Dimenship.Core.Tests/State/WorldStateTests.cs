@@ -1,6 +1,5 @@
 using System.Reflection;
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -108,15 +107,15 @@ public class WorldStateTests
     public void AnUpgradedWorkRate_ChangesExecutionWithoutTouchingTheSchematic()
     {
         // The point of the permille. Effort stays the schematic's and the task in flight is never
-        // rewritten; only what the facility gets through in a tick moves.
+        // rewritten; only what the facility gets through in a tick moves. The refinery is a passive
+        // source on a standing order, the one facility that runs without an order.
         var builder = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 400, inputs: new ItemAmount(Ore, 1))
-            .Producer(Refinery, FacilityType.MatterReactor, Smelt, workRate: 100)
-            .Task(Smelt, 10, Refinery);
+            .Producer(Refinery, FacilityType.MatterReactor, Smelt, workRate: 100, commandable: false);
 
         var plain = builder.Engine();
         plain.Advance(8);
@@ -135,35 +134,6 @@ public class WorldStateTests
     }
 
     [Test]
-    public void ACommittedPlan_ReportsItsOwnProgress()
-    {
-        // Tasks are per-executor by design, so the plan is the only level at which "how far along
-        // is four alloy" has an answer at all.
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                inputs: new ItemAmount(Ore, 1))
-            .Producer(Refinery, FacilityType.MatterReactor, Smelt)
-            .Engine();
-
-        var created = engine.Commit(ProductionPlanner.Plan(new ItemAmount(Alloy, 4), engine));
-        var plan = engine.State.Plans.Plans.Single();
-
-        Assert.That(plan.Goal, Is.EqualTo(new ItemAmount(Alloy, 4)));
-        Assert.That(created.Plan, Is.EqualTo(plan.Id), "commit names the plan it made");
-        Assert.That(plan.SpawnedTasks, Is.EqualTo(created.Tasks));
-        Assert.That(plan.State, Is.EqualTo(PlanState.Active));
-        Assert.That(plan.CompletedTasks, Is.Zero);
-
-        engine.Advance(100);
-
-        Assert.That(plan.State, Is.EqualTo(PlanState.Complete));
-        Assert.That(plan.CompletedTasks, Is.EqualTo(plan.SpawnedTasks.Count));
-    }
-
-    [Test]
     public void AFinishedTask_LeavesItsExecutorsQueue()
     {
         // The registry keeps its body inside the retired window so the console still has something
@@ -175,8 +145,8 @@ public class WorldStateTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 1))
-            .Producer(Refinery, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, 2, Refinery)
+            .Producer(Refinery, FacilityType.MatterReactor, null, commandable: false)
+            .Queued(Smelt, 2, Refinery)
             .Engine();
 
         engine.Advance(100);

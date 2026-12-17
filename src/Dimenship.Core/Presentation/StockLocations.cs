@@ -24,8 +24,7 @@ public enum StockPlace
 /// <summary>
 /// One place an item is, and how much of it. <paramref name="Storage"/> is set for a storage,
 /// <paramref name="Executor"/> for a belt, a run or a room's Scrap. <paramref name="Held"/> is the part
-/// that is not free (<see cref="ItemStock.Held"/>: held for committed plans, or set aside for a room's
-/// call or a delivery), and is only ever non-zero in a storage.
+/// that is not free (<see cref="ItemStock.Held"/>: set aside for a room's call or a delivery), and is only ever non-zero in a storage.
 /// </summary>
 public sealed record StockAt(StockPlace Place, StorageId? Storage, ExecutorId? Executor, long Amount, long Held);
 
@@ -34,9 +33,9 @@ public sealed record StockAt(StockPlace Place, StorageId? Storage, ExecutorId? E
 /// run in progress that will make it, in that order and each in world order. Places holding none
 /// are left out.
 /// <para>
-/// A projection over the snapshot, thrown away, like <see cref="WaitCause"/> and
-/// <see cref="ConstructionProgress"/>. The scheduling plan put this on <c>IWorldView</c>, and it is
-/// deliberately not there: the planner's supply is the main hold's free stock and nothing else, by
+/// A projection over the snapshot, thrown away, like <see cref="WaitText"/> and
+/// <see cref="ConstructionProgress"/>. The scheduling plan put this on the planner's view of the
+/// world, and it was deliberately not there: the planner's supply is the main hold's free stock and nothing else, by
 /// the project owner's decision, and a view offering it every buffer and belt would be an invitation
 /// to net against stock it must not count. The reader this is for is the inspector (U2).
 /// </para>

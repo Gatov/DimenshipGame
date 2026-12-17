@@ -43,7 +43,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `Order`, which is the plan-and-place path. Both are counted as interventions.
   It is C#, not a program, and must be deterministic: no clock, no random source, no hash-order
   iteration. `ControllerContext.FreeInHold` is the hold's free stock read off the snapshot (present
-  less the snapshot's held part, which counts plans' claims and what unfinished calls and deliveries out of
+  less the snapshot's held part, which counts what unfinished calls and deliveries out of
   the hold have still to load, so set-aside stock is taken off once), so a policy never asks the
   kernel for a number the player cannot see. `Order` takes the same `assign` list a scripted demand does.
   The replay's third argument picks one of `Policies.Names`: `queue-order` (the default, which decides

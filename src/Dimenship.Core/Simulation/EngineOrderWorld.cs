@@ -9,8 +9,9 @@ namespace Dimenship.Core.Simulation;
 /// The live world as order planning reads it (<see cref="IOrderWorld"/>): storage as it stands, the
 /// built rooms with the work their jobs have listed, the lines, the hangar and the orders already
 /// counting on stock (room programs spec, Decisions 1 to 7). Built over the state and the engine's
-/// stateless collaborators, like <see cref="EngineWorldView"/> beside it, and never handed the engine,
-/// so a plan cannot depend on when in a tick it was asked for.
+/// stateless collaborators and never handed the engine, so a plan cannot depend on when in a tick it
+/// was asked for. The old planner's view of the world stood beside it until the plans went (room
+/// programs plan, Task 12).
 /// <para>
 /// Every list is walked in declaration order, and the orders in rank order, because planning breaks
 /// its ties by the order it is answered in.
@@ -21,8 +22,7 @@ internal sealed class EngineOrderWorld(
     WorldState state,
     Resolver resolve,
     StorageMath storages,
-    ItemAcceptance acceptance,
-    EngineWorldView view)
+    ItemAcceptance acceptance)
     : IOrderWorld
 {
     public SchematicCatalog Schematics => catalog.Schematics;
@@ -68,18 +68,70 @@ internal sealed class EngineOrderWorld(
     private bool IsRoom(FacilityInstance facility) => IsRoom(resolve.Archetype(facility));
 
     /// <inheritdoc />
-    /// <remarks>
-    /// Physically present less what a call or a delivery has set aside and not loaded yet. Stock an
-    /// old plan holds is not taken off: the room programs' rules and the old ones never share a room,
-    /// and an order that read the old claims would plan around holdings it can never take or release.
-    /// </remarks>
-    public long Free(ItemId item) => Math.Max(0, storages.Available(Storage, item) - storages.SetAside(Storage, item));
+    /// <remarks>Physically present less what a call or a delivery has set aside and not loaded yet (<see cref="StorageMath.Free"/>).</remarks>
+    public long Free(ItemId item) => storages.Free(Storage, item);
 
     public bool IsUnlocked(SchematicId schematic) => state.Progress.UnlockedSchematics.Contains(schematic);
 
     /// <inheritdoc />
-    /// <remarks>The old planner's answer, which already counts an order's jobs making a miner: they are production tasks.</remarks>
-    public bool CanMine => view.CanMine;
+    /// <remarks>
+    /// The miners are found by rule, never named: every bot some site with a yield requires. A miner
+    /// counts wherever it is: in any storage (a hangar, a factory's room), aboard a line, crewing a trip
+    /// still under way, or still to be made by an unfinished job with a run left. A belt is read whether
+    /// its line is built or not, since cargo aboard always arrives.
+    /// <para>
+    /// Story locks are not read (<see cref="StoryLock.ClosedBy"/>). That is harmless on shipped content,
+    /// where the one story-locked site yields nothing and so names no miner. If a yielding site were
+    /// story-locked and its bot the vessel's only miner, this would answer true while no launch could
+    /// reach the yield; the fix then is to skip a site <see cref="StoryLock.ClosedBy"/> names.
+    /// </para>
+    /// </remarks>
+    public bool CanMine
+    {
+        get
+        {
+            var miners = new HashSet<ItemId>();
+            foreach (var site in catalog.Strata)
+            {
+                if (site.Yields.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var required in site.Requires)
+                {
+                    if (acceptance.IsBot(required.Item))
+                    {
+                        miners.Add(required.Item);
+                    }
+                }
+            }
+
+            if (miners.Count == 0)
+            {
+                return false;
+            }
+
+            if (miners.Any(miner => storages.TotalOf(miner) > 0)
+                || state.Vessel.Transports.Any(line => line.Belt.Any(slot => slot is { } cargo && miners.Contains(cargo.Item)))
+                || state.Missions.Missions.Any(mission => mission.IsUnderWay && mission.Manifest.Any(a => miners.Contains(a.Item))))
+            {
+                return true;
+            }
+
+            foreach (var task in state.Tasks.All)
+            {
+                if (!task.IsFinished && task.IsProduce
+                    && (task.Produce.Runs is null || task.Produce.Runs > task.CompletedRuns)
+                    && miners.Contains(catalog.Schematics.Get(task.Produce.Schematic).Output.Item))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <inheritdoc />
     /// <remarks>A built facility that takes no command, configured for a recipe that makes the item: the extractor and its hydrogen.</remarks>

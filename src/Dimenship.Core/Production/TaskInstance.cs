@@ -16,7 +16,7 @@ namespace Dimenship.Core.Production;
 /// </summary>
 public enum HaulPurpose
 {
-    /// <summary>Not a kernel haul: a job, a plan's task, or one queued by hand.</summary>
+    /// <summary>Not a kernel haul: a room's job, or a standing order or haul the scenario seeded.</summary>
     None,
 
     /// <summary>A kit's input, called by a room from storage. Set aside from the moment it is called.</summary>
@@ -57,10 +57,9 @@ public sealed class TaskInstance
     private TaskScript _script = null!;
 
     /// <summary>
-    /// What the task was asked to do. Replaced only by a cancel or an amend (D3, Decision 7), which
-    /// cuts a request back to the work already physically started: the runs completed plus the one
-    /// in progress, or what a transfer has loaded. The truncated script is the saved one, so a
-    /// cancelled task needs no state of its own and finishes by the ordinary completion path.
+    /// What the task was asked to do. Replaced only when a hold or a cancel cuts a call or a delivery
+    /// back to what it has loaded (room programs spec, Decision 9). The truncated script is the saved
+    /// one, so a cut haul needs no state of its own and finishes by the ordinary completion path.
     /// </summary>
     public required TaskScript Script { get => _script; init => _script = value; }
 
@@ -95,7 +94,7 @@ public sealed class TaskInstance
     /// <summary>
     /// How much of a transfer has arrived at its destination. Progress counts deliveries, not
     /// pickups: cargo still on the belt has not been moved yet, and completing a transfer when the
-    /// last of it was picked up would tell a plan its material was in place a whole belt early.
+    /// last of it was picked up would tell a room its kit was in place a whole belt early.
     /// </summary>
     public long MovedQuantity { get; internal set; }
 
@@ -104,21 +103,6 @@ public sealed class TaskInstance
     /// whose cargo is all in flight stops being picked up without being finished.
     /// </summary>
     public long LoadedQuantity { get; internal set; }
-
-    /// <summary>
-    /// How urgent this task is, when it was queued by hand. A task inside a plan reads its plan's
-    /// priority instead (<c>CommittedPlan.Priority</c>) and this stays at the default, unsaved:
-    /// the engine's <c>PriorityOf</c> is the one place that chooses between the two.
-    /// </summary>
-    public Priority Priority { get; internal set; } = Priority.Normal;
-
-    /// <summary>
-    /// Whether a task queued by hand is held: between runs, or with nothing loaded, it postpones
-    /// with <see cref="PostponeReason.SafetyLock"/>, and what is physically committed finishes. A
-    /// task inside a plan reads its plan's <c>Held</c> instead and this stays false, unsaved, for
-    /// the reason <see cref="Priority"/> does: one answer to one question.
-    /// </summary>
-    public bool Held { get; internal set; }
 
     public PostponeReason? LastReason { get; internal set; }
 
@@ -130,8 +114,7 @@ public sealed class TaskInstance
     /// <para>
     /// The three lifecycle ticks are state rather than a scan of <see cref="History"/>, because the
     /// history is bounded and de-duplicated: an hour of postponements rolls the first start out of
-    /// it. They are what queue wait (start minus queue) and a plan's readiness (its last
-    /// completion) are measured from, and an executor-level window cannot attribute either to a
+    /// it. They are what queue wait (start minus queue) and a job's finish are measured from, and an executor-level window cannot attribute either to a
     /// task.
     /// </para>
     /// </summary>
@@ -151,7 +134,7 @@ public sealed class TaskInstance
 
     /// <summary>
     /// Why the kernel made this haul (room programs spec, Decision 4), or <see cref="HaulPurpose.None"/>
-    /// for every task it did not: a job, a plan's task, one queued by hand. Saved, because what a
+    /// for every task it did not: a room's job, or a standing order or haul the scenario seeded. Saved, because what a
     /// haul is for decides what it counts toward (a call sets stock aside, a return sends it home).
     /// </summary>
     public HaulPurpose Purpose { get; init; }
@@ -178,7 +161,7 @@ public sealed class TaskInstance
     /// <summary>True when this task's action is a transfer.</summary>
     public bool IsTransfer => Script.Action is Transfer;
 
-    /// <summary>Replaces the script, for a cancel or an amend cutting the task back.</summary>
+    /// <summary>Replaces the script, for a hold or a cancel cutting a haul back.</summary>
     internal void Replace(TaskScript script) => _script = script;
 
     /// <summary>
@@ -198,21 +181,18 @@ public sealed class TaskInstance
     /// and a history of a thousand identical rows would say less than a history of one.
     /// Returns whether anything was recorded.
     /// </summary>
-    internal bool RecordAttempt(
-        long tick, TaskAttemptOutcome outcome, PostponeReason? reason, TaskId? byTask = null, PlanId? byPlan = null)
+    internal bool RecordAttempt(long tick, TaskAttemptOutcome outcome, PostponeReason? reason)
     {
-        // The cause is part of the decision: outranked by a different task, or waiting on stock a
-        // different plan holds, is a new fact worth a row, where the same wait again is not.
         if (_history.Count > 0)
         {
             var last = _history[^1];
-            if (last.Outcome == outcome && last.Reason == reason && last.ByTask == byTask && last.ByPlan == byPlan)
+            if (last.Outcome == outcome && last.Reason == reason)
             {
                 return false;
             }
         }
 
-        _history.Add(new TaskAttempt(tick, outcome, reason, byTask, byPlan));
+        _history.Add(new TaskAttempt(tick, outcome, reason));
         while (_history.Count > AttemptHistoryCapacity)
         {
             _history.RemoveAt(0);

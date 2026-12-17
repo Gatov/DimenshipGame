@@ -54,17 +54,11 @@ public class ScenarioSeederTests
     [Test]
     public void APassiveFacility_GetsAStandingOrderFromItsConfiguration_WithNoAuthoredTask()
     {
-        // The extractor's archetype is not commandable, so no scenario may queue a task on it.
-        // What it produces is what it is configured with, and that configuration is its standing
-        // order — the read-only source the GDD describes rather than a job nobody ordered. If the
-        // seeder forgot this, the vessel would simply stop extracting.
-        var scenario = Shipped.DefaultVessel;
+        // The extractor's archetype is not commandable, and a scenario queues no task at all. What it
+        // produces is what it is configured with, and that configuration is its standing order — the
+        // read-only source the GDD describes rather than a job nobody ordered. If the seeder forgot
+        // this, the vessel would simply stop extracting.
         var state = Shipped.State();
-
-        Assert.That(
-            scenario.InitialTasks.Any(t => t.Executor == DefaultVessel.Extractor01),
-            Is.False,
-            "a task queued on a passive facility should not have loaded");
 
         var extractor = state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.Extractor01);
         var task = state.Tasks.Task(extractor.Queue.Single())!;
@@ -177,7 +171,6 @@ public class ScenarioSeederTests
         Assert.That(
             state.Tasks.NextTaskId,
             Is.EqualTo(state.Tasks.All.Where(t => t.IsProduce).Count() + state.Tasks.All.Where(t => t.IsTransfer).Count()));
-        Assert.That(state.Plans.NextPlanId, Is.Zero);
         Assert.That(state.Missions.NextMissionId, Is.Zero);
         Assert.That(state.Alerts.NextAlertId, Is.Zero);
         Assert.That(state.Programs.NextInstanceId, Is.Zero);

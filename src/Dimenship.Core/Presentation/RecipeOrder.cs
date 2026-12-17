@@ -12,10 +12,10 @@ namespace Dimenship.Core.Presentation;
 /// <see cref="ConstructionOrder"/> serves BUILD, so the cost the button shows and the order the
 /// button places are one object and cannot be read two ways.
 /// <para>
-/// It is an <see cref="OrderGoal"/>, a planner order, and not a raw production task queued on a
-/// factory. The planner routes the inputs from the hold to the factory and the output back, and
-/// picks the facility. A task queued by hand would start with the inputs still in the hold and
-/// stall on a shortage no one can see.
+/// It is an <see cref="OrderRequest"/>, which planning turns into jobs in rooms it picks
+/// (<see cref="SimulationEngine.PlanOrder"/>), and not a run of one room by hand: the rooms call their
+/// inputs from storage and send the output home. It was a goal for the old planner until the plans
+/// went (room programs plan, Task 12).
 /// </para>
 /// <para>
 /// A bot's order delivers to the hangar (launch holoscreen spec Decision 2): a bot is accepted
@@ -29,15 +29,13 @@ namespace Dimenship.Core.Presentation;
 /// chooses.
 /// </para>
 /// </summary>
-public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
+/// <remarks>
+/// <see cref="Request"/> is one run's output to its destination. No recipe is named, so a bot's single
+/// recipe is the one planned and an input with two recipes is chosen as any order's is (the kilogram
+/// economy's Decision 5).
+/// </remarks>
+public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Request)
 {
-    /// <summary>
-    /// The same order as the room programs plan it (<see cref="SimulationEngine.PlanOrder"/>): one run's
-    /// output to the same destination. No recipe is named, so a bot's single recipe is the one planned and
-    /// an input with two recipes is chosen as any order's is (the kilogram economy's Decision 5).
-    /// </summary>
-    public OrderRequest Request => new(Order.Goal, Order.Destination);
-
     /// <summary>
     /// The order for <paramref name="item"/>: one run's output, delivered to the hangar of the
     /// scenario's first mission dock in declaration order when the item is a bot, and to the main
@@ -56,7 +54,7 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
             return null;
         }
 
-        return new RecipeOrder(recipe, new OrderGoal(recipe.Output, Destination(catalog, scenario, item)));
+        return new RecipeOrder(recipe, new OrderRequest(recipe.Output, Destination(catalog, scenario, item)));
     }
 
     /// <summary>
@@ -73,55 +71,41 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
             : null;
 
     /// <summary>
-    /// True while any plan for <paramref name="item"/> is still active, from the snapshot an
-    /// accepted order returns until the plan completes or is abandoned. It is what disables
-    /// ASSEMBLE after a press, so a second press cannot order a second bot by accident.
+    /// True while an order for <paramref name="item"/> is still active, from the snapshot an accepted
+    /// order returns until it completes or is cancelled. It is what disables ASSEMBLE after a press, so
+    /// a second press cannot order a second bot by accident, and what keeps the replay harness from
+    /// ordering a second miner every tick the first is being made.
     /// <para>
-    /// Only a plan delivering where <see cref="For"/> orders counts: to the main hold, or to a
+    /// Only an order delivering where <see cref="For"/> orders counts: to the main hold, or to a
     /// storage some executor names as its hangar. A hangar counts only because bots are the only
-    /// goods a hangar accepts, so a plan delivering there is a bot's, and it is ASSEMBLE's
-    /// destination for every bot. A plan with any other destination carries the item somewhere
-    /// (a bot to a factory that works it), and counting it would read as a second bot being
-    /// assembled; the Launch Pad's LOAD once did exactly that.
-    /// </para>
-    /// <para>
-    /// An unfinished order counts the same way as a plan, by the same destinations (room programs
-    /// spec), and is read beside the plans until the shell places orders and the plans go (room
-    /// programs plan, Tasks 10 and 12): the replay harness places orders already, and without it would
-    /// order a second miner every tick the first is being made.
+    /// goods a hangar accepts, so an order delivering there is a bot's, and it is ASSEMBLE's
+    /// destination for every bot. An order with any other destination, or one building a slot,
+    /// carries the item somewhere else, and counting it would read as a second bot being assembled.
     /// </para>
     /// </summary>
-    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) =>
-        Active(snapshot, item) is not null || ActiveOrder(snapshot, item) is not null;
+    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => ActiveOrder(snapshot, item) is not null;
 
     /// <summary>
-    /// How far the order under way for <paramref name="item"/> has got, in its plan's steps (the
-    /// inputs carried to the factory, the run, the output carried home), or null when none is under
-    /// way. It is what ASSEMBLING reads, which once said only that: a playtester could not tell
+    /// How far the order under way for <paramref name="item"/> has got, in its jobs, or null when none
+    /// is under way. It is what ASSEMBLING reads, which once said only that: a playtester could not tell
     /// whether anything was happening and went to the base graph to look. Steps and not a time,
     /// because a changeover or a shortage ahead of the run would make any estimate wrong.
     /// <para>
-    /// An order's steps are its jobs, and one is done when all its runs are made: an extraction bot's
-    /// order reads <c>STEP 1 OF 2</c> once its metal is refined. A plan is read first, until Task 12.
+    /// A job is done when all its runs are made: an extraction bot's order reads <c>STEP 1 OF 2</c>
+    /// once its metal is refined.
     /// </para>
     /// </summary>
     public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item) =>
-        Active(snapshot, item) is { } plan
-            ? new AssemblyProgress(plan.CompletedTasks, plan.SpawnedTasks.Count)
-            : ActiveOrder(snapshot, item) is { } order
-                ? new AssemblyProgress(order.Jobs.Count(j => j.Made >= j.Runs), order.Jobs.Count)
-                : null;
+        ActiveOrder(snapshot, item) is { } order
+            ? new AssemblyProgress(order.Jobs.Count(j => j.Made >= j.Runs), order.Jobs.Count)
+            : null;
 
     private static OrderReading? ActiveOrder(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Orders.FirstOrDefault(order => order.State == OrderState.Active && order.Goal.Item == item
             && order.AssemblyTarget is null
             && (order.Destination is null || order.Destination == snapshot.Hold
                 || snapshot.Executors.Any(e => e.Hangar == order.Destination)));
-
-    private static CommittedPlanState? Active(WorldSnapshot snapshot, ItemId item) =>
-        snapshot.Plans.FirstOrDefault(plan => plan.State == PlanState.Active && plan.Goal.Item == item
-            && (plan.Destination is null || snapshot.Executors.Any(e => e.Hangar == plan.Destination)));
 }
 
-/// <summary>An order's finished steps out of its plan's whole, for <see cref="RecipeOrder.Progress"/>.</summary>
+/// <summary>An order's finished jobs out of its whole, for <see cref="RecipeOrder.Progress"/>.</summary>
 public readonly record struct AssemblyProgress(int Done, int Total);

@@ -55,8 +55,8 @@ public sealed record GetTotalNeededStep : ProgramStep;
 /// <para>
 /// Programs were once required to be absent until the language existed; this is that language,
 /// kept as small as the design: <c>when</c>, <c>if</c> / <c>else</c>, <c>get</c> and the two
-/// readings. It is unrelated to <see cref="Condition"/>, the older task-script gate, which stays
-/// as it was.
+/// readings. The older task-script gate (a <c>Condition</c> on every task) went with the old plans
+/// (room programs plan, Task 12): nothing queued by hand is left for it to gate.
 /// </para>
 /// </summary>
 public sealed record RoomProgram(ProgramId Id, string Label, IReadOnlyList<ProgramStep> Body);

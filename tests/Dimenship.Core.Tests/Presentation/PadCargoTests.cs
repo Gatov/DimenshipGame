@@ -26,59 +26,6 @@ public class PadCargoTests
     }
 
     [Test]
-    public void Unload_SendsEverythingFreeInThePadsHold_KeepingNothingBack()
-    {
-        var engine = PadAfterARiftTrip();
-        engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.DockAHold)
-            .Stock.Add(new StoredItem(DefaultVessel.BasicMetals, 5_000));
-        engine.Advance(1);
-        var before = engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix);
-
-        var tasks = PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold);
-
-        Assert.That(tasks.Select(t => t.Executor), Has.All.EqualTo(DefaultVessel.DockAReturn));
-        Assert.That(tasks.Select(t => t.Script.Conditions), Has.All.Empty);
-        Assert.That(
-            tasks.Select(t => t.Script.Action),
-            Is.EquivalentTo(new[]
-            {
-                new Transfer(DefaultVessel.MatterMix, 8_000_000, DefaultVessel.DockAHold, DefaultVessel.ResourceStorage),
-                new Transfer(DefaultVessel.BasicMetals, 5_000, DefaultVessel.DockAHold, DefaultVessel.ResourceStorage),
-            }),
-            "all of it, whatever it is: a pad's hold never holds a bot, so there is nothing to keep");
-
-        foreach (var task in tasks)
-        {
-            var result = engine.Execute(task);
-            Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        }
-
-        engine.Advance(300); // 8,005 kg down a line of 500 kg a tick, and the belt's length
-
-        Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix), Is.EqualTo(before + 8_000_000));
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.Zero);
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.BasicMetals), Is.Zero);
-    }
-
-    [Test]
-    public void Unload_AfterAnAcceptedUnload_QueuesNothingMore()
-    {
-        var engine = PadAfterARiftTrip();
-        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold))
-        {
-            Assert.That(engine.Execute(task), Is.InstanceOf<CommandAccepted>());
-        }
-
-        engine.Advance(1);
-
-        Assert.That(engine.Free(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.GreaterThan(0), "the belt has not loaded it all");
-        Assert.That(
-            PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold),
-            Is.Empty,
-            "a second press must not queue a second transfer of the same cargo");
-    }
-
-    [Test]
     public void UnloadCommand_IsOffered_ForCargoInThePadsHold_AndNotWhileAnUnloadIsUnderWay()
     {
         // The room programs' UNLOAD (Decision 7): one press, and the kernel refuses a second while
@@ -102,25 +49,5 @@ public class PadCargoTests
     public void UnloadCommand_IsNotOffered_ForAPadNotBuilt()
     {
         Assert.That(PadCargo.UnloadCommand(Shipped.Engine().Snapshot, DefaultVessel.DockA), Is.Null);
-    }
-
-    [Test]
-    public void Unload_WithNothingToMove_QueuesNothing()
-    {
-        var engine = Shipped.Engine();
-
-        Assert.That(PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold), Is.Empty);
-    }
-
-    [Test]
-    public void Unload_WithNoBuiltRouteHome_QueuesNothing()
-    {
-        var engine = PadAfterARiftTrip();
-        var noRoutes = Shipped.DefaultVessel with
-        {
-            Routes = Shipped.DefaultVessel.Routes.Where(r => r.Id != DefaultVessel.DockAReturn).ToList(),
-        };
-
-        Assert.That(PadCargo.Unload(engine.Snapshot, noRoutes, DefaultVessel.DockAHold), Is.Empty);
     }
 }

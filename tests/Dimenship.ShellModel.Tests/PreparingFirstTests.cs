@@ -29,7 +29,7 @@ public sealed class PreparingFirstTests
         Assert.That(prepared.Engine.Execute(new PrepareSpace(ReactorB)), Is.InstanceOf<CommandAccepted>());
         prepared.Tick();
 
-        Assert.That(prepared.Engine.Snapshot.Plans, Is.Empty, "preparing ordered something");
+        Assert.That(prepared.Engine.Snapshot.Orders, Is.Empty, "preparing ordered something");
         Assert.That(prepared.Engine.Free(hold, BasicMetals), Is.EqualTo(6_300_000),
             "the opening metals meant for Pad 1 were taken");
         var space = SpacePreparation.For(prepared.Engine.Snapshot, ReactorB, hold)!;
@@ -47,7 +47,7 @@ public sealed class PreparingFirstTests
             var engine = vessel.Engine;
             var pad = engine.State.Vessel.Facilities.Single(f => f.Id == DockA);
             var order = ConstructionOrder.For(engine.Catalog.Facility(pad.Archetype)!, pad.Id, pad.LocalStorage)!;
-            Assert.That(engine.Execute(new OrderGoal(order.Goal, order.Destination)), Is.InstanceOf<CommandAccepted>());
+            Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order.Request))), Is.InstanceOf<CommandAccepted>());
 
             while (!pad.Built)
             {

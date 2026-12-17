@@ -84,7 +84,7 @@ public sealed class ControllerContext
 
     /// <summary>
     /// What the hold has of an item that nothing has set aside, read off the snapshot: present less
-    /// its held part, which counts what plans hold there (none, in a run of orders) and what every
+    /// its held part, which counts what every
     /// unfinished call or delivery out of the hold has still to load (<see cref="ItemStock.Held"/>). That
     /// is the free stock an order plans from and an eject may take (room programs spec, Decisions 4 and 5),
     /// so a controller reading it never disagrees with the kernel it orders through. It once summed the

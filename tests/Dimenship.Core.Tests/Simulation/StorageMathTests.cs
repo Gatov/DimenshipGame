@@ -30,27 +30,6 @@ public class StorageMathTests
             .Storage(Buffer);
 
     [Test]
-    public void Bookable_HoldsBackOneRunsOutput_ForTheQueuedRun_AndRoomDoesNot()
-    {
-        // A hundred alloy is a fifth of the buffer, so a feed may fill four fifths of it with ore
-        // and the queued run still has somewhere to put its output. The hold-back is the admitted
-        // run's output floor (co-input spec Decision 3), which a line books against; a facility set
-        // up for the run with nothing queued keeps none, and its feed may fill the buffer.
-        var world = Collaborators.Over(Vessel()
-            .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer));
-        Assert.That(world.Budget.Bookable(Buffer, Ore, world.Budget.Admit(Buffer)), Is.EqualTo(1_000), "nothing queued");
-
-        var queued = Collaborators.Over(Vessel()
-            .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Task(Smelt, 1, Smelter));
-
-        Assert.That(queued.Storage.Room(Buffer, Ore), Is.EqualTo(1_000));
-        Assert.That(queued.Budget.Bookable(Buffer, Ore, queued.Budget.Admit(Buffer)), Is.EqualTo(800));
-    }
-
-    [Test]
     public void Deposits_AreWrittenIntoTheStatesStockList_InFirstDepositOrder_AndReadBackFromIt()
     {
         var world = Collaborators.Over(Vessel());
@@ -69,15 +48,26 @@ public class StorageMathTests
     }
 
     [Test]
-    public void Free_IsWhatNoPlanHolds_AndNeverLessThanNothing()
+    public void Free_IsWhatNoCallOrDeliverySetsAside_AndNeverLessThanNothing()
     {
         var world = Collaborators.Over(Vessel(new ItemAmount(Ore, 100)));
+        void SetAside(HaulPurpose purpose, long quantity, long loaded) => world.State.Tasks.Add(new TaskInstance
+        {
+            Id = world.State.Tasks.Mint(),
+            Script = new TaskScript(new Transfer(Ore, quantity, Hold, Buffer)),
+            ExecutorId = new ExecutorId("feed"),
+            Purpose = purpose,
+            LoadedQuantity = loaded,
+        });
 
-        world.State.Claims.Change(new PlanId(1), Hold, Ore, 30);
-        Assert.That(world.Storage.Free(Hold, Ore), Is.EqualTo(70));
+        SetAside(HaulPurpose.Call, 40, loaded: 10);
+        Assert.That(world.Storage.Free(Hold, Ore), Is.EqualTo(70), "what a call has loaded is no longer in the hold to set aside");
         Assert.That(world.Storage.Available(Hold, Ore), Is.EqualTo(100), "Available stays physically present.");
 
-        world.State.Claims.Change(new PlanId(2), Hold, Ore, 200);
+        SetAside(HaulPurpose.Return, 50, loaded: 0);
+        Assert.That(world.Storage.Free(Hold, Ore), Is.EqualTo(70), "a return out of the hold sets nothing aside");
+
+        SetAside(HaulPurpose.Delivery, 200, loaded: 0);
         Assert.That(world.Storage.Free(Hold, Ore), Is.Zero);
     }
 
@@ -216,12 +206,12 @@ public class StorageMathTests
         var away = new ExecutorId("away_smelter");
         var world = Collaborators.Over(Vessel()
             .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
-            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer)
-            .Producer(idle, FacilityType.MatterReactor, Smelt, storage: Buffer, builtAtStart: false)
-            .Producer(away, FacilityType.MatterReactor, Smelt, storage: Hold)
-            .Task(Smelt, 2, Smelter)
-            .Task(Smelt, 2, idle)
-            .Task(Smelt, 2, away));
+            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
+            .Producer(idle, FacilityType.MatterReactor, null, storage: Buffer, builtAtStart: false, commandable: false)
+            .Producer(away, FacilityType.MatterReactor, null, storage: Hold, commandable: false)
+            .Queued(Smelt, 2, Smelter)
+            .Queued(Smelt, 2, idle)
+            .Queued(Smelt, 2, away));
 
         Assert.That(world.Storage.Pending(Buffer, Alloy), Is.Zero, "nothing has started");
 
@@ -283,7 +273,7 @@ public class StorageMathTests
     {
         // The deposit's question refuses an item the catalog does not know. An output a buffer has
         // no capacity for never gets as far as a deposit: the run rule refuses it at the start
-        // (RoomBudget.RunFits), and Room answers nothing for it.
+        // (StorageMath.RunFits for a facility that is not a room; a room calls only what fits), and Room answers nothing for it.
         var sealedHold = new StorageId("sealed");
         var world = Collaborators.Over(Vessel().Storage(sealedHold, capacityPermille: 0));
 

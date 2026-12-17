@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -10,7 +9,7 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
-/// Where each input of an ASSEMBLE order comes from, read off the draft the order would commit
+/// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
 /// (<see cref="RecipeSupply"/>). The Loadouts cost box once compared the recipe's inputs with the
 /// raw hold and read SHORT on three demo screens whose order then succeeded, because the planner made
 /// the missing metal from rock or hydrogen.
@@ -82,32 +81,21 @@ public class RecipeSupplyTests
             .Engine();
     }
 
-    /// <summary>
-    /// A probe's supply, read off the draft the old rules would commit, or off the order plan the room
-    /// programs place (<paramref name="byOrder"/>). Every case below asks both, so the two readings
-    /// cannot part while the shell moves from one to the other.
-    /// </summary>
-    private static IReadOnlyList<InputSupply> SupplyOfAProbe(SimulationEngine engine, bool byOrder = false)
+    /// <summary>A probe's supply, read off the order plan ASSEMBLE places.</summary>
+    private static IReadOnlyList<InputSupply> SupplyOfAProbe(SimulationEngine engine)
     {
         var recipe = engine.Catalog.Schematics.Get(MakeProbe);
-        if (byOrder)
-        {
-            var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(recipe.Output, Recipe: MakeProbe));
-            return RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics);
-        }
-
-        var draft = PlanDraftEditor.Create(recipe.Output, engine);
-        return RecipeSupply.Of(draft, recipe, engine.Catalog.Schematics);
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(recipe.Output, Recipe: MakeProbe));
+        return RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics);
     }
 
     private static InputSupply Line(IReadOnlyList<InputSupply> supply, ItemId item) =>
         supply.Single(line => line.Input.Item == item);
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void EveryInput_IsListed_InTheRecipesOrder_WithItsQuantity(bool byOrder)
+    [Test]
+    public void EveryInput_IsListed_InTheRecipesOrder_WithItsQuantity()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10));
 
         Assert.That(supply.Select(line => line.Input), Is.EqualTo(new[]
         {
@@ -116,78 +104,61 @@ public class RecipeSupplyTests
         }));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputTheHoldCovers_IsHeld(bool byOrder)
+    [Test]
+    public void AnInputTheHoldCovers_IsHeld()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 10));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Held));
         Assert.That(Line(supply, Metal).MadeFrom, Is.Empty);
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Held));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputTheDraftMakes_IsMade_FromTheInputsOfTheRecipeItChose(bool byOrder)
+    [Test]
+    public void AnInputTheDraftMakes_IsMade_FromTheInputsOfTheRecipeItChose()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, rock: 500), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, rock: 500));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Rock }), "rock covers two runs of separation");
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputMadeOnAPassiveSource_IsMade_FromWhatThatSourceGives(bool byOrder)
+    [Test]
+    public void AnInputMadeOnAPassiveSource_IsMade_FromWhatThatSourceGives()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Gas }),
             "no rock and no miner: the planner plans on the extractor's gas, which arrives by itself");
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputPartlyHeld_AndTheRestMade_IsMade(bool byOrder)
+    [Test]
+    public void AnInputPartlyHeld_AndTheRestMade_IsMade()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 60, wire: 10, rock: 250), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 60, wire: 10, rock: 250));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Rock }));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputWhoseMakingIsShortOfARawMaterial_IsShort(bool byOrder)
+    [Test]
+    public void AnInputWhoseMakingIsShortOfARawMaterial_IsShort()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Short),
-            "a miner aboard: separation is planned on rock the hold lacks, and the draft says so");
+            "a miner aboard: separation is planned on rock the hold lacks, and the plan says so");
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Held), "the other input is not tarred with it");
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputTheHoldHasTooLittleOf_AndNothingUnlockedMakes_IsShort(bool byOrder)
+    [Test]
+    public void AnInputTheHoldHasTooLittleOf_AndNothingUnlockedMakes_IsShort()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 5), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 5));
 
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Short));
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Held));
-    }
-
-    [Test]
-    public void AnInputMadeOnlyByALockedSchematic_IsShort()
-    {
-        var engine = Vessel(metal: 100, wire: 0);
-        var recipe = engine.Catalog.Schematics.Get(MakeProbe);
-        var draft = PlanDraftEditor.Create(recipe.Output, engine);
-
-        Assert.That(draft.Issues.Select(i => i.Kind), Does.Contain(DraftIssueKind.LockedSchematic), "the precondition");
-        Assert.That(Line(RecipeSupply.Of(draft, recipe, engine.Catalog.Schematics), Wire).Source, Is.EqualTo(InputSource.Short));
     }
 
     [Test]
@@ -201,23 +172,21 @@ public class RecipeSupplyTests
         Assert.That(Line(RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics), Wire).Source, Is.EqualTo(InputSource.Short));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AnInputMadeFromAnotherInput_IsMade_WhenTheHoldCoversBoth(bool byOrder)
+    [Test]
+    public void AnInputMadeFromAnotherInput_IsMade_WhenTheHoldCoversBoth()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 110, wire: 0, wireUnlocked: true), byOrder);
+        var supply = SupplyOfAProbe(Vessel(metal: 110, wire: 0, wireUnlocked: true));
 
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Wire).MadeFrom, Is.EqualTo(new[] { Metal }));
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Held));
     }
 
-    /// <summary>The draft ASSEMBLE would commit for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
+    /// <summary>The order plan ASSEMBLE would place for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
     private static IReadOnlyList<InputSupply> ShippedSupply(SimulationEngine engine, ItemId bot)
     {
         var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!;
-        var draft = PlanDraftEditor.Create(order.Order.Goal, engine, order.Order.Destination, order.Order.AssemblyTarget);
-        return RecipeSupply.Of(draft, order.Recipe, engine.Catalog.Schematics);
+        return RecipeSupply.Of(engine.PlanOrder(order.Request), order.Recipe, engine.Catalog.Schematics);
     }
 
     [Test]

@@ -208,13 +208,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   program, which discards the player's edits to it**: a jump back to before the fix opens the
   preset, and a jump to the fix beat opens the fix.
   Fast-forward runs the wait to its end and no further: it stops when a craft under way is
-  Delivered or Cancelled, when a plan leaves Active while no craft is away, when work queued by hand
-  finishes (the same rule as a plan, behind the same "no craft away"), or when the director would tick
+  Delivered or Cancelled, when an order under way (active, not held) stops being under way while no craft
+  is away, when work with an end that no order owns finishes (the same rule, behind the same "no craft
+  away"), or when the director would tick
   an objective, does nothing when nothing is under way unless Mara's reply is pending (then it runs to
   it, `storyPending`), is ignored while a briefing or
-  plate is up, and is capped at one hour of ticks. **Work queued by hand counts only if it has an end**:
-  a transfer of a stated quantity, or a production of a stated number of runs, which is what UNLOAD TO
-  HOLD queues, with no plan. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
+  plate is up, and is capped at one hour of ticks. **Work no order owns counts only if it has an end**:
+  a pad's unloading (`HaulPurpose.Unload`, what UNLOAD TO HOLD makes), or a seeded transfer of a stated
+  quantity or production of a stated number of runs; a room's own calls, returns and deliveries never
+  count. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
   and the Matter Mix then went down the line at the clock's speed. Open-ended standing orders (the
   Hydrogen extractor's run and the line out of its buffer) are never a wait, or every press between
   beats would run the full hour of `FastForward.Cap`. The checkpoints are **recorded by playing the

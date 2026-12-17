@@ -79,7 +79,7 @@ internal sealed class SnapshotBuilder
                     item.Id,
                     _storage.Available(storage.Id, item.Id),
                     _storage.CapacityOf(storage, item),
-                    _state.Claims.HeldAt(storage.Id, item.Id) + setAside.GetValueOrDefault((storage.Id, item.Id))));
+                    setAside.GetValueOrDefault((storage.Id, item.Id))));
             }
 
             storages.Add(new StorageState(
@@ -154,13 +154,6 @@ internal sealed class SnapshotBuilder
         var tasks = new List<TaskInstanceState>(_state.Tasks.All.Count);
         foreach (var task in _state.Tasks.All)
         {
-            // The last attempt carries the cause of the last postponement: postponing always
-            // records one unless it repeats the last exactly, and anything else that happens to the
-            // task clears LastReason.
-            var cause = task.LastReason is not null && task.History.Count > 0
-                && task.History[^1].Outcome == TaskAttemptOutcome.Postponed
-                    ? task.History[^1]
-                    : null;
             tasks.Add(new TaskInstanceState(
                 task.Id,
                 task.ExecutorId,
@@ -173,29 +166,10 @@ internal sealed class SnapshotBuilder
                 task.LoadedQuantity,
                 task.EnqueuedAtTick,
                 task.FirstStartedAtTick,
-                task.CompletedAtTick,
-                _resolve.PriorityOf(task),
-                _resolve.IsHeld(task),
-                cause?.ByTask,
-                cause?.ByPlan)
+                task.CompletedAtTick)
             {
                 Purpose = task.Purpose,
             });
-        }
-
-        var plans = new List<CommittedPlanState>(_state.Plans.Plans.Count);
-        foreach (var plan in _state.Plans.Plans)
-        {
-            plans.Add(new CommittedPlanState(
-                plan.Id,
-                plan.Goal,
-                plan.Destination,
-                plan.CommittedAtTick,
-                plan.SpawnedTasks,
-                plan.CompletedTasks,
-                plan.State,
-                plan.Priority,
-                plan.Held));
         }
 
         var alerts = _state.Alerts.Alerts
@@ -218,11 +192,9 @@ internal sealed class SnapshotBuilder
             transports,
             sinks,
             tasks,
-            plans,
             _state.Journal.Events.ToList(),
             _state.Journal.TotalEmitted,
             InProcess(),
-            _state.Claims.Entries.Select(c => new ClaimState(c.Plan, c.Storage, c.Item, c.Held)).ToList(),
             alerts,
             _state.Missions.Missions
                 .Select(m => new MissionState(

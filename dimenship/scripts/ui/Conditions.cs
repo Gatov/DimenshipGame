@@ -17,7 +17,7 @@ public static class Conditions
     /// A reason in words (UX-09). These were the enum names in screaming snake case
     /// (<c>MISSING_INPUT</c>, <c>MATERIAL_CLAIMED</c>), which read as internal identifiers at the
     /// one moment a player is trying to understand why their factory stopped. The words are the
-    /// player's: a claim is stock held for another plan, a safety lock is an order on hold.
+    /// player's: a safety lock is an order on hold.
     /// </summary>
     public static string Describe(PostponeReason? reason) => reason switch
     {
@@ -27,13 +27,10 @@ public static class Conditions
         PostponeReason.InsufficientEnergy => "NOT ENOUGH POWER",
         PostponeReason.OutputRouteUnavailable => "NO LINE FOR ITS OUTPUT",
         PostponeReason.SafetyLock => "ORDER ON HOLD",
-        PostponeReason.Outranked => "HIGHER-PRIORITY WORK FIRST",
-        PostponeReason.MaterialClaimed => "INPUT HELD FOR ANOTHER PLAN",
         PostponeReason.PrerequisiteMissing => "PREREQUISITE MISSING",
         PostponeReason.RouteUnsafe => "ROUTE UNSAFE",
         PostponeReason.InsufficientFuel => "NOT ENOUGH FUEL",
         PostponeReason.ComputeDeferred => "WAITING FOR COMPUTE",
-        PostponeReason.ConditionNotMet => "START CONDITION NOT MET",
         _ => "UNKNOWN",
     };
 

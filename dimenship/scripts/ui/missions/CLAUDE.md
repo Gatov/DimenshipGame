@@ -30,7 +30,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and coloured by `EventLogPanel.Tag`, the log's own table. **The card and a pad feed's ticker show news
   in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built, a space made ready (`SpaceReady`; starting one is not news),
   an order done or short, an alert, the story moving on and a frozen belt, and nothing routine (runs,
-  hauls, queued tasks, claims, waits), and the count is of news only. They once showed the log's own
+  hauls, jobs, waits), and the count is of news only. They once showed the log's own
   line, `T+00:06:43 LAUNC DOCK_A mission=0.001`, under a count of every event, which read `76 NEW` over
   the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1 launched to the
   Shallow Rift`; on the pad's own feed, `Launched to the Shallow Rift`) and carries no tick. `LatestNews`

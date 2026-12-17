@@ -62,7 +62,6 @@ public class UnfinishedLoaderTests
           "power": { "column": 2, "row": 0, "badge": "P" },
           "sinks": [ "stabilization_field" ],
           "unlockedSchematics": [ "smelt" ],
-          "initialTasks": [],
           "initialTransfers": [
             { "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" }
           ]

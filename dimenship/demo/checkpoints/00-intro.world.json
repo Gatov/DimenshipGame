@@ -4677,7 +4677,6 @@
         {
           "id": 1,
           "executor": "extractor_01",
-          "conditions": [],
           "action": {
             "kind": "produce",
             "schematic": "extract_hydrogen"
@@ -4691,15 +4690,12 @@
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
-          "priority": "Normal",
-          "held": false,
           "purpose": "None",
           "history": []
         },
         {
           "id": 2,
           "executor": "extractor_out",
-          "conditions": [],
           "action": {
             "kind": "transfer",
             "item": "hydrogen",
@@ -4715,8 +4711,6 @@
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
-          "priority": "Normal",
-          "held": false,
           "purpose": "None",
           "history": []
         }
@@ -4743,10 +4737,6 @@
       "discoveredItems": [],
       "flags": []
     },
-    "plans": {
-      "nextPlanId": 0,
-      "plans": []
-    },
     "orders": {
       "nextOrderId": 0,
       "orders": [],
@@ -4769,7 +4759,6 @@
       "nextRobotId": 0,
       "robots": []
     },
-    "claims": [],
     "storyLocks": true,
     "storyFlags": []
   }

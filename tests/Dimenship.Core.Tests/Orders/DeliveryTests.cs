@@ -87,6 +87,26 @@ public class DeliveryTests
     }
 
     [Test]
+    public void TwoFactoryBuildsOrderedTogether_BothCommission()
+    {
+        // The defect the scheduling baseline found, under the old plans: the second build read the
+        // first build's unit as its own supply and never commissioned. An order reads storage's free
+        // stock only and makes its own unit, so two builds placed back to back each press one. Two
+        // factories are 20,000 kg of metal, which the stocked hold has.
+        var engine = Shipped.StockedEngine();
+        var b = Send(engine, FactoryConstructionUnit, 1_000, FactoryBBuffer, FactoryB);
+        var c = Send(engine, FactoryConstructionUnit, 1_000, FactoryCBuffer, FactoryC);
+        Assert.That((b.Jobs.Count, c.Jobs.Count), Is.EqualTo((1, 1)), "fixture: each order makes its own unit");
+        var ledger = new MaterialLedger(engine);
+
+        ledger.AdvanceUntil(() => b.IsFinished && c.IsFinished, 3_000, "both builds finish");
+
+        Assert.That((b.State, c.State), Is.EqualTo((OrderState.Complete, OrderState.Complete)));
+        Assert.That(Room(engine, FactoryB).Built, Is.True);
+        Assert.That(Room(engine, FactoryC).Built, Is.True);
+    }
+
+    [Test]
     public void AConstructionUnit_OrderedBeforeItsSpaceIsReady_WaitsInTheSlot_AndIsCommissionedWhenItIs()
     {
         var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(Bulkhead, 6_000));
@@ -184,9 +204,6 @@ public class DeliveryTests
             Does.Contain("is owed"));
         var two = Send(engine, Bulkhead, 2_000, ReactorBBuffer, ReactorB);
         Assert.That(engine.Owed(ReactorB), Is.Zero);
-        Assert.Throws<ArgumentException>(
-            () => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, 1_000, ResourceStorage, ReactorBBuffer)), ReactorBFeed),
-            "the old rules read what the orders still owe the slot too");
 
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => four.State == OrderState.Complete && two.State == OrderState.Complete, 100, "both orders complete");

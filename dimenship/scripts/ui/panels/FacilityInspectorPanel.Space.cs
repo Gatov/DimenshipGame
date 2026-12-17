@@ -118,7 +118,7 @@ public sealed partial class FacilityInspectorPanel
         }
 
         // No order and nothing to order: what is owed is already on the line, so there is nothing to press.
-        if (space.RemainderRequest is not { } remainder)
+        if (space.Remainder is not { } remainder)
         {
             return;
         }
