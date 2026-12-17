@@ -294,8 +294,9 @@ internal sealed class StorageMath
 
     /// <summary>
     /// How much of the preparation material a space being prepared still needs sent, in milli-units:
-    /// its price, less what is fitted, the free stock in its buffer, and what every unfinished
-    /// transfer of the material into the buffer has still to deliver. Zero for any space that is not
+    /// its price, less what is fitted, the free stock in its buffer, what every unfinished transfer of
+    /// the material into the buffer has still to deliver (an order's deliveries among them), and what
+    /// every unfinished order sending the material there has still to send. Zero for any space that is not
     /// <see cref="SpaceState.Preparing"/>, and never below zero.
     /// <para>
     /// The buffer's <see cref="Free"/> stock and not what is present, because free stock is what the
@@ -335,7 +336,115 @@ internal sealed class StorageMath
             owed -= Math.Max(0, quantity - task.MovedQuantity);
         }
 
+        // And what unfinished orders sending the material here have still to send: each one's goal
+        // less what has arrived and less what its deliveries carry, which the loop above has counted
+        // already. Old plans and orders are counted alike until the old rules go (room programs plan,
+        // Task 12), so neither can be placed over the other's bulkheads.
+        foreach (var order in _state.Orders.Ranked)
+        {
+            if (order.Goal.Item != material || DestinationOf(order) != buffer)
+            {
+                continue;
+            }
+
+            var carried = 0L;
+            foreach (var task in _state.Tasks.All)
+            {
+                if (!task.IsFinished
+                    && task.Purpose == HaulPurpose.Delivery
+                    && task.ForOrder == order.Id
+                    && task.Script.Action is Transfer { Quantity: { } quantity })
+                {
+                    carried += Math.Max(0, quantity - task.MovedQuantity);
+                }
+            }
+
+            owed -= Math.Max(0, order.Goal.Quantity - order.Delivered - carried);
+        }
+
         return Math.Max(0, owed);
+    }
+
+    /// <summary>
+    /// Where an order sends its goods other than storage, by what the order names: its destination,
+    /// or the buffer of the slot it is for when it names only that (room programs spec, Decision 7).
+    /// Null for an order that names neither. A bot's hangar is the engine's to add, since it comes
+    /// from the item and not the order.
+    /// </summary>
+    public StorageId? DestinationOf(Order order)
+    {
+        if (order.Destination is { } destination)
+        {
+            return destination;
+        }
+
+        if (order.AssemblyTarget is { } target)
+        {
+            foreach (var facility in _state.Vessel.Facilities)
+            {
+                if (facility.Id == target)
+                {
+                    return facility.LocalStorage;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// How much of an item a delivery may still be sent toward a storage (Decision 7: goods go "as
+    /// they fit"): its room with every cargo aboard counted, every call and delivery still to load
+    /// into it counted too, and the room held back for expeditions away taken off. A delivery is
+    /// made once a tick and loads over the ticks after, so counting only what is aboard would let a
+    /// second delivery be made for room the first has still to load into, and one of them would wait
+    /// at its source for good.
+    /// </summary>
+    public long RoomToSend(StorageId storage, ItemId item)
+    {
+        if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
+        {
+            return 0;
+        }
+
+        var coming = StillToLoadInto(storage);
+        var change = new List<(ItemId Item, long Delta)>(coming.Count);
+        foreach (var amount in coming)
+        {
+            change.Add((amount.Item, amount.Quantity));
+        }
+
+        var holding = Available(storage, item) + Aboard(storage, item) + AmountIn(coming, item);
+        var others = OccupancyAfter(instance, change, countAboard: true) - VolumeOf(storage, item, holding);
+        var free = StorageArchetype.FullVolume - ReturningVolume(storage) - others;
+        return Math.Max(0, MostWithin(CapacityOf(storage, item), free) - holding);
+    }
+
+    /// <summary>
+    /// Whether several amounts fit in a storage together beside every cargo aboard a line bound for it
+    /// and the room it holds back for expeditions away (<see cref="ReturningVolume(StorageId)"/>): a
+    /// launch's question of its pad's hold, whether the yield can come home to it (launch holoscreen
+    /// spec Decision 7). Each item's stock, cargo and amount are floored once, as the occupancy will
+    /// read them. It answers from the storage alone, as the room programs' rules do, where the old
+    /// rules asked the room budget, whose floors a pad's hold never had (room programs spec, "What
+    /// goes away"). False for a storage the vessel lacks, an item the catalog does not know, and an
+    /// item the storage does not accept or has no capacity for.
+    /// </summary>
+    public bool FitsBesideReturns(StorageId storage, IReadOnlyList<ItemAmount> amounts)
+    {
+        if (!_storages.TryGetValue(storage, out var instance)
+            || amounts.Any(a => !_items.ContainsKey(a.Item) || !CanHold(storage, a.Item)))
+        {
+            return false;
+        }
+
+        var change = new List<(ItemId Item, long Delta)>(amounts.Count);
+        foreach (var amount in amounts)
+        {
+            change.Add((amount.Item, amount.Quantity));
+        }
+
+        return OccupancyAfter(instance, change, countAboard: true) <= StorageArchetype.FullVolume - ReturningVolume(storage);
     }
 
     /// <summary>

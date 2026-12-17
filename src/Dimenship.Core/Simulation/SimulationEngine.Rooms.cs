@@ -40,10 +40,12 @@ public sealed partial class SimulationEngine
     private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
     /// <summary>
-    /// The call (Decisions 2, 4 and 6). Every empty room finds its first job; for each order by rank,
+    /// The call (Decisions 2, 4, 6 and 7). Every empty room finds its first job; for each order by rank,
     /// each such room in declaration order whose first job is that order's runs its program, so of two
-    /// rooms wanting the last kit the higher-ranked order's gets all of it. A room with no job says
-    /// whether it has none or only held ones.
+    /// rooms wanting the last kit the higher-ranked order's gets all of it, and then the order's
+    /// delivery sends what is free on to its slot (<see cref="Deliver"/>), so a delivery and a room
+    /// wanting the same stock are ranked by their orders too. A room with no job says whether it has
+    /// none or only held ones.
     /// </summary>
     private void CallBatches()
     {
@@ -67,6 +69,8 @@ public sealed partial class SimulationEngine
                     Call(room, first.Job!, order);
                 }
             }
+
+            Deliver(order);
         }
     }
 

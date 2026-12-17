@@ -15,9 +15,11 @@ namespace Dimenship.Core.Tests.Orders;
 /// rooms' own included), each belt slot, each run in progress (its inputs left the room when it started
 /// and its output is not down yet, so it is counted as the inputs until it is), the Scrap a cancel left
 /// waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
-/// what the runs that finished in it made (their output in, their inputs out) and by what a trip
-/// landed; <see cref="Advance"/> asserts exactly that, every tick. A command's change (an eject, a
-/// cancel's scrap) is the test's to check, after which it calls <see cref="Rebase"/>.
+/// what the runs that finished in it made (their output in, their inputs out), by what a trip
+/// landed, by the construction unit a slot commissioned from (one whole unit out), and by the
+/// preparation material a space fitted (out, as much as it fitted); <see cref="Advance"/> asserts
+/// exactly that, every tick. A command's change (an eject, a cancel's scrap) is the test's to check,
+/// after which it calls <see cref="Rebase"/>.
 /// </para>
 /// </summary>
 internal sealed class MaterialLedger
@@ -26,6 +28,8 @@ internal sealed class MaterialLedger
     private Dictionary<ItemId, long> _weighed = new();
     private Dictionary<TaskId, int> _runs = new();
     private HashSet<MissionId> _away = new();
+    private HashSet<ExecutorId> _built = new();
+    private Dictionary<ExecutorId, long> _fitted = new();
 
     public MaterialLedger(SimulationEngine engine)
     {
@@ -133,6 +137,8 @@ internal sealed class MaterialLedger
         _weighed = Weigh(_engine);
         _runs = _engine.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
         _away = _engine.State.Missions.Missions.Where(m => m.IsUnderWay).Select(m => m.Id).ToHashSet();
+        _built = _engine.State.Vessel.Facilities.Where(f => f.Built).Select(f => f.Id).ToHashSet();
+        _fitted = _engine.State.Vessel.Facilities.ToDictionary(f => f.Id, f => f.Space.Fitted);
     }
 
     /// <summary>Advances one tick at a time, asserting at each that nothing appeared or vanished.</summary>
@@ -196,6 +202,23 @@ internal sealed class MaterialLedger
                 {
                     Add(landed.Item, landed.Quantity);
                 }
+            }
+        }
+
+        foreach (var facility in _engine.State.Vessel.Facilities)
+        {
+            // Commissioning withdraws one whole unit from the slot's buffer and the unit becomes the facility.
+            if (facility.Built && !_built.Contains(facility.Id)
+                && _engine.Catalog.Facility(facility.Archetype)!.ConstructionUnit is { } unit)
+            {
+                Add(unit, -SimulationEngine.WholeConstructionUnit);
+            }
+
+            // A space fits the preparation material it takes out of its buffer, and it becomes hull.
+            var fitted = facility.Space.Fitted - _fitted.GetValueOrDefault(facility.Id);
+            if (fitted != 0)
+            {
+                Add(_engine.State.Vessel.Preparation!.Material, -fitted);
             }
         }
 

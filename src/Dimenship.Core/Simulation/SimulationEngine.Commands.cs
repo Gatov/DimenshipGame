@@ -177,6 +177,10 @@ public sealed partial class SimulationEngine
                 EjectStock(eject.Item, eject.Quantity);
                 return Done();
 
+            case UnloadPad unload:
+                UnloadPad(unload.Pad);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

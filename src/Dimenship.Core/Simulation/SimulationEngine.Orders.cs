@@ -23,7 +23,9 @@ public sealed partial class SimulationEngine
     /// with no jobs is complete at once only when storage's free stock covers the whole goal as it is
     /// at placing. Having no job is not being covered: the planner makes none for an item no recipe
     /// makes (a shortage, such as Matter Mix beyond stock) or one a passive source makes (hydrogen), and
-    /// such an order is approvable, so it stays active and ranked until storage covers it.
+    /// such an order is approvable, so it stays active and ranked until storage covers it. An order
+    /// that sends its goods on to a slot is checked for being deliverable there (<see cref="RequireDeliverable"/>):
+    /// a line that reaches it, and no more of the preparation material than the slot is still owed.
     /// <para>
     /// A refusal is worded for the player, with no parameter name after it, as a launch's is: the
     /// shell shows it as it stands, and a plan's own refusal is shown in the plan's own words.
@@ -63,6 +65,13 @@ public sealed partial class SimulationEngine
         if (request.AssemblyTarget is { } target && !_facilitiesById.ContainsKey(target))
         {
             throw new ArgumentException($"There is no facility {target}.");
+        }
+
+        var sentTo = request.Destination
+            ?? (request.AssemblyTarget is { } slot ? _facilitiesById[slot].LocalStorage : null);
+        if (sentTo is { } to && to != State.Vessel.Hold && _orders.HangarFor(request.Goal.Item) is null)
+        {
+            RequireDeliverable(request.Goal, to);
         }
 
         var bots = 0L;
@@ -114,6 +123,43 @@ public sealed partial class SimulationEngine
 
         Snapshot = BuildSnapshot();
         return order;
+    }
+
+    /// <summary>
+    /// Checks that an order's goods could be delivered where it sends them when that is not storage
+    /// (Decision 7), before anything is placed. The destination must take the item; a line from
+    /// storage must reach it, built or one the unfinished vessel lays itself (a slot's supply line when
+    /// its space is started, its other lines when it is ready, <see cref="LayLines"/>), because a
+    /// delivery waits for a line and one no line will ever reach would wait for ever with the order
+    /// still ranked; and a slot is never sent more of the preparation material than it is still owed
+    /// (<see cref="RefuseSurplus"/>, the old rules' own refusal and wording, which counts every
+    /// unfinished order and old plan alike), so a bare slot is sent none. A construction unit for a slot
+    /// whose space is not ready is accepted: it waits in the slot's buffer and commissions once the
+    /// space is ready, as it did under the old rules.
+    /// </summary>
+    private void RequireDeliverable(ItemAmount goal, StorageId to)
+    {
+        var name = _storage.Find(to) is { } storage ? WorldState.NameOf(Catalog, storage) : to.Value;
+        if (!Acceptance.Accepts(to, goal.Item))
+        {
+            throw new ArgumentException($"{name} does not take {goal.Item}.");
+        }
+
+        var hold = State.Vessel.Hold;
+        var reached = State.Vessel.Transports.Any(line => line.From == hold && line.To == to
+            && (line.Built
+                || (State.Vessel.Preparation is { } preparation
+                    && !preparation.LinesLeftUnbuilt.Contains(line.Id)
+                    && State.Vessel.Facilities.Any(f => f.LocalStorage == to && f.Space.State != SpaceState.Ready))));
+        if (!reached)
+        {
+            throw new ArgumentException($"No line from storage reaches {name}, so nothing could be delivered there.");
+        }
+
+        RefuseSurplus(new[]
+        {
+            new TaskScript(Array.Empty<Condition>(), new Transfer(goal.Item, goal.Quantity, hold, to)),
+        });
     }
 
     /// <summary>
@@ -217,7 +263,9 @@ public sealed partial class SimulationEngine
     /// Holds an unfinished order (<see cref="Simulation.HoldOrder"/>; Decisions 2 and 9): every room
     /// passes it over from its next call, and a room making a batch for it stops calling the rest of it
     /// (<see cref="LetGoOfBatches"/>), which is the routine a cancel shares. The run in progress finishes and what the batch no longer needs
-    /// goes home, so a hold loses nothing. An order no room has called for yet is held as well, since
+    /// goes home, so a hold loses nothing. Its deliveries are cut to what they have loaded
+    /// (<see cref="CutDeliveries"/>): what is aboard reaches the slot and counts, and what is still in
+    /// storage is free again. An order no room has called for yet is held as well, since
     /// holding is one of the three answers Decision 2 gives a room that waits for material; holding one
     /// already held is refused, because it would change nothing the player asked to change.
     /// </summary>
@@ -231,6 +279,7 @@ public sealed partial class SimulationEngine
 
         order.Held = true;
         LetGoOfBatches(order, scrapRuns: false);
+        CutDeliveries(order.Id);
         Snapshot = BuildSnapshot();
     }
 
@@ -255,7 +304,8 @@ public sealed partial class SimulationEngine
     /// order is changed. Its rooms let go of their batches as a hold does (<see cref="LetGoOfBatches"/>), so every material not yet
     /// used goes home; finished goods, a run waiting to be put down among them, go home too (a bot to
     /// the hangar); a factory's run being made stops and becomes Scrap (<see cref="ScrapRun"/>); a
-    /// reactor's run finishes. A job with nothing left in hand is finished at once, and one with a run
+    /// reactor's run finishes. Its deliveries are cut as a hold cuts them, so bulkheads already on the
+    /// line still reach their slot and are fitted, and the slot is owed only the rest. A job with nothing left in hand is finished at once, and one with a run
     /// still in hand when that run is put down (<see cref="PutDown"/>). The order leaves the rank now,
     /// and the book keeps it while a haul or a batch still names it.
     /// <para>
@@ -267,6 +317,7 @@ public sealed partial class SimulationEngine
     {
         var order = Unfinished(id);
         LetGoOfBatches(order, scrapRuns: true);
+        CutDeliveries(order.Id);
         foreach (var jobId in order.Jobs)
         {
             if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false, RunAwaitingDeposit: false } job)

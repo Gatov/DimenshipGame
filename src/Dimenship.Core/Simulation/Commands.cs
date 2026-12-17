@@ -200,6 +200,15 @@ public sealed record CancelOrder(OrderId Order) : Command;
 /// </summary>
 public sealed record EjectStock(ItemId Item, long Quantity) : Command;
 
+/// <summary>
+/// Hauls everything in a Launch Pad's hold home to storage (room programs spec, Decision 7: UNLOAD
+/// stays the player's press). One haul per item, on the fastest built line home, each loading only
+/// what storage can take, so a full storage makes it wait and nothing is lost. Refused, changing
+/// nothing, for a facility that is not a pad, a pad not built, a hold with nothing in it, a pad with no
+/// built line home, and a pad whose hold is already being unloaded.
+/// </summary>
+public sealed record UnloadPad(ExecutorId Pad) : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {

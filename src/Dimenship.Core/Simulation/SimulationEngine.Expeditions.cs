@@ -186,9 +186,11 @@ public sealed partial class SimulationEngine
         // stock, the cargo and the yield are floored once per item, as the occupancy will read
         // them, which can refuse a launch one volume unit sooner than flooring the yield apart did,
         // and never later. A trip whose return could never land is refused here, where the player
-        // can be told, rather than left waiting at the far end of the trip.
-        if (!_budget.FitsBesideReservations(
-                pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold), countAboard: true))
+        // can be told, rather than left waiting at the far end of the trip. Asked of the storage alone
+        // (StorageMath.FitsBesideReturns) and not of the room budget, which goes with the old rules
+        // (room programs spec, "What goes away"): a pad's hold has no floors, so the two answers are
+        // one, and the launch no longer leans on a rule a world of orders does not keep.
+        if (!_storage.FitsBesideReturns(pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold)))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }

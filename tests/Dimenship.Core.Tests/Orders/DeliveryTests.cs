@@ -1,0 +1,361 @@
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
+using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.DefaultVessel;
+using static Dimenship.Core.Tests.Orders.OrderEngine;
+
+namespace Dimenship.Core.Tests.Orders;
+
+/// <summary>
+/// Orders whose goods do not stay in storage (room programs spec, Decision 7, and the unfinished
+/// vessel): a construction unit or bulkheads go on from storage to a slot as they become free and as
+/// they fit, in rank order, a bot goes to the hangar, and a pad's hold is unloaded when the player
+/// presses. Material is weighed at every tick (<see cref="MaterialLedger"/>), which counts a unit
+/// commissioned and a bulkhead fitted, so nothing a delivery moves can appear or vanish on the way.
+/// </summary>
+public class DeliveryTests
+{
+    /// <summary>The unfinished vessel with its hold opening on exactly this stock.</summary>
+    private static SimulationEngine Unfinished(params ItemAmount[] stock) =>
+        SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished.WithHoldStock(stock));
+
+    private static CommandResult Place(
+        SimulationEngine engine, ItemId item, long quantity, StorageId destination, ExecutorId? target = null) =>
+        engine.Execute(new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), destination, target))));
+
+    /// <summary>Places an order to <paramref name="destination"/>, asserting it is accepted.</summary>
+    private static Order Send(
+        SimulationEngine engine, ItemId item, long quantity, StorageId destination, ExecutorId? target = null)
+    {
+        var result = Place(engine, item, quantity, destination, target);
+        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
+    }
+
+    private static void Accept(SimulationEngine engine, Command command)
+    {
+        var result = engine.Execute(command);
+        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+    }
+
+    private static string Refused(SimulationEngine engine, Command command)
+    {
+        var before = engine.Snapshot;
+        var result = engine.Execute(command);
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(engine.Snapshot, Is.SameAs(before), "a refusal changes nothing");
+        return ((CommandRefused)result).Reason;
+    }
+
+    private static FacilitySpace Space(SimulationEngine engine, ExecutorId slot) => Room(engine, slot).Space;
+
+    private static TransportInstance Line(SimulationEngine engine, ExecutorId line) =>
+        engine.State.Vessel.Transports.Single(t => t.Id == line);
+
+    [Test]
+    public void AConstructionUnit_IsDeliveredToItsSlot_AndTheSlotIsBuilt()
+    {
+        // Launch Pad 1's slot is ready from the start and its unit is the opening hold's metal: the
+        // unit is made in Factory Alpha, goes home, and leaves storage for the pad's own hold.
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var order = Send(engine, MissionDockConstructionUnit, 1_000, DockAHold, DockA);
+        Assert.That(order.Jobs, Has.Count.EqualTo(1), "fixture: the unit is made, not taken from storage");
+        var ledger = new MaterialLedger(engine);
+
+        ledger.AdvanceUntil(() => order.State == OrderState.Complete, 600, "the pad's order completes");
+
+        Assert.That(Room(engine, DockA).Built, Is.True, "the unit delivered to the pad's hold commissions it");
+        Assert.That(order.Delivered, Is.EqualTo(1_000));
+        Assert.That(engine.Available(DockAHold, MissionDockConstructionUnit), Is.Zero);
+        Assert.That(InHold(engine, MissionDockConstructionUnit), Is.Zero);
+        Assert.That(engine.State.Tasks.All.Where(t => t.Purpose != HaulPurpose.None), Is.Empty);
+    }
+
+    [Test]
+    public void AConstructionUnit_OrderedBeforeItsSpaceIsReady_WaitsInTheSlot_AndIsCommissionedWhenItIs()
+    {
+        var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(Bulkhead, 6_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var unit = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+        var ledger = new MaterialLedger(engine);
+
+        ledger.AdvanceUntil(() => unit.State == OrderState.Complete, 50, "the unit reaches the slot");
+        ledger.Advance(5);
+
+        Assert.That(engine.Available(ReactorBBuffer, MatterReactorConstructionUnit), Is.EqualTo(1_000),
+            "the unit waits in the slot's buffer while its space is prepared");
+        Assert.That(Room(engine, ReactorB).Built, Is.False);
+
+        var bulkheads = Send(engine, Bulkhead, 6_000, ReactorBBuffer, ReactorB);
+        ledger.AdvanceUntil(() => Room(engine, ReactorB).Built, 50, "the slot is built once its space is ready");
+
+        Assert.That(bulkheads.State, Is.EqualTo(OrderState.Complete));
+        Assert.That(Space(engine, ReactorB).State, Is.EqualTo(SpaceState.Ready));
+        Assert.That(engine.Available(ReactorBBuffer, MatterReactorConstructionUnit), Is.Zero);
+    }
+
+    [Test]
+    public void AUnitForABareSlot_WaitsForItsSupplyLine_AndADestinationNoLineWillReach_IsRefused()
+    {
+        // A bare slot's supply line is laid when its space is started, so its unit is accepted and
+        // waits in storage until then; the extractor's buffer has no line from storage at all.
+        var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(BasicMetals, 1_000_000));
+        var unit = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+        Assert.That(Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 1_000), ExtractorBuffer)))),
+            Is.EqualTo("No line from storage reaches Extractor Buffer, so nothing could be delivered there."));
+        var ledger = new MaterialLedger(engine);
+
+        ledger.Advance(20);
+        Assert.That((Hauls(engine, HaulPurpose.Delivery).Count, InHold(engine, MatterReactorConstructionUnit)), Is.EqualTo((0, 1_000L)),
+            "no built line reaches the bare slot, so the unit waits in storage");
+
+        Accept(engine, new PrepareSpace(ReactorB));
+        ledger.AdvanceUntil(() => unit.State == OrderState.Complete, 20, "the unit leaves on the supply line");
+        Assert.That(engine.Available(ReactorBBuffer, MatterReactorConstructionUnit), Is.EqualTo(1_000));
+    }
+
+    [Test]
+    public void Bulkheads_LeaveForTheSlotAsTheyAreMade_InRankOrder()
+    {
+        // As they are made: six bulkheads made one at a time in Factory Alpha; the first is fitted
+        // before the last is made.
+        var engine = Unfinished(new ItemAmount(BasicMetals, 40_000_000), new ItemAmount(Component, 200_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var order = Send(engine, Bulkhead, 6_000, ReactorBBuffer, ReactorB);
+        var job = Job(engine, order, order.Jobs.Count - 1);
+        Assert.That(engine.Catalog.Schematics.Get(job.Produce.Schematic).Output.Item, Is.EqualTo(Bulkhead), "fixture: the last job makes the bulkheads");
+        var ledger = new MaterialLedger(engine);
+
+        ledger.AdvanceUntil(() => Space(engine, ReactorB).Fitted > 0, 2_000, "the first bulkhead is fitted");
+        Assert.That(job.CompletedRuns, Is.LessThan(6), "a bulkhead leaves for the slot as soon as it is home");
+
+        ledger.AdvanceUntil(() => order.State == OrderState.Complete, 5_000, "the order completes");
+        Assert.That((Space(engine, ReactorB).State, Space(engine, ReactorB).Fitted), Is.EqualTo((SpaceState.Ready, 6_000L)));
+        Assert.That(order.Delivered, Is.EqualTo(6_000));
+        Assert.That(InHold(engine, Bulkhead), Is.Zero);
+
+        // In rank order: two orders count on the same two bulkheads, and the one ranked first gets both.
+        var ranked = Unfinished(new ItemAmount(Bulkhead, 2_000));
+        Accept(ranked, new PrepareSpace(ReactorB));
+        Accept(ranked, new PrepareSpace(FactoryB));
+        var placedFirst = Send(ranked, Bulkhead, 2_000, FactoryBBuffer, FactoryB);
+        var rankedFirst = Send(ranked, Bulkhead, 2_000, ReactorBBuffer, ReactorB);
+        Assert.That(placedFirst.Jobs.Concat(rankedFirst.Jobs), Is.Empty, "fixture: both read storage as covering them");
+        Accept(ranked, new RankOrder(rankedFirst.Id, 0));
+        var rankedLedger = new MaterialLedger(ranked);
+
+        rankedLedger.Advance(1);
+
+        var delivery = Hauls(ranked, HaulPurpose.Delivery).Single();
+        Assert.That((delivery.ForOrder, delivery.Transfer.To, delivery.Transfer.Quantity),
+            Is.EqualTo(((OrderId?)rankedFirst.Id, ReactorBBuffer, (long?)2_000)));
+
+        rankedLedger.AdvanceUntil(() => rankedFirst.State == OrderState.Complete, 50, "the first-ranked order completes");
+        rankedLedger.Advance(20);
+        Assert.That((placedFirst.State, placedFirst.Delivered), Is.EqualTo((OrderState.Active, 0L)),
+            "the order ranked second waits for bulkheads nobody is making");
+        Assert.That(Space(ranked, FactoryB).Fitted, Is.Zero);
+    }
+
+    [Test]
+    public void ASlot_IsNeverSentMoreThanItOwes()
+    {
+        var engine = Unfinished(new ItemAmount(Bulkhead, 10_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var four = Send(engine, Bulkhead, 4_000, ReactorBBuffer, ReactorB);
+        Assert.That(engine.Owed(ReactorB), Is.EqualTo(2_000), "an order's undelivered bulkheads are still to come");
+
+        Assert.That(Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 3_000), ReactorBBuffer, ReactorB)))),
+            Does.Contain("is owed"));
+        var two = Send(engine, Bulkhead, 2_000, ReactorBBuffer, ReactorB);
+        Assert.That(engine.Owed(ReactorB), Is.Zero);
+        Assert.Throws<ArgumentException>(
+            () => engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, 1_000, ResourceStorage, ReactorBBuffer)), ReactorBFeed),
+            "the old rules read what the orders still owe the slot too");
+
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => four.State == OrderState.Complete && two.State == OrderState.Complete, 100, "both orders complete");
+
+        Assert.That((Space(engine, ReactorB).State, Space(engine, ReactorB).Fitted), Is.EqualTo((SpaceState.Ready, 6_000L)));
+        Assert.That(engine.Available(ReactorBBuffer, Bulkhead), Is.Zero, "nothing past the price reached the slot");
+        Assert.That(InHold(engine, Bulkhead), Is.EqualTo(4_000));
+
+        // A bare slot is owed nothing, so it is sent nothing.
+        Assert.That(Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 1_000), FactoryBBuffer, FactoryB)))),
+            Does.Contain("is owed"));
+    }
+
+    [Test]
+    public void CancelledWithBulkheadsOnTheLine_TheyArriveAndCount()
+    {
+        var engine = Unfinished(new ItemAmount(Bulkhead, 6_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var cancelled = Send(engine, Bulkhead, 4_000, ReactorBBuffer, ReactorB);
+        var ledger = new MaterialLedger(engine);
+        ledger.Advance(1);
+        Assert.That(Line(engine, ReactorBFeed).CargoQuantity, Is.EqualTo(4_000), "fixture: the four are aboard");
+
+        Accept(engine, new CancelOrder(cancelled.Id));
+
+        Assert.That(cancelled.State, Is.EqualTo(OrderState.Cancelled));
+        Assert.That(engine.Owed(ReactorB), Is.EqualTo(2_000), "the bulkheads aboard still count toward the slot");
+        Assert.That(Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 3_000), ReactorBBuffer, ReactorB)))),
+            Does.Contain("is owed"));
+
+        ledger.AdvanceUntil(() => Space(engine, ReactorB).Fitted == 4_000, 50, "the cargo arrives and is fitted");
+        var remainder = Send(engine, Bulkhead, 2_000, ReactorBBuffer, ReactorB);
+        ledger.AdvanceUntil(() => remainder.State == OrderState.Complete, 50, "the remainder completes the price");
+
+        Assert.That((Space(engine, ReactorB).State, Space(engine, ReactorB).Fitted), Is.EqualTo((SpaceState.Ready, 6_000L)));
+        Assert.That(engine.Available(ReactorBBuffer, Bulkhead), Is.Zero);
+        Assert.That(InHold(engine, Bulkhead), Is.Zero);
+    }
+
+    [Test]
+    public void Deliveries_SurviveASaveEveryTick_ByteForByte()
+    {
+        SimulationEngine Start()
+        {
+            var engine = Unfinished(new ItemAmount(Bulkhead, 6_000), new ItemAmount(MatterReactorConstructionUnit, 1_000));
+            Accept(engine, new PrepareSpace(ReactorB));
+            Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+            Send(engine, Bulkhead, 6_000, ReactorBBuffer, ReactorB);
+            return engine;
+        }
+
+        var catalog = Shipped.Catalog;
+        var reference = Start();
+        reference.Advance(30);
+        var saved = Start();
+        for (var tick = 0; tick < 30; tick++)
+        {
+            var result = Core.State.Save.WorldSave.Read(Core.State.Save.WorldSave.Write(catalog, saved.State), catalog, Shipped.Scenarios);
+            Assert.That(result.Succeeded, Is.True, $"tick {tick}: " + string.Join("\n", result.Errors));
+            saved = new SimulationEngine(catalog, result.State!);
+            saved.Advance(1);
+        }
+
+        Assert.That(Room(reference, ReactorB).Built, Is.True, "fixture: the slot is built within the run");
+        Assert.That(Core.State.Save.WorldSave.Write(catalog, saved.State), Is.EqualTo(Core.State.Save.WorldSave.Write(catalog, reference.State)));
+    }
+
+    [Test]
+    public void ABotsPlace_IsKeptForBotsAwayAndBotsStillToBeMade()
+    {
+        // A six-place hangar: three bots, two of them launched, so one inside and two away.
+        var state = Shipped.State();
+        state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+        state.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 3_000));
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+        Accept(engine, new LaunchExpedition(DockA, ShallowRift, Bots: 2));
+        var stale = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
+        Assert.That(stale.Refusal, Is.Null, "fixture: three places are left");
+
+        Order(engine, ExtractionBot, 3_000);
+
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 1_000))).Refusal,
+            Is.EqualTo(OrderPlanner.NoHangarPlace), "one inside, two away and three on order fill six places");
+        Assert.That(Refused(engine, new PlaceOrder(stale)), Is.EqualTo(OrderPlanner.NoHangarPlace),
+            "a plan made before the places went is refused at placing");
+    }
+
+    [Test]
+    public void AHeldOrder_DeliversNothing()
+    {
+        var engine = Unfinished(new ItemAmount(Bulkhead, 10_000), new ItemAmount(MatterReactorConstructionUnit, 1_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var order = Send(engine, Bulkhead, 6_000, ReactorBBuffer, ReactorB);
+        Accept(engine, new HoldOrder(order.Id));
+        var ledger = new MaterialLedger(engine);
+
+        ledger.Advance(20);
+
+        Assert.That(Hauls(engine, HaulPurpose.Delivery), Is.Empty);
+        Assert.That((order.Delivered, Space(engine, ReactorB).Fitted, InHold(engine, Bulkhead)), Is.EqualTo((0L, 0L, 10_000L)));
+
+        // Released below the slot's construction unit: both deliveries leave on the tick, and the
+        // supply line loads one haul a tick, so the bulkheads wait behind the unit, set aside and unloaded.
+        var unit = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+        Accept(engine, new RankOrder(unit.Id, 0));
+        Accept(engine, new ReleaseOrder(order.Id));
+        ledger.Advance(1);
+        var waiting = Hauls(engine, HaulPurpose.Delivery).Single(d => d.ForOrder == order.Id);
+        Assert.That((waiting.Transfer.Quantity, waiting.LoadedQuantity), Is.EqualTo(((long?)6_000, 0L)),
+            "fixture: the bulkheads' delivery has loaded nothing");
+
+        Accept(engine, new HoldOrder(order.Id));
+
+        Assert.That(Hauls(engine, HaulPurpose.Delivery).Where(d => d.ForOrder == order.Id), Is.Empty,
+            "a delivery that loaded nothing is cut to nothing and forgotten");
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 10_000))).Uses.Single(u => u.Item == Bulkhead).Quantity,
+            Is.EqualTo(10_000), "what it had set aside is free again");
+        ledger.Advance(20);
+        Assert.That((order.Delivered, Space(engine, ReactorB).Fitted, InHold(engine, Bulkhead)), Is.EqualTo((0L, 0L, 10_000L)));
+
+        // Released, its delivery loads whole in a tick; held then, what is aboard arrives and counts.
+        Accept(engine, new ReleaseOrder(order.Id));
+        ledger.Advance(1);
+        Assert.That(Hauls(engine, HaulPurpose.Delivery).Single().LoadedQuantity, Is.EqualTo(6_000), "fixture: the bulkheads are aboard");
+        Accept(engine, new HoldOrder(order.Id));
+
+        ledger.AdvanceUntil(() => order.State == OrderState.Complete, 20, "the cargo aboard arrives");
+        Assert.That((order.Delivered, Space(engine, ReactorB).State, InHold(engine, Bulkhead)), Is.EqualTo((6_000L, SpaceState.Ready, 4_000L)));
+        Assert.That(Room(engine, ReactorB).Built, Is.True, "the unit waiting in the slot is commissioned");
+    }
+
+    [Test]
+    public void Unloading_WaitsWhileStorageIsFull_AndResumes()
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(MatterMix, 200_000_000) }));
+        state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+        state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, 5_000_000));
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+        Assert.That(engine.Room(ResourceStorage, MatterMix), Is.Zero, "fixture: storage is full");
+        Assert.That(Refused(engine, new UnloadPad(DockB)), Is.EqualTo("'Launch Pad 2' is not built yet."));
+        var ledger = new MaterialLedger(engine);
+
+        Accept(engine, new UnloadPad(DockA));
+        Assert.That(Refused(engine, new UnloadPad(DockA)), Is.EqualTo("'Launch Pad 1' is being unloaded already."));
+        ledger.Advance(10);
+
+        var unload = Hauls(engine, HaulPurpose.Unload).Single();
+        Assert.That((unload.Transfer.From, unload.Transfer.To, unload.Transfer.Quantity),
+            Is.EqualTo((DockAHold, ResourceStorage, (long?)5_000_000)));
+        Assert.That(unload.LoadedQuantity, Is.Zero, "nothing loads while storage is full");
+        Assert.That(unload.LastReason, Is.EqualTo(PostponeReason.DestinationFull));
+        Assert.That(engine.Available(DockAHold, MatterMix), Is.EqualTo(5_000_000));
+
+        Accept(engine, new EjectStock(MatterMix, 20_000_000));
+        ledger.Rebase();
+        ledger.AdvanceUntil(() => Hauls(engine, HaulPurpose.Unload).Count == 0, 50, "the unloading resumes and finishes");
+
+        Assert.That(engine.Available(DockAHold, MatterMix), Is.Zero);
+        Assert.That(Refused(engine, new UnloadPad(DockA)), Is.EqualTo("'Launch Pad 1' has nothing in its hold to unload."));
+    }
+
+    [Test]
+    public void ALaunch_IsRefused_WhenThePadsHoldCannotTakeTheReturn()
+    {
+        // The pad's hold takes 10,000 kg of Matter Mix and the Rift sends back 8,000 kg.
+        SimulationEngine Pad(long mixInHold)
+        {
+            var state = Shipped.State();
+            state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+            state.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 1_000));
+            state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, mixInHold));
+            var engine = new SimulationEngine(Shipped.Catalog, state);
+            Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+            return engine;
+        }
+
+        Assert.That(Refused(Pad(2_000_001), new LaunchExpedition(DockA, ShallowRift)),
+            Is.EqualTo("'Launch Pad 1' has no room in its hold for what Shallow Rift sends back."));
+        var fits = Pad(2_000_000);
+        Accept(fits, new LaunchExpedition(DockA, ShallowRift));
+        Assert.That(fits.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Preparing));
+    }
+}
