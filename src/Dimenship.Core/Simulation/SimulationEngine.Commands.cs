@@ -17,7 +17,8 @@ public sealed partial class SimulationEngine
     /// not a refusal, and propagates as it does from <see cref="Advance"/>.
     /// </para>
     /// <para>
-    /// An accepted command always leaves a fresh snapshot (R7). Each command method rebuilds its
+    /// An accepted command always leaves a fresh snapshot (R7), with every room read as it then is
+    /// (<see cref="AfterCommand"/>, Task 12, D). Each command method rebuilds its
     /// own, because the kernel suite calls them directly and reads the snapshot straight after,
     /// and this rebuilds only when the method did not, so a command is never built twice. No
     /// method relies on it today; it is the net for a new one that forgets, as hand-queueing a task
@@ -33,7 +34,7 @@ public sealed partial class SimulationEngine
             var result = Dispatch(command);
             if (result is CommandAccepted && ReferenceEquals(Snapshot, before))
             {
-                Snapshot = BuildSnapshot();
+                Snapshot = AfterCommand();
             }
 
             return result;
@@ -135,6 +136,6 @@ public sealed partial class SimulationEngine
 
         State.StoryFlags.Add(flag);
         Emit(EventCategory.Planning, EventCode.StoryFlagRecorded, flag, SimEvent.NoData);
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 }

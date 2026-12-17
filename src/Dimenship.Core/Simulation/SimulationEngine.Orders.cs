@@ -121,7 +121,7 @@ public sealed partial class SimulationEngine
             FinishOrder(order, OrderState.Complete);
         }
 
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
         return order;
     }
 
@@ -224,7 +224,7 @@ public sealed partial class SimulationEngine
         }
 
         State.Orders.Rank(order, place);
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>
@@ -256,7 +256,7 @@ public sealed partial class SimulationEngine
 
         facility.Program = program;
         facility.BatchRuns = batch;
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>
@@ -280,7 +280,7 @@ public sealed partial class SimulationEngine
         order.Held = true;
         LetGoOfBatches(order, scrapRuns: false);
         CutDeliveries(order.Id);
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>
@@ -296,7 +296,7 @@ public sealed partial class SimulationEngine
         }
 
         order.Held = false;
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>
@@ -328,7 +328,7 @@ public sealed partial class SimulationEngine
         }
 
         FinishOrder(order, OrderState.Cancelled);
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>
@@ -362,7 +362,7 @@ public sealed partial class SimulationEngine
         }
 
         _storage.Withdraw(hold, item, quantity);
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>An order a hold, release or cancel may act on: known, and not finished.</summary>

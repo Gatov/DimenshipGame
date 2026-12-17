@@ -69,7 +69,7 @@ public sealed partial class SimulationEngine
 
         Emit(EventCategory.Production, EventCode.SpacePreparationStarted, facility.Value,
             new Dictionary<string, long> { ["price"] = price });
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <inheritdoc cref="StorageMath.Owed"/>

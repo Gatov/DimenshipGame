@@ -1,4 +1,5 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -97,7 +98,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// <summary>
     /// One slot's order read as a phase (room programs spec, Decisions 4 and 7): complete once the slot
     /// is built or the order has delivered; unplanned once it was cancelled, which builds nothing; queued
-    /// until a job is begun; blocked while a room on one of its jobs is stopped by something the player
+    /// until a job is begun (a run made, a kit called, or a room past waiting for one); blocked while a room on one of its jobs is stopped by something the player
     /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
     /// closest to it; producing while its jobs are under way; and in transit once every job is
     /// made and the unit is still on its way to the slot.
@@ -117,10 +118,10 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
             return new ConstructionProgress(ConstructionPhase.Unplanned, null, null);
         }
 
-        var rooms = snapshot.Executors
+        var working = snapshot.Executors
             .Where(e => e.Room?.Job is { } job && order.Jobs.Any(j => j.Id == job && j.Made < j.Runs))
-            .Select(e => e.Room!)
             .ToList();
+        var rooms = working.Select(e => e.Room!).ToList();
         var blocked = rooms.Select(r => r switch
             {
                 { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false } => PostponeReason.InsufficientInputMaterial,
@@ -142,9 +143,19 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         }
 
         var begun = order.Jobs.Any(j => j.Made > 0)
-            || rooms.Any(r => r.Wait is not (RoomWait.NoOrders or RoomWait.OrdersHeld));
+            || working.Any(e => e.Room!.Wait is not (RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.WaitingForDelivery)
+                || Called(snapshot, e));
         return Read(begun ? ConstructionPhase.ProducingUnit : ConstructionPhase.Queued);
     }
+
+    /// <summary>
+    /// Whether a room has called its kit: a call into its room still under way. A room given a job
+    /// reads as waiting for its delivery from the command that gave it one (Task 12, D), the tick before
+    /// it calls, so its wait alone no longer says the work has begun.
+    /// </summary>
+    private static bool Called(WorldSnapshot snapshot, ExecutorState room) =>
+        snapshot.Tasks.Any(t => t.Purpose == HaulPurpose.Call && t.State != TaskState.Complete
+            && t.Action is Transfer { } transfer && transfer.To == room.LocalStorage);
 
     /// <summary>
     /// The newest order sending its goods to the slot, by assembly target or by destination, less one

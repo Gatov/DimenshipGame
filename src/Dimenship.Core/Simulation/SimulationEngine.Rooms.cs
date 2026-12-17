@@ -88,25 +88,14 @@ public sealed partial class SimulationEngine
     private void Call(FacilityInstance room, TaskInstance job, Order order)
     {
         var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
-        var runsLeft = RoomList.RunsLeft(job);
-        var readings = new RoomReadings(_storage, room, schematic, runsLeft);
-        var program = Catalog.Program(room.Program) ?? Catalog.Programs[0];
-
-        long kits = Math.Min(ProgramRunner.KitsToCall(program, room.BatchRuns, readings), runsLeft);
-        foreach (var input in schematic.Inputs)
-        {
-            kits = Math.Min(kits, _orders.Free(input.Item) / input.Quantity);
-        }
-
-        var hold = State.Vessel.Hold;
-        var line = HaulLine(hold, room.LocalStorage);
-        var called = kits > 0 && line is not null ? readings.MostThatFit((int)kits) : 0;
+        var called = KitsToCall(room, job, schematic, out var line);
         if (called == 0)
         {
             Refused(room, schematic);
             return;
         }
 
+        var hold = State.Vessel.Hold;
         room.Batch = new Batch { Job = job.Id, Kits = called };
         for (var kit = 0; kit < called; kit++)
         {
@@ -117,6 +106,101 @@ public sealed partial class SimulationEngine
         }
 
         SetUp(room, job, schematic);
+    }
+
+    /// <summary>
+    /// How many whole kits a room would call for its job now, changing nothing: the program's kits cut
+    /// to the runs the job has left, then to the whole kits free in storage, then to the most that fit
+    /// beside what is in the room with one run's output; none when no built line reaches the room.
+    /// <see cref="Call"/> calls them, and <see cref="ReadRooms"/> reads a room that has yet to call.
+    /// </summary>
+    private int KitsToCall(FacilityInstance room, TaskInstance job, SchematicDefinition schematic, out TransportInstance? line)
+    {
+        var runsLeft = RoomList.RunsLeft(job);
+        var readings = new RoomReadings(_storage, room, schematic, runsLeft);
+        var program = Catalog.Program(room.Program) ?? Catalog.Programs[0];
+
+        long kits = Math.Min(ProgramRunner.KitsToCall(program, room.BatchRuns, readings), runsLeft);
+        foreach (var input in schematic.Inputs)
+        {
+            kits = Math.Min(kits, _orders.Free(input.Item) / input.Quantity);
+        }
+
+        line = HaulLine(State.Vessel.Hold, room.LocalStorage);
+        return kits > 0 && line is not null ? readings.MostThatFit((int)kits) : 0;
+    }
+
+    /// <summary>
+    /// Reads every room as it stands, after an accepted command and before its snapshot (Task 12, D),
+    /// changing nothing but the readings. Only a tick set a reading before, so a cancel pressed while
+    /// the game was paused left a room reading WORKING beside no jobs and the Scrap of the run it had
+    /// just lost, and an order placed then left NO ORDERS beside the job, until time ran again. Each room
+    /// reads as its own step would leave it: changing over; Scrap waiting; a run in hand keeps its
+    /// reading (working, or no power, which only a tick's grant can change); a batch waits for its kit or
+    /// on a full storage; a room with no job, or only held ones, says so; and a room with a job it has
+    /// yet to call for reads what its call would refuse now (<see cref="Refused"/>), or waits for the kit
+    /// it will call at the next tick. That last is read room by room, so two rooms wanting the last kit
+    /// both read as waiting for it until the tick's call, by rank, gives it to one.
+    /// <para>
+    /// No time share is counted: utilization is recorded once a tick, after the room's step, which sets
+    /// every room's reading again before it is counted, so a reading made here never reaches a share or
+    /// moves the simulation.
+    /// </para>
+    /// </summary>
+    private void ReadRooms()
+    {
+        var firsts = RoomList.Of(State);
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (!room.Built || !IsRoom(room))
+            {
+                continue;
+            }
+
+            if (room.SwitchOverRemaining > 0)
+            {
+                SetWait(room, RoomWait.ChangingOver);
+            }
+            else if (room.PendingScrap > 0)
+            {
+                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.GoodsLeaving);
+            }
+            else if (CurrentOf(room) is { RunActive: true } or { RunAwaitingDeposit: true })
+            {
+                continue;
+            }
+            else if (room.Batch is { } batch)
+            {
+                SetWait(room, CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);
+            }
+            else if (!firsts.TryGetValue(room.Id, out var first) || first.Job is null)
+            {
+                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
+                    : firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
+            }
+            else
+            {
+                var schematic = Catalog.Schematics.Get(first.Job.Produce.Schematic);
+                if (KitsToCall(room, first.Job, schematic, out _) == 0)
+                {
+                    Refused(room, schematic);
+                }
+                else
+                {
+                    SetWait(room, RoomWait.WaitingForDelivery);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The snapshot an accepted command leaves: every room read as it then is (<see cref="ReadRooms"/>),
+    /// then the snapshot built. Every command method ends with it, and <see cref="Execute"/>'s net too.
+    /// </summary>
+    private WorldSnapshot AfterCommand()
+    {
+        ReadRooms();
+        return BuildSnapshot();
     }
 
     /// <summary>

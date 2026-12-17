@@ -215,6 +215,67 @@ public class ChangingYourMindTests
         Assert.That(InHold(engine, Scrap), Is.EqualTo(820_000));
     }
 
+    /// <summary>
+    /// Task 12, D: a cancel pressed while the game is paused scraps the run at once, and the room read
+    /// WORKING beside no jobs and its Scrap until the next tick, because only a tick set a room's
+    /// reading. An accepted command now leaves every room reading as it then is, with no tick and no
+    /// time share counted for it.
+    /// </summary>
+    [Test]
+    public void ACancelWhilePaused_ReadsTheRoomAsItIs_WithNoTickAndNoTimeCounted()
+    {
+        var engine = ForBulkheads();
+        var order = Bulkheads(engine, 4);
+        var job = Job(engine, order);
+        while (!job.RunActive && engine.State.Clock.Tick < 200)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(Room(engine, FactoryA).Wait, Is.EqualTo(RoomWait.None), "fixture: the room is working");
+        var tick = engine.State.Clock.Tick;
+        var time = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Utilization;
+
+        Accept(engine, new CancelOrder(order.Id));
+
+        var factory = engine.Snapshot.Executors.Single(e => e.Id == FactoryA);
+        Assert.That(Room(engine, FactoryA).PendingScrap, Is.EqualTo(820_000), "fixture: the run is Scrap");
+        Assert.That((factory.Room!.Wait, Room(engine, FactoryA).Wait), Is.EqualTo((RoomWait.GoodsLeaving, RoomWait.GoodsLeaving)));
+        Assert.That(factory.Status, Is.Not.EqualTo(ExecutorStatus.RunningTask));
+        Assert.That((engine.State.Clock.Tick, factory.Utilization), Is.EqualTo((tick, time)), "no tick and no time share");
+    }
+
+    /// <summary>
+    /// The same for an order placed, ranked or starved by an eject while paused: a room with no job read
+    /// NO ORDERS beside the job it had just been given. It now waits for the kit it will call, and once
+    /// that kit is ejected says at once what it lacks.
+    /// </summary>
+    [Test]
+    public void AnOrderPlacedWhilePaused_ReadsTheRoomAsItIs_WithNoTickAndNoTimeCounted()
+    {
+        var engine = WithHold(new ItemAmount(MatterMix, Kit));
+        engine.Advance(3);
+        Assert.That((Room(engine, ReactorA).Wait, Room(engine, FactoryA).Wait), Is.EqualTo((RoomWait.NoOrders, RoomWait.NoOrders)),
+            "fixture: no room has a job");
+        var tick = engine.State.Clock.Tick;
+        var time = engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Utilization;
+
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+        var reactor = engine.Snapshot.Executors.Single(e => e.Id == ReactorA);
+        Assert.That(reactor.Room!.Wait, Is.EqualTo(RoomWait.WaitingForDelivery), "its kit is free, and it calls it at the next tick");
+
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+        Accept(engine, new RankOrder(engine.State.Orders.Ranked[1].Id, 0));
+        reactor = engine.Snapshot.Executors.Single(e => e.Id == ReactorA);
+        Assert.That(reactor.Room!.Wait, Is.EqualTo(RoomWait.WaitingForDelivery), "fixture: the other order is first, and its kit is free too");
+
+        Accept(engine, new EjectStock(MatterMix, Kit));
+        reactor = engine.Snapshot.Executors.Single(e => e.Id == ReactorA);
+        Assert.That((reactor.Room!.Wait, reactor.Room.Missing?.Item, reactor.Room.SomebodyIsMakingIt),
+            Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, false)), "with the Matter Mix ejected, nothing brings it");
+        Assert.That((engine.State.Clock.Tick, reactor.Utilization), Is.EqualTo((tick, time)), "no tick and no time share");
+    }
+
     [Test]
     public void CancellingAMinerRun_LeavesExactly300KilogramsOfScrap()
     {

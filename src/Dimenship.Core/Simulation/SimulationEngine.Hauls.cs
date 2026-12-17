@@ -239,7 +239,7 @@ public sealed partial class SimulationEngine
             Haul(line, HaulPurpose.Unload, stored, padHold, hold, null, null);
         }
 
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>

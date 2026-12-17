@@ -85,7 +85,7 @@ public sealed partial class SimulationEngine
 
         Emit(EventCategory.Logistics, EventCode.ExpeditionLaunched, pad.Id.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
         return mission.Id;
     }
 
@@ -222,7 +222,7 @@ public sealed partial class SimulationEngine
         Emit(EventCategory.Logistics, EventCode.ExpeditionCancelled, cancelled.Dock.Value,
             new Dictionary<string, long> { ["mission"] = cancelled.Id.Value });
 
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <summary>

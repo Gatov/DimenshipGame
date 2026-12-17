@@ -212,7 +212,12 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     only because **every command validates before it mutates**. `PlaceOrder` checks the whole plan
     before it records anything. A new command must keep that split, or a
     refusal will report "nothing happened" over a half-applied change.
-  - **An accepted command leaves a fresh snapshot** (R7). Every command method rebuilds its own,
+  - **An accepted command leaves a fresh snapshot** (R7), **with every room read as it then is**
+    (`AfterCommand`, `ReadRooms`; Task 12, D): a cancel while paused once left a room reading WORKING
+    beside no jobs and its Scrap until the next tick. The re-read changes readings only, never a time
+    share (each tick sets every reading again before it counts one); a room given a job reads what its
+    call would refuse now, or waits for the kit it calls at the next tick, so `ConstructionProgress`
+    reads a slot's order as begun only once a kit is called. Every command method rebuilds its own,
     because the kernel suite calls them directly, and `Execute` rebuilds after a dispatch whose
     method did not, as the net for a new command that forgets. A refusal
     keeps the snapshot it had, reference and all.
