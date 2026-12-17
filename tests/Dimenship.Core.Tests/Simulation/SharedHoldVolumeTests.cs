@@ -108,8 +108,8 @@ public class SharedHoldVolumeTests
         // The buffer is full: 998 ore and one alloy. The run takes four ore out — four thousandths
         // of the volume — and puts a second alloy in, two thousandths. It fits, but only afterwards:
         // checking the output against a buffer still holding the inputs would deadlock the facility.
-        // The facility is not a room (a room calls only a kit that fits beside its output), so its
-        // run is written onto its queue.
+        // The facility is not a room (a room calls only a kit that fits beside its output): it works its
+        // standing order, one run a tick, so one tick is the one run under test.
         var engine = new WorldBuilder()
             .Energy(100_000)
             .Item(Ore, holdCapacity: 1_000)
@@ -117,13 +117,12 @@ public class SharedHoldVolumeTests
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 998), new ItemAmount(Alloy, 1))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 4))
-            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
-            .Queued(Smelt, 1, Smelter)
+            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer, commandable: false)
             .Engine();
 
         Assert.That(engine.FillPermille(Buffer), Is.EqualTo(1_000), "fixture: full");
 
-        engine.Advance(2);
+        engine.Advance(1);
 
         Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(994));
         Assert.That(engine.Available(Buffer, Alloy), Is.EqualTo(2));
@@ -142,8 +141,7 @@ public class SharedHoldVolumeTests
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
                 energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 2))
-            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
-            .Queued(Smelt, 1, Smelter)
+            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer, commandable: false)
             .Engine();
 
         engine.Advance(2);

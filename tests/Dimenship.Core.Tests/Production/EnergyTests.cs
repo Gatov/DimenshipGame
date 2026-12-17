@@ -8,8 +8,9 @@ namespace Dimenship.Core.Tests.Production;
 /// <summary>
 /// What a run draws. A room and a facility that is not a room charge a run by one rule
 /// (<c>RunCharge</c>, <c>PowerRefused</c>, <c>Work</c>), so these tests run it on a facility that is not
-/// a room (<c>commandable: false</c>) with its runs written onto its queue, which is how they count
-/// runs exactly; a room runs only what an order asks for.
+/// a room (<c>commandable: false</c>) working its standing order, which starts a run every time the last
+/// one ends and so counts runs exactly; a room runs only what an order asks for. A room's changeover
+/// drawing its standing power and nothing else is <c>RoomTests</c>'.
 /// </summary>
 public class EnergyTests
 {
@@ -24,10 +25,7 @@ public class EnergyTests
         long energy,
         long workRate,
         long standingDraw = 0,
-        long capacity = 1_000_000,
-        int runs = 1,
-        long switchOverTicks = 0,
-        SchematicId? initialSchematic = null) =>
+        long capacity = 1_000_000) =>
         new WorldBuilder()
             .Energy(capacity)
             .Item(Ore)
@@ -36,9 +34,8 @@ public class EnergyTests
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: effort, energy: energy, inputs: new ItemAmount(Ore, 10))
             .Producer(
-                Reactor, FacilityType.MatterReactor, initialSchematic,
-                workRate: workRate, standingDraw: standingDraw, switchOverTicks: switchOverTicks, commandable: false)
-            .Queued(Smelt, runs, Reactor);
+                Reactor, FacilityType.MatterReactor, Smelt,
+                workRate: workRate, standingDraw: standingDraw, commandable: false);
 
     /// <summary>Total draw across <paramref name="ticks"/> ticks, one tick at a time.</summary>
     private static long DrawOver(SimulationEngine engine, int ticks)
@@ -95,7 +92,7 @@ public class EnergyTests
     {
         const long energyPerRun = 1_234;
         const int runs = 50;
-        var engine = Smelter(effort: 250, energy: energyPerRun, workRate: 100, runs: runs).Engine();
+        var engine = Smelter(effort: 250, energy: energyPerRun, workRate: 100).Engine();
 
         var total = DrawOver(engine, runs * 3);
 
@@ -119,40 +116,6 @@ public class EnergyTests
     }
 
     [Test]
-    public void SwitchingOver_CostsStandingPowerAndNothingElse()
-    {
-        // Reconfiguration does no work, so it takes no production charge. This is the one place
-        // where "energy is proportional to work" is directly observable as a zero.
-        var fabricate = new SchematicId("fabricate");
-        var factory = new ExecutorId("factory");
-        var chip = WorldBuilder.Chip;
-
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Item(chip)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
-            .Schematic(fabricate, new ItemAmount(chip, 1), FacilityType.Factory,
-                energy: 9_000, inputs: new ItemAmount(Ore, 10))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.Factory,
-                energy: 9_000, inputs: new ItemAmount(Ore, 10))
-            .Producer(factory, FacilityType.Factory, null, standingDraw: 300, switchOverTicks: 4, commandable: false)
-            .Queued(fabricate, 1, factory)
-            .Queued(Smelt, 1, factory)
-            .Engine();
-
-        engine.Advance(1);
-        Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(9_300), "the chip run, plus standing");
-
-        for (var tick = 2; tick <= 5; tick++)
-        {
-            engine.Advance(1);
-            Assert.That(engine.Snapshot.Executors[0].Status, Is.EqualTo(ExecutorStatus.SwitchingOver));
-            Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(300), $"tick {tick} is reconfiguration only");
-        }
-    }
-
-    [Test]
     public void AProductionChargeThatWouldExceedCapacity_IsRefusedAndTheRunHolds()
     {
         // The run is already under way and its inputs are spent, so voiding it would destroy
@@ -165,14 +128,12 @@ public class EnergyTests
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
-            // Listed first, so it claims power first, and needs two ticks to get out of the way.
+            // Listed first, so it claims power first.
             .Schematic(mine, new ItemAmount(Ore, 1), FacilityType.Extractor, effort: 200, energy: 18_000)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 200, energy: 4_000, inputs: new ItemAmount(Ore, 10))
-            .Producer(hog, FacilityType.Extractor, mine)
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(mine, 1, hog)
-            .Queued(Smelt, 1, Reactor)
+            .Producer(hog, FacilityType.Extractor, mine, commandable: false)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(1);
@@ -185,8 +146,9 @@ public class EnergyTests
         var task = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single(t => t.Executor == Reactor);
         Assert.That(task.State, Is.EqualTo(TaskState.Postponed));
 
-        // Once the hog's run finishes, the refinery gets its power and completes the run it held.
-        engine.Advance(3);
+        // Once there is power for both, the refinery completes the run it held.
+        engine.State.Vessel.Energy.Capacity = 20_000;
+        engine.Advance(2);
         Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(1));
     }
 

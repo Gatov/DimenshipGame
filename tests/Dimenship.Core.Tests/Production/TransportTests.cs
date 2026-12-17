@@ -204,10 +204,9 @@ public class TransportTests
             .Storage(Buffer)
             // Listed after the transport in tick order regardless, since transport steps first.
             .Schematic(Mine, new ItemAmount(Ore, 41), FacilityType.Extractor, effort: 500)
-            .Producer(extractor, FacilityType.Extractor, Mine, storage: Hold)
+            .Producer(extractor, FacilityType.Extractor, Mine, storage: Hold, commandable: false)
             .Transport(Line, Hold, Buffer, 100)
             .Transfer(Ore, 60, Hold, Buffer, Line)
-            .Queued(Mine, 1, extractor)
             .Engine();
 
         engine.Advance(1);
@@ -437,10 +436,9 @@ public class TransportTests
             .Storage(Buffer)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(refinery, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
+            .Producer(refinery, FacilityType.MatterReactor, Smelt, storage: Buffer, commandable: false)
             .Transport(Line, Hold, Buffer, 10)
             .Transfer(Ore, 10, Hold, Buffer, Line)
-            .Queued(Smelt, 1, refinery)
             .Engine();
 
         engine.Advance(2);
@@ -733,9 +731,8 @@ public class TransportTests
         // loads the 999 slag that fit beside it, and the last unit waits at the heap, not on the
         // belt. The return lands on its tick, and the line is never frozen.
         var trip = SimulationEngine.LaunchPreparationTicks + 2 * 10 + 30;
-        var engine = PadVessel(oreCapacity: 1_000_000).Engine();
+        var engine = PadVessel(oreCapacity: 1_000_000).Transfer(Slag, 1_000, SlagHeap, PadHold, PadIn).Engine();
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>());
-        engine.Queue(new Transfer(Slag, 1_000, SlagHeap, PadHold), PadIn);
 
         for (var tick = 1; tick <= trip; tick++)
         {
@@ -764,8 +761,7 @@ public class TransportTests
         // 500 ore the site sends back takes half. The stock alone has room for the yield, the
         // stock and the cargo together do not, and a launch that forgot the cargo would promise
         // the return room the slag is about to land in.
-        var engine = PadVessel(oreCapacity: 1_000, lengthTicks: 5).Engine();
-        engine.Queue(new Transfer(Slag, 600, SlagHeap, PadHold), PadIn);
+        var engine = PadVessel(oreCapacity: 1_000, lengthTicks: 5).Transfer(Slag, 600, SlagHeap, PadHold, PadIn).Engine();
         engine.Advance(1);
         Assert.That(engine.Snapshot.Transports.Single().Cargo.Single().Amount, Is.EqualTo(600), "fixture: aboard");
         Assert.That(engine.Available(PadHold, Slag), Is.Zero, "fixture: and none landed");

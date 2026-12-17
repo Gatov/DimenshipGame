@@ -21,8 +21,7 @@ public class SimulationEngineTests
             .Item(Ore, oreCapacity)
             .Storage(Hold)
             .Schematic(Mine, new ItemAmount(Ore, 100), FacilityType.Extractor, energy: energyPerRun)
-            .Producer(extractor, FacilityType.Extractor, Mine)
-            .Queued(Mine, 1_000_000, extractor);
+            .Producer(extractor, FacilityType.Extractor, Mine, commandable: false);
     }
 
     private static List<string> Describe(IReadOnlyList<StorageState> storages) =>
@@ -177,10 +176,8 @@ public class SimulationEngineTests
                 .Item(Ore)
                 .Storage(Hold)
                 .Schematic(Mine, new ItemAmount(Ore, 100), FacilityType.Extractor, energy: 6_000)
-                .Producer(first, FacilityType.Extractor, Mine)
-                .Producer(second, FacilityType.Extractor, Mine)
-                .Queued(Mine, 5, first)
-                .Queued(Mine, 5, second)
+                .Producer(first, FacilityType.Extractor, Mine, commandable: false)
+                .Producer(second, FacilityType.Extractor, Mine, commandable: false)
                 .Engine();
 
         var zuluFirst = EngineWith(zulu, alpha);
@@ -217,10 +214,8 @@ public class SimulationEngineTests
             .Item(Ore)
             .Storage(Hold)
             .Schematic(Mine, new ItemAmount(Ore, 100), FacilityType.Extractor, energy: 6_000)
-            .Producer(fed, FacilityType.Extractor, Mine)
-            .Producer(starved, FacilityType.Extractor, Mine)
-            .Queued(Mine, 100, fed)
-            .Queued(Mine, 100, starved)
+            .Producer(fed, FacilityType.Extractor, Mine, commandable: false)
+            .Producer(starved, FacilityType.Extractor, Mine, commandable: false)
             .Engine();
 
         engine.Advance(10);
@@ -244,8 +239,7 @@ public class SimulationEngineTests
         foreach (var name in new[] { "a", "b", "c" })
         {
             builder
-                .Producer(new ExecutorId(name), FacilityType.Extractor, Mine)
-                .Queued(Mine, 100, new ExecutorId(name));
+                .Producer(new ExecutorId(name), FacilityType.Extractor, Mine, commandable: false);
         }
 
         var engine = builder.Engine();
@@ -363,11 +357,9 @@ public class SimulationEngineTests
             .Schematic(
                 smelt, new ItemAmount(Alloy, 8_000), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 40_000))
-            .Producer(new ExecutorId("extractor"), FacilityType.Extractor, extract)
+            .Producer(new ExecutorId("extractor"), FacilityType.Extractor, extract, commandable: false)
             .Producer(
-                new ExecutorId("smelter"), FacilityType.MatterReactor, null, storage: buffer, commandable: false)
-            .Queued(extract, 10, new ExecutorId("extractor"))
-            .Queued(smelt, 1, new ExecutorId("smelter"))
+                new ExecutorId("smelter"), FacilityType.MatterReactor, smelt, storage: buffer, commandable: false)
             .Engine();
 
         engine.Advance(1);

@@ -1505,6 +1505,47 @@ public static class WorldSave
     }
 
     /// <summary>
+    /// What a facility's queue may hold. A room's holds nothing (ruling R30): it runs its program and
+    /// never reads a queue, so a task there is work no tick reaches, and the room's changeover is its
+    /// program's and is not checked here. One that is not a room holds at most its standing order
+    /// (ruling R31, Task 12 fix round 1): one production of the recipe it is set up for, with no run
+    /// count, and it never changes over. Its step starts the first task in its queue and nothing else
+    /// (<c>StepProducer</c>), so a second task, a finite one, or one of another recipe would be work no
+    /// tick ever reaches, and a changeover under way one no tick ever ends. Each is a state play cannot
+    /// leave, so it is refused by path rather than run as something else.
+    /// </summary>
+    private static void CheckQueue(WorldState state, FacilityInstance facility, bool room, string at, List<SaveError> errors)
+    {
+        if (room)
+        {
+            if (facility.Queue.Count > 0)
+            {
+                errors.Add(new SaveError(
+                    $"{at}.queue", $"'{facility.Id}' is a room, which runs its program and holds no queue."));
+            }
+
+            return;
+        }
+
+        if (facility.SwitchOverRemaining > 0)
+        {
+            errors.Add(new SaveError(
+                $"{at}.switchOverRemaining", $"'{facility.Id}' is not a room and never changes over."));
+        }
+
+        var standingOnly = facility.Queue.Count == 0
+            || (facility.Queue.Count == 1
+                && state.Tasks.Task(facility.Queue[0]) is { Script.Action: Produce { Runs: null } produce }
+                && produce.Schematic == facility.Configured);
+        if (!standingOnly)
+        {
+            errors.Add(new SaveError(
+                $"{at}.queue",
+                $"'{facility.Id}' is not a room and holds at most its standing order: one production of the recipe it is set up for, with no run count."));
+        }
+    }
+
+    /// <summary>
     /// Every id the world names, checked against the catalog it will run on. Reported together:
     /// a campaign that has drifted from its content has usually drifted in more than one place,
     /// and finding out one id at a time is finding out slowly.
@@ -1599,6 +1640,11 @@ public static class WorldSave
                         $"vessel.facilities[{i}].pendingScrap",
                         $"'{facility.Id}' has scrap waiting and is not a room; only a room puts scrap down."));
                 }
+            }
+
+            if (catalog.Facility(facility.Archetype) is { } kind)
+            {
+                CheckQueue(state, facility, EngineOrderWorld.IsRoom(kind), $"vessel.facilities[{i}]", errors);
             }
 
             if (facility.Missing is { } lacking && catalog.Item(lacking.Item) is null)

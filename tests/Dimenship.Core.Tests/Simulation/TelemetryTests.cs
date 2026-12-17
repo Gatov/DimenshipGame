@@ -9,7 +9,9 @@ namespace Dimenship.Core.Tests.Simulation;
 /// <summary>
 /// Scheduling telemetry (plan M1): the utilization window a facility fills every tick, the three
 /// lifecycle ticks a task carries, and the material tied up in unfinished work, which is projected
-/// on the snapshot rather than stored.
+/// on the snapshot rather than stored. The facility measured is not a room: it works its standing
+/// order (ruling R31), a run every time the last ends while ore lasts. A room's changeover and a job's
+/// lifecycle ticks are <c>RoomTests</c>'.
 /// </summary>
 public class TelemetryTests
 {
@@ -18,11 +20,9 @@ public class TelemetryTests
     private static readonly ItemId Chip = WorldBuilder.Chip;
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly SchematicId Smelt = new("smelt");
-    private static readonly SchematicId Forge = new("forge");
     private static readonly ExecutorId Reactor = new("reactor");
 
-    private static WorldBuilder Smelter(
-        long ore = 1_000, long effort = 100, int? runs = null, long energy = 0, long switchOverTicks = 0) =>
+    private static WorldBuilder Smelter(long ore = 1_000, long effort = 100, long energy = 0) =>
         new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
@@ -30,10 +30,7 @@ public class TelemetryTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, ore))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: effort, energy: energy, inputs: new ItemAmount(Ore, 10))
-            .Schematic(Forge, new ItemAmount(Chip, 1), FacilityType.MatterReactor,
-                inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, switchOverTicks: switchOverTicks, commandable: false)
-            .Queued(Smelt, runs, Reactor);
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false);
 
     private static UtilizationReading Reading(SimulationEngine engine) =>
         engine.Snapshot.Executors.Single(e => e.Id == Reactor).Utilization;
@@ -56,9 +53,9 @@ public class TelemetryTests
     [Test]
     public void AStarvedFacility_CountsMissingMaterial_NotIdle()
     {
-        // One run's worth of ore. The second run has a task and no ore, which is a shortage and
+        // One run's worth of ore. The standing order's second run has no ore, which is a shortage and
         // not an idle machine — the distinction the GDD's inspector line exists to make.
-        var engine = Smelter(ore: 10, runs: 2).Engine();
+        var engine = Smelter(ore: 10).Engine();
 
         engine.Advance(5);
 
@@ -71,13 +68,21 @@ public class TelemetryTests
     [Test]
     public void AFacilityWithNothingQueued_CountsIdle()
     {
-        var engine = Smelter(runs: 1).Engine();
+        // Set up for no recipe, so it has no standing order.
+        var engine = new WorldBuilder()
+            .Item(Ore)
+            .Item(Alloy)
+            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
+            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
+                inputs: new ItemAmount(Ore, 10))
+            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
+            .Engine();
 
         engine.Advance(4);
 
         var reading = Reading(engine);
-        Assert.That(reading.Working, Is.EqualTo(1));
-        Assert.That(reading.Idle, Is.EqualTo(3));
+        Assert.That(reading.Working, Is.EqualTo(0));
+        Assert.That(reading.Idle, Is.EqualTo(4));
     }
 
     [Test]
@@ -112,18 +117,6 @@ public class TelemetryTests
     }
 
     [Test]
-    public void ASwitchOver_CountsExactlyItsTicks()
-    {
-        var engine = Smelter(runs: 1, switchOverTicks: 30).Queued(Forge, 1, Reactor).Engine();
-
-        engine.Advance(40);
-
-        var reading = Reading(engine);
-        Assert.That(reading.SwitchingOver, Is.EqualTo(30));
-        Assert.That(reading.Working, Is.EqualTo(2), "one smelt run, then one forge run");
-    }
-
-    [Test]
     public void ARoomWhoseOrderIsHeld_CountsHeld_NotMissingMaterial()
     {
         // A room whose only order the player holds is neither short of input nor idle. Folding it
@@ -149,6 +142,41 @@ public class TelemetryTests
         var reading = Reading(engine);
         Assert.That(reading.Held, Is.EqualTo(6));
         Assert.That(reading.MissingMaterial, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void ARoomsJob_CarriesItsPlacedStartedAndFinishedTicks()
+    {
+        // The three lifecycle ticks, on a job: placed is the tick the order was placed, started the
+        // tick its first run began, finished the tick of its JobFinished. Moved onto a room from work
+        // queued on a facility mid-game, which nothing in play does any more (ruling R31).
+        var buffer = new StorageId("reactor_buffer");
+        var engine = new WorldBuilder()
+            .Item(Ore)
+            .Item(Alloy)
+            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
+            .Storage(buffer)
+            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
+                inputs: new ItemAmount(Ore, 10))
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, storage: buffer)
+            .Transport(new ExecutorId("feed"), Hold, buffer, 1_000)
+            .Transport(new ExecutorId("home"), buffer, Hold, 1_000)
+            .Engine();
+        engine.Advance(3);
+        var order = engine.PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Alloy, 2))));
+        for (var i = 0; i < 100 && !order.IsFinished; i++)
+        {
+            engine.Advance(1);
+        }
+
+        var job = engine.Snapshot.Tasks.Single(t => t.Id == order.Jobs.Single());
+        var started = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobStarted);
+        var finished = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobFinished);
+        Assert.That(job.EnqueuedAtTick, Is.EqualTo(3));
+        Assert.That(job.FirstStartedAtTick, Is.EqualTo(started.Tick));
+        Assert.That(job.FirstStartedAtTick, Is.GreaterThan(3), "a kit is called and carried first");
+        Assert.That(job.CompletedAtTick, Is.EqualTo(finished.Tick));
+        Assert.That(job.CompletedAtTick, Is.GreaterThan(job.FirstStartedAtTick!.Value), "two runs");
     }
 
     [Test]
@@ -191,15 +219,15 @@ public class TelemetryTests
     [Test]
     public void TheWindow_ForgetsWhatFellOutOfIt()
     {
-        // 300 ticks of work and then nothing queued for far longer than the window: the window
-        // must read idle, not remember the work.
-        var engine = Smelter(ore: 3_000, runs: 300).Engine();
+        // 300 ticks of work and then no ore for far longer than the window: the window must read the
+        // shortage that holds now, not remember the work.
+        var engine = Smelter(ore: 3_000).Engine();
 
         engine.Advance(300 + UtilizationWindow.DefaultWindowTicks + UtilizationWindow.DefaultBucketTicks);
 
         var reading = Reading(engine);
         Assert.That(reading.Working, Is.EqualTo(0));
-        Assert.That(reading.Idle, Is.EqualTo(reading.Measured));
+        Assert.That(reading.MissingMaterial, Is.EqualTo(reading.Measured));
     }
 
     [Test]
@@ -222,35 +250,16 @@ public class TelemetryTests
     }
 
     [Test]
-    public void AProductionTask_CarriesItsQueuedStartedAndCompletedTicks()
-    {
-        var engine = Smelter(runs: 2).Engine();
-        engine.Advance(3);
-
-        var late = engine.Queue(new Produce(Smelt, 1), Reactor);
-        engine.Advance(3);
-
-        var seeded = engine.Snapshot.Tasks.First();
-        Assert.That(seeded.EnqueuedAtTick, Is.EqualTo(0), "a scenario task is queued before the first tick");
-        Assert.That(seeded.FirstStartedAtTick, Is.EqualTo(1));
-        Assert.That(seeded.CompletedAtTick, Is.EqualTo(2));
-
-        var queued = engine.Snapshot.Tasks.Single(t => t.Id == late);
-        Assert.That(queued.EnqueuedAtTick, Is.EqualTo(3));
-        Assert.That(queued.FirstStartedAtTick, Is.EqualTo(4));
-        Assert.That(queued.CompletedAtTick, Is.EqualTo(4));
-    }
-
-    [Test]
     public void AFirstStart_IsNotMovedByALaterRun()
     {
-        var engine = Smelter(runs: 3).Engine();
+        var engine = Smelter().Engine();
 
         engine.Advance(2);
 
         var task = engine.Snapshot.Tasks.Single();
+        Assert.That(task.EnqueuedAtTick, Is.EqualTo(0), "a standing order is seeded before the first tick");
         Assert.That(task.FirstStartedAtTick, Is.EqualTo(1));
-        Assert.That(task.CompletedAtTick, Is.Null, "two runs of three");
+        Assert.That(task.CompletedAtTick, Is.Null, "a standing order never finishes");
     }
 
     [Test]
@@ -279,12 +288,13 @@ public class TelemetryTests
     [Test]
     public void InputsHeldByARun_AreMaterialInProcess_UntilItDeposits()
     {
-        var engine = Smelter(effort: 300, runs: 1).Engine();
+        var engine = Smelter(effort: 300).Engine();
 
         engine.Advance(1);
         Assert.That(InProcess(engine, Ore).InRuns, Is.EqualTo(10), "consumed at run start, not yet output");
 
-        engine.Advance(3);
+        // The run deposits at the end of its third tick; the next starts the tick after.
+        engine.Advance(2);
         Assert.That(InProcess(engine, Ore).InRuns, Is.EqualTo(0), "the run deposited");
     }
 

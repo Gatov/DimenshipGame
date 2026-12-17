@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
@@ -111,14 +112,20 @@ public class EjectTests
 
     /// <summary>
     /// A construction unit set aside for a delivery to its slot (ruling R17) cannot be ejected while the
-    /// delivery has not loaded it. Reactor Beta's feed is kept busy one tick with Matter Mix queued before
-    /// it, so the delivery is made and set aside but waits its turn on the line.
+    /// delivery has not loaded it. Reactor Beta's feed is kept busy one tick with a standing haul of Matter
+    /// Mix the scenario authors before it, so the delivery is made and set aside but waits its turn on the line.
     /// </summary>
     [Test]
     public void AConstructionUnitSetAsideForADelivery_CannotBeEjected()
     {
-        var engine = WithHold(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(MatterMix, 1_000_000));
-        engine.Queue(new Transfer(MatterMix, 100_000, ResourceStorage, ReactorBBuffer), ReactorBFeed);
+        var vessel = Shipped.DefaultVessel.WithHoldStock(
+            new[] { new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(MatterMix, 1_000_000) });
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, vessel with
+        {
+            InitialTransfers = vessel.InitialTransfers
+                .Append(new ScenarioTransfer(MatterMix, 100_000, ResourceStorage, ReactorBBuffer, ReactorBFeed))
+                .ToList(),
+        });
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterReactorConstructionUnit, 1_000), ReactorBBuffer, ReactorB));
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
         engine.Advance(1);

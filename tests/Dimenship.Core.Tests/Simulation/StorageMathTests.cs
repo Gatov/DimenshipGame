@@ -201,17 +201,15 @@ public class StorageMathTests
     public void Pending_IsTheOutputOfRunsInProgressThere()
     {
         // A smelter at the buffer runs; an unbuilt one there and a built one at the hold have runs
-        // marked too, and neither puts anything down in the buffer.
+        // marked too, and neither puts anything down in the buffer. The unbuilt one has no standing
+        // order (the seeder gives one only to a built passive source), so its run is written by hand.
         var idle = new ExecutorId("idle_smelter");
         var away = new ExecutorId("away_smelter");
         var world = Collaborators.Over(Vessel()
             .Schematic(Smelt, new ItemAmount(Alloy, 100), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 100))
-            .Producer(Smelter, FacilityType.MatterReactor, null, storage: Buffer, commandable: false)
-            .Producer(idle, FacilityType.MatterReactor, null, storage: Buffer, builtAtStart: false, commandable: false)
-            .Producer(away, FacilityType.MatterReactor, null, storage: Hold, commandable: false)
-            .Queued(Smelt, 2, Smelter)
-            .Queued(Smelt, 2, idle)
-            .Queued(Smelt, 2, away));
+            .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer, commandable: false)
+            .Producer(idle, FacilityType.MatterReactor, Smelt, storage: Buffer, builtAtStart: false, commandable: false)
+            .Producer(away, FacilityType.MatterReactor, Smelt, storage: Hold, commandable: false));
 
         Assert.That(world.Storage.Pending(Buffer, Alloy), Is.Zero, "nothing has started");
 
@@ -262,7 +260,22 @@ public class StorageMathTests
     private static TaskInstance Running(Collaborators world, ExecutorId facility)
     {
         var instance = world.State.Vessel.Facilities.Single(f => f.Id == facility);
-        var task = world.State.Tasks.Task(instance.Queue[0])!;
+        TaskInstance task;
+        if (instance.Queue.Count > 0)
+        {
+            task = world.State.Tasks.Task(instance.Queue[0])!;
+        }
+        else
+        {
+            task = new TaskInstance
+            {
+                Id = world.State.Tasks.Mint(),
+                Script = new TaskScript(new Produce(instance.Configured!.Value, null)),
+                ExecutorId = facility,
+            };
+            world.State.Tasks.Add(task);
+        }
+
         instance.Current = task.Id;
         task.RunActive = true;
         return task;

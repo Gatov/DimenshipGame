@@ -44,7 +44,6 @@ internal sealed class WorldBuilder
     private readonly List<ScenarioRoute> _routes = new();
     private readonly List<PowerSinkId> _vesselSinks = new();
     private readonly List<ScenarioTransfer> _transfers = new();
-    private readonly List<(SchematicId Schematic, int? Runs, ExecutorId Executor)> _queued = new();
 
     private long _energyCapacity = 1_000_000;
     private int _cell;
@@ -231,18 +230,6 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    /// <summary>
-    /// Production written onto a facility's queue once the world is seeded, as the seeder writes a
-    /// passive source's standing order. A scenario authors no task since the old plans went (room
-    /// programs plan, Task 12), and a room never reads its queue, so this is for the tests of a
-    /// facility that is not a room (<c>commandable: false</c>): its run, its power, its changeover.
-    /// </summary>
-    public WorldBuilder Queued(SchematicId schematic, int? runs, ExecutorId executor)
-    {
-        _queued.Add((schematic, runs, executor));
-        return this;
-    }
-
     public ContentCatalog Catalog() =>
         new(
             "test",
@@ -299,24 +286,13 @@ internal sealed class WorldBuilder
             Unfinished = _unfinished,
         };
 
-    public WorldState State()
-    {
-        var state = ScenarioSeeder.Seed(Catalog(), Scenario());
-        foreach (var (schematic, runs, executor) in _queued)
-        {
-            var task = new TaskInstance
-            {
-                Id = state.Tasks.Mint(),
-                Script = new TaskScript(new Produce(schematic, runs)),
-                ExecutorId = executor,
-                EnqueuedAtTick = state.Clock.Tick,
-            };
-            state.Tasks.Add(task);
-            state.Vessel.Facilities.Single(f => f.Id == executor).Queue.Add(task.Id);
-        }
-
-        return state;
-    }
+    /// <summary>
+    /// The world as the seeder opens it, and nothing written onto it afterwards: a built passive
+    /// source (<c>commandable: false</c>) set up for a recipe works it as its standing order, and a
+    /// line carries the hauls the scenario authors. Writing other work onto a queue was how the old
+    /// executor's tests chose among tasks, and it went with that executor (ruling R31, Task 12 fix round 1).
+    /// </summary>
+    public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
 
     public SimulationEngine Engine() => new(Catalog(), State());
 

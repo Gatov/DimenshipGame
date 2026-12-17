@@ -92,6 +92,51 @@ public class SetupIdentityTests
     }
 
     [Test]
+    public void AChangingOverRoom_DrawsItsStandingPower_AndNothingElse()
+    {
+        // Reconfiguration does no work, so it takes no production charge: the one place where "energy
+        // is proportional to work" is directly observable as a zero. Moved onto a room from a facility
+        // that changed over between queued tasks, which no longer exists (ruling R31).
+        var engine = new WorldBuilder()
+            .Energy(100_000)
+            .Item(Ore)
+            .Item(Alloy)
+            .Item(Chip)
+            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Chip, 1_000))
+            .Storage(Buffer)
+            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
+                inputs: new ItemAmount(Ore, 10))
+            .Schematic(Synthesize, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
+                energy: 9_000, inputs: new ItemAmount(Chip, 10))
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, standingDraw: 300, switchOverTicks: 4, storage: Buffer)
+            .Transport(new ExecutorId("feed"), Hold, Buffer, 1_000)
+            .Transport(new ExecutorId("home"), Buffer, Hold, 1_000)
+            .Engine();
+        var room = engine.State.Vessel.Facilities.Single(f => f.Id == Reactor);
+        var order = Place(engine, Synthesize, 1);
+
+        var changingOver = 0;
+        var ran = false;
+        for (var i = 0; i < 100 && !order.IsFinished; i++)
+        {
+            engine.Advance(1);
+            if (engine.Snapshot.Executors.Single(e => e.Id == Reactor).Status == ExecutorStatus.SwitchingOver)
+            {
+                changingOver++;
+                Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(300), "standing power, and no charge for the changeover");
+            }
+            else if (engine.Snapshot.Energy.Draw == 9_300)
+            {
+                ran = true;
+            }
+        }
+
+        Assert.That(changingOver, Is.EqualTo(4), "fixture: the changeover was watched");
+        Assert.That(ran, Is.True, "the run after it draws its charge, plus standing");
+        Assert.That(room.Configured, Is.EqualTo(Synthesize));
+    }
+
+    [Test]
     public void TheShippedReactor_HasTwoProcesses_ForOneOutput()
     {
         // The property the test above models, pinned on the content it is about. If the shipped

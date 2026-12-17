@@ -6,27 +6,31 @@ using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Production;
 
+/// <summary>
+/// A facility that is not a room (<c>commandable: false</c>) holds at most its one standing order: one
+/// task of its configured recipe, with no run count, never finished, and never a changeover (ruling R31,
+/// Task 12 fix round 1). These are the mechanics of a run that it shares with a room's: effort and run
+/// length, inputs taken at the start and output put down at the end, room checked first, a finished run
+/// held until it fits, and one postponement written per cause. Choosing among queued tasks and a
+/// changeover between them went with the old executor; a room's changeover is <c>RoomTests</c>'.
+/// </summary>
 public class ProductionExecutorTests
 {
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly ItemId Alloy = WorldBuilder.Alloy;
-    private static readonly ItemId Chip = WorldBuilder.Chip;
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly SchematicId Smelt = new("smelt");
-    private static readonly SchematicId Fabricate = new("fabricate");
     private static readonly ExecutorId Reactor = new("reactor");
-    private static readonly ExecutorId Factory = new("factory");
 
-    /// <summary>A refinery turning 10 ore into 1 alloy, with as much ore as the test needs.</summary>
-    private static WorldBuilder Smelter(long ore = 1_000, long effort = 100, int runs = 1) =>
+    /// <summary>A refinery turning 10 ore into 1 alloy on its standing order, with as much ore as the test needs.</summary>
+    private static WorldBuilder Smelter(long ore = 1_000, long effort = 100) =>
         new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, ore))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: effort, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, runs, Reactor);
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false);
 
     [Test]
     public void AnExecutor_NamesTheStorageItWorks()
@@ -70,8 +74,7 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 10))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 500, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 2, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(2);
@@ -147,49 +150,18 @@ public class ProductionExecutorTests
     }
 
     [Test]
-    public void TaskCompletes_AfterItsRequestedRuns()
-    {
-        var engine = Smelter(runs: 3).Engine();
-
-        engine.Advance(3);
-
-        var task = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single();
-        Assert.That(task.State, Is.EqualTo(TaskState.Complete));
-        Assert.That(task.CompletedRuns, Is.EqualTo(3));
-        Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(3));
-        Assert.That(
-            engine.Snapshot.RecentEvents.Count(e => e.Code == EventCode.TaskCompleted),
-            Is.EqualTo(1));
-    }
-
-    [Test]
-    public void CompletedTask_LeavesTheExecutorWithNothingQueued()
-    {
-        var engine = Smelter(runs: 1).Engine();
-
-        engine.Advance(2);
-
-        Assert.That(engine.Snapshot.Executors[0].Status, Is.EqualTo(ExecutorStatus.NoTasksQueued));
-        Assert.That(engine.Snapshot.Executors[0].CurrentTask, Is.Null);
-        Assert.That(
-            engine.Snapshot.Executors[0].Configured, Is.EqualTo(Smelt),
-            "the facility stays set up for its last schematic while idle");
-    }
-
-    [Test]
     public void PartialExecution_ProducesWhatItCan_Postpones_ThenResumes()
     {
-        // The Planning specification's §7 case. Twenty runs are requested; there is material for
-        // six. The task must not wait for the whole job's material before starting, and must not
-        // die when it runs out — it postpones and picks up where it left off.
+        // The Planning specification's §7 case, on a standing order: there is material for six runs.
+        // The order does not wait for more before starting, and does not die when it runs out; it
+        // postpones and picks up where it left off.
         var world = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 60))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 20, Reactor);
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false);
         var engine = world.Engine();
 
         engine.Advance(20);
@@ -213,8 +185,7 @@ public class ProductionExecutorTests
             .Storage(Hold)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 5, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(200);
@@ -237,8 +208,7 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 5, Reactor)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(5);
@@ -266,8 +236,7 @@ public class ProductionExecutorTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 300, inputs: new ItemAmount(Ore, 10))
-            .Producer(slow, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 1, slow)
+            .Producer(slow, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(1);
@@ -291,9 +260,9 @@ public class ProductionExecutorTests
     }
 
     [Test]
-    public void SwitchOver_IsFreeWhenTheSchematicDoesNotChange()
+    public void AStandingOrder_NeverChangesOver()
     {
-        var engine = Smelter(runs: 3).Engine();
+        var engine = Smelter().Engine();
 
         engine.Advance(3);
 
@@ -303,121 +272,23 @@ public class ProductionExecutorTests
     }
 
     [Test]
-    public void SwitchOver_ToAnotherSchematic_TakesExactlyItsTicks_AndIsNotRunning()
+    public void AStandingOrderThatCannotStart_BlocksTheFacility_AndRecordsWhy()
     {
-        var engine = TwoSchematicFactory(switchOverTicks: 5).Engine();
-
-        // Tick 1 finishes the fabricate run the factory is configured for.
-        engine.Advance(1);
-        Assert.That(engine.Available(Hold, Chip), Is.EqualTo(1));
-
-        // Ticks 2-6 are the reconfiguration. Nothing is produced and nothing is running.
-        for (var tick = 2; tick <= 6; tick++)
-        {
-            engine.Advance(1);
-            Assert.That(
-                engine.Snapshot.Executors[0].Status,
-                Is.EqualTo(ExecutorStatus.SwitchingOver),
-                $"tick {tick} should still be reconfiguring");
-            Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(0));
-        }
-
-        // Tick 7 is the first tick of the alloy run, which is one tick long.
-        engine.Advance(1);
-        Assert.That(engine.Snapshot.Executors[0].Status, Is.EqualTo(ExecutorStatus.RunningTask));
-        Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(1));
-    }
-
-    [Test]
-    public void FirstConfiguration_CostsNothing()
-    {
-        // A facility that has never been configured has nothing to tear down.
         var engine = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
+            .Storage(Hold)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, null, switchOverTicks: 50, commandable: false)
-            .Queued(Smelt, 1, Reactor)
-            .Engine();
-
-        engine.Advance(1);
-
-        Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(1));
-        Assert.That(engine.Snapshot.Executors[0].Configured, Is.EqualTo(Smelt));
-    }
-
-    [Test]
-    public void TaskSelection_PrefersTheLoadedConfiguration_OverQueuePosition()
-    {
-        // The alloy task is queued first, but the factory is set up for chips and both are
-        // runnable. Preferring the loaded configuration is what keeps a facility producing
-        // instead of reconfiguring, so chips must come out first and no switch-over may happen.
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Item(Chip)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
-            .Schematic(Fabricate, new ItemAmount(Chip, 1), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
-            .Producer(Factory, FacilityType.Factory, null, switchOverTicks: 5, commandable: false)
-            .Queued(Smelt, 1, Factory)
-            .Queued(Fabricate, 1, Factory)
-            .Engine();
-        // Set up by hand: a passive source configured in content would be given a standing order too.
-        engine.State.Vessel.Facilities.Single().Configured = Fabricate;
-
-        engine.Advance(1);
-
-        Assert.That(engine.Available(Hold, Chip), Is.EqualTo(1));
-        Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(0));
-        Assert.That(engine.Snapshot.Executors[0].Status, Is.Not.EqualTo(ExecutorStatus.SwitchingOver));
-    }
-
-    [Test]
-    public void AllQueuedTasksBlocked_RecordsAReasonOnEveryQueuedTask()
-    {
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Item(Chip)
-            .Storage(Hold)
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
-            .Schematic(Fabricate, new ItemAmount(Chip, 1), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
-            .Producer(Factory, FacilityType.Factory, null, commandable: false)
-            .Queued(Smelt, 1, Factory)
-            .Queued(Fabricate, 1, Factory)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
         engine.Advance(1);
 
         Assert.That(engine.Snapshot.Executors[0].Status, Is.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
         Assert.That(
-            engine.Snapshot.Tasks.Where(t => t.Action is Produce).Select(t => t.LastReason).ToList(),
-            Is.EqualTo(new List<PostponeReason?>
-            {
-                PostponeReason.InsufficientInputMaterial,
-                PostponeReason.InsufficientInputMaterial,
-            }),
-            "'the vessel stopped' is useless; 'these two tasks lack ore' is not");
+            engine.Snapshot.Tasks.Single(t => t.Action is Produce).LastReason,
+            Is.EqualTo(PostponeReason.InsufficientInputMaterial),
+            "'the vessel stopped' is useless; 'this order lacks ore' is not");
     }
-
-    private static WorldBuilder TwoSchematicFactory(long switchOverTicks) =>
-        new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Item(Chip)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
-            .Schematic(Fabricate, new ItemAmount(Chip, 1), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
-            .Producer(Factory, FacilityType.Factory, null, switchOverTicks: switchOverTicks, commandable: false)
-            .Queued(Fabricate, 1, Factory)
-            .Queued(Smelt, 1, Factory);
 }

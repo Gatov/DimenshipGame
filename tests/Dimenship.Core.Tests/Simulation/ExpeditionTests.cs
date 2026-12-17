@@ -396,13 +396,13 @@ public class ExpeditionTests
         var engine = Vessel(botCapacity: 1_000)
             .Schematic(assemble, new ItemAmount(Bot, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(Ore, 10) })
             .Storage(factoryBuffer, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
-            // Not a room: a room would send the bot home itself, and the haul under test is the one queued here.
+            // Not a room: a room would send the bot home itself, and the haul under test is the scenario's.
             .Producer(factory, FacilityType.Factory, null, storage: factoryBuffer, commandable: false)
             .Transport(line, factoryBuffer, Hangar, throughputPerTick: 1_000, lengthTicks: 2)
+            .Transfer(Bot, 1_000, factoryBuffer, Hangar, line)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
-        engine.Queue(new Transfer(Bot, 1_000, factoryBuffer, Hangar), line);
 
         engine.Advance(Trip - 1);
 
@@ -479,9 +479,9 @@ public class ExpeditionTests
         var engine = Vessel()
             .Storage(new StorageId("slag_heap"), StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Transport(feed, new StorageId("slag_heap"), PadHold, throughputPerTick: 1_000)
+            .Transfer(Slag, 1_000, new StorageId("slag_heap"), PadHold, feed)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
-        engine.Queue(new Transfer(Slag, 1_000, new StorageId("slag_heap"), PadHold), feed);
 
         engine.Advance(Trip);
 
@@ -583,10 +583,10 @@ public class ExpeditionTests
         var engine = Vessel()
             .Storage(heap, StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Transport(feed, heap, PadHold, throughputPerTick: 1_000)
+            .Transfer(Slag, 1_000, heap, PadHold, feed)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
-        engine.Queue(new Transfer(Slag, 1_000, heap, PadHold), feed);
 
         engine.Advance(3);
         Assert.That(engine.Available(PadHold, Slag), Is.LessThan(1_000), "the reserved room keeps some of the slag out while the mission is under way");

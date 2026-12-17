@@ -30,9 +30,8 @@ public class StockLocationsTests
             .Transfer(Ore, 30, Hold, Buffer, Line)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 effort: 300, inputs: new ItemAmount(Ore, 10))
-            // Not a room: a run queued on it runs from the hold, which is the run this projection reads.
-            .Producer(Reactor, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 1, Reactor)
+            // Not a room: its standing order runs from the hold, which is the run this projection reads.
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
             .Engine();
 
     [Test]
@@ -61,7 +60,8 @@ public class StockLocationsTests
         var running = StockLocations.For(engine.Snapshot, Alloy);
         Assert.That(running, Is.EqualTo(new[] { new StockAt(StockPlace.Run, null, Reactor, 1, 0) }));
 
-        engine.Advance(3);
+        // The run deposits at the end of its third tick, and the standing order's next starts the tick after.
+        engine.Advance(2);
 
         var deposited = StockLocations.For(engine.Snapshot, Alloy).Single();
         Assert.That(deposited.Place, Is.EqualTo(StockPlace.Storage), "the run deposited, and the run row went");
@@ -84,7 +84,7 @@ public class StockLocationsTests
             StockLocations.BoundFor(engine.Snapshot, Hold),
             Is.EqualTo(new[] { new Incoming(StockPlace.Run, Reactor, Alloy, 1) }));
 
-        engine.Advance(2);
+        engine.Advance(1);
         Assert.That(
             StockLocations.BoundFor(engine.Snapshot, Hold),
             Is.Empty, "the run deposited");

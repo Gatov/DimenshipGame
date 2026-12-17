@@ -36,14 +36,8 @@ public class WorldSaveTests
     /// </summary>
     private static SimulationEngine Busy(long ticks = 300)
     {
-        var engine = Shipped.Engine();
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, WithAModuleHaul(Shipped.DefaultVessel));
         engine.Advance(ticks);
-
-        // A dock haul for modules, which never reach Resource Storage: the line postpones for want
-        // of source material and keeps saying so. A facility will not do for this — a reactor with
-        // a standing order always has something else it can run, which is the behaviour, not a
-        // problem with the fixture.
-        engine.Queue(new Transfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold), DefaultVessel.DockASupply);
 
         var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
             new OrderRequest(new ItemAmount(DefaultVessel.Component, 40_000)))));
@@ -63,6 +57,20 @@ public class WorldSaveTests
 
         return engine;
     }
+
+    /// <summary>
+    /// The vessel with one more standing haul authored: ten modules to Launch Pad 1, which never
+    /// reach Resource Storage while no order makes them, so the line postpones for want of source
+    /// material and keeps saying so. It is the scenario's, as a standing haul always is; writing work
+    /// onto a line's queue mid-game was a fixture of the old executor (ruling R31).
+    /// </summary>
+    private static Scenario WithAModuleHaul(Scenario vessel) =>
+        vessel with
+        {
+            InitialTransfers = vessel.InitialTransfers
+                .Append(new ScenarioTransfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold, DefaultVessel.DockASupply))
+                .ToList(),
+        };
 
     /// <summary>
     /// A canonical rendering of everything the shell can see. Used to compare two snapshots, which
@@ -662,6 +670,11 @@ public class WorldSaveTests
     [TestCase("somebody making nothing missing", "vessel.facilities[factory_a].somebodyIsMakingIt")]
     [TestCase("somebody making nothing named", "vessel.facilities[factory_a].somebodyIsMakingIt")]
     [TestCase("missing material naming nothing", "vessel.facilities[factory_a].missing")]
+    [TestCase("a task in a room's queue", "vessel.facilities[factory_a].queue")]
+    [TestCase("a second standing task", "vessel.facilities[extractor].queue")]
+    [TestCase("a standing order with an end", "vessel.facilities[extractor].queue")]
+    [TestCase("a standing order of another recipe", "vessel.facilities[extractor].queue")]
+    [TestCase("a changeover on the extractor", "vessel.facilities[extractor].switchOverRemaining")]
     public void AStateNoPlayCouldLeave_IsReportedByPath(string edit, string path)
     {
         // Each one, loaded, would be a room or an order the rules cannot reach: a batch of 100 runs,
@@ -669,7 +682,10 @@ public class WorldSaveTests
         // its goal, a job in a queue, a job that is a haul, or a wait that names the wrong cause or
         // misses material it does not name (every room runs its program now, and a room that misses
         // material names it; the old rules' rooms read the wait off their category and named nothing). Scrap waiting on a pad or the extractor is scrap nothing steps: only a room puts
-        // it down, so it would sit there for good, outside every ledger the player reads.
+        // it down, so it would sit there for good, outside every ledger the player reads. A room reads no
+        // queue, so a task in one is work no tick reaches (ruling R30); a facility that is not a room
+        // holds at most its standing order, one production of its own recipe with no end, and never
+        // changes over (ruling R31), so any other queue or a changeover under way is the same.
         var catalog = Shipped.Catalog;
         var engine = Shipped.Engine();
         var (first, _, _, _) = WithOrders(engine);
@@ -684,6 +700,9 @@ public class WorldSaveTests
         var tasks = state["tasks"]!["tasks"]!.AsArray();
         var job = first.Jobs.Single().Value;
         var jobAt = tasks.Select((t, i) => (t, i)).Single(p => (long)p.t!["id"]! == job).i;
+        var extractor = facilities[extractorAt]!;
+        var standing = (long)extractor["queue"]!.AsArray().Single()!;
+        var standingAction = tasks.Single(t => (long)t!["id"]! == standing)!["action"]!;
 
         switch (edit)
         {
@@ -710,6 +729,11 @@ public class WorldSaveTests
                 factory["somebodyIsMakingIt"] = true;
                 break;
             case "missing material naming nothing": factory["wait"] = "MissingMaterial"; break;
+            case "a task in a room's queue": factory["queue"]!.AsArray().Add(standing); break;
+            case "a second standing task": extractor["queue"]!.AsArray().Add(standing); break;
+            case "a standing order with an end": standingAction["runs"] = 5; break;
+            case "a standing order of another recipe": standingAction["schematic"] = DefaultVessel.PressComponents.Value; break;
+            case "a changeover on the extractor": extractor["switchOverRemaining"] = 10; break;
             default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
         }
 
@@ -1495,8 +1519,7 @@ public class WorldSaveTests
     /// </summary>
     private static string Populated()
     {
-        var engine = Shipped.Engine();
-        engine.Queue(new Transfer(DefaultVessel.Module, 10, DefaultVessel.ResourceStorage, DefaultVessel.DockAHold), DefaultVessel.DockASupply);
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, WithAModuleHaul(Shipped.DefaultVessel));
         WithOrders(engine);
         engine.Advance(3);
 
@@ -1776,12 +1799,12 @@ public class WorldSaveTests
             .Storage(WorldBuilder.Hold, StorageArchetype.FullHold, new ItemAmount(drone, 1))
             .Storage(buffer, StorageArchetype.FullHold, new ItemAmount(drone, 2))
             .Schematic(make, new ItemAmount(drone, 1), FacilityType.Factory, inputs: new ItemAmount(WorldBuilder.Ore, 10))
-            // Not a room, so nothing sends the drones home but the two hauls the test queues.
+            // Not a room, so nothing sends the drones home but the two hauls the scenario authors.
             .Producer(factory, FacilityType.Factory, null, storage: buffer, commandable: false)
-            .Transport(home, buffer, WorldBuilder.Hold, throughputPerTick: 1, lengthTicks: 5);
+            .Transport(home, buffer, WorldBuilder.Hold, throughputPerTick: 1, lengthTicks: 5)
+            .Transfer(drone, 1, buffer, WorldBuilder.Hold, home)
+            .Transfer(drone, 1, buffer, WorldBuilder.Hold, home);
         var engine = builder.Engine();
-        engine.Queue(new Transfer(drone, 1, buffer, WorldBuilder.Hold), home);
-        engine.Queue(new Transfer(drone, 1, buffer, WorldBuilder.Hold), home);
         engine.Advance(1);
         Assert.That(engine.State.Vessel.Transports.Single(l => l.Id == home).CargoQuantity, Is.EqualTo(1),
             "fixture: the second is aboard the line home");

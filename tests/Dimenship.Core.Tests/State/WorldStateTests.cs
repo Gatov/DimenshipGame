@@ -138,25 +138,27 @@ public class WorldStateTests
     {
         // The registry keeps its body inside the retired window so the console still has something
         // to say about it, but the queue is what the executor evaluates every tick and a finished
-        // task has no business in it.
+        // task has no business in it. A scenario's standing haul of a stated quantity is the task that
+        // finishes off a queue now: a passive source's standing order never finishes, and a room's
+        // jobs and hauls are in no queue.
+        var buffer = new StorageId("buffer");
+        var line = new ExecutorId("line");
         var engine = new WorldBuilder()
             .Item(Ore)
-            .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                inputs: new ItemAmount(Ore, 1))
-            .Producer(Refinery, FacilityType.MatterReactor, null, commandable: false)
-            .Queued(Smelt, 2, Refinery)
+            .Storage(buffer)
+            .Transport(line, Hold, buffer, throughputPerTick: 10)
+            .Transfer(Ore, 20, Hold, buffer, line)
             .Engine();
 
         engine.Advance(100);
 
-        var facility = engine.State.Vessel.Facilities.Single();
+        var transport = engine.State.Vessel.Transports.Single();
 
-        Assert.That(facility.Queue, Is.Empty);
+        Assert.That(transport.Queue, Is.Empty);
         Assert.That(engine.State.Tasks.Retired, Has.Count.EqualTo(1));
         Assert.That(
-            engine.State.Tasks.All.Where(t => t.IsProduce).Single().State,
+            engine.State.Tasks.All.Single(t => t.IsTransfer).State,
             Is.EqualTo(TaskState.Complete),
             "the body is still readable inside the window");
     }

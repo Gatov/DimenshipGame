@@ -187,9 +187,14 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   order's place in `Ranked` is the one ranking; `HoldOrder` / `ReleaseOrder` / `CancelOrder` (above) the
   one hold and cancel; a different goal is a cancel and a new order. Hand-queued work (`Enqueue`,
   `QueueTask`, `SetTaskPriority`, scenario `initialTasks`) is gone with them.
-- **A non-room's selection is the old order, with no tiers**: its current task, then queued work of its
-  `Configured` schematic, then queue order (`SelectAndStart`), so a passive source never pays a changeover
-  it could avoid. A run in progress is never displaced, and a switch-over completes once begun.
+- **A facility that is not a room holds at most its one standing order** (ruling R31, Task 12 fix round 1):
+  one task of its `Configured` schematic, `Produce(configured, null)`, which the seeder gives a built
+  passive source; it is never finished, never chosen among, and never changed over (`StepProducer`: put
+  down a held run, work a run, else start the standing order's next run or read blocked). The many-task
+  executor that chose among queued work by setup and changed over between recipes lived only in test
+  fixtures (`WorldBuilder.Queued`, `engine.Queue`) and went with them; its mechanics tests (effort, power,
+  buffers, telemetry) stand on the standing order or on a room. A save is refused by path for a room with
+  any queue, or a non-room with more than its standing order or a changeover under way (`CheckQueue`).
 - **Power on a starved tick goes by task id, not facility order.** Runs already in progress are granted
   before any facility steps (`GrantPowerToRunsInProgress`). A run starting this tick draws on what is
   left, in visit order, for that one tick. Do not restructure this into D3's literal select-all / grant /

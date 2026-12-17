@@ -21,10 +21,13 @@ public class CommissioningTests
     private static readonly ExecutorId Feed = new("feed");
 
     [Test]
-    public void AFacilityCommissions_TheTickItsUnitArrives_AndProducesTheTickAfter()
+    public void AFacilityCommissions_TheTickItsUnitArrives_AndProducesNothingThatTick()
     {
-        // The run is written onto the queue of a facility that is not a room, so the unbuilt facility
-        // already holds work, and the tick it first steps is what is under test.
+        // Commissioning is the phase after transport, so a unit delivered this tick commissions this
+        // tick, and production does not run on it the same tick. That the facility then produced the
+        // tick after was asserted on work written onto its queue while unbuilt, which nothing in play
+        // can do (ruling R31: a passive source's standing order is seeded only when built, and a room
+        // takes an order only once built), and went with that fixture.
         var engine = new WorldBuilder()
             .Energy(100_000)
             .Item(Ore, holdCapacity: 1_000)
@@ -38,7 +41,6 @@ public class CommissioningTests
                 storage: Buffer, builtAtStart: false, constructionUnit: DockUnit, commandable: false)
             .Transport(Feed, Hold, Buffer, throughputPerTick: 1_000)
             .Transfer(DockUnit, 1_000, Hold, Buffer, Feed)
-            .Queued(Smelt, 1, Smelter)
             .Engine();
 
         // Two ticks, not one: the feed line is a belt one tick long, so the unit is picked up on
@@ -52,13 +54,8 @@ public class CommissioningTests
             engine.Snapshot.RecentEvents.Any(e =>
                 e.Code == EventCode.FacilityBuilt && e.Subject == Smelter.Value),
             Is.True);
-        Assert.That(engine.Available(Buffer, Alloy), Is.Zero,
-            "commissioned this tick; production starts next");
-
-        engine.Advance(1);
-
-        Assert.That(engine.Available(Buffer, Alloy), Is.EqualTo(2),
-            "one tick of work at rate 100 finishes the 100-effort run");
+        Assert.That(engine.Available(Buffer, Alloy), Is.Zero, "commissioned this tick; nothing produced on it");
+        Assert.That(engine.Available(Buffer, Ore), Is.EqualTo(10), "and nothing consumed");
     }
 
     [Test]

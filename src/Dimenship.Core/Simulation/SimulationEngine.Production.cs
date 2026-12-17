@@ -62,25 +62,21 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// One tick of a facility that is not a room: a passive source working its standing order (the
-    /// extractor and its hydrogen), or anything else with nothing queued. A room never comes here; it
+    /// extractor and its hydrogen), or anything else with nothing to do. A room never comes here; it
     /// runs its program (<see cref="StepRoom"/>).
     /// <para>
-    /// What is left of the old executor is what a standing order needs: finish a changeover, put down
-    /// a run that would not fit, work a run, else start the next run of the first task in the queue
-    /// that can start, changing over first when the facility is set up for another recipe. Priorities,
-    /// holds, start conditions, claims and the room budget went with the old plans (room programs plan,
-    /// Task 12): a standing order is queued by no one, so none of them could ever apply to it.
+    /// A facility that is not a room holds at most its one standing order (ruling R31, Task 12 fix
+    /// round 1): one task of its configured recipe, with no run count, never finished, which the seeder
+    /// gives a built passive source and a save may hold and nothing else (<c>WorldSave</c> refuses any
+    /// other queue). So there is no choice to make among tasks and no changeover to pay: put down a run
+    /// that would not fit, work a run, else start the next run of the standing order. The many-task
+    /// executor that chose among queued work by setup and queue order, and changed over between
+    /// recipes, kept nothing alive but test fixtures once hand-queued work went, and went with them.
     /// </para>
     /// </summary>
     private void StepProducer(FacilityInstance executor)
     {
         executor.BlockReason = null;
-
-        if (executor.SwitchOverRemaining > 0)
-        {
-            AdvanceSwitchOver(executor);
-            return;
-        }
 
         // A finished run whose output would not fit holds the facility. Neither the work nor the
         // consumed inputs are lost; the run is deposited as soon as room appears.
@@ -100,105 +96,38 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        SelectAndStart(executor);
+        StartStandingRun(executor);
     }
 
     /// <summary>
-    /// Starts the first task that can start: the one in hand, then any queued on the recipe the facility
-    /// is set up for, then the rest in queue order, so a facility keeps producing instead of
-    /// reconfiguring; a task on another recipe begins a changeover. When nothing can start, every
-    /// unfinished task records why.
+    /// Starts the standing order's next run when it can start; when it cannot, the order records why
+    /// and the facility reads blocked, writing <see cref="EventCode.AllTasksBlocked"/> once as it
+    /// becomes so. With no standing order the facility has nothing to do.
     /// </summary>
-    private void SelectAndStart(FacilityInstance executor)
+    private void StartStandingRun(FacilityInstance executor)
     {
-        var current = CurrentOf(executor);
-        var queued = Queued(executor).ToList();
-        var setUp = queued.Where(t => t.Produce.Schematic == executor.Configured);
-        var candidates = (current is { IsFinished: false } ? new[] { current } : Array.Empty<TaskInstance>())
-            .Concat(setUp)
-            .Concat(queued.Where(t => t.Produce.Schematic != executor.Configured));
-        foreach (var task in candidates)
-        {
-            if (task.IsFinished || !CanStart(executor, task, out _))
-            {
-                continue;
-            }
-
-            executor.Current = task.Id;
-            if (executor.Configured is null || executor.Configured == task.Produce.Schematic || SwitchOverTicks(executor) <= 0)
-            {
-                executor.Configured = task.Produce.Schematic;
-                StartRun(executor, task);
-            }
-            else
-            {
-                BeginSwitchOver(executor, task);
-            }
-
-            return;
-        }
-
-        var pending = 0;
-        foreach (var task in Queued(executor))
-        {
-            if (task.IsFinished)
-            {
-                continue;
-            }
-
-            pending++;
-            CanStart(executor, task, out var reason);
-            Postpone(executor, task, reason);
-        }
-
-        if (pending == 0)
+        if (Queued(executor).FirstOrDefault() is not { } standing)
         {
             executor.Status = ExecutorStatus.NoTasksQueued;
             executor.Current = null;
             return;
         }
 
-        if (executor.Status != ExecutorStatus.AllQueuedTasksBlocked)
+        if (CanStart(executor, standing, out var reason))
         {
-            Emit(EventCategory.Production, EventCode.AllTasksBlocked, executor.Id.Value,
-                new Dictionary<string, long> { ["queued"] = pending });
-        }
-
-        executor.Status = ExecutorStatus.AllQueuedTasksBlocked;
-    }
-
-    private void BeginSwitchOver(FacilityInstance executor, TaskInstance task)
-    {
-        executor.SwitchOverRemaining = SwitchOverTicks(executor);
-        executor.SwitchTarget = task.Id;
-        Emit(EventCategory.Production, EventCode.SwitchOverStarted, executor.Id.Value,
-            new Dictionary<string, long>
-            {
-                ["task"] = task.Id.Value,
-                ["ticks"] = SwitchOverTicks(executor),
-            });
-
-        // The tick that decides to reconfigure is the first tick of the reconfiguration, not
-        // a free one spent deciding. Otherwise a switch-over always costs its ticks plus one.
-        AdvanceSwitchOver(executor);
-    }
-
-    private void AdvanceSwitchOver(FacilityInstance executor)
-    {
-        executor.SwitchOverRemaining--;
-        executor.Status = ExecutorStatus.SwitchingOver;
-
-        if (executor.SwitchOverRemaining > 0)
-        {
+            executor.Current = standing.Id;
+            StartRun(executor, standing);
             return;
         }
 
-        var target = State.Tasks.Task(executor.SwitchTarget!.Value)!;
-        executor.Configured = target.Produce.Schematic;
-        executor.SwitchTarget = null;
-        Emit(EventCategory.Production, EventCode.SwitchOverCompleted, executor.Id.Value,
-            new Dictionary<string, long> { ["task"] = target.Id.Value });
+        Postpone(executor, standing, reason);
+        if (executor.Status != ExecutorStatus.AllQueuedTasksBlocked)
+        {
+            Emit(EventCategory.Production, EventCode.AllTasksBlocked, executor.Id.Value,
+                new Dictionary<string, long> { ["queued"] = 1 });
+        }
 
+        executor.Status = ExecutorStatus.AllQueuedTasksBlocked;
     }
 
     /// <summary>

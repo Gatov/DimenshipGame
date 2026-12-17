@@ -25,8 +25,8 @@ public class BuiltEnforcementTests
     [Test]
     public void UnbuiltFacility_DrawsNothing_AndStepsNothing()
     {
-        // The run is written onto the queue of a facility that is not a room, which nothing in play can
-        // do to an unbuilt one, so the step skip is what is under test.
+        // A passive source set up for a recipe, unbuilt: the seeder gives a standing order only to a
+        // built one, and an unbuilt facility is stepped by nothing and draws nothing.
         var engine = new WorldBuilder()
             .Energy(100_000)
             .Item(Ore, holdCapacity: 1_000)
@@ -36,7 +36,6 @@ public class BuiltEnforcementTests
                 energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 10))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, standingDraw: 250,
                 storage: Buffer, builtAtStart: false, commandable: false)
-            .Queued(Smelt, 1, Smelter)
             .Engine();
 
         engine.Advance(10);

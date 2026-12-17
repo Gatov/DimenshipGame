@@ -45,7 +45,7 @@ public static class FastForward
     /// <summary>
     /// The unfinished tasks no order owns, and whose script ends: a pad's unloading
     /// (<see cref="HaulPurpose.Unload"/>), which the player pressed for, or a transfer of a stated
-    /// quantity or a production of a stated number of runs that the scenario seeded. A room's calls,
+    /// quantity that the scenario seeded. A room's calls,
     /// returns and deliveries are the kernel's own and are left out with the order's jobs: they come and
     /// go many times a minute, and each one finishing would end a press after a tick or two. Before an
     /// unloading counted, F8 saw nothing under way after UNLOAD TO HOLD and advanced nothing; the
@@ -54,7 +54,10 @@ public static class FastForward
     /// Open-ended work is left out on purpose. The shipped vessel opens with standing orders that
     /// never finish (the Hydrogen extractor's run and the line out of its buffer), and counting them
     /// would make every press between beats run the full hour of <see cref="Cap"/>. Work queued by hand
-    /// and the old plans' tasks were counted here too until both went (room programs plan, Task 12).
+    /// and the old plans' tasks were counted here too until both went (room programs plan, Task 12), and
+    /// so was a production of a stated number of runs until a facility that is not a room could hold
+    /// nothing but its standing order (ruling R31, Task 12 fix round 1): a room's job is an order's, and
+    /// no other production has an end.
     /// </para>
     /// </summary>
     private static IEnumerable<TaskInstanceState> WorkWithAnEnd(WorldSnapshot snapshot)
@@ -64,7 +67,7 @@ public static class FastForward
             t.State != TaskState.Complete
             && !jobs.Contains(t.Id)
             && t.Purpose is HaulPurpose.None or HaulPurpose.Unload
-            && t.Action is Transfer { Quantity: not null } or Produce { Runs: not null });
+            && t.Action is Transfer { Quantity: not null });
     }
 
     /// <summary>
