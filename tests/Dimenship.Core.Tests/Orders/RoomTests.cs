@@ -209,6 +209,240 @@ public class RoomTests
             Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(BasicMetals, 80_000), true, (TaskId?)order.Jobs[1])));
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // Help coming (random play's finding 8; spec Decision 6, a room "says whether help is coming"):
+    // goods already made that will reach storage by themselves count as well as a job with runs left.
+    // Factory Alpha's press needs a kit of 80 kg of Basic Metals that storage no longer has.
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Reactor Alpha refines 50 kg of metal while storage's 80 kg, which the press planned on, is ejected,
+    /// so the press waits on metal and no job makes more once the refining is done.
+    /// </summary>
+    private static (SimulationEngine Engine, Order Refine) PressShortOfMetal()
+    {
+        var engine = WithHold(new ItemAmount(MatterMix, Kit), new ItemAmount(BasicMetals, 80_000));
+        var refine = Refine(engine, 1, ReactorA);
+        var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
+        Assert.That(press.Jobs, Has.Count.EqualTo(1), "fixture: the press plans on the metal in storage");
+        Assert.That(engine.Execute(new EjectStock(BasicMetals, 80_000)), Is.TypeOf<CommandAccepted>());
+        return (engine, refine);
+    }
+
+    /// <summary>What Factory Alpha's room read at this tick's call: missing metal, and whether help is coming.</summary>
+    private static (RoomWait Wait, ItemId? Missing, bool SomebodyIsMakingIt) PressReading(SimulationEngine engine)
+    {
+        var room = Room(engine, FactoryA);
+        return (room.Wait, room.Missing?.Item, room.SomebodyIsMakingIt);
+    }
+
+    [Test]
+    public void FinishedGoodsLeavingARoom_AreHelpComing()
+    {
+        var (engine, refine) = PressShortOfMetal();
+        var job = Job(engine, refine);
+        for (var tick = 0; tick < 200 && !job.IsFinished; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        var home = Hauls(engine, HaulPurpose.Return).Single(h => h.Transfer.Item == BasicMetals);
+        Assert.That((job.IsFinished, engine.Available(ReactorABuffer, BasicMetals), home.LoadedQuantity), Is.EqualTo((true, 50_000L, 0L)),
+            "fixture: the refining is done and its metal is still in the room, leaving");
+
+        engine.Advance(1);
+
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, true)));
+    }
+
+    [Test]
+    public void AReturnNotYetLanded_IsHelpComing_AndOnceItHasLandedShortTheReadingTurnsFalse()
+    {
+        var (engine, refine) = PressShortOfMetal();
+        var job = Job(engine, refine);
+        for (var tick = 0; tick < 200 && !job.IsFinished; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        engine.Advance(1);
+        var aboard = 0;
+        for (var tick = 0; tick < 50 && Hauls(engine, HaulPurpose.Return).Any(h => h.Transfer.Item == BasicMetals); tick++)
+        {
+            var home = Hauls(engine, HaulPurpose.Return).Single(h => h.Transfer.Item == BasicMetals);
+            var onTheLine = home.LoadedQuantity > home.MovedQuantity;
+            engine.Advance(1);
+            if (onTheLine)
+            {
+                aboard++;
+                Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, true)),
+                    $"tick {engine.State.Clock.Tick}: the metal was on its way home");
+            }
+        }
+
+        Assert.That(aboard, Is.GreaterThan(0), "fixture: the metal was seen on the line");
+        Assert.That(InHold(engine, BasicMetals), Is.EqualTo(50_000), "fixture: it landed, short of a kit");
+
+        engine.Advance(1);
+
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, false)),
+            "what landed is not enough and nothing more is coming");
+    }
+
+    [Test]
+    public void ALastRunInHand_OfACancelledOrder_IsHelpComing()
+    {
+        var (engine, refine) = PressShortOfMetal();
+        var job = Job(engine, refine);
+        for (var tick = 0; tick < 50 && !job.RunActive; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new CancelOrder(refine.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(job.RunActive, Is.True, "fixture: a reactor's run finishes after a cancel");
+
+        engine.Advance(1);
+
+        Assert.That(job.RunActive, Is.True, "fixture: the run is still in hand");
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, true)));
+    }
+
+    [Test]
+    public void ALastRunWaitingToBePutDown_OfACancelledOrder_IsHelpComing()
+    {
+        var (engine, refine) = PressShortOfMetal();
+        var job = Job(engine, refine);
+        for (var tick = 0; tick < 50 && !job.RunActive; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        // Storage and the reactor's room are filled by hand, so nothing leaves the room and the run's
+        // 50 kg cannot be put down: goods that cannot go home still count (finding 2's misreading).
+        Fill(engine, ResourceStorage, MatterMix);
+        Fill(engine, ReactorABuffer, MatterMix);
+        Assert.That(engine.Execute(new CancelOrder(refine.Id)), Is.TypeOf<CommandAccepted>());
+        for (var tick = 0; tick < 50 && !job.RunAwaitingDeposit; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(job.RunAwaitingDeposit, Is.True, "fixture: the run is made and waits to be put down");
+
+        engine.Advance(1);
+
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, true)));
+    }
+
+    /// <summary>Adds as much of an item to a storage as it has room for.</summary>
+    private static void Fill(SimulationEngine engine, StorageId storage, ItemId item)
+    {
+        var stock = engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
+        var room = engine.Room(storage, item);
+        var at = stock.FindIndex(s => s.Item == item);
+        if (at < 0)
+        {
+            stock.Add(new StoredItem(item, room));
+        }
+        else
+        {
+            stock[at] = stock[at] with { Amount = stock[at].Amount + room };
+        }
+    }
+
+    [Test]
+    public void ADeliveryToASlot_IsNotHelpComing()
+    {
+        var engine = WithHold(new ItemAmount(BasicMetals, 80_000));
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 80_000), ReactorBBuffer));
+        Assert.That(plan.Refusal, Is.Null, "fixture: the metal can be sent to Reactor Beta's slot");
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
+        var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
+        Assert.That(press.Jobs, Has.Count.EqualTo(1), "fixture: the press plans on the metal in storage");
+
+        engine.Advance(1);
+
+        Assert.That(Hauls(engine, HaulPurpose.Delivery).Select(h => (h.Transfer.Item, h.Transfer.To)),
+            Is.EqualTo(new[] { (BasicMetals, ReactorBBuffer) }), "fixture: the metal is being delivered to the slot");
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, false)));
+    }
+
+    /// <summary>Launch Pad 1 built with a kit of Matter Mix in its hold, storage empty, and a refining ordered.</summary>
+    private static SimulationEngine MixInThePadsHold()
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(Array.Empty<ItemAmount>()));
+        state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+        state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, Kit));
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+        Refine(engine, 1, ReactorA);
+        return engine;
+    }
+
+    [Test]
+    public void CargoInAPadsHold_NobodyIsUnloading_IsNotHelpComing()
+    {
+        var engine = MixInThePadsHold();
+
+        engine.Advance(1);
+
+        var room = Room(engine, ReactorA);
+        Assert.That((room.Wait, room.Missing?.Item, room.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, false)),
+            "the player must unload it");
+    }
+
+    [Test]
+    public void AnUnloadingNotYetLanded_IsHelpComing()
+    {
+        var engine = MixInThePadsHold();
+        Assert.That(engine.Execute(new UnloadPad(DockA)), Is.TypeOf<CommandAccepted>());
+
+        engine.Advance(1);
+
+        var room = Room(engine, ReactorA);
+        Assert.That((room.Wait, room.Missing?.Item, room.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
+    }
+
+    /// <summary>
+    /// Help coming is a reading only: nothing the rooms do reads it. A busy vessel (refining, pressing,
+    /// modules, bulkheads, and a cancel that leaves Scrap to recycle) is played twice, once with every
+    /// room's reading inverted after every tick, and the two worlds stay the same in everything else.
+    /// </summary>
+    [Test]
+    public void TheHelpComingReading_ChangesNothingTheRoomsDo()
+    {
+        static string Play(bool invert)
+        {
+            var engine = Shipped.StockedEngine();
+            Program(engine, FactoryA, Basic, 3);
+            var press = Order(engine, Component, 64_000, PressComponents, FactoryA);
+            Order(engine, Module, 8_000);
+            Order(engine, Bulkhead, 2_000);
+            Refine(engine, 4, ReactorA);
+            for (var tick = 0; tick < 3_000; tick++)
+            {
+                if (tick == 20)
+                {
+                    Assert.That(engine.Execute(new CancelOrder(press.Id)), Is.TypeOf<CommandAccepted>());
+                    Order(engine, BasicMetals, 72_000, new SchematicId("recycle_scrap"));
+                }
+
+                engine.Advance(1);
+                if (invert)
+                {
+                    foreach (var room in engine.State.Vessel.Facilities)
+                    {
+                        room.SomebodyIsMakingIt = !room.SomebodyIsMakingIt;
+                    }
+                }
+            }
+
+            return System.Text.RegularExpressions.Regex.Replace(WorldSave.Write(engine.Catalog, engine.State), "\"somebodyIsMakingIt\": (true|false)", "");
+        }
+
+        Assert.That(Play(invert: true), Is.EqualTo(Play(invert: false)));
+    }
+
     [Test]
     public void ARerank_TakesEffectAfterTheBatchInHand()
     {

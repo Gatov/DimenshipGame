@@ -1,8 +1,9 @@
 Status: written at Task 8 of the room programs plan, 2026-12-17. One kernel fault was fixed (a room's
 reading, below). Findings 4 and 7 are resolved by the owner's decisions of 2026-12-17 (commits
 `feat: a slot is never sent a construction unit it does not need`, c5f617e, and `feat: anything in storage
-can be ejected`, 3bc795b). Findings 1, 2, 3, 5, 6 and 8 stay open for the owner; no rule, price, speed or
-timing was changed for them.
+can be ejected`, 3bc795b). Finding 8 was a kernel fault against the spec and is fixed (a room counts goods
+already on their way as help coming). Findings 1, 2, 3, 5 and 6 stay open for the owner; no rule, price,
+speed or timing was changed for them.
 # Room programs: the first measurements
 
 The room programs (`docs/superpowers/specs/2026-12-16-room-programs-design.md`) are measured here before
@@ -89,7 +90,8 @@ in Debug, so the quick suite plays five, about seventy seconds in Debug, and the
 | Both decisions built, no give-ups: seeds 1 to 500 and every seed above 500 that ever failed (502, 526, 543, 584, 722, 730, 816, 911, 924, 984, 1054, 1060, 1273, 1330, 1382, 1488, 1598, 1661, 1680, 1731, 1741, 1793, 1914, 1944), on each vessel; Release, 15 and 27 minutes | 0 of 524 failed | 0 of 524 failed |
 | Review fix round 1, the same set: a room is remedied only once the false-cause check accepts its reading, a refused re-order fails the session, a re-order keeps its recipe and rooms, the random part ejects any good one time in four | 39 of 524 failed (below) | not finished (stopped to correct the player) |
 | The same set, with random play's two miscounts below corrected; Release, 14 and 25 minutes | 0 of 524 failed | 0 of 524 failed |
-| **Final code**, review fix round 2 (ruling R19: a recycling waits for Scrap on its way, is otherwise ordered again on an ordinary recipe, and only an order for Scrap is dropped), the same set; Release, 13 and 24 minutes | 0 of 524 failed | 0 of 524 failed |
+| Review fix round 2 (ruling R19: a recycling waits for Scrap on its way, is otherwise ordered again on an ordinary recipe, and only an order for Scrap is dropped), the same set; Release, 13 and 24 minutes | 0 of 524 failed | 0 of 524 failed |
+| **Final code**, finding 8 fixed (a room counts goods on their way as help coming), seeds 1 to 100 on each vessel | 0 of 100 failed; 71 seeds finished at another tick (median 10 later), because random play's remedies read the reading | 0 of 100 failed; 80 at another tick (median 10 later), the same reason |
 
 The full two thousand of each vessel run once more after Task 12 removes the old rules (the coordinator,
 2026-12-17); the slow test still plays them. The final set is the explicit test
@@ -156,10 +158,11 @@ run (2,000 of each) used `abandoned` 123 times and `abandoned, hold full` 9 time
 
 ### Findings
 
-Findings 1, 2, 3, 5, 6 and 8 are open: each needs a decision of the owner's, and fixing any one in the kernel
+Findings 1, 2, 3, 5 and 6 are open: each needs a decision of the owner's, and fixing any one in the kernel
 would add a rule the spec does not have. Each is pinned in `KnownStallTests` as it stands, and random play
 finishes it with the remedy named, which a player would have to find. Findings 4 and 7 were decided by the
-owner on 2026-12-17 and are built; random play no longer gives up on any order.
+owner on 2026-12-17 and are built; random play no longer gives up on any order. Finding 8 was a kernel
+fault against the spec and is fixed.
 
 1. **Two rooms can wait on each other for good, and both say somebody is making what they lack**
    (`Seed6_TwoRoomsWaitOnEachOther_UntilTheirFirstOrderIsCancelledAndOrderedAgain`; Stocked seeds 6, 59 and
@@ -178,7 +181,8 @@ owner on 2026-12-17 and are built; random play no longer gives up on any order.
    Mix filled the hold to 999 permille; the extractor's 20 kg would not fit; Reactor Alpha's synthesis waited
    779 milli-units short of a kit, reading `MissingMaterial` with somebody making it, and every room behind it
    waited on the reactor. No room read `StorageFull`, which is what the player needed to hear: ejecting Matter
-   Mix finishes it. Random play now ejects when the extractor or any line into the hold is stopped for room.
+   Mix finishes it. Since finding 8's fix a room also counts goods on their way to storage as help coming
+   even when storage is full and they cannot land, the same misreading in another place. Random play now ejects when the extractor or any line into the hold is stopped for room.
 3. **An order too large for the hold's Matter Mix plans its whole metal on hydrogen** (`Unfinished1_...`;
    Unfinished seed 1, Stocked seed 2). Seven Launch Pad units on a vessel that cannot mine plan 2,095
    syntheses: 210 t of hydrogen at the extractor's third of a kilogram a tick, some 630,000 ticks. Supplying
@@ -227,18 +231,21 @@ units, since review fix round 1). Only
    free-stock rule unchanged; the `ejectable` mark is gone. Random play now ejects as a person would (raw
    materials, then Scrap, then goods no order counts on, then any good, never what a waiting room needs),
    and `abandoned, hold full` is gone. Seed 911 finishes by ejecting.*
-8. **A room says nobody is making what it lacks while it is on its way home** (review fix round 2, ruling
-   R19 point 4; `ARoomSaysNobodyIsMakingIt_WhileWhatItLacksIsOnItsWayHome`). A cancel left a press run as
-   80 kg of Scrap waiting in Factory Alpha; a recycling that needs it reads `MissingMaterial` with
-   `SomebodyIsMakingIt` false the whole time the Scrap is put down and carried home, and then finishes
-   without the player. `SomebodyMakes` counts a passive source and a job with runs left, nothing else, so
-   goods already made and coming home (Scrap, or by the same code a finished job's goods on their return)
-   are not help coming. The docs disagree with each other: `SomebodyMakes`'s doc comment defines it that
-   narrowly ("a job left that makes it"), while `FacilityInstance.SomebodyIsMakingIt` says "whether something
-   will bring Missing without the player" and Decision 6 says the room "says whether help is coming". The
-   screen's `NOBODY IS MAKING THEM` would tell the player to act where waiting is the answer, and random
-   play's remedy would have cancelled such an order; it now waits for Scrap on its way (R19, 1). Not changed
-   in the kernel.
+8. **Resolved.** **A room said nobody is making what it lacks while it was on its way home** (review fix
+   round 2, ruling R19 point 4; `ARoomSaysSomebodyIsMakingIt_WhileWhatItLacksIsOnItsWayHome`, turned round
+   by the fix). A cancel left a press run as 80 kg of Scrap waiting in Factory Alpha; a recycling that needs
+   it read `MissingMaterial` with `SomebodyIsMakingIt` false the whole time the Scrap was put down and
+   carried home, and then finished without the player. `SomebodyMakes` counted a passive source and a job
+   with runs left, nothing else, so goods already made and coming home (Scrap, or a finished job's goods on
+   their return) were not help coming. Both doc comments defined it that narrowly: the field's opened with
+   "whether something will bring Missing without the player" but then named only the source and the jobs,
+   so the first version of this entry overstated it. Spec Decision 6 says the room "says whether help is
+   coming", and that is what binds. *Fixed: `SomebodyMakes` now also counts what is already made and on its
+   way to storage (Scrap waiting in a room, a return or unloading to the hold not fully landed, a run of an
+   order's job in hand or waiting to be put down, whatever its order), any amount; a delivery to a slot,
+   goods set aside for or staying in another room, and a pad's hold nobody unloads are not. `RoomTests`
+   pins each case. Goods that cannot land for a full storage still count, which is finding 2's misreading
+   and stays open with it. A reading only: no room calls, waits, orders or hauls differently.*
 
 What the remedies counted as ordinary, and not findings: cancelling and ordering again an order whose
 planned stock another order took (`reorder (double-booked)`, counted so only when the hold's free stock is

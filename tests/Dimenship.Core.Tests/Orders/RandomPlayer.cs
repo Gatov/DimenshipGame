@@ -401,8 +401,8 @@ internal sealed class RandomPlayer
                     return $"storage has {FreeInHold(missing.Item)} of {missing.Item} free, a kit's {kit.Quantity}";
                 }
 
-                var makes = SomebodyMakes(room.Id, missing.Item);
-                return makes == room.SomebodyIsMakingIt ? null : $"somebody making it is {makes}";
+                var makes = SomebodyMakes(room.Id, missing.Item) || OnItsWayToStorage(missing.Item);
+                return makes == room.SomebodyIsMakingIt ? null : $"help coming is {makes}";
 
             case RoomWait.WaitingForDelivery:
                 if (room.Batch is not { } batch)
@@ -449,6 +449,21 @@ internal sealed class RandomPlayer
 
         return false;
     }
+
+    /// <summary>
+    /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
+    /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
+    /// unloading to storage not fully landed, or a run of an order's job in hand or waiting to be put down.
+    /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
+    /// still read <see cref="SomebodyMakes"/> alone, as before.
+    /// </summary>
+    private bool OnItsWayToStorage(ItemId item) =>
+        (item == Catalog.Scrap && State.Vessel.Facilities.Any(f => f.PendingScrap > 0))
+        || State.Tasks.All.Any(t => !t.IsFinished
+            && (((t.Purpose == HaulPurpose.Return || t.Purpose == HaulPurpose.Unload)
+                 && t.Transfer.Item == item && t.Transfer.To == Hold && t.MovedQuantity < (t.Transfer.Quantity ?? 0))
+                || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && State.Orders.Owning(t.Id) is not null
+                    && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)));
 
     /// <summary>Whether a built passive source makes the item, or a job of an order not held, in another room, has runs of it left.</summary>
     private bool SomebodyMakes(ExecutorId? waiting, ItemId item)

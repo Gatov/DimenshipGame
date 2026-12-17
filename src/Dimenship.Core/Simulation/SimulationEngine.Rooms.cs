@@ -319,15 +319,24 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Whether anything will make an item without the player (Decision 6): a built passive source set
-    /// up for it (the extractor's hydrogen), or an unfinished order not held with a job left that makes
-    /// it. A held order is passed over, so it is making nothing until it is released. A job in the
-    /// waiting room itself is passed over too: it sits behind the job that waits, and a room never
-    /// skips its first job, so it cannot run first and would read as help that never comes.
+    /// Whether help is coming for an item a room lacks (Decision 6: the room "says whether help is
+    /// coming"), which is whether some of it will reach storage without the player: a built passive
+    /// source set up for it (the extractor's hydrogen); an unfinished order not held with a job left that
+    /// makes it; or some of it already made and on its way to storage (<see cref="OnItsWayToStorage"/>).
+    /// Any amount counts, as any job with a run left does: when what lands is not enough, the reading
+    /// turns false by itself. A held order's jobs are passed over, so it is making nothing until it is
+    /// released. A job in the waiting room itself is passed over too: it sits behind the job that waits,
+    /// and a room never skips its first job, so it cannot run first and would read as help that never
+    /// comes.
     /// <para>
     /// A job in another room is counted even when that room could be stuck behind something of its
-    /// own; telling which jobs can come first would be predicting the rooms, and the reading stays a
-    /// plain question of whether an order means to make it.
+    /// own, and goods on their way are counted even when storage is full and they cannot land yet
+    /// (random play's finding 2, which stays open): telling which can come first would be predicting
+    /// the rooms, and the reading stays a plain question of whether anything means to bring it. Goods
+    /// set aside for or staying in another room, a delivery to a slot, and cargo in a pad's hold that
+    /// nobody is unloading are not coming. Before random play's finding 8 only the source and the jobs
+    /// were counted, and a recycling told nobody is making the Scrap a cancel had left in a room on its
+    /// way home. A reading only: no room calls, waits or hauls by it.
     /// </para>
     /// </summary>
     private bool SomebodyMakes(FacilityInstance waiting, ItemId item)
@@ -353,6 +362,46 @@ public sealed partial class SimulationEngine
                 {
                     return true;
                 }
+            }
+        }
+
+        return OnItsWayToStorage(item);
+    }
+
+    /// <summary>
+    /// Whether some of an item is already made and will reach the main storage by itself: Scrap a cancel
+    /// left waiting in a room; a return or an unloading to storage not yet fully landed, which counts
+    /// goods in a room that are leaving and cargo aboard alike; or a run of an order's job in hand or
+    /// waiting to be put down, whatever its order (a cancelled order's last run is finished, and its
+    /// goods go home). Each is something the player need not do anything for.
+    /// </summary>
+    private bool OnItsWayToStorage(ItemId item)
+    {
+        if (item == Catalog.Scrap && State.Vessel.Facilities.Any(f => f.PendingScrap > 0))
+        {
+            return true;
+        }
+
+        var hold = State.Vessel.Hold;
+        foreach (var task in State.Tasks.All)
+        {
+            if (task.IsFinished)
+            {
+                continue;
+            }
+
+            if (task.Purpose is HaulPurpose.Return or HaulPurpose.Unload
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && transfer.Item == item && transfer.To == hold && task.MovedQuantity < quantity)
+            {
+                return true;
+            }
+
+            if (task.IsProduce && (task.RunActive || task.RunAwaitingDeposit)
+                && State.Orders.Owning(task.Id) is not null
+                && Catalog.Schematics.Get(task.Produce.Schematic).Output.Item == item)
+            {
+                return true;
             }
         }
 

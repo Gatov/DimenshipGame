@@ -430,9 +430,11 @@ public sealed class FacilityInstance : IExecutorInstance
     public ItemAmount? Missing { get; set; }
 
     /// <summary>
-    /// Whether something will bring <see cref="Missing"/> without the player (Decision 6's
-    /// <c>NOBODY IS MAKING THEM</c>): a built passive source makes it, or an unfinished order not held
-    /// has a job left that does.
+    /// Whether help is coming for <see cref="Missing"/> (Decision 6's <c>NOBODY IS MAKING THEM</c> when
+    /// false): some of it will reach storage without the player, because a built passive source makes it,
+    /// an unfinished order not held has a job left that does, or some is already made and on its way to
+    /// storage (Scrap waiting in a room, a return or unloading not yet landed, a run in hand). The one
+    /// definition is the engine's <c>SomebodyMakes</c>; a reading only.
     /// </summary>
     public bool SomebodyIsMakingIt { get; set; }
 }

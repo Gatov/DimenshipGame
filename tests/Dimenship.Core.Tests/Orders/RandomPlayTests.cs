@@ -125,6 +125,9 @@ public class RandomPlayTests
 [Explicit("a single session, run by hand")]
 public class RandomPlaySession
 {
+    /// <summary>Seeds 1 to 100, which finding 8's fix compares finishing ticks on before and after.</summary>
+    public const string FirstHundred = "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100";
+
     [TestCase(PlayedVessel.Stocked, 1)]
     [TestCase(PlayedVessel.Unfinished, 1)]
     [TestCase(PlayedVessel.Unfinished, 2)]
@@ -157,6 +160,8 @@ public class RandomPlaySession
 
     [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedAbove500)]
     [TestCase(PlayedVessel.Unfinished, RandomPlayTests.FailedAbove500)]
+    [TestCase(PlayedVessel.Stocked, RandomPlaySession.FirstHundred)]
+    [TestCase(PlayedVessel.Unfinished, RandomPlaySession.FirstHundred)]
     [TestCase(PlayedVessel.Stocked, "45,48,53,71,105,115,128,132,134,135,136,154,161,166,179,206,207,219,285,294,307,313,330,355,356,373,375,380,381,402,443,460,477,478,493,497,584,1273,1741")]
     [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
     public void PlayThese(PlayedVessel vessel, string seeds)
