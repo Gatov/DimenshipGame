@@ -1,0 +1,102 @@
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.Core.Orders;
+
+/// <summary>
+/// A room as planning sees it: a built, commandable factory or reactor, how fast it works, the work
+/// already listed for it, and what it was last set up for (room programs spec, Decision 3).
+/// <para>
+/// <paramref name="ListedTicks"/> is the ticks of work its unfinished jobs still have. A room is
+/// chosen by when it would finish, counting that work, so a free room with a slow line home can lose
+/// to a busy one: counting runs alone once sent pressing to Factory Gamma, whose line home is the
+/// slowest aboard. <paramref name="LastRecipe"/> is null for a room never set up, which pays no
+/// changeover for its first recipe; <paramref name="SwitchOverTicks"/> is what any other change costs.
+/// </para>
+/// </summary>
+public sealed record RoomView(
+    ExecutorId Id,
+    FacilityType Type,
+    long WorkRatePerTick,
+    long ListedTicks,
+    SchematicId? LastRecipe,
+    long SwitchOverTicks);
+
+/// <summary>
+/// What <see cref="OrderPlanner"/> reads of the world, and nothing more: storage as it stands, the
+/// rooms, the lines between them, and the orders already counting on stock.
+/// <para>
+/// An interface rather than the engine, so planning is a pure function a test drives with a
+/// hand-written vessel and the engine answers in one place (Task 4). Planning that read the state
+/// directly would be tested only through ticks, where a number under the test can move for a reason
+/// that has nothing to do with planning.
+/// </para>
+/// <para>
+/// Every list is in declaration order and every quantity in milli-units, as everywhere in the kernel;
+/// planning breaks ties by that order, so an answer in hash order would make two machines plan the
+/// same request differently.
+/// </para>
+/// </summary>
+public interface IOrderWorld
+{
+    /// <summary>Every recipe in the world, unlocked or not, in declaration order.</summary>
+    SchematicCatalog Schematics { get; }
+
+    /// <summary>Resource Storage: where every input is called from and every output goes home to (Decision 4).</summary>
+    StorageId Storage { get; }
+
+    /// <summary>The built, commandable rooms, in declaration order. A passive source is never one.</summary>
+    IReadOnlyList<RoomView> Rooms { get; }
+
+    /// <summary>
+    /// What storage holds of <paramref name="item"/> and has not set aside for a call or a delivery.
+    /// Other orders' counting on it does not lower it (Decision 6): two orders may count on the same stock.
+    /// </summary>
+    long Free(ItemId item);
+
+    bool IsUnlocked(SchematicId schematic);
+
+    /// <summary>
+    /// Whether a mining trip could bring more: a bot some site with a yield requires is aboard, away,
+    /// or being made. A vessel that cannot mine plans on hydrogen (kilogram economy, Decision 5).
+    /// </summary>
+    bool CanMine { get; }
+
+    /// <summary>
+    /// Whether a passive source is set up to make <paramref name="item"/>, so it arrives in storage by
+    /// itself. Such an item is never a job, and never a shortage either: it comes without the player
+    /// doing anything.
+    /// </summary>
+    bool IsMadePassively(ItemId item);
+
+    /// <summary>The fastest built line from one storage to another, in milli-units a tick; null when no built line joins them.</summary>
+    long? FastestLine(StorageId from, StorageId to);
+
+    /// <summary>The storage a room works out of.</summary>
+    StorageId BufferOf(ExecutorId room);
+
+    /// <summary>
+    /// Where a bot goes once made, which storage never holds (Decision 7): non-null for a bot, null
+    /// for everything else, whose way home is the line to <see cref="Storage"/>.
+    /// </summary>
+    StorageId? HangarFor(ItemId item);
+
+    /// <summary>
+    /// How many milli-units of bots the hangar still has room for (1,000 is one bot), once the bots
+    /// away and the bots other orders have still to make are counted (Decision 7). A bot that found no
+    /// place would sit in its factory for good, so an order for one is refused instead.
+    /// </summary>
+    long HangarPlacesLeft { get; }
+
+    /// <summary>
+    /// The unfinished orders that count on storage's <paramref name="item"/>, and how much each still
+    /// does, in rank order. Read to name double-booking, never to lower what this order may use.
+    /// </summary>
+    IReadOnlyList<(OrderId Order, long Quantity)> CountedOn(ItemId item);
+
+    /// <summary>
+    /// How full storage would be, in permille of full, with <paramref name="takenOut"/> gone and
+    /// <paramref name="putIn"/> added. Above 1,000 is <c>WILL OVERFILL STORAGE</c> (Decision 5).
+    /// </summary>
+    long StorageVolumeAfter(IReadOnlyList<ItemAmount> takenOut, IReadOnlyList<ItemAmount> putIn);
+}
