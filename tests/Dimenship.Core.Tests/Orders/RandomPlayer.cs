@@ -108,6 +108,9 @@ internal sealed class RandomPlayer
     private readonly HashSet<OrderId> _mined = new();
     private readonly Dictionary<ExecutorId, int> _cycleFor = new();
     private readonly Dictionary<OrderId, int> _unsendableFor = new();
+
+    /// <summary>What each order was placed as, so an order cancelled and placed again keeps its recipe and rooms.</summary>
+    private readonly Dictionary<OrderId, OrderRequest> _requests = new();
     private int _reorders;
     private long _passiveAt = -1;
     private Dictionary<TaskId, int> _runsBefore = new();
@@ -125,6 +128,35 @@ internal sealed class RandomPlayer
             : SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+    }
+
+    /// <summary>A player over a world a test built, for <see cref="CheckRooms"/>.</summary>
+    private RandomPlayer(SimulationEngine engine)
+    {
+        _vessel = PlayedVessel.Stocked;
+        _seed = 0;
+        _random = new Random(0);
+        _engine = engine;
+        _ledger = new MaterialLedger(_engine);
+        _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+        _runsBefore = State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
+    }
+
+    /// <summary>
+    /// The room check random play runs every tick, run on a world as a test left it, for
+    /// <see cref="FalseCauseTicks"/> ticks without advancing it: what it would fail a session with, or
+    /// null. It is how a test shows the check can fail (ruling R17).
+    /// </summary>
+    internal static string? CheckRooms(SimulationEngine engine)
+    {
+        var player = new RandomPlayer(engine);
+        string? fault = null;
+        for (var i = 0; i < FalseCauseTicks && fault is null; i++)
+        {
+            fault = player.EveryIdleRoomNamesATrueCause();
+        }
+
+        return fault;
     }
 
     private ContentCatalog Catalog => _engine.Catalog;
@@ -499,6 +531,11 @@ internal sealed class RandomPlayer
               + (plan.Shortages.Count > 0 ? $", short [{string.Join(", ", plan.Shortages.Select(x => $"{x.Item} {x.Quantity}"))}]" : "")
             : command.ToString();
         _actions.Add($"t{State.Clock.Tick} {said} -> {(accepted ? "accepted" + (result is CommandAccepted { Order: { } o } ? $" #{o}" : "") : "refused: " + ((CommandRefused)result).Reason)}");
+        if (command is PlaceOrder { Plan: var placed } && result is CommandAccepted { Order: { } placedId })
+        {
+            _requests[placedId] = placed.Request;
+        }
+
         fault = null;
         if (!expected.OrderBy(e => e.Key.Value).SequenceEqual(moved.OrderBy(e => e.Key.Value)))
         {
@@ -588,10 +625,13 @@ internal sealed class RandomPlayer
 
                 break;
             case 7:
-                // The raw materials only, as before the owner let anything be ejected, so a seed still
-                // plays the session its finding was pinned on; made goods are ejected by the finishing
-                // remedy, as a person would when storage is full, and by EjectTests.
-                var item = RawMaterials[_random.Next(RawMaterials.Length)];
+                // Mostly a raw material; one time in four any good with free stock, as a player may
+                // eject anything in storage (the owner, 2026-12-17).
+                var anyGood = _random.Next(4) == 0;
+                var stocked = Catalog.Items.Where(i => !i.Bot && FreeInHold(i.Id) > 0).Select(i => i.Id).ToList();
+                var item = anyGood && stocked.Count > 0
+                    ? stocked[_random.Next(stocked.Count)]
+                    : RawMaterials[_random.Next(RawMaterials.Length)];
                 var free = FreeInHold(item);
                 var quantity = free <= 0 ? 1_000 : 1 + (long)(_random.NextDouble() * free);
                 Do(new EjectStock(item, quantity), out fault, new Dictionary<ItemId, long> { [item] = -quantity });
@@ -868,9 +908,12 @@ internal sealed class RandomPlayer
                 continue;
             }
 
+            // Only a reading the room check accepts as true, held as long as the check takes to fail a
+            // false one: a remedy any sooner would cancel the order of a room that says "nobody is
+            // making it" beside a kit free in storage, and hide that stall as an ordinary re-order.
             var ticks = _blockedFor.GetValueOrDefault(room.Id) + 1;
             _blockedFor[room.Id] = ticks;
-            if (ticks < 2)
+            if (ticks < FalseCauseTicks || FalseCause(room, firsts) is not null)
             {
                 continue;
             }
@@ -883,10 +926,16 @@ internal sealed class RandomPlayer
                     return fault;
                 }
             }
-            else if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order
-                     && (fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item} and nobody is making it")) is not null)
+            else if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order && first.Job is { } job)
             {
-                return fault;
+                // Double-booking (spec Decision 6) is another order having used the stock: the hold's free
+                // stock is short of the kit. Anything else is counted apart, so it cannot hide there.
+                var kit = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.First(i => i.Item == missing.Item).Quantity;
+                var remedy = FreeInHold(missing.Item) < kit ? "reorder (double-booked)" : "reorder (kit free)";
+                if ((fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item} and nobody is making it", remedy)) is not null)
+                {
+                    return fault;
+                }
             }
         }
 
@@ -915,8 +964,7 @@ internal sealed class RandomPlayer
             _cycleFor.Clear();
             if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order)
             {
-                Count("cycle", order.Id);
-                if ((fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item}, told somebody is making it, and every maker waits behind a room's first job that waits too")) is not null)
+                if ((fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item}, told somebody is making it, and every maker waits behind a room's first job that waits too", "cycle")) is not null)
                 {
                     return fault;
                 }
@@ -956,7 +1004,7 @@ internal sealed class RandomPlayer
 
             if (!FeedsOnPassive(plan))
             {
-                if ((fault = CancelAndOrderAgain(order, $"order #{order.Id} waits on {PassiveBacklog(order)} of passively made input, and mined material now covers it")) is not null)
+                if ((fault = CancelAndOrderAgain(order, $"order #{order.Id} waits on {PassiveBacklog(order)} of passively made input, and mined material now covers it", "reorder on mined material")) is not null)
                 {
                     return fault;
                 }
@@ -1037,7 +1085,7 @@ internal sealed class RandomPlayer
             }
             else if (!MadePassively(item) && !SomebodyMakes(null, item))
             {
-                fault = CancelAndOrderAgain(order, $"order #{order.Id} waits for {short_} of {item} and nobody is making it");
+                fault = CancelAndOrderAgain(order, $"order #{order.Id} waits for {short_} of {item} and nobody is making it", "reorder (stock gone)");
             }
 
             if (fault is not null)
@@ -1271,11 +1319,12 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
-    /// Cancels an order and orders it again: the same goal for a storage order or a bot's, and what is
-    /// still owed for a slot's, planned from what storage holds now. A new plan that is refused, or
-    /// that would wait for the same material again with nothing to make it, is not placed.
+    /// Cancels an order and orders it again (<see cref="RequestAgain"/>), planned from what storage holds
+    /// now, counting it under <paramref name="remedy"/>. A new plan that would wait for what nothing aboard
+    /// makes is not placed (<c>dropped (nothing makes it)</c>); a new plan refused fails the session with
+    /// the refusal, because giving up on it in silence would hide a refusal a player meets.
     /// </summary>
-    private string? CancelAndOrderAgain(Order order, string why)
+    private string? CancelAndOrderAgain(Order order, string why, string remedy)
     {
         if (++_reorders > MostReorders)
         {
@@ -1293,19 +1342,31 @@ internal sealed class RandomPlayer
             return fault;
         }
 
-        Count("reorder", order.Id);
+        Count(remedy, order.Id);
         if (RequestAgain(order) is not { } request)
         {
             return null;
         }
 
+        // A new plan refused is not given up on: the session fails with the refusal's reason, so a
+        // refusal a player would meet is reported, not excused. An order for what nothing aboard makes
+        // (Scrap, finding 5) is counted apart: there is nothing to order again.
         var plan = _engine.PlanOrder(request);
         var goal = request.Goal;
-        if (plan.Refusal is not null || (plan.Jobs.Count == 0 && !IsMined(goal.Item) && !MadePassively(goal.Item)
-                                         && FreeInHold(goal.Item) < goal.Quantity))
+        if (plan.Refusal is { } refusal)
         {
-            _actions.Add($"t{State.Clock.Tick} not ordered again: {plan.Refusal ?? "nothing aboard could make it"}");
-            Count("dropped", order.Id);
+            return $"order #{order.Id} was cancelled to be ordered again ({remedy}: {why}), and its new plan, {request.Goal} to {request.Destination?.ToString() ?? "storage"}, was refused: {refusal}";
+        }
+
+        // The same with a recipe kept (fix C): a recycling ordered again when the Scrap it was planned on
+        // is gone plans a run short of Scrap, which nothing aboard makes, and would wait for ever.
+        var unmade = plan.Jobs.Count == 0 && !IsMined(goal.Item) && !MadePassively(goal.Item) && FreeInHold(goal.Item) < goal.Quantity
+            ? goal.Item
+            : plan.Shortages.Select(s => (ItemId?)s.Item).FirstOrDefault(i => !IsMined(i!.Value) && !MadePassively(i.Value) && !Catalog.Schematics.All.Any(m => m.Output.Item == i.Value));
+        if (unmade is { } nothing)
+        {
+            _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {nothing}");
+            Count("dropped (nothing makes it)", order.Id);
             return null;
         }
 
@@ -1360,11 +1421,9 @@ internal sealed class RandomPlayer
         {
             var size = Math.Min(part, left);
             var plan = _engine.PlanOrder(request with { Goal = request.Goal with { Quantity = size } });
-            if (plan.Refusal is not null)
+            if (plan.Refusal is { } refusal)
             {
-                _actions.Add($"t{State.Clock.Tick} part not ordered: {plan.Refusal}");
-                Count("dropped", order.Id);
-                continue;
+                return $"order #{order.Id} was cancelled to be ordered again in parts of {part}, and a part's plan, {size} of {request.Goal.Item}, was refused: {refusal}";
             }
 
             Do(new PlaceOrder(plan), out fault);
@@ -1404,10 +1463,17 @@ internal sealed class RandomPlayer
         }
         else if (Catalog.Item(goal.Item)!.Bot)
         {
-            goal = goal with { Quantity = goal.Quantity - order.Delivered };
+            // A bot of the order already on its way home lands in the hangar after the cancel too, so it
+            // is not ordered again (random play's seed 71 ordered it twice, and the hangar refused it).
+            var homing = Hauls(HaulPurpose.Return).Where(h => h.ForOrder == order.Id && h.Transfer.Item == goal.Item)
+                .Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
+            goal = goal with { Quantity = goal.Quantity - order.Delivered - homing };
         }
 
-        return goal.Quantity > 0 ? new OrderRequest(goal, order.Destination, order.AssemblyTarget) : null;
+        // The recipe and rooms the order was placed with are kept, so the order placed again is the one
+        // cancelled, planned from what storage holds now.
+        var asked = _requests.GetValueOrDefault(order.Id);
+        return goal.Quantity > 0 ? new OrderRequest(goal, order.Destination, order.AssemblyTarget, asked?.Recipe, asked?.Rooms) : null;
     }
 
     // ------------------------------------------------------------------------------------------------

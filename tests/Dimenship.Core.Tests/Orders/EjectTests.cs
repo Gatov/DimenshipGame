@@ -1,4 +1,6 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -78,6 +80,55 @@ public class EjectTests
 
         ledger.AdvanceUntil(() => order.IsFinished, 1_000, "the hydrogen order completes");
         Assert.That(order.State, Is.EqualTo(OrderState.Complete));
+    }
+
+    /// <summary>
+    /// Made goods mid-production (ruling R17): components a factory has called and its line has not yet
+    /// loaded are set aside for the room and cannot be ejected; only what is beyond the call is free.
+    /// </summary>
+    [Test]
+    public void AComponentAFactoryHasCalled_CannotBeEjected()
+    {
+        var engine = WithHold(new ItemAmount(Component, 84_000), new ItemAmount(TechnicalMaterials, 5_000));
+        var program = engine.Catalog.Programs[0].Id;
+        Assert.That(engine.Execute(new SetRoomProgram(FactoryA, program, 5)), Is.TypeOf<CommandAccepted>());
+        Order(engine, Module, 20_000, AssembleModules, FactoryA);
+        engine.Advance(1);
+        var calls = Hauls(engine, HaulPurpose.Call).Where(h => h.Transfer.Item == Component).ToList();
+        Assert.That((calls.Sum(h => h.Transfer.Quantity ?? 0), calls.Sum(h => h.LoadedQuantity) < 80_000, InHold(engine, Component) > 4_000),
+            Is.EqualTo((80_000L, true, true)), "fixture: five kits are called, and part of them still waits in storage");
+        var saved = WorldSave.Write(engine.Catalog, engine.State);
+
+        var refused = engine.Execute(new EjectStock(Component, 4_001));
+
+        Assert.That(refused, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)refused).Reason, Does.Contain("called by rooms"));
+        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(saved));
+        Assert.That(engine.Execute(new EjectStock(Component, 4_000)), Is.TypeOf<CommandAccepted>(), "only what is beyond the call is free");
+    }
+
+    /// <summary>
+    /// A construction unit set aside for a delivery to its slot (ruling R17) cannot be ejected while the
+    /// delivery has not loaded it. Reactor Beta's feed is kept busy one tick with Matter Mix queued before
+    /// it, so the delivery is made and set aside but waits its turn on the line.
+    /// </summary>
+    [Test]
+    public void AConstructionUnitSetAsideForADelivery_CannotBeEjected()
+    {
+        var engine = WithHold(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(MatterMix, 1_000_000));
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(MatterMix, 100_000, ResourceStorage, ReactorBBuffer)), ReactorBFeed);
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterReactorConstructionUnit, 1_000), ReactorBBuffer, ReactorB));
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
+        engine.Advance(1);
+        var delivery = Hauls(engine, HaulPurpose.Delivery).Single();
+        Assert.That((delivery.LoadedQuantity, InHold(engine, MatterReactorConstructionUnit)), Is.EqualTo((0L, 1_000L)),
+            "fixture: the delivery is made and has not loaded the unit");
+        var saved = WorldSave.Write(engine.Catalog, engine.State);
+
+        var refused = engine.Execute(new EjectStock(MatterReactorConstructionUnit, 1_000));
+
+        Assert.That(refused, Is.TypeOf<CommandRefused>());
+        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(saved));
     }
 
     [Test]

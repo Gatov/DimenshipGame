@@ -59,7 +59,8 @@ permille of Basic's time, under the 600 the test allows.
 vessel, or the unfinished vessel with its slots prepared by `PrepareSpace` as play goes. For 6,000 ticks,
 every 1 to 60 ticks, it does one thing a player can: order any item to storage, a bot to the hangar, a
 construction unit or the bulkheads a slot still owes to a slot (one order in five with its jobs put in
-random built rooms); cancel, hold, release or re-rank an order; eject; change a room's program or batch;
+random built rooms); cancel, hold, release or re-rank an order; eject (a raw material, or one time in four
+any good with free stock); change a room's program or batch;
 launch; unload a pad; recycle Scrap or prepare a slot. Refusals are logged and ignored. After every tick,
 and around every accepted command, it checks three things: nothing appeared or vanished
 (`MaterialLedger`, which counts storages, belts, runs in hand as their inputs, waiting Scrap and bots
@@ -85,11 +86,23 @@ in Debug, so the quick suite plays five, about seventy seconds in Debug, and the
 | With finding 4's remedy, seeds 1 to 2,000 (slow, Release, about 54 and 100 minutes) | 1 of 2,000 failed (seed 730: random play's own remedy supplied a sliver of Matter Mix into a nearly full hold and ejected it again) | 35 of 2,000 failed (34 finding 6; seed 911 the room reading below, then finding 7) |
 | With the room reading fixed and findings 6 and 7's remedies, seeds 1 to 2,000 (slow, about 54 and 105 minutes) | 0 of 2,000 failed | 1 of 2,000 failed (seed 10: random play ejected the hydrogen a reactor was waiting for each time the extractor brought it) |
 | Random play never ejects what a room waits for, seeds 1 to 2,000 (slow) | 0 of 2,000 failed | stopped part way, superseded by the owner's decisions on findings 4 and 7 |
-| **Final code** (both decisions built, no give-ups): seeds 1 to 500 and every seed above 500 that ever failed (502, 526, 543, 584, 722, 730, 816, 911, 924, 984, 1054, 1060, 1273, 1330, 1382, 1488, 1598, 1661, 1680, 1731, 1741, 1793, 1914, 1944), on each vessel; Release, 15 and 27 minutes | 0 of 524 failed | 0 of 524 failed |
+| Both decisions built, no give-ups: seeds 1 to 500 and every seed above 500 that ever failed (502, 526, 543, 584, 722, 730, 816, 911, 924, 984, 1054, 1060, 1273, 1330, 1382, 1488, 1598, 1661, 1680, 1731, 1741, 1793, 1914, 1944), on each vessel; Release, 15 and 27 minutes | 0 of 524 failed | 0 of 524 failed |
+| Review fix round 1, the same set: a room is remedied only once the false-cause check accepts its reading, a refused re-order fails the session, a re-order keeps its recipe and rooms, the random part ejects any good one time in four | 39 of 524 failed (below) | not finished (stopped to correct the player) |
+| **Final code**, the same set, with random play's two miscounts below corrected; Release, 14 and 25 minutes | 0 of 524 failed | 0 of 524 failed |
 
 The full two thousand of each vessel run once more after Task 12 removes the old rules (the coordinator,
 2026-12-17); the slow test still plays them. The final set is the explicit test
 `RandomPlay_FirstFiveHundred_AndEverySeedThatEverFailed`.
+
+The 39 of fix round 1 were random play's own, which the old `dropped` had hidden. In 25 (seeds 45, 48, 53, 105
+and others) a recycling order whose Scrap had gone was ordered again with its recipe kept, planned a run short
+of Scrap, which nothing makes, and was cancelled and ordered again until the session passed 500 re-orders;
+random play now drops a re-order whose new plan is short of what nothing aboard makes, as it already dropped
+an order for Scrap itself (`dropped (nothing makes it)`). In 14 (seed 71 first) a bot order was cancelled with
+one of its bots on its way home, and ordered again for that bot too; the hangar refused it, rightly (`The
+hangar has no place for another bot.`): the cancelled order's bot still lands. Random play now orders again
+what the cancelled order will not bring, as it already did for a slot's deliveries. A player who made the same
+mistake meets the same refusal and can answer it by ordering one fewer; nothing in the kernel was changed.
 
 No session ever failed the material check, the full-storage check or a save's twin. One failed a room's
 cause, once the check was held to the spec's "rooms, pads and the extractor all wait and say STORAGE
@@ -103,29 +116,35 @@ modules waited in its buffer for room in a full hold, and the order they belonge
 until they landed. The call phase gave every empty room with no first job `NoOrders` without asking what
 was still leaving it, though the kernel asks it for a refused call and mid-batch. It now says
 `StorageFull` there. Pinned by `ARoomWithNoJobLeft_WhoseGoodsCannotGoHome_SaysStorageIsFull` and the seed
-by `Unfinished911_...`.
+by `Unfinished911_...` until review fix round 1 moved the seed (finding 7 is now pinned on seed 171).
 
 ### The remedies used
 
 On the final code, the final set above (524 sessions of each vessel). A remedy used on an order is also
 counted by the orders it was used on; an order cancelled and ordered again is a new order, so each
-counts once.
+counts once. Since review fix round 1 each cancel and new order is counted under the reason it was made,
+and only one: an order the player cancels and does not order again is counted under that reason and under
+`dropped (nothing makes it)` as well.
 
 | Remedy | Stocked: uses (orders) | Unfinished: uses (orders) |
 | :--- | ---: | ---: |
-| supply mined material | 35,417 | 54,410 |
-| cancel and order again (`reorder`) | 2,494 (2,494) | 5,255 (5,255) |
-| eject | 719 | 1,677 |
-| release | 610 (610) | 952 (952) |
-| unload | 46 | 0 |
-| `dropped`: not ordered again (refused, or nothing aboard makes it) | 598 (598) | 1,008 (1,008) |
-| `reorder in parts` (finding 3) | 216 (216) | 315 (315) |
-| `cycle` (finding 1) | 11 (11) | 1 (1) |
-| `prepare` (finding 6) | 0 | 35 (35) |
+| supply mined material | 34,987 | 54,844 |
+| `reorder (double-booked)`: a room lacks what nobody makes, and the hold's free stock is short of the kit | 1,341 (1,341) | 2,413 (2,413) |
+| `reorder (stock gone)`: an order with no job left waits for stock nobody makes | 605 (605) | 1,003 (1,003) |
+| `reorder on mined material`: an order waiting on hydrogen, once mined material pays for a new plan | 712 (712) | 1,595 (1,595) |
+| `reorder (kit free)`: the same, with the kit free in the hold but no built line from it to the room | 0 | 0 |
+| eject | 1,668 | 3,090 |
+| release | 586 (586) | 932 (932) |
+| unload | 42 | 0 |
+| `dropped (nothing makes it)`: not ordered again, an order for Scrap or one whose new plan is short of it | 644 (644) | 1,059 (1,059) |
+| a new plan refused (fails the session) | 0 | 0 |
+| `reorder in parts` (finding 3) | 248 (248) | 362 (362) |
+| `cycle` (finding 1) | 8 (8) | 0 |
+| `prepare` (finding 6) | 0 | 20 (20) |
 
 `abandoned` and `abandoned, hold full` are gone with findings 4 and 7: random play gives up on no order.
-The last order finished by tick 119,630 on the stocked vessel (median 23,104) and 153,941 on the unfinished
-one (median 42,892), inside the 200,000 the brief allows. Before the owner's decisions, the second slow
+The last order finished by tick 124,791 on the stocked vessel (median 23,014) and 156,460 on the unfinished
+one (median 43,576), inside the 200,000 the brief allows. Before the owner's decisions, the second slow
 run (2,000 of each) used `abandoned` 123 times and `abandoned, hold full` 9 times.
 
 ### Findings
@@ -136,8 +155,8 @@ finishes it with the remedy named, which a player would have to find. Findings 4
 owner on 2026-12-17 and are built; random play no longer gives up on any order.
 
 1. **Two rooms can wait on each other for good, and both say somebody is making what they lack**
-   (`Seed72_TwoRoomsWaitOnEachOther_UntilTheirFirstOrderIsCancelledAndOrderedAgain`; Stocked seeds 6, 59 and
-   72 in the first hundred). A room never skips its first job (`RoomList`). Factory Alpha's first job lacked
+   (`Seed6_TwoRoomsWaitOnEachOther_UntilTheirFirstOrderIsCancelledAndOrderedAgain`; Stocked seeds 6, 59 and
+   72 in the first hundred, and 6, 50, 103, 151 and 208 on the final code). A room never skips its first job (`RoomList`). Factory Alpha's first job lacked
    Components that only a press job behind Factory Gamma's first job would make, and Gamma's first job lacked
    Components that only a press job behind Alpha's would make. Both read `MissingMaterial` with
    `SomebodyIsMakingIt` true, which is right by `SomebodyMakes`'s documented reading ("a job in another room
@@ -147,7 +166,8 @@ owner on 2026-12-17 and are built; random play no longer gives up on any order.
    the components the first order planned on were taken by another. Random play's remedy waits ten game
    minutes after every room that could make the item is itself waiting, transitively.
 2. **A full hold stops the extractor, and the reactor waiting on its hydrogen says somebody is making it**
-   (`Seed24_AFullHoldStopsTheExtractor_WhileTheReactorReadsSomebodyIsMakingIt_UntilMatterMixIsEjected`). Matter
+   (`Seed150_AFullHoldStopsTheExtractor_WhileTheReactorReadsSomebodyIsMakingIt_UntilMatterMixIsEjected`; found on
+   Stocked seed 24, pinned on seed 150 since review fix round 1). On seed 24, Matter
    Mix filled the hold to 999 permille; the extractor's 20 kg would not fit; Reactor Alpha's synthesis waited
    779 milli-units short of a kit, reading `MissingMaterial` with somebody making it, and every room behind it
    waited on the reactor. No room read `StorageFull`, which is what the player needed to hear: ejecting Matter
@@ -177,8 +197,9 @@ owner on 2026-12-17 and are built; random play no longer gives up on any order.
 5. **An order for Scrap is accepted and waits for what nothing makes** (`AnOrderForScrap_IsAccepted_AndWaitsForWhatNothingMakes`;
    three in Stocked seed 1 alone). The plan has no job and a bare shortage of Scrap, the same shape as a
    shortage of mined Matter Mix, so a screen cannot tell "mine it" from "nothing makes it" by the plan.
-   Only a cancel makes Scrap. Random play cancels it and does not order it again (`dropped`, which also
-   counts re-orders refused or with nothing to make them).
+   Only a cancel makes Scrap. Random play cancels it and does not order it again (`dropped (nothing makes
+   it)`, which also counts a recycling ordered again whose new plan is short of Scrap; a refused new plan is
+   not counted there, it fails the session).
 
 6. **An order to a bare slot is accepted and waits, unnamed, until the player prepares the space**
    (`AnOrderToABareSlot_WaitsUnnamed_UntilItsSpaceIsPrepared`; 34 of the first slow run's 35 unfinished-vessel
@@ -187,7 +208,8 @@ owner on 2026-12-17 and are built; random play no longer gives up on any order.
    goods made. Preparing the space delivers it, but preparing is not among the remedies the brief names,
    and nothing on the order says it is waiting for that. Random play prepares the space after 2,000 ticks
    (`prepare`).
-7. **Resolved (3bc795b).** **The hold can fill with goods nothing removes, and then no remedy is left** (`Unfinished911_...`). Only
+7. **Resolved (3bc795b).** **The hold can fill with goods nothing removes, and then no remedy is left** (`Unfinished171_...`; found on Unfinished seed 911, pinned on seed 171, which ejects a bulkhead and two dock
+units, since review fix round 1). Only
    Matter Mix, Hydrogen and Basic Metals are ejectable. Seed 911 filled the hold to 999 permille with
    components, modules, frames and construction units ordered to storage; with the ejectable stock gone,
    no mined material could come in and a room's last goods could not go home. The spec's two ways out
@@ -200,5 +222,13 @@ owner on 2026-12-17 and are built; random play no longer gives up on any order.
    and `abandoned, hold full` is gone. Seed 911 finishes by ejecting.*
 
 What the remedies counted as ordinary, and not findings: cancelling and ordering again an order whose
-planned stock another order took (`reorder`), which is the planner's documented supply rule, and
-supplying Matter Mix to rooms waiting for it.
+planned stock another order took (`reorder (double-booked)`, counted so only when the hold's free stock is
+short of the room's kit), which is the planner's documented supply rule, and supplying Matter Mix to rooms
+waiting for it. The first version of this paragraph also called every other cancel and new order ordinary,
+and it was not: random play remedied a room reading "missing, nobody makes it" on its second tick, before
+the false-cause check (three ticks) could fail a reading that was false, so a room told nobody makes it
+beside a full kit free and reachable in the hold would have been counted as an ordinary re-order and never
+reported (the review's Important 1). Since review fix round 1 such a room is remedied only once the check
+has held its reading three ticks and accepts it; a false one fails the session. On the final code none did
+(`reorder (kit free)` is 0), and `cycle`'s re-orders (finding 1), the re-orders on mined material (finding
+3's family) and the re-orders of an order whose stock went (`reorder (stock gone)`) are counted apart.

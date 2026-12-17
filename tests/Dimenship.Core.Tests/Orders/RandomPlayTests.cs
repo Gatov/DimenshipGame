@@ -1,4 +1,7 @@
 using System.Collections.Concurrent;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -78,12 +81,12 @@ public class RandomPlayTests
             foreach (var (remedy, count) in result.Remedies)
             {
                 remedies.AddOrUpdate(remedy, count, (_, sum) => sum + count);
+                seedsUsing.GetOrAdd(remedy, _ => new ConcurrentBag<int>()).Add(seed);
             }
 
             foreach (var (remedy, count) in result.RemedyOrders)
             {
                 remedyOrders.AddOrUpdate(remedy, count, (_, sum) => sum + count);
-                seedsUsing.GetOrAdd(remedy, _ => new ConcurrentBag<int>()).Add(seed);
             }
 
             if (saveAt is { } at)
@@ -111,7 +114,9 @@ public class RandomPlayTests
         }
 
         Assert.That(failures, Is.Empty,
-            $"{failures.Count} of {seeds} sessions failed, seeds {string.Join(", ", failures.Select(f => f.Seed).OrderBy(s => s))}:\n\n"
+            $"{failures.Count} of {seeds} sessions failed, seeds {string.Join(", ", failures.Select(f => f.Seed).OrderBy(s => s))}:\n"
+            + string.Join("\n", failures.OrderBy(f => f.Seed).Select(f => "  " + f.Fault.Split('\n')[0]))
+            + "\n\nThe first five in full:\n\n"
             + string.Join("\n\n", failures.OrderBy(f => f.Seed).Take(5).Select(f => f.Fault)));
     }
 }
@@ -152,6 +157,7 @@ public class RandomPlaySession
 
     [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedAbove500)]
     [TestCase(PlayedVessel.Unfinished, RandomPlayTests.FailedAbove500)]
+    [TestCase(PlayedVessel.Stocked, "45,48,53,71,105,115,128,132,134,135,136,154,161,166,179,206,207,219,285,294,307,313,330,355,356,373,375,380,381,402,443,460,477,478,493,497,584,1273,1741")]
     [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
     public void PlayThese(PlayedVessel vessel, string seeds)
     {
@@ -159,10 +165,46 @@ public class RandomPlaySession
         Parallel.ForEach(seeds.Split(',').Select(int.Parse), seed => results[seed] = RandomPlayer.Play(vessel, seed));
         foreach (var (seed, result) in results.OrderBy(r => r.Key))
         {
-            TestContext.Out.WriteLine($"seed {seed}: {(result.Fault is null ? "finished" : "FAILED")} at {result.FinishedAtTick}, "
+            TestContext.Out.WriteLine($"seed {seed}: {(result.Fault is null ? "finished" : "FAILED: " + result.Fault.Split('\n')[0])} at {result.FinishedAtTick}, "
                 + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}")));
         }
 
         Assert.That(results.Where(r => r.Value.Fault is not null).Select(r => r.Value.Fault), Is.Empty);
+    }
+}
+
+/// <summary>
+/// The gate's two checks can fail (ruling R17): a gate whose checks never fire says nothing, so each is
+/// shown failing on a world a test broke by hand.
+/// </summary>
+public class RandomPlayChecksTests
+{
+    [Test]
+    public void TheLedger_SaysSo_WhenStockVanishesByHand()
+    {
+        var engine = Shipped.StockedEngine();
+        var ledger = new MaterialLedger(engine);
+        Assert.That(ledger.StepAndCheck(), Is.Null, "fixture: an untouched tick changes nothing");
+
+        var hold = engine.State.Vessel.Storages.Single(s => s.Id == engine.State.Vessel.Hold);
+        var at = hold.Stock.FindIndex(s => s.Amount >= 1_000);
+        hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount - 1_000 };
+
+        Assert.That(ledger.StepAndCheck(), Does.Contain(hold.Stock[at].Item.Value));
+    }
+
+    [Test]
+    public void TheRoomCheck_SaysSo_WhenARoomReadsACauseThatIsFalse()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        engine.Advance(1);
+        var reactor = OrderEngine.Room(engine, DefaultVessel.ReactorA);
+        Assert.That((reactor.Batch is not null, RandomPlayer.CheckRooms(engine)), Is.EqualTo((true, (string?)null)),
+            "fixture: the reactor has called its kit and reads a true cause");
+
+        reactor.Wait = RoomWait.NoOrders;
+
+        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NoOrders"));
     }
 }
