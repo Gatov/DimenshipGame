@@ -13,6 +13,12 @@ namespace Dimenship.Core.Presentation;
 public sealed record RoomJobRow(OrderId Order, int Place, SchematicId Schematic, int Made, int Runs, bool Now, bool Held);
 
 /// <summary>
+/// A program the room could be given, as CHANGE lists it: its name, the text it would run at the room's
+/// batch, and whether it is the one the room is on.
+/// </summary>
+public sealed record ProgramChoice(ProgramId Id, string Label, IReadOnlyList<string> Lines, bool Current);
+
+/// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
 /// and 11): the program's name and the text it runs, printed from the program's own tree with the
 /// room's batch size; the batch size; why it waits, in words; how its recent time went; and its jobs in
@@ -39,6 +45,14 @@ public sealed record RoomReport(
     IReadOnlyList<(UtilizationCategory Category, int Percent)> Time,
     IReadOnlyList<RoomJobRow> Jobs)
 {
+    /// <summary>
+    /// The catalog's programs in declaration order, each worded at the room's batch, the room's own
+    /// marked current. CHANGE once printed every program at batch 1 beside a room set to 4, so the text
+    /// the player chose by was not the text the room would run (task 11 fix round 1, item 7). A property
+    /// beside the positional list, so a report built by hand needs none.
+    /// </summary>
+    public IReadOnlyList<ProgramChoice> Choices { get; init; } = Array.Empty<ProgramChoice>();
+
     /// <summary>The room's report, or null for an executor that is not a room or not in the snapshot.</summary>
     public static RoomReport? For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
     {
@@ -58,7 +72,12 @@ public sealed record RoomReport(
             state.Batch,
             WaitText.For(snapshot, catalog, room),
             Shares(executor.Utilization),
-            JobsOf(snapshot, room, state));
+            JobsOf(snapshot, room, state))
+        {
+            Choices = catalog.Programs
+                .Select(p => new ProgramChoice(p.Id, p.Label, ProgramText.Lines(p, state.Batch), p.Id == state.Program))
+                .ToList(),
+        };
     }
 
     /// <summary>

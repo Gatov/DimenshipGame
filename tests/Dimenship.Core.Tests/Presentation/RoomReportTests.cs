@@ -1,5 +1,6 @@
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -33,6 +34,28 @@ public class RoomReportTests
             (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
             (second.Id, 1, DefaultVessel.PressComponents, 0, 1, false, false),
         }));
+    }
+
+    [Test]
+    public void TheProgramsOnOffer_AreWordedAtTheRoomsBatch_AndTheCurrentOneIsMarked()
+    {
+        // Fix round 1, item 7: CHANGE listed every program at batch 1 beside a room set to 4, so the
+        // text the player chose by was not the text the room would run.
+        var engine = Shipped.Engine();
+        OrderEngine.Program(engine, DefaultVessel.FactoryA, OrderEngine.FullLoad, 4);
+
+        var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+
+        Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(Shipped.Catalog.Programs.Select(p => p.Id)));
+        foreach (var choice in report.Choices)
+        {
+            Assert.That(choice.Lines, Is.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(choice.Id)!, 4)), choice.Id.Value);
+        }
+
+        Assert.That(report.Choices.Single(c => c.Current).Id, Is.EqualTo(OrderEngine.FullLoad));
+        Assert.That(report.Choices.Single(c => c.Id == OrderEngine.Basic).Lines,
+            Is.Not.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(OrderEngine.Basic)!, 1)),
+            "fixture: the batch shows in the program's text");
     }
 
     [Test]

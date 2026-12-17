@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// <summary>
 /// A room's program, batch, wait, time and jobs in the inspector (room programs spec, "What the player
 /// sees" and Decisions 2, 10 and 11): the program's name and the text it runs, CHANGE listing the
-/// catalog's programs each with its own text, a batch stepper from 1 to 99, the wait in words, the time
+/// catalog's programs each with its own text at the room's batch (the current one marked CURRENT), a batch stepper from 1 to 99, the wait in words, the time
 /// shares, and the jobs in the order the room works them with the current one marked.
 /// <para>
 /// Every reading is <see cref="RoomReport"/>'s, and every change is one <see cref="SetRoomProgram"/>
@@ -38,6 +38,7 @@ public sealed partial class RoomControls : VBoxContainer
 
     private ExecutorId _room;
     private ProgramId _current;
+    private List<ProgramId> _choiceIds = new();
     private bool _syncing;
 
     public RoomControls(ShellContext context)
@@ -62,10 +63,6 @@ public sealed partial class RoomControls : VBoxContainer
         _choices = new VBoxContainer { Visible = false };
         _choices.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(_choices);
-        foreach (var program in ShellContent.Catalog.Programs)
-        {
-            _choices.AddChild(Choice(program));
-        }
 
         var batchRow = Row("BATCH");
         batchRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -126,6 +123,7 @@ public sealed partial class RoomControls : VBoxContainer
 
         _program.Text = $"{report.Program.ToUpperInvariant()} · BATCH {report.Batch}";
         _programText.Text = string.Join("\n", report.ProgramLines);
+        FillChoices(report.Choices);
 
         if (!_batch.GetLineEdit().HasFocus() && (int)_batch.Value != report.Batch)
         {
@@ -147,29 +145,61 @@ public sealed partial class RoomControls : VBoxContainer
                 j.Now)).ToArray());
     }
 
-    /// <summary>A program the room can be given: its name, CHOOSE, and the text it runs, printed from its own tree at batch 1.</summary>
-    private Control Choice(RoomProgram program)
+    /// <summary>
+    /// The programs CHANGE offers, as <see cref="RoomReport.Choices"/> words them: each at the room's batch,
+    /// the room's own marked CURRENT with no CHOOSE, since choosing it again would change nothing (task 11
+    /// fix round 1, item 7). The rows are built once and refreshed, so the list does not close under the cursor.
+    /// </summary>
+    private void FillChoices(IReadOnlyList<ProgramChoice> choices)
+    {
+        if (_choices.GetChildCount() != choices.Count)
+        {
+            foreach (var child in _choices.GetChildren())
+            {
+                _choices.RemoveChild(child);
+                child.QueueFree();
+            }
+
+            for (var i = 0; i < choices.Count; i++)
+            {
+                _choices.AddChild(Choice(i));
+            }
+        }
+
+        _choiceIds = choices.Select(c => c.Id).ToList();
+        for (var i = 0; i < choices.Count; i++)
+        {
+            var box = _choices.GetChild(i);
+            var head = box.GetChild(0);
+            head.GetChild<Label>(0).Text = choices[i].Label.ToUpperInvariant();
+            head.GetChild<Label>(1).Visible = choices[i].Current;
+            head.GetChild<Button>(2).Visible = !choices[i].Current;
+            box.GetChild<Label>(1).Text = string.Join("\n", choices[i].Lines);
+        }
+    }
+
+    /// <summary>One row of the CHANGE list: a name, CURRENT or CHOOSE, and the program's text.</summary>
+    private Control Choice(int index)
     {
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 0);
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        head.AddChild(new Label { Text = program.Label.ToUpperInvariant(), SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = ShellTheme.Strong });
+        head.AddChild(new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = ShellTheme.Strong });
+        var current = ShellTheme.Text("CURRENT", ShellTheme.Caption);
+        current.AddThemeColorOverride("font_color", ShellPalette.Accent);
+        head.AddChild(current);
         var choose = new Button { Text = "CHOOSE", FocusMode = FocusModeEnum.None };
         ShellTheme.ApplyGlass(choose);
-        var id = program.Id;
         choose.Pressed += () =>
         {
             _choices.Visible = false;
             _change.Text = "CHANGE";
-            Issue(new SetRoomProgram(_room, id, (int)_batch.Value));
+            Issue(new SetRoomProgram(_room, _choiceIds[index], (int)_batch.Value));
         };
         head.AddChild(choose);
         box.AddChild(head);
-
-        var text = ProgramLines();
-        text.Text = string.Join("\n", ProgramText.Lines(program, 1));
-        box.AddChild(text);
+        box.AddChild(ProgramLines());
         return box;
     }
 

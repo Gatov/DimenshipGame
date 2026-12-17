@@ -40,6 +40,17 @@ public class WaitTextTests
         Assert.That(Plain(Room(wait)), Is.EqualTo(text));
     }
 
+    [TestCase(RoomWait.NoPower)]
+    [TestCase(RoomWait.WaitingForDelivery)]
+    [TestCase(RoomWait.StorageFull)]
+    [TestCase(RoomWait.ChangingOver)]
+    [TestCase(RoomWait.None)]
+    public void ATimeShare_IsNamedAsTheWaitLineNamesTheWaitItCounts(RoomWait wait)
+    {
+        // Fix round 1, item 8: TIME read SHORT OF POWER beside a wait line reading NO POWER.
+        Assert.That(WaitText.Time(UtilizationWindow.CategoryOf(wait)), Is.EqualTo(Plain(Room(wait))));
+    }
+
     [Test]
     public void ARoomShortOfComponents_NobodyIsMaking_SaysSo()
     {
@@ -65,6 +76,28 @@ public class WaitTextTests
         var room = Room(RoomWait.MissingMaterial, new ItemAmount(Scrap, 80_000));
 
         Assert.That(Plain(room), Is.EqualTo("NEEDS 80 kg SCRAP · NOTHING ABOARD MAKES IT"));
+    }
+
+    [Test]
+    public void ARoomShortOfAMinedMaterial_NobodyIsBringing_IsToldOnlyMiningBringsIt_AsTheComposerSays()
+    {
+        // Fix round 1, item 5 (R27): the room and the composer say one thing about Matter Mix.
+        var room = Room(RoomWait.MissingMaterial, new ItemAmount(DefaultVessel.MatterMix, 250_000));
+
+        Assert.That(Plain(room), Is.EqualTo("NEEDS 250 kg MATTER MIX: MINING ONLY"));
+    }
+
+    [Test]
+    public void ARoomShortOfAMinedMaterial_ThatIsOnTheWay_IsStillToldItIsOnTheWay()
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot,
+            (DefaultVessel.FactoryB, Short(DefaultVessel.MatterMix, 250_000)));
+        var travelling = snapshot with
+        {
+            Tasks = snapshot.Tasks.Append(Haul(DefaultVessel.MatterMix, 500_000, DefaultVessel.FactoryABuffer, DefaultVessel.ResourceStorage)).ToList(),
+        };
+
+        Assert.That(WaitText.For(travelling, Shipped.Catalog, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 250 kg MATTER MIX · ON THE WAY"));
     }
 
     [Test]

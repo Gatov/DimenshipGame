@@ -228,4 +228,103 @@ public class OrderComposerModelTests
         Assert.That(model.Rooms, Is.Empty);
         Assert.That(model.QuantityUnits, Is.EqualTo(1));
     }
+
+    // Four behaviours the plan composer's tests pinned (ComposerModelTests, deleted at Task 11), ported to
+    // the order composer so a slot commissioning under the Build picker is still pinned (fix round 1, item 4).
+
+    [Test]
+    public void AnUnreadySlot_IsNotOfferedByBuild_UntilItsSpaceIsReady()
+    {
+        var vessel = new Vessel("unfinished_vessel");
+        var model = new OrderComposerModel(
+            ComposerTargets.Build(Vessel.Catalog, Vessel.Unfinished),
+            ComposerTargets.Produce(Vessel.Catalog, Vessel.Unfinished, item => item.Value, byRequest: true))
+        {
+            Planner = vessel.Engine.PlanOrder,
+            Placer = plan => vessel.Engine.Execute(new PlaceOrder(plan)),
+        };
+        model.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EqualTo(new[] { "dock_a" }),
+            "reactor_b, the factories and Pad 2 are bare hull, which nothing can be built in");
+
+        vessel.Engine.Execute(new PrepareSpace(ReactorB));
+        vessel.Tick();
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EqualTo(new[] { "dock_a" }),
+            "preparing is not ready");
+
+        vessel.Engine.State.Vessel.Facilities.Single(f => f.Id == ReactorB).Space.State = SpaceState.Ready;
+        vessel.Tick();
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EquivalentTo(new[] { "dock_a", "reactor_b" }));
+    }
+
+    [Test]
+    public void WhenTheSelectedSlotCommissions_TheSelectionFallsBackToTheFirst_AndApproveUnlocks()
+    {
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
+        model.Refresh(vessel.Engine.Snapshot);
+        var last = model.VisibleBuildTargets.Count - 1;
+        var leaving = model.VisibleBuildTargets[last].Facility;
+        model.SelectBuildTarget(last);
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>());
+        Assume.That(model.ApproveLocked);
+
+        vessel.Commission(leaving);
+        vessel.Tick();
+        var changed = model.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(changed, Is.True, "the view was not told to rebuild its picker");
+        Assert.That(model.VisibleBuildTargets.Select(t => t.Facility), Has.No.Member(leaving));
+        Assert.That(model.BuildIndex, Is.Zero);
+        Assert.That(model.SelectedBuildTarget!.Value.Facility, Is.EqualTo(model.VisibleBuildTargets[0].Facility));
+        Assert.That(model.ApproveLocked, Is.False, "APPROVE stayed locked for a slot the player never ordered");
+        Assert.That(model.Plan!.Request.AssemblyTarget, Is.EqualTo(model.VisibleBuildTargets[0].Facility),
+            "the plan was not made for the slot now selected");
+    }
+
+    [Test]
+    public void WhenAnotherSlotCommissions_TheSelectionFollowsItsFacility_AndTheLockHolds()
+    {
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
+        model.Refresh(vessel.Engine.Snapshot);
+        var last = model.VisibleBuildTargets.Count - 1;
+        var kept = model.VisibleBuildTargets[last].Facility;
+        model.SelectBuildTarget(last);
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>());
+
+        vessel.Commission(model.VisibleBuildTargets[0].Facility);
+        vessel.Tick();
+        model.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(model.BuildIndex, Is.EqualTo(last - 1), "the index was not moved to follow its facility");
+        Assert.That(model.SelectedBuildTarget!.Value.Facility, Is.EqualTo(kept));
+        Assert.That(model.ApproveLocked, Is.True);
+    }
+
+    [Test]
+    public void ASlotCommissioning_DoesNotUnlockAProduceOrderJustApproved()
+    {
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
+        model.Refresh(vessel.Engine.Snapshot);
+        var first = model.VisibleBuildTargets[0].Facility;
+        Produce(model, Component, 2);
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>());
+        var orders = vessel.Engine.Snapshot.Orders.Count;
+
+        vessel.Commission(first);
+        vessel.Tick();
+        model.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(model.ApproveLocked, Is.True, "a slot elsewhere reopened APPROVE on a placed order");
+        Assert.That(model.Approve(), Is.Null);
+        Assert.That(vessel.Engine.Snapshot.Orders.Count, Is.EqualTo(orders));
+    }
 }

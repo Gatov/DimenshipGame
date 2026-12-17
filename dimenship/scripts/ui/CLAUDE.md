@@ -133,13 +133,18 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
   inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, CHANGE listing
-  the catalog's programs with theirs (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
-  `SimulationEngine.MostBatchRuns`), WAIT, TIME shares and the room's jobs with the current one marked, and
+  `RoomReport.Choices`, the catalog's programs worded at the room's batch, the current one marked CURRENT with
+  no CHOOSE (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
+  `SimulationEngine.MostBatchRuns`), WAIT, TIME shares (named by `WaitText.Time`, so
+  the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and
   LOCAL STORAGE under them. A facility not on a program still reads its old QUEUE (`FacilityQueue`) until
   Task 12, and no row opens a plan. **A storage** lists HELD from `Presentation/HeldStock` (who holds it:
   a room's call, a delivery to a slot, an old plan's claim), which per item sums to the HELD figure beside
   the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
-  Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`;
+  Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`, armed for that item and
+  amount (`SubjectGate`): a change of either, by the player or by a refresh clamping the amount to what is left,
+  disarms, and so does any change of selection or the EJECT being hidden; the stepper's top and unit are set again
+  on a change of item from the last hold delivered, since a paused game delivers no snapshot;
   goods called and not loaded stay protected by the kernel, whose refusal the panel shows. The inspector's
   column scrolls vertically, because a room's controls above its storage outgrow the window. **It also prepares a bare slot** (unfinished vessel
   spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare

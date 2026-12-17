@@ -1,4 +1,7 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Planning;
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -245,6 +248,132 @@ public class OrderProjectionsTests
         var call = held.Single(h => h.Item == DefaultVessel.BasicMetals);
         Assert.That(call.For, Is.EqualTo("CALLED BY FACTORY ALPHA"));
         Assert.That(HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.DockAHold), Is.Empty);
+    }
+
+    [Test]
+    public void StockSetAsideForADelivery_IsListedAsToBeSent_AndSumsToTheHeldFigure()
+    {
+        // Fix round 1, item 10: a delivery out of the hold sets stock aside as a call does.
+        var engine = Shipped.Engine();
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.BasicMetals, 2_000_000), DefaultVessel.DockAHold));
+        Assert.That(plan.Refusal, Is.Null, "fixture: the delivery is refused");
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
+        var snapshot = AdvanceUntil(engine, s => s.Tasks.Any(t => t.Purpose == HaulPurpose.Delivery && t.State != TaskState.Complete)
+            && Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held > 0);
+
+        var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
+
+        SumsToTheHeldFigure(snapshot, held);
+        var pad = snapshot.Executors.Single(e => e.LocalStorage == DefaultVessel.DockAHold).Label.ToUpperInvariant();
+        Assert.That(held.Select(h => h.For), Does.Contain($"TO BE SENT TO {pad}"));
+    }
+
+    [Test]
+    public void ADeliveryToAStorageNoFacilityOwns_IsNamedByTheStoragesLabel_NeverItsId()
+    {
+        var engine = Shipped.Engine();
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.BasicMetals, 2_000_000), DefaultVessel.DockAHold));
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
+        var real = AdvanceUntil(engine, s => s.Tasks.Any(t => t.Purpose == HaulPurpose.Delivery && t.State != TaskState.Complete)
+            && Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held > 0);
+        // No shipped storage a delivery can reach is a storage alone; the pad is taken off the snapshot so
+        // its hold is one.
+        var snapshot = real with { Executors = real.Executors.Where(e => e.Id != DefaultVessel.DockA).ToList() };
+
+        var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
+
+        var label = snapshot.Storages.Single(s => s.Id == DefaultVessel.DockAHold).Label.ToUpperInvariant();
+        Assert.That(held.Select(h => h.For), Does.Contain($"TO BE SENT TO {label}"));
+        Assert.That(held.Select(h => h.For), Has.None.Contains(DefaultVessel.DockAHold.Value.ToUpperInvariant()));
+    }
+
+    [Test]
+    public void StockAnOldPlanClaims_IsListedAsHeldForThePlan_AndSumsToTheHeldFigure()
+    {
+        var engine = Shipped.Engine();
+        engine.Commit(new ProductionPlan(
+            new ItemAmount(DefaultVessel.BasicMetals, 500_000), DefaultVessel.FactoryABuffer,
+            new[]
+            {
+                new PlannedTask(new TaskScript(Array.Empty<Condition>(),
+                    new Transfer(DefaultVessel.BasicMetals, 500_000, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)),
+                    DefaultVessel.FactoryAFeed, 0),
+            },
+            Array.Empty<Unplannable>(), EstimatedTicks: 1));
+        var snapshot = engine.Snapshot;
+        Assume.That(Stock(snapshot, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held, Is.GreaterThan(0),
+            "fixture: the plan claims metal in the hold");
+
+        var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
+
+        SumsToTheHeldFigure(snapshot, held);
+        Assert.That(held.Single(h => h.Item == DefaultVessel.BasicMetals).For, Is.EqualTo($"HELD FOR PLAN #{snapshot.Plans[^1].Id}"));
+    }
+
+    // ---- What a cancel would scrap (fix round 1, item 6) -------------------------------------------
+    // Each case asks the projection, then cancels through the kernel and compares: the armed CANCEL
+    // warns of Scrap exactly when the kernel's own rule (ScrapRun) makes some.
+
+    private static long ScrapWaiting(SimulationEngine engine) =>
+        engine.Snapshot.Executors.Sum(e => e.Room?.PendingScrap ?? 0);
+
+    private static (bool Said, bool Scrapped) CancelAndCompare(SimulationEngine engine, OrderId order)
+    {
+        var said = OrderList.CancelScrapsARun(engine.Snapshot, Shipped.Catalog, order);
+        var before = ScrapWaiting(engine);
+        Assert.That(engine.Execute(new CancelOrder(order)), Is.InstanceOf<CommandAccepted>());
+        return (said, ScrapWaiting(engine) > before);
+    }
+
+    [Test]
+    public void CancellingAnOrderWhoseFactoryRunIsBeingMade_SaysTheRunBecomesScrap_AndItDoes()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 0 });
+
+        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL: THE RUN BEING MADE BECOMES SCRAP"));
+        Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((true, true)));
+    }
+
+    [Test]
+    public void CancellingAnOrderNoRoomHasStarted_SaysOnlyCancel_AndNothingBecomesScrap()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+
+        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
+    }
+
+    [Test]
+    public void CancellingAnOrderWhoseReactorRunIsBeingMade_SaysOnlyCancel_BecauseAReactorsRunFinishes()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 400_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.ReactorA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 0 });
+
+        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
+    }
+
+    [Test]
+    public void CancellingAnOrderBesideAnotherOrdersFactoryRun_SaysOnlyCancel()
+    {
+        var engine = Shipped.Engine();
+        OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        var second = OrderEngine.Order(engine, DefaultVessel.Component, 8_000);
+        AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 0 });
+
+        Assert.That(CancelAndCompare(engine, second.Id), Is.EqualTo((false, false)), "the run being made is the first order's");
+    }
+
+    private static void SumsToTheHeldFigure(WorldSnapshot snapshot, IReadOnlyList<HeldRow> held)
+    {
+        foreach (var item in snapshot.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Items)
+        {
+            Assert.That(held.Where(h => h.Item == item.Id).Sum(h => h.Amount), Is.EqualTo(item.Held), item.Id.Value);
+        }
     }
 
     private static ItemStock Stock(WorldSnapshot snapshot, StorageId storage, ItemId item) =>

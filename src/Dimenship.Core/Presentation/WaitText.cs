@@ -62,6 +62,26 @@ public static class WaitText
     }
 
     /// <summary>
+    /// A share of a room's time as TIME names it. A category a room's wait counts under is named as the
+    /// wait line names that wait (<c>NO POWER</c>, <c>WAITING FOR DELIVERY</c>), so the two readings beside
+    /// each other in the inspector never name one thing two ways: TIME once read <c>SHORT OF POWER</c> under
+    /// a wait reading <c>NO POWER</c> (task 11 fix round 1, item 8; the plan's copy is <c>NO POWER</c>).
+    /// </summary>
+    public static string Time(UtilizationCategory category) => category switch
+    {
+        UtilizationCategory.Working => "WORKING",
+        UtilizationCategory.Idle => "IDLE",
+        UtilizationCategory.WaitingForDelivery => "WAITING FOR DELIVERY",
+        UtilizationCategory.MissingMaterial => "MISSING MATERIAL",
+        UtilizationCategory.StorageFull => "STORAGE FULL",
+        UtilizationCategory.Throttled => "NO POWER",
+        UtilizationCategory.SwitchingOver => "CHANGING OVER",
+        UtilizationCategory.Held => "HELD",
+        // Visibly unworded rather than blank, or a throw out of a screen's render.
+        _ => $"UNWORDED ({category.ToString().ToUpperInvariant()})",
+    };
+
+    /// <summary>
     /// A room's wait as a screen shows it: <see cref="For(RoomState, ContentCatalog)"/>, sharpened by what
     /// the snapshot shows of the rest of the vessel when the room lacks material. Throws for an executor
     /// the snapshot does not have; answers the plain reading's <c>NO ORDERS</c> for one that is not a room.
@@ -167,7 +187,11 @@ public static class WaitText
         var needs = $"NEEDS {Amount(item, missing.Quantity)}";
         if (!room.SomebodyIsMakingIt)
         {
-            return NothingMakes(catalog, missing.Item)
+            // A mined material reads as the composer's warning does (Warnings, below), so the room and
+            // the plan never word one shortage two ways (fix round 1, item 5). Help coming (ON THE WAY,
+            // a loop) is read first, in the branch below, because the kernel says some is.
+            return Mined(catalog, missing.Item) ? $"{needs}: MINING ONLY"
+                : NothingMakes(catalog, missing.Item)
                 ? $"{needs} · NOTHING ABOARD MAKES {Pronoun(item, missing.Quantity)}"
                 : $"{needs} · NOBODY IS MAKING {Pronoun(item, missing.Quantity)}";
         }

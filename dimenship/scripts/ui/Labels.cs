@@ -248,21 +248,10 @@ public static class Labels
 
     /// <summary>
     /// A share of a room's time in the player's words (the room inspector's TIME, and the spec's
-    /// <c>WORKING 42%   WAITING FOR DELIVERY 58%</c>). The fallback names the category, so one appended to
-    /// the kernel without words here is visibly unworded rather than blank.
+    /// <c>WORKING 42%   WAITING FOR DELIVERY 58%</c>), worded by <see cref="WaitText.Time"/> beside the wait
+    /// line's words, so the two cannot name one wait two ways.
     /// </summary>
-    public static string Time(UtilizationCategory category) => category switch
-    {
-        UtilizationCategory.Working => "WORKING",
-        UtilizationCategory.Idle => "IDLE",
-        UtilizationCategory.WaitingForDelivery => "WAITING FOR DELIVERY",
-        UtilizationCategory.MissingMaterial => "MISSING MATERIAL",
-        UtilizationCategory.StorageFull => "STORAGE FULL",
-        UtilizationCategory.Throttled => "SHORT OF POWER",
-        UtilizationCategory.SwitchingOver => "CHANGING OVER",
-        UtilizationCategory.Held => "HELD",
-        _ => $"UNWORDED ({category.ToString().ToUpperInvariant()})",
-    };
+    public static string Time(UtilizationCategory category) => WaitText.Time(category);
 
     /// <summary>Why a committed plan could not supply something, in the same words a draft uses.</summary>
     public static string Unplannable(UnplannableReason reason) => reason switch

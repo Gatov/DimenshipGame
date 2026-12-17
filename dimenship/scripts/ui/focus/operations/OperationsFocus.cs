@@ -36,9 +36,6 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class OperationsFocus : PanelBase
 {
-    /// <summary>What the armed CANCEL says: its consequence, before the second press makes it so.</summary>
-    public const string CancelArmedText = "CANCEL: THE RUN BEING MADE BECOMES SCRAP";
-
     private ShellContext? _context;
     private WorldSnapshot? _lastSnapshot;
 
@@ -51,11 +48,21 @@ public sealed partial class OperationsFocus : PanelBase
     private Label _noOrders = null!;
     private Label _listRefusal = null!;
     private readonly Dictionary<OrderId, OrderCard> _cards = new();
-    private readonly ConfirmGate _cancelGate = new();
-    private OrderId? _cancelArmedFor;
+    /// <summary>
+    /// The armed CANCEL, armed for an order and for whether cancelling it scraps a run
+    /// (<see cref="OrderList.CancelScrapsARun"/>): a run starting or finishing under an armed CANCEL changes
+    /// what the second press would cost, so it disarms (task 11 fix round 1, items 3 and 6).
+    /// </summary>
+    private readonly SubjectGate<(OrderId, bool)> _cancelGate = new();
 
-    /// <summary>The order the inspector's VIEW ORDER asked to see, outlined until another is asked for.</summary>
+    /// <summary>
+    /// The order the inspector's VIEW ORDER asked to see, outlined until the player presses another card
+    /// or touches the composer (fix round 1, item 1).
+    /// </summary>
     private OrderId? _highlighted;
+
+    /// <summary>Scroll to the highlighted card once, when it is first drawn, and never again: every snapshot did.</summary>
+    private bool _scrollToHighlight;
 
     // ---- The composer ---------------------------------------------------------------------------
     private Button _buildToggle = null!;
@@ -124,6 +131,7 @@ public sealed partial class OperationsFocus : PanelBase
             if (pending.Order is { } order)
             {
                 _highlighted = order;
+                _scrollToHighlight = true;
             }
             else if (pending.BuildTarget is { } facility)
             {
@@ -207,9 +215,18 @@ public sealed partial class OperationsFocus : PanelBase
             _cards.Remove(gone);
         }
 
-        if (_cancelArmedFor is { } armed && !live.Contains(armed))
+        // The armed CANCEL follows what its second press would do: gone with its order, and disarmed when
+        // the order's Scrap warning would change.
+        if (_cancelGate.ArmedFor(out var armed))
         {
-            DisarmCancel();
+            if (!live.Contains(armed.Item1))
+            {
+                _cancelGate.Disarm();
+            }
+            else
+            {
+                _cancelGate.See((armed.Item1, OrderList.CancelScrapsARun(snapshot, ShellContent.Catalog, armed.Item1)));
+            }
         }
 
         _noOrders.Visible = rows.Count == 0;
@@ -224,11 +241,12 @@ public sealed partial class OperationsFocus : PanelBase
             }
 
             _orderListBody.MoveChild(card.Root, i + 1);
-            Fill(card, row, last: i == rows.Count - 1);
+            Fill(card, row, last: i == rows.Count - 1, snapshot);
         }
 
-        if (_highlighted is { } highlighted && _cards.TryGetValue(highlighted, out var shown))
+        if (_scrollToHighlight && _highlighted is { } highlighted && _cards.TryGetValue(highlighted, out var shown))
         {
+            _scrollToHighlight = false;
             _orderScroll.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, shown.Root);
         }
     }
@@ -282,7 +300,8 @@ public sealed partial class OperationsFocus : PanelBase
         card.Down.Pressed += () => Rank(card, +1);
         card.Hold.Pressed += () =>
         {
-            DisarmCancel();
+            CardPressed(card);
+            _cancelGate.Disarm();
             Issue(card.Held ? new ReleaseOrder(card.Id) : new HoldOrder(card.Id));
         };
         card.Cancel.Pressed += () => PressCancel(card);
@@ -296,7 +315,7 @@ public sealed partial class OperationsFocus : PanelBase
         return button;
     }
 
-    private void Fill(OrderCard card, OrderRow row, bool last)
+    private void Fill(OrderCard card, OrderRow row, bool last, WorldSnapshot snapshot)
     {
         card.Place = row.Place;
         card.Held = row.Held;
@@ -309,14 +328,14 @@ public sealed partial class OperationsFocus : PanelBase
 
         FillJobs(card.Jobs, row.Jobs);
 
-        var armed = _cancelArmedFor == row.Id;
+        var armed = _cancelGate.ArmedFor(out var subject) && subject.Item1 == row.Id;
         card.Up.Visible = !armed;
         card.Down.Visible = !armed;
         card.Hold.Visible = !armed;
         card.Up.Disabled = row.Place == 0;
         card.Down.Disabled = last;
         card.Hold.Text = row.Held ? "RELEASE" : "HOLD";
-        card.Cancel.Text = armed ? CancelArmedText : "CANCEL";
+        card.Cancel.Text = armed ? OrderList.ArmedCancel(snapshot, ShellContent.Catalog, row.Id) : "CANCEL";
         card.Cancel.SizeFlagsHorizontal = armed ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
         card.Cancel.AddThemeColorOverride("font_color", armed ? ShellPalette.StateFault : ShellPalette.TextPrimary);
     }
@@ -369,41 +388,53 @@ public sealed partial class OperationsFocus : PanelBase
 
     private void Rank(OrderCard card, int by)
     {
-        DisarmCancel();
+        CardPressed(card);
+        _cancelGate.Disarm();
         Issue(new RankOrder(card.Id, card.Place + by));
     }
 
     /// <summary>
-    /// CANCEL arms on its first press, saying what the second will cost, and cancels on the second. A
-    /// press on another order's CANCEL moves the arming there rather than cancelling either.
+    /// CANCEL arms on its first press, saying what the second will cost (<see cref="OrderList.ArmedCancel"/>),
+    /// and cancels on the second, only if that cost is still what it said. A press on another order's
+    /// CANCEL moves the arming there rather than cancelling either.
     /// </summary>
     private void PressCancel(OrderCard card)
     {
-        if (_cancelArmedFor != card.Id)
+        CardPressed(card);
+        if (_lastSnapshot is not { } snapshot)
         {
-            _cancelGate.Disarm();
+            return;
         }
 
-        if (_cancelGate.Press())
+        if (_cancelGate.Press((card.Id, OrderList.CancelScrapsARun(snapshot, ShellContent.Catalog, card.Id))))
         {
-            _cancelArmedFor = null;
             Issue(new CancelOrder(card.Id));
         }
-        else
-        {
-            _cancelArmedFor = card.Id;
-        }
 
-        if (_lastSnapshot is { } snapshot)
+        RefreshOrderList(_lastSnapshot);
+    }
+
+    /// <summary>A press on a card other than the highlighted one lets the highlight go.</summary>
+    private void CardPressed(OrderCard card)
+    {
+        if (_highlighted is { } highlighted && highlighted != card.Id)
         {
-            RefreshOrderList(snapshot);
+            _highlighted = null;
         }
     }
 
-    private void DisarmCancel()
+    /// <summary>
+    /// Any change in the composer: the highlight goes and an armed CANCEL disarms, because the player has
+    /// moved on from both. The list is redrawn when either changed.
+    /// </summary>
+    private void ComposerTouched()
     {
-        _cancelGate.Disarm();
-        _cancelArmedFor = null;
+        var changed = _highlighted is not null | _cancelGate.Disarm();
+        _highlighted = null;
+        if (changed && _lastSnapshot is { } snapshot)
+        {
+            RefreshOrderList(snapshot);
+        }
     }
 
     /// <summary>Sends one command, and shows the kernel's refusal above the list until the next command.</summary>
@@ -492,6 +523,7 @@ public sealed partial class OperationsFocus : PanelBase
 
     private void SetMode(bool build)
     {
+        ComposerTouched();
         if (!_model.SetMode(build))
         {
             return;
@@ -528,6 +560,7 @@ public sealed partial class OperationsFocus : PanelBase
         PopulateBuildOptions();
         _buildTarget.ItemSelected += index =>
         {
+            ComposerTouched();
             _model.SelectBuildTarget((int)index);
             RefreshComposer();
         };
@@ -555,6 +588,7 @@ public sealed partial class OperationsFocus : PanelBase
 
         _produceTarget.ItemSelected += index =>
         {
+            ComposerTouched();
             _model.SelectProduceTarget((int)index);
             _quantity.Suffix = QuantitySuffix();
             RefreshComposer();
@@ -574,6 +608,7 @@ public sealed partial class OperationsFocus : PanelBase
         };
         _quantity.ValueChanged += amount =>
         {
+            ComposerTouched();
             _model.SetQuantity((long)amount);
             RefreshComposer();
         };
@@ -614,6 +649,7 @@ public sealed partial class OperationsFocus : PanelBase
     /// </summary>
     private void OnApprovePressed()
     {
+        ComposerTouched();
         _model.Approve();
         Render();
     }
@@ -621,6 +657,7 @@ public sealed partial class OperationsFocus : PanelBase
     /// <summary>Resets the composer and puts the pickers back to their first entries, without their signals.</summary>
     private void OnDiscardPressed()
     {
+        ComposerTouched();
         _model.Discard();
         SyncControls();
     }
@@ -719,6 +756,13 @@ public sealed partial class OperationsFocus : PanelBase
     /// </summary>
     private void RenderJobs(OrderPlan? plan, WorldSnapshot? snapshot)
     {
+        // A room picker whose list the player has open is not touched, not even re-selected, until it
+        // closes: a snapshot every tick moved the selection under the cursor (fix round 1, item 9).
+        if (_jobRows.Any(r => r.Picker.GetPopup().Visible))
+        {
+            return;
+        }
+
         var jobs = plan?.Jobs ?? Array.Empty<PlannedJob>();
         if (snapshot is null || !jobs.Select(j => j.Schematic).SequenceEqual(_jobRows.Select(r => r.Recipe))
             || jobs.Any(j => !RoomOptions(j, snapshot).SequenceEqual(_jobRows.First(r => r.Recipe == j.Schematic).Rooms)))
@@ -784,6 +828,7 @@ public sealed partial class OperationsFocus : PanelBase
         var recipe = job.Schematic;
         picker.ItemSelected += index =>
         {
+            ComposerTouched();
             _model.SetRoom(recipe, rooms[(int)index]);
             RefreshComposer();
         };

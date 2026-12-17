@@ -9,8 +9,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   ranked unfinished orders from `Presentation/OrderList` (name such as `BULKHEADS #1`, done of goal, status,
   and per job its recipe's output, room, made of runs and `← NOW`), each with UP, DOWN, HOLD or RELEASE and
   CANCEL, all through `ShellActions.Execute` (`RankOrder`, `HoldOrder`, `ReleaseOrder`, `CancelOrder`). CANCEL
-  is two presses (`ConfirmGate`), and the arming press replaces the order's buttons with
-  `CANCEL: THE RUN BEING MADE BECOMES SCRAP`. Cards are recycled by order id. A refusal is worded by
+  is two presses (`SubjectGate` over the order and `OrderList.CancelScrapsARun`), and the arming press replaces
+  the order's buttons with `OrderList.ArmedCancel`: `CANCEL: THE RUN BEING MADE BECOMES SCRAP` only when the
+  kernel's cancel would scrap a factory run of the order's, else `CANCEL THIS ORDER`. It disarms when the order
+  goes, when that answer changes, on UP, DOWN or HOLD, and on any touch of the composer. Cards are recycled by order id. A refusal is worded by
   `Labels.Refusal` above the list. There is **no** priority, amend, move, relinquish, reassign or line
   control, not even disabled: a job cannot move and a quantity cannot change (addendum, item 8). **Right,
   NEW ORDER**: `ShellModel/OrderComposerModel`, bound to `ShellContext.PlanOrder` (the engine's `PlanOrder`
@@ -22,5 +24,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   refused. APPROVE plans again first, and if the new plan differs from the one shown it shows the new one
   and places nothing (`Replanned`). The composer is parked on `ShellContext.OperationsComposer` as
   `OrderComposerState` when the view unmounts and restored on mount, so a view change keeps it. A
-  `PendingOperationsTarget` opens the view on an order (highlighted and scrolled into view) or on the Build
-  composer for a slot. A screen words nothing a model already words (addendum, item 4).
+  `PendingOperationsTarget` opens the view on an order (highlighted, and scrolled into view once, at the mount; a
+  later snapshot never scrolls the list back) or on the Build composer for a slot. The highlight clears when
+  another card is pressed or the composer is touched. `RenderJobs` leaves the room pickers alone while one's list
+  is open, or a snapshot would rebuild it under the player's pointer. A screen words nothing a model already words (addendum, item 4).

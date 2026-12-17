@@ -21,8 +21,11 @@ snapshot)` is what a job's room picker offers: the built rooms of the recipe's k
 `ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
 `ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
-(`HaulPurpose` Call, Return, Delivery) out of work queued by hand, and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, an order's
-CANCEL and the hold's EJECT. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
+(`HaulPurpose` Call, Return, Delivery) out of work queued by hand, and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
+Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject** (Task 11, fix round 1): the hold's
+EJECT arms for its item and amount, an order's CANCEL for its order and whether it would make Scrap, and `See` disarms
+on any other subject, whoever changed it (the player, a refresh clamping the amount, a run starting), so a confirming
+press never acts on a sentence the player did not read. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,

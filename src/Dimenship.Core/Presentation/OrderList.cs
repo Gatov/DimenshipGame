@@ -59,6 +59,43 @@ public static class OrderList
     }
 
     /// <summary>
+    /// Whether cancelling <paramref name="order"/> now would turn a run into Scrap, by the kernel's own rule
+    /// (<c>SimulationEngine.ScrapRun</c>, Decision 9): a factory's run of one of the order's jobs being made
+    /// in a room on its batch, on content that names a Scrap item. A reactor's run finishes, and so does a
+    /// run already made and waiting to be put down, which the snapshot shows as a run with no work left.
+    /// <para>
+    /// The armed CANCEL once warned of Scrap for every order, including one no room had started, which
+    /// taught the player to read past the one warning that matters (fix round 1, item 6). Each case is
+    /// tested by cancelling through the kernel and comparing, so this cannot drift from the rule it reads.
+    /// </para>
+    /// </summary>
+    public static bool CancelScrapsARun(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        if (catalog.Scrap is null || snapshot.Orders.FirstOrDefault(o => o.Id == order) is not { } reading)
+        {
+            return false;
+        }
+
+        return snapshot.Executors.Any(e =>
+            e.Type == FacilityType.Factory
+            && e.Room is { Job: { } job }
+            && e.CurrentTask == job
+            && reading.Jobs.Any(j => j.Id == job)
+            && e.RunOutput is not null
+            && e.RunTicksRemaining > 0);
+    }
+
+    /// <summary>
+    /// The armed CANCEL's words: the Scrap warning when <see cref="CancelScrapsARun"/> says a run would
+    /// become Scrap, and a plain confirmation otherwise.
+    /// </summary>
+    public static string ArmedCancel(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order) =>
+        CancelScrapsARun(snapshot, catalog, order) ? "CANCEL: THE RUN BEING MADE BECOMES SCRAP" : "CANCEL THIS ORDER";
+
+    /// <summary>
     /// An order's name as the list shows it: <c>BULKHEADS #1</c>, its item's label for more than one and
     /// its place counted from 1. A finished order, which has no place, reads <c>ORDER 12</c> by its id.
     /// </summary>

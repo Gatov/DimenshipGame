@@ -238,6 +238,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _actionFor = selectedId;
             _buildGate.Disarm();
             _prepareGate.Disarm();
+            _ejectControls?.Disarm();
             _refusal = null;
         }
 
@@ -287,6 +288,13 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         if (_roomControls is not null && _roomControls.Visible != _showRoom)
         {
             _roomControls.Visible = _showRoom;
+        }
+
+        if (_ejectControls is not null && !_showEject)
+        {
+            // Hidden is disarmed: an EJECT armed on the hold must not be waiting, armed, when the hold is
+            // selected again (task 11 fix round 1, item 3).
+            _ejectControls.Disarm();
         }
 
         if (_ejectControls is not null && _ejectControls.Visible != _showEject)
