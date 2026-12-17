@@ -71,6 +71,36 @@ public static class PadCargo
     }
 
     /// <summary>
+    /// The room programs' UNLOAD for a pad (room programs spec, Decision 7: the player's press), or null
+    /// when it would be refused or do nothing: a pad not built, a hold with nothing free in it, or an
+    /// unload still under way, which the kernel refuses (<see cref="SimulationEngine.UnloadPad"/>). Free
+    /// stock only, as <see cref="Unload"/> reads it. Beside <see cref="Unload"/>, which queues the old
+    /// rules' hand transfers, until the shell's pad panel presses this one (room programs plan, Task 10).
+    /// <para>
+    /// Any unfinished transfer out of the pad's hold counts as an unload under way: in a world of orders
+    /// nothing else hauls out of a pad's hold, and in a world of plans an unload queued by hand is one.
+    /// Without the check a caller pressing on every tick would collect a refusal on every tick.
+    /// </para>
+    /// </summary>
+    public static UnloadPad? UnloadCommand(WorldSnapshot snapshot, ExecutorId pad)
+    {
+        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == pad);
+        if (executor is not { Built: true })
+        {
+            return null;
+        }
+
+        var hold = executor.LocalStorage;
+        if (snapshot.Tasks.Any(t => t.State != TaskState.Complete && t.Action is Transfer { From: var from } && from == hold))
+        {
+            return null;
+        }
+
+        var cargo = snapshot.Storages.FirstOrDefault(s => s.Id == hold)?.Items ?? Array.Empty<ItemStock>();
+        return cargo.Any(i => i.Amount - i.Held > 0) ? new UnloadPad(pad) : null;
+    }
+
+    /// <summary>
     /// What unfinished transfers of <paramref name="item"/> out of <paramref name="storage"/>
     /// have still to load. An open-ended transfer is read as taking everything.
     /// </summary>

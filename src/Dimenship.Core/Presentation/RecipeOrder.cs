@@ -76,8 +76,18 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderGoal Order)
     /// (a bot to a factory that works it), and counting it would read as a second bot being
     /// assembled; the Launch Pad's LOAD once did exactly that.
     /// </para>
+    /// <para>
+    /// An unfinished order counts the same way as a plan, by the same destinations (room programs
+    /// spec), and is read beside the plans until the shell places orders and the plans go (room
+    /// programs plan, Tasks 10 and 12): the replay harness places orders already, and without it would
+    /// order a second miner every tick the first is being made.
+    /// </para>
     /// </summary>
-    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => Active(snapshot, item) is not null;
+    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) =>
+        Active(snapshot, item) is not null
+        || snapshot.Orders.Any(order => order.State == OrderState.Active && order.Goal.Item == item
+            && order.AssemblyTarget is null
+            && (order.Destination is null || snapshot.Executors.Any(e => e.Hangar == order.Destination)));
 
     /// <summary>
     /// How far the order under way for <paramref name="item"/> has got, in its plan's steps (the

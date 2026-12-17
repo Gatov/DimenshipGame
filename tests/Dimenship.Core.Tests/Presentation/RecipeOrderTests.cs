@@ -113,6 +113,30 @@ public class RecipeOrderTests
     }
 
     [Test]
+    public void UnderWay_CountsAnOrderForTheBot_BesideThePlans_UntilItCompletes()
+    {
+        // The replay harness places orders (room programs plan, Task 9) while the shell still
+        // commits plans; read only the plans, it ordered a second miner every tick the first was made.
+        var engine = Shipped.Engine();
+        var bot = DefaultVessel.ExtractionBot;
+        var goal = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Order;
+
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(goal.Goal, goal.Destination));
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.True, "on the snapshot the order returns");
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, DefaultVessel.EvidenceBot), Is.False, "another item's order");
+
+        for (var i = 0; i < 3_000 && engine.Snapshot.Orders.Single().State == OrderState.Active; i++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Snapshot.Orders.Single().State, Is.EqualTo(OrderState.Complete), "fixture: the bot was made");
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False, "once the order completes");
+    }
+
+    [Test]
     public void Progress_CountsTheOrdersFinishedSteps_AndIsNullBeforeAndAfter()
     {
         var engine = Shipped.Engine();

@@ -6,10 +6,11 @@ using NUnit.Framework;
 namespace Dimenship.Replay.Tests;
 
 /// <summary>
-/// The unfinished vessel played through by the harness
-/// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c>, "How we know it works"):
-/// one script per first choice, under the two fixed ways of playing, and the build order a script
-/// names linked like every other id it names.
+/// The unfinished vessel played through by the harness by orders
+/// (<c>docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md</c> and
+/// <c>2026-12-16-room-programs-design.md</c>, "How we know it works"): one script per first choice,
+/// under the two fixed ways of playing at two batch sizes, and the build order a script names linked
+/// like every other id it names.
 /// </summary>
 public class UnfinishedPlayTests
 {
@@ -41,49 +42,62 @@ public class UnfinishedPlayTests
             Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create(policy));
 
     /// <summary>
-    /// The first choices that finish all four slots within the horizon: every one under the relaxed
-    /// player, since the kilogram economy (all four by about tick 38,700). The attentive player builds
-    /// its first two slots (by about tick 7,100) and then stalls at the third, with Resource Storage
-    /// full and a return into it reading DestinationFull: it relaunches the tick a pad is unloaded and
-    /// mines faster than the bulkhead chain spends. That was not investigated, so each is ignored by
-    /// name with its reason and none is hidden by ignoring the test:
-    /// <c>docs/reviews/2026-12-16-known-issues.md</c>.
+    /// The four first choices under both ways of playing, at batch 1 (every room's own) and at batch
+    /// 5: sixteen runs, none ignored (room programs spec, "How we know it works", item 4).
     /// </summary>
-    private static readonly HashSet<(string File, string Policy)> Finishing = new()
-    {
-        ("first-reactor_b.json", "relaxed"), ("first-factory_b.json", "relaxed"),
-        ("first-factory_c.json", "relaxed"), ("first-dock_b.json", "relaxed"),
-    };
-
     private static IEnumerable<TestCaseData> EveryFirstChoice()
     {
         foreach (var file in Scripts)
         {
             foreach (var policy in new[] { "attentive", "relaxed" })
             {
-                var data = new TestCaseData(file, policy);
-                yield return Finishing.Contains((file, policy))
-                    ? data
-                    : data.Ignore("The hold fills and blocks the third slot: the first two slots are built, the "
-                        + "third never is within 100,000 ticks. Not the co-input deadlock, and not investigated; "
-                        + "see docs/reviews/2026-12-16-known-issues.md.");
+                foreach (var batch in new[] { 1, 5 })
+                {
+                    yield return new TestCaseData(file, policy, batch);
+                }
             }
         }
     }
 
+    /// <summary>
+    /// How much further a run that is still building goes, each time it is found unfinished at its end.
+    /// </summary>
+    private const long Further = 100_000;
+
+    /// <summary>
+    /// A run that has built nothing for this long is stalled, and fails: no slot of the unfinished
+    /// vessel took half of it between two builds in any of the sixteen runs measured (room programs
+    /// plan, Task 9).
+    /// </summary>
+    private const long Stalled = 20_000;
+
+    /// <summary>
+    /// Every slot can be first and all four are finished, with no limit on when (the owner, 2026-12-16:
+    /// "There should be no hard requirement when the player will finish first slot"). No finishing tick
+    /// is asserted. A run not finished by its script's <c>endTick</c> fails only if nothing was built in
+    /// its last <see cref="Stalled"/> ticks; otherwise it is run again, further. The times are in
+    /// <c>docs/reviews/2026-12-16-room-programs-first-measurements.md</c>.
+    /// </summary>
     [TestCaseSource(nameof(EveryFirstChoice))]
     [Category("Slow")]
-    public void EverySlot_CanBeFirst_AndAllFourAreFinished(string file, string policy)
+    public void EverySlot_CanBeFirst_AndAllFourAreFinished(string file, string policy, int batch)
     {
-        var script = Unfinished(file);
+        var script = Unfinished(file) with { Batch = batch };
 
         var result = Run(script, policy);
+        while (result.Built.Any(b => b.Tick is null)
+               && result.Built.Max(b => b.Tick ?? 0) > result.EndTick - Stalled)
+        {
+            result = Run(script with { EndTick = result.EndTick + Further }, policy);
+        }
 
         Assert.That(result.Built.Select(b => b.Facility), Is.EqualTo(script.BuildOrder));
         Assert.That(result.Built.Select(b => b.Tick), Has.All.Not.Null, ReplayReport.Format(result));
         var first = result.Built[0].Tick!.Value;
         Assert.That(result.Built.Skip(1).Select(b => b.Tick!.Value), Has.All.GreaterThan(first),
             "the first choice should be the first finished");
+        TestContext.Out.WriteLine(
+            $"{file} {policy} batch {batch}: " + string.Join(", ", result.Built.Select(b => $"{b.Facility} {b.Tick}")));
     }
 
     /// <summary>
@@ -121,36 +135,59 @@ public class UnfinishedPlayTests
         }
     }
 
+    [TestCase("attentive")]
+    [TestCase("relaxed")]
+    public void Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks(string policy)
+    {
+        // Room programs spec, "How we know it works", item 4: the opening is Pad 1's unit and the first
+        // miner, both ordered at tick 0 from the opening hold, which pays for both exactly.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 600 };
+        var watch = new Watch(Policies.Create(policy)!);
+
+        var result = Replay.Run(
+            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+
+        Assert.That(
+            result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick)),
+            Is.EqualTo(new[] { ("mission_dock_construction_unit", (long?)0), ("extraction_bot", (long?)0) }),
+            "Pad 1 and the first miner are ordered at once from the opening hold");
+        Assert.That(watch.PadBuiltAt, Is.Not.Null.And.LessThanOrEqualTo(600), "Pad 1 is built within 600 ticks");
+        Assert.That(watch.Trips, Is.Not.Empty, "the first miner has flown within 600 ticks");
+        Assert.That(watch.Trips[0].Departed, Is.LessThanOrEqualTo(600));
+        TestContext.Out.WriteLine($"{policy}: Pad 1 built at {watch.PadBuiltAt}, first miner flies at {watch.Trips[0].Departed}");
+    }
+
     [Test]
     public void TheOpening_BuildsPad1_MakesAMiner_FliesIt_AndUnloadsWhatItBrings()
     {
         // This pins the opening alone: Pad 1, the first miner, two trips, and the tick the first space
         // starts, which is after Pad 1 is built (the spec's players start the next space when the last
-        // facility is built, and preparing first spent the opening metals' factory time). Run only far enough for the first trip home and the second away. The miner
-        // reaches the hangar at 282 and flies that tick; the trip lands at 492, the unload of its 8,000 kg
-        // empties the pad's hold by 508, and an attentive player relaunches the tick it is empty.
-        var script = Unfinished("first-reactor_b.json") with { EndTick = 510 };
+        // facility is built, and preparing first spent the opening metals' factory time). Run only far
+        // enough for the first trip home and the second away. Pad 1's unit lands at 146 and the miner
+        // reaches the hangar at 222 and flies that tick; the trip lands at 432, UNLOAD empties the pad's
+        // hold by 448, and an attentive player relaunches the tick it is empty.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 450 };
         var watch = new Watch(Policies.Create("attentive")!);
 
         var result = Replay.Run(
             Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
 
         Assert.That(
-            result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.CommittedAtTick, o.ReadyAtTick)),
+            result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick, o.ReadyAtTick)),
             Is.EqualTo(new[]
             {
-                ("mission_dock_construction_unit", (long?)0, (long?)205),
-                ("extraction_bot", 0, 282),
+                ("mission_dock_construction_unit", (long?)0, (long?)146),
+                ("extraction_bot", 0, 222),
             }),
             "Pad 1 and the first miner are ordered at once from the opening hold");
-        Assert.That(watch.PadBuiltAt, Is.EqualTo(205), "Pad 1 is built the tick its unit lands");
-        Assert.That(watch.Trips, Is.EqualTo(new[] { (282L, MissionPhase.Delivered), (508L, MissionPhase.Preparing) }),
+        Assert.That(watch.PadBuiltAt, Is.EqualTo(146), "Pad 1 is built the tick its unit lands");
+        Assert.That(watch.Trips, Is.EqualTo(new[] { (222L, MissionPhase.Delivered), (448L, MissionPhase.Preparing) }),
             "one trip home, and the next leaving as soon as the hold is unloaded");
         Assert.That(watch.PreparingAt, Is.Not.Null.And.GreaterThanOrEqualTo(watch.PadBuiltAt!.Value),
             "the first space is prepared only once Pad 1 is built");
         Assert.That(
             result.ControllerCommands.Select(c => (c.Kind, c.Accepted, c.Refused)),
-            Is.EqualTo(new[] { ("PrepareSpace", 1, 0), ("LaunchExpedition", 2, 0), ("QueueTask", 1, 0) }),
+            Is.EqualTo(new[] { ("PrepareSpace", 1, 0), ("LaunchExpedition", 2, 0), ("UnloadPad", 1, 0) }),
             "the first slot is prepared, two trips launched, and the first trip's cargo unloaded");
     }
 
@@ -179,14 +216,16 @@ public class UnfinishedPlayTests
     }
 
     [Test]
-    [Category("Slow")]
     public void AVesselThatMisspentItsMetals_StillGetsAMiner()
     {
-        // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5: with no metal, no
-        // Matter Mix and no miner, the policy's own orders for Pad 1 and a miner plan on hydrogen, and
-        // nothing presses a synthesis button, which the shell no longer has. Measured, it is slow: Pad 1's
-        // 6,000 kg and the miner's 300 kg are 31,500 kg of hydrogen at the extractor, so Pad 1 is built at
-        // 85,959 and the miner is ready at 90,460, about 25 operational hours. The horizon is 26.
+        // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5, and nothing presses a
+        // synthesis button, which the shell no longer has. The components are ordered first and take the
+        // metal Pad 1's and the miner's orders also counted on (room programs spec, Decision 6), so the
+        // player cancels Pad 1's order, which waits for metal nobody makes. Ordered again, Pad 1 would
+        // plan on Matter Mix, because a miner is being made and the kernel's fallback counts that as a way
+        // to mine; with no pad nothing can fetch it, so the player, reading the plan, orders the metal from
+        // hydrogen by name first, and Pad 1 once it is in storage. Measured: the miner is ready at 1,414,
+        // Pad 1 is built at 90,524 (about 25 operational hours), and the first trip leaves at once.
         var script = Unfinished("first-reactor_b.json") with { EndTick = 26 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
 
@@ -194,10 +233,15 @@ public class UnfinishedPlayTests
             Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
 
         Assert.That(result.ControllerOrders[0].Demand.Goal.Item.Value, Is.EqualTo("component"));
-        var miner = result.ControllerOrders.First(o => o.Demand.Goal.Item.Value == "extraction_bot");
-        Assert.That(miner.ReadyAtTick, Is.Not.Null, ReplayReport.Format(result));
+        var miner = result.ControllerOrders.FirstOrDefault(o => o.Demand.Goal.Item.Value == "extraction_bot" && o.ReadyAtTick is not null);
+        Assert.That(miner, Is.Not.Null, ReplayReport.Format(result));
+        Assert.That(
+            result.ControllerOrders.Where(o => o.Demand.Goal.Item.Value == "basic_metals").Select(o => o.Demand.Recipe?.Value),
+            Has.Some.EqualTo("synthesize_basic"),
+            "the metal for Pad 1 is ordered from hydrogen by name");
         Assert.That(watch.PadBuiltAt, Is.Not.Null, "Pad 1 is built from hydrogen too");
         Assert.That(watch.Trips, Is.Not.Empty, "and the miner flies");
+        TestContext.Out.WriteLine($"miner ready at {miner!.ReadyAtTick}, Pad 1 built at {watch.PadBuiltAt}, first trip {watch.Trips[0].Departed}");
     }
 
     [Test]

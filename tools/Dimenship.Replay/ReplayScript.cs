@@ -3,93 +3,98 @@ using System.Text.Json.Serialization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Replay;
 
 /// <summary>
-/// One scripted demand: at <see cref="Tick"/>, ask for <see cref="Goal"/> exactly as the
-/// Operations composer would, and approve it. Scripted demand stands in for the mission system,
-/// which does not exist, as the scheduling design's §7 proposes.
+/// One scripted demand: at <see cref="Tick"/>, ask for <see cref="Goal"/> as the player's order
+/// does, planned with <c>SimulationEngine.PlanOrder</c> and placed with <c>PlaceOrder</c> (room
+/// programs spec, Decisions 1 to 3). Scripted demand stands in for the mission system, which does
+/// not exist, as the scheduling design's §7 proposes.
 /// <para>
-/// <see cref="Assemble"/> names an unbuilt facility slot and makes the demand a construction draft,
-/// which is the composer's build mode. Null is an ordinary production demand. A construction demand
-/// with no <see cref="Destination"/> delivers into the slot's own buffer, as build mode does.
+/// <see cref="Assemble"/> names an unbuilt facility slot and makes the demand a construction order,
+/// which is the inspector's BUILD. Null is an ordinary production demand. A construction demand with
+/// no <see cref="Destination"/> delivers into the slot's own buffer, as BUILD does.
 /// </para>
 /// <para>
-/// <see cref="Priority"/> is lent to the committed plan in the same tick it is committed, as one
-/// command with the commit. Null leaves every task at <c>Normal</c>, which is the queue-order
-/// baseline.
+/// <see cref="Assign"/> is the player's room pick before approval (Decision 3): every job running a
+/// listed recipe goes to the listed room, through <c>OrderRequest.Rooms</c>. Null or empty approves
+/// the planner's choice untouched. A pick the plan cannot honour makes planning refuse the order.
+/// There is no priority: orders are ranked (Decision 2), and a script that wants an order on top
+/// says so with a <c>rank</c> command.
 /// </para>
 /// <para>
-/// <see cref="Assign"/> is the composer's facility picker (E3): before approval, every production
-/// step running a listed schematic is moved to the listed facility, by the draft edit the player's
-/// picker makes. Null or empty approves the planner's choice untouched, which is every demand
-/// before E3.
+/// <see cref="Recipe"/> is the player asking for a recipe by name (<c>OrderRequest.Recipe</c>). Only a
+/// controller sets it; a script has no field for it, because no scripted situation needs one.
 /// </para>
 /// </summary>
 public sealed record ScriptedDemand(
     string Id, long Tick, ItemAmount Goal, StorageId? Destination, ExecutorId? Assemble,
-    Priority? Priority = null, IReadOnlyList<ScriptedAssignment>? Assign = null);
+    IReadOnlyList<ScriptedAssignment>? Assign = null, SchematicId? Recipe = null);
 
 /// <summary>
-/// One facility choice a scripted demand makes in its draft: run <see cref="Schematic"/> at
-/// <see cref="Facility"/>. It is how a script schedules by hand, which is the design's fourth
-/// policy, rather than leaving every stage where the planner's estimate put it.
+/// One room pick a scripted demand makes before approval: run <see cref="Schematic"/>'s job at
+/// <see cref="Facility"/>. It is how a script schedules by hand rather than leaving every job where
+/// the planner's estimate put it; after approval a job never moves (Decision 3).
 /// </summary>
 public sealed record ScriptedAssignment(SchematicId Schematic, ExecutorId Facility);
 
-/// <summary>What a scripted command does to the plan of the demand it names.</summary>
+/// <summary>
+/// What a scripted command does. The first four act on the order a demand placed, the last two on
+/// the vessel. Priority, amend, move, relinquish and reassign went with the old plans (room programs
+/// spec, "What goes away"), and naming one is a parse error.
+/// </summary>
 public enum ScriptedCommandKind
 {
-    Priority,
     Hold,
     Release,
     Cancel,
-    Amend,
-    Relinquish,
-    Reassign,
 
-    /// <summary>
-    /// Moves the plan's unstarted runs of a schematic to a facility (K6d): the facility choice
-    /// <see cref="ScriptedDemand.Assign"/> makes before approval, made after commit.
-    /// </summary>
-    Move,
+    /// <summary>Moves the demand's order to a place in the rank, 0 the top (Decision 2).</summary>
+    Rank,
+
+    /// <summary>Throws an amount of an item out of storage for good (Decision 5).</summary>
+    Eject,
+
+    /// <summary>Sets one room's program and batch size (Decision 10).</summary>
+    Program,
 }
 
 /// <summary>
-/// One scripted command (C0): at <see cref="Tick"/>, act on the plan <see cref="Demand"/>
-/// committed, through <c>SimulationEngine.Execute</c>, the door a controller will use. A script
-/// names demands, never plan ids, because a plan id depends on how many plans came before.
+/// One scripted command (C0): at <see cref="Tick"/>, one of the player's presses, through
+/// <c>SimulationEngine.Execute</c>, the door a controller uses. A script names demands, never order
+/// ids, because an order id depends on how many orders came before.
 /// <para>
-/// The optional fields belong to particular kinds, and the parser refuses one given to a kind that
-/// has no use for it: <see cref="Priority"/> to <c>priority</c>; <see cref="Quantity"/> to
-/// <c>amend</c>, <c>relinquish</c> and <c>reassign</c>; <see cref="Storage"/> and
-/// <see cref="Item"/> to the last two; <see cref="To"/>, another demand, to <c>reassign</c>;
-/// <see cref="Schematic"/> and <see cref="Facility"/> to <c>move</c>.
+/// Each kind takes its own fields and no other, and the parser refuses one given to a kind with no
+/// use for it: <see cref="Demand"/> to <c>hold</c>, <c>release</c>, <c>cancel</c> and <c>rank</c>;
+/// <see cref="Place"/> to <c>rank</c>; <see cref="Item"/> and <see cref="Quantity"/> to <c>eject</c>;
+/// <see cref="Facility"/>, <see cref="Program"/> and <see cref="Batch"/> to <c>program</c>. Ids are
+/// linked like content; a place, a batch or an amount the world cannot take is the kernel's to refuse,
+/// because whether it can depends on the world at that tick.
 /// </para>
 /// <para>
-/// A script decides in advance, which is what makes it a fixture rather than a controller: E1
-/// pins a situation with it and E2 compares policies against it.
+/// A script decides in advance, which is what makes it a fixture rather than a controller: E1 pins a
+/// situation with it and E2 compares policies against it.
 /// </para>
 /// </summary>
 public sealed record ScriptedCommand(
     long Tick,
     ScriptedCommandKind Kind,
-    string Demand,
-    Priority? Priority = null,
-    long? Quantity = null,
-    StorageId? Storage = null,
+    string? Demand = null,
+    int? Place = null,
     ItemId? Item = null,
-    string? To = null,
-    SchematicId? Schematic = null,
-    ExecutorId? Facility = null);
+    long? Quantity = null,
+    ExecutorId? Facility = null,
+    ProgramId? Program = null,
+    int? Batch = null);
 
 /// <summary>
 /// A replay: which scenario to open, how long to run it, and what to ask of it along the way.
-/// Ticks are the engine's clock: a demand at tick <c>t</c> is committed when the clock reads
-/// <c>t</c>, before the tick that takes it to <c>t + 1</c>, so a demand at 0 is in the queues
-/// before anything has run. Commands at a tick follow the demands at that tick, so a command can
-/// act on a demand committed the same tick.
+/// Ticks are the engine clock: a demand at tick <c>t</c> is placed when the clock reads
+/// <c>t</c>, before the tick that takes it to <c>t + 1</c>, so a demand at 0 is ranked before
+/// anything has run. Commands at a tick follow the demands at that tick, so a command can act on a
+/// demand placed the same tick.
 /// <para>
 /// <see cref="BuildOrder"/> is the order in which a vessel's bare slots are to be prepared and built,
 /// and empty when the script names none. It is read by a policy, never by the run itself
@@ -104,6 +109,12 @@ public sealed record ScriptedCommand(
 /// carries the stock its question needs rather than the content being stocked for the script.
 /// <see cref="Replay.Run"/> applies it before the game opens.
 /// </para>
+/// <para>
+/// <see cref="Program"/> and <see cref="Batch"/> are what every room, built or not, runs from the first
+/// tick, and null to leave the vessel's own (Basic at a batch of 1, Decision 10). They are the vessel
+/// the script measures, like its stock, so they are set before the first demand and are not
+/// interventions: comparing batch 1 with batch 5 is comparing two vessels, not two players.
+/// </para>
 /// </summary>
 public sealed record ReplayScript(
     string Scenario,
@@ -111,7 +122,9 @@ public sealed record ReplayScript(
     IReadOnlyList<ScriptedDemand> Demands,
     IReadOnlyList<ScriptedCommand> Commands,
     IReadOnlyList<ExecutorId> BuildOrder,
-    IReadOnlyList<ItemAmount>? Stock = null)
+    IReadOnlyList<ItemAmount>? Stock = null,
+    ProgramId? Program = null,
+    int? Batch = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -230,7 +243,6 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.assemble: no facility '{assemble}' in scenario '{scenario.Id}'.");
             }
 
-            var priority = ParsePriority(d.Priority, $"{at}.priority", errors);
             var assign = ParseAssignments(d.Assign, $"{at}.assign", scenario, catalog, errors);
 
             if (errors.Count == before)
@@ -241,7 +253,6 @@ public sealed record ReplayScript(
                     new ItemAmount(new ItemId(d.Item!), quantity),
                     d.Destination is null ? null : new StorageId(d.Destination),
                     d.Assemble is null ? null : new ExecutorId(d.Assemble),
-                    priority,
                     assign));
             }
         }
@@ -249,11 +260,34 @@ public sealed record ReplayScript(
         var commands = ParseCommands(dto.Commands, list, endTick, scenario, catalog, errors);
         var buildOrder = ParseBuildOrder(dto.BuildOrder, scenario, errors);
         var stock = ParseStock(dto.Stock, scenario, catalog, errors);
+        var program = ParseProgram(dto.Program, "program", catalog, errors);
+        if (dto.Batch is { } batch && batch is < 1 or > SimulationEngine.MostBatchRuns)
+        {
+            // Refused here, not left to the kernel as a command's batch is: a refused setting would
+            // leave the run measuring a vessel the script did not describe, with nothing to say so.
+            errors.Add($"batch: a batch is 1 to {SimulationEngine.MostBatchRuns} runs, not {batch}.");
+        }
 
         return errors.Count > 0 || scenario is null
             ? new ScriptLoadResult(null, errors)
             : new ScriptLoadResult(
-                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock), errors);
+                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch), errors);
+    }
+
+    private static ProgramId? ParseProgram(string? id, string at, ContentCatalog catalog, List<string> errors)
+    {
+        if (id is null)
+        {
+            return null;
+        }
+
+        if (catalog.Program(new ProgramId(id)) is null)
+        {
+            errors.Add($"{at}: no program '{id}' in the catalog.");
+            return null;
+        }
+
+        return new ProgramId(id);
     }
 
     /// <summary>
@@ -444,29 +478,27 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.command: '{c.Command}' is not one of {string.Join(", ", kinds)}.");
             }
 
-            RequireDemand(c.Demand, $"{at}.demand", tick, demandTicks, errors);
-
             if (known)
             {
                 var takes = kind switch
                 {
-                    ScriptedCommandKind.Priority => new[] { "priority" },
-                    ScriptedCommandKind.Amend => new[] { "quantity" },
-                    ScriptedCommandKind.Relinquish => new[] { "quantity", "storage", "item" },
-                    ScriptedCommandKind.Reassign => new[] { "quantity", "storage", "item", "to" },
-                    ScriptedCommandKind.Move => new[] { "schematic", "facility" },
+                    ScriptedCommandKind.Hold or ScriptedCommandKind.Release or ScriptedCommandKind.Cancel
+                        => new[] { "demand" },
+                    ScriptedCommandKind.Rank => new[] { "demand", "place" },
+                    ScriptedCommandKind.Eject => new[] { "item", "quantity" },
+                    ScriptedCommandKind.Program => new[] { "facility", "program", "batch" },
                     _ => Array.Empty<string>(),
                 };
 
                 var given = new (string Name, bool Present)[]
                 {
-                    ("priority", c.Priority is not null),
-                    ("quantity", c.Quantity is not null),
-                    ("storage", c.Storage is not null),
+                    ("demand", c.Demand is not null),
+                    ("place", c.Place is not null),
                     ("item", c.Item is not null),
-                    ("to", c.To is not null),
-                    ("schematic", c.Schematic is not null),
+                    ("quantity", c.Quantity is not null),
                     ("facility", c.Facility is not null),
+                    ("program", c.Program is not null),
+                    ("batch", c.Batch is not null),
                 };
 
                 foreach (var (name, present) in given)
@@ -482,16 +514,14 @@ public sealed record ReplayScript(
                 }
             }
 
-            var priority = ParsePriority(c.Priority, $"{at}.priority", errors);
+            if (c.Demand is not null)
+            {
+                RequireDemand(c.Demand, $"{at}.demand", tick, demandTicks, errors);
+            }
 
             if (c.Quantity is <= 0)
             {
                 errors.Add($"{at}.quantity: not a positive number of milli-units.");
-            }
-
-            if (c.Storage is { } storage && scenario is not null && scenario.Storages.All(s => s.Id.Value != storage))
-            {
-                errors.Add($"{at}.storage: no storage '{storage}' in scenario '{scenario.Id}'.");
             }
 
             if (c.Item is { } item && catalog.Item(new ItemId(item)) is null)
@@ -499,77 +529,51 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.item: no item '{item}' in the catalog.");
             }
 
-            if (c.To is not null)
+            if (c.Facility is { } facility && scenario is not null
+                && scenario.Facilities.All(f => f.Id.Value != facility))
             {
-                RequireDemand(c.To, $"{at}.to", tick, demandTicks, errors);
+                errors.Add($"{at}.facility: no facility '{facility}' in scenario '{scenario.Id}'.");
             }
 
-            if (known && kind == ScriptedCommandKind.Move)
-            {
-                // A missing field is already reported above, as every kind's is.
-                RequireRunnable(c.Schematic, c.Facility, at, scenario, catalog, errors, reportMissing: false);
-            }
+            var program = ParseProgram(c.Program, $"{at}.program", catalog, errors);
 
             if (errors.Count == before)
             {
                 commands.Add(new ScriptedCommand(
                     tick,
                     kind,
-                    c.Demand!,
-                    priority,
-                    c.Quantity,
-                    c.Storage is null ? null : new StorageId(c.Storage),
+                    c.Demand,
+                    c.Place,
                     c.Item is null ? null : new ItemId(c.Item),
-                    c.To,
-                    c.Schematic is null ? null : new SchematicId(c.Schematic),
-                    c.Facility is null ? null : new ExecutorId(c.Facility)));
+                    c.Quantity,
+                    c.Facility is null ? null : new ExecutorId(c.Facility),
+                    program,
+                    c.Batch));
             }
         }
 
         return commands;
     }
 
-    /// <summary>A command acts on a demand the script names and has committed by then.</summary>
+    /// <summary>A command acts on a demand the script names and has placed by then.</summary>
     private static void RequireDemand(
-        string? demand, string at, long tick, Dictionary<string, long> demandTicks, List<string> errors)
+        string demand, string at, long tick, Dictionary<string, long> demandTicks, List<string> errors)
     {
-        if (demand is null)
-        {
-            errors.Add($"{at}: missing.");
-        }
-        else if (!demandTicks.TryGetValue(demand, out var committed))
+        if (!demandTicks.TryGetValue(demand, out var placed))
         {
             errors.Add($"{at}: no demand '{demand}' in this script.");
         }
-        else if (committed > tick)
+        else if (placed > tick)
         {
-            errors.Add($"{at}: demand '{demand}' is not committed until tick {committed}.");
+            errors.Add($"{at}: demand '{demand}' is not placed until tick {placed}.");
         }
-    }
-
-    private static Priority? ParsePriority(string? name, string at, List<string> errors)
-    {
-        if (name is null)
-        {
-            return null;
-        }
-
-        if (Enum.TryParse<Priority>(name, ignoreCase: false, out var parsed)
-            && Enum.IsDefined(parsed) && !int.TryParse(name, out _))
-        {
-            return parsed;
-        }
-
-        errors.Add($"{at}: '{name}' is not one of {string.Join(", ", Enum.GetNames<Priority>())}.");
-        return null;
     }
 
     /// <summary>
-    /// A demand's facility choices, linked. A facility whose type cannot run the schematic is
-    /// refused here rather than left to approval, because the composer's picker never offers one:
-    /// a script that could make that choice would be scheduling with a control the player lacks.
-    /// An empty list and a schematic listed twice are refused as well, being an author's slip
-    /// rather than a choice.
+    /// A demand's room picks, linked. A room whose type cannot run the recipe is refused here rather
+    /// than left to planning, because the order planner's picker never offers one: a script that could
+    /// make that choice would be scheduling with a control the player lacks. An empty list and a recipe
+    /// listed twice are refused as well, being an author's slip rather than a choice.
     /// </summary>
     private static IReadOnlyList<ScriptedAssignment>? ParseAssignments(
         IReadOnlyList<AssignmentDto>? list, string at, Scenario? scenario, ContentCatalog catalog,
@@ -610,21 +614,17 @@ public sealed record ReplayScript(
     }
 
     /// <summary>
-    /// A schematic and a facility to run it at, linked: both named in the content, and the
-    /// facility of the type the schematic runs at. A demand's <c>assign</c> and a <c>move</c>
-    /// command share it, because they are one choice made before and after commit.
+    /// A recipe and a room to run it in, linked: both named in the content, and the room of the type
+    /// the recipe runs at.
     /// </summary>
     private static void RequireRunnable(
         string? schematicId, string? facilityId, string here, Scenario? scenario, ContentCatalog catalog,
-        List<string> errors, bool reportMissing = true)
+        List<string> errors)
     {
         SchematicDefinition? schematic = null;
         if (schematicId is null)
         {
-            if (reportMissing)
-            {
-                errors.Add($"{here}.schematic: missing.");
-            }
+            errors.Add($"{here}.schematic: missing.");
         }
         else if (!catalog.Schematics.TryGet(new SchematicId(schematicId), out schematic))
         {
@@ -635,10 +635,7 @@ public sealed record ReplayScript(
         ScenarioFacility? facility = null;
         if (facilityId is null)
         {
-            if (reportMissing)
-            {
-                errors.Add($"{here}.facility: missing.");
-            }
+            errors.Add($"{here}.facility: missing.");
         }
         else if (scenario is not null)
         {
@@ -677,6 +674,12 @@ public sealed record ReplayScript(
 
         /// <summary>What the main hold opens with, in place of the scenario's own.</summary>
         public IReadOnlyList<StockDto>? Stock { get; init; }
+
+        /// <summary>The program every room runs from the first tick.</summary>
+        public string? Program { get; init; }
+
+        /// <summary>The batch size every room runs from the first tick.</summary>
+        public int? Batch { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -692,24 +695,22 @@ public sealed record ReplayScript(
     {
         public long? Tick { get; init; }
 
-        /// <summary>Lower case: priority, hold, release, cancel, amend, relinquish, reassign or move.</summary>
+        /// <summary>Lower case: hold, release, cancel, rank, eject or program.</summary>
         public string? Command { get; init; }
 
         public string? Demand { get; init; }
 
-        public string? Priority { get; init; }
-
-        public long? Quantity { get; init; }
-
-        public string? Storage { get; init; }
+        public int? Place { get; init; }
 
         public string? Item { get; init; }
 
-        public string? To { get; init; }
-
-        public string? Schematic { get; init; }
+        public long? Quantity { get; init; }
 
         public string? Facility { get; init; }
+
+        public string? Program { get; init; }
+
+        public int? Batch { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -726,9 +727,6 @@ public sealed record ReplayScript(
         public string? Destination { get; init; }
 
         public string? Assemble { get; init; }
-
-        /// <summary>By name, as a save writes it: Low, Normal, High or Critical.</summary>
-        public string? Priority { get; init; }
 
         public IReadOnlyList<AssignmentDto>? Assign { get; init; }
     }

@@ -79,6 +79,32 @@ public class PadCargoTests
     }
 
     [Test]
+    public void UnloadCommand_IsOffered_ForCargoInThePadsHold_AndNotWhileAnUnloadIsUnderWay()
+    {
+        // The room programs' UNLOAD (Decision 7): one press, and the kernel refuses a second while
+        // the first is still loading, so the projection does not offer it then.
+        var engine = PadAfterARiftTrip();
+
+        var command = PadCargo.UnloadCommand(engine.Snapshot, DefaultVessel.DockA);
+
+        Assert.That(command, Is.EqualTo(new UnloadPad(DefaultVessel.DockA)));
+        Assert.That(engine.Execute(command!), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(1);
+        Assert.That(engine.Free(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.GreaterThan(0), "fixture: the belt has not loaded it all");
+        Assert.That(PadCargo.UnloadCommand(engine.Snapshot, DefaultVessel.DockA), Is.Null, "while the unload is under way");
+
+        engine.Advance(300);
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.Zero, "fixture: unloaded");
+        Assert.That(PadCargo.UnloadCommand(engine.Snapshot, DefaultVessel.DockA), Is.Null, "with nothing left to unload");
+    }
+
+    [Test]
+    public void UnloadCommand_IsNotOffered_ForAPadNotBuilt()
+    {
+        Assert.That(PadCargo.UnloadCommand(Shipped.Engine().Snapshot, DefaultVessel.DockA), Is.Null);
+    }
+
+    [Test]
     public void Unload_WithNothingToMove_QueuesNothing()
     {
         var engine = Shipped.Engine();

@@ -3,7 +3,8 @@ reading, below). Findings 4 and 7 are resolved by the owner's decisions of 2026-
 `feat: a slot is never sent a construction unit it does not need`, c5f617e, and `feat: anything in storage
 can be ejected`, 3bc795b). Finding 8 was a kernel fault against the spec and is fixed (a room counts goods
 already on their way as help coming). Findings 1, 2, 3, 5 and 6 stay open for the owner; no rule, price,
-speed or timing was changed for them.
+speed or timing was changed for them. Section 5, the unfinished vessel played by orders, was added at
+Task 9 (2026-12-17): every slot finishes, first or not, in all sixteen runs.
 # Room programs: the first measurements
 
 The room programs (`docs/superpowers/specs/2026-12-16-room-programs-design.md`) are measured here before
@@ -258,3 +259,69 @@ reported (the review's Important 1). Since review fix round 1 such a room is rem
 has held its reading three ticks and accepts it; a false one fails the session. On the final code none did
 (`reorder (kit free)` is 0), and `cycle`'s re-orders (finding 1), the re-orders on mined material (finding
 3's family) and the re-orders of an order whose stock went (`reorder (stock gone)`) are counted apart.
+
+## 5. The unfinished vessel, played by orders (Task 9)
+
+`UnfinishedPlayTests` plays `tools/Dimenship.Replay/scripts/unfinished/first-*.json`, one script per first
+choice, under the two ways of playing (`attentive` relaunches the craft the tick its hold is unloaded,
+`relaxed` rests ten minutes), with every room at batch 1 (its own) and at batch 5 (the script's `batch`):
+sixteen runs, none ignored. Each slot's bulkheads are one order for what its space still owes, and each
+construction unit an order into the slot's buffer, as BUILD sends it; the trips are unloaded with UNLOAD.
+The player ejects 10,000 kg of Matter Mix, or all of it that is free, whenever a room or the pad says
+storage is full, and cancels an order whose room has said for a game minute that it lacks something nobody
+is making (mined material excepted, because it is flying miners for it). Both moves are the player's own,
+written in `UnfinishedPlay`; the kernel does nothing for it. No price, speed, program time, starting stock
+or test bar was changed.
+
+**The opening.** Pad 1's unit and the first miner are ordered at tick 0 from the opening hold, which pays for
+both. Pad 1 is built at 146 and the miner is ready and flies at 222, under both ways of playing and both
+batch sizes, inside the 600 ticks the spec allows (`Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`).
+
+| First choice | Policy | Batch | First slot finished | Second | Third | Fourth slot finished |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| reactor_b | attentive | 1 | 5,467 | 11,907 | 20,036 | 28,963 |
+| reactor_b | attentive | 5 | 3,544 | 7,376 | 12,184 | 17,412 |
+| reactor_b | relaxed | 1 | 6,902 | 15,335 | 26,021 | 37,908 |
+| reactor_b | relaxed | 5 | 6,884 | 15,236 | 25,823 | 37,692 |
+| factory_b | attentive | 1 | 6,188 | 11,908 | 20,037 | 28,964 |
+| factory_b | attentive | 5 | 3,975 | 7,375 | 12,183 | 17,411 |
+| factory_b | relaxed | 1 | 7,823 | 15,296 | 26,021 | 37,908 |
+| factory_b | relaxed | 5 | 7,742 | 15,197 | 25,823 | 37,692 |
+| factory_c | attentive | 1 | 6,189 | 11,911 | 20,040 | 28,969 |
+| factory_c | attentive | 5 | 3,976 | 7,378 | 12,186 | 17,416 |
+| factory_c | relaxed | 1 | 7,824 | 15,296 | 26,020 | 37,908 |
+| factory_c | relaxed | 5 | 7,743 | 15,197 | 25,822 | 37,692 |
+| dock_b | attentive | 1 | 4,747 | 10,469 | 18,598 | 28,967 |
+| dock_b | attentive | 5 | 3,112 | 6,512 | 11,320 | 17,412 |
+| dock_b | relaxed | 1 | 5,778 | 13,330 | 24,256 | 37,988 |
+| dock_b | relaxed | 5 | 5,589 | 13,114 | 24,175 | 37,772 |
+
+The slots after the first follow the build order each script names: the first choice, then the other three in
+the order reactor_b, factory_b, factory_c, dock_b.
+
+Every run finishes all four slots. Before the room programs the attentive player stalled at the third slot
+in all four of its runs, with the hold full (`docs/reviews/2026-12-16-known-issues.md`, section 1); it now
+ejects instead, 478 to 481 times a run, and finishes first. The relaxed player ejects 51 times a run. No run
+cancelled anything: the double-booking remedy is written but was not needed on these build orders. A run
+ends near 38,000 ticks for the relaxed player whatever the batch, because mining paces it, and near 29,000
+(batch 1) or 17,400 (batch 5) for the attentive one, whose rooms are the limit, so the larger batch saves
+two fifths of its time. The first slot alone is quickest on Launch Pad Beta (3,112 to 5,778 ticks across
+the four ways), whose space costs least.
+
+**A misspent opening** (`AVesselThatMisspentItsMetals_StillGetsAMiner`). 1,260 Components ordered at
+tick 0 take the opening's metal, which Pad 1's and the miner's orders also counted on (Decision 6). The
+player cancels Pad 1's order, whose room says nobody is making the metal it lacks. Ordered again it would
+plan on Matter Mix: a miner is being made, and the kernel's fallback to hydrogen (kilogram economy,
+Decision 5) counts a miner being made as a way to mine, even one waiting on the same metal and with no pad to
+fly from. So the player reads the plan before placing it, and while Pad 1 is unbuilt orders the metal a plan
+lacks by name from hydrogen (`synthesize_basic`), then Pad 1 once it is in storage. The miner is ready at
+1,414 and Pad 1 is built at 90,524, about 25 operational hours, as before the room programs. Whether the
+fallback should also ask for a pad to fly from is the owner's: it would be a new rule, so it is reported here
+and not built.
+
+**Two experiment runs stall by double-booking under policies that never cancel.** With the old scheduler
+gone, `e1-b-urgent.json` under queue order and `e1-c-held-out.json` under replenishment leave an order waiting
+for Components nobody is making: the expedition's bulkheads (B) or the scripted repairs (C) call Components
+another order's own pressing put in storage for its modules. That is Decision 6 as written, and the remedy
+is the player's; neither policy cancels. `ControllerTests.ADoubleBookedOrder_WaitsForWhatNobodyIsMaking_UnderAPolicyThatNeverCancels`
+pins both.

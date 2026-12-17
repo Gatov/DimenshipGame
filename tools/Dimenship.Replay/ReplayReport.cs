@@ -31,22 +31,29 @@ public static class ReplayReport
         Line(text, $"- Content version: `{result.ContentVersion}`");
         Line(text, $"- Policy: {result.Policy}");
         Line(text, $"- Ticks run: {N(result.EndTick)}");
+        if (result.Program is not null || result.Batch is not null)
+        {
+            // Only a script that sets the rooms has the line, so a report on the vessel's own reads
+            // without it.
+            Line(text, $"- Every room: program {result.Program?.ToString() ?? "its own"}, batch {(result.Batch is { } b ? N(b) : "its own")}");
+        }
+
         Line(text, $"- Interventions (commands applied): {N(result.Interventions)}");
         if (result.Assignments > 0)
         {
             // Only a script that schedules by hand has the line, so every report before E3 reads
             // exactly as it did.
-            Line(text, $"- Facility assignments (counted in interventions): {N(result.Assignments)}");
+            Line(text, $"- Room picks that moved a job (counted in interventions): {N(result.Assignments)}");
         }
 
         Line(text);
 
         Line(text, "## Demands");
         Line(text);
-        Line(text, "Quantities in milli-units. Readiness is ticks from commit to the plan's last completion.");
+        Line(text, "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan said only mining could bring.");
         Line(text);
-        Line(text, "| Demand | Item | Goal | At | Committed | Ready | Readiness | Delivered | Shortfall | Priority |");
-        Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |");
+        Line(text, "| Demand | Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |");
+        Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
         foreach (var d in result.Demands)
         {
             DemandRow(text, d);
@@ -82,34 +89,24 @@ public static class ReplayReport
             {
                 var s = c.Command;
                 var detail = new List<string>();
-                if (s.Priority is { } priority)
+                if (s.Place is { } place)
                 {
-                    detail.Add(priority.ToString());
-                }
-
-                if (s.Quantity is { } quantity)
-                {
-                    detail.Add(N(quantity));
+                    detail.Add($"to place {N(place)}");
                 }
 
                 if (s.Item is { } item)
                 {
-                    detail.Add($"{item} at {s.Storage}");
+                    detail.Add($"{N(s.Quantity!.Value)} {item}");
                 }
 
-                if (s.To is { } to)
+                if (s.Facility is { } facility)
                 {
-                    detail.Add($"to {to}");
-                }
-
-                if (s.Schematic is { } schematic)
-                {
-                    detail.Add($"{schematic} to {s.Facility}");
+                    detail.Add($"{facility}: {s.Program}, batch {N(s.Batch!.Value)}");
                 }
 
                 var outcome = c.Refusal is { } reason ? $"refused: {reason}" : "accepted";
                 Line(text,
-                    $"| {N(s.Tick)} | {s.Kind.ToString().ToLowerInvariant()} | {s.Demand} " +
+                    $"| {N(s.Tick)} | {s.Kind.ToString().ToLowerInvariant()} | {s.Demand ?? "—"} " +
                     $"| {(detail.Count == 0 ? "—" : string.Join(", ", detail))} | {outcome} |");
             }
         }
@@ -119,10 +116,10 @@ public static class ReplayReport
             Line(text);
             Line(text, "## Controller orders");
             Line(text);
-            Line(text, "What the policy ordered on its own account, in the order placed. The priority is the one ordered with.");
+            Line(text, "What the policy ordered on its own account, in the order placed.");
             Line(text);
-            Line(text, "| Order | Item | Goal | At | Committed | Ready | Readiness | Delivered | Shortfall | Priority |");
-            Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |");
+            Line(text, "| Order | Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |");
+            Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
             foreach (var o in result.ControllerOrders)
             {
                 DemandRow(text, o);
@@ -149,32 +146,14 @@ public static class ReplayReport
             Line(text);
             Line(text, "## Unfinished work");
             Line(text);
-            Line(text, "Every task of a not-ready demand still open at the end, as the engine last described it.");
+            Line(text, "Every job with runs left, and every delivery not done, of a not-ready demand's order at the end, as its room or order last said.");
             Line(text);
-            Line(text, "| Demand | Task | Executor | Work | State | Reason | Behind |");
-            Line(text, "| :--- | ---: | :--- | :--- | :--- | :--- | :--- |");
+            Line(text, "| Demand | Job | Room | Work | State |");
+            Line(text, "| :--- | ---: | :--- | :--- | :--- |");
             foreach (var u in result.Unfinished)
             {
                 Line(text,
-                    $"| {u.Demand} | {u.Task} | {u.Executor} | {u.Work} | {u.State} | {u.Reason?.ToString() ?? "—"} " +
-                    $"| {u.Behind ?? "—"} |");
-            }
-        }
-
-        if (result.WaitingAlerts.Count > 0)
-        {
-            Line(text);
-            Line(text, "## Waiting alerts");
-            Line(text);
-            Line(text, "A plan that made no progress for an operational hour while waiting behind another plan.");
-            Line(text);
-            Line(text, "| Demand | Behind | Reason | Raised | Cleared |");
-            Line(text, "| :--- | :--- | :--- | ---: | ---: |");
-            foreach (var a in result.WaitingAlerts)
-            {
-                Line(text,
-                    $"| {a.Demand} | {a.Behind} | {a.Reason?.ToString() ?? "—"} | {N(a.RaisedAtTick)} " +
-                    $"| {(a.ClearedAtTick is { } cleared ? N(cleared) : "still raised")} |");
+                    $"| {u.Demand} | {u.Job?.ToString() ?? "—"} | {u.Room?.ToString() ?? "—"} | {u.Work} | {u.State} |");
             }
         }
 
@@ -224,17 +203,19 @@ public static class ReplayReport
         Line(text);
         Line(text, "## Changeovers");
         Line(text);
-        Line(text, "| Facility | Count | Ticks | Abandoned |");
-        Line(text, "| :--- | ---: | ---: | ---: |");
+        Line(text, "A run of ticks spent changing over is one changeover.");
+        Line(text);
+        Line(text, "| Facility | Count | Ticks |");
+        Line(text, "| :--- | ---: | ---: |");
         foreach (var c in result.Changeovers)
         {
-            Line(text, $"| {c.Facility} | {N(c.Count)} | {N(c.Ticks)} | {N(c.Abandoned)} |");
+            Line(text, $"| {c.Facility} | {N(c.Count)} | {N(c.Ticks)} |");
         }
 
         Line(text);
         Line(text, "## Facility time");
         Line(text);
-        Line(text, "Ticks under each utilization category over the whole run, counted while built.");
+        Line(text, "Ticks under each utilization category over the whole run, counted while built; a room's from its wait.");
         Line(text);
         Line(text, "| Facility | " + string.Join(" | ", CategoryHeadings) + " |");
         Line(text, "| :--- |" + string.Concat(Enumerable.Repeat(" ---: |", CategoryHeadings.Length)));
@@ -251,13 +232,12 @@ public static class ReplayReport
 
     private static void DemandRow(StringBuilder text, DemandOutcome d)
     {
-        var committed = d.CommittedAtTick is { } c ? N(c) : $"refused ({N(d.RefusedIssues)} issues)";
-        var ready = d.ReadyAtTick is { } r ? N(r) : d.CommittedAtTick is null ? "—" : "not ready";
+        var placed = d.PlacedAtTick is { } c ? N(c) : $"refused: {d.Refusal}";
+        var ready = d.ReadyAtTick is { } r ? N(r) : d.PlacedAtTick is null ? "—" : "not ready";
         var readiness = d.Readiness is { } t ? N(t) : "—";
         Line(text,
             $"| {d.Demand.Id} | {d.Demand.Goal.Item} | {N(d.Demand.Goal.Quantity)} | {N(d.Demand.Tick)} " +
-            $"| {committed} | {ready} | {readiness} | {N(d.Delivered)} | {N(d.Shortfall)} " +
-            $"| {d.Demand.Priority?.ToString() ?? "Normal"} |");
+            $"| {placed} | {ready} | {readiness} | {N(d.Delivered)} | {N(d.Shortfall)} |");
     }
 
     private static string N(long value) => value.ToString(CultureInfo.InvariantCulture);

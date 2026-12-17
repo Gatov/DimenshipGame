@@ -6,9 +6,9 @@ using NUnit.Framework;
 namespace Dimenship.Replay.Tests;
 
 /// <summary>
-/// The replay harness (scheduling plan, M2). Every later scheduling ticket reports its effect as a
-/// harness number against the M3 baseline, so the first thing pinned here is that one script on one
-/// content tree gives one report.
+/// The replay harness (scheduling plan, M2), playing by orders since the room programs (plan, Task 9).
+/// Every later scheduling ticket reports its effect as a harness number against a baseline, so the
+/// first thing pinned here is that one script on one content tree gives one report.
 /// </summary>
 public class ReplayTests
 {
@@ -71,13 +71,13 @@ public class ReplayTests
             """));
 
         var late = result.Demands.Single();
-        Assert.That(late.CommittedAtTick, Is.EqualTo(0));
+        Assert.That(late.PlacedAtTick, Is.EqualTo(0));
         Assert.That(late.ReadyAtTick, Is.Null);
         Assert.That(late.Delivered, Is.EqualTo(0));
         Assert.That(ReplayReport.Format(result), Does.Contain("| late | component | 4000 | 0 | 0 | not ready |"));
         Assert.That(
             result.Unfinished.Where(u => u.Demand == "late"), Is.Not.Empty,
-            "a demand that is not ready must say which of its tasks are still open");
+            "a demand that is not ready must say which of its jobs are still open");
     }
 
     [Test]
@@ -87,35 +87,42 @@ public class ReplayTests
     }
 
     [Test]
-    public void ADemandsPriority_IsLentToItsPlan_AtCommit()
+    public void AScriptsRoomSetting_ReachesEveryRoom_AndIsNoIntervention()
     {
+        // The vessel the script measures, like its stock: batch 5 is a different vessel, not a
+        // player's decision, so comparing batch 1 with batch 5 compares like with like.
         var result = Run(Script("""
             {
               "scenario": "default_vessel",
               "endTick": 2,
-              "demands": [ { "id": "urgent", "tick": 0, "item": "component", "quantity": 1000, "priority": "High" } ]
+              "program": "full_load",
+              "batch": 5,
+              "demands": [ { "id": "c", "tick": 0, "item": "component", "quantity": 1000 } ]
             }
             """));
 
-        Assert.That(result.Demands.Single().Demand.Priority, Is.EqualTo(Priority.High));
-        Assert.That(ReplayReport.Format(result), Does.Contain("| High |"));
-        Assert.That(result.Interventions, Is.EqualTo(1), "a priority given with the demand is part of one command");
+        Assert.That(result.Interventions, Is.EqualTo(1), "the demand alone");
+        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load, batch 5"));
+    }
+
+    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 0, "demands": [] }""", "batch: a batch is 1 to 99 runs, not 0.")]
+    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 100, "demands": [] }""", "batch: a batch is 1 to 99 runs, not 100.")]
+    [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "program": "fastest", "demands": [] }""", "program: no program 'fastest' in the catalog.")]
+    public void ARoomSettingTheVesselCannotRun_IsAParseError(string json, string error)
+    {
+        Assert.That(Parse(json).Errors, Is.EqualTo(new[] { error }));
     }
 
     [TestCase("smoke.json")]
     [TestCase("situation-a.json")]
     [TestCase("situation-b.json")]
     [TestCase("situation-b-alone.json")]
-    [TestCase("situation-b-priority.json")]
-    [TestCase("situation-a-priority.json")]
     [TestCase("situation-b-contested.json")]
     [TestCase("situation-b-hold.json")]
     [TestCase("e1-a-sustained.json")]
     [TestCase("e1-b-urgent.json")]
     [TestCase("e1-b-alone.json")]
     [TestCase("e1-c-held-out.json")]
-    [TestCase("e1-b-manual.json")]
-    [TestCase("move.json")]
     public void EveryShippedScript_StillParsesAgainstTheShippedContent(string file)
     {
         // A content rename would otherwise surface as a baseline nobody can rerun.
@@ -127,8 +134,8 @@ public class ReplayTests
     [Test]
     public void AConstructionDemand_DeliversIntoTheSlot_AndTheSlotBuilds()
     {
-        // The composer's build mode sends the unit to the slot's own buffer. Without that the unit
-        // lands in the hold, the plan still reads ready, and the facility never builds — which is
+        // BUILD sends the unit to the slot's own buffer. Without that the unit lands in the hold, the
+        // order still reads complete, and the facility never builds — which is
         // exactly the silent difference between a harness and the game this test exists to stop.
         // The hold is stocked, because the opening's 6,200 kg of metal does not pay for a 10,000 kg unit.
         var result = Run(Script("""
@@ -150,15 +157,17 @@ public class ReplayTests
     [Test]
     public void ChangeoverTicks_AgreeWithTheSwitchingColumn()
     {
-        // Two readings of one thing, taken two ways — events for the count, status for the ticks
-        // and the category. If they disagree, one of them is not measuring what it says.
+        // Both are read off the rooms' own waits now (rooms write no switch-over event), so they
+        // can only disagree if the count and the sum are taken over different ticks.
         var result = Run(Smoke());
         var switching = (int)UtilizationCategory.SwitchingOver;
 
+        Assert.That(result.Changeovers.Any(c => c.Count > 0), Is.True, "fixture: nothing changed over");
         foreach (var changeover in result.Changeovers)
         {
             var time = result.FacilityTime.Single(f => f.Facility == changeover.Facility);
             Assert.That(changeover.Ticks, Is.EqualTo(time.TicksByCategory[switching]), changeover.Facility.Value);
+            Assert.That(changeover.Ticks, Is.GreaterThanOrEqualTo(changeover.Count), changeover.Facility.Value);
         }
     }
 
@@ -220,85 +229,115 @@ public class ReplayTests
 
         Assert.That(result.Commands.Select(c => (c.Command.Kind, c.Accepted)), Is.EqualTo(new[]
         {
+            (ScriptedCommandKind.Rank, true),
             (ScriptedCommandKind.Hold, true),
             (ScriptedCommandKind.Release, true),
         }));
-        Assert.That(result.Interventions, Is.EqualTo(script.Demands.Count + 2));
-        Assert.That(ReplayReport.Format(result), Does.Contain("| 600 | hold | upgrade_components | — | accepted |"));
-        Assert.That(
-            result.FacilityTime.Single(f => f.Facility.Value == "factory_a").TicksByCategory[(int)UtilizationCategory.Held],
-            Is.GreaterThan(0), "the hold never reached Factory Alpha");
+        Assert.That(result.Interventions, Is.EqualTo(script.Demands.Count + 3));
+        var report = ReplayReport.Format(result);
+        Assert.That(report, Does.Contain("| 600 | rank | expedition_frames | to place 0 | accepted |"));
+        Assert.That(report, Does.Contain("| 600 | hold | upgrade_components | — | accepted |"));
     }
 
-    /// <summary>
-    /// A construction unit ordered at tick 0 and held at tick 180, once 9,000 of its 10,000 kg of
-    /// metals have landed in Factory Alpha's buffer, and a second unit ordered beside it at tick 20.
-    /// The held plan stays admitted and keeps its kit and its unit's output room, 733 permille, so
-    /// the second unit's floors (653) do not fit and it waits for the release; and the metals
-    /// standing there are more than the second unit's 8,000 kg kit, so its run is told they are
-    /// held, not missing. The hold is stocked as the scheduling scripts are, because the opening's
-    /// 6,200 kg pays for neither unit. Until the kilogram economy the hold came at tick 20, when a
-    /// unit's metals were a few hundred and had all landed; at 50 kg a tick they now take 200.
-    /// <para>
-    /// These two tests ran on situation-b-hold.json with its release dropped, where the held
-    /// component upgrade's cargo filled the buffer. Since the co-input room rules a held plan
-    /// books no further than its floors and the construction runs are admitted ahead of it, so
-    /// that script no longer blocks anything. A held plan's kit still keeps its room, which is
-    /// what this stages.
-    /// </para>
-    /// </summary>
-    private static ReplayScript HeldConstruction(long endTick) => Script($$"""
-        {
-          "scenario": "default_vessel",
-          "endTick": {{endTick}},
-          "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
-          "demands": [
-            { "id": "build_factory_c", "tick": 0, "item": "factory_construction_unit", "quantity": 1000, "assemble": "factory_c" },
-            { "id": "build_reactor_b", "tick": 20, "item": "matter_reactor_construction_unit", "quantity": 1000, "assemble": "reactor_b" }
-          ],
-          "commands": [ { "tick": 180, "command": "hold", "demand": "build_factory_c" } ]
-        }
-        """);
-
     [Test]
-    public void AHeldPlansStock_IsNamedBehindTheRunsItBlocks()
+    public void EveryScriptCommand_GoesThroughTheKernel_AndARefusalCountsForNothing()
     {
-        // C0's finding, now reported by the run itself: the held plan's metals and its room stand
-        // in Factory Alpha's buffer, and the other unit's run and feed say whose they are (K8).
-        var result = Run(HeldConstruction(1500));
+        // One of each kind accepted, then the same kind again where the kernel refuses it with its
+        // own sentence. A refusal changes nothing, so the interventions are the two demands and the
+        // six accepted commands.
+        var result = Run(Script("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2000,
+              "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
+              "demands": [
+                { "id": "first", "tick": 0, "item": "component", "quantity": 320000 },
+                { "id": "second", "tick": 0, "item": "component", "quantity": 16000 }
+              ],
+              "commands": [
+                { "tick": 0, "command": "program", "facility": "factory_a", "program": "full_load", "batch": 5 },
+                { "tick": 0, "command": "program", "facility": "factory_a", "program": "basic", "batch": 0 },
+                { "tick": 1, "command": "rank", "demand": "second", "place": 0 },
+                { "tick": 1, "command": "rank", "demand": "second", "place": 7 },
+                { "tick": 2, "command": "hold", "demand": "first" },
+                { "tick": 3, "command": "hold", "demand": "first" },
+                { "tick": 4, "command": "release", "demand": "first" },
+                { "tick": 5, "command": "release", "demand": "first" },
+                { "tick": 6, "command": "eject", "item": "matter_mix", "quantity": 1000000 },
+                { "tick": 6, "command": "eject", "item": "robot_frame", "quantity": 1000 },
+                { "tick": 7, "command": "cancel", "demand": "first" },
+                { "tick": 8, "command": "cancel", "demand": "first" }
+              ]
+            }
+            """));
 
-        var atFactory = result.Unfinished.Where(u => u.Executor.Value is "factory_a" or "factory_a_feed").ToList();
-        Assert.That(
-            atFactory.Where(u => u.Demand == "build_factory_c").Select(u => (u.Reason, u.Behind)),
-            Has.All.EqualTo(((PostponeReason?)PostponeReason.SafetyLock, (string?)null)),
-            "the held plan's own work stops for the hold, and names nobody");
-
-        var blocked = atFactory.Where(u => u.Demand == "build_reactor_b").ToList();
-        Assert.That(blocked.Select(u => (u.Executor.Value, u.Reason, u.Behind)), Is.EquivalentTo(new[]
+        Assert.That(result.Commands.Select(c => (c.Command.Kind, c.Accepted)), Is.EqualTo(new[]
         {
-            ("factory_a_feed", (PostponeReason?)PostponeReason.DestinationFull, (string?)"build_factory_c"),
-            ("factory_a", (PostponeReason?)PostponeReason.MaterialClaimed, (string?)"build_factory_c"),
+            (ScriptedCommandKind.Program, true), (ScriptedCommandKind.Program, false),
+            (ScriptedCommandKind.Rank, true), (ScriptedCommandKind.Rank, false),
+            (ScriptedCommandKind.Hold, true), (ScriptedCommandKind.Hold, false),
+            (ScriptedCommandKind.Release, true), (ScriptedCommandKind.Release, false),
+            (ScriptedCommandKind.Eject, true), (ScriptedCommandKind.Eject, false),
+            (ScriptedCommandKind.Cancel, true), (ScriptedCommandKind.Cancel, false),
+        }), string.Join("\n", result.Commands.Select(c => $"{c.Command.Kind}: {c.Refusal}")));
+        Assert.That(result.Commands.Where(c => !c.Accepted).Select(c => c.Refusal), Has.All.Not.Empty);
+        Assert.That(result.Interventions, Is.EqualTo(2 + 6));
+        Assert.That(result.Demands.Single(d => d.Demand.Id == "first").ReadyAtTick, Is.Null, "cancelled");
+        Assert.That(result.Demands.Single(d => d.Demand.Id == "second").ReadyAtTick, Is.Not.Null, "made");
+        var report = ReplayReport.Format(result);
+        Assert.That(report, Does.Contain("| 0 | program | — | factory_a: full_load, batch 5 | accepted |"));
+        Assert.That(report, Does.Contain("| 6 | eject | — | 1000000 matter_mix | accepted |"));
+        Assert.That(report, Does.Contain("| 8 | cancel | first | — | refused: "));
+    }
+
+    [TestCase("priority")]
+    [TestCase("amend")]
+    [TestCase("move")]
+    [TestCase("relinquish")]
+    [TestCase("reassign")]
+    public void ARemovedCommand_IsAParseError(string removed)
+    {
+        // Priority levels, amending, moving work and handing stock between plans went with the old
+        // plans (room programs spec, "What goes away"); a script that names one is told what is left.
+        var result = Parse($$"""
+            {
+              "scenario": "default_vessel",
+              "endTick": 100,
+              "demands": [ { "id": "a", "tick": 0, "item": "component", "quantity": 1000 } ],
+              "commands": [ { "tick": 1, "command": "{{removed}}", "demand": "a" } ]
+            }
+            """);
+
+        Assert.That(result.Errors, Is.EqualTo(new[]
+        {
+            $"commands[0].command: '{removed}' is not one of hold, release, cancel, rank, eject, program.",
         }));
     }
 
     [Test]
-    public void ADemandStarvedForAnHour_RaisesAWaitingAlert_NamingTheDemandItWaitsBehind()
+    public void AHeldOrder_IsReportedHeld_InTheUnfinishedWork_AndInTheRoomsTime()
     {
-        var result = Run(HeldConstruction(6000));
-
-        Assert.That(
-            result.WaitingAlerts.Select(a => (a.Demand, a.Behind, a.Reason, a.ClearedAtTick)),
-            Is.EquivalentTo(new (string, string, PostponeReason?, long?)[]
+        var result = Run(Script("""
             {
-                ("build_reactor_b", "build_factory_c", PostponeReason.DestinationFull, null),
-            }));
-        Assert.That(ReplayReport.Format(result), Does.Contain("| build_reactor_b | build_factory_c | DestinationFull |"));
+              "scenario": "default_vessel",
+              "endTick": 400,
+              "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
+              "demands": [ { "id": "held", "tick": 0, "item": "component", "quantity": 320000 } ],
+              "commands": [ { "tick": 10, "command": "hold", "demand": "held" } ]
+            }
+            """));
+
+        Assert.That(result.Demands.Single().ReadyAtTick, Is.Null, "fixture: the hold kept it from finishing");
+        Assert.That(result.Unfinished.Where(u => u.Demand == "held").Select(u => u.State), Is.Not.Empty.And.All.EqualTo("held"));
+        Assert.That(
+            result.FacilityTime.Single(f => f.Facility.Value == "factory_a").TicksByCategory[(int)UtilizationCategory.Held],
+            Is.GreaterThan(0), "the hold reached Factory Alpha's time");
     }
 
     [Test]
     public void AStaleCommand_IsReportedRefused_AndCountsForNothing()
     {
-        // The plan completes long before tick 900, so cancelling it is a command against a world
+        // The order completes long before tick 900, so cancelling it is a command against a world
         // that moved on: the kernel answers, and the run goes on.
         var result = Run(Script("""
             {
@@ -306,15 +345,15 @@ public class ReplayTests
               "endTick": 1000,
               "demands": [ { "id": "small", "tick": 0, "item": "component", "quantity": 1000 } ],
               "commands": [
-                { "tick": 0, "command": "priority", "demand": "small", "priority": "High" },
+                { "tick": 0, "command": "rank", "demand": "small", "place": 0 },
                 { "tick": 900, "command": "cancel", "demand": "small" }
               ]
             }
             """));
 
-        Assert.That(result.Demands.Single().ReadyAtTick, Is.Not.Null, "fixture: the plan should finish first");
+        Assert.That(result.Demands.Single().ReadyAtTick, Is.Not.Null, "fixture: the order should finish first");
         Assert.That(result.Commands[0].Accepted, Is.True);
-        Assert.That(result.Commands[1].Refusal, Does.Contain("No active plan"));
+        Assert.That(result.Commands[1].Refusal, Is.Not.Empty);
         Assert.That(result.Interventions, Is.EqualTo(2), "one demand and one accepted command");
         Assert.That(ReplayReport.Format(result), Does.Contain("| 900 | cancel | small | — | refused: "));
     }
@@ -332,12 +371,12 @@ public class ReplayTests
                 { "tick": 20, "command": "hold", "demand": "nobody" },
                 { "tick": 20, "command": "pause", "demand": "a" },
                 { "tick": 20, "command": "hold", "demand": "a", "quantity": 10 },
-                { "tick": 20, "command": "amend", "demand": "a" },
-                { "tick": 20, "command": "reassign", "demand": "a", "to": "a", "storage": "nowhere", "item": "component", "quantity": 5 },
-                { "tick": 20, "command": "priority", "demand": "a", "priority": "Urgent" },
-                { "tick": 20, "command": "move", "demand": "a", "schematic": "separate_basic", "facility": "factory_b" },
-                { "tick": 20, "command": "move", "demand": "a", "schematic": "press_components", "quantity": 5 },
-                { "tick": 20, "command": "hold", "demand": "a", "facility": "factory_b" }
+                { "tick": 20, "command": "rank", "demand": "a" },
+                { "tick": 20, "command": "eject", "item": "unobtainium", "quantity": 5 },
+                { "tick": 20, "command": "eject", "demand": "a", "item": "component", "quantity": 5 },
+                { "tick": 20, "command": "program", "facility": "nowhere", "program": "basic", "batch": 1 },
+                { "tick": 20, "command": "program", "facility": "factory_a", "program": "fastest", "batch": 1 },
+                { "tick": 20, "command": "cancel" }
               ]
             }
             """);
@@ -345,17 +384,16 @@ public class ReplayTests
         Assert.That(result.Succeeded, Is.False);
         Assert.That(result.Errors, Is.EqualTo(new[]
         {
-            "commands[0].demand: demand 'a' is not committed until tick 10.",
+            "commands[0].demand: demand 'a' is not placed until tick 10.",
             "commands[1].demand: no demand 'nobody' in this script.",
-            "commands[2].command: 'pause' is not one of priority, hold, release, cancel, amend, relinquish, reassign, move.",
+            "commands[2].command: 'pause' is not one of hold, release, cancel, rank, eject, program.",
             "commands[3].quantity: the 'hold' command takes no quantity.",
-            "commands[4].quantity: missing; the 'amend' command needs one.",
-            "commands[5].storage: no storage 'nowhere' in scenario 'default_vessel'.",
-            "commands[6].priority: 'Urgent' is not one of Low, Normal, High, Critical.",
-            "commands[7].facility: 'factory_b' is a Factory, and 'separate_basic' runs at a MatterReactor.",
-            "commands[8].quantity: the 'move' command takes no quantity.",
-            "commands[8].facility: missing; the 'move' command needs one.",
-            "commands[9].facility: the 'hold' command takes no facility.",
+            "commands[4].place: missing; the 'rank' command needs one.",
+            "commands[5].item: no item 'unobtainium' in the catalog.",
+            "commands[6].demand: the 'eject' command takes no demand.",
+            "commands[7].facility: no facility 'nowhere' in scenario 'default_vessel'.",
+            "commands[8].program: no program 'fastest' in the catalog.",
+            "commands[9].demand: missing; the 'cancel' command needs one.",
         }));
     }
 
@@ -392,10 +430,10 @@ public class ReplayTests
     }
 
     [Test]
-    public void AnAssignmentToAnUnbuiltFacility_IsRefusedByApproval_AndCountsForNothing()
+    public void AnAssignmentToAnUnbuiltFacility_IsRefusedByPlanning_AndCountsForNothing()
     {
-        // Factory Beta is a slot on a new campaign. The composer's picker would not offer it, and
-        // approval refuses the draft that names it, so the choice changed nothing.
+        // Factory Beta is a slot on a new campaign. The picker would not offer it, and planning
+        // refuses the order that names it, so the choice changed nothing.
         var result = Run(Script("""
             {
               "scenario": "default_vessel",
@@ -405,35 +443,11 @@ public class ReplayTests
             }
             """));
 
-        Assert.That(result.Demands.Single().CommittedAtTick, Is.Null);
-        Assert.That(result.Demands.Single().RefusedIssues, Is.GreaterThan(0));
+        Assert.That(result.Demands.Single().PlacedAtTick, Is.Null);
+        Assert.That(result.Demands.Single().Refusal, Is.Not.Empty);
         Assert.That((result.Interventions, result.Assignments), Is.EqualTo((0, 0)));
-        Assert.That(ReplayReport.Format(result), Does.Not.Contain("Facility assignments"));
-    }
-
-    [Test]
-    public void AMoveCommand_PutsACommittedCampaignsModulesOnFactoryBeta_AndARefusedOneCountsForNothing()
-    {
-        // K6d. The campaign is committed while Factory Alpha is the only factory, so without the
-        // move Factory Beta is built and never works. The move to Reactor Beta, an empty slot, is
-        // refused with the kernel's sentence and changes nothing. Since the kilogram economy the
-        // campaign is 40 frames for the main hold and the move is at tick 300, after Factory Beta is
-        // built at 284 (move.json's notes say why).
-        var script = Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "move.json")));
-        var moved = Run(script);
-        var unmoved = Run(script with { Commands = Array.Empty<ScriptedCommand>() });
-
-        long Working(ReplayResult r, string facility) =>
-            r.FacilityTime.Single(f => f.Facility == new ExecutorId(facility)).TicksByCategory[(int)UtilizationCategory.Working];
-        long Campaign(ReplayResult r) => r.Demands.Single(d => d.Demand.Id == "campaign_frames").Readiness!.Value;
-
-        Assert.That(moved.Commands.Select(c => c.Refusal is null), Is.EqualTo(new[] { true, false }));
-        Assert.That(moved.Commands[1].Refusal, Does.Contain("unbuilt"));
-        Assert.That(moved.Interventions, Is.EqualTo(unmoved.Interventions + 1));
-        Assert.That(Working(unmoved, "factory_b"), Is.Zero, "fixture: Beta had work without the move");
-        Assert.That(Working(moved, "factory_b"), Is.GreaterThan(0));
-        Assert.That(Campaign(moved), Is.LessThan(Campaign(unmoved)));
-        Assert.That(moved.Demands.Single(d => d.Demand.Id == "campaign_frames").Delivered, Is.EqualTo(40_000));
+        Assert.That(ReplayReport.Format(result), Does.Contain("| refused: "));
+        Assert.That(ReplayReport.Format(result), Does.Not.Contain("Room picks"));
     }
 
     [Test]

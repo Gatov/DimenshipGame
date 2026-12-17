@@ -2,6 +2,11 @@
 
 Status: recorded 2026-12-16. Nothing here is being fixed in this branch.
 
+Revisited at Task 9 of the room programs plan (2026-12-17), when the replay harness began to play by orders:
+sections 1, 3, 4, 5, 6, 8 and 10 are **closed**, each marked below with why; section 2 is kept for the record,
+section 7's reading has changed, and section 9 is still open. The room programs' own findings are in
+`docs/reviews/2026-12-16-room-programs-first-measurements.md`.
+
 The co-input room change (`docs/superpowers/specs/2026-12-16-co-input-room-design.md`) made a large
 order complete, and the unfinished vessel's stopgaps came out with it (Task 6 of
 `docs/superpowers/plans/2026-12-16-co-input-room.md`). The owner stopped hunting for cases at "the first
@@ -11,6 +16,11 @@ Each section says what happens, how to see it, whether master has it too, and wh
 lives.
 
 ## 1. The hold fills and blocks the third slot
+
+**Closed (room programs, Task 9).** Every first choice finishes all four slots under both players, at batch 1
+and at batch 5. The attentive player ejects Matter Mix when a room or the pad says storage is full, as a person
+would (room programs spec, Decision 5); that is what it lacked here. The new table is beside the old one below,
+and all sixteen runs are in the measurements review, section 5.
 
 **What happens.** Measured again after the kilogram economy (Task 6 of
 `docs/superpowers/plans/2026-12-16-kilogram-economy.md`; content 0.3.0). Under the relaxed player every
@@ -35,10 +45,23 @@ kilogram economy the same stall came one slot earlier, at the second, in six of 
 | dock_b | attentive | dock_b 2929, reactor_b 6505; factory_b and factory_c not finished |
 | dock_b | relaxed | dock_b 5748, reactor_b 13209, factory_b 23717, factory_c 37698 |
 
+On the room programs, batch 1 (every room's own), the same eight runs:
+
+| First choice | Policy | Facilities finished |
+| :--- | :--- | :--- |
+| reactor_b | attentive | reactor_b 5467, factory_b 11907, factory_c 20036, dock_b 28963 |
+| reactor_b | relaxed | reactor_b 6902, factory_b 15335, factory_c 26021, dock_b 37908 |
+| factory_b | attentive | factory_b 6188, reactor_b 11908, factory_c 20037, dock_b 28964 |
+| factory_b | relaxed | factory_b 7823, reactor_b 15296, factory_c 26021, dock_b 37908 |
+| factory_c | attentive | factory_c 6189, reactor_b 11911, factory_b 20040, dock_b 28969 |
+| factory_c | relaxed | factory_c 7824, reactor_b 15296, factory_b 26020, dock_b 37908 |
+| dock_b | attentive | dock_b 4747, reactor_b 10469, factory_b 18598, factory_c 28967 |
+| dock_b | relaxed | dock_b 5778, reactor_b 13330, factory_b 24256, factory_c 37988 |
+
 **Reproduce.** `dotnet run --project tools/Dimenship.Replay -- dimenship/content
 tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive`, and read `Facilities finished`
-and `Unfinished work`. The four attentive cases are ignored by name in `UnfinishedPlayTests`, each citing this
-file; the four that finish still run (`[Category("Slow")]`).
+and `Controller commands`. No case is ignored any more: `UnfinishedPlayTests.EverySlot_CanBeFirst_AndAllFourAreFinished`
+runs all sixteen (`[Category("Slow")]`).
 
 **Master.** Cannot be told apart: master stalls on the first order (the co-input deadlock), so it never
 reaches a second slot.
@@ -46,6 +69,9 @@ reaches a second slot.
 **Work in progress.** None.
 
 ## 2. The first slot was slow
+
+*Kept for the record.* On the room programs Pad 1 is built at 146 and the first miner flies at 222, under both
+players (`UnfinishedPlayTests.Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`).
 
 **What happens.** Before the kilogram economy six bulkheads took about 19,800 ticks (attentive) to 20,400
 (relaxed) to arrive, so the first slot was built at 20,304 and 20,915, and the second miner queued behind them
@@ -63,6 +89,8 @@ the pacing is now the balance document's (`docs/Dimenship Balance.md`).
 
 ## 3. Amend can leave surplus that waits forever
 
+**Closed (room programs).** There is no amend: an order is cancelled and placed again (spec, "What goes away").
+
 **What happens.** Amending a plan down does not net what the plan already holds in a buffer, so a surplus
 stays there and the plan never completes.
 
@@ -75,6 +103,10 @@ or `Advance(400)`; `CancelPlan(p3)`. p2 never completes.
 
 ## 4. A lone order waits forever beside free stock its own work would spend
 
+**Closed (room programs).** Stock no longer waits at a buffer for an order: a room calls whole kits from
+storage, and what a cancel leaves goes home (spec, Decisions 4 and 9). The sequence below names old plans and
+cannot be played on orders.
+
 **What happens.** An order whose work would draw free stock already at a buffer can wait for good beside it.
 
 **Reproduce.** Order 5 modules, `Advance(1200)`, cancel, then order 1.5 modules.
@@ -85,22 +117,37 @@ or `Advance(400)`; `CancelPlan(p3)`. p2 never completes.
 
 ## 5. Three liveness paths are bounded but not proven
 
+**Closed (room programs).** All three went with the old plans: relinquish, reassign and amend are no longer
+commands, and a cut call or delivery is cut to what it loaded.
+
 `RelinquishStock` / `ReassignStock` (not offered by the shell), an arrival after a cut (a cover remainder no
 hold leg absorbs, or cargo an amend's cut left aboard), and an amend's trim. Each is bounded by the stock it
 moves and lasts only while the giver's floor counts it; the co-input spec's Decision 2 lists them.
 
 ## 6. A plan that needs no tasks never completes
 
+**Closed (room programs).** An order to storage the hold's free stock already covers completes when it is
+placed.
+
 Ordering what the hold already covers leaves the plan Active for ever. Pre-existing, not caused by the room
 change.
 
 ## 7. Two late orders under the `replenishment` controller
+
+*Changed (room programs, Task 9).* On orders, replenishment's first frame restock in e1-c (`robot_frame#2`)
+waits for Components nobody is making, and every order behind it in Factory Alpha waits too: another order
+called the Components it counted on (spec, Decision 6), and replenishment never cancels. Queue order does
+the same to e1-b's upgrade modules. Both are pinned by
+`ControllerTests.ADoubleBookedOrder_WaitsForWhatNobodyIsMaking_UnderAPolicyThatNeverCancels`. The old reading:
 
 Under `replenishment` the controller orders from the state, so once a run diverges its later orders move.
 Two came out later and were accepted by the owner: the smoke script's `frame` and e1-c's `campaign_frames`
 (`docs/reviews/2026-12-16-co-input-room-replays.md`).
 
 ## 8. Priority does not jump the room queue
+
+**Closed (room programs).** Priority levels are gone; orders are ranked, and a room follows the rank (spec,
+Decision 2). The test that pinned the reading below went with `e1-b-manual.json` and the improved controller.
 
 Room at a buffer is first come, first served: a newer, more urgent order waits behind older kits, and priority
 ranks selection only among work that has room. That is the owner's decision (2026-12-16).
@@ -121,6 +168,10 @@ in, and no price was changed. Four of the eight runs (every first choice under t
 all four slots since the kilogram economy, which is a data point and not the measurement.
 
 ## 10. A held plan's room keeps a large kit out for good
+
+**Closed (room programs).** The improved controller is gone, and a held order keeps no room: a hold lets its
+batches go and cuts its calls to what they loaded (spec, Decision 2). `situation-b-contested.json` now ranks
+the frames to the top instead of raising them, and Dock Alpha is built.
 
 **What happens.** Two replays under the `improved` controller never finish, since the kilogram economy made a
 construction unit's kit most of a facility buffer. Both belong to the simpler room rules.

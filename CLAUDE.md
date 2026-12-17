@@ -195,9 +195,9 @@ dotnet test DimenshipGame.sln --filter "TestCategory!=Slow"   # skips the long r
 
 # A replay: content root, then script. Prints a Markdown report to stdout.
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/smoke.json
-# The same, under a reference controller: queue-order (default), replenishment or improved
+# The same, under a reference controller: queue-order (default) or replenishment
 # (attentive and relaxed are the unfinished vessel's, below).
-dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json improved
+dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json replenishment
 
 # A refactor's behaviour check: every script under every policy, built at a base ref and in the
 # working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
@@ -210,7 +210,8 @@ tools/replay-diff.sh --base-content master
 tools/replay-diff.sh --base-content --ignore-hash master
 
 # The unfinished vessel is played by policy, attentive or relaxed, through a script's buildOrder; the report
-# gains a Facilities finished table. No slot finishes yet (docs/reviews/2026-12-16-co-input-deadlock.md).
+# gains a Facilities finished table. Every slot finishes, first or not, at batch 1 and 5
+# (docs/reviews/2026-12-16-room-programs-first-measurements.md).
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
