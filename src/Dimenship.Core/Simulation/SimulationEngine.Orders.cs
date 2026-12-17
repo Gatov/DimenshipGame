@@ -20,7 +20,10 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Places an approved plan (<see cref="Simulation.PlaceOrder"/>): checks it against the world as it
     /// is now, then makes its jobs, in the rooms it names, and ranks the order last. A storage order
-    /// with no jobs is complete at once, because its goods are already where it sends them.
+    /// with no jobs is complete at once only when storage's free stock covers the whole goal as it is
+    /// at placing. Having no job is not being covered: the planner makes none for an item no recipe
+    /// makes (a shortage, such as Matter Mix beyond stock) or one a passive source makes (hydrogen), and
+    /// such an order is approvable, so it stays active and ranked until storage covers it.
     /// <para>
     /// A refusal is worded for the player, with no parameter name after it, as a launch's is: the
     /// shell shows it as it stands, and a plan's own refusal is shown in the plan's own words.
@@ -73,6 +76,11 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(OrderPlanner.NoHangarPlace);
         }
 
+        // Read before the first write, as every check is: storage as it is at placing.
+        var toStorage = (request.Destination is null || request.Destination == State.Vessel.Hold)
+            && request.AssemblyTarget is null;
+        var coveredAtOnce = plan.Jobs.Count == 0 && toStorage && _orders.Free(request.Goal.Item) >= request.Goal.Quantity;
+
         var jobs = new List<TaskId>(plan.Jobs.Count);
         foreach (var job in plan.Jobs)
         {
@@ -99,9 +107,7 @@ public sealed partial class SimulationEngine
         };
         State.Orders.Place(order);
 
-        var toStorage = (request.Destination is null || request.Destination == State.Vessel.Hold)
-            && request.AssemblyTarget is null;
-        if (jobs.Count == 0 && toStorage)
+        if (coveredAtOnce)
         {
             FinishOrder(order, OrderState.Complete);
         }
