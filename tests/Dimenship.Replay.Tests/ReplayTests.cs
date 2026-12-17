@@ -154,20 +154,25 @@ public class ReplayTests
         Assert.That(factoryB.TicksByCategory.Sum(), Is.GreaterThan(0), "factory_b never counted a tick as built");
     }
 
+    /// <summary>
+    /// A changeover lasts the room's whole switch-over time, once per change of recipe (room programs
+    /// spec, Decision 2), and the report counts and times it by that rule. The test once held
+    /// <c>Changeovers.Ticks</c> to the switching column of the facility's time, which is the same array
+    /// read twice and could not fail (Task 12, F). The smoke script holds and cancels nothing, so no
+    /// changeover is taken over or given up, and it runs long past its last one.
+    /// </summary>
     [Test]
-    public void ChangeoverTicks_AgreeWithTheSwitchingColumn()
+    public void EveryChangeover_LastsTheRoomsWholeSwitchOverTime()
     {
-        // Both are read off the rooms' own waits now (rooms write no switch-over event), so they
-        // can only disagree if the count and the sum are taken over different ticks.
         var result = Run(Smoke());
-        var switching = (int)UtilizationCategory.SwitchingOver;
+        var scenario = Content.Scenarios.Single(s => s.Id == Smoke().Scenario);
 
         Assert.That(result.Changeovers.Any(c => c.Count > 0), Is.True, "fixture: nothing changed over");
         foreach (var changeover in result.Changeovers)
         {
-            var time = result.FacilityTime.Single(f => f.Facility == changeover.Facility);
-            Assert.That(changeover.Ticks, Is.EqualTo(time.TicksByCategory[switching]), changeover.Facility.Value);
-            Assert.That(changeover.Ticks, Is.GreaterThanOrEqualTo(changeover.Count), changeover.Facility.Value);
+            var archetype = scenario.Facilities.Single(f => f.Id == changeover.Facility).Archetype;
+            var whole = Catalog.Facility(archetype)!.SwitchOverTicks;
+            Assert.That(changeover.Ticks, Is.EqualTo(changeover.Count * whole), changeover.Facility.Value);
         }
     }
 

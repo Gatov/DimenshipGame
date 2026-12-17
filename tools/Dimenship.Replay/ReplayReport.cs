@@ -159,6 +159,21 @@ public static class ReplayReport
             }
         }
 
+        if (result.NotOrdered.Count > 0)
+        {
+            Line(text);
+            Line(text, "## Not ordered by the controller");
+            Line(text);
+            Line(text, "Goals the policy read a plan for and did not place, by goal and reason: the ticks it held each back, and the first.");
+            Line(text);
+            Line(text, "| Goal | Why | Ticks | First tick |");
+            Line(text, "| :--- | :--- | ---: | ---: |");
+            foreach (var n in result.NotOrdered)
+            {
+                Line(text, $"| {n.Item} | {n.Why} | {N(n.Times)} | {N(n.FirstTick)} |");
+            }
+        }
+
         if (result.Unfinished.Count > 0)
         {
             Line(text);

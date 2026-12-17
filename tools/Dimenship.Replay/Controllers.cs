@@ -129,6 +129,13 @@ public sealed class ControllerContext
         _run.Order(goal, destination, assign, assemble, recipe);
 
     /// <summary>
+    /// Says the controller read a plan for <paramref name="goal"/> and did not place it, and why, so the
+    /// report shows what a policy held back (<see cref="Dimenship.Replay.NotOrdered"/>). It changes
+    /// nothing and is no intervention.
+    /// </summary>
+    public void NotOrdered(ItemAmount goal, string why) => _run.NotOrdered(goal.Item, why);
+
+    /// <summary>
     /// What ordering <paramref name="goal"/> would plan now, without placing it: the plan the player
     /// reads before approving (<see cref="SimulationEngine.PlanOrder"/>). It changes nothing, so it is
     /// no intervention. A construction goal with no destination is planned into the slot's buffer, as

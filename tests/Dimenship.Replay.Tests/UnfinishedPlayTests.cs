@@ -250,6 +250,12 @@ public class UnfinishedPlayTests
             result.ControllerOrders.Where(o => o.Demand.Goal.Item.Value == "basic_metals").Select(o => o.Demand.Recipe?.Value),
             Has.Some.EqualTo("synthesize_basic"),
             "the metal for Pad 1 is ordered from hydrogen by name");
+        var held = result.NotOrdered.Where(n => n.Item.Value == "mission_dock_construction_unit").ToList();
+        Assert.That(held.Select(n => n.Why), Is.EqualTo(new[] { "it waits for basic_metals ordered by another recipe" }),
+            "the plan it did not place is reported, with why (Task 12, F)");
+        Assert.That(held[0].Times, Is.GreaterThan(0));
+        Assert.That(ReplayReport.Format(result), Does.Contain("## Not ordered by the controller")
+            .And.Contain("| mission_dock_construction_unit | it waits for basic_metals ordered by another recipe |"));
         Assert.That(watch.PadBuiltAt, Is.Not.Null, "Pad 1 is built from hydrogen too");
         Assert.That(watch.Trips, Is.Not.Empty, "and the miner flies");
         TestContext.Out.WriteLine($"miner ready at {miner!.ReadyAtTick}, Pad 1 built at {watch.PadBuiltAt}, first trip {watch.Trips[0].Departed}");

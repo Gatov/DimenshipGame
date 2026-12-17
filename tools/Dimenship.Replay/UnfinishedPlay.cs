@@ -152,7 +152,10 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// jobs that takes the mined material is made by another recipe instead, one that does not take it
     /// (on the shipped vessel, Basic Metals synthesised from hydrogen), as an order of that job's output
     /// for the hold; and nothing more while that order is under way. Once the metal is in storage the
-    /// goal plans from it and is placed. Reading the plan changes nothing and is no intervention.
+    /// goal plans from it and is placed. Reading the plan changes nothing and is no intervention. Each
+    /// tick the goal is held back is reported, with why (<see cref="ControllerContext.NotOrdered"/>):
+    /// before Task 12 it returned in silence, and a vessel with no other recipe stopped building with
+    /// nothing in the report to say so.
     /// </summary>
     private static void OrderUnlessItWaitsForNothing(
         ControllerContext context, Rules rules, ItemAmount goal, StorageId? destination, ExecutorId? assemble)
@@ -173,10 +176,18 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
                     var made = schematic.Output.Item;
                     var other = context.Catalog.Schematics.All.FirstOrDefault(s =>
                         s.Output.Item == made && s.Inputs.All(i => i.Item != rules.Mined));
-                    if (other is not null && !RecipeOrder.UnderWay(context.Snapshot, made))
+                    if (other is null)
                     {
-                        context.Order(
-                            new ItemAmount(made, (long)job.Runs * schematic.Output.Quantity), recipe: other.Id);
+                        context.NotOrdered(goal, $"it lacks {rules.Mined}, and nothing makes {made} without it");
+                    }
+                    else
+                    {
+                        context.NotOrdered(goal, $"it waits for {made} ordered by another recipe");
+                        if (!RecipeOrder.UnderWay(context.Snapshot, made))
+                        {
+                            context.Order(
+                                new ItemAmount(made, (long)job.Runs * schematic.Output.Quantity), recipe: other.Id);
+                        }
                     }
 
                     return;

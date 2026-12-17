@@ -85,6 +85,8 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `docs/reviews/2026-12-16-room-programs-first-measurements.md`. `Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`
   is quick. `AVesselThatMisspentItsMetals_StillGetsAMiner` is
   quick too (about 20 seconds for 26 operational hours): with Pad 1 unbuilt, a plan that lacks the mined material
-  is not placed, and the player orders the metal it needs from hydrogen by name first, because the kernel's
+  is not placed (each tick it is held back is counted, with why, in the report's `Not ordered by the controller`
+  table: `ControllerContext.NotOrdered`, `ReplayResult.NotOrdered`; it once returned in silence, Task 12, F),
+  and the player orders the metal it needs from hydrogen by name first, because the kernel's
   fallback counts a miner being made as a way to mine (`2026-12-16-kilogram-economy-design.md`, Decision 5). `--ignore-hash` drops the
   final-state hash line for a commit that moves the save version.

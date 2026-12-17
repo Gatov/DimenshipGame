@@ -82,6 +82,14 @@ public sealed record FacilityTime(ExecutorId Facility, IReadOnlyList<long> Ticks
 /// </summary>
 public sealed record ControllerCommands(string Kind, int Accepted, int Refused);
 
+/// <summary>
+/// A goal the controller read a plan for and chose not to place, and why, counted by goal item and
+/// reason with the first tick it happened (Task 12, F). A policy that holds an order back does so every
+/// tick until things change, so the times are ticks, not orders. Without it a policy that found no
+/// way to order what it wanted said nothing, and the run simply stopped building.
+/// </summary>
+public sealed record NotOrdered(ItemId Item, string Why, int Times, long FirstTick);
+
 /// <summary>How much of one item the vessel's storages hold when the run ends.</summary>
 public sealed record EndStock(ItemId Item, long Amount);
 
@@ -129,7 +137,11 @@ public sealed record ReplayResult(
     IReadOnlyList<(ExecutorId Facility, long? Tick)> Built,
     IReadOnlyList<Flow> Ejected,
     IReadOnlyList<Flow> Mined,
-    string FinalStateSha256);
+    string FinalStateSha256)
+{
+    /// <summary>What the controller chose not to order, and why (<see cref="Dimenship.Replay.NotOrdered"/>); empty when it held nothing back.</summary>
+    public IReadOnlyList<NotOrdered> NotOrdered { get; init; } = Array.Empty<NotOrdered>();
+}
 
 /// <summary>
 /// Runs a script against a fresh campaign and integrates the scheduling design's §7 metrics, under
@@ -240,7 +252,10 @@ public static class Replay
             run.Built,
             run.Ejected,
             run.Mined,
-            hash);
+            hash)
+        {
+            NotOrdered = run.NotOrderedCounts(),
+        };
     }
 
     /// <summary>
@@ -382,6 +397,24 @@ public static class Replay
 
             return result;
         }
+
+        private readonly List<NotOrdered> _notOrdered = new();
+
+        /// <summary>A goal the controller chose not to order this tick, and why: counted, by item and reason.</summary>
+        public void NotOrdered(ItemId item, string why)
+        {
+            var at = _notOrdered.FindIndex(n => n.Item == item && n.Why == why);
+            if (at < 0)
+            {
+                _notOrdered.Add(new NotOrdered(item, why, 1, _engine.Snapshot.Tick));
+            }
+            else
+            {
+                _notOrdered[at] = _notOrdered[at] with { Times = _notOrdered[at].Times + 1 };
+            }
+        }
+
+        public IReadOnlyList<NotOrdered> NotOrderedCounts() => _notOrdered.ToList();
 
         public IReadOnlyList<ControllerCommands> ControllerCommandCounts() =>
             _controllerCommands.Select(c => new ControllerCommands(c.Kind, c.Accepted, c.Refused)).ToList();
