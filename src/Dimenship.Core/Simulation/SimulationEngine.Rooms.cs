@@ -410,7 +410,9 @@ public sealed partial class SimulationEngine
     /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put
     /// down (<see cref="PutDownScrap"/>); a run whose output would not fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
     /// once it is all in the room, starts a run and works it the same tick. A run's kit is the whole of
-    /// one run's inputs present and not already sent home. A room with no batch keeps what the call said.
+    /// one run's inputs present and not already sent home. A room with no batch keeps what the call said,
+    /// except that goods the call read as able to go home and that transport then left with no room at
+    /// home are storage full.
     /// A kit not yet in the room is waiting for delivery, unless its call cannot load for want of room in
     /// the room while goods there cannot go home for want of room at theirs: then nothing is on its way,
     /// and the room is stopped by storage being full.
@@ -461,7 +463,15 @@ public sealed partial class SimulationEngine
         room.Current = null;
         if (room.Batch is not { } batch)
         {
-            SetWait(room, room.Wait, room.Missing, room.SomebodyIsMakingIt);
+            // The call phase read this room before any line loaded. Room in storage it saw for goods
+            // going home can be taken by a line declared before theirs the same tick (the extractor's
+            // hydrogen, into room an eject opened), and the goods then do not leave. What the player
+            // reads is what the tick left, so a room that said it had no job, only held ones, or goods
+            // leaving says storage is full when, after transport, they cannot go home (Stocked seed 605).
+            var wait = room.Wait is RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.GoodsLeaving && GoodsCannotGoHome(room)
+                ? RoomWait.StorageFull
+                : room.Wait;
+            SetWait(room, wait, room.Missing, room.SomebodyIsMakingIt);
             return;
         }
 

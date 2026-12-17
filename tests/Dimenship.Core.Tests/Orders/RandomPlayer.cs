@@ -316,7 +316,7 @@ internal sealed class RandomPlayer
         var firsts = RoomList.Of(State);
         foreach (var room in State.Vessel.Facilities)
         {
-            if (!room.Built || !IsRoom(room) || room.Queue.Count > 0)
+            if (!room.Built || !IsRoom(room))
             {
                 continue;
             }

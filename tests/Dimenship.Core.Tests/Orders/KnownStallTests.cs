@@ -526,6 +526,53 @@ public class KnownStallTests
     }
 
     /// <summary>
+    /// Stocked seed 605 (Task 12, B): the same room, but the player ejects a little hydrogen before every
+    /// tick, as random play's remedy did. Each eject opens room in storage before the call phase, so the
+    /// room read its goods as able to go home and said <c>NoOrders</c>; the extractor's line, declared
+    /// before the room's way home, then filled that room the same tick, and the goods never left. The
+    /// reading the player sees is the one at the end of the tick, so it must say what the tick left:
+    /// storage is full.
+    /// </summary>
+    [Test]
+    public void Seed605_ARoomWithNoJobLeft_SaysStorageIsFull_WhenTheRoomStorageOpensIsTakenTheSameTick()
+    {
+        var engine = Shipped.StockedEngine();
+        var order = Place(engine, Module, 4_000);
+        var job = Job(engine, order, order.Jobs.Count - 1);
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
+
+        var hold = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
+        var at = hold.Stock.FindIndex(s => s.Item == Module);
+        var room = engine.Room(ResourceStorage, Module);
+        if (at < 0)
+        {
+            hold.Stock.Add(new StoredItem(Module, room));
+        }
+        else
+        {
+            hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount + room };
+        }
+
+        ledger.Rebase();
+        ledger.Advance(10);
+        var factory = Room(engine, FactoryA);
+        Assert.That((factory.Batch, factory.Wait), Is.EqualTo(((Batch?)null, RoomWait.StorageFull)), "fixture: the 911 reading");
+
+        for (var tick = 0; tick < 5; tick++)
+        {
+            Assert.That(engine.Execute(new EjectStock(Hydrogen, 400)), Is.TypeOf<CommandAccepted>());
+            Assert.That(engine.Room(ResourceStorage, Module), Is.GreaterThan(0), "fixture: the eject opens room for some module");
+            ledger.Rebase();
+            ledger.Advance(1);
+
+            Assert.That(engine.Room(ResourceStorage, Module), Is.Zero, "fixture: the extractor's hydrogen took that room");
+            Assert.That(engine.Available(FactoryABuffer, Module), Is.GreaterThan(0), "fixture: the module is still in the room");
+            Assert.That(factory.Wait, Is.EqualTo(RoomWait.StorageFull), $"tick {tick}");
+        }
+    }
+
+    /// <summary>
     /// Finding 7, found on Unfinished seed 911 (which was also the room reading above): the hold filled with
     /// made goods (components, modules, frames, construction units) until no mined material and no room's
     /// goods could come in, and with the raw materials gone nothing could be ejected. Since the owner's

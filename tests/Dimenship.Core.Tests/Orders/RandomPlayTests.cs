@@ -42,10 +42,11 @@ public class RandomPlayTests
 
     /// <summary>
     /// Every seed above 500 that failed in any run of Task 8, on either vessel, before the fixes and the
-    /// owner's decisions of 2026-12-17 that each failure led to.
+    /// owner's decisions of 2026-12-17 that each failure led to, and 605 (Stocked), which failed after Task
+    /// 11: a room with no job read NO ORDERS while its goods could not go home (Task 12, B).
     /// </summary>
     public const string FailedAbove500 =
-        "502,526,543,584,722,730,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944";
+        "502,526,543,584,605,722,730,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944";
 
     /// <summary>
     /// The set the room programs' gate ran on its final code (the coordinator, 2026-12-17): seeds 1 to 500
@@ -143,6 +144,7 @@ public class RandomPlaySession
     [TestCase(PlayedVessel.Unfinished, 911)]
     [TestCase(PlayedVessel.Unfinished, 10)]
     [TestCase(PlayedVessel.Stocked, 10)]
+    [TestCase(PlayedVessel.Stocked, 605)]
     public void Play(PlayedVessel vessel, int seed)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
