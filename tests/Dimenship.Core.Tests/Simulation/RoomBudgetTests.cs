@@ -336,34 +336,35 @@ public class RoomBudgetTests
     [Test]
     public void TheAdmittedPrefix_KeepsEveryUnfinishedTask_AcrossARunsStartAndCompletion()
     {
-        // Factory Alpha, idle and set up for pressing, with one run each of forming, pressing and
-        // finishing queued by hand. Stocked with 21,900 kg of Basic Metals and one run's Components,
-        // and no Hardened Blanks at all, the sum is exactly full: 876 + 32 (the Hardened Blanks' floor,
-        // their whole kit still to come) + 20 (the Components' floor is the bulkheads' kit and the
-        // pressing's output) + 32 (Plate Blanks) + 40 (Bulkheads) = 1,000 permille, and all three
-        // are admitted at the edge. Every step below is a change the engine makes; after each, the
-        // prefix keeps every task still unfinished, the kit still fits, and every admitted input's
-        // shortfall (the finishing's 800 kg of Hardened Blanks) is still bookable.
+        // Factory Alpha, idle and set up for pressing, with one run each of pressing and finishing
+        // queued by hand. Stocked with 23,500 kg of Basic Metals and no Components at all, the sum
+        // is exactly full: 940 + 20 (the Components' floor is the bulkheads' kit, still to come, and
+        // the pressing's output) + 40 (Bulkheads) = 1,000 permille, and both are admitted at the
+        // edge. Every step below is a change the engine makes; after each, the prefix keeps every
+        // task still unfinished, the kit still fits, and every admitted input's shortfall (the
+        // finishing's four Components) is still bookable.
         //
         // The completion is the step the first version of spec Decision 3 failed. The pressing's
-        // start frees 3.2 permille of metal, so the sum reads about 997 at its completion; an idle
-        // facility that reserved its bulkiest output again (+40) would ask for about 1,037, room the
-        // buffer does not have, and the Hardened Blanks' booking would be refused below their kit.
+        // start frees 3.2 permille of metal, so the sum reads about 993 at its completion; an idle
+        // facility that reserved its bulkiest output again (+40) would ask for about 1,033, room the
+        // buffer does not have, and the Components' booking would be refused below their kit.
+        //
+        // Until the hardening of blanks went (room programs spec, Decision 8) a forming run was the
+        // third task here, and a cancel cut it back; with two tasks the pressing's completion is
+        // what leaves the finishing alone in the prefix.
         var state = Shipped.State();
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        var form = QueueByHand(engine, FormBlanks);
         var press = QueueByHand(engine, DefaultVessel.PressComponents);
         var finish = QueueByHand(engine, AssembleBulkheads);
 
         var world = Collaborators.Over(Shipped.Catalog, state);
         var buffer = state.Vessel.Storages.Single(s => s.Id == DefaultVessel.FactoryABuffer);
         var factory = state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
-        world.Storage.Deposit(buffer.Id, DefaultVessel.BasicMetals, 21_900_000);
-        world.Storage.Deposit(buffer.Id, DefaultVessel.Component, 4_000);
+        world.Storage.Deposit(buffer.Id, DefaultVessel.BasicMetals, 23_500_000);
 
         var admitted = world.Budget.Admit(buffer.Id);
-        Assert.That(admitted.Tasks, Is.EqualTo(new[] { form.Id, press.Id, finish.Id }), "fixture: all three admitted");
-        Assert.That(world.Storage.FillPermille(buffer.Id), Is.EqualTo(880), "fixture: what is physically in");
+        Assert.That(admitted.Tasks, Is.EqualTo(new[] { press.Id, finish.Id }), "fixture: both admitted");
+        Assert.That(world.Storage.FillPermille(buffer.Id), Is.EqualTo(940), "fixture: what is physically in");
 
         void StillAdmitted(string step)
         {
@@ -419,12 +420,6 @@ public class RoomBudgetTests
         finish.Held = false;
         StillAdmitted("the finishing was released");
 
-        // A cancel cuts the forming back to the work it started, nothing, and it finishes.
-        form.Replace(new TaskScript(Array.Empty<Condition>(), new Produce(FormBlanks, 0)));
-        form.State = TaskState.Complete;
-        factory.Queue.Remove(form.Id);
-        StillAdmitted("the forming was cancelled");
-
         Assert.That(world.Budget.Admit(buffer.Id).Tasks, Is.EqualTo(new[] { finish.Id }));
     }
 
@@ -469,24 +464,29 @@ public class RoomBudgetTests
     }
 
     [Test]
-    public void FactoryAlphasHeadShares_SplitTheMetalsAndHardenedBlanks_AndNotTheComponentsItPresses()
+    public void FactoryAlphasHeadShares_SplitTheMetalsAndComponents_UntilItPressesTheComponentsItself()
     {
-        // All three stages queued by hand: one owner, the head. Its floors take 156 permille (metals
-        // 32, the forming's 800 kg, Hardened Blanks 32, Components 20 as both the bulkheads' kit and
-        // the pressing's output, Plate Blanks 32, Bulkheads 40). Components are made here, so only the
-        // metals and the Hardened Blanks, which arrive by line, are split: the room every other term
-        // leaves, 1,000 − 156 + their own 64 = 908 permille, in proportion 32 : 32.
+        // The finishing queued by hand: one owner, the head. A bulkhead's 800 kg of metal and four
+        // Components both arrive by line, so they are split: floors of 76 permille (metals 32,
+        // Components 4, Bulkheads 40) leave 1,000 − 76 + their own 36 = 960 permille, in proportion
+        // 32 : 4. Queue the pressing too and the Components are made here, which arrive by deposit
+        // and are not split, so the metals are the only input that arrives and nothing is shared.
+        // (The finishing took Hardened Blanks until the hardening of blanks went, room programs
+        // spec, Decision 8, and the forming's metal was split against them.)
         var engine = Shipped.Engine();
-        QueueByHand(engine, FormBlanks);
-        QueueByHand(engine, DefaultVessel.PressComponents);
         QueueByHand(engine, AssembleBulkheads);
         var world = Collaborators.Over(Shipped.Catalog, engine.State);
         var buffer = DefaultVessel.FactoryABuffer;
         var admitted = world.Budget.Admit(buffer);
-        Assert.That(admitted.Tasks, Has.Count.EqualTo(3), "fixture: all three admitted");
+        Assert.That(admitted.Tasks, Has.Count.EqualTo(1), "fixture: admitted");
 
-        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted) / 1_000_000, Is.EqualTo(454));
-        Assert.That(world.Budget.ShareVolume(buffer, HardenedBlank, admitted) / 1_000_000, Is.EqualTo(454));
+        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted) / 1_000_000, Is.EqualTo(853));
+        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.Component, admitted) / 1_000_000, Is.EqualTo(106));
+
+        QueueByHand(engine, DefaultVessel.PressComponents);
+        admitted = world.Budget.Admit(buffer);
+        Assert.That(admitted.Tasks, Has.Count.EqualTo(2), "fixture: both admitted");
+        Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.BasicMetals, admitted), Is.Null);
         Assert.That(world.Budget.ShareVolume(buffer, DefaultVessel.Component, admitted), Is.Null);
     }
 
@@ -594,9 +594,7 @@ public class RoomBudgetTests
         Assert.That(factory.Budget.FitsBesideReservations(Buffer, new[] { new ItemAmount(U, 591) }, countAboard: true), Is.False);
     }
 
-    private static readonly SchematicId FormBlanks = new("form_blanks");
     private static readonly SchematicId AssembleBulkheads = new("assemble_bulkheads");
-    private static readonly ItemId HardenedBlank = new("hardened_blank");
 
     /// <summary>The task ids queued on a facility, in queue order.</summary>
     private static IReadOnlyList<TaskId> Queue(Collaborators world, ExecutorId facility) =>

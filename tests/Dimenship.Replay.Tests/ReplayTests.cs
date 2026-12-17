@@ -110,12 +110,10 @@ public class ReplayTests
     [TestCase("situation-a-priority.json")]
     [TestCase("situation-b-contested.json")]
     [TestCase("situation-b-hold.json")]
-    [TestCase("revisit.json")]
     [TestCase("e1-a-sustained.json")]
     [TestCase("e1-b-urgent.json")]
     [TestCase("e1-b-alone.json")]
     [TestCase("e1-c-held-out.json")]
-    [TestCase("e1-a-manual.json")]
     [TestCase("e1-b-manual.json")]
     [TestCase("move.json")]
     public void EveryShippedScript_StillParsesAgainstTheShippedContent(string file)
@@ -337,7 +335,7 @@ public class ReplayTests
                 { "tick": 20, "command": "amend", "demand": "a" },
                 { "tick": 20, "command": "reassign", "demand": "a", "to": "a", "storage": "nowhere", "item": "component", "quantity": 5 },
                 { "tick": 20, "command": "priority", "demand": "a", "priority": "Urgent" },
-                { "tick": 20, "command": "move", "demand": "a", "schematic": "harden_blanks", "facility": "factory_b" },
+                { "tick": 20, "command": "move", "demand": "a", "schematic": "separate_basic", "facility": "factory_b" },
                 { "tick": 20, "command": "move", "demand": "a", "schematic": "press_components", "quantity": 5 },
                 { "tick": 20, "command": "hold", "demand": "a", "facility": "factory_b" }
               ]
@@ -354,7 +352,7 @@ public class ReplayTests
             "commands[4].quantity: missing; the 'amend' command needs one.",
             "commands[5].storage: no storage 'nowhere' in scenario 'default_vessel'.",
             "commands[6].priority: 'Urgent' is not one of Low, Normal, High, Critical.",
-            "commands[7].facility: 'factory_b' is a Factory, and 'harden_blanks' runs at a MatterReactor.",
+            "commands[7].facility: 'factory_b' is a Factory, and 'separate_basic' runs at a MatterReactor.",
             "commands[8].quantity: the 'move' command takes no quantity.",
             "commands[8].facility: missing; the 'move' command needs one.",
             "commands[9].facility: the 'hold' command takes no facility.",
@@ -371,10 +369,10 @@ public class ReplayTests
               "demands": [
                 { "id": "a", "tick": 0, "item": "bulkhead", "quantity": 250, "assign": [] },
                 { "id": "b", "tick": 0, "item": "bulkhead", "quantity": 250, "assign": [
-                  { "schematic": "temper_blanks", "facility": "reactor_b" },
-                  { "schematic": "harden_blanks", "facility": "factory_b" },
-                  { "schematic": "form_blanks", "facility": "nowhere" },
-                  { "schematic": "form_blanks", "facility": "factory_a" },
+                  { "schematic": "temper_plates", "facility": "reactor_b" },
+                  { "schematic": "separate_basic", "facility": "factory_b" },
+                  { "schematic": "press_components", "facility": "nowhere" },
+                  { "schematic": "press_components", "facility": "factory_a" },
                   { "facility": "factory_a" }
                 ] }
               ]
@@ -385,10 +383,10 @@ public class ReplayTests
         Assert.That(result.Errors, Is.EqualTo(new[]
         {
             "demands[0].assign: empty. A demand that assigns nothing leaves the field out.",
-            "demands[1].assign[0].schematic: no schematic 'temper_blanks' in the catalog.",
-            "demands[1].assign[1].facility: 'factory_b' is a Factory, and 'harden_blanks' runs at a MatterReactor.",
+            "demands[1].assign[0].schematic: no schematic 'temper_plates' in the catalog.",
+            "demands[1].assign[1].facility: 'factory_b' is a Factory, and 'separate_basic' runs at a MatterReactor.",
             "demands[1].assign[2].facility: no facility 'nowhere' in scenario 'default_vessel'.",
-            "demands[1].assign[3].schematic: 'form_blanks' is assigned twice in one demand.",
+            "demands[1].assign[3].schematic: 'press_components' is assigned twice in one demand.",
             "demands[1].assign[4].schematic: missing.",
         }));
     }
@@ -396,14 +394,14 @@ public class ReplayTests
     [Test]
     public void AnAssignmentToAnUnbuiltFacility_IsRefusedByApproval_AndCountsForNothing()
     {
-        // Reactor Beta is a slot on a new campaign. The composer's picker would not offer it, and
+        // Factory Beta is a slot on a new campaign. The composer's picker would not offer it, and
         // approval refuses the draft that names it, so the choice changed nothing.
         var result = Run(Script("""
             {
               "scenario": "default_vessel",
               "endTick": 10,
               "demands": [ { "id": "b", "tick": 0, "item": "bulkhead", "quantity": 250, "destination": "dock_a_hold",
-                             "assign": [ { "schematic": "harden_blanks", "facility": "reactor_b" } ] } ]
+                             "assign": [ { "schematic": "press_components", "facility": "factory_b" } ] } ]
             }
             """));
 
@@ -489,7 +487,6 @@ public class ReplayTests
     [TestCase("""{ "item": "hydrogen" }""", "stock[0].quantity", "positive")]
     [TestCase("""{ "item": "hydrogen", "quantity": 0 }""", "stock[0].quantity", "positive")]
     [TestCase("""{ "item": "hydrogen", "quantity": -5 }""", "stock[0].quantity", "positive")]
-    [TestCase("""{ "item": "plate_blank", "quantity": 1000 }""", "stock[0].item", "plate_blank")]
     [TestCase("""{ "item": "extraction_bot", "quantity": 1000 }""", "stock[0].item", "extraction_bot")]
     [TestCase("""{ "item": "hydrogen", "quantity": 99999999000 }""", "stock[0]", "holds at most")]
     public void ABadStockEntry_IsReportedByPath(string entry, string path, string reason)

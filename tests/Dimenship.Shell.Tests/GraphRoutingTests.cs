@@ -57,8 +57,6 @@ public class GraphRoutingTests
         (FactoryBeta, FactoryGamma),    // link b-c
         (FactoryGamma, Storage),        // factory gamma return and feed
         (Storage, FactoryBeta),         // factory beta component feed
-        (FactoryAlpha, ReactorAlpha),   // reactor alpha treatment pair
-        (FactoryAlpha, ReactorBeta),    // reactor beta treatment pair
         (FactoryAlpha, Hangar),         // factory alpha to the hangar
         (FactoryBeta, Hangar),          // factory beta to the hangar
         (FactoryGamma, Hangar),         // factory gamma to the hangar
@@ -69,6 +67,17 @@ public class GraphRoutingTests
     };
 
     private static IReadOnlyList<IReadOnlyList<(int X, int Y)>> Vessel() => GraphRouting.Route(Edges, Cards);
+
+    /// <summary>
+    /// Two lines from Factory Alpha to the reactors over the row Resource Storage spans, as the
+    /// treatment lines ran until they went with the hardening of blanks: a pair whose way must go
+    /// round a wide card's end, added to the shipped edges after them.
+    /// </summary>
+    private static readonly ((int X, int Y, int W, int H) From, (int X, int Y, int W, int H) To)[] RoundStorage =
+    {
+        (FactoryAlpha, ReactorAlpha),
+        (FactoryAlpha, ReactorBeta),
+    };
 
     [Test]
     public void ALoneSameRowEdge_RunsStraightBetweenTheFacingSides()
@@ -168,8 +177,8 @@ public class GraphRoutingTests
     }
 
     /// <summary>
-    /// A way round has two ends, and either may be boxed in by its row's neighbours. The shipped
-    /// treatment lines start at column 0, whose side faces the open lane; these start or end in
+    /// A way round has two ends, and either may be boxed in by its row's neighbours. The lines
+    /// round storage's end start at column 0, whose side faces the open lane; these start or end in
     /// the middle of a row, and one is a shipped line with its ends exchanged, so the drawing
     /// cannot depend on which of an opposing pair the scenario declares first.
     /// </summary>
@@ -284,14 +293,16 @@ public class GraphRoutingTests
     }
 
     [Test]
-    public void OnTheShippedVessel_TheTreatmentLines_GoRoundTheLeftEndOfStorage()
+    public void OnTheShippedVessel_LinesFromFactoryAlphaToTheReactors_GoRoundTheLeftEndOfStorage()
     {
-        var routes = Vessel();
+        var routes = GraphRouting.Route(Edges.Concat(RoundStorage).ToArray(), Cards);
+        var alpha = routes[Edges.Length];
+        var beta = routes[Edges.Length + 1];
 
-        Assert.That(routes[9].Min(point => point.X), Is.Negative, "reactor alpha's");
-        Assert.That(routes[10].Min(point => point.X), Is.Negative, "reactor beta's");
+        Assert.That(alpha.Min(point => point.X), Is.Negative, "reactor alpha's");
+        Assert.That(beta.Min(point => point.X), Is.Negative, "reactor beta's");
         Assert.That(
-            routes[9].Concat(routes[10]).Min(point => point.X), Is.GreaterThanOrEqualTo(-GraphGrid.LaneMarginX),
+            alpha.Concat(beta).Min(point => point.X), Is.GreaterThanOrEqualTo(-GraphGrid.LaneMarginX),
             "inside the margin the view keeps left of column 0");
         Assert.That(
             routes.SelectMany(route => route).Min(point => point.Y), Is.GreaterThanOrEqualTo(-GraphGrid.LaneMarginY),
@@ -324,8 +335,8 @@ public class GraphRoutingTests
     /// The number the router exists to lower. The per-edge route it replaced crossed itself 11
     /// times on the six-row vessel, counting a touch as one and an overlap as two, the router 5,
     /// and the four-row layout twice. With the storage and the hangar drawn as wide cards every hub
-    /// link is a stub that meets nothing, and the two treatment lines go round the end, so nothing
-    /// crosses at all. A change that raises this has made the graph harder to read.
+    /// link is a stub that meets nothing, and the two treatment lines it had then went round the end,
+    /// so nothing crossed at all. A change that raises this has made the graph harder to read.
     /// </summary>
     [Test]
     public void OnTheShippedVessel_NoTwoEdgesCross()

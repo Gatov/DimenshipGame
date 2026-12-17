@@ -84,7 +84,7 @@ public sealed partial class SimulationEngine
     /// the surplus is never made: the plan's unstarted runs making the item there are cut, by
     /// whole runs and last task first, through <see cref="ApplyCut"/>, as a cancel cuts them. Where
     /// the plan makes none of it there, its unloaded transfers bringing it are cut instead, and the
-    /// buffer they come from is settled in turn, which carries the cut up a workpiece chain. Each
+    /// buffer they come from is settled in turn, which carries the cut up a chain of buffers. Each
     /// cut run lowers the need for its inputs, so those are settled too: a holding beyond need goes
     /// back to allocation, as an amend's does, and an input's own feed is cut.
     /// </para>

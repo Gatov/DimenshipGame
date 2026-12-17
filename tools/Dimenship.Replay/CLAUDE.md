@@ -34,7 +34,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   named id. It is for the scheduling scripts, which ask for far more material than the shipped vessel
   opens with; kernel tests that want a stocked vessel use `Shipped.StockedEngine()`. Each entry is held to
   what a storage's `initial` is in content: a known item, a positive quantity, each item once, accepted by the
-  hold (so no workpiece and no bot), and fitting its capacity. An empty list opens the hold empty.
+  hold (so no bot), and fitting its capacity. An empty list opens the hold empty.
 - **A controller (E2) is `IController`, called once per tick** after that tick's scripted demands
   and commands. It reads the snapshot and acts only through `ControllerContext.Execute` and
   `Order`, which is the draft, approve and commit path. Both are counted as interventions.
@@ -49,8 +49,9 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
 - **A demand may carry `assign`** (E3), a list of `{ schematic, facility }` pairs. Before
   approval, each pair moves the draft's steps to that facility by `SetExecutor`, the composer
   picker's edit. Each move counts as an intervention. A facility that cannot run the schematic is
-  a parse error, because the picker never offers one. `e1-a-manual.json` and `e1-b-manual.json`
-  are the design's manual-scheduling policy on A and B. The go/no-go is
+  a parse error, because the picker never offers one. `e1-b-manual.json` is the design's
+  manual-scheduling policy on B; `e1-a-manual.json`, A's, assigned the hardening of blanks to Reactor
+  Beta and went with it (room programs spec, Decision 8). The go/no-go is
   `docs/reviews/2026-10-10-e3-experiment-report.md`.
 - **The unfinished vessel is played by policy, not by script** (unfinished vessel spec, "How we
   know it works"). A script may carry `buildOrder`, bare slots of its scenario, each once; the
@@ -63,7 +64,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   longer press EMERGENCY SYNTHESIS when the metals are gone: their miner order then plans on hydrogen by
   itself (`2026-12-16-kilogram-economy-design.md`, Decision 5; `AVesselThatMisspentItsMetals_StillGetsAMiner`). With no build order
   they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
-  `unfinished/` folder is in `tools/replay-diff.sh`'s 48 runs, which keeps its own three policies
+  `unfinished/` folder is in `tools/replay-diff.sh`'s 42 runs (48 until `revisit.json` and `e1-a-manual.json` went with the hardening of blanks), which keeps its own three policies
   and its non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter "TestCategory!=Slow"` skips it). Four of its
   eight first choices finish all four slots (every one under `relaxed`, since the kilogram economy); the four under `attentive`
   build two slots, stall at the third and are ignored by name, each citing `docs/reviews/2026-12-16-known-issues.md`.

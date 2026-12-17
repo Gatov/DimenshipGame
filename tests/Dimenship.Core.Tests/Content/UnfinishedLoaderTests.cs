@@ -90,18 +90,18 @@ public class UnfinishedLoaderTests
             .Edit(ContentTree.Manifest, "\"scenarios\": [ \"vessel.json\" ]", "\"scenarios\": [ \"vessel.json\", \"unfinished.json\" ]")
             .Edit(
                 ContentTree.Items,
-                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" }""",
+                """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }""",
                 """
-                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" },
-                { "id": "plate", "label": "Plate", "holdCapacity": 100000, "workpiece": false, "bot": false, "unit": "kg" },
-                { "id": "blank", "label": "Blank", "holdCapacity": 100000, "workpiece": true, "bot": false, "unit": "kg" }
+                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
+                { "id": "plate", "label": "Plate", "holdCapacity": 100000, "bot": false, "unit": "kg" },
+                { "id": "drone", "label": "Drone", "holdCapacity": 100000, "bot": true, "unit": "count" }
                 """)
             .Write(ContentTree.Schematics, """
                 {
                   "schematics": [
                     { "id": "smelt", "output": { "item": "alloy", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 400 } ], "effortPerRun": 1600, "energyPerRun": 200, "requiredFacilityType": "matter_reactor" },
-                    { "id": "form", "output": { "item": "blank", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" },
-                    { "id": "finish", "output": { "item": "plate", "quantity": 100 }, "inputs": [ { "item": "blank", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" }
+                    { "id": "form", "output": { "item": "drone", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" },
+                    { "id": "finish", "output": { "item": "plate", "quantity": 100 }, "inputs": [ { "item": "drone", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" }
                   ]
                 }
                 """)
@@ -261,7 +261,7 @@ public class UnfinishedLoaderTests
     [Test]
     public void AMaterialTheSlotsBufferDoesNotAccept_IsRefused_NamingTheBuffer()
     {
-        var result = Breaking("\"material\": \"plate\"", "\"material\": \"blank\"");
+        var result = Breaking("\"material\": \"plate\"", "\"material\": \"drone\"");
 
         AssertRefused(result, Unfinished, "unfinished.material", "'works_a_buffer'");
         AssertRefused(result, Unfinished, "unfinished.material", "'works_b_buffer'");

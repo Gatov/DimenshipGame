@@ -121,9 +121,15 @@ public class CoInputRoomTests
     /// The kilogram economy (<c>docs/superpowers/specs/2026-12-16-kilogram-economy-design.md</c>) moved
     /// every recipe, so the bounds are now twice what each order measured on the new content, and the
     /// vessel is stocked, because ten bulkheads are 8,200 kg of metal and the opening holds 6,200. A
-    /// bulkhead is now one run and an 800 kg blank, so the old sizes no longer reach the edge of Factory
-    /// Alpha's buffer, which holds the blanks of 31; forty bulkheads were added to stand where 3.8 and
-    /// up stood, an order whose blanks are more than the buffer holds.
+    /// bulkhead is one run of 800 kg of metal, so the old sizes no longer reach the edge of Factory
+    /// Alpha's buffer, which holds the metal of 31; forty bulkheads were added to stand where 3.8 and
+    /// up stood, an order whose metal is more than the buffer holds.
+    /// </para>
+    /// <para>
+    /// The bounds were measured on the chain that formed and hardened a blank before finishing it.
+    /// Since a bulkhead is made in one step (room programs spec, Decision 8) every bulkhead order
+    /// finishes far inside them: 3.75 to 4 at tick 165, 6 at 215, 10 at 312 and 40 at 840. They are
+    /// left as they were, and are the old scheduler's until it goes.
     /// </para>
     /// </summary>
     [Category("Slow")]
@@ -214,8 +220,8 @@ public class CoInputRoomTests
     /// evicts the stranded stock (GDD §5.10 forbids diverting it), so this asserts only that the
     /// wait is visible and honest, not that the order completes (spec, "The precondition the kernel
     /// cannot supply"), and that every room rule holds on every tick of it. Since a plan stops making
-    /// what free stock covers (fix round 1), the modules spend the stranded Component and finish; the
-    /// hardened blanks, which nothing queued takes, stay.
+    /// what free stock covers (fix round 1), the modules spend the stranded Components and finish; the
+    /// bulkheads' metal, which nothing queued takes, stays.
     /// </summary>
     [Test]
     [Category("Slow")]
@@ -223,7 +229,7 @@ public class CoInputRoomTests
     {
         var engine = Shipped.Engine();
         var bulkheads = Order(engine, new ItemAmount(Bulkhead, 4_000));
-        engine.Advance(300); // mid-chain: the order finishes at 540 on the kilogram economy
+        engine.Advance(100); // mid-order, its Components pressed and its metal in: it finishes at 165
         Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
 
         var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
@@ -266,7 +272,7 @@ public class CoInputRoomTests
         var bulkheads = Order(engine, new ItemAmount(Bulkhead, 4_000));
         var modules = Order(engine, new ItemAmount(DefaultVessel.Module, 2_500));
         var frame = Order(engine, new ItemAmount(DefaultVessel.RobotFrame, 1_000));
-        engine.Advance(200); // the bulkheads hold a press run's Components, and the modules and frame are not done
+        engine.Advance(100); // the bulkheads hold a press run's Components, and the modules and frame are not done
         Assert.That(engine.Execute(new CancelPlan(bulkheads.Id)), Is.InstanceOf<CommandAccepted>());
         Order(engine, new ItemAmount(Bulkhead, 2_000));
 
@@ -286,45 +292,6 @@ public class CoInputRoomTests
     }
 
     /// <summary>
-    /// Cover a line loads, two buffers upstream: a bulkhead order cancelled mid-chain leaves its
-    /// blanks free in Reactor Alpha's buffer and its hardened blanks free in Factory Alpha's, and the
-    /// same order placed again spends them. Its hardening leg loads free hardened blanks at the
-    /// reactor, and its hardening runs start on free plate blanks there, so its own hardening and
-    /// forming are cut, through the workpiece legs between the two buffers, and it finishes having
-    /// made fewer blanks than it planned. Every room rule holds on every tick.
-    /// </summary>
-    [Test]
-    [Category("Slow")]
-    public void AReorder_SpendsTheBlanksACancelLeftInBothBuffers_AndMakesFewerOfItsOwn()
-    {
-        var engine = Shipped.Engine();
-        var first = Order(engine, new ItemAmount(Bulkhead, 4_000));
-        engine.Advance(300); // mid-chain: the order finishes at 540 on the kilogram economy
-        Assert.That(engine.Available(DefaultVessel.ReactorABuffer, new ItemId("hardened_blank")), Is.GreaterThan(0),
-            "fixture: the cancel leaves hardened blanks at the reactor");
-        Assert.That(engine.Execute(new CancelPlan(first.Id)), Is.InstanceOf<CommandAccepted>());
-
-        var again = Order(engine, new ItemAmount(Bulkhead, 4_000));
-        var hardening = again.SpawnedTasks.Select(id => engine.State.Tasks.Task(id)!)
-            .Single(t => t.Script.Action is Produce { Schematic: var s } && s.Value == "harden_blanks");
-        var planned = hardening.Produce.Runs;
-
-        var watch = new RoomWatch(engine);
-        var broken = new List<string>(watch.AfterTick());
-        while (again.State != PlanState.Complete && engine.State.Clock.Tick < 20_000 && broken.Count < 20)
-        {
-            engine.Advance(1);
-            broken.AddRange(watch.AfterTick());
-        }
-
-        TestContext.Out.WriteLine(
-            $"again {again.State} at tick {engine.State.Clock.Tick}; hardening ran {hardening.CompletedRuns} of {planned} planned");
-        Assert.That(broken, Is.Empty, "a room rule broke");
-        Assert.That(again.State, Is.EqualTo(PlanState.Complete));
-        Assert.That(hardening.CompletedRuns, Is.LessThan(planned), "the hardening the free blanks covered was cut");
-    }
-
-    /// <summary>
     /// Review Focus 4: a save taken in the middle of a large order, with cargo aboard and its kits
     /// booked, loads and continues byte for byte as if it had never been saved. Admission, booking
     /// and shares are all derived from stock, belts and queues and nothing new is saved (spec
@@ -337,7 +304,7 @@ public class CoInputRoomTests
         var catalog = Shipped.Catalog;
         var interrupted = Shipped.Engine();
         Order(interrupted, new ItemAmount(Bulkhead, 4_000));
-        interrupted.Advance(300); // mid-order: it finishes at 540 on the kilogram economy
+        interrupted.Advance(50); // mid-order, its metal still arriving: it finishes at 165
 
         Assert.That(interrupted.State.Vessel.Transports.Any(l => l.CargoQuantity > 0), Is.True,
             "fixture: cargo is aboard at the save");
@@ -347,7 +314,7 @@ public class CoInputRoomTests
         var loaded = WorldSave.Read(WorldSave.Write(catalog, interrupted.State), catalog, new[] { Shipped.DefaultVessel });
         Assert.That(loaded.Errors, Is.Empty);
         var resumed = new SimulationEngine(catalog, loaded.State!);
-        resumed.Advance(1_500);
+        resumed.Advance(1_750);
 
         var straight = Shipped.Engine();
         Order(straight, new ItemAmount(Bulkhead, 4_000));

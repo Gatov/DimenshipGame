@@ -86,18 +86,11 @@ public enum DraftIssueKind
     CyclicSchematic,
 
     /// <summary>
-    /// A move would put a workpiece down where it is never accepted, or the goal would leave one
-    /// in the hold (K3, D2 Decision 4). Structural: approval refuses the draft, because a supply
-    /// kind would let it commit and then fail at <c>Enqueue</c>. Appended last, as D2 specifies, so
-    /// no existing kind changes value.
-    /// </summary>
-    WorkpieceNotAccepted,
-
-    /// <summary>
-    /// A move would put a bot down anywhere but a hangar or a buffer that works it, or the goal
-    /// would leave one in the hold (launch holoscreen Decision 2). Structural for the reason
-    /// <see cref="WorkpieceNotAccepted"/> is, and a kind of its own because its cure differs: a
-    /// bot goes to the hangar, which is what the shell tells the player. Appended last.
+    /// A move would put a bot down anywhere but a hangar or a buffer that works it, anything else
+    /// into a hangar, or the goal would leave a bot in the hold (launch holoscreen Decision 2).
+    /// Structural: approval refuses the draft, because a supply kind would let it commit and then
+    /// fail at <c>Enqueue</c>. The workpiece kind before it went with the workpiece tier (room
+    /// programs spec, Decision 8); a draft is never saved, so no stored value moved with it.
     /// </summary>
     BotNotAccepted,
 
@@ -136,7 +129,6 @@ public static class DraftIssueKinds
         DraftIssueKind.NonPositiveQuantity => true,
         DraftIssueKind.UnbuiltExecutor => true,
         DraftIssueKind.NotCommandable => true,
-        DraftIssueKind.WorkpieceNotAccepted => true,
         DraftIssueKind.BotNotAccepted => true,
         DraftIssueKind.HangarFull => true,
         DraftIssueKind.MaterialShortage => false,

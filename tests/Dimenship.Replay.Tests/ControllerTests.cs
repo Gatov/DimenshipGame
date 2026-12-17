@@ -215,6 +215,11 @@ public class ControllerTests
     }
 
     [Test]
+    [Ignore("Situation B no longer has the contention it measures. Its expedition's bulkheads were formed at "
+        + "Factory Alpha and hardened at Reactor Alpha while the upgrade held both; since a bulkhead is one factory run "
+        + "(room programs spec, Decision 8) the expedition readies in 315 ticks under queue order, one priority and the "
+        + "improved controller alike, exactly as e1-b-alone.json does with no upgrade beside it. The situation needs a "
+        + "new source of contention, and the old scheduler these policies drive goes at Task 12.")]
     public void InSituationB_TheImprovedController_ReadiesTheExpeditionFasterThanQueueOrder()
     {
         // E2's headline on its tuning set. The expedition's plan is raised, and the upgrade's work

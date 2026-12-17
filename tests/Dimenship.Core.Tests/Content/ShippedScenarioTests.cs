@@ -74,8 +74,10 @@ public class ShippedScenarioTests
             state.Vessel.Sinks.Sum(id => catalog.Sinks.Single(s => s.Id == id).PowerDraw)
             + state.Vessel.Facilities.Where(f => f.Built).Sum(f => catalog.Facility(f.Archetype)!.StandingPowerDraw)
             + state.Vessel.Transports.Where(t => t.Built).Sum(t => catalog.Transport(t.Archetype)!.StandingPowerDraw);
-        Assert.That(standing, Is.EqualTo(6_350), "the standing draw the spec opens at");
-        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(10));
+        // The spec opened at 6,350 with Reactor Alpha's two treatment lines built; they went with the
+        // hardening of blanks (room programs spec, Decision 8), and their 400 with them.
+        Assert.That(standing, Is.EqualTo(5_950), "the standing draw the vessel opens at");
+        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(8));
     }
 
     [Test]

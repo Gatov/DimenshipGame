@@ -8,8 +8,7 @@ namespace Dimenship.Core.Tests.Planning;
 
 /// <summary>
 /// Launch holoscreen spec Decision 2, as the planner meets it: a bot goal with a destination is
-/// made in a factory and carried straight to that destination, as K5b-w carries a workpiece, and
-/// never through the main hold, which refuses it. An ordinary goal with a destination still goes
+/// made in a factory and carried straight to that destination, and never through the main hold, which refuses it. An ordinary goal with a destination still goes
 /// home to the hold first.
 /// </summary>
 public class BotPlanningTests
@@ -129,7 +128,7 @@ public class BotPlanningTests
     public void ADraftMovingAnOrdinaryItemIntoTheHangar_IsABotIssue_AndCannotCommit()
     {
         // Ruling T3-1: the hangar's refusal is worded as the hangar's in the draft too, as it is at
-        // Enqueue and in a save, and never as a workpiece's, which the ore is not.
+        // Enqueue and in a save.
         var engine = Vessel(holdToHangar: true).Engine();
 
         var draft = PlanDraftEditor.Create(new ItemAmount(Ore, 1_000), engine, destination: Hangar);
@@ -138,7 +137,6 @@ public class BotPlanningTests
         Assert.That(
             draft.Issues.Where(i => i.Kind == DraftIssueKind.BotNotAccepted && i.Item == Ore).Select(i => i.Step),
             Is.EquivalentTo(new DraftStepId?[] { leg.Id, null }), "the leg and the goal");
-        Assert.That(draft.Issues.Any(i => i.Kind == DraftIssueKind.WorkpieceNotAccepted), Is.False);
         Assert.That(draft.IsCommittable, Is.False);
     }
 

@@ -10,13 +10,13 @@ namespace Dimenship.Core.Tests.Content;
 public class BotLoaderTests
 {
     private const string OreItem =
-        "\"holdCapacity\": 1000000, \"workpiece\": false, \"bot\": false";
+        "\"holdCapacity\": 1000000, \"bot\": false";
 
     private const string AlloyItem =
-        "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": false";
+        "\"holdCapacity\": 500000, \"bot\": false";
 
     private const string BotAlloy =
-        "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": true";
+        "\"holdCapacity\": 500000, \"bot\": true";
 
     private static string Site(string requires, string yields) => $$"""
         {
@@ -57,7 +57,7 @@ public class BotLoaderTests
     public void AnItemWithoutABotFlag_IsRejected_RatherThanDefaultedToStorable()
     {
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"workpiece\": false")
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000")
             .Load();
 
         Assert.That(
@@ -66,24 +66,11 @@ public class BotLoaderTests
     }
 
     [Test]
-    public void AnItemThatIsBothABotAndAWorkpiece_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, AlloyItem, "\"holdCapacity\": 500000, \"workpiece\": true, \"bot\": true")
-            .Load();
-
-        Assert.That(
-            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[1]"
-                && e.Message.Contains("both a bot and a workpiece")),
-            Is.True, Report(result));
-    }
-
-    [Test]
     public void ABotNoSchematicMakes_IsRejected()
     {
         // Ore is the one item the tree's only schematic consumes and does not make.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"workpiece\": false, \"bot\": true")
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"bot\": true")
             .Load();
 
         Assert.That(

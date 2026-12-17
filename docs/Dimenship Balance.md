@@ -22,10 +22,12 @@ document holds the reasons. A retune edits both in one commit.
 
 ## Units
 
-- **Bulk goods are in kilograms:** Matter Mix, Hydrogen, Basic Metals, Technical Materials, Plate
-  Blanks and Hardened Blanks.
+- **Bulk goods are in kilograms:** Matter Mix, Hydrogen, Basic Metals, Technical Materials and
+  Scrap.
 - **Built things are counted:** components, modules, frames, bulkheads, construction units and bots.
 - In content, 1 kg or 1 piece is 1,000 milli-units. One tick is one game second.
+- **A counted part a factory uses has a weight per piece** (`pieceWeight`): a component is 5 kg and a
+  robot module 20.25 kg. It is what a cancelled run's half-made work weighs when it becomes Scrap.
 
 ## What a tonne of rock is worth
 
@@ -79,13 +81,22 @@ A pad is sold with its craft.
 | Component | 5 kg metal | 5 kg | 25 kg |
 | Robot Module | 4 components + 0.25 kg Technical Materials | about 20 kg | 150 kg |
 | Robot Frame | 4 modules | about 81 kg | 600 kg |
-| Plate Blank, Hardened Blank | metal, kilogram for kilogram | | 5 kg per kg |
-| Bulkhead | 800 kg Hardened Blank + 4 components | about 820 kg | 4,100 kg |
+| Bulkhead | 800 kg metal + 4 components, one factory run | about 820 kg | 4,100 kg |
 
 A frame now costs less than half of a miner. Before, it cost six miners.
 
 A bulkhead is a hull section, so it is the heaviest part: it carries the unfinished vessel's slot
-prices (below) at the trip counts GDD §5.11 was written for.
+prices (below) at the trip counts GDD §5.11 was written for. It was three steps, the metal formed into
+a Plate Blank, hardened at a reactor and finished; since the room programs design (Decision 8) it is
+one factory run of 800 s, and the four treatment lines and their 800 of standing draw went with the
+hardening.
+
+## Scrap
+
+Work a cancelled run had started becomes Scrap, by weight (room programs design, Decision 9; nothing
+makes it until cancelling does). A reactor recycles 80 kg of Scrap into 72 kg of Basic Metals in 800 s,
+ninety percent back, and only when the player asks: no plan ever chooses the recycling itself. Only the
+raw materials, Matter Mix, Hydrogen and Basic Metals, may be ejected.
 
 ## Preparing a slot (the unfinished vessel)
 
@@ -98,6 +109,9 @@ brings 8,000 kg of Matter Mix, which refines to 1,600 kg of metal.
 | First | 6 | 4,920 kg | 24,600 kg | about 3 | 5,748 to 8,098 | 2,929 to 3,569 |
 | Second | 10 | 8,200 kg | 41,000 kg | about 5 | 13,209 to 16,359 | 6,505 to 7,145 |
 | Third | 16 | 13,120 kg | 65,600 kg | about 8 | 23,717 to 26,864 | not built |
+
+The two *Built at* columns were measured while a bulkhead was still formed and hardened; they have not
+been measured again on the one-run bulkhead.
 | Fourth | 24 | 19,680 kg | 98,400 kg | about 12 | 37,698 to 38,736 | not built |
 
 The two right-hand columns are measured: the tick each slot's facility was built in the unfinished

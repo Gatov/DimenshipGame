@@ -37,13 +37,11 @@ public static class PlanDraftEditor
 
     /// <summary>
     /// Where the goal itself is delivered straight from the buffer that makes it, or null when it
-    /// goes home to the hold and then on to its destination as it always has. It is K5b-w's rule
-    /// for a workpiece input applied to the goal: a bot is refused by the hold, so a bot goal with
-    /// a destination (the hangar) is made where a line runs from the maker's buffer to it, and
-    /// carried there in one leg. Gated on <see cref="IWorldView.IsBot"/> and not on the hold's
-    /// refusal, because the hold refuses a workpiece too, and an ordinary or workpiece goal must
-    /// draft and commit byte-identically to before. A bot goal with no destination is left to the
-    /// hold, where it is marked <see cref="DraftIssueKind.BotNotAccepted"/>.
+    /// goes home to the hold and then on to its destination as it always has. A bot is refused by
+    /// the hold, so a bot goal with a destination (the hangar) is made where a line runs from the
+    /// maker's buffer to it, and carried there in one leg. Gated on <see cref="IWorldView.IsBot"/>,
+    /// so an ordinary goal drafts and commits as it always did. A bot goal with no destination is
+    /// left to the hold, where it is marked <see cref="DraftIssueKind.BotNotAccepted"/>.
     /// </summary>
     private static StorageId? DirectDelivery(ItemAmount goal, StorageId? destination, IWorldView world) =>
         destination is { } to && world.IsBot(goal.Item) ? to : null;
@@ -380,9 +378,8 @@ public static class PlanDraftEditor
         }
 
         /// <param name="deliverTo">
-        /// Where a workpiece must end up: the buffer of the facility that consumes it (K5b-w), or,
-        /// for a bot goal, its destination (<see cref="DirectDelivery"/>). Null for anything the
-        /// hold accepts, whose output goes home to the hold as it always has.
+        /// Where a bot goal must end up, its destination (<see cref="DirectDelivery"/>). Null for
+        /// anything else, whose output goes home to the hold as it always has.
         /// </param>
         public long Require(
             ItemId item,
@@ -440,7 +437,7 @@ public static class PlanDraftEditor
                 MarkIssue(
                     item,
                     deficit,
-                    _world.Schematics.ForOutput(item).Count > 0
+                    _world.Schematics.ForOutput(item).Any(s => !s.ByRequestOnly)
                         ? DraftIssueKind.LockedSchematic
                         : DraftIssueKind.MaterialShortage);
 
@@ -471,14 +468,20 @@ public static class PlanDraftEditor
                 deliverTo: deliverTo);
         }
 
-        /// <summary>The unlocked schematics that make <paramref name="item"/>, in declaration order.</summary>
+        /// <summary>
+        /// The unlocked schematics that make <paramref name="item"/>, in declaration order, less any
+        /// the player must ask for by name (<see cref="SchematicDefinition.ByRequestOnly"/>; room
+        /// programs spec, Decision 9). Left in, recycling Scrap would be a recipe for Basic Metals
+        /// the planner could choose by itself, spending the player's Scrap on an order for metal or
+        /// planning on Scrap the vessel does not have.
+        /// </summary>
         private List<SchematicDefinition> Candidates(ItemId item)
         {
             var producers = _world.Schematics.ForOutput(item);
             var candidates = new List<SchematicDefinition>(producers.Count);
             foreach (var producer in producers)
             {
-                if (_world.IsUnlocked(producer.Id))
+                if (_world.IsUnlocked(producer.Id) && !producer.ByRequestOnly)
                 {
                     candidates.Add(producer);
                 }
@@ -668,17 +671,9 @@ public static class PlanDraftEditor
                 var need = input.Quantity * runs;
                 var inputKey = new RequirementKey(produceId, DraftRole.Input, i, input.Item);
 
-                // A workpiece never visits the hold, so its producer delivers straight here and
-                // there is no hold leg to emit (K5b-w).
-                var direct = IsWorkpiece(input.Item);
-                var inputAvailable = Require(
-                    input.Item, need, depth + 1, visiting, produceId, direct ? facility.LocalStorage : null);
+                var inputAvailable = Require(input.Item, need, depth + 1, visiting, produceId);
                 var manualCredit = _adjustment?.ManualCredit(input.Item, facility.LocalStorage) ?? 0;
                 EmitManualsFeeding(input.Item, facility.LocalStorage);
-                if (direct)
-                {
-                    continue;
-                }
 
                 var adjustedNeed = Math.Max(0, need - manualCredit);
                 Move(
@@ -868,13 +863,13 @@ public static class PlanDraftEditor
 
         /// <summary>
         /// Flags every move that would put an item where it is never accepted, and a goal that
-        /// would leave one there (K3; launch holoscreen Decision 2): a bot as
-        /// <see cref="DraftIssueKind.BotNotAccepted"/>, anything else as
-        /// <see cref="DraftIssueKind.WorkpieceNotAccepted"/>. One pass over the finished steps
-        /// rather than a check at each place a move is made: manual, preserved and automatic moves
-        /// all end up here, and a check at each would be one more place to forget. With no
-        /// workpiece or bot in the catalog and no hangar aboard it marks nothing, so an ordinary
-        /// draft is unchanged.
+        /// would leave one there (launch holoscreen Decision 2), as
+        /// <see cref="DraftIssueKind.BotNotAccepted"/>: a bot out of place, or anything else put in
+        /// a hangar, which are the only refusals left now the workpiece tier is gone. One pass over
+        /// the finished steps rather than a check at each place a move is made: manual, preserved and
+        /// automatic moves all end up here, and a check at each would be one more place to forget.
+        /// With no bot in the catalog and no hangar aboard it marks nothing, so an ordinary draft is
+        /// unchanged.
         /// </summary>
         private void MarkUnaccepted(ItemAmount goal, StorageId? destination)
         {
@@ -882,14 +877,14 @@ public static class PlanDraftEditor
             {
                 if (step.Work is DraftMove move && !_world.Accepts(move.To, move.Item))
                 {
-                    MarkStepIssue(step.Id, move.Item, move.Quantity, Unaccepted(move.Item, move.To));
+                    MarkStepIssue(step.Id, move.Item, move.Quantity, DraftIssueKind.BotNotAccepted);
                 }
             }
 
             var goalTo = destination ?? _world.Hold;
             if (!_world.Accepts(goalTo, goal.Item))
             {
-                MarkIssue(goal.Item, goal.Quantity, Unaccepted(goal.Item, goalTo));
+                MarkIssue(goal.Item, goal.Quantity, DraftIssueKind.BotNotAccepted);
             }
         }
 
@@ -910,17 +905,6 @@ public static class PlanDraftEditor
                 MarkIssue(goal.Item, goal.Quantity, DraftIssueKind.HangarFull);
             }
         }
-
-        /// <summary>
-        /// The kind a refusal is worded as, by the rule <c>ItemAcceptance.Refusal</c> keeps at
-        /// <c>Enqueue</c> and in a save (Ruling T3-1): the bot kind for a bot anywhere and for
-        /// anything put in a hangar, and the workpiece kind otherwise. Asking the item alone told a
-        /// player sending ore to the hangar that ore was a misplaced workpiece.
-        /// </summary>
-        private DraftIssueKind Unaccepted(ItemId item, StorageId to) =>
-            _world.IsBot(item) || _world.IsHangar(to)
-                ? DraftIssueKind.BotNotAccepted
-                : DraftIssueKind.WorkpieceNotAccepted;
 
         private void EmitGoalShortfall(ItemAmount goal, long covered)
         {
@@ -1065,7 +1049,7 @@ public static class PlanDraftEditor
                 // A passive source runs what it is configured with and is scheduled by nobody, the
                 // rule the content loader and Enqueue enforce. Choosing one would plan work on the
                 // Emergency Hydrogen Extractor.
-                if (!facility.Commandable || facility.Type != type || !ReachesWorkpieces(facility, schematic, deliverTo))
+                if (!facility.Commandable || facility.Type != type || !ReachesDestination(facility, deliverTo))
                 {
                     continue;
                 }
@@ -1099,11 +1083,6 @@ public static class PlanDraftEditor
         /// decides.
         /// </para>
         /// </summary>
-        /// <para>
-        /// A workpiece leg is timed on the line it will actually take (K5b-w): in on the fastest
-        /// line from a buffer that makes it, out on the line to the buffer that consumes it, and
-        /// no line at all where the workpiece stays in the facility's own buffer.
-        /// </para>
         private long EstimatedFinish(
             PlannerFacility facility, SchematicDefinition schematic, long runs, StorageId? deliverTo)
         {
@@ -1111,17 +1090,8 @@ public static class PlanDraftEditor
             var inbound = 0L;
             foreach (var input in schematic.Inputs)
             {
-                var direct = IsWorkpiece(input.Item);
-                var feed = direct
-                    ? WorkpieceFeed(input.Item, facility.LocalStorage)
-                    : FastestLine(_world.Hold, facility.LocalStorage);
-                if (feed is null)
+                if (FastestLine(_world.Hold, facility.LocalStorage) is not { } feed)
                 {
-                    if (direct)
-                    {
-                        continue;
-                    }
-
                     return long.MaxValue;
                 }
 
@@ -1173,83 +1143,14 @@ public static class PlanDraftEditor
         }
 
         /// <summary>
-        /// Whether the hold refuses an item, which is what a workpiece is to the planner. It asks
-        /// the world rather than reading the catalog's flag, because "the hold will not take it" is
-        /// exactly the reason to route around the hold. It is true of a bot too, which the hold
-        /// also refuses: a schematic consuming a bot is fed straight from the buffer that makes it,
-        /// which is right, because the consumer's buffer accepts a bot it works by the same rule.
+        /// Whether a facility can deliver a bot goal where it must go: a line from its buffer to the
+        /// destination, unless the destination is its own buffer. A facility that cannot is skipped
+        /// rather than ranked last, because choosing it, when it is the only one free, would plan a
+        /// bot into a buffer it can never leave. A goal for the hold passes trivially.
         /// </summary>
-        private bool IsWorkpiece(ItemId item) => !_world.Accepts(_world.Hold, item);
-
-        /// <summary>
-        /// Whether a facility can take part in a workpiece chain (K5b-w). It needs a line from its
-        /// buffer to the buffer its workpiece output must reach. For each workpiece it consumes, it
-        /// needs a facility that makes it in its own buffer, or a line in from one. A facility that
-        /// fails is skipped rather than ranked last, because choosing it would plan material into a
-        /// buffer it can never leave. An ordinary stage passes trivially.
-        /// </summary>
-        private bool ReachesWorkpieces(
-            PlannerFacility facility, SchematicDefinition schematic, StorageId? deliverTo)
-        {
-            if (deliverTo is { } to && to != facility.LocalStorage
-                && FastestLine(facility.LocalStorage, to) is null)
-            {
-                return false;
-            }
-
-            foreach (var input in schematic.Inputs)
-            {
-                if (IsWorkpiece(input.Item)
-                    && !MakersOf(input.Item).Contains(facility.LocalStorage)
-                    && WorkpieceFeed(input.Item, facility.LocalStorage) is null)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        /// <summary>The buffers of every facility aboard that could make an item.</summary>
-        private HashSet<StorageId> MakersOf(ItemId item)
-        {
-            var types = new HashSet<FacilityType>();
-            foreach (var producer in _world.Schematics.ForOutput(item))
-            {
-                if (_world.IsUnlocked(producer.Id))
-                {
-                    types.Add(producer.RequiredFacilityType);
-                }
-            }
-
-            var buffers = new HashSet<StorageId>();
-            foreach (var facility in _facilities)
-            {
-                if (types.Contains(facility.Type))
-                {
-                    buffers.Add(facility.LocalStorage);
-                }
-            }
-
-            return buffers;
-        }
-
-        /// <summary>The fastest line into a buffer from one where a workpiece could be made.</summary>
-        private PlannerTransport? WorkpieceFeed(ItemId item, StorageId to)
-        {
-            var makers = MakersOf(item);
-            PlannerTransport? fastest = null;
-            foreach (var line in _lines)
-            {
-                if (line.To == to && makers.Contains(line.From)
-                    && (fastest is null || line.ThroughputPerTick > fastest.ThroughputPerTick))
-                {
-                    fastest = line;
-                }
-            }
-
-            return fastest;
-        }
+        private bool ReachesDestination(PlannerFacility facility, StorageId? deliverTo) =>
+            deliverTo is not { } to || to == facility.LocalStorage
+            || FastestLine(facility.LocalStorage, to) is not null;
 
         private static long RunTicks(PlannerFacility facility, SchematicDefinition schematic)
         {

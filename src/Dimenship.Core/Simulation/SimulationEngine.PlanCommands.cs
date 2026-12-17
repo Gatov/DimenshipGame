@@ -102,7 +102,7 @@ public sealed partial class SimulationEngine
     /// </para>
     /// <para>
     /// Returns the composer's answer. A refusal (the replanned draft has a structural issue, for
-    /// instance a workpiece goal with nowhere to land but the hold, or a replanned task fails the
+    /// instance a bot goal the hangar has no room for, or a replanned task fails the
     /// checks <c>Enqueue</c> makes) changes
     /// nothing, because nothing has changed yet: the new goal is planned against a view that reads
     /// the cut (<see cref="CutPlan"/>) without it being applied, and every new task is checked

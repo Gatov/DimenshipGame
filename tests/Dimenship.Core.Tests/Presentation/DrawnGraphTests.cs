@@ -18,14 +18,15 @@ public class DrawnGraphTests
     private static readonly ExecutorId DockB = new("dock_b");
 
     [Test]
-    public void TheUnfinishedVessel_OpensWithTenLines()
+    public void TheUnfinishedVessel_OpensWithEightLines()
     {
         var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
 
         var lines = DrawnGraph.Lines(engine.Snapshot);
 
-        // Eight lines of the working vessel, plus Pad 1's two.
-        Assert.That(lines, Has.Count.EqualTo(10));
+        // Six lines of the working vessel, plus Pad 1's two. Reactor Alpha's two treatment lines made
+        // ten until they went with the hardening of blanks.
+        Assert.That(lines, Has.Count.EqualTo(8));
         Assert.That(lines.Select(l => l.Value), Does.Not.Contain("reactor_b_feed"));
         Assert.That(lines.Select(l => l.Value), Does.Not.Contain("factory_link_ab"),
             "an interconnect ends at a bare slot, so it is not drawn whether or not it is built");
@@ -40,7 +41,7 @@ public class DrawnGraphTests
         Assert.That(engine.Execute(new PrepareSpace(ReactorB)), Is.InstanceOf<CommandAccepted>());
         var after = DrawnGraph.Lines(engine.Snapshot);
 
-        Assert.That(after, Has.Count.EqualTo(11));
+        Assert.That(after, Has.Count.EqualTo(9));
         Assert.That(after.Except(before).Select(l => l.Value), Is.EqualTo(new[] { "reactor_b_feed" }));
     }
 
@@ -61,7 +62,7 @@ public class DrawnGraphTests
         engine.Advance(1);
         var drawn = DrawnGraph.Lines(engine.Snapshot);
 
-        Assert.That(drawn.Count, Is.GreaterThan(11), "the reactor's other lines are drawn once it is ready");
+        Assert.That(drawn.Count, Is.GreaterThan(9), "the reactor's other lines are drawn once it is ready");
         Assert.That(drawn.Select(l => l.Value), Does.Contain("reactor_b_feed"));
     }
 

@@ -8,10 +8,12 @@ namespace Dimenship.Replay.Tests;
 
 /// <summary>
 /// The experiment's manual comparator (E3): the design's fourth policy, scheduling by hand, on the
-/// tuning situations. What is pinned is the two results the go/no-go leans on: a facility choice
-/// made in the composer reaches the facility it names, and in situation B one priority, set once,
-/// readies the expedition sooner than queue order; it once did what the improved controller does
-/// with many decisions, and since the kilogram economy no longer does (known issues, issue 8). The first follow-up the go/no-go
+/// tuning situations. What was pinned is the result the go/no-go leans on (ignored since a bulkhead
+/// became one factory run took B's contention away): in situation B one priority, set once, readies
+/// the expedition sooner than queue order; it once did what the improved controller does
+/// with many decisions, and since the kilogram economy no longer does (known issues, issue 8). The
+/// other, a hardening stage assigned to Reactor Beta in situation A (<c>e1-a-manual.json</c>), went
+/// with the hardening of blanks (room programs spec, Decision 8). The first follow-up the go/no-go
 /// recommended, the changeover-aware estimate (K5c), is pinned here too, on the situation that
 /// motivated it.
 /// </summary>
@@ -42,67 +44,31 @@ public class ExperimentTests
         result.FacilityTime.Single(f => f.Facility == new ExecutorId(facility))
             .TicksByCategory[(int)UtilizationCategory.Working];
 
-    /// <summary>
-    /// Watches a run without deciding anything: the hardening runs each facility completed, read off
-    /// every task's completed runs on the snapshot. The report keeps working ticks per facility and
-    /// not per stage, which stopped telling the stages apart once Reactor Beta had work of its own.
-    /// </summary>
-    private sealed class HardeningRuns : IController
-    {
-        private static readonly SchematicId Harden = new("harden_blanks");
-        private readonly Dictionary<TaskId, (ExecutorId Executor, int Runs)> _runs = new();
-
-        public string Name => "queue-order";
-
-        public IReadOnlyDictionary<string, int> ByFacility =>
-            _runs.Values.GroupBy(r => r.Executor.Value).ToDictionary(g => g.Key, g => g.Sum(r => r.Runs));
-
-        public void Decide(ControllerContext context)
-        {
-            foreach (var task in context.Snapshot.Tasks)
-            {
-                if (task.Action is Produce produce && produce.Schematic == Harden)
-                {
-                    _runs[task.Id] = (task.Executor, task.CompletedRuns);
-                }
-            }
-        }
-    }
-
-    [Test]
-    public void InSituationA_AHardeningAssignment_PutsTheStageOnReactorBeta_AndCountsAsAnIntervention()
-    {
-        // At E3 every hardening went to Reactor Alpha unless assigned. Since K5c the estimate
-        // follows a setup once one exists, so the first assignment is the one that matters: after
-        // it, Reactor Beta is set up for hardening and the planner sends the rest there itself.
-        // Reactor Beta has work of its own without the assignment since the kilogram economy, so
-        // its working ticks no longer tell the stages apart: the hardening runs are counted instead.
-        var queue = Run("e1-a-sustained.json");
-        var watch = new HardeningRuns();
-        var manual = Run("e1-a-manual.json", watch);
-
-        Assert.That(manual.Assignments, Is.GreaterThanOrEqualTo(1));
-        Assert.That(manual.Interventions, Is.EqualTo(queue.Interventions + manual.Assignments));
-        Assert.That(watch.ByFacility.GetValueOrDefault("reactor_b"), Is.GreaterThan(0), "Reactor Beta ran no hardening");
-        Assert.That(watch.ByFacility.GetValueOrDefault("reactor_a"), Is.Zero, "Reactor Alpha ran assigned hardening");
-        Assert.That(manual.Demands.All(d => d.ReadyAtTick is not null), Is.True);
-    }
-
     [Test]
     public void InSituationA_TheChangeoverAwareEstimate_PutsEveryReactorAndFactoryToWork_UnderQueueOrder()
     {
         // K5c. Before it, Reactor Beta never worked in A and Reactor Alpha switched eight times.
         // Each built facility's opening setup now draws the work that matches it.
+        //
+        // Reactor Alpha is left out since a bulkhead became one factory run (room programs spec,
+        // Decision 8): the hardening was A's work for a second reactor, and with the hold stocked
+        // with metal the one reactor stage left, the frames' Technical Materials, is 160 ticks at
+        // Reactor Beta, whose opening setup matches it. Reactor Alpha now works 0 ticks in A.
         var queue = Run("e1-a-sustained.json");
 
         Assert.That(
-            new[] { "reactor_a", "reactor_b", "factory_a", "factory_b", "factory_c" }.Select(f => Working(queue, f)),
+            new[] { "reactor_b", "factory_a", "factory_b", "factory_c" }.Select(f => Working(queue, f)),
             Has.All.GreaterThan(0));
         Assert.That(ChangeoversAt(queue, "reactor_a").Count, Is.LessThanOrEqualTo(1));
         Assert.That(queue.Changeovers.Sum(c => c.Count), Is.LessThan(39 / 2), "under half of E1's 39");
     }
 
     [Test]
+    [Ignore("Situation B no longer has the contention it measures. Its expedition's bulkheads were formed at "
+        + "Factory Alpha and hardened at Reactor Alpha while the upgrade held both; since a bulkhead is one factory run "
+        + "(room programs spec, Decision 8) the expedition readies in 315 ticks under queue order, one priority and the "
+        + "improved controller alike, exactly as e1-b-alone.json does with no upgrade beside it. The situation needs a "
+        + "new source of contention, and the old scheduler these policies drive goes at Task 12.")]
     public void InSituationB_OnePriorityOnTheExpedition_ReadiesItSoonerThanQueueOrder_ButNoLongerMatchesTheImprovedController()
     {
         // The design's §6 B expects raising only the final task to change little. A plan's

@@ -80,11 +80,20 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
   one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
-  `items.json` requires `bot` on every item beside `workpiece`, and a bot is none of the other tiers.
+  `items.json` requires `bot` on every item, and a bot is none of the other tiers. (`workpiece` was required beside it
+  until the hardening of blanks went, room programs spec Decision 8; the loader now refuses the word.)
   **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, hydrogen,
-  basic metals, technical materials and the two blanks) or `"count"` (everything else, the bots and construction units
+  basic metals, technical materials and scrap) or `"count"` (everything else, the bots and construction units
   included), read into `ItemUnit` and never defaulted, so a new item is never written in a unit nobody chose. It is display
   only, applied in one place (`ItemQuantity.Format` / `Short`), and changes no quantity: every amount is still milli-units.
+  **A counted item a factory consumes requires `pieceWeight`** (milli-kg per piece, positive; refused on a `"kg"` item),
+  because a cancelled run is scrapped by weight (room programs spec, Decision 9), and `ItemDefinition.WeightOf` throws
+  for a counted item with none: shipped, a component is 5 kg and a robot module 20.25 kg. Three more fields are optional
+  and default to false: `ejectable` (the raw materials alone, matter mix, hydrogen and basic metals, may be thrown
+  overboard), `scrap` (the item a cancelled run's half-made work becomes; at most one item, read as
+  `ContentCatalog.Scrap`) and, on a schematic, `byRequestOnly` (never chosen by a plan's draft; shipped,
+  `recycle_scrap`, 80 kg of Scrap for 72 kg of Basic Metals at a reactor, so the planner never turns scrap back into
+  metal behind the player's back). A bulkhead is one factory run of 800 kg of Basic Metals and four Components.
   A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
   multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
   and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy

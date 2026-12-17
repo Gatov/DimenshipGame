@@ -8,7 +8,7 @@ namespace Dimenship.Core.Tests.Simulation;
 /// <summary>
 /// Launch holoscreen spec Decision 2: a bot is accepted by a hangar and by the buffer of a facility
 /// whose type works it, and nowhere else, and a hangar takes bots only. Refused at <c>Enqueue</c>,
-/// as a misplaced workpiece is, and never at the belt head.
+/// and never at the belt head.
 /// </summary>
 public class BotAcceptanceTests
 {

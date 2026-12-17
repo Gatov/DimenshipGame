@@ -141,7 +141,6 @@ public static class Labels
         DraftIssueKind.LockedSchematic => Unplannable(UnplannableReason.LockedSchematic),
         DraftIssueKind.NoExecutorOrLine => Unplannable(UnplannableReason.NoExecutorOrLine),
         DraftIssueKind.CyclicSchematic => Unplannable(UnplannableReason.CyclicSchematic),
-        DraftIssueKind.WorkpieceNotAccepted => "WORKPIECE NOT ACCEPTED THERE",
         DraftIssueKind.BotNotAccepted => "BOTS GO TO THE HANGAR",
         DraftIssueKind.HangarFull => "HANGAR FULL",
         _ => $"UNWORDED ISSUE ({kind.ToString().ToUpperInvariant()})",

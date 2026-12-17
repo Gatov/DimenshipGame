@@ -114,6 +114,23 @@ public class ShippedBalanceTests
         Assert.That(took, Is.InRange(75 * Units.TicksPerMinute, 90 * Units.TicksPerMinute));
     }
 
+    /// <summary>
+    /// A bulkhead lost its hardening (room programs spec, Decision 8): one factory run of metal and
+    /// components, still about 820 kg, so a slot's price in Rift trips did not move with it.
+    /// </summary>
+    [Test]
+    public void ABulkhead_IsOneFactoryRecipe_AndStillWeighsAbout820Kilograms()
+    {
+        var recipe = Shipped.Catalog.Schematics.Get(new("assemble_bulkheads"));
+        Assert.That(recipe.Inputs, Is.EqualTo(new[]
+        {
+            new ItemAmount(DefaultVessel.BasicMetals, 800_000), new ItemAmount(DefaultVessel.Component, 4_000),
+        }));
+        Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory));
+        Assert.That(recipe.EffortPerRun, Is.EqualTo(new WorkAmount(800)));
+        Assert.That(recipe.Inputs.Sum(i => Shipped.Catalog.Item(i.Item)!.WeightOf(i.Quantity)), Is.EqualTo(820_000));
+    }
+
     [Test]
     public void EverySchematic_FitsTheBufferOfEveryFacilityThatRunsIt()
     {

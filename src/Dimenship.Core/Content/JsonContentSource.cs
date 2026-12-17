@@ -241,7 +241,7 @@ public sealed class JsonContentSource : IContentSource
         IReadOnlyDictionary<string, string> paths,
         List<ContentError> errors)
     {
-        var itemList = LinkItems(items, paths["items.json"], errors);
+        var itemList = LinkItems(items, paths["items.json"], errors, out var scrap);
         var known = new HashSet<ItemId>();
         foreach (var item in itemList)
         {
@@ -256,7 +256,7 @@ public sealed class JsonContentSource : IContentSource
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
         var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
         var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, errors);
-        CheckWorkpieces(itemList, schematicList, facilityList, stratumList, paths, errors);
+        CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
         var programList = LinkPrograms(programs, paths["programs.json"], errors);
@@ -271,7 +271,10 @@ public sealed class JsonContentSource : IContentSource
             sinkList,
             reactorList,
             stratumList,
-            programList);
+            programList)
+        {
+            Scrap = scrap,
+        };
     }
 
     /// <summary>
@@ -421,42 +424,102 @@ public sealed class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
-        ItemsFile file, string path, List<ContentError> errors)
+        ItemsFile file, string path, List<ContentError> errors, out ItemId? scrap)
     {
         var result = new List<ItemDefinition>();
         var seen = new HashSet<string>();
+        scrap = null;
 
         for (var i = 0; i < (file.Items?.Count ?? 0); i++)
         {
             var dto = file.Items![i];
             var at = $"items[{i}]";
+            var before = errors.Count;
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var capacity = Positive(dto.HoldCapacity, path, $"{at}.holdCapacity", errors);
 
-            // Required, never defaulted: an intermediate whose author forgot the flag would
-            // otherwise become storable without anyone deciding it should (D2 Decision 4).
-            var workpiece = Flag(dto.Workpiece, path, $"{at}.workpiece", errors);
-
-            // Required for the same reason: a bot whose author forgot the flag would be an
-            // ordinary stored good, and nothing would say a launch could not find it.
+            // Required, never defaulted: a bot whose author forgot the flag would be an ordinary
+            // stored good, and nothing would say a launch could not find it.
             var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
 
             // Required as well: an item whose author forgot its unit would be written in one nobody
             // chose. Exactly two spellings, so a "t" or a "KG" is a collected error and not a guess.
             var unit = ItemUnitOf(dto.Unit, path, $"{at}.unit", errors);
 
-            if (id is null || label is null || capacity is null || workpiece is null || bot is null
+            // Whether a counted item needs one depends on the schematics, which are linked after the
+            // items (CheckPieceWeights). What can be said here is that a weight is a weight.
+            if (dto.PieceWeight is { } weight)
+            {
+                if (unit == ItemUnit.Kilogram)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.pieceWeight", "is for a counted item; a kilogram already weighs a kilogram."));
+                }
+                else if (weight <= 0)
+                {
+                    errors.Add(new ContentError(path, $"{at}.pieceWeight", $"is {weight}; it has to be positive."));
+                }
+            }
+
+            if (errors.Count > before || id is null || label is null || capacity is null || bot is null
                 || unit is null)
             {
                 continue;
             }
 
+            // At most one: a cancelled run leaves one kind of Scrap, and two would leave it a choice
+            // nobody made (room programs spec, Decision 9).
+            if (dto.Scrap == true)
+            {
+                if (scrap is not null)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.scrap", $"'{scrap}' is already the vessel's scrap; only one item may be."));
+                }
+                else
+                {
+                    scrap = new ItemId(id);
+                }
+            }
+
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, workpiece.Value, bot.Value));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.Ejectable ?? false, dto.PieceWeight));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Every counted item a factory consumes says what a piece weighs (room programs spec, Decision 9).
+    /// A cancelled factory run becomes Scrap weighing the run's inputs, so a part with no weight would
+    /// leave a cancel unable to say how much Scrap it made. A reactor's run finishes instead of being
+    /// scrapped, so what only a reactor consumes needs none.
+    /// </summary>
+    private static void CheckPieceWeights(
+        IReadOnlyList<ItemDefinition> items,
+        IReadOnlyList<SchematicDefinition> schematics,
+        string path,
+        List<ContentError> errors)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (item.Unit != ItemUnit.Count || item.PieceWeight is not null)
+            {
+                continue;
+            }
+
+            var user = schematics.FirstOrDefault(s =>
+                s.RequiredFacilityType == FacilityType.Factory && s.Inputs.Any(input => input.Item == item.Id));
+            if (user is not null)
+            {
+                errors.Add(new ContentError(
+                    path, $"items[{i}].pieceWeight",
+                    $"is required: '{item.Id}' is counted and '{user.Id}' consumes it in a factory, " +
+                    "and a cancelled run is scrapped by weight."));
+            }
+        }
     }
 
     private static ItemUnit? ItemUnitOf(string? value, string path, string at, List<ContentError> errors)
@@ -478,76 +541,8 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// The catalog's workpiece rules (D2 Decision 4). A workpiece is made by some schematic and
-    /// consumed by some schematic: one nothing consumes could never leave a buffer, and one nothing
-    /// makes could not exist. It is never a construction unit, which belongs to the equipment side,
-    /// and never a stratum yield, because missions return through docks and a dock accepts none.
-    /// </summary>
-    private static void CheckWorkpieces(
-        IReadOnlyList<ItemDefinition> items,
-        IReadOnlyList<SchematicDefinition> schematics,
-        IReadOnlyList<FacilityArchetype> facilities,
-        IReadOnlyList<StratumDefinition> strata,
-        IReadOnlyDictionary<string, string> paths,
-        List<ContentError> errors)
-    {
-        for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            if (!item.Workpiece)
-            {
-                continue;
-            }
-
-            var at = $"items[{i}]";
-            if (!schematics.Any(s => s.Output.Item == item.Id))
-            {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is a workpiece and no schematic produces it, so it could never exist."));
-            }
-
-            if (!schematics.Any(s => s.Inputs.Any(input => input.Item == item.Id)))
-            {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is a workpiece and no schematic consumes it, so it could never leave a buffer."));
-            }
-
-            for (var f = 0; f < facilities.Count; f++)
-            {
-                if (facilities[f].ConstructionUnit == item.Id)
-                {
-                    errors.Add(new ContentError(
-                        paths["facilities.json"], $"facilities[{f}].constructionUnit",
-                        $"'{item.Id}' is a workpiece, and a construction unit belongs to the equipment side."));
-                }
-            }
-
-            for (var s = 0; s < strata.Count; s++)
-            {
-                if (strata[s].Yields.Any(y => y.Item == item.Id))
-                {
-                    errors.Add(new ContentError(
-                        paths["strata.json"], $"strata[{s}].yields",
-                        $"'{item.Id}' is a workpiece, and a mission returns through a dock, which accepts none."));
-                }
-
-                if (strata[s].Requires.Any(r => r.Item == item.Id))
-                {
-                    errors.Add(new ContentError(
-                        paths["strata.json"], $"strata[{s}].requires",
-                        $"'{item.Id}' is a workpiece, and a mission leaves from a dock, which accepts none."));
-                }
-            }
-        }
-    }
-
-    /// <summary>
     /// The catalog's bot rules. A bot is made by some schematic: one nothing makes could never
-    /// exist, and a hangar waiting on it would wait for good. It is never a workpiece, because a
-    /// workpiece is refused by every storage but a working buffer and a bot must sit in the
-    /// hangar. It is never a construction unit, which commissions a slot out of a facility's own
+    /// exist, and a hangar waiting on it would wait for good. It is never a construction unit, which commissions a slot out of a facility's own
     /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
     /// mission lands its yield in a pad's hold, which takes no bot. A bot is allowed in a stratum's
     /// requirements, which is what a bot is for.
@@ -569,14 +564,6 @@ public sealed class JsonContentSource : IContentSource
             }
 
             var at = $"items[{i}]";
-            if (item.Workpiece)
-            {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is both a bot and a workpiece, and a bot has to sit in the hangar, " +
-                    "which no workpiece may enter."));
-            }
-
             if (!schematics.Any(s => s.Output.Item == item.Id))
             {
                 errors.Add(new ContentError(
@@ -660,6 +647,7 @@ public sealed class JsonContentSource : IContentSource
                 EffortPerRun = new WorkAmount(effort.Value),
                 EnergyPerRun = new EnergyAmount(energy.Value),
                 RequiredFacilityType = type.Value,
+                ByRequestOnly = dto.ByRequestOnly ?? false,
             });
         }
 
@@ -2215,8 +2203,8 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
-        // A scenario may not open with a workpiece or a bot somewhere that will never accept it,
-        // or queue one there (D2 Decision 4; launch holoscreen Decision 2). Checked by the same
+        // A scenario may not open with a bot somewhere that will never accept it, or anything else
+        // in a hangar, or queue one there (launch holoscreen Decision 2). Checked by the same
         // derived rule the engine enforces, so a hangar stocked with ore is met here.
         var acceptance = ItemAcceptance.For(
             catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type, f.Hangar)));

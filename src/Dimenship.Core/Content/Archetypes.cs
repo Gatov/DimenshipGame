@@ -7,31 +7,52 @@ namespace Dimenship.Core.Content;
 /// A kind of item. <paramref name="HoldCapacity"/> is how much of it a full-sized storage holds;
 /// a smaller storage holds a permille fraction of that.
 /// <para>
-/// <paramref name="Workpiece"/> marks an intermediate that exists only between the stages of one
-/// chain (D2, K3): never in Resource Storage, and accepted only by the buffer of a facility whose
-/// type works it, by <see cref="WorkpieceAcceptance"/>'s derived rule. It is required in
-/// <c>items.json</c>, because a default of false would let an author who forgot it make a new
-/// intermediate silently storable. It is not a fitting, and it is not the shipped
-/// <c>component</c> or <c>module</c>, both of which stay ordinary stored goods.
-/// </para>
-/// <para>
 /// <paramref name="Bot"/> marks the bot tier: what a Launch Pad's hangar holds and a mission crews
-/// from, and what the main hold does not take. It is required in <c>items.json</c> for the same
-/// reason as <paramref name="Workpiece"/>, because a default of false would let an author who
-/// forgot it leave a new bot sitting in the hold where no launch could find it. A bot is none of
-/// the other tiers: never a workpiece, never a construction unit and never a site's yield, and
-/// some schematic must make it.
+/// from, and what the main hold does not take. It is required in <c>items.json</c>, because a default
+/// of false would let an author who forgot it leave a new bot sitting in the hold where no launch
+/// could find it. A bot is never a construction unit and never a site's yield, and some schematic
+/// must make it. It is the one tier storage may not hold: the workpiece tier, intermediates kept out
+/// of storage between the stages of the bulkhead chain, was removed with that chain's hardening step
+/// (room programs spec, Decision 8), so "always from storage" has no other exception.
 /// </para>
 /// <para>
 /// <paramref name="Unit"/> is what the item is measured in, and how a quantity of it is written
-/// (<see cref="Presentation.ItemQuantity"/>). It is display only: every quantity stays in milli-units
-/// whatever the unit, so a count of bots and a mass of ore are the same arithmetic. It is required in
-/// <c>items.json</c> for the same reason as <paramref name="Workpiece"/>: a default would write a new
-/// item in a unit nobody chose, and a bot would read as <c>1 kg</c> until someone noticed.
+/// (<see cref="Presentation.ItemQuantity"/>). Every quantity stays in milli-units whatever the unit,
+/// so a count of bots and a mass of ore are the same arithmetic. It is required in <c>items.json</c>
+/// for the same reason as <paramref name="Bot"/>: a default would write a new item in a unit nobody
+/// chose, and a bot would read as <c>1 kg</c> until someone noticed.
+/// </para>
+/// <para>
+/// <paramref name="Ejectable"/> marks what the player may throw out of storage for good: the raw
+/// materials, which a trip or the extractor can bring back. It defaults to false, so an author who
+/// forgets it leaves an item the player cannot lose by a misclick rather than one they can.
+/// </para>
+/// <para>
+/// <paramref name="PieceWeight"/> is what one piece of a counted item weighs, in milli-kilograms
+/// (room programs spec, Decision 9). A cancelled factory run becomes Scrap weighing its inputs, so
+/// every counted item a factory consumes must say what a piece weighs, and the loader refuses one
+/// that does not; a weighed item may not carry one, because a kilogram already weighs a kilogram.
 /// </para>
 /// </summary>
 public sealed record ItemDefinition(
-    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Workpiece = false, bool Bot = false);
+    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, bool Ejectable = false,
+    long? PieceWeight = null)
+{
+    /// <summary>
+    /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity
+    /// itself for a weighed item, and the pieces times <see cref="PieceWeight"/> for a counted one,
+    /// rounded down. Throws for a counted item with no piece weight, which the loader allows only
+    /// where no factory consumes it, so a caller weighing one is weighing something no run can scrap.
+    /// </summary>
+    public long WeightOf(long quantity) => Unit switch
+    {
+        ItemUnit.Kilogram => quantity,
+        _ => PieceWeight is { } piece
+            ? quantity * piece / 1_000
+            : throw new InvalidOperationException(
+                $"'{Id}' is counted and has no piece weight, so it cannot be weighed."),
+    };
+}
 
 /// <summary>
 /// What an item is measured in. <see cref="Kilogram"/> is a material, weighed; <see cref="Count"/> is

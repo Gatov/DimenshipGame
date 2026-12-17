@@ -101,10 +101,10 @@ public sealed partial class SimulationEngine : IWorldView
     }
 
     /// <summary>
-    /// Which storages accept which workpieces (K3) and which bots (launch holoscreen Decision 2),
-    /// derived from the catalog and the vessel's facilities and never saved. With no item flagged
-    /// and no hangar aboard it accepts everything everywhere, which is what keeps such a vessel
-    /// byte-identical to one from before either tier existed.
+    /// Which storages accept which bots, and that a hangar takes nothing else (launch holoscreen
+    /// Decision 2), derived from the catalog and the vessel's facilities and never saved. With no
+    /// bot in the catalog and no hangar aboard it accepts everything everywhere, which is what keeps
+    /// such a vessel byte-identical to one from before bots existed.
     /// </summary>
     public ItemAcceptance Acceptance { get; }
 

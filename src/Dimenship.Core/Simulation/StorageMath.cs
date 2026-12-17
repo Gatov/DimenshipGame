@@ -372,7 +372,8 @@ internal sealed class StorageMath
     /// </summary>
     public long Room(StorageId storage, ItemId item)
     {
-        // A workpiece has no room where it is not accepted (K3). Enqueue already refuses a transfer
+        // An item has no room where it is not accepted (a bot outside a hangar or a buffer that works
+        // it, anything else in a hangar). Enqueue already refuses a transfer
         // there; answering 0 keeps the one-answer rule true for a caller that forgets to ask.
         if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
         {
@@ -534,8 +535,8 @@ internal sealed class StorageMath
 
     /// <summary>
     /// Whether a room question about this item here has any answer but nothing: the storage exists,
-    /// the catalog knows the item, the storage accepts it (a workpiece outside its buffers, a bot
-    /// outside a hangar, K3) and has some capacity for it. The guard <see cref="Room"/> answers 0
+    /// the catalog knows the item, the storage accepts it (not a bot outside a hangar or a buffer
+    /// that works it, nor anything else in a hangar) and has some capacity for it. The guard <see cref="Room"/> answers 0
     /// behind, written once so the room budget's bookable room asks the same one.
     /// </summary>
     public bool CanHold(StorageId storage, ItemId item) =>
@@ -610,7 +611,7 @@ internal sealed class StorageMath
     /// </para>
     /// <para>
     /// False for a storage the vessel does not have, an item the catalog does not know, and an
-    /// item the storage does not accept (a workpiece, K3, or a bot outside a hangar), as
+    /// item the storage does not accept (a bot outside a hangar, or anything else in one), as
     /// <see cref="Room"/> answers 0 for each. A return depositing past <c>Enqueue</c> relies on
     /// that: it is the one check between a bot and a pad's hold.
     /// </para>

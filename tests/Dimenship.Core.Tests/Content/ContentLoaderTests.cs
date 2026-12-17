@@ -730,8 +730,8 @@ public class ContentLoaderTests
         // Alloy made a bot, so the site may ask for one; it yields ore, because a bot is no yield.
         var result = ContentTree.Valid()
             .Edit(ContentTree.Items,
-                "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": false",
-                "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": true")
+                "\"holdCapacity\": 500000, \"bot\": false",
+                "\"holdCapacity\": 500000, \"bot\": true")
             .Write(ContentTree.Strata, Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""",
                 yields: """[ { "item": "ore", "quantity": 500 } ]"""))
             .Load();

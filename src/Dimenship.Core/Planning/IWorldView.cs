@@ -135,8 +135,8 @@ public interface IWorldView
 
     /// <summary>
     /// Whether <paramref name="item"/> may be put down in <paramref name="storage"/>: an ordinary
-    /// item anywhere but a hangar, a workpiece only in a buffer whose facility type works it (K3),
-    /// and a bot only in a hangar or such a buffer (launch holoscreen Decision 2). The draft asks
+    /// item anywhere but a hangar, and a bot only in a hangar or the buffer of a facility whose type
+    /// works it (launch holoscreen Decision 2). The draft asks
     /// this so a move the engine would refuse is refused before approval.
     /// </summary>
     bool Accepts(StorageId storage, ItemId item);
@@ -144,17 +144,14 @@ public interface IWorldView
     /// <summary>
     /// Whether <paramref name="item"/> is a bot. The draft asks it of the goal: a bot goal with a
     /// destination is delivered straight there and never through the hold, which refuses it. It
-    /// is asked rather than inferred from <see cref="Accepts"/> because the hold refuses a
-    /// workpiece too, and a workpiece goal with a destination must stay the draft it always was.
+    /// is asked of the item's own flag rather than inferred from <see cref="Accepts"/>, so a tier
+    /// the hold refuses for another reason is not routed as a bot.
     /// </summary>
     bool IsBot(ItemId item);
 
     /// <summary>
-    /// Whether <paramref name="storage"/> is a hangar, which takes bots only. The draft asks it to
-    /// word a refusal: ordinary stock sent into a hangar is refused as the hangar refuses it, with
-    /// <see cref="Draft.DraftIssueKind.BotNotAccepted"/>, and never as a misplaced workpiece, which
-    /// it is not. The same sentence then reaches the player from the draft, from <c>Enqueue</c>
-    /// and from a save.
+    /// Whether <paramref name="storage"/> is a hangar, which takes bots only. The draft asks it of a
+    /// bot goal before asking <see cref="HangarHasRoom"/>, which only a hangar can answer.
     /// </summary>
     bool IsHangar(StorageId storage);
 

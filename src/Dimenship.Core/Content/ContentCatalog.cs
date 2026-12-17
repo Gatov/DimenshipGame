@@ -43,6 +43,14 @@ public sealed record ContentCatalog(
     /// </summary>
     public const string IdPattern = "^[a-z][a-z0-9_]*$";
 
+    /// <summary>
+    /// The item half-made work becomes (room programs spec, Decision 9): the one item
+    /// <c>items.json</c> marks <c>"scrap": true</c>, or null when none is. The loader refuses two,
+    /// because a cancelled run would then have to choose which to leave, and a catalog that named
+    /// Scrap by a shipped id instead would be content the kernel could not be tested without.
+    /// </summary>
+    public ItemId? Scrap { get; init; }
+
     public FacilityArchetype? Facility(FacilityArchetypeId id)
     {
         foreach (var archetype in Facilities)

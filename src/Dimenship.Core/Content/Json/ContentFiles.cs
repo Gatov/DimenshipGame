@@ -56,11 +56,18 @@ public sealed record ItemDto
 
     public long? HoldCapacity { get; init; }
 
-    public bool? Workpiece { get; init; }
-
     public bool? Bot { get; init; }
 
     public string? Unit { get; init; }
+
+    /// <summary>Optional, false when absent: an item the player may not throw away by default.</summary>
+    public bool? Ejectable { get; init; }
+
+    /// <summary>Milli-kilograms a piece. Required on a counted item a factory consumes, refused on a weighed one.</summary>
+    public long? PieceWeight { get; init; }
+
+    /// <summary>Optional, false when absent: at most one item is Scrap.</summary>
+    public bool? Scrap { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -87,6 +94,9 @@ public sealed record SchematicDto
     public long? EnergyPerRun { get; init; }
 
     public string? RequiredFacilityType { get; init; }
+
+    /// <summary>Optional, false when absent: a recipe the planner never picks by itself.</summary>
+    public bool? ByRequestOnly { get; init; }
 
     public string? Notes { get; init; }
 }

@@ -129,7 +129,6 @@ public class ShippedExpeditionTests
             Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory), $"{schematic}");
             Assert.That(unlocked, Does.Contain(schematic), $"{schematic}");
             Assert.That(catalog.Item(bot)!.Bot, Is.True, $"{bot}: a bot lives in the hangar");
-            Assert.That(catalog.Item(bot)!.Workpiece, Is.False, $"{bot}: the two tiers are exclusive");
         }
     }
 }

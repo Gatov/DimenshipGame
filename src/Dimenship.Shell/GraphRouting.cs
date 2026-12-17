@@ -390,8 +390,8 @@ public static class GraphRouting
             // heading towards its end, so a fan never crosses itself at the card. Within a heading
             // they nest: the one reaching farthest across stands farthest from where they turn, so
             // every nearer turn happens inside it rather than across it. That, and not the far
-            // end's height alone, is what keeps Factory Alpha's line to the storage, which turns
-            // early, from cutting across the two treatment lines that run on past it.
+            // end's height alone, is what kept Factory Alpha's line to the storage, which turns
+            // early, from cutting across the two treatment lines that ran on past it.
             var sorted = groups[key]
                 .OrderBy(member => Math.Sign(member.Far - own))
                 .ThenBy(member => member.Far < own ? member.Reach : member.Far > own ? -member.Reach : 0)

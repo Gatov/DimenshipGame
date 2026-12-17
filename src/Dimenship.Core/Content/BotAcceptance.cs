@@ -8,7 +8,7 @@ namespace Dimenship.Core.Content;
 /// whose type has a schematic in the catalog that makes or consumes it, and nowhere else. A hangar
 /// takes bots only (Question 4). Every other item is accepted wherever it was.
 /// <para>
-/// <b>Derived, never authored</b>, as <see cref="WorkpieceAcceptance"/> is and for its reasons: an
+/// <b>Derived, never authored</b>: an
 /// accept-list per storage would be a second record of what the schematics and the docks already
 /// say, and it would drift. It reads the whole catalog rather than the unlocked schematics, so
 /// acceptance never changes mid-campaign on an unlock, and a facility's <i>type</i> rather than its

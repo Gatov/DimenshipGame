@@ -259,8 +259,8 @@ public sealed record ReplayScript(
     /// <summary>
     /// The opening stock of the main hold, linked, or null when the script has none. Each entry is
     /// held to the rules a storage's own <c>initial</c> is in content: a known item, a positive
-    /// quantity in milli-units, one entry per item, a hold that accepts the item (so no workpiece
-    /// and no bot), and an amount that fits. The last matters here because a script that over-filled
+    /// quantity in milli-units, one entry per item, a hold that accepts the item (so no bot), and an
+    /// amount that fits. The last matters here because a script that over-filled
     /// the hold would open a world no save could hold, and nothing downstream would say why.
     /// An empty list is allowed and opens the hold empty, which is a question a script may ask.
     /// </summary>

@@ -130,12 +130,12 @@ public class StorageMathTests
     }
 
     [Test]
-    public void Fits_IsFalse_ForAWorkpieceTheStorageDoesNotAccept()
+    public void Fits_IsFalse_ForABotTheStorageDoesNotAccept()
     {
-        var blank = new ItemId("blank");
-        var world = Collaborators.Over(Vessel().Item(blank, holdCapacity: 1_000, workpiece: true));
+        var drone = new ItemId("drone");
+        var world = Collaborators.Over(Vessel().Item(drone, holdCapacity: 1_000, bot: true));
 
-        Assert.That(world.Storage.Fits(Hold, new[] { new ItemAmount(blank, 1) }), Is.False);
+        Assert.That(world.Storage.Fits(Hold, new[] { new ItemAmount(drone, 1) }), Is.False);
     }
 
     [Test]

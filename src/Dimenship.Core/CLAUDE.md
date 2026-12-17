@@ -8,12 +8,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 | Namespace | What lives there |
 | :--- | :--- |
-| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `WorkpieceAcceptance` and `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a site: `ClosedBy(site, storyLocks, flags)` answers the flag the site still waits for, or null, and `IsOpen` is that being null, so the kernel's launch and the launch composer cannot each decide it. |
+| `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance` (it also asked `WorkpieceAcceptance` until the workpiece tier went, room programs spec Decision 8). `StoryLock` is the one question of whether the story has opened a site: `ClosedBy(site, storyLocks, flags)` answers the flag the site still waits for, or null, and `IsOpen` is that being null, so the kernel's launch and the launch composer cannot each decide it. |
 | `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across ten files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Validation`, `.Production`, `.Transport`, `.Power`, `.Claims`, `.PlanCommands`, `.Explanations`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues, effective priority), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineWorldView` (the planner's `IWorldView`, which the engine still implements by forwarding, with `AmendView` a decorator over it). Each has direct tests (`Collaborators.Over` builds them with no engine). |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Planning/` | `ProductionPlanner` (pure) over `IWorldView`; `Planning/Draft/` — immutable `PlanDraft` requirement graph, `PlanDraftEditor.Create` / `Adjust` / `Approve`, flattened to `ProductionPlan` on demand. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, and `State/Save/` (the save DTOs and `WorldSave`). `WorldState.StoryLocks` and `StoryFlags` are the story's two facts the kernel keeps (the Gotchas have the rules). |
-| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold; `RecipeOrder.Destination` is that choice alone, which the Operations composer's Produce reads too (Ruling F-2). It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `RecipeSupply` reads that order's draft per input of the recipe: held, made (naming the chosen schematic's inputs, so the cost readouts say `FROM HYDROGEN`), or short (a `MaterialShortage` or `LockedSchematic` naming it or any row beneath the row that makes it; `NoExecutorOrLine` is not read, because hydrogen under a synthesis row always carries it while the passive extractor makes it). `ItemTiers` sorts the catalog's items into raw, processed, workpiece and construction unit, derived from schematics, the workpiece flag and archetypes and never authored. `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph once drew a resource strip from these, a tile per base material above the graph; it was removed when Resource Storage became a wide card that lists the hold's contents itself, and the graph took the room. An item's capacity is read in the inspector when the storage is selected (`1,500 kg / 200,000 kg`, with a bar); its net rate is on the snapshot (`ResourceStock.NetRatePerTick`) and no surface shows it. `SpacePreparation` is one slot's space as the inspector reads it (state, price, fitted, the hold's free stock of the material (what plans hold there is not counted, since an order draws free stock only), the newest active plan for it ending at the slot's buffer, and the `OrderGoal` for everything still owed, null unless the space is preparing and owes something; `Owed` is already net of what plans still send, so a covered space offers nothing and a partly covered one offers what is left); it names no content id, taking the hold as an argument and the material from the snapshot. `DrawnGraph` says which lines and clamps the base graph draws on a vessel with unready hulls: a line with an end at an unready slot's buffer is left out, except a built one ending at a preparing slot's (its supply line). `ConstructionProgress.FindPlan` skips plans whose goal is the preparation material, so a finished preparation plan never reads as the slot's construction. |
+| `Presentation/` | `BaseGraphLayout` / `BaseGraphNodes` — grid cells, not pixels. `ConstructionProgress` — one unbuilt slot's phase, projected from a snapshot and thrown away. `WaitCause`, `StockLocations` (what is where for one item, and what is bound for one storage) and `ExecutorCondition` (a facility's standing: waiting, throttled, held or blocked) are projections of the same kind. So are U4's `BuildQuote` (a construction draft's maker, cost from the hold, shortages, warnings and blocks), `FacilityQueue` (a facility's unfinished work, current first, by plan) and `MoveOptions` (where a plan's stages could move). `ConstructionOrder` is the order that builds one slot (one whole unit into the slot's own buffer), which the inspector's BUILD and the build composer both draft. `RecipeOrder` is its counterpart for an item: the `OrderGoal` for one run of the one schematic that makes it, which the Loadouts mock's ASSEMBLE presses and shows the cost of. It takes the scenario and delivers a **bot to the hangar** of the first mission dock in declaration order (the scenario and not the snapshot, because a pad not yet built still names it, so ASSEMBLE on a new campaign has a place to put the bot), and anything else to the main hold; `RecipeOrder.Destination` is that choice alone, which the Operations composer's Produce reads too (Ruling F-2). It answers null when two schematics make the item, because a button that picked one would show one cost and spend another, and `UnderWay` is what turns ASSEMBLE into ASSEMBLING until the plan finishes, so a second press cannot order a second bot; it counts only a plan delivering where `For` orders, the main hold or a storage some executor names as its hangar (a hangar takes bots only, so a plan delivering there is a bot's), so a plan carrying a bot to a factory that works it is not read as assembling one, and `Progress` is the plan's steps done of its whole, which ASSEMBLING shows (`ASSEMBLING · STEP 2 OF 3`). `RecipeSupply` reads that order's draft per input of the recipe: held, made (naming the chosen schematic's inputs, so the cost readouts say `FROM HYDROGEN`), or short (a `MaterialShortage` or `LockedSchematic` naming it or any row beneath the row that makes it; `NoExecutorOrLine` is not read, because hydrogen under a synthesis row always carries it while the passive extractor makes it). `ItemTiers` sorts the catalog's items into raw, processed and construction unit, derived from schematics and archetypes and never authored (Scrap is raw: only the recycling, by request, consumes it, and nothing makes it). `ItemTiers.Base` is the materials the vessel plans with (raw, or made from raw alone, less Scrap, which no plan spends), and `MadeGoods` the stored goods past that step. `PadMissions` (a Launch Pad's mission under way plus the last one finished, which is D13's "views show what is current" filter written once, so the pad card, the inspector and the demo cannot each filter differently) and `PadCargo` (now `Unload` alone: what a trip brought home to the pad's hold, netting transfers already queued off it so a second press queues nothing twice, and keeping nothing back, because a launch crews from the hangar and a pad's hold never holds a bot) are projections of the same kind. The base graph once drew a resource strip from these, a tile per base material above the graph; it was removed when Resource Storage became a wide card that lists the hold's contents itself, and the graph took the room. An item's capacity is read in the inspector when the storage is selected (`1,500 kg / 200,000 kg`, with a bar); its net rate is on the snapshot (`ResourceStock.NetRatePerTick`) and no surface shows it. `SpacePreparation` is one slot's space as the inspector reads it (state, price, fitted, the hold's free stock of the material (what plans hold there is not counted, since an order draws free stock only), the newest active plan for it ending at the slot's buffer, and the `OrderGoal` for everything still owed, null unless the space is preparing and owes something; `Owed` is already net of what plans still send, so a covered space offers nothing and a partly covered one offers what is left); it names no content id, taking the hold as an argument and the material from the snapshot. `DrawnGraph` says which lines and clamps the base graph draws on a vessel with unready hulls: a line with an end at an unready slot's buffer is left out, except a built one ending at a preparing slot's (its supply line). `ConstructionProgress.FindPlan` skips plans whose goal is the preparation material, so a finished preparation plan never reads as the slot's construction. |
 
 ## Determinism contract
 
@@ -216,14 +216,15 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   up pays nothing, as in selection. Only the switch in is charged. The switch back belongs to work
   nobody has ordered yet. Without it, situation A sent everything to Reactor Alpha, which switched
   eight times while Reactor Beta stood idle.
-- **A workpiece leg never touches the hold** (K5b-w). The planner calls an item a workpiece when
-  `IWorldView.Accepts(Hold, item)` is false. Such an input is required with `deliverTo` set to the
-  consumer's buffer. Its producer's output then moves straight there, and the consumer emits no
-  hold leg for it. A facility that cannot take part is **skipped, not ranked last**: one with no
-  line to that buffer, or a consumer with no line in from any buffer that makes its workpiece.
-  Ranking last would still pick it when it is the only free one, and plan a blank into a buffer it
-  can never leave. Every ordinary leg is untouched, so a draft outside the chain is byte-identical.
-  A workpiece surplus is not added to the hold budget, because it is not in the hold.
+- **A recipe a plan may never choose is `byRequestOnly`** (room programs spec, Decision 9).
+  `PlanDraftEditor.Candidates` leaves it out, so no draft makes Basic Metals from Scrap behind the player's
+  back, and an item it alone makes is not read as `LockedSchematic`. Shipped, `recycle_scrap` is the one.
+  It is not the refit spec's forbidden recycle schematic (below): it reverses no build, it turns one
+  raw material into another.
+- **The workpiece tier and its leg rule (K5b-w) are gone** (room programs spec, Decision 8): a bulkhead is
+  one factory run of 800 kg of Basic Metals and four Components, every shipped item a schematic consumes is
+  stored, and an input is always required through the hold. A goal's `deliverTo` is now only a bot's, to
+  the hangar; a facility with no line to it is skipped, not ranked last.
 - When several lines run one leg, the planner picks by **least load, then highest throughput, then
   declaration order**. Throughput sits ahead of declaration order because two lines feed Factory
   Beta's buffer from the hold, the Technical Materials feed at 1 kg a tick and the factory feed at
@@ -290,8 +291,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     facility.** Only runs whose material has not left its source move: the least of unstarted runs
     and each leg's unloaded remainder per run. A run in progress stays, and so does input already
     loaded. Old tasks are cut, and new runs and legs are appended, on lines picked by the planner's
-    route rule. A route with no built line refuses the move, which is what keeps the revisit
-    chain's forming and finishing on Factory Alpha. Claims are not settled afterwards. This is
+    route rule. A route with no built line refuses the move, which is what kept the revisit
+    chain's forming and finishing on Factory Alpha until the chain went (a bulkhead is one run). Claims are not settled afterwards. This is
     deliberate: need and inbound move together at every buffer. See
     `docs/superpowers/specs/2026-10-10-moving-committed-work-design.md`.
   - **Power on a starved tick goes by (priority, task id), not facility order.** Runs already in
@@ -341,8 +342,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     (`CommittedPlan.LastProgressAtTick`) while waiting behind another plan, skips held plans, and
     clears with its condition. It corrects nothing: aging was rejected.
 - **The planner's supply is the main hold and nothing else** (`IWorldView.InHold`), and only the
-  hold's *free* stock: what no plan holds. Workpieces are the one exception to the routing, never to
-  the supply: they move buffer to buffer, and the planner still counts none already made. Facility
+  hold's *free* stock: what no plan holds. Facility
   buffers, Launch Pad holds, belt cargo and the output of queued work are not supply, even when
   bound for the hold. Two plans ordered back to back each order their own production, and two
   plans that read the same hold stock may both count on it. Sequencing orders and avoiding
@@ -499,26 +499,18 @@ central decisions are ones an implementer would otherwise make differently and w
   identity. A transport whose destination is not ready holds its part and retries. There is no
   fallback line and no timeout. **This restricts only the equipment tier**; materials and components, including the shipped `module` commodity, are
   stored normally.
-- **A *workpiece* is not a fitting, and not a `component`.**
+- **A *workpiece* was a tier, and is gone.**
   `docs/superpowers/specs/2026-09-24-storage-topology-and-direct-routes-design.md` (GDD v0.9.2,
-  §5.8) adds workpieces. They are interchangeable intermediates that are never in Resource
-  Storage, accepted only by a buffer whose facility type has a schematic consuming or producing
-  them. That rule is derived from the catalog and never authored per storage. It also adds
-  treatment lines between Factory Alpha and both reactors. The tier is built (K3,
-  `Content/WorkpieceAcceptance`, `ItemDefinition.Workpiece` required in `items.json`), and so is
-  the chain (K4): `plate_blank` and `hardened_blank` are the only workpieces, `bulkhead` is
-  stored, and four built treatment lines join `factory_a_buffer` to both reactor buffers. The
-  planner routes a workpiece leg straight from the buffer that makes it to the buffer that uses it
-  (K5b-w), so a bulkhead is an ordinary order from Operations. Every other shipped
-  item, `component` and `module` included, stays storable (the two bots are the next bullet's). A misplaced workpiece is refused at
-  `Enqueue` and in the draft (`DraftIssueKind.WorkpieceNotAccepted`, structural), **never at the
-  belt head**, because a destination that will never accept its cargo freezes that belt for good.
-  `Room` answers 0 there, and a save holding one there is drift.
+  §5.8) added workpieces (K3, K4, K5b-w): `plate_blank` and `hardened_blank`, never in Resource
+  Storage, carried between Factory Alpha and both reactors on four treatment lines. The room programs
+  spec (Decision 8) removed the chain, the tier, the lines and `ItemDefinition.Workpiece`: a bulkhead is
+  one factory run, and half-made work now has an item of its own, Scrap (Decision 9; nothing makes it
+  until a cancel does). Every shipped item but the bots is storable.
 - **A *bot* is a third tier, accepted by the hangar and by the factories that work it, and by nothing
-  else** (launch holoscreen spec Decision 2; built in step A). `bot` is required on every item beside
-  `workpiece`, for the same reason: a default of false would let an author who forgot it leave a new bot
+  else** (launch holoscreen spec Decision 2; built in step A). `bot` is required on every item, because
+  a default of false would let an author who forgot it leave a new bot
   in the main hold, where no launch could find it. `Content/ItemAcceptance` is the one question the
-  engine, the draft and the save's drift check all ask, over `WorkpieceAcceptance` and `BotAcceptance`:
+  engine, the draft and the save's drift check all ask, over `BotAcceptance`:
   a bot is accepted by a **hangar** (a storage some facility names as its `Hangar`) and by the buffer of
   a facility whose *type* has a schematic making or consuming it, and the main hold refuses it; a hangar
   accepts bots **and nothing else**, because it is a crew room and not overflow storage, and ore a hand-
@@ -526,10 +518,9 @@ central decisions are ones an implementer would otherwise make differently and w
   and never the unlocked schematics, so acceptance never changes mid-campaign, and a vessel with no bot
   and no hangar accepts everything everywhere, which keeps one from before bots byte-identical. A bot
   goal is planned factory to hangar through `deliverTo` (`PlanDraftEditor`, gated on `IWorldView.IsBot`,
-  so a workpiece draft stays byte-identical); a factory with no line to the hangar is **skipped, not
-  ranked last**, as a workpiece's is; and a draft that sends anything else into a hangar says
-  `DraftIssueKind.BotNotAccepted` (`IWorldView.IsHangar` chooses the hangar's sentence, because
-  "workpiece not accepted there" on a hangar would mislead). A misplaced bot is refused at `Enqueue` and
+  so any other draft stays byte-identical); a factory with no line to the hangar is **skipped, not
+  ranked last**; and a draft that sends anything else into a hangar, or a bot anywhere that refuses it, says
+  `DraftIssueKind.BotNotAccepted`. A misplaced bot is refused at `Enqueue` and
   in the draft, never at the belt head, and a save holding one is drift. **A bot the hangar has no room
   left for is refused at the order too** (Ruling F-1): a bot goal bound for a hangar is marked
   `DraftIssueKind.HangarFull`, structural, when `IWorldView.HangarHasRoom` says its stock, the bots of

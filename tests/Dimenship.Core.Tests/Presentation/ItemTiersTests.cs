@@ -17,9 +17,9 @@ public class ItemTiersTests
             .ToList();
 
     [Test]
-    public void RawMaterials_AreTheOnesNothingIsConsumedToMake_ExtractionIncluded()
+    public void RawMaterials_AreTheOnesNothingIsConsumedToMake_ExtractionAndScrapIncluded()
     {
-        Assert.That(Tier(ItemTier.Raw), Is.EqualTo(new[] { "matter_mix", "hydrogen" }));
+        Assert.That(Tier(ItemTier.Raw), Is.EqualTo(new[] { "matter_mix", "hydrogen", "scrap" }));
     }
 
     [Test]
@@ -32,12 +32,6 @@ public class ItemTiersTests
                 "basic_metals", "technical_materials", "component", "module", "robot_frame", "bulkhead",
                 "extraction_bot", "evidence_bot",
             }));
-    }
-
-    [Test]
-    public void Workpieces_AreTheFlaggedItems()
-    {
-        Assert.That(Tier(ItemTier.Workpiece), Is.EqualTo(new[] { "plate_blank", "hardened_blank" }));
     }
 
     [Test]
@@ -68,15 +62,16 @@ public class ItemTiersTests
     }
 
     [Test]
-    public void BaseMaterials_AreTheRawOnes_AndWhatIsMadeFromRawAlone()
+    public void BaseMaterials_AreTheRawOnes_AndWhatIsMadeFromRawAlone_LessScrap()
     {
+        // Scrap is raw by derivation, and its one recipe is by request only, so nothing plans with it.
         Assert.That(
             ItemTiers.Base(Shipped.Catalog).Select(item => item.Value),
             Is.EqualTo(new[] { "matter_mix", "hydrogen", "basic_metals", "technical_materials" }));
     }
 
     [Test]
-    public void MadeGoods_AreTheStoredItemsPastTheFirstStep_WithoutWorkpiecesOrConstructionUnits()
+    public void MadeGoods_AreTheStoredItemsPastTheFirstStep_WithoutConstructionUnits()
     {
         Assert.That(
             ItemTiers.MadeGoods(Shipped.Catalog).Select(item => item.Value),

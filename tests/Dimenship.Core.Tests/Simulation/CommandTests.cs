@@ -124,8 +124,8 @@ public class CommandTests
 
         // An order the planner refuses is answered without a throw, so it takes the other path out.
         Assert.That(
-            engine.Execute(new OrderGoal(new ItemAmount(new ItemId("plate_blank"), 1_000))).Accepted,
-            Is.False, "fixture: a workpiece ordered into the hold, which never accepts one");
+            engine.Execute(new OrderGoal(new ItemAmount(new ItemId("extraction_bot"), 1_000))).Accepted,
+            Is.False, "fixture: a bot ordered into the hold, which never accepts one");
         Assert.That(engine.Snapshot, Is.SameAs(before), "a refusal by the planner");
     }
 

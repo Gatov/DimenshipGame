@@ -1,5 +1,5 @@
 {
-  "notes": "E3, situation B scheduled by hand: e1-b-urgent.json with one decision, the expedition's plan raised to High the tick it is ordered. A plan's priority reaches every prerequisite task, so the reactor's treatment and the factory's forming and pressing are promoted with the final assembly. Holding the upgrade as well was tried and changed the expedition by seven ticks at most (docs/reviews/2026-10-10-e3-experiment-report.md). Ticks are the engine clock, quantities milli-units.",
+  "notes": "E3, situation B scheduled by hand: e1-b-urgent.json with one decision, the expedition's plan raised to High the tick it is ordered. A plan's priority reaches every prerequisite task, so the factory's pressing is promoted with the final assembly (and, until a bulkhead became one factory run, the reactor's treatment and the factory's forming). Holding the upgrade as well was tried and changed the expedition by seven ticks at most (docs/reviews/2026-10-10-e3-experiment-report.md). Ticks are the engine clock, quantities milli-units.",
   "scenario": "default_vessel",
   "endTick": 6000,
   "stock": [

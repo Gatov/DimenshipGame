@@ -1398,7 +1398,7 @@ public static class WorldSave
     /// A storage, facility or route the scenario has and the save does not is content drift (K4).
     /// The save holds the vessel whole, and nothing builds or removes a node in play, so the only
     /// way to get here is a scenario that gained one after the save was written: K4's treatment
-    /// lines are the first. Loading anyway would run a vessel without them and say nothing, and
+    /// lines were the first. Loading anyway would run a vessel without them and say nothing, and
     /// adding them would put lines aboard a campaign that never had them. Either is a decision a
     /// loader should not take quietly, so every missing node is listed instead, the same as
     /// <c>contentVersion</c> already refuses a save from other content.
@@ -1529,11 +1529,10 @@ public static class WorldSave
     }
 
     /// <summary>
-    /// An item somewhere it is not accepted is content drift (K3, D2 Decision 4; launch holoscreen
-    /// Decision 2): stock in such a storage, cargo on a belt bound for one, or a transfer task
-    /// naming one. This is what a catalog edit that turns an existing item into a workpiece or a
-    /// bot looks like to a campaign already holding it in Resource Storage. Every reference is
-    /// listed, and nothing is moved or dropped, because either would be the vessel silently
+    /// An item somewhere it is not accepted is content drift (launch holoscreen Decision 2): stock in
+    /// such a storage, cargo on a belt bound for one, or a transfer task naming one. This is what a
+    /// catalog edit that turns an existing item into a bot looks like to a campaign already holding
+    /// it in Resource Storage. Every reference is listed, and nothing is moved or dropped, because either would be the vessel silently
     /// changing what material it owns across a load. It asks <see cref="ItemAcceptance"/>, the
     /// engine's own question, so no tier is checked at load that the engine does not enforce, or
     /// the other way round. Run after <see cref="CheckDrift"/> has passed, so every archetype it
