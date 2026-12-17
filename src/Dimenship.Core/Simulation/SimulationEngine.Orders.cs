@@ -175,9 +175,11 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"There is no recipe {job.Schematic}.");
         }
 
+        // The composer shows these as they are worded (ruling R26), so rooms and recipes go by their labels.
+        var recipe = RecipeWords.Of(schematic, item => Catalog.Item(item)?.Label ?? item.Value);
         if (!IsUnlocked(job.Schematic))
         {
-            throw new ArgumentException($"{job.Schematic} is not unlocked.");
+            throw new ArgumentException($"{recipe} is not unlocked.");
         }
 
         if (!_facilitiesById.TryGetValue(job.Room, out var room))
@@ -185,19 +187,20 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"There is no room {job.Room}.");
         }
 
+        var name = WorldState.NameOf(Catalog, room);
         if (!room.Built)
         {
-            throw new ArgumentException($"{job.Room} is not built.");
+            throw new ArgumentException($"{name} is not built.");
         }
 
         if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != schematic.RequiredFacilityType)
         {
-            throw new ArgumentException($"{job.Room} cannot run {job.Schematic}.");
+            throw new ArgumentException($"{name} cannot run {recipe}.");
         }
 
         if (job.Runs <= 0)
         {
-            throw new ArgumentException($"A job of {job.Schematic} needs a run.");
+            throw new ArgumentException($"A job of {recipe} needs a run.");
         }
 
         return Acceptance.IsBot(schematic.Output.Item) ? (long)job.Runs * schematic.Output.Quantity : 0;

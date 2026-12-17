@@ -91,17 +91,18 @@ public static class OrderPlanner
             {
                 if (!_world.Schematics.TryGet(recipe, out var schematic))
                 {
-                    return Refused($"There is no recipe {recipe}.");
+                    // An id the catalog lacks has no words to show; naming it would show an id.
+                    return Refused("There is no such recipe.");
                 }
 
                 if (schematic.Output.Item != goal.Item)
                 {
-                    return Refused($"{recipe} does not make {goal.Item}.");
+                    return Refused($"{RecipeWords(schematic)} does not make {_world.LabelOf(goal.Item)}.");
                 }
 
                 if (!_world.IsUnlocked(recipe))
                 {
-                    return Refused($"{recipe} is not unlocked.");
+                    return Refused($"{RecipeWords(schematic)} is not unlocked.");
                 }
 
                 requested = schematic;
@@ -266,22 +267,8 @@ public static class OrderPlanner
             }
         }
 
-        /// <summary>
-        /// A recipe in the player's words: its output and what it is made from, <c>Basic Metals from
-        /// Matter Mix</c>, because a recipe has no label of its own and its output alone does not say
-        /// which of two recipes was refused. A recipe with no inputs is its output alone.
-        /// </summary>
-        private string RecipeWords(SchematicDefinition schematic)
-        {
-            var output = _world.LabelOf(schematic.Output.Item);
-            var inputs = schematic.Inputs.Select(i => _world.LabelOf(i.Item)).ToList();
-            return inputs.Count switch
-            {
-                0 => output,
-                1 => $"{output} from {inputs[0]}",
-                _ => $"{output} from {string.Join(", ", inputs.Take(inputs.Count - 1))} and {inputs[^1]}",
-            };
-        }
+        /// <summary>A recipe in the player's words (<see cref="Orders.RecipeWords"/>), by this world's labels.</summary>
+        private string RecipeWords(SchematicDefinition schematic) => Orders.RecipeWords.Of(schematic, _world.LabelOf);
 
         /// <summary>
         /// The stock this order uses, naming the other unfinished orders that count on it too when

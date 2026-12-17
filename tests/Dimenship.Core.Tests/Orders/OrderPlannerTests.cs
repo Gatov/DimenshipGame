@@ -134,8 +134,21 @@ public class OrderPlannerTests
         var plan = OrderPlanner.Plan(
             World().With(BasicMetals, 5_000_000), new(new(Component, 16_000), Recipe: RecycleScrap));
 
-        Assert.That(plan.Refusal, Is.EqualTo("recycle_scrap does not make component."));
+        Assert.That(plan.Refusal, Is.EqualTo("Basic Metals from Scrap does not make Component."));
         Assert.That(plan.Jobs, Is.Empty);
+    }
+
+    [Test]
+    public void ARequestedRecipe_ThatIsLockedOrUnknown_IsRefused_InThePlayersWords()
+    {
+        // The composer shows a refusal as the kernel words it (ruling R26), so no id reaches the player.
+        var locked = OrderPlanner.Plan(
+            World().With(Scrap, 80_000).Locked(RecycleScrap), new(new(BasicMetals, 72_000), Recipe: RecycleScrap));
+        var unknown = OrderPlanner.Plan(
+            World(), new(new(BasicMetals, 72_000), Recipe: new SchematicId("no_such")));
+
+        Assert.That(locked.Refusal, Is.EqualTo("Basic Metals from Scrap is not unlocked."));
+        Assert.That(unknown.Refusal, Is.EqualTo("There is no such recipe."));
     }
 
     [Test]

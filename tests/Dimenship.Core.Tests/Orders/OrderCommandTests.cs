@@ -166,8 +166,24 @@ public class OrderCommandTests
         var result = engine.Execute(new PlaceOrder(stale));
 
         Assert.That(result, Is.TypeOf<CommandRefused>());
-        Assert.That(((CommandRefused)result).Reason, Is.EqualTo("factory_b is not built."));
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo("Factory Beta is not built."));
         Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+    }
+
+    [Test]
+    public void PlacingAJobInARoomOfAnotherKind_IsRefused_InThePlayersWords()
+    {
+        // The composer shows a placing refusal as the kernel words it (ruling R26): room and recipe by label.
+        var engine = Shipped.Engine();
+        var request = Press();
+        var wrongRoom = new OrderPlan(
+            request, new[] { new PlannedJob(PressComponents, 1, ReactorA, 8) },
+            Array.Empty<Shortage>(), Array.Empty<StockUse>(), false, 8, null);
+
+        var result = engine.Execute(new PlaceOrder(wrongRoom));
+
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo("Matter Reactor Alpha cannot run Component from Basic Metals."));
     }
 
     [Test]
