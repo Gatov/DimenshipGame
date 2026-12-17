@@ -1801,4 +1801,53 @@ public class WorldSaveTests
             Has.Member("vessel.facilities[0].utilization.head"),
             string.Join("\n", result.Errors));
     }
+
+    /// <summary>
+    /// A save holding an item where the catalog no longer accepts it is drift, listed at every
+    /// reference and never moved or dropped (<c>WorldSave.CheckAcceptance</c>). Written while the
+    /// drone was an ordinary item: one in the hold, one aboard the line home, and the transfers that
+    /// sent them; then read under a catalog that makes it a bot, which the hold refuses. Before the
+    /// workpiece tier went (room programs spec, Decision 8) this was a blank made a workpiece.
+    /// </summary>
+    [Test]
+    public void ASaveHoldingAnItemWhereItIsNoLongerAccepted_IsReportedAsDrift_EveryReference()
+    {
+        var drone = new ItemId("drone");
+        var buffer = new StorageId("factory_buffer");
+        var factory = new ExecutorId("factory");
+        var home = new ExecutorId("factory_return");
+        var make = new SchematicId("make_drone");
+        var builder = new WorldBuilder()
+            .Item(WorldBuilder.Ore)
+            .Item(drone)
+            .Storage(WorldBuilder.Hold, StorageArchetype.FullHold, new ItemAmount(WorldBuilder.Ore, 100))
+            .Storage(buffer, StorageArchetype.FullHold, new ItemAmount(WorldBuilder.Ore, 20))
+            .Schematic(make, new ItemAmount(drone, 1), FacilityType.Factory, inputs: new ItemAmount(WorldBuilder.Ore, 10))
+            .Producer(factory, FacilityType.Factory, make, storage: buffer)
+            .Transport(new ExecutorId("feed"), WorldBuilder.Hold, buffer, throughputPerTick: 10)
+            .Transport(home, buffer, WorldBuilder.Hold, throughputPerTick: 1, lengthTicks: 5);
+        var engine = builder.Engine();
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(make, 2)), factory);
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(drone, 1, buffer, WorldBuilder.Hold)), home);
+        engine.Advance(20);
+        Assert.That(engine.Available(WorldBuilder.Hold, drone), Is.EqualTo(1), "fixture: the first drone reached the hold");
+        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(drone, 1, buffer, WorldBuilder.Hold)), home);
+        engine.Advance(2);
+        Assert.That(engine.State.Vessel.Transports.Single(l => l.Id == home).CargoQuantity, Is.EqualTo(1),
+            "fixture: the second is aboard the line home");
+        var written = WorldSave.Write(engine.Catalog, engine.State);
+
+        var catalog = engine.Catalog with
+        {
+            Items = engine.Catalog.Items.Select(i => i.Id == drone ? i with { Bot = true, Unit = ItemUnit.Count } : i).ToList(),
+        };
+        var result = WorldSave.Read(written, catalog, new[] { builder.Scenario() });
+
+        var report = string.Join("\n", result.Errors.Select(e => e.ToString()));
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Count(e => e.Path.StartsWith("vessel.storages")), Is.EqualTo(1), "the drone in the hold: " + report);
+        Assert.That(result.Errors.Count(e => e.Path.StartsWith("vessel.transports")), Is.EqualTo(1), "the drone aboard: " + report);
+        Assert.That(result.Errors.Count(e => e.Path.StartsWith("tasks.tasks")), Is.EqualTo(2), "both transfers to the hold: " + report);
+        Assert.That(result.Errors.All(e => e.Message.Contains("does not accept 'drone'")), Is.True, report);
+    }
 }

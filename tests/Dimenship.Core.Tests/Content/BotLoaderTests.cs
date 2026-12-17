@@ -124,4 +124,43 @@ public class BotLoaderTests
             result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == path && e.Message.Contains(says)),
             Is.True, Report(result));
     }
+
+    /// <summary>
+    /// A scenario may not open with an item where it is never accepted (launch holoscreen Decision 2):
+    /// here the alloy is a bot and the hold refuses it. Checked by the rule the engine enforces, so a
+    /// world the loader passes is one the engine can hold.
+    /// </summary>
+    [Test]
+    public void AScenarioOpeningWithABotInTheHold_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Edit(
+                ContentTree.Scenario,
+                "\"initial\": [ { \"item\": \"ore\", \"quantity\": 1000 } ]",
+                "\"initial\": [ { \"item\": \"ore\", \"quantity\": 1000 }, { \"item\": \"alloy\", \"quantity\": 1000 } ]")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.Path == "storages[0].initial" && e.Message.Contains("does not accept 'alloy'")),
+            Is.True, Report(result));
+    }
+
+    /// <summary>The same rule for a transfer the scenario queues at the start: a bot sent to the hold.</summary>
+    [Test]
+    public void AScenarioTransferOfABotToTheHold_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Edit(
+                ContentTree.Scenario,
+                """{ "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" }""",
+                """{ "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" },""" +
+                """{ "item": "alloy", "from": "refinery_buffer", "to": "hold", "executor": "refinery_to_hold" }""")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.Path == "initialTransfers[1]" && e.Message.Contains("does not accept 'alloy'")),
+            Is.True, Report(result));
+    }
 }

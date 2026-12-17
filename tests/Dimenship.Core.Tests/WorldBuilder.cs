@@ -108,6 +108,7 @@ internal sealed class WorldBuilder
         long effort = 100,
         long energy = 0,
         bool unlocked = true,
+        bool byRequestOnly = false,
         params ItemAmount[] inputs)
     {
         _schematics.Add(new SchematicDefinition
@@ -118,6 +119,7 @@ internal sealed class WorldBuilder
             EffortPerRun = new WorkAmount(effort),
             EnergyPerRun = new EnergyAmount(energy),
             RequiredFacilityType = facility,
+            ByRequestOnly = byRequestOnly,
         });
 
         if (unlocked)

@@ -3,6 +3,7 @@ using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Planning;
@@ -254,5 +255,56 @@ public class RecipeChoiceTests
         Assert.That(
             engine.Snapshot.Plans.Single().SpawnedTasks.Select(id => engine.State.Tasks.Task(id)!.Script.Action),
             Is.EqualTo(tasks));
+    }
+
+    /// <summary>
+    /// On the shipped vessel, a hold holding Scrap and no Matter Mix or Hydrogen: the one recipe for
+    /// Basic Metals the hold could pay for is <c>recycle_scrap</c>, and a draft never takes it, because
+    /// it is by request only (room programs spec, Decision 9). Chosen by the planner, it would spend
+    /// Scrap the player never offered for an order of metal.
+    /// </summary>
+    [Test]
+    public void ABasicMetalsDraft_NeverRecyclesScrap_EvenWhenScrapIsAllTheHoldCanPayWith()
+    {
+        var recycle = new SchematicId("recycle_scrap");
+        var scenario = Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(new ItemId("scrap"), 100_000_000) });
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, scenario);
+        Assert.That(engine.Catalog.Schematics.Get(recycle).ByRequestOnly, Is.True, "fixture: the shipped recycling");
+
+        var draft = PlanDraftEditor.Create(new ItemAmount(DefaultVessel.BasicMetals, 720_000), engine);
+
+        var recipes = draft.Steps.Select(s => s.Work).OfType<DraftProduce>().Select(p => p.Schematic).ToList();
+        Assert.That(recipes, Is.Not.Empty, "fixture: the metal is planned from something");
+        Assert.That(recipes, Has.None.EqualTo(recycle));
+    }
+
+    /// <summary>
+    /// An item whose only recipe is by request is short of material, not locked: the recipe is
+    /// unlocked, and what the player lacks is the item itself, which the planner will not make.
+    /// <c>LockedSchematic</c> would tell them to unlock a recipe they already have.
+    /// </summary>
+    [Test]
+    public void AnItemMadeOnlyByRequest_ReadsAsAMaterialShortage_NotALockedRecipe()
+    {
+        var scrap = new ItemId("scrap");
+        var engine = new WorldBuilder()
+            .Item(scrap)
+            .Item(Metal)
+            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(scrap, 10_000))
+            .Storage(ReactorBuffer)
+            .Schematic(new SchematicId("recycle"), new ItemAmount(Metal, 90), FacilityType.MatterReactor,
+                byRequestOnly: true, inputs: new ItemAmount(scrap, 100))
+            .Producer(Reactor, FacilityType.MatterReactor, null, storage: ReactorBuffer)
+            .Transport(new ExecutorId("reactor_feed"), Hold, ReactorBuffer, throughputPerTick: 1_000)
+            .Transport(new ExecutorId("reactor_return"), ReactorBuffer, Hold, throughputPerTick: 1_000)
+            .Engine();
+
+        var draft = PlanDraftEditor.Create(HundredMetal, engine);
+
+        Assert.That(draft.Steps.Select(s => s.Work).OfType<DraftProduce>(), Is.Empty, "the recycling is never planned");
+        Assert.That(
+            draft.Issues.Where(i => i.Item == Metal).Select(i => i.Kind).ToList(),
+            Is.EqualTo(new[] { DraftIssueKind.MaterialShortage, DraftIssueKind.GoalShortfall }),
+            "short of metal, and so short of the goal; never a locked recipe");
     }
 }

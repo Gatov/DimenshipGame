@@ -1002,4 +1002,34 @@ public class ContentLoaderTests
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Message.Contains("travelTicks")), Is.True,
             string.Join("\n", Messages(result)));
     }
+
+    private static string Report(ContentLoadResult result) =>
+        string.Join("\n", result.Errors.Select(e => e.ToString()));
+
+    // Moved unchanged from WorkpieceLoaderTests when the workpiece tier went (room programs spec,
+    // Decision 8): the unit rule they hold is still enforced.
+    [Test]
+    public void AnItemWithNoUnit_IsReported_NotDefaulted()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, ", \"unit\": \"kg\" },", " },")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].unit"),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void AnItemWithAnUnknownUnit_IsReported()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, ", \"unit\": \"kg\" },", ", \"unit\": \"t\" },")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].unit"
+                && e.Message.Contains("\"kg\"") && e.Message.Contains("\"count\"")),
+            Is.True, Report(result));
+    }
 }
