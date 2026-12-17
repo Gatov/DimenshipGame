@@ -1883,6 +1883,29 @@ public static class WorldSave
                     $"no program '{facility.Program}' in the catalog loaded."));
             }
 
+            // Waiting scrap is put down by the room's own step, as the catalog's Scrap item, and by
+            // nothing else. On content that marks no scrap item the room's first tick would name an
+            // item that is not there; on a pad or the extractor nothing would ever step it, and the
+            // scrap would sit outside every ledger the player reads. Neither is a state play can
+            // leave (only a cancel of a factory's run makes scrap), so both are reported here and the
+            // load is refused, rather than the first tick throwing.
+            if (facility.PendingScrap > 0)
+            {
+                if (catalog.Scrap is null)
+                {
+                    errors.Add(new SaveError(
+                        $"vessel.facilities[{i}].pendingScrap",
+                        $"'{facility.Id}' has scrap waiting and the catalog loaded marks no item as scrap."));
+                }
+
+                if (catalog.Facility(facility.Archetype) is { } archetype && !EngineOrderWorld.IsRoom(archetype))
+                {
+                    errors.Add(new SaveError(
+                        $"vessel.facilities[{i}].pendingScrap",
+                        $"'{facility.Id}' has scrap waiting and is not a room; only a room puts scrap down."));
+                }
+            }
+
             if (facility.Missing is { } lacking && catalog.Item(lacking.Item) is null)
             {
                 errors.Add(new SaveError(

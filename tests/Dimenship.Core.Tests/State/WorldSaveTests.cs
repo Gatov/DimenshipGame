@@ -761,6 +761,8 @@ public class WorldSaveTests
     [TestCase("started -1", "vessel.facilities[factory_a].batch.started")]
     [TestCase("started 4", "vessel.facilities[factory_a].batch.started")]
     [TestCase("pendingScrap -1", "vessel.facilities[factory_a].pendingScrap")]
+    [TestCase("scrap on a pad", "vessel.facilities[dock_a].pendingScrap")]
+    [TestCase("scrap on the extractor", "vessel.facilities[extractor].pendingScrap")]
     [TestCase("goalQuantity 0", "orders.orders[0].goalQuantity")]
     [TestCase("delivered -1", "orders.orders[1].delivered")]
     [TestCase("delivered 2001", "orders.orders[1].delivered")]
@@ -775,14 +777,18 @@ public class WorldSaveTests
         // Each one, loaded, would be a room or an order the rules cannot reach: a batch of 100 runs,
         // more runs started than called, scrap below nothing, an order for nothing or delivered past
         // its goal, a job the old rules would also run, a job that is a haul, or a wait that names the
-        // wrong cause.
+        // wrong cause. Scrap waiting on a pad or the extractor is scrap nothing steps: only a room puts
+        // it down, so it would sit there for good, outside every ledger the player reads.
         var catalog = Shipped.Catalog;
         var engine = Shipped.Engine();
         var (first, _, _, _) = WithOrders(engine);
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
         var state = tree["state"]!;
         var facilities = state["vessel"]!["facilities"]!.AsArray();
-        var factoryAt = facilities.Select((f, i) => (f, i)).Single(p => (string)p.f!["id"]! == DefaultVessel.FactoryA.Value).i;
+        int At(ExecutorId id) => facilities.Select((f, i) => (f, i)).Single(p => (string)p.f!["id"]! == id.Value).i;
+        var factoryAt = At(DefaultVessel.FactoryA);
+        var dockAt = At(DefaultVessel.DockA);
+        var extractorAt = At(DefaultVessel.Extractor01);
         var factory = facilities[factoryAt]!;
         var tasks = state["tasks"]!["tasks"]!.AsArray();
         var job = first.Jobs.Single().Value;
@@ -796,6 +802,8 @@ public class WorldSaveTests
             case "started -1": factory["batch"]!["started"] = -1; break;
             case "started 4": factory["batch"]!["started"] = 4; break;
             case "pendingScrap -1": factory["pendingScrap"] = -1; break;
+            case "scrap on a pad": facilities[dockAt]!["pendingScrap"] = 820_000; break;
+            case "scrap on the extractor": facilities[extractorAt]!["pendingScrap"] = 820_000; break;
             case "goalQuantity 0": state["orders"]!["orders"]![0]!["goalQuantity"] = 0; break;
             case "delivered -1": state["orders"]!["orders"]![1]!["delivered"] = -1; break;
             case "delivered 2001": state["orders"]!["orders"]![1]!["delivered"] = 2_001; break;
@@ -817,9 +825,34 @@ public class WorldSaveTests
 
         var expected = path
             .Replace("[factory_a]", $"[{factoryAt}]")
+            .Replace("[dock_a]", $"[{dockAt}]")
+            .Replace("[extractor]", $"[{extractorAt}]")
             .Replace("[job]", $"[{jobAt}]");
         Assert.That(result.Succeeded, Is.False, edit);
         Assert.That(result.Errors.Select(e => e.Path), Has.Member(expected), string.Join("\n", result.Errors));
+    }
+
+    [Test]
+    public void ScrapWaiting_UnderContentThatMarksNoScrap_IsReportedByPath()
+    {
+        // Content that drops its scrap item leaves a room's waiting scrap nothing to be put down as.
+        // Loaded, the room's first tick would have to name an item the catalog does not have; it is
+        // the save that is told, at the room, and not the tick that throws.
+        var engine = Shipped.Engine();
+        WithOrders(engine);
+        var written = WorldSave.Write(Shipped.Catalog, engine.State);
+        var noScrap = Shipped.Catalog with { Scrap = null };
+        var factoryAt = engine.State.Vessel.Facilities
+            .Select((f, i) => (f, i)).Single(p => p.f.Id == DefaultVessel.FactoryA).i;
+        Assert.That(engine.State.Vessel.Facilities[factoryAt].PendingScrap, Is.GreaterThan(0));
+
+        var result = WorldSave.Read(written, noScrap, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(
+            result.Errors.Select(e => e.Path),
+            Has.Member($"vessel.facilities[{factoryAt}].pendingScrap"),
+            string.Join("\n", result.Errors));
     }
 
     [Test]
