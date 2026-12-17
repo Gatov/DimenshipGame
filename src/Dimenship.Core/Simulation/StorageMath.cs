@@ -305,12 +305,8 @@ internal sealed class StorageMath
     /// leave the space short for good. One reading, so the two cannot disagree.
     /// </para>
     /// <para>
-    /// Read off the task registry and not off the plans, as a hangar's room is: a transfer's
-    /// undelivered remainder is both what is ordered and not yet loaded and what is aboard its line,
-    /// and a cancel cuts a transfer to what it loaded, so cargo a cancel left on the line still
-    /// counts and the remainder ordered after it never sends it twice. A standing transfer has no
-    /// quantity and owes nothing here; an order for a space has one. Here, beside the stock it reads,
-    /// so the engine's answer and the snapshot's are one sum.
+    /// What is on its way is <see cref="OnItsWay"/>, which <see cref="UnitsOwed"/> reads too. Here,
+    /// beside the stock it reads, so the engine's answer and the snapshot's are one sum.
     /// </para>
     /// </summary>
     public long Owed(FacilityInstance facility)
@@ -322,27 +318,70 @@ internal sealed class StorageMath
 
         var material = preparation.Material;
         var buffer = facility.LocalStorage;
-        var owed = facility.Space.Price - facility.Space.Fitted - Free(buffer, material);
+        return Math.Max(0, facility.Space.Price - facility.Space.Fitted - Free(buffer, material) - OnItsWay(buffer, material));
+    }
+
+    /// <summary>
+    /// How much of its own construction unit an unbuilt slot still needs sent, in milli-units: one
+    /// whole unit, less the free units in its buffer and what is on its way there (<see cref="OnItsWay"/>),
+    /// never below zero. Zero for a built facility, whose buffer is ordinary storage, and for one whose
+    /// archetype names no unit. Every space state counts, bare, preparing and ready, because a unit
+    /// sent early waits in the buffer and commissions once the space is ready.
+    /// <para>
+    /// The same sum as <see cref="Owed"/>, and for the same reason (the owner, 2026-12-17; random
+    /// play's finding 4): nothing in an unbuilt slot's buffer takes a unit but commissioning, which
+    /// takes one, so a unit past the first stays there for good. A buffer holds three, and three
+    /// filled it so no bulkhead could arrive and the slot could never be finished.
+    /// </para>
+    /// </summary>
+    public long UnitsOwed(FacilityInstance facility)
+    {
+        if (facility.Built || _resolve.Archetype(facility).ConstructionUnit is not { } unit)
+        {
+            return 0;
+        }
+
+        var buffer = facility.LocalStorage;
+        return Math.Max(0,
+            SimulationEngine.WholeConstructionUnit - Free(buffer, unit) - OnItsWay(buffer, unit));
+    }
+
+    /// <summary>
+    /// What is still on its way into <paramref name="buffer"/> of <paramref name="item"/>: every
+    /// unfinished transfer's undelivered remainder (old plans', hand-queued work's, and an order's
+    /// deliveries), and what every unfinished order sending the item there has still to send beyond
+    /// what its deliveries carry. Each piece is counted once.
+    /// <para>
+    /// Read off the task registry and not off the plans, as a hangar's room is: a transfer's
+    /// undelivered remainder is both what is ordered and not yet loaded and what is aboard its line,
+    /// and a cancel cuts a transfer to what it loaded, so cargo a cancel left on the line still
+    /// counts and the remainder ordered after it never sends it twice. A standing transfer has no
+    /// quantity and is not counted.
+    /// </para>
+    /// </summary>
+    private long OnItsWay(StorageId buffer, ItemId item)
+    {
+        var coming = 0L;
         foreach (var task in _state.Tasks.All)
         {
             if (task.IsFinished
                 || task.Script.Action is not Transfer { Quantity: { } quantity } transfer
                 || transfer.To != buffer
-                || transfer.Item != material)
+                || transfer.Item != item)
             {
                 continue;
             }
 
-            owed -= Math.Max(0, quantity - task.MovedQuantity);
+            coming += Math.Max(0, quantity - task.MovedQuantity);
         }
 
-        // And what unfinished orders sending the material here have still to send: each one's goal
+        // And what unfinished orders sending the item here have still to send: each one's goal
         // less what has arrived and less what its deliveries carry, which the loop above has counted
         // already. Old plans and orders are counted alike until the old rules go (room programs plan,
-        // Task 12), so neither can be placed over the other's bulkheads.
+        // Task 12), so neither can be placed over the other's.
         foreach (var order in _state.Orders.Ranked)
         {
-            if (order.Goal.Item != material || DestinationOf(order) != buffer)
+            if (order.Goal.Item != item || DestinationOf(order) != buffer)
             {
                 continue;
             }
@@ -359,10 +398,10 @@ internal sealed class StorageMath
                 }
             }
 
-            owed -= Math.Max(0, order.Goal.Quantity - order.Delivered - carried);
+            coming += Math.Max(0, order.Goal.Quantity - order.Delivered - carried);
         }
 
-        return Math.Max(0, owed);
+        return coming;
     }
 
     /// <summary>

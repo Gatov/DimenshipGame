@@ -109,6 +109,8 @@ public sealed partial class SimulationEngine
     private void RefuseSurplus(
         IEnumerable<TaskScript> scripts, IReadOnlyDictionary<StorageId, long>? released = null)
     {
+        scripts = scripts.ToList();
+        RefuseSurplusUnits(scripts, released);
         if (State.Vessel.Preparation is not { } preparation)
         {
             return;
@@ -154,6 +156,92 @@ public sealed partial class SimulationEngine
         long OwedBeside(FacilityInstance slot) =>
             _storage.Owed(slot) + (released?.GetValueOrDefault(slot.LocalStorage) ?? 0);
     }
+
+    /// <summary>
+    /// Refuses a batch of tasks that would send an unbuilt slot a construction unit it does not need
+    /// (the owner, 2026-12-17; random play's finding 4): one of another facility's kind, or more of its
+    /// own than <see cref="StorageMath.UnitsOwed"/> says it still needs, summed per buffer across the
+    /// batch, or an open-ended supply of one. Every space state is checked, bare, preparing and ready,
+    /// until the slot is built; a built facility's buffer is ordinary storage and is never checked.
+    /// Called from <see cref="RefuseSurplus"/>, so orders and the old rules are asked alike and a
+    /// refusal changes nothing.
+    /// <para>
+    /// Nothing in an unbuilt slot's buffer takes a unit but commissioning, which takes its own kind,
+    /// one. A unit past that stays in the buffer for good, and three fill it: no bulkhead can then
+    /// arrive, the space is never ready, and the slot can never be finished. Nothing is trimmed,
+    /// repaired or reserved: the order is refused, in words, and the player orders what is needed.
+    /// </para>
+    /// <para>
+    /// <paramref name="released"/> is what the caller's own cuts take off transfers already queued
+    /// into each buffer, as for <see cref="RefuseSurplus"/>.
+    /// </para>
+    /// </summary>
+    private void RefuseSurplusUnits(
+        IEnumerable<TaskScript> scripts, IReadOnlyDictionary<StorageId, long>? released)
+    {
+        var asked = new Dictionary<StorageId, long>();
+        foreach (var script in scripts)
+        {
+            if (script.Action is not Transfer transfer || !IsConstructionUnit(transfer.Item)
+                || UnbuiltAt(transfer.To) is not { } slot)
+            {
+                continue;
+            }
+
+            var own = Archetype(slot).ConstructionUnit;
+            if (own != transfer.Item)
+            {
+                var sent = Catalog.Item(transfer.Item)!.Label;
+                throw new ArgumentException(own is { } unit
+                    ? $"'{WorldState.NameOf(Catalog, slot)}' is built from a {Catalog.Item(unit)!.Label} and cannot be sent a {sent}."
+                    : $"'{WorldState.NameOf(Catalog, slot)}' is built from no construction unit and cannot be sent a {sent}.");
+            }
+
+            if (transfer.Quantity is not { } quantity)
+            {
+                throw new ArgumentException(
+                    $"'{WorldState.NameOf(Catalog, slot)}' needs {UnitsWanted(slot)} and cannot be sent an open-ended supply.");
+            }
+
+            asked[transfer.To] = asked.GetValueOrDefault(transfer.To) + quantity;
+        }
+
+        // Declaration order, so which of two over-asked buffers a refusal names never depends on a
+        // dictionary's order.
+        foreach (var facility in State.Vessel.Facilities)
+        {
+            if (!asked.TryGetValue(facility.LocalStorage, out var sent) || UnbuiltAt(facility.LocalStorage) != facility)
+            {
+                continue;
+            }
+
+            if (sent > UnitsOwedBeside(facility))
+            {
+                throw new ArgumentException(
+                    $"'{WorldState.NameOf(Catalog, facility)}' needs {UnitsWanted(facility)} and cannot be sent {Count(sent)}.");
+            }
+        }
+
+        long UnitsOwedBeside(FacilityInstance slot) =>
+            _storage.UnitsOwed(slot) + (released?.GetValueOrDefault(slot.LocalStorage) ?? 0);
+
+        // "1 more Matter Reactor Construction Unit", or "no more" when nothing is owed.
+        string UnitsWanted(FacilityInstance slot)
+        {
+            var owed = UnitsOwedBeside(slot);
+            var label = Catalog.Item(Archetype(slot).ConstructionUnit!.Value)!.Label;
+            return owed > 0 ? $"{Count(owed)} more {label}" : $"no more {label}";
+        }
+
+        // A unit is counted whole; a fraction, which only a test could order, keeps its digits.
+        static string Count(long milliUnits) => milliUnits % Units.MilliPerUnit == 0
+            ? (milliUnits / Units.MilliPerUnit).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            : Units.Format(milliUnits);
+    }
+
+    /// <summary>Whether some facility archetype is commissioned by <paramref name="item"/>.</summary>
+    private bool IsConstructionUnit(ItemId item) =>
+        Catalog.Facilities.Any(f => f.ConstructionUnit == item);
 
     /// <summary>
     /// The first unbuilt facility, in declaration order, working out of a storage: the slot whose

@@ -189,6 +189,108 @@ public class DeliveryTests
             Does.Contain("is owed"));
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // A slot is never sent a unit it does not need (the owner, 2026-12-17; random play's finding 4).
+    // Three units in a preparing slot used to fill its buffer, so no bulkhead could ever arrive.
+    // ------------------------------------------------------------------------------------------------
+
+    private static string RefusedUnits(SimulationEngine engine, ItemId unit, long quantity, StorageId to, ExecutorId? target = null) =>
+        Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(unit, quantity), to, target))));
+
+    [Test]
+    public void ThreeUnitsAtOnce_AreRefused_InEverySpaceState_UntilTheSlotIsBuilt()
+    {
+        var bare = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 3_000));
+        Assert.That(RefusedUnits(bare, MatterReactorConstructionUnit, 3_000, ReactorBBuffer),
+            Is.EqualTo("'Matter Reactor Beta' needs 1 more Matter Reactor Construction Unit and cannot be sent 3."),
+            "a bare slot");
+
+        Accept(bare, new PrepareSpace(ReactorB));
+        Assert.That(RefusedUnits(bare, MatterReactorConstructionUnit, 3_000, ReactorBBuffer, ReactorB),
+            Is.EqualTo("'Matter Reactor Beta' needs 1 more Matter Reactor Construction Unit and cannot be sent 3."),
+            "a preparing slot, sent as an assembly target");
+
+        var ready = Shipped.StockedEngine();
+        var hold = ready.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
+        hold.Stock.Add(new StoredItem(MatterReactorConstructionUnit, 2_000));
+        Assert.That(RefusedUnits(ready, MatterReactorConstructionUnit, 2_000, ReactorBBuffer),
+            Is.EqualTo("'Matter Reactor Beta' needs 1 more Matter Reactor Construction Unit and cannot be sent 2."),
+            "a ready slot not built yet");
+    }
+
+    [Test]
+    public void ASecondOrderForTheSameSlot_IsRefused_WhileTheFirstStillSendsItsUnit()
+    {
+        var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 2_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var first = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+
+        Assert.That(RefusedUnits(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB),
+            Is.EqualTo("'Matter Reactor Beta' needs no more Matter Reactor Construction Unit and cannot be sent 1."));
+
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => first.State == OrderState.Complete, 100, "the first unit arrives");
+        Assert.That(RefusedUnits(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB),
+            Does.Contain("needs no more"), "the unit waiting in the buffer counts as well");
+    }
+
+    [Test]
+    public void AnOrderAfterACancel_IsRefused_WhileTheCancelledUnitIsStillAboard()
+    {
+        var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 2_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var cancelled = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+        var ledger = new MaterialLedger(engine);
+        ledger.Advance(1);
+        Assert.That(Line(engine, ReactorBFeed).CargoQuantity, Is.EqualTo(1_000), "fixture: the unit is aboard");
+
+        Accept(engine, new CancelOrder(cancelled.Id));
+
+        Assert.That(RefusedUnits(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB),
+            Does.Contain("needs no more"), "the unit a cancel left aboard is still on its way");
+        ledger.AdvanceUntil(() => engine.Available(ReactorBBuffer, MatterReactorConstructionUnit) == 1_000, 50,
+            "the cargo arrives");
+        Assert.That(InHold(engine, MatterReactorConstructionUnit), Is.EqualTo(1_000), "the second unit stays home");
+    }
+
+    [Test]
+    public void AnOrderAfterACancel_IsAccepted_WhenNothingWasLoaded()
+    {
+        var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 1_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var cancelled = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+        Accept(engine, new CancelOrder(cancelled.Id));
+
+        var again = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+
+        new MaterialLedger(engine).AdvanceUntil(() => again.State == OrderState.Complete, 100, "the one unit arrives");
+        Assert.That(engine.Available(ReactorBBuffer, MatterReactorConstructionUnit), Is.EqualTo(1_000));
+    }
+
+    [Test]
+    public void TheWrongKindOfUnit_IsRefused()
+    {
+        var engine = Unfinished(new ItemAmount(FactoryConstructionUnit, 1_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+
+        Assert.That(RefusedUnits(engine, FactoryConstructionUnit, 1_000, ReactorBBuffer, ReactorB),
+            Is.EqualTo("'Matter Reactor Beta' is built from a Matter Reactor Construction Unit and cannot be sent a Factory Construction Unit."));
+    }
+
+    [Test]
+    public void OneUnit_IsAccepted_AndTheSlotFinishes()
+    {
+        var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(Bulkhead, 6_000));
+        Accept(engine, new PrepareSpace(ReactorB));
+        var unit = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
+        var bulkheads = Send(engine, Bulkhead, 6_000, ReactorBBuffer, ReactorB);
+
+        new MaterialLedger(engine).AdvanceUntil(() => Room(engine, ReactorB).Built, 500, "the slot is built");
+
+        Assert.That((unit.State, bulkheads.State), Is.EqualTo((OrderState.Complete, OrderState.Complete)));
+        Assert.That(engine.Available(ReactorBBuffer, MatterReactorConstructionUnit), Is.Zero);
+    }
+
     [Test]
     public void CancelledWithBulkheadsOnTheLine_TheyArriveAndCount()
     {

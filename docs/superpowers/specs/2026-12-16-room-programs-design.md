@@ -226,7 +226,17 @@ as they fit, in rank order. A bot goes straight from the factory to the hangar, 
 a hangar line can be given that job.
 
 A slot is still never sent more bulkheads than it needs, and the hangar still keeps room for bots that
-are away. An order for a bot is refused if the hangar has no place left once bots that are away **and
+are away.
+
+**Nor is a slot sent a construction unit it does not need** (the owner, 2026-12-17, after random play's
+finding 4: three units in a preparing slot filled its buffer, so no bulkhead could arrive and the slot could
+never be finished). An order for a construction unit to an unbuilt slot is refused at placing when it asks
+for more than the slot still needs: one unit of its own kind, less the units in its buffer, the units
+unfinished transfers have still to deliver (cargo aboard included, also cargo a cancel left aboard) and the
+units other unfinished orders have still to send it, each counted once. A unit of another facility's kind
+is refused for that slot. This holds whatever the space's state, bare, preparing or ready, until the slot is
+built; a built room's buffer is ordinary storage. The refusal says which slot, what it still needs and what
+was asked, and nothing is trimmed, repaired or reserved. The old rules' plans are asked the same. An order for a bot is refused if the hangar has no place left once bots that are away **and
 bots other orders have still to make** are counted, so a finished bot never sits in a factory waiting
 for one.
 

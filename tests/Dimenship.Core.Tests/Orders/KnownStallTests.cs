@@ -381,38 +381,9 @@ public class KnownStallTests
         Assert.That(result.Remedies.GetValueOrDefault("reorder in parts"), Is.GreaterThan(0), "an order was split");
     }
 
-    /// <summary>
-    /// Finding 4, Unfinished seeds 4, 35, 45 and 52: an order may send a preparing slot more construction
-    /// units than the one it needs, and three of them fill its buffer (a unit is 60,000 kg of hold, the
-    /// buffer 50 permille of it). Then no bulkhead can arrive, the space is never ready, no unit
-    /// commissions, and nothing can take a unit out of a facility's buffer: the slot can never be finished,
-    /// and an order still sending it anything waits with every room reading <c>NoOrders</c>. The kernel
-    /// refuses a surplus of bulkheads at the order for this reason (<c>RefuseSurplus</c>) and has no such
-    /// rule for units. Reported to the owner, not fixed: this test pins the stall as it stands.
-    /// </summary>
-    [Test]
-    public void ThreeUnitsInAPreparingSlot_FillItsBuffer_SoNoBulkheadCanEverArrive()
-    {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
-        var bulkhead = new ItemId("bulkhead");
-        Accept(engine, new PrepareSpace(ReactorB));
-        var hold = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
-        hold.Stock.Add(new StoredItem(MatterReactorConstructionUnit, 3_000));
-        hold.Stock.Add(new StoredItem(bulkhead, 4_000));
-        var ledger = new MaterialLedger(engine);
-
-        var units = PlaceTo(engine, MatterReactorConstructionUnit, 3_000, ReactorBBuffer);
-        ledger.AdvanceUntil(() => units.IsFinished, 2_000, "the three units arrive");
-        var bulkheads = PlaceTo(engine, bulkhead, 4_000, ReactorBBuffer);
-        ledger.Advance(20_000);
-
-        var slot = engine.State.Vessel.Facilities.Single(f => f.Id == ReactorB);
-        Assert.That(engine.Available(ReactorBBuffer, MatterReactorConstructionUnit), Is.EqualTo(3_000), "the units fill the buffer");
-        Assert.That((bulkheads.IsFinished, bulkheads.Delivered, slot.Space.State, slot.Built),
-            Is.EqualTo((false, 0L, SpaceState.Preparing, false)), "no bulkhead arrives, and the slot stays unfinished");
-        Assert.That(new[] { ReactorA, FactoryA }.Select(id => engine.State.Vessel.Facilities.Single(f => f.Id == id).Wait),
-            Is.All.EqualTo(RoomWait.NoOrders), "no room names the wait");
-    }
+    // Finding 4 (Unfinished seeds 4, 35, 45 and 52: three units filled a preparing slot's buffer, so no
+    // bulkhead could arrive) is resolved: the owner decided on 2026-12-17 that a slot is never sent a unit
+    // it does not need, and DeliveryTests pins the refusal.
 
     /// <summary>
     /// Finding 5, every vessel (three Scrap orders dropped in Stocked seed 1 alone): an order for Scrap
