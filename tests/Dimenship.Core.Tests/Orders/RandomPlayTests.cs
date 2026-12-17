@@ -214,4 +214,58 @@ public class RandomPlayChecksTests
 
         Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NoOrders"));
     }
+
+    /// <summary>
+    /// Reactor Alpha's order is held while its first kit of Matter Mix is on the feed, so the cut call
+    /// brings it back to storage by itself; everything else that was free is ejected, and Reactor Beta is
+    /// given an order for the same metal. Returns the engine one tick on, the Matter Mix still aboard.
+    /// </summary>
+    private static SimulationEngine ACallCutShort_AndAnotherRoomWaitingForItsCargo()
+    {
+        var engine = OrderEngine.WithReactorBeta(new ItemAmount(DefaultVessel.MatterMix, 500_000));
+        var first = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        for (var tick = 0; tick < 20 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new EjectStock(DefaultVessel.MatterMix, engine.Free(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix))),
+            Is.TypeOf<CommandAccepted>());
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorB);
+        engine.Advance(1);
+        Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Call).Single().LoadedQuantity, Is.GreaterThan(0), "fixture: Matter Mix is aboard the cut call");
+        return engine;
+    }
+
+    /// <summary>
+    /// The outcome check can fail (ruling R17): a room made to say by hand that nobody is making the
+    /// Matter Mix a cut call is bringing back fails it once that Matter Mix reaches storage.
+    /// </summary>
+    [Test]
+    public void TheOutcomeCheck_SaysSo_WhenWhatARoomSaidNobodyWasMaking_ThenArrivesFromWhatWasAboard()
+    {
+        var engine = ACallCutShort_AndAnotherRoomWaitingForItsCargo();
+        var factory = OrderEngine.Room(engine, DefaultVessel.FactoryA);
+        factory.Wait = RoomWait.MissingMaterial;
+        factory.Missing = new ItemAmount(DefaultVessel.MatterMix, 1);
+        factory.SomebodyIsMakingIt = false;
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 40), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
+    }
+
+    /// <summary>
+    /// And it finds nothing false in the kernel's own words over the same world (Task 12, C): Reactor
+    /// Beta says the Matter Mix is on its way, and it lands in storage.
+    /// </summary>
+    [Test]
+    public void TheOutcomeCheck_FindsNothingFalse_WhenACallCutShortBringsItsCargoBack()
+    {
+        var engine = ACallCutShort_AndAnotherRoomWaitingForItsCargo();
+        var loaded = OrderEngine.Hauls(engine, HaulPurpose.Call).Single().LoadedQuantity;
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 40), Is.Null);
+        Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.EqualTo(loaded), "fixture: what the cut call had loaded is back in storage");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.ReactorB).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: short of a kit, Beta still waits");
+    }
 }

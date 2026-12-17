@@ -50,6 +50,8 @@ internal sealed record RandomPlayResult(
 /// full, by its stock and by its stock with every cargo bound for it; and every room on its program
 /// that is not working names a cause that is true. A wait is read at the call and kept through the tick,
 /// so a cause is false only when it has stayed false for <see cref="FalseCauseTicks"/> ticks running.
+/// A fourth is an outcome rather than a derivation: an item a room said nobody was making must not then
+/// reach storage from what was already aboard or in hand when it said so (<see cref="NothingSaidMissingArrives"/>).
 /// </para>
 /// <para>
 /// <b>Then it finishes</b> with only the remedies the design allows ("Why it cannot stall by itself"):
@@ -240,7 +242,135 @@ internal sealed class RandomPlayer
     private string? Tick()
     {
         _runsBefore = State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
-        return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause();
+        var hauls = HaulsNow();
+        return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // The outcome check for "nobody is making it" (Task 12, E).
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What a room said nobody was making, and when: an item a room read as missing with no help
+    /// coming (<c>NOBODY IS MAKING IT</c>, or <c>MINING ONLY</c>), and, from that tick, how much of it has
+    /// landed in storage and how much could have landed there without having been aboard or in hand
+    /// then: made by a run that was not in hand then, or loaded out of storage since. <c>InHand</c> is
+    /// the runs of the item in hand when it was said, which may each finish once without counting.
+    /// </summary>
+    private sealed class Said
+    {
+        public required ExecutorId Room { get; init; }
+
+        public required long Tick { get; init; }
+
+        public required HashSet<TaskId> InHand { get; init; }
+
+        public long Arrived { get; set; }
+
+        public long Supplied { get; set; }
+    }
+
+    /// <summary>One haul as it stood before a tick: what it carries, from where to where, and how much it had loaded and landed.</summary>
+    private readonly record struct HaulBefore(Transfer Transfer, long Loaded, long Moved);
+
+    private readonly Dictionary<ItemId, Said> _said = new();
+
+    /// <summary>The unfinished hauls before a tick, or null when no room has said anything the check follows.</summary>
+    private Dictionary<TaskId, HaulBefore>? HaulsNow() =>
+        _said.Count == 0
+            ? null
+            : State.Tasks.All.Where(t => t.IsTransfer && !t.IsFinished)
+                .ToDictionary(t => t.Id, t => new HaulBefore(t.Transfer, t.LoadedQuantity, t.MovedQuantity));
+
+    /// <summary>
+    /// The outcome check (Task 12, E), which watches what happens rather than working out what should:
+    /// when a room says nobody is making an item, and more of it then lands in storage than was made or
+    /// loaded out of storage since, with no move by the player between, the rest came from what was
+    /// already aboard or in hand when the room said so, and the room's words were false. The help-coming
+    /// derivation in <see cref="FalseCause"/> is held to the kernel's own list of what is on its way; this
+    /// is held to what arrives, so a way home neither list knows (a call cut short, before Task 12's C)
+    /// still fails a session. Any accepted move, a supply or a save forgets what was said, because what
+    /// arrives after it may be what the move sent.
+    /// </summary>
+    private string? NothingSaidMissingArrives(Dictionary<TaskId, HaulBefore>? before)
+    {
+        if (before is not null)
+        {
+            foreach (var (item, said) in _said)
+            {
+                foreach (var (id, was) in before)
+                {
+                    if (was.Transfer.Item == item && was.Transfer.To == Hold)
+                    {
+                        var moved = State.Tasks.Task(id)?.MovedQuantity ?? was.Transfer.Quantity ?? was.Moved;
+                        said.Arrived += moved - was.Moved;
+                    }
+                }
+
+                foreach (var task in State.Tasks.All)
+                {
+                    if (task.IsTransfer && task.Transfer.Item == item && task.Transfer.From == Hold)
+                    {
+                        said.Supplied += task.LoadedQuantity - (before.TryGetValue(task.Id, out var was) ? was.Loaded : 0);
+                    }
+                    else if (task.IsProduce && Catalog.Schematics.Get(task.Produce.Schematic).Output is { } output && output.Item == item)
+                    {
+                        var made = task.CompletedRuns - _runsBefore.GetValueOrDefault(task.Id);
+                        if (made > 0 && said.InHand.Remove(task.Id))
+                        {
+                            made--;
+                        }
+
+                        said.Supplied += made * output.Quantity;
+                    }
+                }
+
+                if (said.Arrived > said.Supplied)
+                {
+                    return $"{said.Room} said at tick {said.Tick} that nobody was making {item}, and {said.Arrived - said.Supplied} of it "
+                        + "has since reached storage from what was already aboard or in hand then, with no move by the player between";
+                }
+            }
+        }
+
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (room.Built && IsRoom(room) && room is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false, Missing: { } missing }
+                && !_said.ContainsKey(missing.Item))
+            {
+                _said[missing.Item] = new Said
+                {
+                    Room = room.Id,
+                    Tick = State.Clock.Tick,
+                    InHand = State.Tasks.All
+                        .Where(t => t.IsProduce && (t.RunActive || t.RunAwaitingDeposit)
+                            && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == missing.Item)
+                        .Select(t => t.Id)
+                        .ToHashSet(),
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The outcome check run on a world as a test left it, for <paramref name="ticks"/> ticks with no
+    /// move between: what it would fail a session with, or null. It is how a test shows the check can
+    /// fail (ruling R17).
+    /// </summary>
+    internal static string? WatchArrivals(SimulationEngine engine, long ticks)
+    {
+        var player = new RandomPlayer(engine);
+        var fault = player.NothingSaidMissingArrives(null);
+        for (var i = 0L; i < ticks && fault is null; i++)
+        {
+            player._runsBefore = player.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
+            var hauls = player.HaulsNow();
+            fault = player._ledger.StepAndCheck() ?? player.NothingSaidMissingArrives(hauls);
+        }
+
+        return fault;
     }
 
     /// <summary>Every storage's stock fits it, and so does its stock with every cargo bound for it.</summary>
@@ -562,6 +692,11 @@ internal sealed class RandomPlayer
               + (plan.Shortages.Count > 0 ? $", short [{string.Join(", ", plan.Shortages.Select(x => $"{x.Item} {x.Quantity}"))}]" : "")
             : command.ToString();
         _actions.Add($"t{State.Clock.Tick} {said} -> {(accepted ? "accepted" + (result is CommandAccepted { Order: { } o } ? $" #{o}" : "") : "refused: " + ((CommandRefused)result).Reason)}");
+        if (accepted)
+        {
+            _said.Clear();
+        }
+
         if (command is PlaceOrder { Plan: var placed } && result is CommandAccepted { Order: { } placedId })
         {
             _requests[placedId] = placed.Request;
@@ -796,6 +931,7 @@ internal sealed class RandomPlayer
         _engine = new SimulationEngine(Catalog, loaded.State!);
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+        _said.Clear();
         _actions.Add($"t{State.Clock.Tick} saved and loaded");
     }
 
@@ -1214,6 +1350,7 @@ internal sealed class RandomPlayer
         }
 
         _ledger.Rebase();
+        _said.Clear();
         _actions.Add($"t{State.Clock.Tick} supplied {amount} of {item}");
         Count("supply");
         return null;
