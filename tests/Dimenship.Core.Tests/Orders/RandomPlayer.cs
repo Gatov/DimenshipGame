@@ -111,6 +111,9 @@ internal sealed class RandomPlayer
 
     /// <summary>What each order was placed as, so an order cancelled and placed again keeps its recipe and rooms.</summary>
     private readonly Dictionary<OrderId, OrderRequest> _requests = new();
+
+    /// <summary>Orders the player has waited on once for their unmade input to come home (ruling R19, 1), logged once each.</summary>
+    private readonly HashSet<OrderId> _waitedOn = new();
     private int _reorders;
     private long _passiveAt = -1;
     private Dictionary<TaskId, int> _runsBefore = new();
@@ -1320,12 +1323,27 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Cancels an order and orders it again (<see cref="RequestAgain"/>), planned from what storage holds
-    /// now, counting it under <paramref name="remedy"/>. A new plan that would wait for what nothing aboard
-    /// makes is not placed (<c>dropped (nothing makes it)</c>); a new plan refused fails the session with
-    /// the refusal, because giving up on it in silence would hide a refusal a player meets.
+    /// now, counting it under <paramref name="remedy"/>. A recycling is not cancelled while its Scrap is
+    /// still coming, and is ordered again without its recipe when none is (<c>reorder (other recipe)</c>);
+    /// only an order for what nothing aboard makes is not ordered again (<c>dropped (nothing makes it)</c>);
+    /// a new plan refused fails the session with the refusal, because giving up on it in silence would
+    /// hide a refusal a player meets (ruling R19).
     /// </summary>
     private string? CancelAndOrderAgain(Order order, string why, string remedy)
     {
+        // Ruling R19, 1: an order placed on a recipe whose input nothing aboard makes (a recycling, on
+        // Scrap) is not cancelled while some of that input is still coming: Scrap a cancel left in a room,
+        // or on its way home. The player waits for it.
+        if (UnmadeInput(order) is { } input && Coming(input) > 0)
+        {
+            if (_waitedOn.Add(order.Id))
+            {
+                _actions.Add($"t{State.Clock.Tick} waits: {why}, and {Coming(input)} of {input} is on its way");
+            }
+
+            return null;
+        }
+
         if (++_reorders > MostReorders)
         {
             return $"more than {MostReorders} cancels and new orders; the last because {why}";
@@ -1342,15 +1360,14 @@ internal sealed class RandomPlayer
             return fault;
         }
 
-        Count(remedy, order.Id);
         if (RequestAgain(order) is not { } request)
         {
+            Count(remedy, order.Id);
             return null;
         }
 
         // A new plan refused is not given up on: the session fails with the refusal's reason, so a
-        // refusal a player would meet is reported, not excused. An order for what nothing aboard makes
-        // (Scrap, finding 5) is counted apart: there is nothing to order again.
+        // refusal a player would meet is reported, not excused.
         var plan = _engine.PlanOrder(request);
         var goal = request.Goal;
         if (plan.Refusal is { } refusal)
@@ -1358,21 +1375,54 @@ internal sealed class RandomPlayer
             return $"order #{order.Id} was cancelled to be ordered again ({remedy}: {why}), and its new plan, {request.Goal} to {request.Destination?.ToString() ?? "storage"}, was refused: {refusal}";
         }
 
-        // The same with a recipe kept (fix C): a recycling ordered again when the Scrap it was planned on
-        // is gone plans a run short of Scrap, which nothing aboard makes, and would wait for ever.
-        var unmade = plan.Jobs.Count == 0 && !IsMined(goal.Item) && !MadePassively(goal.Item) && FreeInHold(goal.Item) < goal.Quantity
-            ? goal.Item
-            : plan.Shortages.Select(s => (ItemId?)s.Item).FirstOrDefault(i => !IsMined(i!.Value) && !MadePassively(i.Value) && !Catalog.Schematics.All.Any(m => m.Output.Item == i.Value));
-        if (unmade is { } nothing)
+        // Ruling R19, 3: only an order whose goal nothing aboard makes (Scrap itself, finding 5) is
+        // dropped; there is nothing to order again.
+        if (NothingMakes(goal.Item) && FreeInHold(goal.Item) < goal.Quantity)
         {
-            _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {nothing}");
+            _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {goal.Item}");
+            Count(remedy, order.Id);
             Count("dropped (nothing makes it)", order.Id);
             return null;
         }
 
+        // Ruling R19, 2: an order whose recipe is short of what nothing aboard makes, with none of it
+        // coming (above), is ordered again without the recipe, an ordinary plan, keeping its rooms where
+        // the new plan can use them. It must then finish like any order.
+        var counted = remedy;
+        if (request.Recipe is not null && plan.Shortages.Any(s => NothingMakes(s.Item)))
+        {
+            request = request with { Recipe = null };
+            plan = _engine.PlanOrder(request);
+            if (plan.Refusal is { } other)
+            {
+                return $"order #{order.Id} was cancelled to be ordered again ({remedy}: {why}) without its recipe, and its new plan, {request.Goal} to {request.Destination?.ToString() ?? "storage"}, was refused: {other}";
+            }
+
+            counted = "reorder (other recipe)";
+        }
+
+        Count(counted, order.Id);
         Do(new PlaceOrder(plan), out fault);
         return fault;
     }
+
+    /// <summary>Whether nothing aboard makes an item: not mined, not made passively, and no recipe's output (Scrap).</summary>
+    private bool NothingMakes(ItemId item) =>
+        !IsMined(item) && !MadePassively(item) && !Catalog.Schematics.All.Any(s => s.Output.Item == item);
+
+    /// <summary>The first input nothing aboard makes of the recipe an order was placed with, or null.</summary>
+    private ItemId? UnmadeInput(Order order) =>
+        _requests.TryGetValue(order.Id, out var asked) && asked.Recipe is { } recipe
+            ? Catalog.Schematics.Get(recipe).Inputs.Select(i => (ItemId?)i.Item).FirstOrDefault(i => NothingMakes(i!.Value))
+            : null;
+
+    /// <summary>
+    /// How much of an item is on its way to storage without the player: Scrap a cancel left waiting in a
+    /// room, and what returns home still carry, unloaded or aboard.
+    /// </summary>
+    private long Coming(ItemId item) =>
+        (item == Catalog.Scrap ? State.Vessel.Facilities.Sum(f => f.PendingScrap) : 0)
+        + Hauls(HaulPurpose.Return).Where(h => h.Transfer.Item == item).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
 
     /// <summary>
     /// Cancels an order whose new plan would wait on the extractor for want of room for mined material,

@@ -441,6 +441,49 @@ public class KnownStallTests
         Assert.That(order.Delivered, Is.EqualTo(1_000));
     }
 
+    /// <summary>
+    /// Finding 8 (review fix round 2, ruling R19 point 4): a room says nobody is making what it lacks
+    /// while it is on its way. A cancel left Factory Alpha's press run as 80 kg of Scrap waiting in the
+    /// room, and a recycling order that needs that Scrap reads <c>MissingMaterial</c> with
+    /// <c>SomebodyIsMakingIt</c> false the whole time the Scrap is put down and carried home, though it
+    /// arrives without the player and the order then finishes. <c>SomebodyMakes</c> counts only a passive
+    /// source and a job with runs left, so goods already made and coming home (Scrap here, or a finished
+    /// job's goods on their return) are not help coming. Its doc comment defines it that narrowly; the
+    /// field's ("whether something will bring Missing without the player") and Decision 6's ("whether help
+    /// is coming") do not, so the screen's <c>NOBODY IS MAKING THEM</c> would tell the player to act when
+    /// waiting is the answer.
+    /// </summary>
+    [Test]
+    public void ARoomSaysNobodyIsMakingIt_WhileWhatItLacksIsOnItsWayHome()
+    {
+        var engine = WithHold(new ItemAmount(BasicMetals, 80_000));
+        var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => Job(engine, press).WorkDoneThisRun > 0, 2_000, "the press run starts");
+        Accept(engine, new CancelOrder(press.Id));
+        var factory = Room(engine, FactoryA);
+        Assert.That(factory.PendingScrap, Is.EqualTo(80_000), "fixture: the run is Scrap waiting in the room");
+        ledger.Rebase();
+
+        var recycle = Order(engine, BasicMetals, 72_000, new SchematicId("recycle_scrap"));
+        var reactor = Room(engine, Job(engine, recycle).ExecutorId);
+        var scrap = engine.Catalog.Scrap!.Value;
+        var toldNobody = 0;
+        ledger.AdvanceUntil(() =>
+        {
+            var coming = factory.PendingScrap + engine.Available(FactoryABuffer, scrap)
+                + Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == scrap).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
+            if (coming > 0 && reactor.Wait == RoomWait.MissingMaterial && reactor.Missing?.Item == scrap && !reactor.SomebodyIsMakingIt)
+            {
+                toldNobody++;
+            }
+
+            return recycle.IsFinished;
+        }, 5_000, "the recycling finishes once the Scrap is home");
+
+        Assert.That(toldNobody, Is.GreaterThan(0), "the reactor said nobody is making the Scrap that was on its way");
+    }
+
     // ------------------------------------------------------------------------------------------------
     // Kernel faults random play found and the kernel now fixes.
     // ------------------------------------------------------------------------------------------------
