@@ -40,6 +40,12 @@ public sealed class WorldState
     /// <summary>Material held for committed plans (K6b). Empty in a world with no plan.</summary>
     public required ClaimLedger Claims { get; init; }
 
+    /// <summary>
+    /// The room programs' orders, ranked (room programs spec, Decision 2). Built beside
+    /// <see cref="Plans"/> until the old rules go; the old engine reads neither its jobs nor its rank.
+    /// </summary>
+    public required OrderBook Orders { get; init; }
+
     public required MissionLedger Missions { get; init; }
 
     public required AlertLedger Alerts { get; init; }

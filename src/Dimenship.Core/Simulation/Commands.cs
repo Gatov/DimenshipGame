@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Production;
@@ -138,6 +139,35 @@ public sealed record RecordStoryFlag(string Flag) : Command;
 /// </summary>
 public sealed record PrepareSpace(ExecutorId Facility) : Command;
 
+/// <summary>
+/// Places an order the player approved (room programs spec, Decisions 1 to 3): its jobs are made, in
+/// the rooms the plan names and never moved after, and it joins the bottom of the rank. A storage
+/// order the plan covers in full has no jobs and is complete at once.
+/// <para>
+/// The plan is placed as it was planned and never planned again, because the player approved those
+/// jobs and those rooms. It may be a few ticks old, so it is checked against the world as it is now,
+/// and refused, changing nothing, for a refusal the plan already carries, a room that is not built or
+/// cannot run its job's recipe, a recipe no longer unlocked, or bots the hangar no longer has places
+/// for. A refused plan is planned again by the player, who reads why.
+/// </para>
+/// </summary>
+public sealed record PlaceOrder(OrderPlan Plan) : Command;
+
+/// <summary>
+/// Moves one unfinished order to <paramref name="Place"/> in the rank, 0 being the top, and keeps
+/// every other order in its order (Decision 2). Refused for an order that is not ranked (unknown or
+/// finished) and for a place outside the list.
+/// </summary>
+public sealed record RankOrder(OrderId Order, int Place) : Command;
+
+/// <summary>
+/// Sets the program a room runs and the number in its <c>batch(n)</c> (Decision 10). It takes
+/// effect at the room's next call; the batch in hand finishes as it was called. Refused for a
+/// facility that is not a factory or a reactor, a program the catalog lacks, and a batch outside 1
+/// to <see cref="SimulationEngine.MostBatchRuns"/>.
+/// </summary>
+public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program, int Batch) : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {
@@ -145,10 +175,11 @@ public abstract record CommandResult(Command Command)
 }
 
 /// <summary>
-/// The command was applied. <paramref name="Plan"/> is the plan it committed or acted on, and
-/// <paramref name="Tasks"/> the tasks it queued, empty when it queued none.
+/// The command was applied. <paramref name="Plan"/> is the plan it committed or acted on,
+/// <paramref name="Tasks"/> the tasks it queued or the jobs it made, empty when there are none, and
+/// <paramref name="Order"/> the order it placed or acted on.
 /// </summary>
-public sealed record CommandAccepted(Command Command, PlanId? Plan, IReadOnlyList<TaskId> Tasks)
+public sealed record CommandAccepted(Command Command, PlanId? Plan, IReadOnlyList<TaskId> Tasks, OrderId? Order = null)
     : CommandResult(Command);
 
 /// <summary>

@@ -82,21 +82,28 @@ public interface IOrderWorld
     StorageId? HangarFor(ItemId item);
 
     /// <summary>
-    /// How many milli-units of bots the hangar still has room for (1,000 is one bot), once the bots
-    /// away and the bots other orders have still to make are counted (Decision 7). A bot that found no
+    /// How many milli-units of bots the hangar still has room for (1,000 is one bot): its capacity
+    /// less the bots inside, on their way in, away on trips, and still to be made by unfinished orders
+    /// (Decision 7). A bot that found no
     /// place would sit in its factory for good, so an order for one is refused instead.
     /// </summary>
     long HangarPlacesLeft { get; }
 
     /// <summary>
     /// The unfinished orders that count on storage's <paramref name="item"/>, and how much each still
-    /// does, in rank order. Read to name double-booking, never to lower what this order may use.
+    /// does, in rank order, held ones included. Read to name double-booking, never to lower what this
+    /// order may use.
     /// </summary>
     IReadOnlyList<(OrderId Order, long Quantity)> CountedOn(ItemId item);
 
     /// <summary>
     /// How full storage would be, in permille of full, with <paramref name="takenOut"/> gone and
     /// <paramref name="putIn"/> added. Above 1,000 is <c>WILL OVERFILL STORAGE</c> (Decision 5).
+    /// <para>
+    /// <paramref name="takenOut"/> may be more than storage holds: an order planned on a shortage, or
+    /// on hydrogen the extractor has still to make, takes out what is not there yet. An item never goes
+    /// below nothing, so a shortage of one item never makes room for another.
+    /// </para>
     /// </summary>
     long StorageVolumeAfter(IReadOnlyList<ItemAmount> takenOut, IReadOnlyList<ItemAmount> putIn);
 }

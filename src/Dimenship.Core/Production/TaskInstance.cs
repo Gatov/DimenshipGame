@@ -1,7 +1,36 @@
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Production;
+
+/// <summary>
+/// What a haul the kernel made is for (room programs spec, Decisions 4, 5 and 7). Saved by name and
+/// appended to, never inserted into.
+/// <para>
+/// A purpose on the task rather than a guess from its ends, because two hauls on one line between one
+/// pair of storages can mean different things: stock a room has called (set aside in storage until
+/// loaded), and stock a room is sending home are both "storage to buffer" or "buffer to storage" only
+/// on a vessel with one line each way.
+/// </para>
+/// </summary>
+public enum HaulPurpose
+{
+    /// <summary>Not a kernel haul: a job, a plan's task, or one queued by hand.</summary>
+    None,
+
+    /// <summary>A kit's input, called by a room from storage. Set aside from the moment it is called.</summary>
+    Call,
+
+    /// <summary>What a room no longer needs, or what it made, going home.</summary>
+    Return,
+
+    /// <summary>An order's goods leaving storage for where the order sends them (a slot).</summary>
+    Delivery,
+
+    /// <summary>A pad's hold emptied into storage at the player's press.</summary>
+    Unload,
+}
 
 /// <summary>
 /// A queued request sitting on one executor — produce or transfer, one mutable body.
@@ -119,6 +148,19 @@ public sealed class TaskInstance
     /// set on a standing order, which does not complete.
     /// </summary>
     public long? CompletedAtTick { get; internal set; }
+
+    /// <summary>
+    /// Why the kernel made this haul (room programs spec, Decision 4), or <see cref="HaulPurpose.None"/>
+    /// for every task it did not: a job, a plan's task, one queued by hand. Saved, because what a
+    /// haul is for decides what it counts toward (a call sets stock aside, a return sends it home).
+    /// </summary>
+    public HaulPurpose Purpose { get; init; }
+
+    /// <summary>The job a call or return is for, or null.</summary>
+    public TaskId? ForJob { get; init; }
+
+    /// <summary>The order a haul serves, or null. A delivery has an order and no job.</summary>
+    public OrderId? ForOrder { get; init; }
 
     public IReadOnlyList<TaskAttempt> History => _history;
 

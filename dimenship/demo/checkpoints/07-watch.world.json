@@ -1,5 +1,5 @@
 {
-  "saveVersion": 6,
+  "saveVersion": 7,
   "contentVersion": "0.3.0",
   "savedAtTick": 958,
   "state": {
@@ -617,7 +617,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "reactor_a",
@@ -1078,7 +1081,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "reactor_b",
@@ -1539,7 +1545,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "factory_a",
@@ -2000,7 +2009,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "factory_b",
@@ -2461,7 +2473,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "factory_c",
@@ -2922,7 +2937,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "dock_a",
@@ -3383,7 +3401,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "dock_b",
@@ -3844,7 +3865,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         }
       ],
       "transports": [
@@ -4228,6 +4252,7 @@
           "firstStartedAtTick": 1,
           "priority": "Normal",
           "held": false,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4379,6 +4404,7 @@
           "firstStartedAtTick": 61,
           "priority": "Normal",
           "held": false,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4544,6 +4570,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 1,
           "completedAtTick": 123,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4577,6 +4604,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 199,
           "completedAtTick": 202,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4613,6 +4641,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 183,
           "completedAtTick": 198,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4655,6 +4684,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 202,
           "completedAtTick": 205,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4693,6 +4723,7 @@
           "enqueuedAtTick": 205,
           "firstStartedAtTick": 206,
           "completedAtTick": 223,
+          "purpose": "None",
           "history": [
             {
               "tick": 206,
@@ -4726,6 +4757,7 @@
           "enqueuedAtTick": 205,
           "firstStartedAtTick": 223,
           "completedAtTick": 240,
+          "purpose": "None",
           "history": [
             {
               "tick": 206,
@@ -4764,6 +4796,7 @@
           "enqueuedAtTick": 205,
           "firstStartedAtTick": 206,
           "completedAtTick": 243,
+          "purpose": "None",
           "history": [
             {
               "tick": 206,
@@ -4806,6 +4839,7 @@
           "enqueuedAtTick": 205,
           "firstStartedAtTick": 319,
           "completedAtTick": 326,
+          "purpose": "None",
           "history": [
             {
               "tick": 206,
@@ -4842,6 +4876,7 @@
           "enqueuedAtTick": 205,
           "firstStartedAtTick": 215,
           "completedAtTick": 230,
+          "purpose": "None",
           "history": [
             {
               "tick": 206,
@@ -4890,6 +4925,7 @@
           "enqueuedAtTick": 205,
           "firstStartedAtTick": 303,
           "completedAtTick": 318,
+          "purpose": "None",
           "history": [
             {
               "tick": 206,
@@ -4934,6 +4970,7 @@
           "completedAtTick": 555,
           "priority": "Normal",
           "held": false,
+          "purpose": "None",
           "history": [
             {
               "tick": 537,
@@ -4967,6 +5004,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 553,
           "completedAtTick": 782,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5000,6 +5038,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 570,
           "completedAtTick": 587,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5038,6 +5077,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 572,
           "completedAtTick": 585,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5076,6 +5116,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 646,
           "completedAtTick": 864,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5357,6 +5398,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 648,
           "completedAtTick": 867,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5638,6 +5680,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 951,
           "completedAtTick": 958,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5674,6 +5717,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 562,
           "completedAtTick": 577,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5722,6 +5766,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 638,
           "completedAtTick": 861,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -5978,6 +6023,7 @@
           "enqueuedAtTick": 552,
           "firstStartedAtTick": 927,
           "completedAtTick": 950,
+          "purpose": "None",
           "history": [
             {
               "tick": 553,
@@ -6107,6 +6153,11 @@
           "lastProgressAtTick": 958
         }
       ]
+    },
+    "orders": {
+      "nextOrderId": 0,
+      "orders": [],
+      "ranked": []
     },
     "missions": {
       "nextMissionId": 1,

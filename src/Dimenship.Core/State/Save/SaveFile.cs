@@ -55,6 +55,9 @@ public sealed record WorldStateDto
 
     public PlansDto? Plans { get; init; }
 
+    /// <summary>The room programs' orders and their rank (version 7).</summary>
+    public OrdersDto? Orders { get; init; }
+
     public MissionsDto? Missions { get; init; }
 
     public AlertsDto? Alerts { get; init; }
@@ -68,7 +71,6 @@ public sealed record WorldStateDto
     /// <summary>
     /// Material held for committed plans (K6b), sorted by plan, storage, then item. Only what is
     /// held: need and inbound are derived from the plan's tasks on every read and never saved.
-    /// Required from save version 3; a version 2 save is upgraded with none.
     /// </summary>
     public IReadOnlyList<ClaimDto>? Claims { get; init; }
 
@@ -159,8 +161,7 @@ public sealed record PreparationDto
 }
 
 /// <summary>
-/// One slot's space (version 6), on every facility: a version 5 save is upgraded with a ready one
-/// on each, which is what every slot then was.
+/// One slot's space (version 6), on every facility.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SpaceDto
@@ -270,6 +271,29 @@ public sealed record FacilityDto
     public long? PowerDrawLastTick { get; init; }
 
     public UtilizationDto? Utilization { get; init; }
+
+    /// <summary>The room program, by id (version 7). Required on every facility, a room or not.</summary>
+    public string? Program { get; init; }
+
+    /// <summary>The number in the program's <c>batch(n)</c> (version 7).</summary>
+    public int? BatchRuns { get; init; }
+
+    /// <summary>What the room has called and is making. Null when it has called nothing, which is a value and not a gap.</summary>
+    public BatchDto? Batch { get; init; }
+
+    /// <summary>Scrap waiting to be put down, in milli-units (version 7).</summary>
+    public long? PendingScrap { get; init; }
+}
+
+/// <summary>A room's batch: the job, the kits called, and the runs started from them (version 7).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BatchDto
+{
+    public long? Job { get; init; }
+
+    public int? Kits { get; init; }
+
+    public int? Started { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -507,18 +531,27 @@ public sealed record TaskDto
     public long? CompletedAtTick { get; init; }
 
     /// <summary>
-    /// Saved by name, never by ordinal, and only for a task with no plan: a plan task reads its
-    /// plan's priority and carries none. From save version 2 a load reports either mistake — a plan
-    /// task with one, a plan-less task without — rather than guessing which answer was meant.
+    /// Saved by name, never by ordinal, and only for a task queued by hand: a plan task reads its
+    /// plan's priority, and an order's job or a kernel haul has none. A load reports either mistake —
+    /// such a task with one, a task queued by hand without — rather than guessing which was meant.
     /// </summary>
     public string? Priority { get; init; }
 
     /// <summary>
     /// Whether a task queued by hand is held, on the same terms as <see cref="Priority"/>: present
-    /// only for a task with no plan, because a plan task reads its plan's flag. From save version 4
-    /// a load reports either mistake.
+    /// only for a task queued by hand, because a plan's task reads its plan's flag and a job its
+    /// order's. A load reports either mistake.
     /// </summary>
     public bool? Held { get; init; }
+
+    /// <summary>What a kernel haul is for, by name (version 7); <c>None</c> on every other task. Required.</summary>
+    public string? Purpose { get; init; }
+
+    /// <summary>The job a call or return is for. Null on every other task, which is a value and not a gap.</summary>
+    public long? ForJob { get; init; }
+
+    /// <summary>The order a haul serves. Null on every other task, which is a value and not a gap.</summary>
+    public long? ForOrder { get; init; }
 
     public IReadOnlyList<AttemptDto>? History { get; init; }
 }
@@ -562,10 +595,9 @@ public sealed record PlanDto
 
     public string? State { get; init; }
 
-    /// <summary>By name. Required from save version 2; a version 1 save is upgraded.</summary>
+    /// <summary>By name.</summary>
     public string? Priority { get; init; }
 
-    /// <summary>Required from save version 2; a version 1 save is upgraded.</summary>
     public bool? Held { get; init; }
 
     /// <summary>
@@ -581,6 +613,49 @@ public sealed record PlansDto
     public long? NextPlanId { get; init; }
 
     public IReadOnlyList<PlanDto>? Plans { get; init; }
+}
+
+/// <summary>
+/// The orders (version 7): every one the book keeps, in placing order, and the rank as the ids of the
+/// unfinished ones, top first. The rank is its own list rather than a number on each order, because
+/// it is one list in the world and a number per order is a second answer a hand edit could break.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record OrdersDto
+{
+    public long? NextOrderId { get; init; }
+
+    public IReadOnlyList<OrderDto>? Orders { get; init; }
+
+    public IReadOnlyList<long>? Ranked { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record OrderDto
+{
+    public long? Id { get; init; }
+
+    public string? GoalItem { get; init; }
+
+    public long? GoalQuantity { get; init; }
+
+    /// <summary>Null for an order to storage, which is a value and not a gap.</summary>
+    public string? Destination { get; init; }
+
+    /// <summary>Null for an order that builds no slot, which is a value and not a gap.</summary>
+    public string? AssemblyTarget { get; init; }
+
+    public long? PlacedAtTick { get; init; }
+
+    /// <summary>Its jobs' task ids, makers first, as placed.</summary>
+    public IReadOnlyList<long>? Jobs { get; init; }
+
+    /// <summary>By name.</summary>
+    public string? State { get; init; }
+
+    public bool? Held { get; init; }
+
+    public long? Delivered { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

@@ -1,0 +1,242 @@
+using Dimenship.Core.Orders;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
+using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.DefaultVessel;
+
+namespace Dimenship.Core.Tests.Orders;
+
+/// <summary>
+/// Orders in the world (room programs spec, Decisions 1 to 3 and 10): placed from a plan, ranked in
+/// one strict list, never moved, and every room on a program with a batch size. Nothing works on an
+/// order yet; these hold what the world keeps, and what a refusal leaves alone.
+/// </summary>
+public class OrderCommandTests
+{
+    private static readonly ProgramId Basic = new("basic");
+    private static readonly ProgramId FullLoad = new("full_load");
+
+    /// <summary>A press run of 16 Components on Factory Alpha, asked for by recipe so storage never covers it.</summary>
+    private static OrderRequest Press(int runs = 1) =>
+        new(new ItemAmount(Component, 16_000L * runs), Recipe: PressComponents);
+
+    private static Order Place(SimulationEngine engine, OrderRequest request)
+    {
+        var plan = engine.PlanOrder(request);
+        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
+        var result = engine.Execute(new PlaceOrder(plan));
+        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
+    }
+
+    private static OrderId[] Ranked(SimulationEngine engine) => engine.State.Orders.Ranked.Select(o => o.Id).ToArray();
+
+    [Test]
+    public void ANewOrder_JoinsAtTheBottom()
+    {
+        var engine = Shipped.Engine();
+        engine.Advance(5);
+
+        var first = Place(engine, Press());
+        var second = Place(engine, Press(2));
+        var third = Place(engine, Press(3));
+
+        Assert.That(Ranked(engine), Is.EqualTo(new[] { first.Id, second.Id, third.Id }));
+        Assert.That(engine.State.Orders.All, Is.EqualTo(new[] { first, second, third }));
+        Assert.That(third.State, Is.EqualTo(OrderState.Active));
+        Assert.That(third.PlacedAtTick, Is.EqualTo(5));
+        Assert.That(third.Goal, Is.EqualTo(new ItemAmount(Component, 48_000)));
+
+        var job = engine.State.Tasks.Task(third.Jobs.Single())!;
+        Assert.That(job.Produce, Is.EqualTo(new Produce(PressComponents, 3)));
+        Assert.That(job.ExecutorId, Is.EqualTo(FactoryA));
+        Assert.That(engine.State.Orders.Owning(job.Id), Is.SameAs(third));
+
+        // The old rules work on queues, and a job is in none, so they never run it.
+        Assert.That(engine.State.Vessel.Facilities.SelectMany(f => f.Queue), Does.Not.Contain(job.Id));
+        engine.Advance(50);
+        Assert.That((job.CompletedRuns, job.FirstStartedAtTick), Is.EqualTo((0, (long?)null)));
+    }
+
+    [Test]
+    public void AnUnfinishedOrdersFinishedJob_IsNeverForgotten()
+    {
+        var engine = Shipped.Engine();
+        var first = Place(engine, Press());
+        var firstJob = engine.State.Tasks.Task(first.Jobs.Single())!;
+        firstJob.State = TaskState.Complete;
+
+        // 600 other orders finish, each with its job, and 600 ordinary tasks finish through the
+        // registry's retired window: more than the window (512) and the book's finished orders (128)
+        // each hold. A job never enters the window, so none of it reaches the first order's job.
+        var others = new List<Order>();
+        for (var i = 0; i < 600; i++)
+        {
+            var other = Place(engine, Press());
+            engine.State.Tasks.Task(other.Jobs.Single())!.State = TaskState.Complete;
+            engine.FinishOrder(other, OrderState.Complete);
+            others.Add(other);
+
+            var ordinary = new TaskInstance
+            {
+                Id = engine.State.Tasks.Mint(),
+                Script = new TaskScript(Array.Empty<Core.Programs.Condition>(), new Produce(PressComponents, 1)),
+                ExecutorId = FactoryA,
+                EnqueuedAtTick = 0,
+                State = TaskState.Complete,
+            };
+            engine.State.Tasks.Add(ordinary);
+            engine.State.Tasks.Retire(ordinary.Id);
+        }
+
+        Assert.That(engine.State.Tasks.Retired, Has.Count.EqualTo(TaskRegistry.RetiredCapacity), "fixture: the window rolled");
+
+        Assert.That(engine.State.Tasks.Task(firstJob.Id), Is.SameAs(firstJob), "the unfinished order's job was forgotten");
+        Assert.That(engine.State.Orders.Owning(firstJob.Id), Is.SameAs(first));
+        Assert.That(
+            engine.State.Orders.All.Count(o => o.IsFinished), Is.EqualTo(OrderBook.FinishedCapacity),
+            "the book keeps a bounded number of finished orders");
+        Assert.That(engine.State.Tasks.Task(others[0].Jobs.Single()), Is.Null, "a dropped order's job is forgotten with it");
+        Assert.That(engine.State.Tasks.Task(others[^1].Jobs.Single()), Is.Not.Null, "a kept order's job is kept with it");
+    }
+
+    [Test]
+    public void RankOrder_MovesOneOrder_AndKeepsTheRestInPlace()
+    {
+        var engine = Shipped.Engine();
+        var a = Place(engine, Press()).Id;
+        var b = Place(engine, Press()).Id;
+        var c = Place(engine, Press()).Id;
+        var d = Place(engine, Press()).Id;
+
+        var top = engine.Execute(new RankOrder(c, 0));
+        Assert.That(top, Is.TypeOf<CommandAccepted>());
+        Assert.That(((CommandAccepted)top).Order, Is.EqualTo(c));
+        Assert.That(Ranked(engine), Is.EqualTo(new[] { c, a, b, d }));
+
+        engine.Execute(new RankOrder(c, 3));
+        Assert.That(Ranked(engine), Is.EqualTo(new[] { a, b, d, c }));
+
+        engine.Execute(new RankOrder(a, 1));
+        Assert.That(Ranked(engine), Is.EqualTo(new[] { b, a, d, c }));
+
+        foreach (var refused in new[] { new RankOrder(a, 4), new RankOrder(a, -1), new RankOrder(new OrderId(99), 0) })
+        {
+            var snapshot = engine.Snapshot;
+            Assert.That(engine.Execute(refused), Is.TypeOf<CommandRefused>(), refused.ToString());
+            Assert.That(Ranked(engine), Is.EqualTo(new[] { b, a, d, c }));
+            Assert.That(engine.Snapshot, Is.SameAs(snapshot));
+        }
+
+        // The placing order is not the rank and is never moved by it.
+        Assert.That(engine.State.Orders.All.Select(o => o.Id), Is.EqualTo(new[] { a, b, c, d }));
+    }
+
+    [Test]
+    public void PlacingAPlanWithARefusal_IsRefused_AndChangesNothing()
+    {
+        var engine = Shipped.Engine();
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 16_000), Recipe: new SchematicId("no_such")));
+        Assert.That(plan.Refusal, Is.Not.Null, "fixture: the plan is not refused");
+        var written = Core.State.Save.WorldSave.Write(engine.Catalog, engine.State);
+        var snapshot = engine.Snapshot;
+
+        var result = engine.Execute(new PlaceOrder(plan));
+
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo(plan.Refusal));
+        Assert.That(engine.State.Orders.All, Is.Empty);
+        Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+        Assert.That(engine.Snapshot, Is.SameAs(snapshot));
+    }
+
+    [Test]
+    public void PlacingAJobInAnUnbuiltRoom_IsRefused()
+    {
+        // A plan a few ticks old, or one the player picked a room for, is checked against the world now.
+        var engine = Shipped.Engine();
+        var request = Press();
+        var stale = new OrderPlan(
+            request, new[] { new PlannedJob(PressComponents, 1, FactoryB, 8) },
+            Array.Empty<Shortage>(), Array.Empty<StockUse>(), false, 8, null);
+        var written = Core.State.Save.WorldSave.Write(engine.Catalog, engine.State);
+
+        var result = engine.Execute(new PlaceOrder(stale));
+
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo("factory_b is not built."));
+        Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+    }
+
+    [Test]
+    public void APlanMadeBeforeAnotherBotOrder_IsRefused_WhenTheHangarHasNoPlaceLeft()
+    {
+        // Six places. A plan for six bots, then one bot placed: the six no longer fit, and the hangar
+        // is read again at placing rather than trusted from the plan.
+        var engine = Shipped.Engine();
+        var six = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000)));
+        Assert.That(six.Refusal, Is.Null, "fixture: six bots fit an empty hangar");
+        Place(engine, new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
+
+        var result = engine.Execute(new PlaceOrder(six));
+
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo(OrderPlanner.NoHangarPlace));
+        Assert.That(engine.State.Orders.All, Has.Count.EqualTo(1));
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 5_000))).Refusal, Is.Null);
+    }
+
+    [Test]
+    public void AnOrderStorageAlreadyCovers_IsCompleteAtOnce()
+    {
+        // The shipped hold opens with 6,200 kg of Basic Metals.
+        var engine = Shipped.Engine();
+
+        var order = Place(engine, new OrderRequest(new ItemAmount(BasicMetals, 1_000_000)));
+
+        Assert.That(order.Jobs, Is.Empty);
+        Assert.That(order.State, Is.EqualTo(OrderState.Complete));
+        Assert.That(engine.State.Orders.Ranked, Is.Empty);
+        Assert.That(engine.State.Orders.All, Is.EqualTo(new[] { order }));
+    }
+
+    [Test]
+    public void EveryRoomStartsOnTheFirstProgram_WithABatchOfOne()
+    {
+        var engine = Shipped.Engine();
+        Assert.That(engine.Catalog.Programs[0].Id, Is.EqualTo(Basic), "fixture: Basic is the first program");
+
+        Assert.That(
+            engine.State.Vessel.Facilities.Select(f => (f.Program, f.BatchRuns, f.Batch, f.PendingScrap)),
+            Is.All.EqualTo((Basic, 1, (Batch?)null, 0L)));
+
+        Assert.That(engine.Execute(new SetRoomProgram(ReactorA, FullLoad, 10)), Is.TypeOf<CommandAccepted>());
+        var reactor = engine.State.Vessel.Facilities.Single(f => f.Id == ReactorA);
+        Assert.That((reactor.Program, reactor.BatchRuns), Is.EqualTo((FullLoad, 10)));
+
+        Assert.That(
+            ((CommandRefused)engine.Execute(new SetRoomProgram(DockA, FullLoad, 2))).Reason,
+            Is.EqualTo("'dock_a' is not a room: only a factory or a reactor runs a program."));
+        Assert.That(
+            ((CommandRefused)engine.Execute(new SetRoomProgram(ReactorA, new ProgramId("skip"), 2))).Reason,
+            Is.EqualTo("There is no program 'skip'."));
+        Assert.That((reactor.Program, reactor.BatchRuns), Is.EqualTo((FullLoad, 10)));
+    }
+
+    [TestCase(0)]
+    [TestCase(100)]
+    public void ABatchOutsideOneTo99_IsRefused(int batch)
+    {
+        var engine = Shipped.Engine();
+        var snapshot = engine.Snapshot;
+
+        var result = engine.Execute(new SetRoomProgram(FactoryA, FullLoad, batch));
+
+        Assert.That(result, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"A batch is 1 to 99 runs, not {batch}."));
+        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == FactoryA);
+        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo((Basic, 1)));
+        Assert.That(engine.Snapshot, Is.SameAs(snapshot));
+    }
+}

@@ -1,0 +1,226 @@
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Simulation;
+
+public sealed partial class SimulationEngine
+{
+    /// <summary>The largest number a room's <c>batch(n)</c> takes (room programs spec, Decision 10).</summary>
+    public const int MostBatchRuns = 99;
+
+    /// <summary>
+    /// Plans a request against the world as it stands (<see cref="OrderPlanner.Plan"/> over
+    /// <see cref="EngineOrderWorld"/>). Changes nothing: the plan is what the player reads and approves,
+    /// and <see cref="PlaceOrder"/> is what places it.
+    /// </summary>
+    public OrderPlan PlanOrder(OrderRequest request) => OrderPlanner.Plan(_orders, request);
+
+    /// <summary>
+    /// Places an approved plan (<see cref="Simulation.PlaceOrder"/>): checks it against the world as it
+    /// is now, then makes its jobs, in the rooms it names, and ranks the order last. A storage order
+    /// with no jobs is complete at once, because its goods are already where it sends them.
+    /// <para>
+    /// A refusal is worded for the player, with no parameter name after it, as a launch's is: the
+    /// shell shows it as it stands, and a plan's own refusal is shown in the plan's own words.
+    /// </para>
+    /// <para>
+    /// The plan is checked and never planned again: the player approved those jobs in those rooms, and
+    /// replanning would quietly place a different order. Every check runs before the first write, so a
+    /// refusal leaves the world and its snapshot as they were. The jobs go into the task registry and
+    /// into no executor's queue, which is what keeps the old rules, which work only on queues, from
+    /// running them.
+    /// </para>
+    /// </summary>
+    public Order PlaceOrder(OrderPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Refusal is { } refusal)
+        {
+            throw new ArgumentException(refusal);
+        }
+
+        var request = plan.Request;
+        if (request.Goal.Quantity <= 0)
+        {
+            throw new ArgumentException("An order needs a quantity.");
+        }
+
+        if (Catalog.Item(request.Goal.Item) is null)
+        {
+            throw new ArgumentException($"There is no item {request.Goal.Item}.");
+        }
+
+        if (request.Destination is { } destination && State.Vessel.Storages.All(s => s.Id != destination))
+        {
+            throw new ArgumentException($"There is no storage {destination}.");
+        }
+
+        if (request.AssemblyTarget is { } target && !_facilitiesById.ContainsKey(target))
+        {
+            throw new ArgumentException($"There is no facility {target}.");
+        }
+
+        var bots = 0L;
+        foreach (var job in plan.Jobs)
+        {
+            bots += RequirePlaceable(job);
+        }
+
+        if (bots > _orders.HangarPlacesLeft)
+        {
+            throw new ArgumentException(OrderPlanner.NoHangarPlace);
+        }
+
+        var jobs = new List<TaskId>(plan.Jobs.Count);
+        foreach (var job in plan.Jobs)
+        {
+            var task = new TaskInstance
+            {
+                Id = State.Tasks.Mint(),
+                Script = new TaskScript(Array.Empty<Condition>(), new Produce(job.Schematic, job.Runs)),
+                ExecutorId = job.Room,
+                EnqueuedAtTick = State.Clock.Tick,
+            };
+
+            State.Tasks.Add(task);
+            jobs.Add(task.Id);
+        }
+
+        var order = new Order
+        {
+            Id = State.Orders.Mint(),
+            Goal = request.Goal,
+            Destination = request.Destination,
+            AssemblyTarget = request.AssemblyTarget,
+            PlacedAtTick = State.Clock.Tick,
+            Jobs = jobs,
+        };
+        State.Orders.Place(order);
+
+        var toStorage = (request.Destination is null || request.Destination == State.Vessel.Hold)
+            && request.AssemblyTarget is null;
+        if (jobs.Count == 0 && toStorage)
+        {
+            FinishOrder(order, OrderState.Complete);
+        }
+
+        Snapshot = BuildSnapshot();
+        return order;
+    }
+
+    /// <summary>
+    /// Checks one planned job against the world as it is now, and answers the milli-units of bots it
+    /// makes. A plan is a few ticks old at most, but a recipe can be locked or a room unbuilt by then
+    /// only through content a test wrote; what a running game can change under a plan is the hangar,
+    /// which the caller checks over all the jobs at once.
+    /// </summary>
+    private long RequirePlaceable(PlannedJob job)
+    {
+        if (!Catalog.Schematics.TryGet(job.Schematic, out var schematic))
+        {
+            throw new ArgumentException($"There is no recipe {job.Schematic}.");
+        }
+
+        if (!IsUnlocked(job.Schematic))
+        {
+            throw new ArgumentException($"{job.Schematic} is not unlocked.");
+        }
+
+        if (!_facilitiesById.TryGetValue(job.Room, out var room))
+        {
+            throw new ArgumentException($"There is no room {job.Room}.");
+        }
+
+        if (!room.Built)
+        {
+            throw new ArgumentException($"{job.Room} is not built.");
+        }
+
+        if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != schematic.RequiredFacilityType)
+        {
+            throw new ArgumentException($"{job.Room} cannot run {job.Schematic}.");
+        }
+
+        if (job.Runs <= 0)
+        {
+            throw new ArgumentException($"A job of {job.Schematic} needs a run.");
+        }
+
+        return Acceptance.IsBot(schematic.Output.Item) ? (long)job.Runs * schematic.Output.Quantity : 0;
+    }
+
+    /// <summary>
+    /// Moves one unfinished order to <paramref name="place"/> in the rank, 0 the top, and keeps every
+    /// other order in its order (<see cref="Simulation.RankOrder"/>). A room answers it at its next
+    /// call: the batch in hand finishes first (Decision 2).
+    /// </summary>
+    public void RankOrder(OrderId id, int place)
+    {
+        var order = State.Orders.Find(id)
+            ?? throw new ArgumentException($"No order '{id}'.");
+        if (order.IsFinished)
+        {
+            throw new ArgumentException($"Order '{id}' is {order.State}, and only an unfinished order has a rank.");
+        }
+
+        var last = State.Orders.Ranked.Count - 1;
+        if (place < 0 || place > last)
+        {
+            throw new ArgumentException($"Order '{id}' can be ranked from 0 to {last}, not {place}.");
+        }
+
+        State.Orders.Rank(order, place);
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Sets the program a room runs and its batch size (<see cref="Simulation.SetRoomProgram"/>). Only a
+    /// factory or a reactor runs a program; built or not, because setting one up before the room is
+    /// finished schedules nothing. It reaches the room at its next call (Decision 9).
+    /// </summary>
+    public void SetRoomProgram(ExecutorId room, ProgramId program, int batch)
+    {
+        if (!_facilitiesById.TryGetValue(room, out var facility))
+        {
+            throw new ArgumentException($"No facility '{room}'.");
+        }
+
+        if (!EngineOrderWorld.IsRoom(Archetype(facility)))
+        {
+            throw new ArgumentException($"'{room}' is not a room: only a factory or a reactor runs a program.");
+        }
+
+        if (Catalog.Program(program) is null)
+        {
+            throw new ArgumentException($"There is no program '{program}'.");
+        }
+
+        if (batch is < 1 or > MostBatchRuns)
+        {
+            throw new ArgumentException($"A batch is 1 to {MostBatchRuns} runs, not {batch}.");
+        }
+
+        facility.Program = program;
+        facility.BatchRuns = batch;
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// The one place an order finishes, complete or cancelled: it leaves the rank, and the jobs of any
+    /// finished order the book drops past its capacity are forgotten from the task registry. Never
+    /// earlier: a job is retired only when its order is, so a long order never loses its first jobs to
+    /// the work of other orders.
+    /// </summary>
+    internal void FinishOrder(Order order, OrderState state)
+    {
+        foreach (var dropped in State.Orders.Finish(order, state))
+        {
+            foreach (var job in dropped.Jobs)
+            {
+                State.Tasks.Forget(job);
+            }
+        }
+    }
+}

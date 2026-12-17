@@ -394,11 +394,11 @@ public class PlanCommandTests
         var missing = WorldSave.Read(tree.ToJsonString(), catalog, new[] { Shipped.DefaultVessel });
         Assert.That(missing.Errors.Select(e => e.ToString()), Has.Some.Contains("needs a held flag"));
 
-        // A version 3 save had no flag at all, and nothing could be held. Version 5 no longer
-        // upgrades it: it is refused, because it predates the hangar.
+        // A version 3 save had no flag at all, and nothing could be held. Nothing upgrades it: every
+        // save before version 7 is refused.
         tree["saveVersion"] = 3;
         var refused = WorldSave.Read(tree.ToJsonString(), catalog, new[] { Shipped.DefaultVessel });
         Assert.That(refused.Succeeded, Is.False);
-        Assert.That(refused.Errors.Single().Message, Does.Contain("from before the hangar"));
+        Assert.That(refused.Errors.Single().Message, Does.Contain("reads version 7 only"));
     }
 }

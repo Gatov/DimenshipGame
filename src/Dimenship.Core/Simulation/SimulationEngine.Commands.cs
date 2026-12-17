@@ -147,6 +147,20 @@ public sealed partial class SimulationEngine
                 PrepareSpace(prepare.Facility);
                 return Done();
 
+            case PlaceOrder place:
+            {
+                var order = PlaceOrder(place.Plan);
+                return new CommandAccepted(command, null, order.Jobs, order.Id);
+            }
+
+            case RankOrder rank:
+                RankOrder(rank.Order, rank.Place);
+                return new CommandAccepted(command, null, Array.Empty<TaskId>(), rank.Order);
+
+            case SetRoomProgram set:
+                SetRoomProgram(set.Room, set.Program, set.Batch);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

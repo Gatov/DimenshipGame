@@ -351,6 +351,29 @@ public sealed class FacilityInstance : IExecutorInstance
     public long PowerDrawLastTick { get; set; }
 
     public required UtilizationWindow Utilization { get; init; }
+
+    /// <summary>
+    /// The room program this facility runs (room programs spec, Decision 10), by id: the player's
+    /// choice, so state, and an id, so an edit to the program's text reaches a campaign under way.
+    /// Every facility starts on the catalog's first program. Only a room (a factory or a reactor) runs
+    /// one; a pad or the extractor carries the first program unread, so every facility saves one shape.
+    /// </summary>
+    public required ProgramId Program { get; set; }
+
+    /// <summary>
+    /// The number in <c>batch(n)</c>, 1 to 99, the room's own and not the program's (Decision 10). A
+    /// change takes effect at the room's next call: the batch in hand finishes as it was called.
+    /// </summary>
+    public int BatchRuns { get; set; } = 1;
+
+    /// <summary>What the room has called and is making, or null when it has called nothing (Decision 4).</summary>
+    public Batch? Batch { get; set; }
+
+    /// <summary>
+    /// Scrap a cancelled run left in the room that storage has not taken yet, in milli-units (Decision
+    /// 9). It is put down before the room calls again, so a room with scrap waiting is not empty.
+    /// </summary>
+    public long PendingScrap { get; set; }
 }
 
 /// <summary>

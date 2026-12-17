@@ -149,8 +149,14 @@ public sealed class TaskRegistry
     /// window: the registry only ever grew before, so a snapshot rebuild projected every task ever
     /// queued and the planner scanned them all on every expansion step — a session that committed
     /// plans for an hour paid for all of it, and a save would have carried all of it too.
+    /// <para>
+    /// Internal, for the room programs' tasks, which never enter the window (room programs spec): a
+    /// haul is forgotten as soon as it finishes, and an order's jobs when the order leaves the
+    /// <see cref="OrderBook"/>. Through the window, hauls would push an unfinished order's finished jobs
+    /// out of memory while the order still reads them.
+    /// </para>
     /// </summary>
-    private void Forget(TaskId id)
+    internal void Forget(TaskId id)
     {
         if (_byId.Remove(id, out var task))
         {

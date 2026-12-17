@@ -296,6 +296,33 @@ public class OrderPlannerTests
     }
 
     [Test]
+    public void AGoalDeliveredToASlot_DoesNotStayInStorage()
+    {
+        // As above, 300 bulkheads: 160,000 kg of metal left (320 permille), 800 components (40) and the
+        // Matter Mix (50). Kept in storage the bulkheads add 600 and overfill it; sent to a slot they
+        // pass through and leave, and storage ends at 410.
+        FakeOrderWorld Vessel() =>
+            World().With(BasicMetals, 400_000_000).With(Component, 2_000_000).With(MatterMix, 10_000_000);
+
+        var kept = OrderPlanner.Plan(Vessel(), new(new(Bulkhead, 300_000)));
+        var sent = OrderPlanner.Plan(Vessel(), new(new(Bulkhead, 300_000), FactoryBBuffer, FactoryB));
+
+        Assert.That(kept.WillOverfillStorage, Is.True, "1,010 permille");
+        Assert.That(sent.WillOverfillStorage, Is.False, "410 permille");
+    }
+
+    [TestCase(null)]
+    [TestCase("assemble_bulkheads")]
+    public void AGoalTooLargeForOneJob_IsRefused_NotTurnedIntoNegativeRuns(string? recipe)
+    {
+        var plan = OrderPlanner.Plan(
+            World(), new(new(Bulkhead, long.MaxValue), Recipe: recipe is null ? null : new SchematicId(recipe)));
+
+        Assert.That(plan.Refusal, Is.EqualTo("assemble_bulkheads would need more runs than one job can hold."));
+        Assert.That(plan.Jobs.Select(j => j.Runs), Is.All.Positive);
+    }
+
+    [Test]
     public void ARecipeLoop_IsRefused_RatherThanPlannedForEver()
     {
         var a = new ItemId("a");

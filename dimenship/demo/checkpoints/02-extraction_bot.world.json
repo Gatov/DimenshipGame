@@ -1,5 +1,5 @@
 {
-  "saveVersion": 6,
+  "saveVersion": 7,
   "contentVersion": "0.3.0",
   "savedAtTick": 205,
   "state": {
@@ -575,7 +575,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "reactor_a",
@@ -1036,7 +1039,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "reactor_b",
@@ -1497,7 +1503,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "factory_a",
@@ -1958,7 +1967,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "factory_b",
@@ -2419,7 +2431,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "factory_c",
@@ -2880,7 +2895,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "dock_a",
@@ -3341,7 +3359,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         },
         {
           "id": "dock_b",
@@ -3802,7 +3823,10 @@
               0,
               0
             ]
-          }
+          },
+          "program": "basic",
+          "batchRuns": 1,
+          "pendingScrap": 0
         }
       ],
       "transports": [
@@ -4200,6 +4224,7 @@
           "firstStartedAtTick": 1,
           "priority": "Normal",
           "held": false,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4253,6 +4278,7 @@
           "firstStartedAtTick": 61,
           "priority": "Normal",
           "held": false,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4305,6 +4331,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 1,
           "completedAtTick": 123,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4338,6 +4365,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 199,
           "completedAtTick": 202,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4374,6 +4402,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 183,
           "completedAtTick": 198,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4416,6 +4445,7 @@
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 202,
           "completedAtTick": 205,
+          "purpose": "None",
           "history": [
             {
               "tick": 1,
@@ -4482,6 +4512,11 @@
           "lastProgressAtTick": 205
         }
       ]
+    },
+    "orders": {
+      "nextOrderId": 0,
+      "orders": [],
+      "ranked": []
     },
     "missions": {
       "nextMissionId": 0,

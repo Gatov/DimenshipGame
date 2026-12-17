@@ -70,6 +70,12 @@ public static class ScenarioSeeder
             vessel.Storages.Add(storage);
         }
 
+        // Every room starts on the first program with a batch of one (room programs spec, Decision 10).
+        // The loader refuses a catalog with no program, so only a hand-built one can reach the throw.
+        var firstProgram = catalog.Programs.Count > 0
+            ? catalog.Programs[0].Id
+            : throw new InvalidOperationException("The catalog has no room program for a room to start on.");
+
         foreach (var authored in scenario.Facilities)
         {
             var bare = unfinished?.Slots.FirstOrDefault(slot => slot.Facility == authored.Id);
@@ -91,6 +97,7 @@ public static class ScenarioSeeder
                 Built = authored.BuiltAtStart,
                 Configured = authored.InitialSchematic,
                 Utilization = UtilizationWindow.Empty(),
+                Program = firstProgram,
             });
         }
 
@@ -134,6 +141,7 @@ public static class ScenarioSeeder
             Progress = new ProgressLedger(),
             Plans = new PlanRegistry(),
             Claims = new ClaimLedger(),
+            Orders = new OrderBook(),
             Missions = new MissionLedger(),
             Alerts = new AlertLedger(),
             Journal = new JournalLedger(),

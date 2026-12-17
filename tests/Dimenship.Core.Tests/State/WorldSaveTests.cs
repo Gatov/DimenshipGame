@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Planning;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -644,6 +645,116 @@ public class WorldSaveTests
         Assert.That(loaded.Plans.Plans[^1].Held, Is.True);
     }
 
+    private static readonly ProgramId FullLoad = new("full_load");
+
+    /// <summary>
+    /// Four orders, ranked third first, the second held, part delivered and bound for a slot, the
+    /// fourth complete at once; Factory Alpha on Full Load with a batch of five, three kits called and
+    /// one run started, 820 kg of scrap waiting, and a call haul half loaded. The batch, the scrap and
+    /// the haul are written in by hand: nothing makes one until rooms run their programs.
+    /// </summary>
+    private static (Order First, Order Second, Order Third, TaskInstance Haul) WithOrders(SimulationEngine engine)
+    {
+        var press = new OrderRequest(new ItemAmount(DefaultVessel.Component, 16_000), Recipe: DefaultVessel.PressComponents);
+        Order Place(OrderRequest request) => engine.PlaceOrder(engine.PlanOrder(request));
+
+        var first = Place(press);
+        var second = Place(new OrderRequest(
+            new ItemAmount(new ItemId("bulkhead"), 2_000), DefaultVessel.FactoryBBuffer, DefaultVessel.FactoryB));
+        var third = Place(press);
+        Assert.That(Place(new OrderRequest(new ItemAmount(DefaultVessel.BasicMetals, 1_000))).State, Is.EqualTo(OrderState.Complete));
+
+        engine.RankOrder(third.Id, 0);
+        second.Held = true;
+        second.Delivered = 1_000;
+        engine.SetRoomProgram(DefaultVessel.FactoryA, FullLoad, 5);
+
+        var job = first.Jobs.Single();
+        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
+        factory.Batch = new Batch { Job = job, Kits = 3, Started = 1 };
+        factory.PendingScrap = 820_000;
+
+        var haul = new TaskInstance
+        {
+            Id = engine.State.Tasks.Mint(),
+            Script = new TaskScript(
+                Array.Empty<Condition>(),
+                new Transfer(DefaultVessel.BasicMetals, 80_000, DefaultVessel.ResourceStorage, DefaultVessel.FactoryABuffer)),
+            ExecutorId = DefaultVessel.FactoryAFeed,
+            EnqueuedAtTick = engine.State.Clock.Tick,
+            Purpose = HaulPurpose.Call,
+            ForJob = job,
+            ForOrder = first.Id,
+            LoadedQuantity = 40_000,
+        };
+        engine.State.Tasks.Add(haul);
+        return (first, second, third, haul);
+    }
+
+    [Test]
+    public void OrdersRanksProgramsBatchesAndHauls_SurviveASave()
+    {
+        var catalog = Shipped.Catalog;
+        var engine = Shipped.Engine();
+        engine.Advance(20);
+        var (first, second, third, haul) = WithOrders(engine);
+
+        var written = WorldSave.Write(catalog, engine.State);
+        var loaded = Load(written, catalog);
+
+        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
+        var book = loaded.Orders;
+        Assert.That(book.Ranked.Select(o => o.Id), Is.EqualTo(new[] { third.Id, first.Id, second.Id }));
+        Assert.That(book.All.Select(o => (o.Id.Value, o.State)), Is.EqualTo(new[]
+        {
+            (1L, OrderState.Active), (2L, OrderState.Active), (3L, OrderState.Active), (4L, OrderState.Complete),
+        }));
+        Assert.That(book.NextOrderId, Is.EqualTo(4));
+
+        var held = book.Find(second.Id)!;
+        Assert.That(
+            (held.Held, held.Delivered, held.Destination, held.AssemblyTarget, held.Goal, held.PlacedAtTick),
+            Is.EqualTo((true, 1_000L, (StorageId?)DefaultVessel.FactoryBBuffer, (ExecutorId?)DefaultVessel.FactoryB,
+                new ItemAmount(new ItemId("bulkhead"), 2_000), 20L)));
+        Assert.That(held.Jobs, Is.EqualTo(second.Jobs));
+        Assert.That(book.Owning(first.Jobs.Single())!.Id, Is.EqualTo(first.Id));
+
+        var factory = loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
+        Assert.That((factory.Program, factory.BatchRuns, factory.PendingScrap), Is.EqualTo((FullLoad, 5, 820_000L)));
+        Assert.That((factory.Batch!.Job, factory.Batch.Kits, factory.Batch.Started), Is.EqualTo((first.Jobs.Single(), 3, 1)));
+
+        var reloadedHaul = loaded.Tasks.Task(haul.Id)!;
+        Assert.That(
+            (reloadedHaul.Purpose, reloadedHaul.ForJob, reloadedHaul.ForOrder, reloadedHaul.LoadedQuantity),
+            Is.EqualTo((HaulPurpose.Call, (TaskId?)first.Jobs.Single(), (OrderId?)first.Id, 40_000L)));
+
+        // And the world goes on as if it had never been saved.
+        var resumed = new SimulationEngine(catalog, loaded);
+        resumed.Advance(200);
+        engine.Advance(200);
+        Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, engine.State)));
+    }
+
+    [Test]
+    public void AnOrderTheBookCannotBack_IsReported_NotRepaired()
+    {
+        // A job named by no task, a rank naming a finished order, and a batch for a job no order has.
+        var catalog = Shipped.Catalog;
+        var engine = Shipped.Engine();
+        WithOrders(engine);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
+        tree["state"]!["orders"]!["orders"]![0]!["jobs"] = new System.Text.Json.Nodes.JsonArray(9_999L);
+        tree["state"]!["orders"]!["ranked"] = new System.Text.Json.Nodes.JsonArray(3L, 4L, 2L);
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(
+            result.Errors.Select(e => e.Path),
+            Is.SupersetOf(new[] { "orders.orders[0].jobs", "orders.ranked" }),
+            string.Join("\n", result.Errors));
+    }
+
     [Test]
     public void ASaveFromBeforeTheHeldCategory_LoadsWithNothingHeld()
     {
@@ -764,71 +875,6 @@ public class WorldSaveTests
         Assert.That(result.Succeeded, Is.False);
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Single().Message, Does.Contain("newer version"));
-    }
-
-    [Test]
-    public void TheUpgraderChain_RunsFromFive_AndKeepsTheThreeStepsBeforeTheHangarAsTheSeam()
-    {
-        // Everything older than version 5 is refused before the chain runs, so the three steps from
-        // one to three are the seam and nothing reaches them, and there is no step from four: four
-        // could not be made five without guessing a dock's hangar. Version 5 walks the chain.
-        var from = WorldSave.Upgraders.Select(u => u.From).OrderBy(v => v).ToList();
-
-        Assert.That(from, Is.EqualTo(new[] { 1, 2, 3, 5 }));
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(6));
-    }
-
-    [Test]
-    public void AVersionFiveSave_Loads_WithEverySpaceReady()
-    {
-        // No released build wrote a space, so a version 5 save is a vessel whose every slot was
-        // ready hull, which is what the upgrade gives it: written back, it is the save as version
-        // 6 writes it, byte for byte.
-        var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Busy().State);
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
-        tree["saveVersion"] = 5;
-        var vessel = tree["state"]!["vessel"]!.AsObject();
-        foreach (var facility in vessel["facilities"]!.AsArray())
-        {
-            Assert.That(facility!.AsObject().Remove("space"), Is.True, "fixture: every facility writes its space");
-        }
-
-        vessel.Remove("preparation");
-
-        var loaded = Load(tree.ToJsonString(), catalog);
-
-        Assert.That(
-            loaded.Vessel.Facilities.Select(f => (f.Space.State, f.Space.Price, f.Space.Fitted, f.Space.SupplyLine)),
-            Is.All.EqualTo((SpaceState.Ready, 0L, 0L, (ExecutorId?)null)));
-        Assert.That(loaded.Vessel.Preparation, Is.Null);
-        Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
-    }
-
-    [Test]
-    public void AVersionFiveSaveOfAnUnfinishedScenario_IsDrift_BecauseItHasNoSupplyLines()
-    {
-        // No released build wrote one, and a vessel whose bare slots loaded as ready hull would be
-        // finished by a load, so the slots are named instead.
-        var builder = UnfinishedVessel();
-        var catalog = builder.Catalog();
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, builder.State()))!;
-        tree["saveVersion"] = 5;
-        var vessel = tree["state"]!["vessel"]!.AsObject();
-        foreach (var facility in vessel["facilities"]!.AsArray())
-        {
-            facility!.AsObject().Remove("space");
-        }
-
-        vessel.Remove("preparation");
-
-        var result = WorldSave.Read(tree.ToJsonString(), catalog, new[] { builder.Scenario() });
-
-        Assert.That(result.Succeeded, Is.False);
-        Assert.That(
-            result.Errors.Select(e => e.Path),
-            Is.EquivalentTo(new[] { "vessel.facilities[0].space", "vessel.facilities[1].space" }),
-            string.Join("\n", result.Errors));
     }
 
     // ---- the unfinished vessel's spaces --------------------------------------------------------
@@ -1072,14 +1118,15 @@ public class WorldSaveTests
         Assert.That(WorldSave.Write(catalog, loaded), Is.EqualTo(written));
     }
 
-    [TestCase(1)]
-    [TestCase(3)]
-    [TestCase(4)]
-    public void AnOlderSave_IsRefused_SayingItPredatesTheHangar(int version)
+    [Test]
+    public void AVersion6Save_IsRefused_WithAMessageThatSaysWhy()
     {
+        // The owner's decision: the room programs change what a room and an order are, and a version 6
+        // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State())
-            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", $"\"saveVersion\": {version}");
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(7));
+        var written = WorldSave.Write(catalog, Busy().State)
+            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
         var result = WorldSave.Read(written, catalog, Scenarios);
 
@@ -1089,7 +1136,27 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo($"this save is version {version}, from before the hangar, and this build reads version 5 and later. Start a new game."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 7 only."));
+    }
+
+    [TestCase(1)]
+    [TestCase(4)]
+    [TestCase(5)]
+    public void AnyOlderSave_IsRefused_InTheSameWords(int version)
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.State())
+            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", $"\"saveVersion\": {version}");
+
+        var result = WorldSave.Read(written, catalog, Scenarios);
+
+        Assert.That(
+            result.Errors.Select(e => (e.Path, e.Message)),
+            Is.EqualTo(new[]
+            {
+                ("saveVersion",
+                    $"This save is version {version}. This build plays by new production rules and reads version 7 only."),
+            }));
     }
 
     [Test]
@@ -1202,66 +1269,12 @@ public class WorldSaveTests
             "every flag no site waits for is listed, and the one the archive waits for is not");
     }
 
-    /// <summary>
-    /// Rewrites a current save into the shape version 1 had: priority on every task rather than on
-    /// the plan, no held flag, and the version number that says so. Built from a real save rather
-    /// than hand-written, so it cannot drift from what the format actually holds.
-    /// </summary>
-    private static string AsVersionOne(string written)
-    {
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
-        tree["saveVersion"] = 1;
-        tree["state"]!.AsObject().Remove("claims");
-
-        var planPriority = new Dictionary<long, string>();
-        foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
-        {
-            var body = plan!.AsObject();
-            var priority = (string)body["priority"]!;
-            foreach (var id in body["spawnedTasks"]!.AsArray())
-            {
-                planPriority[(long)id!] = priority;
-            }
-
-            body.Remove("priority");
-            body.Remove("held");
-        }
-
-        foreach (var task in tree["state"]!["tasks"]!["tasks"]!.AsArray())
-        {
-            var body = task!.AsObject();
-            body.Remove("held");
-            if (planPriority.TryGetValue((long)body["id"]!, out var priority))
-            {
-                body["priority"] = priority;
-            }
-        }
-
-        return tree.ToJsonString();
-    }
-
-    [Test]
-    public void AVersionOneSave_IsRefused_NotUpgraded_EvenWhenItIsShapedLikeOne()
-    {
-        // The three upgrader steps are unreachable since version 5. A genuinely version 1 shaped
-        // file (priority on every task, no held flag, no claims) is refused by name before any of
-        // them runs, rather than upgraded into a world with no hangar.
-        var catalog = Shipped.Catalog;
-        var engine = Busy();
-        engine.SetPriority(engine.State.Plans.Plans[^1].Id, Priority.Critical);
-
-        var result = WorldSave.Read(AsVersionOne(WorldSave.Write(catalog, engine.State)), catalog, Scenarios);
-
-        Assert.That(result.Succeeded, Is.False);
-        Assert.That(result.Errors.Single().Message, Does.Contain("from before the hangar"));
-    }
-
     [Test]
     public void ASaveFromBeforeK8_WithNoProgressTickOnItsPlans_Loads_ReadingProgressFromTheCommit()
     {
         // K8 added lastProgressAtTick after version 4 without a bump, so an early version 4 save
-        // carried no such field on any plan. The field is still read that way in version 5; the
-        // version 1 half of this test went with the refusal of version 1.
+        // carried no such field on any plan. Every save before version 7 is refused now, and the field
+        // is still read as optional, so a plan without it loads from its commit tick.
         var catalog = Shipped.Catalog;
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Busy().State))!;
         foreach (var plan in tree["state"]!["plans"]!["plans"]!.AsArray())
@@ -1508,6 +1521,7 @@ public class WorldSaveTests
         "state.vessel.facilities[].current",
         "state.vessel.facilities[].blockReason",
         "state.vessel.facilities[].utilization.held",
+        "state.vessel.facilities[].batch",
         "state.vessel.transports[].nameOverride",
         "state.vessel.transports[].current",
         "state.vessel.transports[].blockReason",
@@ -1524,6 +1538,10 @@ public class WorldSaveTests
         "state.tasks.tasks[].history[].reason",
         "state.tasks.tasks[].history[].byTask",
         "state.tasks.tasks[].history[].byPlan",
+        "state.tasks.tasks[].forJob",
+        "state.tasks.tasks[].forOrder",
+        "state.orders.orders[].destination",
+        "state.orders.orders[].assemblyTarget",
         "state.plans.plans[].destination",
         "state.plans.plans[].lastProgressAtTick",
         "state.missions.missions[].forPlan",
@@ -1536,12 +1554,13 @@ public class WorldSaveTests
 
     /// <summary>
     /// A world with something in most branches: the busy vessel, a conditioned haul (conditions
-    /// and operands), a robot with sockets, an expedition away with its manifest, and an alert
-    /// carrying its optional fields.
+    /// and operands), a robot with sockets, an expedition away with its manifest, an alert
+    /// carrying its optional fields, and orders with a batch, scrap waiting and a call haul.
     /// </summary>
     private static string Populated()
     {
         var engine = Busy();
+        WithOrders(engine);
         engine.Enqueue(
             new TaskScript(
                 new[] { HydrogenGate(1_000) },
@@ -1601,6 +1620,9 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
         Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
         Assert.That(shapes, Has.Member("state.vessel.facilities[].space.fitted"), "the save does not write a facility's space");
+        Assert.That(shapes, Has.Member("state.orders.orders[].assemblyTarget"), "the fixture has no order");
+        Assert.That(shapes, Has.Member("state.vessel.facilities[].batch.started"), "the fixture has no batch");
+        Assert.That(shapes, Has.Member("state.tasks.tasks[].forOrder"), "the fixture has no haul");
 
         Assert.That(silent, Is.Empty, "a missing field was not reported at its own path");
         Assert.That(refusedOptional, Is.Empty, "an optional field was required");

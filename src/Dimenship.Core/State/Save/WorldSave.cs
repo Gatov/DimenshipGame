@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -48,34 +49,15 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 6 gave each slot its space and the vessel its preparation of
-    /// bare slots (unfinished vessel spec Decision 9), and a version 5 save is upgraded to it.
-    /// Version 5 gave each mission dock its hangar, and it is the one step that does not upgrade:
-    /// no released build wrote a player save, the demo's checkpoints are re-recorded by a tool, and
-    /// a dock with no hangar could not be made one by guessing which storage the vessel meant. Every
-    /// save before version 5 is therefore refused by name before the upgrader chain runs, which is
-    /// the exception to "an older save is upgraded, never read best-effort". A newer save is
-    /// refused too.
+    /// The format's version. Version 7 carries the room programs: the orders and their rank, each
+    /// room's program, batch size, batch and scrap waiting, and what each kernel haul is for (room
+    /// programs spec). <b>Every older save is refused, and nothing upgrades one</b> (the owner,
+    /// 2026-12-16): a version 6 world is plans, claims and queues, and no order, batch or rank could be
+    /// made from them without guessing, while no released build wrote a player save and the demo's
+    /// checkpoints are re-recorded by a tool. The upgraders that read versions 1 to 5 went with it. A
+    /// newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 6;
-
-    /// <summary>The oldest version read: the first to carry a dock's hangar.</summary>
-    private const int OldestReadable = 5;
-
-    /// <summary>
-    /// The chain, one step per version. A version 5 save walks it from <see cref="EverySpaceWasReady"/>.
-    /// The three steps before the hangar are kept as the seam and are unreachable, because every
-    /// save older than version 5 is refused before the chain runs; there is no step from four. They
-    /// stay because retrofitting a chain later means guessing what an old save looked like from
-    /// whatever survived.
-    /// </summary>
-    public static IReadOnlyList<ISaveUpgrader> Upgraders { get; } = new ISaveUpgrader[]
-    {
-        new PriorityMovesOntoThePlan(),
-        new ClaimsStartEmpty(),
-        new NothingQueuedByHandWasHeld(),
-        new EverySpaceWasReady(),
-    };
+    public const int CurrentVersion = 7;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(
@@ -125,21 +107,14 @@ public static class WorldSave
                 "It was written by a newer version of the game."));
         }
 
-        if (version < OldestReadable)
+        if (version < CurrentVersion)
         {
-            // Refused before the chain, which has no step from four. Version 5 added a field no
-            // earlier save can supply, and a dock loaded without its hangar would refuse every
-            // launch in silence, so the player is told to start over rather than handed a vessel
-            // that looks whole and cannot launch.
+            // Refused, never upgraded (the owner, 2026-12-16): an older world runs by rules this
+            // build no longer has, and a vessel loaded half in each would be one nobody can read.
             return SaveLoadResult.Failed(new SaveError(
                 "saveVersion",
-                $"this save is version {version}, from before the hangar, and this build reads " +
-                $"version {OldestReadable} and later. Start a new game."));
-        }
-
-        for (var from = version; from < CurrentVersion; from++)
-        {
-            dto = Upgraders.Single(u => u.From == from).Upgrade(dto);
+                $"This save is version {version}. This build plays by new production rules and reads " +
+                $"version {CurrentVersion} only."));
         }
 
         var errors = new List<SaveError>();
@@ -245,6 +220,12 @@ public static class WorldSave
                 BlockReason = f.BlockReason?.ToString(),
                 PowerDrawLastTick = f.PowerDrawLastTick,
                 Utilization = Capture(f.Utilization),
+                Program = f.Program.Value,
+                BatchRuns = f.BatchRuns,
+                Batch = f.Batch is { } batch
+                    ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
+                    : null,
+                PendingScrap = f.PendingScrap,
             }).ToList(),
             Transports = state.Vessel.Transports.Select(t => new TransportDto
             {
@@ -333,9 +314,12 @@ public static class WorldSave
                 EnqueuedAtTick = t.EnqueuedAtTick,
                 FirstStartedAtTick = t.FirstStartedAtTick,
                 CompletedAtTick = t.CompletedAtTick,
-                Priority = state.Plans.Owning(t.Id) is null ? t.Priority.ToString() : null,
-                Held = state.Plans.Owning(t.Id) is null ? t.Held : null,
+                Priority = QueuedByHand(state, t) ? t.Priority.ToString() : null,
+                Held = QueuedByHand(state, t) ? t.Held : null,
                 History = Capture(t.History),
+                Purpose = t.Purpose.ToString(),
+                ForJob = t.ForJob?.Value,
+                ForOrder = t.ForOrder?.Value,
             }).ToList(),
             Retired = state.Tasks.Retired.Select(t => t.Value).ToList(),
         },
@@ -366,6 +350,24 @@ public static class WorldSave
                 Held = p.Held,
                 LastProgressAtTick = p.LastProgressAtTick,
             }).ToList(),
+        },
+        Orders = new OrdersDto
+        {
+            NextOrderId = state.Orders.NextOrderId,
+            Orders = state.Orders.All.Select(o => new OrderDto
+            {
+                Id = o.Id.Value,
+                GoalItem = o.Goal.Item.Value,
+                GoalQuantity = o.Goal.Quantity,
+                Destination = o.Destination?.Value,
+                AssemblyTarget = o.AssemblyTarget?.Value,
+                PlacedAtTick = o.PlacedAtTick,
+                Jobs = o.Jobs.Select(j => j.Value).ToList(),
+                State = o.State.ToString(),
+                Held = o.Held,
+                Delivered = o.Delivered,
+            }).ToList(),
+            Ranked = state.Orders.Ranked.Select(o => o.Id.Value).ToList(),
         },
         Missions = new MissionsDto
         {
@@ -451,6 +453,108 @@ public static class WorldSave
             }).ToList(),
         },
     };
+
+    /// <summary>
+    /// Restores the orders, and reports every way the book and the tasks could disagree rather than
+    /// mending one: a job that names no production task with a run count, a plan's task, or another
+    /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
+    /// order in that room has; and a haul naming an order or job that is gone. Any of them, loaded,
+    /// would have a room call kits for work nobody ordered or an order wait on a job that cannot run.
+    /// </summary>
+    private static void Restore(OrdersDto dto, WorldState state, SaveFields read, List<SaveError> errors)
+    {
+        var orders = new List<Order>();
+        var ids = new HashSet<OrderId>();
+        var owners = new Dictionary<TaskId, OrderId>();
+        var orderDtos = read.List(dto.Orders, "orders.orders");
+        for (var i = 0; i < orderDtos.Count; i++)
+        {
+            var o = orderDtos[i];
+            var at = $"orders.orders[{i}]";
+            var order = new Order
+            {
+                Id = new OrderId(read.Value(o.Id, $"{at}.id")),
+                Goal = new ItemAmount(
+                    new ItemId(read.Text(o.GoalItem, $"{at}.goalItem")),
+                    read.Value(o.GoalQuantity, $"{at}.goalQuantity")),
+                Destination = o.Destination is null ? null : new StorageId(o.Destination),
+                AssemblyTarget = o.AssemblyTarget is null ? null : new ExecutorId(o.AssemblyTarget),
+                PlacedAtTick = read.Value(o.PlacedAtTick, $"{at}.placedAtTick"),
+                Jobs = read.List(o.Jobs, $"{at}.jobs").Select(j => new TaskId(j)).ToList(),
+                State = read.Enum<OrderState>(o.State, $"{at}.state"),
+                Held = read.Value(o.Held, $"{at}.held"),
+                Delivered = read.Value(o.Delivered, $"{at}.delivered"),
+            };
+
+            if (!ids.Add(order.Id))
+            {
+                errors.Add(new SaveError($"{at}.id", $"order {order.Id} is saved twice."));
+                continue;
+            }
+
+            foreach (var job in order.Jobs)
+            {
+                if (state.Tasks.Task(job) is not { Script.Action: Produce { Runs: not null } })
+                {
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no production task with a run count."));
+                }
+                else if (state.Plans.Owning(job) is { } plan)
+                {
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} is a task of plan {plan.Id}."));
+                }
+                else if (!owners.TryAdd(job, order.Id))
+                {
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} is already a job of order {owners[job]}."));
+                }
+            }
+
+            orders.Add(order);
+        }
+
+        var ranked = read.List(dto.Ranked, "orders.ranked").Select(r => new OrderId(r)).ToList();
+        var active = orders.Where(o => !o.IsFinished).Select(o => o.Id).ToHashSet();
+        if (ranked.Count != active.Count || ranked.Distinct().Count() != ranked.Count || !ranked.All(active.Contains))
+        {
+            errors.Add(new SaveError(
+                "orders.ranked", "the rank must list every unfinished order once, and nothing else."));
+            ranked.Clear();
+        }
+
+        state.Orders.Restore(orders, ranked);
+
+        for (var i = 0; i < state.Vessel.Facilities.Count; i++)
+        {
+            var facility = state.Vessel.Facilities[i];
+            if (facility.Batch is { } batch
+                && (state.Orders.Owning(batch.Job) is null || state.Tasks.Task(batch.Job)?.ExecutorId != facility.Id))
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].batch.job", $"job {batch.Job} is no order's job in '{facility.Id}'."));
+            }
+        }
+
+        for (var i = 0; i < state.Tasks.All.Count; i++)
+        {
+            var task = state.Tasks.All[i];
+            if (task.ForOrder is { } forOrder && state.Orders.Find(forOrder) is null)
+            {
+                errors.Add(new SaveError($"tasks.tasks[{i}].forOrder", $"names no order {forOrder}."));
+            }
+
+            if (task.ForJob is { } forJob && state.Orders.Owning(forJob) is null)
+            {
+                errors.Add(new SaveError($"tasks.tasks[{i}].forJob", $"names no order's job {forJob}."));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a task was queued by hand, and so carries its own priority and held flag: one that is
+    /// no plan's task, no order's job and no kernel haul. A plan's task reads its plan's, a job its
+    /// order's, and a haul serves the room that called it and has neither.
+    /// </summary>
+    private static bool QueuedByHand(WorldState state, TaskInstance task) =>
+        state.Plans.Owning(task.Id) is null && state.Orders.Owning(task.Id) is null && task.Purpose == HaulPurpose.None;
 
     private static UtilizationDto Capture(UtilizationWindow window) => new()
     {
@@ -789,6 +893,17 @@ public static class WorldSave
                 BlockReason = read.OptionalEnum<PostponeReason>(f.BlockReason, $"{at}.blockReason"),
                 PowerDrawLastTick = read.Value(f.PowerDrawLastTick, $"{at}.powerDrawLastTick"),
                 Utilization = Restore(f.Utilization, $"{at}.utilization", read),
+                Program = new ProgramId(read.Text(f.Program, $"{at}.program")),
+                BatchRuns = read.Value(f.BatchRuns, $"{at}.batchRuns"),
+                Batch = f.Batch is { } batch
+                    ? new Batch
+                    {
+                        Job = new TaskId(read.Value(batch.Job, $"{at}.batch.job")),
+                        Kits = read.Value(batch.Kits, $"{at}.batch.kits"),
+                        Started = read.Value(batch.Started, $"{at}.batch.started"),
+                    }
+                    : null,
+                PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),
             };
 
             foreach (var id in read.List(f.Queue, $"{at}.queue"))
@@ -899,7 +1014,7 @@ public static class WorldSave
         }
 
         var tasks = new TaskRegistry { NextTaskId = read.Value(tasksDto.NextTaskId, "tasks.nextTaskId") };
-        var savedPriority = new List<(TaskId Task, bool Given, bool HeldGiven, string At)>();
+        var savedPriority = new List<(TaskInstance Task, bool Given, bool HeldGiven, string At)>();
 
         var taskDtos = read.List(tasksDto.Tasks, "tasks.tasks");
         for (var i = 0; i < taskDtos.Count; i++)
@@ -938,11 +1053,14 @@ public static class WorldSave
                 CompletedAtTick = t.CompletedAtTick,
                 Priority = read.OptionalEnum<Priority>(t.Priority, $"{at}.priority") ?? Priority.Normal,
                 Held = t.Held ?? false,
+                Purpose = read.Enum<HaulPurpose>(t.Purpose, $"{at}.purpose"),
+                ForJob = t.ForJob is { } forJob ? new TaskId(forJob) : null,
+                ForOrder = t.ForOrder is { } forOrder ? new OrderId(forOrder) : null,
             };
 
             task.RestoreHistory(Restore(t.History, $"{at}.history", read));
             tasks.Add(task);
-            savedPriority.Add((task.Id, t.Priority is not null, t.Held is not null, at));
+            savedPriority.Add((task, t.Priority is not null, t.Held is not null, at));
         }
 
         foreach (var id in read.List(tasksDto.Retired, "tasks.retired"))
@@ -952,6 +1070,7 @@ public static class WorldSave
 
         var progress = read.Branch(dto.Progress, "progress");
         var plansDto = read.Branch(dto.Plans, "plans");
+        var ordersDto = read.Branch(dto.Orders, "orders");
         var missionsDto = read.Branch(dto.Missions, "missions");
         var alertsDto = read.Branch(dto.Alerts, "alerts");
         var journalDto = read.Branch(dto.Journal, "journal");
@@ -978,6 +1097,10 @@ public static class WorldSave
                 NextPlanId = plansDto is null ? 0 : read.Value(plansDto.NextPlanId, "plans.nextPlanId"),
             },
             Claims = new ClaimLedger(),
+            Orders = new OrderBook
+            {
+                NextOrderId = ordersDto is null ? 0 : read.Value(ordersDto.NextOrderId, "orders.nextOrderId"),
+            },
             Missions = new MissionLedger
             {
                 NextMissionId = missionsDto is null ? 0 : read.Value(missionsDto.NextMissionId, "missions.nextMissionId"),
@@ -1042,37 +1165,42 @@ public static class WorldSave
                 Held = read.Value(p.Held, $"{at}.held"),
 
                 // The one plan field that may be absent, the way a utilization window's `held` may
-                // be. K8 appended it after version 4 without a bump, so every save from before K8
-                // (version 1 to 3, whose upgraders know nothing of it, and early version 4) lacks
-                // it. Such a plan has made no progress anyone measured, so the clock the waiting
-                // alert reads starts at its commit, as it did when the field was first read.
+                // be. K8 appended it after version 4 without a bump, and it is still read as
+                // optional. A plan without it has made no progress anyone measured, so the clock the
+                // waiting alert reads starts at its commit, as it did when the field was first read.
                 LastProgressAtTick = p.LastProgressAtTick ?? committedAt,
             });
         }
 
-        // Membership decides which answer is the right one, so this waits until every plan is
-        // recorded. Two answers to one question are reported, never reconciled by guessing.
-        foreach (var (task, given, heldGiven, at) in savedPriority)
+        if (ordersDto is not null)
         {
+            Restore(ordersDto, state, read, errors);
+        }
+
+        // Membership decides which answer is the right one, so this waits until every plan and
+        // order is recorded. Two answers to one question are reported, never reconciled by guessing.
+        foreach (var (instance, given, heldGiven, at) in savedPriority)
+        {
+            var task = instance.Id;
             var plan = state.Plans.Owning(task);
-            if (plan is not null && heldGiven)
+            var byHand = QueuedByHand(state, instance);
+            var owner = plan is not null ? $"belongs to plan {plan.Id}, whose"
+                : state.Orders.Owning(task) is { } order ? $"is a job of order {order.Id}, whose"
+                : $"is a {instance.Purpose} haul, which has no";
+            if (!byHand && heldGiven)
             {
-                errors.Add(new SaveError(
-                    $"{at}.held",
-                    $"task {task} belongs to plan {plan.Id}, whose held flag it reads; it carries none of its own."));
+                errors.Add(new SaveError($"{at}.held", $"task {task} {owner} held flag it reads; it carries none of its own."));
             }
-            else if (plan is null && !heldGiven)
+            else if (byHand && !heldGiven)
             {
                 errors.Add(new SaveError($"{at}.held", $"task {task} has no plan, so it needs a held flag."));
             }
 
-            if (plan is not null && given)
+            if (!byHand && given)
             {
-                errors.Add(new SaveError(
-                    $"{at}.priority",
-                    $"task {task} belongs to plan {plan.Id}, whose priority it reads; it carries none of its own."));
+                errors.Add(new SaveError($"{at}.priority", $"task {task} {owner} priority it reads; it carries none of its own."));
             }
-            else if (plan is null && !given)
+            else if (byHand && !given)
             {
                 errors.Add(new SaveError($"{at}.priority", $"task {task} has no plan, so it needs a priority."));
             }
@@ -1640,11 +1768,39 @@ public static class WorldSave
                     $"no schematic '{configured}' in the catalog loaded."));
             }
 
+            // A program the catalog lost is listed, never swapped for the first one: the room would
+            // then call and send home by rules the player never chose.
+            if (catalog.Program(facility.Program) is null)
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].program",
+                    $"no program '{facility.Program}' in the catalog loaded."));
+            }
+
             if (facility.Space.SupplyLine is { } supply && state.Vessel.Transports.All(t => t.Id != supply))
             {
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].space.supplyLine",
                     $"'{facility.Id}' names a supply line '{supply}' the vessel has no line for."));
+            }
+        }
+
+        for (var i = 0; i < state.Orders.All.Count; i++)
+        {
+            var order = state.Orders.All[i];
+            if (catalog.Item(order.Goal.Item) is null)
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].goalItem", $"no item '{order.Goal.Item}' in the catalog loaded."));
+            }
+
+            if (order.Destination is { } destination && state.Vessel.Storages.All(s => s.Id != destination))
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].destination", $"names no storage '{destination}' aboard."));
+            }
+
+            if (order.AssemblyTarget is { } target && state.Vessel.Facilities.All(f => f.Id != target))
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].assemblyTarget", $"names no facility '{target}' aboard."));
             }
         }
 
@@ -1805,142 +1961,5 @@ public static class WorldSave
             var kind = target.Kind.ToString().ToLowerInvariant();
             errors.Add(new SaveError(path, $"names no {kind} '{target.Id}'."));
         }
-    }
-}
-
-/// <summary>
-/// One step of the version chain: reads a world written at <see cref="From"/> and hands back the
-/// shape the next version expects.
-/// </summary>
-public interface ISaveUpgrader
-{
-    int From { get; }
-
-    WorldStateDto Upgrade(WorldStateDto older);
-}
-
-/// <summary>
-/// Version 1 to 2: priority moves from each task onto its plan (K6a). A version 1 save from K2
-/// carried a priority on every task, and a plan's tasks all carried the plan's, because the only
-/// way to set one was <c>SetPriority(PlanId)</c>; the plan takes the highest among them, which is
-/// that value. A version 1 save from before K2 carried none, and everything becomes
-/// <c>Normal</c>, which is what it was. Nothing was held in version 1.
-/// <para>Unreachable: every save older than version 5 is refused before the chain runs. Kept as the seam.</para>
-/// </summary>
-internal sealed class PriorityMovesOntoThePlan : ISaveUpgrader
-{
-    public int From => 1;
-
-    public WorldStateDto Upgrade(WorldStateDto older)
-    {
-        var tasks = older.Tasks?.Tasks ?? Array.Empty<TaskDto>();
-        var byId = new Dictionary<long, TaskDto>();
-        foreach (var task in tasks)
-        {
-            if (task.Id is { } id)
-            {
-                byId[id] = task;
-            }
-        }
-
-        var owned = new HashSet<long>();
-        var plans = new List<PlanDto>();
-        foreach (var plan in older.Plans?.Plans ?? Array.Empty<PlanDto>())
-        {
-            var highest = Priority.Normal;
-            var seen = false;
-            foreach (var id in plan.SpawnedTasks ?? Array.Empty<long>())
-            {
-                owned.Add(id);
-                if (byId.TryGetValue(id, out var task)
-                    && task.Priority is { } named
-                    && Enum.TryParse<Priority>(named, out var priority)
-                    && (!seen || priority > highest))
-                {
-                    highest = priority;
-                    seen = true;
-                }
-            }
-
-            plans.Add(plan with { Priority = highest.ToString(), Held = false });
-        }
-
-        var upgradedTasks = tasks
-            .Select(t => t.Id is { } id && owned.Contains(id)
-                ? t with { Priority = null }
-                : t with { Priority = t.Priority ?? nameof(Priority.Normal) })
-            .ToList();
-
-        return older with
-        {
-            Tasks = older.Tasks is null ? null : older.Tasks with { Tasks = upgradedTasks },
-            Plans = older.Plans is null ? null : older.Plans with { Plans = plans },
-        };
-    }
-}
-
-/// <summary>
-/// Version 2 to 3: the claims ledger (K6b). Nothing was held before it existed, so an upgraded
-/// world starts with no holdings; each active plan claims at the next arrival at a storage it
-/// withdraws from, which is when the invariant is next re-established.
-/// <para>Unreachable: every save older than version 5 is refused before the chain runs. Kept as the seam.</para>
-/// </summary>
-internal sealed class ClaimsStartEmpty : ISaveUpgrader
-{
-    public int From => 2;
-
-    public WorldStateDto Upgrade(WorldStateDto older) => older with { Claims = Array.Empty<ClaimDto>() };
-}
-
-/// <summary>
-/// Version 3 to 4: a task queued by hand can be held (K6c). Nothing could hold one before, so
-/// every plan-less task loads released, and a plan task carries no flag of its own, as it carries
-/// no priority.
-/// <para>Unreachable: every save older than version 5 is refused before the chain runs. Kept as the seam.</para>
-/// </summary>
-internal sealed class NothingQueuedByHandWasHeld : ISaveUpgrader
-{
-    public int From => 3;
-
-    public WorldStateDto Upgrade(WorldStateDto older)
-    {
-        var owned = new HashSet<long>(
-            (older.Plans?.Plans ?? Array.Empty<PlanDto>()).SelectMany(p => p.SpawnedTasks ?? Array.Empty<long>()));
-        var tasks = (older.Tasks?.Tasks ?? Array.Empty<TaskDto>())
-            .Select(t => t with { Held = t.Id is { } id && owned.Contains(id) ? null : false })
-            .ToList();
-
-        return older with { Tasks = older.Tasks is null ? null : older.Tasks with { Tasks = tasks } };
-    }
-}
-
-/// <summary>
-/// Version 5 to 6: each slot has a space, and the vessel a preparation of bare slots (unfinished
-/// vessel spec Decision 9). No released build wrote either, so every facility in a version 5 save
-/// stood in ready hull with no price and no supply line, and the vessel had nothing to prepare,
-/// which is exactly what this writes. A version 5 save of a scenario that opens slots bare is then
-/// drift, because the scenario names supply lines the save has not got, and it is reported rather
-/// than guessed at.
-/// </summary>
-internal sealed class EverySpaceWasReady : ISaveUpgrader
-{
-    public int From => 5;
-
-    public WorldStateDto Upgrade(WorldStateDto older)
-    {
-        if (older.Vessel is not { } vessel)
-        {
-            return older;
-        }
-
-        var ready = new SpaceDto { State = nameof(SpaceState.Ready), Price = 0, Fitted = 0, SupplyLine = null };
-        return older with
-        {
-            Vessel = vessel with
-            {
-                Facilities = vessel.Facilities?.Select(f => f with { Space = ready }).ToList(),
-                Preparation = null,
-            },
-        };
     }
 }

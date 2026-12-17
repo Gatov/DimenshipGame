@@ -32,6 +32,7 @@ public sealed partial class SimulationEngine : IWorldView
     private readonly StorageMath _storage;
     private readonly RoomBudget _budget;
     private readonly EngineWorldView _view;
+    private readonly EngineOrderWorld _orders;
     private readonly SnapshotBuilder _snapshots;
 
     private bool _starvedThisTick;
@@ -95,6 +96,7 @@ public sealed partial class SimulationEngine : IWorldView
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
         _budget = new RoomBudget(catalog, state, _resolve, _storage);
         _view = new EngineWorldView(catalog, state, _resolve, _storage, _budget, Acceptance);
+        _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance, _view);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage);
 
         Snapshot = BuildSnapshot();

@@ -246,7 +246,7 @@ public static class OrderPlanner
                 schematic = ChooseRecipe(candidates, deficit);
             }
 
-            var runs = IntMath.CeilDiv(deficit, schematic.Output.Quantity);
+            var runs = RunsFor(deficit, schematic);
             if (runs > int.MaxValue)
             {
                 _refusal = $"{schematic.Id} would need more runs than one job can hold.";
@@ -332,8 +332,10 @@ public static class OrderPlanner
 
             foreach (var candidate in candidates)
             {
-                var runs = IntMath.CeilDiv(deficit, candidate.Output.Quantity);
-                if (candidate.Inputs.All(input => Left(input.Item) >= input.Quantity * runs))
+                // A recipe that would need more runs than a job holds is refused whichever is chosen,
+                // and its runs times an input would overflow the cover sum, so it is never cover.
+                var runs = RunsFor(deficit, candidate);
+                if (runs <= int.MaxValue && candidate.Inputs.All(input => Left(input.Item) >= input.Quantity * runs))
                 {
                     return candidate;
                 }
@@ -351,6 +353,18 @@ public static class OrderPlanner
             }
 
             return candidates[0];
+        }
+
+        /// <summary>
+        /// The runs that make <paramref name="deficit"/>, rounded up, worked out by quotient and
+        /// remainder. <see cref="IntMath.CeilDiv"/> adds before it divides, which wraps a goal near
+        /// the largest long into negative runs: a job that would "make" a negative amount and plan
+        /// negative inputs beneath it rather than being refused.
+        /// </summary>
+        private static long RunsFor(long deficit, SchematicDefinition schematic)
+        {
+            var per = schematic.Output.Quantity;
+            return deficit / per + (deficit % per == 0 ? 0 : 1);
         }
 
         /// <summary>What storage has left of an item once this order's need of it so far is counted.</summary>
@@ -496,10 +510,20 @@ public static class OrderPlanner
         /// Whether storage would be over full once every job has run: each job's inputs called out of
         /// it and its output put back, less what goes to the hangar instead (Decision 5). Netted per
         /// item, so an intermediate the order makes and uses again counts only for what is left over.
+        /// A goal delivered to a slot passes through storage and leaves it, so it is taken off again:
+        /// counted as staying, 300 bulkheads bound for a slot would warn of an overfill that never comes.
         /// </summary>
         private bool WillOverfill()
         {
             var change = new Dictionary<ItemId, long>();
+            var goal = _request.Goal;
+            var leaves = (_request.Destination is { } destination && destination != _world.Storage)
+                || _request.AssemblyTarget is not null;
+            if (leaves && _world.HangarFor(goal.Item) is null)
+            {
+                change[goal.Item] = -goal.Quantity;
+            }
+
             foreach (var (schematic, runs) in _made)
             {
                 foreach (var input in schematic.Inputs)
