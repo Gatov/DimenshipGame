@@ -45,7 +45,10 @@ public sealed partial class SimulationEngine
     /// rooms wanting the last kit the higher-ranked order's gets all of it, and then the order's
     /// delivery sends what is free on to its slot (<see cref="Deliver"/>), so a delivery and a room
     /// wanting the same stock are ranked by their orders too. A room with no job says whether it has
-    /// none or only held ones.
+    /// none or only held ones, unless goods leaving it cannot go home for want of room there: then it
+    /// says storage is full, as the spec has every room do when storage fills. Its order cannot complete
+    /// until those goods land, so <c>NoOrders</c> there hid a wait and its cause (random play, Unfinished
+    /// seed 911).
     /// </summary>
     private void CallBatches()
     {
@@ -55,7 +58,8 @@ public sealed partial class SimulationEngine
             if (room.Built && RunsProgram(room) && IsEmpty(room)
                 && (!firsts.TryGetValue(room.Id, out var first) || first.Job is null))
             {
-                SetWait(room, firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
+                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
+                    : firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
             }
         }
 
