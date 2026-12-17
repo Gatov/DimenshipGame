@@ -35,7 +35,7 @@ namespace Dimenship.Replay;
 /// when bare, order everything its space still owes in one order (the projection offers the whole
 /// remainder, and nothing while an order still sends it), and order its construction once the space
 /// is ready.</item>
-/// <item>A room or the pad says storage is full: eject <see cref="EjectAtOnce"/> of the mined
+/// <item>A room or the pad says the hold is full: eject <see cref="EjectAtOnce"/> of the mined
 /// material, or all of it that is free if less (<see cref="MakeRoom"/>).</item>
 /// <item>A room has waited <see cref="PatienceTicks"/> for something nobody is making that mining
 /// does not bring: cancel its order (<see cref="Unblock"/>), which the steps above order again from
@@ -288,14 +288,19 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// Step 6: storage is full, so make room the way that always works (room programs spec, Decision 5):
     /// eject <see cref="EjectAtOnce"/> of the mined material, or all of it that is free if less. The
     /// mined material because it is what mining fills the hold with and what the policy can always
-    /// fetch more of. Full is what the rooms and the pad say: a room reading
-    /// <see cref="RoomWait.StorageFull"/>, or an unload off the pad's hold waiting for room in storage.
+    /// fetch more of. Full is what the rooms and the pad say, and only of the hold: a room reading
+    /// <see cref="RoomWait.StorageFull"/> with goods on their way out of it to the hold, or an unload off
+    /// the pad's hold waiting for room in storage. A room full because its bot cannot go home to a full
+    /// hangar is left alone, because throwing Matter Mix out of the hold makes no room in a hangar.
     /// Nothing else is thrown out, and nothing is ejected while there is none of it free.
     /// </summary>
     private static void MakeRoom(ControllerContext context, Rules rules)
     {
         var snapshot = context.Snapshot;
-        var roomFull = snapshot.Executors.Any(e => e.Built && e.Room is { Wait: RoomWait.StorageFull });
+        var roomFull = snapshot.Executors.Any(e => e.Built && e.Room is { Wait: RoomWait.StorageFull }
+            && snapshot.Tasks.Any(t => t.State != TaskState.Complete
+                && t.Action is Transfer { From: var from, To: var to }
+                && from == e.LocalStorage && to == context.Hold));
         var padFull = snapshot.Tasks.Any(t => t.State != TaskState.Complete
             && t.LastReason == PostponeReason.DestinationFull
             && t.Action is Transfer { From: var from, To: var to }

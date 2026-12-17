@@ -70,10 +70,12 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `SpacePreparation.Remainder` offers and withdraws while an order sends it), each move through a shell
   projection. The first space waits for Pad 1 because preparing first spent the opening metals' factory
   time. Two moves are a sensible player's answers to the rules' two visible stops, in the policy's own
-  code and never the kernel's: a room or the pad saying storage is full ejects 10,000 kg of Matter Mix
-  (or all that is free), and a room that has said for a minute that it lacks something nobody is making,
+  code and never the kernel's: the pad, or a room with goods going home to the hold, saying storage is full
+  ejects 10,000 kg of Matter Mix (or all that is free; never for a full hangar, which an eject cannot help), and a room that has said for a minute that it lacks something nobody is making,
   mined material excepted, has its order cancelled, which the other moves order again. With no build
-  order they decide nothing. The report then gains a `Facilities finished` table. Neither policy nor the
+  order they decide nothing. The report then gains a `Facilities finished` table, with the ejects and the
+  mining counted up to the last facility built and over the whole run (`ReplayResult.Ejected`, `.Mined`):
+  a run goes on to its `endTick`, so whole-run counts are not what finishing took. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`, which keeps its own two policies and its
   non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter
   "TestCategory!=Slow"` skips it): four first choices, two policies and batch 1 and 5, sixteen runs, none

@@ -65,9 +65,10 @@ public class UnfinishedPlayTests
     private const long Further = 100_000;
 
     /// <summary>
-    /// A run that has built nothing for this long is stalled, and fails: no slot of the unfinished
-    /// vessel took half of it between two builds in any of the sixteen runs measured (room programs
-    /// plan, Task 9).
+    /// A run that has built nothing for this long is stalled, and fails (room programs plan, Task 9). In
+    /// the sixteen runs measured the longest wait between two builds was 13,732 ticks (Launch Pad Beta
+    /// first, relaxed, batch 1: Factory Gamma at 37,988 after Factory Beta at 24,256), so the bar sits
+    /// 6,268 ticks, under half as much again, above the slowest real wait.
     /// </summary>
     private const long Stalled = 20_000;
 
@@ -96,8 +97,12 @@ public class UnfinishedPlayTests
         var first = result.Built[0].Tick!.Value;
         Assert.That(result.Built.Skip(1).Select(b => b.Tick!.Value), Has.All.GreaterThan(first),
             "the first choice should be the first finished");
+        var last = result.Built.Max(b => b.Tick!.Value);
+        var ejects = result.Ejected.Where(f => f.Tick <= last).ToList();
         TestContext.Out.WriteLine(
-            $"{file} {policy} batch {batch}: " + string.Join(", ", result.Built.Select(b => $"{b.Facility} {b.Tick}")));
+            $"{file} {policy} batch {batch}: " + string.Join(", ", result.Built.Select(b => $"{b.Facility} {b.Tick}"))
+            + $"; up to {last}: {ejects.Count} ejects, {ejects.Sum(f => f.Quantity) / Units.MilliPerUnit} kg ejected, "
+            + $"{result.Mined.Where(f => f.Tick <= last).Sum(f => f.Quantity) / Units.MilliPerUnit} kg mined");
     }
 
     /// <summary>
@@ -135,13 +140,16 @@ public class UnfinishedPlayTests
         }
     }
 
-    [TestCase("attentive")]
-    [TestCase("relaxed")]
-    public void Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks(string policy)
+    [TestCase("attentive", 1)]
+    [TestCase("attentive", 5)]
+    [TestCase("relaxed", 1)]
+    [TestCase("relaxed", 5)]
+    public void Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks(string policy, int batch)
     {
         // Room programs spec, "How we know it works", item 4: the opening is Pad 1's unit and the first
-        // miner, both ordered at tick 0 from the opening hold, which pays for both exactly.
-        var script = Unfinished("first-reactor_b.json") with { EndTick = 600 };
+        // miner, both ordered at tick 0 from the opening hold, which pays for both exactly. At both batch
+        // sizes the sixteen runs are measured at, since the measurements review claims both.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 600, Batch = batch };
         var watch = new Watch(Policies.Create(policy)!);
 
         var result = Replay.Run(
@@ -154,7 +162,7 @@ public class UnfinishedPlayTests
         Assert.That(watch.PadBuiltAt, Is.Not.Null.And.LessThanOrEqualTo(600), "Pad 1 is built within 600 ticks");
         Assert.That(watch.Trips, Is.Not.Empty, "the first miner has flown within 600 ticks");
         Assert.That(watch.Trips[0].Departed, Is.LessThanOrEqualTo(600));
-        TestContext.Out.WriteLine($"{policy}: Pad 1 built at {watch.PadBuiltAt}, first miner flies at {watch.Trips[0].Departed}");
+        TestContext.Out.WriteLine($"{policy} batch {batch}: Pad 1 built at {watch.PadBuiltAt}, first miner flies at {watch.Trips[0].Departed}");
     }
 
     [Test]
@@ -183,6 +191,9 @@ public class UnfinishedPlayTests
         Assert.That(watch.PadBuiltAt, Is.EqualTo(146), "Pad 1 is built the tick its unit lands");
         Assert.That(watch.Trips, Is.EqualTo(new[] { (222L, MissionPhase.Delivered), (448L, MissionPhase.Preparing) }),
             "one trip home, and the next leaving as soon as the hold is unloaded");
+        Assert.That(result.Mined.Select(f => (f.Tick, f.Item.Value)), Is.EqualTo(new[] { (432L, "matter_mix") }),
+            "the first trip's yield, counted as it lands");
+        Assert.That(result.Ejected, Is.Empty, "nothing is full yet");
         Assert.That(watch.PreparingAt, Is.Not.Null.And.GreaterThanOrEqualTo(watch.PadBuiltAt!.Value),
             "the first space is prepared only once Pad 1 is built");
         Assert.That(

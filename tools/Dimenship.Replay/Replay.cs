@@ -86,6 +86,14 @@ public sealed record ControllerCommands(string Kind, int Accepted, int Refused);
 public sealed record EndStock(ItemId Item, long Amount);
 
 /// <summary>
+/// An amount of one item that left or reached the vessel at a tick: an accepted eject, or a trip's
+/// yield landing in its pad's hold. Kept with its tick so the report can count it up to any tick,
+/// because a run goes on past its last slot to its <c>endTick</c> and whatever it did then is no part
+/// of what finishing took (task 9 review, Important 1).
+/// </summary>
+public sealed record Flow(long Tick, ItemId Item, long Quantity);
+
+/// <summary>
 /// Everything a replay measured. Integers only, ratios in permille, and every list in the
 /// declaration order of the content or script it came from.
 /// <para>
@@ -93,6 +101,10 @@ public sealed record EndStock(ItemId Item, long Amount);
 /// when it was not by the end of the run, and empty when the script names no build order. It is
 /// the unfinished vessel's measure (spec, "How we know it works"): when each facility of one first
 /// choice is finished, under one way of playing.
+/// </para>
+/// <para>
+/// <see cref="Ejected"/> is every accepted eject, scripted or the controller's, and <see cref="Mined"/>
+/// every trip's yield as it landed in its pad's hold, each in the order it happened.
 /// </para>
 /// </summary>
 public sealed record ReplayResult(
@@ -115,6 +127,8 @@ public sealed record ReplayResult(
     IReadOnlyList<FacilityTime> FacilityTime,
     IReadOnlyList<UnfinishedTask> Unfinished,
     IReadOnlyList<(ExecutorId Facility, long? Tick)> Built,
+    IReadOnlyList<Flow> Ejected,
+    IReadOnlyList<Flow> Mined,
     string FinalStateSha256);
 
 /// <summary>
@@ -168,7 +182,7 @@ public static class Replay
 
         var engine = SimulationEngine.NewGame(catalog, scenario);
         SetRooms(engine, script);
-        var run = new Accumulators(engine, script.BuildOrder);
+        var run = new Accumulators(engine, catalog, script.BuildOrder);
         var context = new ControllerContext(run, catalog, scenario, script.BuildOrder);
 
         for (var now = 0L; ; now++)
@@ -225,6 +239,8 @@ public static class Replay
             run.Time(),
             run.Unfinished(script.Demands.Concat(run.Orders)),
             run.Built,
+            run.Ejected,
+            run.Mined,
             hash);
     }
 
@@ -262,6 +278,7 @@ public static class Replay
     internal sealed class Accumulators
     {
         private readonly SimulationEngine _engine;
+        private readonly ContentCatalog _catalog;
         private readonly Dictionary<string, DemandState> _demands = new(StringComparer.Ordinal);
         private readonly Dictionary<OrderId, DemandState> _byOrder = new();
         private readonly Dictionary<ItemId, (long Sum, long Peak)> _material = new();
@@ -276,9 +293,10 @@ public static class Replay
         private long _seen;
         private long _samples;
 
-        public Accumulators(SimulationEngine engine, IReadOnlyList<ExecutorId> buildOrder)
+        public Accumulators(SimulationEngine engine, ContentCatalog catalog, IReadOnlyList<ExecutorId> buildOrder)
         {
             _engine = engine;
+            _catalog = catalog;
             _seen = engine.Snapshot.TotalEventsEmitted;
             _built = buildOrder.Select(f => (f, (long?)null)).ToList();
         }
@@ -290,6 +308,20 @@ public static class Replay
         public IReadOnlyList<(ExecutorId Facility, long? Tick)> Built => _built;
 
         public int Interventions { get; private set; }
+
+        /// <summary>Every accepted eject, in the order made.</summary>
+        public List<Flow> Ejected { get; } = new();
+
+        /// <summary>Every trip's yield, as it landed.</summary>
+        public List<Flow> Mined { get; } = new();
+
+        private void Record(Command command, CommandResult result)
+        {
+            if (command is EjectStock eject && result is not CommandRefused)
+            {
+                Ejected.Add(new Flow(_engine.Snapshot.Tick, eject.Item, eject.Quantity));
+            }
+        }
 
         /// <summary>Room picks that moved a job off the room the planner chose (E3). Each is also an
         /// intervention, because a player picking a room has made a decision.</summary>
@@ -329,6 +361,7 @@ public static class Replay
         public CommandResult Execute(Command command)
         {
             var result = _engine.Execute(command);
+            Record(command, result);
             var kind = command.GetType().Name;
             var at = _controllerCommands.FindIndex(c => c.Kind == kind);
             if (at < 0)
@@ -445,7 +478,9 @@ public static class Replay
                 _ => throw new InvalidOperationException($"Unknown command kind {scripted.Kind}."),
             };
 
-            switch (_engine.Execute(command))
+            var outcome = _engine.Execute(command);
+            Record(command, outcome);
+            switch (outcome)
             {
                 case CommandRefused refused:
                     CommandOutcomes.Add(new CommandOutcome(scripted, refused.Reason));
@@ -475,6 +510,21 @@ public static class Replay
                 {
                     case EventCode.OrderCompleted when _byOrder.TryGetValue(new OrderId(e.Data["order"]), out var demand):
                         demand.ReadyAtTick ??= e.Tick;
+                        break;
+
+                    case EventCode.ExpeditionReturned:
+                        // What landed is the site's yield as the craft's hold caps it, the one reading the
+                        // kernel lands (SiteWork.YieldsOf); a site with no sorties lands its yields whole.
+                        var mission = snapshot.Missions.Single(m => m.Id.Value == e.Data["mission"]);
+                        if (mission.Work.Item is { } mined)
+                        {
+                            Mined.Add(new Flow(e.Tick, mined, mission.Work.Amount));
+                        }
+                        else if (_catalog.Stratum(mission.Site) is { } site)
+                        {
+                            Mined.AddRange(site.Yields.Select(y => new Flow(e.Tick, y.Item, y.Quantity)));
+                        }
+
                         break;
 
                     case EventCode.FacilityBuilt:

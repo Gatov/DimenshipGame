@@ -18,8 +18,10 @@ lives.
 ## 1. The hold fills and blocks the third slot
 
 **Closed (room programs, Task 9).** Every first choice finishes all four slots under both players, at batch 1
-and at batch 5. The attentive player ejects Matter Mix when a room or the pad says storage is full, as a person
-would (room programs spec, Decision 5); that is what it lacked here. The new table is beside the old one below,
+and at batch 5. The attentive player ejects Matter Mix when the hold is full, as a person would (room programs
+spec, Decision 5); that is what it lacked here. It still mines several times what it uses (888 to 1,496 t by its
+fourth slot, against about 400 t for the relaxed player, which never ejects before its last slot), so the hold
+fills because it never stops mining, not because storage is too small. The new table is beside the old one below,
 and all sixteen runs are in the measurements review, section 5.
 
 **What happens.** Measured again after the kilogram economy (Task 6 of

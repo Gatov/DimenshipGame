@@ -267,8 +267,8 @@ choice, under the two ways of playing (`attentive` relaunches the craft the tick
 `relaxed` rests ten minutes), with every room at batch 1 (its own) and at batch 5 (the script's `batch`):
 sixteen runs, none ignored. Each slot's bulkheads are one order for what its space still owes, and each
 construction unit an order into the slot's buffer, as BUILD sends it; the trips are unloaded with UNLOAD.
-The player ejects 10,000 kg of Matter Mix, or all of it that is free, whenever a room or the pad says
-storage is full, and cancels an order whose room has said for a game minute that it lacks something nobody
+The player ejects 10,000 kg of Matter Mix, or all of it that is free, whenever the pad, or a room with goods
+going home to the hold, says storage is full, and cancels an order whose room has said for a game minute that it lacks something nobody
 is making (mined material excepted, because it is flying miners for it). Both moves are the player's own,
 written in `UnfinishedPlay`; the kernel does nothing for it. No price, speed, program time, starting stock
 or test bar was changed.
@@ -299,10 +299,38 @@ batch sizes, inside the 600 ticks the spec allows (`Pad1IsBuilt_AndTheFirstMiner
 The slots after the first follow the build order each script names: the first choice, then the other three in
 the order reactor_b, factory_b, factory_c, dock_b.
 
-Every run finishes all four slots. Before the room programs the attentive player stalled at the third slot
-in all four of its runs, with the hold full (`docs/reviews/2026-12-16-known-issues.md`, section 1); it now
-ejects instead, 478 to 481 times a run, and finishes first. The relaxed player ejects 51 times a run. No run
-cancelled anything: the double-booking remedy is written but was not needed on these build orders. A run
+Every run finishes all four slots. A run goes on to its `endTick`, 100,000, and the player keeps mining and
+ejecting after its last slot, so what finishing took is counted only up to the tick the fourth slot was built.
+The report's `Facilities finished` section gives both, and the test prints the first (whole-run counts in
+the last two columns, labelled so):
+
+| First choice | Policy | Batch | Up to the fourth slot: ejects | t ejected | t mined | Whole run: ejects | t ejected | t mined |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| reactor_b | attentive | 1 | 91 | 910 | 1,496 | 478 | 4,780 | 5,344 |
+| reactor_b | attentive | 5 | 30 | 300 | 888 | 480 | 4,800 | 5,360 |
+| reactor_b | relaxed | 1 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+| reactor_b | relaxed | 5 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+| factory_b | attentive | 1 | 91 | 910 | 1,496 | 478 | 4,780 | 5,344 |
+| factory_b | attentive | 5 | 30 | 300 | 888 | 480 | 4,800 | 5,360 |
+| factory_b | relaxed | 1 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+| factory_b | relaxed | 5 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+| factory_c | attentive | 1 | 91 | 910 | 1,496 | 478 | 4,780 | 5,344 |
+| factory_c | attentive | 5 | 30 | 300 | 888 | 480 | 4,800 | 5,360 |
+| factory_c | relaxed | 1 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+| factory_c | relaxed | 5 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+| dock_b | attentive | 1 | 91 | 910 | 1,496 | 478 | 4,780 | 5,344 |
+| dock_b | attentive | 5 | 30 | 300 | 896 | 481 | 4,810 | 5,368 |
+| dock_b | relaxed | 1 | 0 | 0 | 408 | 51 | 510 | 1,072 |
+| dock_b | relaxed | 5 | 0 | 0 | 400 | 51 | 510 | 1,072 |
+
+The relaxed player builds all four slots on about 400 t of Matter Mix and never ejects before its last slot;
+all 51 of its ejects come after it, when the slots are done and it keeps flying. The attentive player mines 888 to 896 t (batch 5) and 1,496 t (batch 1) by its fourth slot, two to almost four
+times what the same four slots took the relaxed one, and throws 300 to 910 t of it out again: it relaunches the
+tick its hold is unloaded, so it fills the hold faster than the rooms spend it. Storage is not what is too
+small, since the relaxed player finishes with the same hold and no eject; the attentive player mines several
+times what it uses. Before the room programs the attentive player stalled at the third slot in all four of its
+runs with the hold full (`docs/reviews/2026-12-16-known-issues.md`, section 1); ejecting as a person would is
+what lets it finish now, first. No run cancelled anything: the double-booking remedy is written but was not needed on these build orders. A run
 ends near 38,000 ticks for the relaxed player whatever the batch, because mining paces it, and near 29,000
 (batch 1) or 17,400 (batch 5) for the attentive one, whose rooms are the limit, so the larger batch saves
 two fifths of its time. The first slot alone is quickest on Launch Pad Beta (3,112 to 5,778 ticks across

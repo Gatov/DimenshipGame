@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
 namespace Dimenship.Replay;
@@ -74,6 +75,23 @@ public static class ReplayReport
             {
                 Line(text, $"| {facility} | {(tick is { } t ? N(t) : "not finished")} |");
             }
+
+            // What finishing took, kept apart from what the run did after: a run goes on to its endTick
+            // and the policy keeps mining and ejecting, so whole-run counts read as the cost of the
+            // slots and are not (task 9 review, Important 1).
+            Line(text);
+            Line(text, "Ejects and mining, in milli-units, up to the last facility built and over the whole run.");
+            Line(text);
+            Line(text, "| Up to | Ejects | Ejected | Mined |");
+            Line(text, "| :--- | ---: | :--- | :--- |");
+            var built = result.Built.Where(b => b.Tick is not null).Select(b => b.Tick!.Value).ToList();
+            if (built.Count > 0)
+            {
+                var last = built.Max();
+                FlowRow(text, $"tick {N(last)}, the last facility built", result, last);
+            }
+
+            FlowRow(text, $"tick {N(result.EndTick)}, the whole run", result, result.EndTick);
         }
 
         if (result.Commands.Count > 0)
@@ -228,6 +246,32 @@ public static class ReplayReport
         Line(text, $"Final state SHA-256: `{result.FinalStateSha256}`");
 
         return text.ToString();
+    }
+
+    private static void FlowRow(StringBuilder text, string upTo, ReplayResult result, long tick)
+    {
+        var ejected = result.Ejected.Where(f => f.Tick <= tick).ToList();
+        Line(text, $"| {upTo} | {N(ejected.Count)} | {Totals(ejected)} | {Totals(result.Mined.Where(f => f.Tick <= tick))} |");
+    }
+
+    /// <summary>Each item's total, in the order its first amount came, or a dash for none.</summary>
+    private static string Totals(IEnumerable<Flow> flows)
+    {
+        var totals = new List<(ItemId Item, long Quantity)>();
+        foreach (var flow in flows)
+        {
+            var at = totals.FindIndex(t => t.Item == flow.Item);
+            if (at < 0)
+            {
+                totals.Add((flow.Item, flow.Quantity));
+            }
+            else
+            {
+                totals[at] = (flow.Item, totals[at].Quantity + flow.Quantity);
+            }
+        }
+
+        return totals.Count == 0 ? "—" : string.Join(", ", totals.Select(t => $"{N(t.Quantity)} {t.Item}"));
     }
 
     private static void DemandRow(StringBuilder text, DemandOutcome d)
