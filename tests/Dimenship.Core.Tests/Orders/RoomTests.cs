@@ -390,6 +390,104 @@ public class RoomTests
     }
 
     [Test]
+    public void AKitThatWaitsForGoodsGoingHome_SaysGoodsLeaving_NotStorageFull()
+    {
+        // The first factory unit is made and sent home with room for it in storage. The next tick the
+        // second kit (40% of the room) does not fit beside the unit (a third) and one run's output, but
+        // the unit is on its way out: that is goods leaving, and storage is not full.
+        var engine = Shipped.StockedEngine();
+        var order = Order(engine, FactoryConstructionUnit, 2_000, AssembleFactoryUnit);
+        var job = Job(engine, order);
+        while (job.CompletedRuns == 0 && engine.State.Clock.Tick < 1_000)
+        {
+            engine.Advance(1);
+        }
+
+        engine.Advance(1);
+
+        var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
+        Assert.That(Room(engine, FactoryA).Batch, Is.Null, "fixture: the second kit was not called");
+        Assert.That(Hauls(engine, HaulPurpose.Return).Where(r => r.Transfer.Item == FactoryConstructionUnit), Is.Not.Empty,
+            "fixture: the unit is on its way home");
+        Assert.That((room.Wait, room.Missing), Is.EqualTo((RoomWait.GoodsLeaving, (ItemAmount?)null)));
+        Assert.That(UtilizationWindow.CategoryOf(RoomWait.GoodsLeaving), Is.EqualTo(UtilizationCategory.WaitingForDelivery));
+
+        RunUntilComplete(engine, order.Id, 1_000);
+    }
+
+    [Test]
+    public void AMakerBehindTheWaitingJobInItsOwnRoom_IsNotSomebodyMakingIt()
+    {
+        // Both jobs are Factory Alpha's. The bulkhead is planned while storage holds its components,
+        // and they are gone before it is called; the press job that would make more is behind it in
+        // the same room, which never skips its first job, so nobody is making them.
+        var engine = WithHold(new ItemAmount(BasicMetals, 40_000_000), new ItemAmount(Component, 4_000));
+        var bulkhead = Order(engine, Bulkhead, 1_000, AssembleBulkheads, FactoryA);
+        var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
+        Assert.That((bulkhead.Jobs.Count, Job(engine, press).ExecutorId), Is.EqualTo((1, FactoryA)),
+            "fixture: one bulkhead job, and the maker in the same room");
+        var stock = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage).Stock;
+        stock.RemoveAll(s => s.Item == Component);
+
+        engine.Advance(1);
+
+        var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
+        Assert.That(
+            (room.Wait, room.Missing!.Value.Item, room.SomebodyIsMakingIt),
+            Is.EqualTo((RoomWait.MissingMaterial, Component, false)));
+    }
+
+    [Test]
+    public void GoodsThatCannotGoHome_StopTheBatchMidway_AndTheRoomSaysStorageFull()
+    {
+        // A batch of 26 bulkheads is called and has begun. Then storage is full and the room is full of
+        // bulkheads that cannot go home, between two runs: the next kit's call has no room to load
+        // into, and the bulkheads no room to go to. That is storage full, not a delivery on its way.
+        // The room is filled by hand because play does not fill it: every kit a call loads frees 0.0018
+        // of the hold, and the return line, stepped after the feed, sends 0.9 of a bulkhead home into
+        // it, so a bulkhead batch beside a full hold finishes (fix report, task 5, round 1).
+        var engine = WithHold(
+            new ItemAmount(MatterMix, 1_000),
+            new ItemAmount(BasicMetals, 30_000_000),
+            new ItemAmount(Component, 200_000));
+        Program(engine, FactoryA, Basic, 99);
+        var order = Order(engine, Bulkhead, 26_000, AssembleBulkheads, FactoryA);
+        var job = Job(engine, order);
+        while ((job.CompletedRuns < 3 || Room(engine, FactoryA).Wait != RoomWait.WaitingForDelivery)
+            && engine.State.Clock.Tick < 1_000)
+        {
+            engine.Advance(1);
+        }
+
+        var made = job.CompletedRuns;
+        KeepStorageFull(engine);
+        var buffer = engine.State.Vessel.Storages.Single(s => s.Id == FactoryABuffer).Stock;
+        var stuck = engine.Room(FactoryABuffer, Bulkhead);
+        var at = buffer.FindIndex(s => s.Item == Bulkhead);
+        buffer[at] = buffer[at] with { Amount = buffer[at].Amount + stuck };
+        for (var tick = 0; tick < 30; tick++)
+        {
+            KeepStorageFull(engine);
+            engine.Advance(1);
+        }
+
+        var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
+        Assert.That((Room(engine, FactoryA).Batch!.Kits, job.CompletedRuns, job.RunActive), Is.EqualTo((26, made, false)),
+            "fixture: the batch stopped midway, between runs");
+        Assert.That(made, Is.InRange(3, 25), "fixture: midway");
+        Assert.That(Hauls(engine, HaulPurpose.Call).Where(c => c.LoadedQuantity < c.Transfer.Quantity), Is.Not.Empty,
+            "fixture: kits of the batch are still to load");
+        Assert.That(room.Wait, Is.EqualTo(RoomWait.StorageFull));
+
+        // Space is made in storage, and the batch finishes by itself.
+        var stock = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage).Stock;
+        var mix = stock.FindIndex(s => s.Item == MatterMix);
+        stock[mix] = stock[mix] with { Amount = stock[mix].Amount - 60_000_000 };
+        RunUntilComplete(engine, order.Id, 2_000);
+        Assert.That(InHold(engine, Bulkhead), Is.EqualTo(26_000 + stuck));
+    }
+
+    [Test]
     public void TheExtractor_StillFillsStorageWithHydrogen()
     {
         var engine = Shipped.StockedEngine();

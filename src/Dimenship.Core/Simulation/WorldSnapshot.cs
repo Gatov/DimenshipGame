@@ -164,11 +164,22 @@ public enum RoomWait
     /// <summary>Storage cannot supply one whole kit of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
     MissingMaterial,
 
-    /// <summary>Output, or goods that must leave first, with no room where they go.</summary>
+    /// <summary>
+    /// Goods in the room with no room at their home: they cannot go home now, and so stand in the way
+    /// of the output or of a kit that is free in storage.
+    /// </summary>
     StorageFull,
 
     /// <summary>A run in progress the vessel could not power this tick.</summary>
     NoPower,
+
+    /// <summary>
+    /// A kit is ready in storage but finished goods still in the room are on their way out, and it
+    /// will fit once they are home. Appended last, because the save names a wait by its declared name
+    /// and the utilization reads it as waiting for delivery; without it a room making room in the
+    /// ordinary way read <see cref="StorageFull"/>, a fault the player would look for and not find.
+    /// </summary>
+    GoodsLeaving,
 }
 
 /// <summary>

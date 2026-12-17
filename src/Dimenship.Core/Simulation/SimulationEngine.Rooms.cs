@@ -125,8 +125,11 @@ public sealed partial class SimulationEngine
     /// Why a room called nothing. Missing material names the first input storage's free stock cannot
     /// make one kit of, at what the kit still lacks, and says whether anything will bring it. Every
     /// input free and still nothing called means the kit does not fit beside what is in the room, which
-    /// is goods that must leave first: storage full. A room with no built line from storage, which
-    /// content gives no planned room, reads as missing its first input, since none of it can arrive.
+    /// is goods that must leave first: storage full when one of them cannot go home now for want of room
+    /// there (<see cref="GoodsCannotGoHome"/>), and goods leaving otherwise, because a room making room
+    /// in the ordinary way is not at fault and a player told storage is full would look for a fault
+    /// and not find one. A room with no built line from storage, which content gives no planned room,
+    /// reads as missing its first input, since none of it can arrive.
     /// </summary>
     private void Refused(FacilityInstance room, SchematicDefinition schematic)
     {
@@ -137,20 +140,73 @@ public sealed partial class SimulationEngine
             if (line is null || free < input.Quantity)
             {
                 var lacks = line is null ? input.Quantity : input.Quantity - free;
-                SetWait(room, RoomWait.MissingMaterial, new ItemAmount(input.Item, lacks), SomebodyMakes(input.Item));
+                SetWait(room, RoomWait.MissingMaterial, new ItemAmount(input.Item, lacks), SomebodyMakes(room, input.Item));
                 return;
             }
         }
 
-        SetWait(room, RoomWait.StorageFull);
+        SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.GoodsLeaving);
+    }
+
+    /// <summary>
+    /// Whether goods a room has sent home cannot go now for want of room at their home: an item with
+    /// some of it still in the room and leaving (<see cref="StorageMath.Leaving"/>), whose home (its
+    /// hangar for a bot, else storage) has no room a haul may load into. That, and nothing weaker, is
+    /// what <see cref="RoomWait.StorageFull"/> names. A home with room left, however little, takes some
+    /// of them this tick, so the room is still making room and storage is not what stops it.
+    /// </summary>
+    private bool GoodsCannotGoHome(FacilityInstance room)
+    {
+        var buffer = room.LocalStorage;
+        foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock)
+        {
+            if (stored.Amount > 0
+                && _storage.Leaving(buffer, stored.Item) > 0
+                && _storage.RoomForHaul(_orders.HangarFor(stored.Item) ?? State.Vessel.Hold, stored.Item) == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a batch's own call has a kit still to load and no room in the room to load it into
+    /// (<see cref="StorageMath.RoomForHaul"/>, the measure its line loads by).
+    /// </summary>
+    private bool CallCannotLoad(FacilityInstance room, Batch batch)
+    {
+        foreach (var task in State.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose == HaulPurpose.Call
+                && task.ForJob == batch.Job
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && transfer.To == room.LocalStorage
+                && task.LoadedQuantity < quantity
+                && _storage.RoomForHaul(transfer.To, transfer.Item) == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
     /// Whether anything will make an item without the player (Decision 6): a built passive source set
     /// up for it (the extractor's hydrogen), or an unfinished order not held with a job left that makes
-    /// it. A held order is passed over, so it is making nothing until it is released.
+    /// it. A held order is passed over, so it is making nothing until it is released. A job in the
+    /// waiting room itself is passed over too: it sits behind the job that waits, and a room never
+    /// skips its first job, so it cannot run first and would read as help that never comes.
+    /// <para>
+    /// A job in another room is counted even when that room could be stuck behind something of its
+    /// own; telling which jobs can come first would be predicting the rooms, and the reading stays a
+    /// plain question of whether an order means to make it.
+    /// </para>
     /// </summary>
-    private bool SomebodyMakes(ItemId item)
+    private bool SomebodyMakes(FacilityInstance waiting, ItemId item)
     {
         if (_orders.IsMadePassively(item))
         {
@@ -167,6 +223,7 @@ public sealed partial class SimulationEngine
             foreach (var id in order.Jobs)
             {
                 if (State.Tasks.Task(id) is { IsFinished: false } job
+                    && job.ExecutorId != waiting.Id
                     && RoomList.RunsLeft(job) > 0
                     && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
                 {
@@ -183,6 +240,9 @@ public sealed partial class SimulationEngine
     /// fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
     /// once it is all in the room, starts a run and works it the same tick. A run's kit is the whole of
     /// one run's inputs present and not already sent home. A room with no batch keeps what the call said.
+    /// A kit not yet in the room is waiting for delivery, unless its call cannot load for want of room in
+    /// the room while goods there cannot go home for want of room at theirs: then nothing is on its way,
+    /// and the room is stopped by storage being full.
     /// </summary>
     private void StepRoom(FacilityInstance room)
     {
@@ -234,7 +294,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        SetWait(room, RoomWait.WaitingForDelivery);
+        SetWait(room, CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);
     }
 
     /// <summary>Whether one run's inputs are all in the room, not counting what is already on its way home.</summary>
@@ -459,7 +519,8 @@ public sealed partial class SimulationEngine
     /// readings take from it: the card and the status bar still read <see cref="ExecutorStatus"/> and
     /// <see cref="FacilityInstance.BlockReason"/> through <c>ExecutorCondition</c>, so each wait is given
     /// the old reading closest to it. Waiting for delivery reads as waiting on input, which is what it
-    /// was under the old rules.
+    /// was under the old rules, and so do goods leaving: the room waits for its kit to come in, and the
+    /// old reading for a full destination would name the fault the new wait exists to deny.
     /// </summary>
     private static void SetWait(FacilityInstance room, RoomWait wait, ItemAmount? missing = null, bool somebodyIsMakingIt = false)
     {
@@ -472,7 +533,7 @@ public sealed partial class SimulationEngine
             RoomWait.NoOrders => (ExecutorStatus.NoTasksQueued, null),
             RoomWait.ChangingOver => (ExecutorStatus.SwitchingOver, null),
             RoomWait.OrdersHeld => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
-            RoomWait.WaitingForDelivery or RoomWait.MissingMaterial
+            RoomWait.WaitingForDelivery or RoomWait.MissingMaterial or RoomWait.GoodsLeaving
                 => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientInputMaterial),
             RoomWait.StorageFull => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.DestinationFull),
             RoomWait.NoPower => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientEnergy),
