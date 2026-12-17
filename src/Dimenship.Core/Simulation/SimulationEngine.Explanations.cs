@@ -152,6 +152,15 @@ public sealed partial class SimulationEngine
         task.LastReason = reason;
         task.PostponedAtTick = State.Clock.Tick;
 
+        // A room's haul or job says why it waits on its own row and on its room, and writes no event:
+        // the room programs journal a job started, a job finished and an order complete, and nothing
+        // per haul (room programs spec, Decision 11).
+        if (task.Purpose != HaulPurpose.None || State.Orders.Owning(task.Id) is not null)
+        {
+            task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Postponed, reason);
+            return;
+        }
+
         // The other party, where the reason has one (K8). Read here, from the world as it stands at
         // the moment of postponing, so every path that postpones for these reasons names its cause
         // the same way.

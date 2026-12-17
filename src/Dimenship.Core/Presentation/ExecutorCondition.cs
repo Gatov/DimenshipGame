@@ -104,7 +104,7 @@ public sealed record ExecutorCondition(
         {
             if (task.Executor == executor.Id
                 && task is { State: TaskState.Postponed, LastReason: { } taskReason }
-                && Category(taskReason) == UtilizationCategory.WaitingOutput)
+                && Category(taskReason) == UtilizationCategory.StorageFull)
             {
                 return (ExecutorStanding.Blocked, taskReason);
             }
@@ -117,8 +117,8 @@ public sealed record ExecutorCondition(
 
         return Category(reason) switch
         {
-            UtilizationCategory.WaitingInput => (ExecutorStanding.Waiting, reason),
-            UtilizationCategory.WaitingOutput => (ExecutorStanding.Blocked, reason),
+            UtilizationCategory.MissingMaterial => (ExecutorStanding.Waiting, reason),
+            UtilizationCategory.StorageFull => (ExecutorStanding.Blocked, reason),
             UtilizationCategory.Throttled => (ExecutorStanding.Throttled, reason),
             _ => (ExecutorStanding.Held, reason),
         };

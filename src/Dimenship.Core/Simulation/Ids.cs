@@ -469,4 +469,21 @@ public enum EventCode
     /// says so with its own <see cref="FacilityBuilt"/>.
     /// </summary>
     SpaceReady,
+
+    /// <summary>
+    /// A room started the first run of an order's job (room programs spec, Decision 2). Category
+    /// <see cref="EventCategory.Production"/>; the subject is the room, and it carries <c>task</c> and
+    /// <c>runs</c>. One event per job and not per run, nor per call or haul: a room calling kits all
+    /// day would bury the log, and the room's own reading already says what it is doing every tick.
+    /// </summary>
+    JobStarted,
+
+    /// <summary>A room finished the last run of an order's job. Category <see cref="EventCategory.Production"/>; the subject is the room, and it carries <c>task</c>.</summary>
+    JobFinished,
+
+    /// <summary>
+    /// An order is complete: its jobs are done and its goods are where it sent them. Category
+    /// <see cref="EventCategory.Planning"/>; the subject is <c>order</c>, and it carries <c>order</c>.
+    /// </summary>
+    OrderCompleted,
 }

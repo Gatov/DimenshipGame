@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -70,8 +71,9 @@ public sealed record UtilizationReading(
     long Measured,
     long Working,
     long Idle,
-    long WaitingInput,
-    long WaitingOutput,
+    long WaitingForDelivery,
+    long MissingMaterial,
+    long StorageFull,
     long Throttled,
     long SwitchingOver,
     long Held);
@@ -128,7 +130,83 @@ public sealed record ExecutorState(
     /// space with nothing to pay, which is every slot of a vessel nobody called unfinished.
     /// </summary>
     public SpaceReading Space { get; init; } = SpaceReading.ReadySpace;
+
+    /// <summary>
+    /// What a room is running and why it is waiting (room programs spec, Decisions 2, 6 and 10), and
+    /// null for anything that is not a room: the extractor runs no program and a pad takes no order.
+    /// A property beside the positional list, as <see cref="Space"/> is.
+    /// </summary>
+    public RoomState? Room { get; init; }
 }
+
+/// <summary>
+/// Why a room is not working, read off the room and never worked out by a view (room programs spec,
+/// Decisions 2, 5 and 6): everything the kernel does to a room must be readable, and a room standing
+/// still always names one of these. Saved by name, so appended to and never inserted into.
+/// </summary>
+public enum RoomWait
+{
+    /// <summary>Working: a run in progress.</summary>
+    None,
+
+    /// <summary>No unfinished order lists a job for this room.</summary>
+    NoOrders,
+
+    /// <summary>Every order listing a job for this room is held.</summary>
+    OrdersHeld,
+
+    /// <summary>Its batch is called and the next kit is still on its line.</summary>
+    WaitingForDelivery,
+
+    /// <summary>Re-tooling for its first job's recipe, which the call started.</summary>
+    ChangingOver,
+
+    /// <summary>Storage cannot supply one whole kit of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
+    MissingMaterial,
+
+    /// <summary>Output, or goods that must leave first, with no room where they go.</summary>
+    StorageFull,
+
+    /// <summary>A run in progress the vessel could not power this tick.</summary>
+    NoPower,
+}
+
+/// <summary>
+/// A room as the shell reads it (room programs spec, Decisions 2, 4, 6 and 10): its program and batch
+/// size, why it waits, what it is short of and whether anything is making that, and the job it is on.
+/// <paramref name="Job"/> is the batch's job while it has one, else its first job by rank, else null;
+/// <paramref name="Missing"/> is null unless <paramref name="Wait"/> is
+/// <see cref="RoomWait.MissingMaterial"/>.
+/// </summary>
+public sealed record RoomState(
+    ProgramId Program,
+    int Batch,
+    RoomWait Wait,
+    ItemAmount? Missing,
+    bool SomebodyIsMakingIt,
+    TaskId? Job);
+
+/// <summary>
+/// One job of an order as the shell reads it: its recipe, its room, its runs and the runs made.
+/// </summary>
+public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made);
+
+/// <summary>
+/// One order as the shell reads it (room programs spec, Decisions 1, 2 and 7). <paramref name="Place"/>
+/// is its place in the rank, 0 the top, and -1 once it is finished; <paramref name="Delivered"/> is what
+/// has arrived where it was sent, for an order whose goods leave storage. A job the registry has
+/// forgotten is left out of <paramref name="Jobs"/>, which only a finished order can have.
+/// </summary>
+public sealed record OrderReading(
+    OrderId Id,
+    ItemAmount Goal,
+    StorageId? Destination,
+    ExecutorId? AssemblyTarget,
+    int Place,
+    OrderState State,
+    bool Held,
+    long Delivered,
+    IReadOnlyList<JobState> Jobs);
 
 /// <summary>
 /// One slot's space as the shell sees it, every amount in milli-units of the preparation material
@@ -289,6 +367,13 @@ public sealed record WorldSnapshot(
     /// everything else, rather than from a scenario a save may have moved past.
     /// </summary>
     public ItemId? PreparationMaterial { get; init; }
+
+    /// <summary>
+    /// Every order the book keeps, in placing order: the unfinished ones and the latest finished
+    /// (room programs spec, Decisions 1 and 2). A property beside the positional list, defaulting to
+    /// none, as <see cref="PreparationMaterial"/> is.
+    /// </summary>
+    public IReadOnlyList<OrderReading> Orders { get; init; } = Array.Empty<OrderReading>();
 }
 
 /// <summary>

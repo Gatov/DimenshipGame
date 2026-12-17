@@ -73,31 +73,7 @@ internal sealed class EngineOrderWorld(
     /// old plan holds is not taken off: the room programs' rules and the old ones never share a room,
     /// and an order that read the old claims would plan around holdings it can never take or release.
     /// </remarks>
-    public long Free(ItemId item) => Math.Max(0, storages.Available(Storage, item) - SetAside(Storage, item));
-
-    /// <summary>
-    /// What a call or a delivery has set aside at a storage and not yet loaded (Decision 4): every
-    /// unfinished haul of that purpose out of it, at its quantity less what it has loaded.
-    /// </summary>
-    private long SetAside(StorageId storage, ItemId item)
-    {
-        var aside = 0L;
-        foreach (var task in state.Tasks.All)
-        {
-            if (task.IsFinished
-                || task.Purpose is not (HaulPurpose.Call or HaulPurpose.Delivery)
-                || task.Script.Action is not Transfer { Quantity: { } quantity } transfer
-                || transfer.From != storage
-                || transfer.Item != item)
-            {
-                continue;
-            }
-
-            aside += Math.Max(0, quantity - task.LoadedQuantity);
-        }
-
-        return aside;
-    }
+    public long Free(ItemId item) => Math.Max(0, storages.Available(Storage, item) - storages.SetAside(Storage, item));
 
     public bool IsUnlocked(SchematicId schematic) => state.Progress.UnlockedSchematics.Contains(schematic);
 
@@ -160,9 +136,16 @@ internal sealed class EngineOrderWorld(
     /// <remarks>
     /// The hangar's capacity for a bot, less every bot it must keep a place for: those inside, those on
     /// their way in (every unfinished transfer into it, at what it has still to deliver, cargo aboard
-    /// included), those away on a trip that will land there, and those unfinished orders still have to
-    /// make. Counted in milli-units of bots, which is exact while every bot has one hold capacity, as
-    /// both shipped bots do; bots of different sizes would need it counted in volume.
+    /// included), those away on a trip that will land there, those made and still in a room, and those
+    /// unfinished orders still have to make. Counted in milli-units of bots, which is exact while every
+    /// bot has one hold capacity, as both shipped bots do; bots of different sizes would need it counted
+    /// in volume.
+    /// <para>
+    /// A room's return to the hangar counts only what it has aboard, because the rest of it is still in
+    /// the room and counted there. A bot whose run has finished is no longer a run left of any job, and
+    /// until it is aboard a line it is nowhere else: without the room's stock a seventh bot could be
+    /// ordered into the place of one waiting to leave its factory.
+    /// </para>
     /// </remarks>
     public long HangarPlacesLeft
     {
@@ -186,7 +169,25 @@ internal sealed class EngineOrderWorld(
             {
                 if (!task.IsFinished && task.Script.Action is Transfer { To: var to } transfer && to == hangar)
                 {
-                    taken += Math.Max(0, (transfer.Quantity ?? task.LoadedQuantity) - task.MovedQuantity);
+                    taken += task.Purpose == HaulPurpose.Return
+                        ? Math.Max(0, task.LoadedQuantity - task.MovedQuantity)
+                        : Math.Max(0, (transfer.Quantity ?? task.LoadedQuantity) - task.MovedQuantity);
+                }
+            }
+
+            foreach (var facility in state.Vessel.Facilities)
+            {
+                if (!IsRoom(facility))
+                {
+                    continue;
+                }
+
+                foreach (var stored in state.Vessel.Storages.First(s => s.Id == facility.LocalStorage).Stock)
+                {
+                    if (acceptance.IsBot(stored.Item))
+                    {
+                        taken += stored.Amount;
+                    }
                 }
             }
 

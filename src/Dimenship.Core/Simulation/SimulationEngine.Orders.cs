@@ -217,16 +217,45 @@ public sealed partial class SimulationEngine
     /// The one place an order finishes, complete or cancelled: it leaves the rank, and the jobs of any
     /// finished order the book drops past its capacity are forgotten from the task registry. Never
     /// earlier: a job is retired only when its order is, so a long order never loses its first jobs to
-    /// the work of other orders.
+    /// the work of other orders. An order a haul still names is not dropped (<see cref="OrderBook.Finish"/>),
+    /// and neither is one whose job a room's batch is for. A complete order emits
+    /// <see cref="EventCode.OrderCompleted"/>.
     /// </summary>
     internal void FinishOrder(Order order, OrderState state)
     {
-        foreach (var dropped in State.Orders.Finish(order, state))
+        if (state == OrderState.Complete)
+        {
+            Emit(EventCategory.Planning, EventCode.OrderCompleted, "order",
+                new Dictionary<string, long> { ["order"] = order.Id.Value });
+        }
+
+        foreach (var dropped in State.Orders.Finish(order, state, NothingNamesIt))
         {
             foreach (var job in dropped.Jobs)
             {
                 State.Tasks.Forget(job);
             }
+        }
+
+        bool NothingNamesIt(Order finished)
+        {
+            foreach (var task in State.Tasks.All)
+            {
+                if (task.ForOrder == finished.Id)
+                {
+                    return false;
+                }
+            }
+
+            foreach (var facility in State.Vessel.Facilities)
+            {
+                if (facility.Batch is { } batch && finished.Jobs.Contains(batch.Job))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }

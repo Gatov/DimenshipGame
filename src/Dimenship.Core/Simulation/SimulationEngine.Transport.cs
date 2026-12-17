@@ -98,6 +98,12 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        if (task.Purpose != HaulPurpose.None)
+        {
+            CreditHaul(hauler, task, quantity);
+            return;
+        }
+
         task.MovedQuantity += quantity;
         Progressed(task);
 
@@ -358,6 +364,11 @@ public sealed partial class SimulationEngine
     /// </summary>
     private bool CanLoad(TransportInstance hauler, TaskInstance task, out long quantity, out PostponeReason reason)
     {
+        if (task.Purpose != HaulPurpose.None)
+        {
+            return CanLoadHaul(hauler, task, out quantity, out reason);
+        }
+
         var outstanding = task.Transfer.Quantity is { } requested
             ? requested - task.LoadedQuantity
             : long.MaxValue;
@@ -423,7 +434,7 @@ public sealed partial class SimulationEngine
         hauler.Current = task.Id;
         hauler.Status = ExecutorStatus.RunningTask;
 
-        if (task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null))
+        if (task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null) && task.Purpose == HaulPurpose.None)
         {
             var data = new Dictionary<string, long> { ["task"] = task.Id.Value };
             if (task.Transfer.Quantity is { } requested)

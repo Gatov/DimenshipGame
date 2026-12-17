@@ -87,6 +87,7 @@ internal sealed class SnapshotBuilder
                 contents));
         }
 
+        var firsts = RoomList.Of(_state);
         var executors = new List<ExecutorState>(_state.Vessel.Facilities.Count);
         foreach (var executor in _state.Vessel.Facilities)
         {
@@ -115,6 +116,7 @@ internal sealed class SnapshotBuilder
             {
                 Hangar = executor.Hangar,
                 Space = SpaceOf(executor),
+                Room = RoomOf(executor, firsts),
             });
         }
 
@@ -230,7 +232,62 @@ internal sealed class SnapshotBuilder
             _state.StoryFlags.ToList())
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
+            Orders = Orders(),
         };
+    }
+
+    /// <summary>
+    /// A room's program, batch size and wait, as the tick left them, and the job it is on: its batch's
+    /// while it has one, else its first job by rank. Null for anything that is not a room.
+    /// </summary>
+    private RoomState? RoomOf(FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts)
+    {
+        if (!EngineOrderWorld.IsRoom(_resolve.Archetype(facility)))
+        {
+            return null;
+        }
+
+        var job = facility.Batch?.Job
+            ?? (firsts.TryGetValue(facility.Id, out var first) ? first.Job?.Id : null);
+        return new RoomState(
+            facility.Program, facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job);
+    }
+
+    /// <summary>Every order the book keeps, in placing order, with its place in the rank and its jobs.</summary>
+    private IReadOnlyList<OrderReading> Orders()
+    {
+        var readings = new List<OrderReading>(_state.Orders.All.Count);
+        foreach (var order in _state.Orders.All)
+        {
+            var jobs = new List<JobState>(order.Jobs.Count);
+            foreach (var id in order.Jobs)
+            {
+                if (_state.Tasks.Task(id) is { } job)
+                {
+                    jobs.Add(new JobState(id, job.Produce.Schematic, job.ExecutorId, job.Produce.Runs ?? 0, job.CompletedRuns));
+                }
+            }
+
+            var place = order.IsFinished ? -1 : IndexIn(_state.Orders.Ranked, order);
+            readings.Add(new OrderReading(
+                order.Id, order.Goal, order.Destination, order.AssemblyTarget, place, order.State, order.Held,
+                order.Delivered, jobs));
+        }
+
+        return readings;
+
+        static int IndexIn(IReadOnlyList<Order> ranked, Order order)
+        {
+            for (var i = 0; i < ranked.Count; i++)
+            {
+                if (ranked[i] == order)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
     }
 
     /// <summary>
@@ -262,8 +319,9 @@ internal sealed class SnapshotBuilder
             window.Measured,
             window.Total(UtilizationCategory.Working),
             window.Total(UtilizationCategory.Idle),
-            window.Total(UtilizationCategory.WaitingInput),
-            window.Total(UtilizationCategory.WaitingOutput),
+            window.Total(UtilizationCategory.WaitingForDelivery),
+            window.Total(UtilizationCategory.MissingMaterial),
+            window.Total(UtilizationCategory.StorageFull),
             window.Total(UtilizationCategory.Throttled),
             window.Total(UtilizationCategory.SwitchingOver),
             window.Total(UtilizationCategory.Held));

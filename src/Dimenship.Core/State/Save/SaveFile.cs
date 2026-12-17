@@ -212,9 +212,11 @@ public sealed record UtilizationDto
 
     public long[]? Idle { get; init; }
 
-    public long[]? WaitingInput { get; init; }
+    public long[]? WaitingForDelivery { get; init; }
 
-    public long[]? WaitingOutput { get; init; }
+    public long[]? MissingMaterial { get; init; }
+
+    public long[]? StorageFull { get; init; }
 
     public long[]? Throttled { get; init; }
 
@@ -283,6 +285,15 @@ public sealed record FacilityDto
 
     /// <summary>Scrap waiting to be put down, in milli-units (version 7).</summary>
     public long? PendingScrap { get; init; }
+
+    /// <summary>Why the room is not working, by name (version 7). Required on every facility, a room or not.</summary>
+    public string? Wait { get; init; }
+
+    /// <summary>What the room's first job lacks while it waits on material; null otherwise, which is a value and not a gap.</summary>
+    public ItemAmountDto? Missing { get; init; }
+
+    /// <summary>Whether anything will make what the room lacks (version 7).</summary>
+    public bool? SomebodyIsMakingIt { get; init; }
 }
 
 /// <summary>A room's batch: the job, the kits called, and the runs started from them (version 7).</summary>

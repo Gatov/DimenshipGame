@@ -53,10 +53,11 @@ public class OrderCommandTests
         Assert.That(job.ExecutorId, Is.EqualTo(FactoryA));
         Assert.That(engine.State.Orders.Owning(job.Id), Is.SameAs(third));
 
-        // The old rules work on queues, and a job is in none, so they never run it.
+        // The old rules work on queues, and a job is in none, so they never run it: its room's
+        // program does (RoomTests), and the job stays out of every queue while it runs.
         Assert.That(engine.State.Vessel.Facilities.SelectMany(f => f.Queue), Does.Not.Contain(job.Id));
         engine.Advance(50);
-        Assert.That((job.CompletedRuns, job.FirstStartedAtTick), Is.EqualTo((0, (long?)null)));
+        Assert.That(engine.State.Vessel.Facilities.SelectMany(f => f.Queue), Does.Not.Contain(job.Id));
     }
 
     [Test]

@@ -1,0 +1,499 @@
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Simulation;
+
+/// <summary>
+/// The room programs at work (room programs spec, Decisions 2, 4, 5, 6, 10 and 11): a room calls a
+/// batch of whole kits from storage when it is empty, makes them one run at a time as each kit lands,
+/// and sends home whatever its batch no longer needs. Three phases of the tick, each written here and
+/// placed in <see cref="Tick"/>: the call after expeditions and before transport, the room's own step
+/// in production's place, and sending home once every room has worked.
+/// <para>
+/// <b>Which rules a room follows is decided by the world and its queue, for now.</b> A world with no
+/// order runs the old rules everywhere, so a world of plans runs exactly as it did: an empty room
+/// sending home what a plan left in its buffer for the plan's own haul would break that plan. In a
+/// world with orders a room with an old queued task follows the old rules, and one with none follows
+/// these; a world never mixes the two, and nothing repairs the old rules. The old rules and this
+/// switch go together (room programs plan, Task 12).
+/// </para>
+/// <para>
+/// <b>Everything the kernel does to a room is readable.</b> Each phase leaves the room's
+/// <see cref="FacilityInstance.Wait"/> naming why it is not working, whenever it is not, and the
+/// utilization window is filled from that same answer, so the share of time a room shows and the cause
+/// it names cannot disagree. The kernel never repairs an order, moves a job, or skips a room's first job:
+/// a room whose first job lacks material waits and says what is missing (Decision 2).
+/// </para>
+/// </summary>
+public sealed partial class SimulationEngine
+{
+    /// <summary>
+    /// Whether a facility runs its program: a room (a commandable factory or reactor) with no old
+    /// task queued, in a world that has orders. Built or not; the phases ask only of built rooms.
+    /// </summary>
+    private bool RunsProgram(FacilityInstance facility) =>
+        State.Orders.All.Count > 0 && EngineOrderWorld.IsRoom(Archetype(facility)) && facility.Queue.Count == 0;
+
+    /// <summary>Decision 4's <c>room is empty</c>: no batch, and no scrap waiting to be put down.</summary>
+    private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
+
+    /// <summary>
+    /// The call (Decisions 2, 4 and 6). Every empty room finds its first job; for each order by rank,
+    /// each such room in declaration order whose first job is that order's runs its program, so of two
+    /// rooms wanting the last kit the higher-ranked order's gets all of it. A room with no job says
+    /// whether it has none or only held ones.
+    /// </summary>
+    private void CallBatches()
+    {
+        var firsts = RoomList.Of(State);
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (room.Built && RunsProgram(room) && IsEmpty(room)
+                && (!firsts.TryGetValue(room.Id, out var first) || first.Job is null))
+            {
+                SetWait(room, firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
+            }
+        }
+
+        foreach (var order in State.Orders.Ranked)
+        {
+            foreach (var room in State.Vessel.Facilities)
+            {
+                if (room.Built && RunsProgram(room) && IsEmpty(room)
+                    && firsts.TryGetValue(room.Id, out var first) && first.Order == order)
+                {
+                    Call(room, first.Job!, order);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// One room runs its program for its first job. The kits it asks for are cut to the runs the job
+    /// has left, then to the whole kits free in storage, then to the most that fit beside what is in
+    /// the room with one run's output (Decision 5, rule 1), and are always whole. A call changes nothing
+    /// unless at least one kit survives; otherwise the room says why. A called batch is one haul per
+    /// input per kit, in kit order, on the fastest built line from storage; its stock is set aside at
+    /// once, so a room calling after it this tick reads it as gone. A room set up for another recipe
+    /// starts its changeover here, the tick of the call, so the kits travel while it re-tools.
+    /// </summary>
+    private void Call(FacilityInstance room, TaskInstance job, Order order)
+    {
+        var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
+        var runsLeft = RoomList.RunsLeft(job);
+        var readings = new RoomReadings(_storage, room, schematic, runsLeft);
+        var program = Catalog.Program(room.Program) ?? Catalog.Programs[0];
+
+        long kits = Math.Min(ProgramRunner.KitsToCall(program, room.BatchRuns, readings), runsLeft);
+        foreach (var input in schematic.Inputs)
+        {
+            kits = Math.Min(kits, _orders.Free(input.Item) / input.Quantity);
+        }
+
+        var hold = State.Vessel.Hold;
+        var line = HaulLine(hold, room.LocalStorage);
+        var called = kits > 0 && line is not null ? readings.MostThatFit((int)kits) : 0;
+        if (called == 0)
+        {
+            Refused(room, schematic);
+            return;
+        }
+
+        room.Batch = new Batch { Job = job.Id, Kits = called };
+        for (var kit = 0; kit < called; kit++)
+        {
+            foreach (var input in schematic.Inputs)
+            {
+                Haul(line!, HaulPurpose.Call, input, hold, room.LocalStorage, job.Id, order.Id);
+            }
+        }
+
+        if (room.Configured is { } configured && configured != schematic.Id && SwitchOverTicks(room) > 0)
+        {
+            room.SwitchOverRemaining = SwitchOverTicks(room);
+            room.SwitchTarget = job.Id;
+            SetWait(room, RoomWait.ChangingOver);
+            return;
+        }
+
+        room.Configured = schematic.Id;
+        SetWait(room, RoomWait.WaitingForDelivery);
+    }
+
+    /// <summary>
+    /// Why a room called nothing. Missing material names the first input storage's free stock cannot
+    /// make one kit of, at what the kit still lacks, and says whether anything will bring it. Every
+    /// input free and still nothing called means the kit does not fit beside what is in the room, which
+    /// is goods that must leave first: storage full. A room with no built line from storage, which
+    /// content gives no planned room, reads as missing its first input, since none of it can arrive.
+    /// </summary>
+    private void Refused(FacilityInstance room, SchematicDefinition schematic)
+    {
+        var line = HaulLine(State.Vessel.Hold, room.LocalStorage);
+        foreach (var input in schematic.Inputs)
+        {
+            var free = _orders.Free(input.Item);
+            if (line is null || free < input.Quantity)
+            {
+                var lacks = line is null ? input.Quantity : input.Quantity - free;
+                SetWait(room, RoomWait.MissingMaterial, new ItemAmount(input.Item, lacks), SomebodyMakes(input.Item));
+                return;
+            }
+        }
+
+        SetWait(room, RoomWait.StorageFull);
+    }
+
+    /// <summary>
+    /// Whether anything will make an item without the player (Decision 6): a built passive source set
+    /// up for it (the extractor's hydrogen), or an unfinished order not held with a job left that makes
+    /// it. A held order is passed over, so it is making nothing until it is released.
+    /// </summary>
+    private bool SomebodyMakes(ItemId item)
+    {
+        if (_orders.IsMadePassively(item))
+        {
+            return true;
+        }
+
+        foreach (var order in State.Orders.Ranked)
+        {
+            if (order.Held)
+            {
+                continue;
+            }
+
+            foreach (var id in order.Jobs)
+            {
+                if (State.Tasks.Task(id) is { IsFinished: false } job
+                    && RoomList.RunsLeft(job) > 0
+                    && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A room's own step, in production's place: a changeover counts down; a run whose output would not
+    /// fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
+    /// once it is all in the room, starts a run and works it the same tick. A run's kit is the whole of
+    /// one run's inputs present and not already sent home. A room with no batch keeps what the call said.
+    /// </summary>
+    private void StepRoom(FacilityInstance room)
+    {
+        room.BlockReason = null;
+
+        if (room.SwitchOverRemaining > 0)
+        {
+            room.SwitchOverRemaining--;
+            if (room.SwitchOverRemaining == 0)
+            {
+                if (room.SwitchTarget is { } target && State.Tasks.Task(target) is { } job)
+                {
+                    room.Configured = job.Produce.Schematic;
+                }
+
+                room.SwitchTarget = null;
+            }
+
+            SetWait(room, RoomWait.ChangingOver);
+            return;
+        }
+
+        if (CurrentOf(room) is { RunAwaitingDeposit: true } holding)
+        {
+            if (PutDown(room, holding))
+            {
+                SetWait(room, RoomWait.None);
+            }
+
+            return;
+        }
+
+        if (CurrentOf(room) is { RunActive: true } running)
+        {
+            WorkRun(room, running);
+            return;
+        }
+
+        room.Current = null;
+        if (room.Batch is not { } batch)
+        {
+            SetWait(room, room.Wait, room.Missing, room.SomebodyIsMakingIt);
+            return;
+        }
+
+        if (batch.Started < batch.Kits && State.Tasks.Task(batch.Job) is { } next && KitInRoom(room, next))
+        {
+            StartRun(room, next, batch);
+            return;
+        }
+
+        SetWait(room, RoomWait.WaitingForDelivery);
+    }
+
+    /// <summary>Whether one run's inputs are all in the room, not counting what is already on its way home.</summary>
+    private bool KitInRoom(FacilityInstance room, TaskInstance job)
+    {
+        foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+        {
+            if (Available(room.LocalStorage, input.Item) - _storage.Leaving(room.LocalStorage, input.Item) < input.Quantity)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Starts a run of a room's job from the kit in the room, and works it this tick. The first run of
+    /// a job is the one event a job's start writes.
+    /// </summary>
+    private void StartRun(FacilityInstance room, TaskInstance job, Batch batch)
+    {
+        foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+        {
+            _storage.Withdraw(room.LocalStorage, input.Item, input.Quantity);
+        }
+
+        room.Current = job.Id;
+        job.RunActive = true;
+        job.WorkDoneThisRun = 0;
+        job.EnergyChargedThisRun = 0;
+        job.State = TaskState.Running;
+        job.LastReason = null;
+        job.PostponedAtTick = null;
+        job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null);
+        batch.Started++;
+
+        if (job.FirstStartedAtTick is null)
+        {
+            job.FirstStartedAtTick = State.Clock.Tick;
+            Emit(EventCategory.Production, EventCode.JobStarted, room.Id.Value, new Dictionary<string, long>
+            {
+                ["task"] = job.Id.Value,
+                ["runs"] = job.Produce.Runs ?? 0,
+            });
+        }
+
+        WorkRun(room, job);
+    }
+
+    /// <summary>
+    /// One tick of a room's run, powered by the same rule as every run (<see cref="PowerRefused"/>), and
+    /// its output put down when its effort is done.
+    /// </summary>
+    private void WorkRun(FacilityInstance room, TaskInstance job)
+    {
+        var effort = Catalog.Schematics.Get(job.Produce.Schematic).EffortPerRun.Value;
+        var charge = RunCharge(room, job, out var work, out var targetTotal);
+        if (PowerRefused(job, charge) is not null)
+        {
+            _starvedThisTick = true;
+            PostponeTask(room.Id, job, PostponeReason.InsufficientEnergy, EventCategory.Power);
+            SetWait(room, RoomWait.NoPower);
+            return;
+        }
+
+        Work(room, job, charge, work, targetTotal);
+        SetWait(room, RoomWait.None);
+
+        if (job.WorkDoneThisRun >= effort)
+        {
+            PutDown(room, job);
+        }
+    }
+
+    /// <summary>
+    /// Puts a finished run's output down in the room, when it fits with every cargo aboard counted, and
+    /// finishes the job with its last run. The call kept room for one output, so this fits in play;
+    /// until it does, the room waits on a full room. A job is never retired: it is forgotten only with
+    /// its order (<see cref="OrderBook"/>).
+    /// </summary>
+    private bool PutDown(FacilityInstance room, TaskInstance job)
+    {
+        var output = Catalog.Schematics.Get(job.Produce.Schematic).Output;
+        if (!_storage.Fits(room.LocalStorage, new[] { output }, countAboard: true))
+        {
+            job.RunAwaitingDeposit = true;
+            PostponeTask(room.Id, job, PostponeReason.DestinationFull, EventCategory.Production);
+            SetWait(room, RoomWait.StorageFull);
+            return false;
+        }
+
+        _storage.Deposit(room.LocalStorage, output.Item, output.Quantity);
+        job.RunActive = false;
+        job.RunAwaitingDeposit = false;
+        job.WorkDoneThisRun = 0;
+        job.EnergyChargedThisRun = 0;
+        job.CompletedRuns++;
+        job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
+        room.Current = null;
+
+        if (job.Produce.Runs is { } runs && job.CompletedRuns >= runs)
+        {
+            job.State = TaskState.Complete;
+            job.CompletedAtTick = State.Clock.Tick;
+            job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
+            Emit(EventCategory.Production, EventCode.JobFinished, room.Id.Value,
+                new Dictionary<string, long> { ["task"] = job.Id.Value });
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Sends home what each room no longer needs (Decision 5, rule 2), then lets go of a batch whose
+    /// runs are all made. Per item, in the room's stock order: what is in the room and not already
+    /// leaving, plus what is on its way in, less what the batch's runs not yet started still need,
+    /// never more than what is in the room and not already leaving. A bot goes to its hangar and
+    /// everything else to storage, each on the fastest built line, carrying the batch's job and order
+    /// so a bot's arrival counts as its order's delivery.
+    /// </summary>
+    private void SendHome()
+    {
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (!room.Built || !RunsProgram(room))
+            {
+                continue;
+            }
+
+            var buffer = room.LocalStorage;
+            var batch = room.Batch;
+            var inputs = batch is not null && State.Tasks.Task(batch.Job) is { } job
+                ? Catalog.Schematics.Get(job.Produce.Schematic).Inputs
+                : Array.Empty<ItemAmount>();
+            var order = batch is null ? null : State.Orders.Owning(batch.Job);
+
+            foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock.ToList())
+            {
+                var here = stored.Amount - _storage.Leaving(buffer, stored.Item);
+                if (here <= 0)
+                {
+                    continue;
+                }
+
+                var needed = 0L;
+                foreach (var input in inputs)
+                {
+                    if (input.Item == stored.Item)
+                    {
+                        needed += (long)(batch!.Kits - batch.Started) * input.Quantity;
+                    }
+                }
+
+                var send = Math.Min(here, here + _storage.OnItsWayIn(buffer, stored.Item) - needed);
+                var home = _orders.HangarFor(stored.Item) ?? State.Vessel.Hold;
+                if (send > 0 && HaulLine(buffer, home) is { } line)
+                {
+                    Haul(line, HaulPurpose.Return, new ItemAmount(stored.Item, send), buffer, home, batch?.Job, order?.Id);
+                }
+            }
+
+            if (batch is not null && batch.Started >= batch.Kits
+                && CurrentOf(room) is not { RunActive: true } and not { RunAwaitingDeposit: true })
+            {
+                room.Batch = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Completes every unfinished order whose work is done (Decisions 1 and 7): its jobs finished, no
+    /// room's batch for them, and no haul still carrying for it. A storage order with jobs is then done,
+    /// its goods home; one with none, which planning left for mined or passively made material, is done
+    /// once storage's free stock covers its goal. An order delivering elsewhere is done once what has
+    /// arrived there covers its goal.
+    /// </summary>
+    private void CompleteOrders()
+    {
+        foreach (var order in State.Orders.Ranked.ToList())
+        {
+            if (IsDone(order))
+            {
+                FinishOrder(order, OrderState.Complete);
+            }
+        }
+    }
+
+    private bool IsDone(Order order)
+    {
+        foreach (var id in order.Jobs)
+        {
+            if (State.Tasks.Task(id) is { IsFinished: false })
+            {
+                return false;
+            }
+        }
+
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (room.Batch is { } batch && order.Jobs.Contains(batch.Job))
+            {
+                return false;
+            }
+        }
+
+        foreach (var task in State.Tasks.All)
+        {
+            if (!task.IsFinished && task.ForOrder == order.Id)
+            {
+                return false;
+            }
+        }
+
+        return DeliversTo(order) is null
+            ? order.Jobs.Count > 0 || _orders.Free(order.Goal.Item) >= order.Goal.Quantity
+            : order.Delivered >= order.Goal.Quantity;
+    }
+
+    /// <summary>
+    /// Says why a room is not working, or that it is, and the status and reason the shell's older
+    /// readings take from it: the card and the status bar still read <see cref="ExecutorStatus"/> and
+    /// <see cref="FacilityInstance.BlockReason"/> through <c>ExecutorCondition</c>, so each wait is given
+    /// the old reading closest to it. Waiting for delivery reads as waiting on input, which is what it
+    /// was under the old rules.
+    /// </summary>
+    private static void SetWait(FacilityInstance room, RoomWait wait, ItemAmount? missing = null, bool somebodyIsMakingIt = false)
+    {
+        room.Wait = wait;
+        room.Missing = wait == RoomWait.MissingMaterial ? missing : null;
+        room.SomebodyIsMakingIt = wait == RoomWait.MissingMaterial && somebodyIsMakingIt;
+        (room.Status, room.BlockReason) = wait switch
+        {
+            RoomWait.None => (ExecutorStatus.RunningTask, (PostponeReason?)null),
+            RoomWait.NoOrders => (ExecutorStatus.NoTasksQueued, null),
+            RoomWait.ChangingOver => (ExecutorStatus.SwitchingOver, null),
+            RoomWait.OrdersHeld => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
+            RoomWait.WaitingForDelivery or RoomWait.MissingMaterial
+                => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientInputMaterial),
+            RoomWait.StorageFull => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.DestinationFull),
+            RoomWait.NoPower => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientEnergy),
+            _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, "A room wait with no reading."),
+        };
+    }
+
+    /// <summary>
+    /// The wait a room on the old rules reads, from the category its step was counted under, so a room
+    /// still running a queued task names a cause in the same words as every other.
+    /// </summary>
+    private static RoomWait WaitOf(UtilizationCategory category) => category switch
+    {
+        UtilizationCategory.Working => RoomWait.None,
+        UtilizationCategory.Idle => RoomWait.NoOrders,
+        UtilizationCategory.WaitingForDelivery => RoomWait.WaitingForDelivery,
+        UtilizationCategory.MissingMaterial => RoomWait.MissingMaterial,
+        UtilizationCategory.StorageFull => RoomWait.StorageFull,
+        UtilizationCategory.Throttled => RoomWait.NoPower,
+        UtilizationCategory.SwitchingOver => RoomWait.ChangingOver,
+        UtilizationCategory.Held => RoomWait.OrdersHeld,
+        _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
+    };
+}

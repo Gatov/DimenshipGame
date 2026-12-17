@@ -38,7 +38,7 @@ public class TelemetryTests
         engine.Snapshot.Executors.Single(e => e.Id == Reactor).Utilization;
 
     private static long Sum(UtilizationReading r) =>
-        r.Working + r.Idle + r.WaitingInput + r.WaitingOutput + r.Throttled + r.SwitchingOver + r.Held;
+        r.Working + r.Idle + r.WaitingForDelivery + r.MissingMaterial + r.StorageFull + r.Throttled + r.SwitchingOver + r.Held;
 
     [Test]
     public void AFacilityWorkingEveryTick_CountsEveryTickAsWorking()
@@ -53,7 +53,7 @@ public class TelemetryTests
     }
 
     [Test]
-    public void AStarvedFacility_CountsWaitingInput_NotIdle()
+    public void AStarvedFacility_CountsMissingMaterial_NotIdle()
     {
         // One run's worth of ore. The second run has a task and no ore, which is a shortage and
         // not an idle machine — the distinction the GDD's inspector line exists to make.
@@ -63,7 +63,7 @@ public class TelemetryTests
 
         var reading = Reading(engine);
         Assert.That(reading.Working, Is.EqualTo(1));
-        Assert.That(reading.WaitingInput, Is.EqualTo(4));
+        Assert.That(reading.MissingMaterial, Is.EqualTo(4));
         Assert.That(reading.Idle, Is.EqualTo(0));
     }
 
@@ -80,7 +80,7 @@ public class TelemetryTests
     }
 
     [Test]
-    public void AFullBuffer_CountsWaitingOutput()
+    public void AFullBuffer_CountsStorageFull()
     {
         // Room for one alloy and not a second (the ore takes a sliver of the shared volume), so the
         // second run is refused for want of somewhere to put it.
@@ -98,7 +98,7 @@ public class TelemetryTests
 
         var reading = Reading(engine);
         Assert.That(reading.Working, Is.EqualTo(1));
-        Assert.That(reading.WaitingOutput, Is.EqualTo(4));
+        Assert.That(reading.StorageFull, Is.EqualTo(4));
     }
 
     [Test]
@@ -124,7 +124,7 @@ public class TelemetryTests
     }
 
     [Test]
-    public void AShutGate_CountsHeld_NotWaitingInput()
+    public void AShutGate_CountsHeld_NotMissingMaterial()
     {
         // A facility gated by a condition is neither short of input nor idle. Folding it into
         // either would name the wrong cause, and a percentage without the right cause is the
@@ -153,7 +153,7 @@ public class TelemetryTests
 
         var reading = Reading(engine);
         Assert.That(reading.Held, Is.EqualTo(6));
-        Assert.That(reading.WaitingInput, Is.EqualTo(0));
+        Assert.That(reading.MissingMaterial, Is.EqualTo(0));
     }
 
     [Test]
@@ -190,7 +190,7 @@ public class TelemetryTests
             Is.GreaterThan(UtilizationWindow.DefaultWindowTicks - UtilizationWindow.DefaultBucketTicks),
             "a wrapped ring is short of the window by at most the bucket it is filling");
         Assert.That(reading.Working, Is.GreaterThan(0));
-        Assert.That(reading.WaitingInput, Is.GreaterThan(0));
+        Assert.That(reading.MissingMaterial, Is.GreaterThan(0));
     }
 
     [Test]
@@ -226,7 +226,7 @@ public class TelemetryTests
             Is.EqualTo(UtilizationCategory.Held));
         Assert.That(
             UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.DestinationFull),
-            Is.EqualTo(UtilizationCategory.WaitingOutput));
+            Is.EqualTo(UtilizationCategory.StorageFull));
     }
 
     [Test]

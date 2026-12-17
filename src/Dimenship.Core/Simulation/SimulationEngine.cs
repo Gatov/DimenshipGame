@@ -198,6 +198,10 @@ public sealed partial class SimulationEngine : IWorldView
         // can be picked up by a line leaving the pad this same tick.
         AdvanceExpeditions();
 
+        // Empty rooms call their batches, by the orders' rank, before any line loads: what a room
+        // calls is set aside at once and its line takes the first kit this same tick.
+        CallBatches();
+
         // Who may take room is decided once, for the whole tick, from the state as the expeditions
         // left it: a step inside the tick and not a phase of its own, because it changes nothing.
         AdmitWork();
@@ -234,13 +238,32 @@ public sealed partial class SimulationEngine : IWorldView
 
         foreach (var executor in producers)
         {
+            if (RunsProgram(executor))
+            {
+                // A room on its program is counted from the wait its step named, for the same reason.
+                StepRoom(executor);
+                executor.Utilization.Record(UtilizationWindow.CategoryOf(executor.Wait));
+                continue;
+            }
+
             StepProducer(executor);
 
             // Counted after the step, from what the step decided, so the window and the snapshot
             // read the same status and cannot name two different causes for one tick.
-            executor.Utilization.Record(
-                UtilizationWindow.CategoryOf(executor.Status, executor.BlockReason));
+            var category = UtilizationWindow.CategoryOf(executor.Status, executor.BlockReason);
+            executor.Utilization.Record(category);
+            if (EngineOrderWorld.IsRoom(Archetype(executor)))
+            {
+                executor.Wait = WaitOf(category);
+                executor.Missing = null;
+                executor.SomebodyIsMakingIt = false;
+            }
         }
+
+        // Every room has worked: what none of them still needs goes home, and an order whose work is
+        // all done and home is complete.
+        SendHome();
+        CompleteOrders();
 
         // And one whose run started on free stock, before the tick ends.
         SettleCover();

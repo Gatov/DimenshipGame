@@ -339,6 +339,121 @@ internal sealed class StorageMath
     }
 
     /// <summary>
+    /// What a call or a delivery has set aside at a storage and not yet loaded (room programs spec,
+    /// Decision 4): every unfinished haul of that purpose out of it, at its quantity less what it has
+    /// loaded. Free stock is what is present less this, so the first room to call gets the kit and a
+    /// second room asking the same tick, or planning, reads it as gone; without it two rooms could
+    /// call one kit and each receive half.
+    /// </summary>
+    public long SetAside(StorageId storage, ItemId item)
+    {
+        var aside = 0L;
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && transfer.From == storage
+                && transfer.Item == item)
+            {
+                aside += Math.Max(0, quantity - task.LoadedQuantity);
+            }
+        }
+
+        return aside;
+    }
+
+    /// <summary>
+    /// What a room has sent home and its lines have not loaded yet: every unfinished return out of the
+    /// storage, at its quantity less what it has loaded. Still in the room and already spoken for, so
+    /// it is neither sent home again nor read as a kit.
+    /// </summary>
+    public long Leaving(StorageId storage, ItemId item)
+    {
+        var leaving = 0L;
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose == HaulPurpose.Return
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && transfer.From == storage
+                && transfer.Item == item)
+            {
+                leaving += Math.Max(0, quantity - task.LoadedQuantity);
+            }
+        }
+
+        return leaving;
+    }
+
+    /// <summary>
+    /// What calls and deliveries into a storage have still to land: each unfinished one at its quantity
+    /// less what has arrived, so both what is still to be loaded and what is aboard. What a room sends
+    /// home counts this as already its own, or a kit loading would be read as surplus and sent back.
+    /// </summary>
+    public long OnItsWayIn(StorageId storage, ItemId item)
+    {
+        var coming = 0L;
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && transfer.To == storage
+                && transfer.Item == item)
+            {
+                coming += Math.Max(0, quantity - task.MovedQuantity);
+            }
+        }
+
+        return coming;
+    }
+
+    /// <summary>
+    /// What calls and deliveries into a storage have still to load, per item in the order the registry
+    /// first names them. Aboard is counted by the belts (<see cref="Aboard"/>), so a fit check adding
+    /// this to the cargo aboard counts every unit on its way exactly once.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> StillToLoadInto(StorageId storage)
+    {
+        var tally = new List<ItemAmount>();
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
+                && transfer.To == storage
+                && quantity > task.LoadedQuantity)
+            {
+                AddTo(tally, transfer.Item, quantity - task.LoadedQuantity);
+            }
+        }
+
+        return tally;
+    }
+
+    /// <summary>
+    /// How much of an item a haul may load toward a storage now: its room with every cargo aboard
+    /// counted (<see cref="Room"/>), less the room held back for expeditions away
+    /// (<see cref="ReturningVolume"/>), so a bot sent home never takes the place of one coming back
+    /// from a trip. A haul loads only what will land, as every line has since the co-input rules, and
+    /// what will not waits at its source.
+    /// </summary>
+    public long RoomForHaul(StorageId storage, ItemId item)
+    {
+        if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
+        {
+            return 0;
+        }
+
+        var holding = Available(storage, item) + Aboard(storage, item);
+        var others = OccupancyAfter(instance, Array.Empty<(ItemId, long)>(), countAboard: true)
+            - VolumeOf(storage, item, holding);
+        var free = StorageArchetype.FullVolume - ReturningVolume(storage) - others;
+        return Math.Max(0, MostWithin(CapacityOf(storage, item), free) - holding);
+    }
+
+    /// <summary>
     /// How much of an item the whole vessel holds, summed over its storages in declaration order.
     /// </summary>
     public long TotalOf(ItemId item)

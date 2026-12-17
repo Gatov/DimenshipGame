@@ -226,6 +226,11 @@ public static class WorldSave
                     ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
                     : null,
                 PendingScrap = f.PendingScrap,
+                Wait = f.Wait.ToString(),
+                Missing = f.Missing is { } missing
+                    ? new ItemAmountDto { Item = missing.Item.Value, Quantity = missing.Quantity }
+                    : null,
+                SomebodyIsMakingIt = f.SomebodyIsMakingIt,
             }).ToList(),
             Transports = state.Vessel.Transports.Select(t => new TransportDto
             {
@@ -564,8 +569,9 @@ public static class WorldSave
         Measured = window.Measured,
         Working = window.Working.ToArray(),
         Idle = window.Idle.ToArray(),
-        WaitingInput = window.WaitingInput.ToArray(),
-        WaitingOutput = window.WaitingOutput.ToArray(),
+        WaitingForDelivery = window.WaitingForDelivery.ToArray(),
+        MissingMaterial = window.MissingMaterial.ToArray(),
+        StorageFull = window.StorageFull.ToArray(),
         Throttled = window.Throttled.ToArray(),
         SwitchingOver = window.SwitchingOver.ToArray(),
         Held = window.Held.ToArray(),
@@ -904,6 +910,13 @@ public static class WorldSave
                     }
                     : null,
                 PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),
+                Wait = read.Enum<RoomWait>(f.Wait, $"{at}.wait"),
+                Missing = f.Missing is { } missing
+                    ? new ItemAmount(
+                        new ItemId(read.Text(missing.Item, $"{at}.missing.item")),
+                        read.Value(missing.Quantity, $"{at}.missing.quantity"))
+                    : null,
+                SomebodyIsMakingIt = read.Value(f.SomebodyIsMakingIt, $"{at}.somebodyIsMakingIt"),
             };
 
             foreach (var id in read.List(f.Queue, $"{at}.queue"))
@@ -1436,8 +1449,9 @@ public static class WorldSave
             Measured = read.Value(dto.Measured, $"{path}.measured"),
             Working = working.ToArray(),
             Idle = Bucket(dto.Idle, "idle"),
-            WaitingInput = Bucket(dto.WaitingInput, "waitingInput"),
-            WaitingOutput = Bucket(dto.WaitingOutput, "waitingOutput"),
+            WaitingForDelivery = Bucket(dto.WaitingForDelivery, "waitingForDelivery"),
+            MissingMaterial = Bucket(dto.MissingMaterial, "missingMaterial"),
+            StorageFull = Bucket(dto.StorageFull, "storageFull"),
             Throttled = Bucket(dto.Throttled, "throttled"),
             SwitchingOver = Bucket(dto.SwitchingOver, "switchingOver"),
             Held = dto.Held is null ? new long[working.Length] : Bucket(dto.Held, "held"),
@@ -1775,6 +1789,13 @@ public static class WorldSave
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].program",
                     $"no program '{facility.Program}' in the catalog loaded."));
+            }
+
+            if (facility.Missing is { } lacking && catalog.Item(lacking.Item) is null)
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].missing.item",
+                    $"no item '{lacking.Item}' in the catalog loaded."));
             }
 
             if (facility.Space.SupplyLine is { } supply && state.Vessel.Transports.All(t => t.Id != supply))

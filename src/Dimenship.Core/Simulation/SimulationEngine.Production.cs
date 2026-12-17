@@ -451,27 +451,7 @@ public sealed partial class SimulationEngine
         var effort = Catalog.Schematics.Get(task.Produce.Schematic).EffortPerRun.Value;
         var charge = RunCharge(executor, task, out var work, out var targetTotal);
 
-        // A run already in progress at the start of the tick was granted or refused power before
-        // any facility stepped, by priority (GrantPowerToRunsInProgress). A run starting this tick
-        // draws on what those grants left, in visit order, exactly as every run once did.
-        long? reserve = null;
-        if (_powerGrants.Remove(task.Id, out var grant))
-        {
-            if (grant.Granted)
-            {
-                _reservedPower -= charge;
-            }
-            else
-            {
-                reserve = grant.Reserve;
-            }
-        }
-        else if (State.Vessel.Energy.DrawLastTick + _reservedPower + charge > State.Vessel.Energy.Capacity)
-        {
-            reserve = State.Vessel.Energy.Capacity - State.Vessel.Energy.DrawLastTick - _reservedPower;
-        }
-
-        if (reserve is { } left)
+        if (PowerRefused(task, charge) is { } left)
         {
             _starvedThisTick = true;
             Postpone(executor, task, PostponeReason.InsufficientEnergy, new Dictionary<string, long>
@@ -483,6 +463,46 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        Work(executor, task, charge, work, targetTotal);
+        executor.Status = ExecutorStatus.RunningTask;
+
+        if (task.WorkDoneThisRun >= effort)
+        {
+            TryDeposit(executor, task);
+        }
+    }
+
+    /// <summary>
+    /// The reserve left when a run is refused this tick's charge, or null when it is granted. A run
+    /// already in progress at the start of the tick was granted or refused power before any facility
+    /// stepped, by priority (<see cref="GrantPowerToRunsInProgress"/>). A run starting this tick draws
+    /// on what those grants left, in visit order, exactly as every run once did. The old rules and a
+    /// room's run both ask here, so power is one rule for both.
+    /// </summary>
+    private long? PowerRefused(TaskInstance task, long charge)
+    {
+        if (_powerGrants.Remove(task.Id, out var grant))
+        {
+            if (grant.Granted)
+            {
+                _reservedPower -= charge;
+                return null;
+            }
+
+            return grant.Reserve;
+        }
+
+        if (State.Vessel.Energy.DrawLastTick + _reservedPower + charge > State.Vessel.Energy.Capacity)
+        {
+            return State.Vessel.Energy.Capacity - State.Vessel.Energy.DrawLastTick - _reservedPower;
+        }
+
+        return null;
+    }
+
+    /// <summary>One tick of granted work on a run: its charge drawn, its work done, and it running.</summary>
+    private void Work(FacilityInstance executor, TaskInstance task, long charge, long work, long targetTotal)
+    {
         State.Vessel.Energy.DrawLastTick += charge;
         executor.PowerDrawLastTick += charge;
         task.EnergyChargedThisRun = targetTotal;
@@ -490,12 +510,6 @@ public sealed partial class SimulationEngine
         task.State = TaskState.Running;
         task.LastReason = null;
         task.PostponedAtTick = null;
-        executor.Status = ExecutorStatus.RunningTask;
-
-        if (task.WorkDoneThisRun >= effort)
-        {
-            TryDeposit(executor, task);
-        }
     }
 
     /// <summary>

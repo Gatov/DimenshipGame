@@ -51,8 +51,8 @@ public static class Conditions
             ? ShellPalette.TextPrimary
             : Category(reason) switch
             {
-                UtilizationCategory.WaitingOutput => ShellPalette.StateFault,
-                UtilizationCategory.WaitingInput or UtilizationCategory.Throttled => ShellPalette.StateWarn,
+                UtilizationCategory.StorageFull => ShellPalette.StateFault,
+                UtilizationCategory.MissingMaterial or UtilizationCategory.Throttled => ShellPalette.StateWarn,
                 _ => ShellPalette.TextPrimary,
             };
 
@@ -65,7 +65,7 @@ public static class Conditions
     /// </summary>
     public static string Verb(PostponeReason? reason) => Category(reason) switch
     {
-        UtilizationCategory.WaitingOutput => "BLOCKED",
+        UtilizationCategory.StorageFull => "BLOCKED",
         UtilizationCategory.Held => "HELD",
         _ => "WAITING",
     };
@@ -114,7 +114,7 @@ public static class Conditions
             "Its construction unit is being made in a factory. The slot builds itself once the unit arrives.",
         ConstructionPhase.InTransit => "Its construction unit is on its way here.",
         ConstructionPhase.Blocked => Category(progress.BlockedReason)
-            is UtilizationCategory.WaitingOutput or UtilizationCategory.Held
+            is UtilizationCategory.StorageFull or UtilizationCategory.Held
             ? $"{Verb(progress.BlockedReason)}: {Describe(progress.BlockedReason).ToLowerInvariant()}."
             : $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "
               + "the unit is still being made or carried, and the slot builds itself when it arrives.",

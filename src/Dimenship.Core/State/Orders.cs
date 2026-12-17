@@ -145,10 +145,15 @@ public sealed class OrderBook
 
     /// <summary>
     /// Finishes an order: it leaves the rank, and if more than <see cref="FinishedCapacity"/> finished
-    /// orders are now kept, the earliest placed of them are dropped. The dropped orders are returned so
-    /// the engine can forget their jobs.
+    /// orders are now kept, the earliest placed of them that <paramref name="mayDrop"/> lets go are
+    /// dropped. The dropped orders are returned so the engine can forget their jobs.
+    /// <para>
+    /// The engine lets go of no order a haul still names: a cancelled order's goods may still be on
+    /// their way home, and a save naming an order the book has dropped is refused at load. Such an
+    /// order is kept past the capacity, and the next order to finish drops it once nothing names it.
+    /// </para>
     /// </summary>
-    internal IReadOnlyList<Order> Finish(Order order, OrderState state)
+    internal IReadOnlyList<Order> Finish(Order order, OrderState state, Func<Order, bool> mayDrop)
     {
         order.State = state;
         _ranked.Remove(order);
@@ -157,7 +162,7 @@ public sealed class OrderBook
         var dropped = new List<Order>();
         for (var i = 0; i < _all.Count && finished > FinishedCapacity;)
         {
-            if (!_all[i].IsFinished)
+            if (!_all[i].IsFinished || !mayDrop(_all[i]))
             {
                 i++;
                 continue;

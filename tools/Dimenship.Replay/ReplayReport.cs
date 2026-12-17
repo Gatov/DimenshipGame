@@ -18,7 +18,7 @@ public static class ReplayReport
 {
     private static readonly string[] CategoryHeadings =
     {
-        "Working", "Idle", "Waiting input", "Waiting output", "Throttled", "Switching", "Held",
+        "Working", "Idle", "Waiting for delivery", "Missing material", "Storage full", "Throttled", "Switching", "Held",
     };
 
     public static string Format(ReplayResult result)

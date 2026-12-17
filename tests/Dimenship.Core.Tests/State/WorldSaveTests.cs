@@ -78,7 +78,7 @@ public class WorldSaveTests
             + $"{e.CurrentTask} {e.PowerDraw} {e.RunTicksRemaining}/{e.RunTicksTotal} "
             + $"{e.SwitchOverTicksRemaining} {e.BlockReason} "
             + $"util={e.Utilization.Measured}:{e.Utilization.Working},{e.Utilization.Idle},"
-            + $"{e.Utilization.WaitingInput},{e.Utilization.WaitingOutput},{e.Utilization.Throttled},"
+            + $"{e.Utilization.WaitingForDelivery},{e.Utilization.MissingMaterial},{e.Utilization.StorageFull},{e.Utilization.Throttled},"
             + $"{e.Utilization.SwitchingOver},{e.Utilization.Held}"));
 
         lines.AddRange(snapshot.Transports.Select(t =>
@@ -1522,6 +1522,7 @@ public class WorldSaveTests
         "state.vessel.facilities[].blockReason",
         "state.vessel.facilities[].utilization.held",
         "state.vessel.facilities[].batch",
+        "state.vessel.facilities[].missing",
         "state.vessel.transports[].nameOverride",
         "state.vessel.transports[].current",
         "state.vessel.transports[].blockReason",
