@@ -169,7 +169,8 @@ internal sealed class SnapshotBuilder
                 task.CompletedAtTick)
             {
                 Purpose = task.Purpose,
-                GoingHome = task.IsTransfer && _storage.CutCallGoingHome(task),
+                ForOrder = task.ForOrder,
+                GoingHome = task.IsTransfer && _storage.CallGoingHome(task),
             });
         }
 

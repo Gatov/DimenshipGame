@@ -511,24 +511,70 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// Whether a room's call has cargo aboard that will go straight back to storage when it lands: its
-    /// room has no kit left to start for the call's job, because a hold or a cancel let the batch go or
-    /// cut it to the kits already started. Such a call was cut to what it had loaded, and what lands is
-    /// more than the batch needs, so the room sends it home. The engine counts it as help coming and the
-    /// snapshot carries it (<see cref="TaskInstanceState.GoingHome"/>) so the room's words can too;
-    /// without it a room waiting for that item was told nobody is making it while it was on its way
-    /// (room programs plan, Task 12, C).
+    /// How much of an item a room's batch still needs: its kits not yet started times the item's
+    /// quantity in the batch's recipe, 0 with no batch. What a room sends home is what it holds beyond
+    /// this (<see cref="SimulationEngine"/>'s <c>SendHome</c>), and what it will send home as cargo lands
+    /// (<see cref="GoingHomeOnLanding"/>) is read by the same measure, so the two cannot disagree.
     /// </summary>
-    public bool CutCallGoingHome(TaskInstance call)
+    public long StillNeeded(FacilityInstance room, ItemId item)
     {
-        if (call.IsFinished || call.Purpose != HaulPurpose.Call || call.LoadedQuantity <= call.MovedQuantity)
+        if (room.Batch is not { } batch || _state.Tasks.Task(batch.Job) is not { } job)
         {
-            return false;
+            return 0;
         }
 
-        var room = _state.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To);
-        return room?.Batch is not { } batch || batch.Job != call.ForJob || batch.Started >= batch.Kits;
+        var needed = 0L;
+        foreach (var input in _catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+        {
+            if (input.Item == item)
+            {
+                needed += (long)(batch.Kits - batch.Started) * input.Quantity;
+            }
+        }
+
+        return needed;
     }
+
+    /// <summary>
+    /// How much of an item already aboard a line into a room the room will send home as it lands:
+    /// <c>SendHome</c>'s own formula looking ahead. It sends now what it holds beyond what is still to
+    /// land and what its batch still needs, so what lands later goes home as far as it is more than the
+    /// batch needs (what is on its way in, less <see cref="StillNeeded"/>), no further than what is
+    /// aboard. The engine counts it as help coming, and the snapshot marks the calls carrying it
+    /// (<see cref="CallGoingHome"/>, <see cref="TaskInstanceState.GoingHome"/>) so the room's words can.
+    /// <para>
+    /// It reads what the room will do and not why a call was cut (fix round 1, item 2): a hold, a
+    /// release and the same job called again left the first call's cargo aboard beside a batch again for
+    /// its job with a kit to start, which the old test, a batch with no kit left for the call's job, did
+    /// not count, so a third room was told nobody was making what was on its way home.
+    /// </para>
+    /// </summary>
+    public long GoingHomeOnLanding(FacilityInstance room, ItemId item)
+    {
+        var aboard = 0L;
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && task.Script.Action is Transfer transfer
+                && transfer.To == room.LocalStorage
+                && transfer.Item == item)
+            {
+                aboard += Math.Max(0, task.LoadedQuantity - task.MovedQuantity);
+            }
+        }
+
+        return aboard == 0 ? 0 : Math.Min(aboard, Math.Max(0, OnItsWayIn(room.LocalStorage, item) - StillNeeded(room, item)));
+    }
+
+    /// <summary>
+    /// Whether a room's call has cargo aboard that its room will send home as it lands
+    /// (<see cref="GoingHomeOnLanding"/>; room programs plan, Task 12, C, and fix round 1, item 2).
+    /// </summary>
+    public bool CallGoingHome(TaskInstance call) =>
+        !call.IsFinished && call.Purpose == HaulPurpose.Call && call.LoadedQuantity > call.MovedQuantity
+        && _state.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To) is { } room
+        && GoingHomeOnLanding(room, call.Transfer.Item) > 0;
 
     /// <summary>
     /// What a room has sent home and its lines have not loaded yet: every unfinished return out of the

@@ -254,8 +254,8 @@ internal sealed class RandomPlayer
     /// What a room said nobody was making, and when: an item a room read as missing with no help
     /// coming (<c>NOBODY IS MAKING IT</c>, or <c>MINING ONLY</c>), and, from that tick, how much of it has
     /// landed in storage and how much could have landed there without having been aboard or in hand
-    /// then: made by a run that was not in hand then, or loaded out of storage since. <c>InHand</c> is
-    /// the runs of the item in hand when it was said, which may each finish once without counting.
+    /// then: made by a run that was not in hand then. <c>InHand</c> is the runs of the item in hand when
+    /// it was said, which may each finish once without counting.
     /// </summary>
     private sealed class Said
     {
@@ -284,13 +284,21 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// The outcome check (Task 12, E), which watches what happens rather than working out what should:
-    /// when a room says nobody is making an item, and more of it then lands in storage than was made or
-    /// loaded out of storage since, with no move by the player between, the rest came from what was
-    /// already aboard or in hand when the room said so, and the room's words were false. The help-coming
-    /// derivation in <see cref="FalseCause"/> is held to the kernel's own list of what is on its way; this
-    /// is held to what arrives, so a way home neither list knows (a call cut short, before Task 12's C)
-    /// still fails a session. Any accepted move, a supply or a save forgets what was said, because what
-    /// arrives after it may be what the move sent.
+    /// when a room says nobody is making an item, and more of it then lands in storage than was made
+    /// since, with no move between that changes where cargo already aboard ends up, the rest came from
+    /// what was already aboard or in hand when the room said so, and the room's words were false. The
+    /// help-coming derivation in <see cref="FalseCause"/> is held to the kernel's own list of what is on
+    /// its way; this is held to what arrives, so a way home neither list knows (a call cut short, before
+    /// Task 12's C) still fails a session.
+    /// <para>
+    /// What leaves storage after the room spoke is not counted (fix round 1, item 4): it was not aboard
+    /// then, but with no move between nothing loaded after can come home, since a call loads only kits
+    /// its batch will use and a delivery goes to a slot, and counted it hid a return of what was aboard
+    /// (a second call of the same job loading beside the first's cargo coming home, item 2). What was
+    /// said is forgotten only at a hold, a cancel or an unloading, which send cargo already aboard home,
+    /// and at a supply, which puts goods in storage by hand (ruling R30); a save and load keeps it, task
+    /// ids and all, and so does any other move.
+    /// </para>
     /// </summary>
     private string? NothingSaidMissingArrives(Dictionary<TaskId, HaulBefore>? before)
     {
@@ -309,11 +317,7 @@ internal sealed class RandomPlayer
 
                 foreach (var task in State.Tasks.All)
                 {
-                    if (task.IsTransfer && task.Transfer.Item == item && task.Transfer.From == Hold)
-                    {
-                        said.Supplied += task.LoadedQuantity - (before.TryGetValue(task.Id, out var was) ? was.Loaded : 0);
-                    }
-                    else if (task.IsProduce && Catalog.Schematics.Get(task.Produce.Schematic).Output is { } output && output.Item == item)
+                    if (task.IsProduce && Catalog.Schematics.Get(task.Produce.Schematic).Output is { } output && output.Item == item)
                     {
                         var made = task.CompletedRuns - _runsBefore.GetValueOrDefault(task.Id);
                         if (made > 0 && said.InHand.Remove(task.Id))
@@ -584,7 +588,7 @@ internal sealed class RandomPlayer
     /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
     /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
     /// unloading to storage not fully landed, a run of an order's job in hand or waiting to be put down, or
-    /// cargo aboard a call cut short that its room no longer wants.
+    /// cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>).
     /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
     /// still read <see cref="SomebodyMakes"/> alone, as before.
     /// </summary>
@@ -596,17 +600,38 @@ internal sealed class RandomPlayer
                 || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && State.Orders.Owning(t.Id) is not null
                     && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
                 || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
-                    && NoKitLeftFor(t))));
+                    && WillSendHome(t))));
 
     /// <summary>
-    /// Whether a call's room has no kit left to start for the call's job (Task 12, C): no batch, a batch
-    /// for another job, or every kit started. Its cargo aboard is then more than the room needs, and goes
-    /// home as it lands.
+    /// Whether a call's room will send some of its cargo home as it lands (Task 12, C; fix round 1,
+    /// item 2), worked out here from the room: everything bound for the room that has yet to land, set
+    /// against what its batch will still take, the kits it has not started, each a run of the batch's
+    /// recipe. Bound for it beyond that is more than the room will use, and a room keeps nothing it will
+    /// not use. Asking why the call was cut instead (no batch, a batch for another job, no kit left) missed
+    /// a hold, a release and the same job called again.
     /// </summary>
-    private bool NoKitLeftFor(TaskInstance call) =>
-        State.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To)?.Batch is not { } batch
-        || batch.Job != call.ForJob
-        || batch.Started >= batch.Kits;
+    private bool WillSendHome(TaskInstance call)
+    {
+        var room = State.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To);
+        if (room is null)
+        {
+            return false;
+        }
+
+        var item = call.Transfer.Item;
+        var bound = State.Tasks.All
+            .Where(t => !t.IsFinished && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && t.Transfer.To == room.LocalStorage && t.Transfer.Item == item)
+            .Sum(t => (t.Transfer.Quantity ?? 0) - t.MovedQuantity);
+        var willTake = 0L;
+        if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
+        {
+            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            willTake = (batch.Kits - batch.Started) * perRun;
+        }
+
+        return bound > willTake;
+    }
 
     /// <summary>Whether a built passive source makes the item, or a job of an order not held, in another room, has runs of it left.</summary>
     private bool SomebodyMakes(ExecutorId? waiting, ItemId item)
@@ -692,7 +717,7 @@ internal sealed class RandomPlayer
               + (plan.Shortages.Count > 0 ? $", short [{string.Join(", ", plan.Shortages.Select(x => $"{x.Item} {x.Quantity}"))}]" : "")
             : command.ToString();
         _actions.Add($"t{State.Clock.Tick} {said} -> {(accepted ? "accepted" + (result is CommandAccepted { Order: { } o } ? $" #{o}" : "") : "refused: " + ((CommandRefused)result).Reason)}");
-        if (accepted)
+        if (accepted && command is HoldOrder or CancelOrder or UnloadPad)
         {
             _said.Clear();
         }
@@ -931,7 +956,6 @@ internal sealed class RandomPlayer
         _engine = new SimulationEngine(Catalog, loaded.State!);
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
-        _said.Clear();
         _actions.Add($"t{State.Clock.Tick} saved and loaded");
     }
 
@@ -1350,7 +1374,7 @@ internal sealed class RandomPlayer
         }
 
         _ledger.Rebase();
-        _said.Clear();
+        _said.Clear(); // goods put in storage by hand could be read as arriving (ruling R30)
         _actions.Add($"t{State.Clock.Tick} supplied {amount} of {item}");
         Count("supply");
         return null;

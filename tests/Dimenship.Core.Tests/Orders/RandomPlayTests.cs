@@ -268,4 +268,58 @@ public class RandomPlayChecksTests
         Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.EqualTo(loaded), "fixture: what the cut call had loaded is back in storage");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.ReactorB).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: short of a kit, Beta still waits");
     }
+
+    /// <summary>
+    /// Item 2's world (fix round 1): a call held, released and called again for the same job, its first
+    /// cargo still aboard and more than the new batch needs, while the new call goes on loading out of
+    /// storage, and Reactor Beta waiting for Matter Mix.
+    /// </summary>
+    private static SimulationEngine ACallCalledAgain_WithItsOldCargoGoingHome()
+    {
+        var engine = OrderEngine.WithReactorBeta(new ItemAmount(DefaultVessel.MatterMix, 750_000));
+        var first = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        for (var tick = 0; tick < 20 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new ReleaseOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        engine.Advance(1);
+        Assert.That(engine.Execute(new EjectStock(DefaultVessel.MatterMix, engine.Free(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix))),
+            Is.TypeOf<CommandAccepted>());
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorB);
+        Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Call).Count(h => h.Transfer.To == DefaultVessel.ReactorABuffer), Is.EqualTo(2),
+            "fixture: the first call, cut short, and the second, beside it");
+        return engine;
+    }
+
+    /// <summary>
+    /// Fix round 1, item 4: the outcome check counted every load out of storage after a room spoke as
+    /// supply, so the second call's loads hid the first call's cargo coming home. Made to say by hand that
+    /// nobody is making the Matter Mix, Factory Alpha is caught once that cargo lands.
+    /// </summary>
+    [Test]
+    public void TheOutcomeCheck_SaysSo_WhenWhatARoomSaidNobodyWasMaking_ArrivesBesideASecondCallLoadingOutOfStorage()
+    {
+        var engine = ACallCalledAgain_WithItsOldCargoGoingHome();
+        var factory = OrderEngine.Room(engine, DefaultVessel.FactoryA);
+        factory.Wait = RoomWait.MissingMaterial;
+        factory.Missing = new ItemAmount(DefaultVessel.MatterMix, 1);
+        factory.SomebodyIsMakingIt = false;
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 60), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
+    }
+
+    /// <summary>And it finds nothing false in the kernel's own words over the same world: Reactor Beta says the Matter Mix is on its way.</summary>
+    [Test]
+    public void TheOutcomeCheck_FindsNothingFalse_WhenACallCalledAgainSendsItsOldCargoHome()
+    {
+        var engine = ACallCalledAgain_WithItsOldCargoGoingHome();
+        var toLoad = OrderEngine.Hauls(engine, HaulPurpose.Call).Sum(h => (h.Transfer.Quantity ?? 0) - h.LoadedQuantity);
+        var inHold = OrderEngine.InHold(engine, DefaultVessel.MatterMix);
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 60), Is.Null);
+        Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.GreaterThan(inHold - toLoad), "fixture: the old cargo reached storage");
+    }
 }

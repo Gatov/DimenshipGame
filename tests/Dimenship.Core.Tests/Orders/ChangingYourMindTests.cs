@@ -276,6 +276,53 @@ public class ChangingYourMindTests
         Assert.That((engine.State.Clock.Tick, reactor.Utilization), Is.EqualTo((tick, time)), "no tick and no time share");
     }
 
+    private static (RoomWait Wait, ItemAmount? Missing, bool SomebodyIsMakingIt) Reading(SimulationEngine engine, ExecutorId room) =>
+        engine.Snapshot.Executors.Single(e => e.Id == room).Room is { } r ? (r.Wait, r.Missing, r.SomebodyIsMakingIt) : default;
+
+    /// <summary>
+    /// Fix round 1, item 1: two rooms want the one free kit, their orders placed while paused. The call
+    /// gives it to the higher order's room (Decision 6), so the lower reads what it lacks at once, and
+    /// the next tick's reading agrees for both. Read room by room, both once read as waiting for it.
+    /// </summary>
+    [Test]
+    public void TwoRoomsWantingTheLastKit_WhilePaused_ReadAsTheCallWillDecide()
+    {
+        var engine = WithReactorBeta(new ItemAmount(MatterMix, Kit));
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorB);
+        var alpha = Reading(engine, ReactorA);
+        var beta = Reading(engine, ReactorB);
+
+        Assert.That(alpha.Wait, Is.Not.EqualTo(RoomWait.MissingMaterial), "the higher order's room gets the kit");
+        Assert.That((beta.Wait, beta.Missing?.Item), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix)));
+
+        engine.Advance(1);
+
+        Assert.That((Reading(engine, ReactorA), Reading(engine, ReactorB)), Is.EqualTo((alpha, beta)), "the tick reads them alike");
+    }
+
+    /// <summary>
+    /// The same when it is a higher order's delivery that takes the stock: the call phase sends an order's
+    /// delivery right after its own rooms have called, before any lower order's rooms.
+    /// </summary>
+    [Test]
+    public void AHigherOrdersDelivery_TakesTheLastKit_WhilePaused_AndTheRoomBelowReadsWhatItLacks()
+    {
+        var engine = WithHold(new ItemAmount(MatterMix, Kit));
+        var sent = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, Kit), FactoryABuffer));
+        Assert.That((sent.Refusal, sent.Jobs.Count), Is.EqualTo(((string?)null, 0)), "fixture: a delivery of what the hold has");
+        Accept(engine, new PlaceOrder(sent));
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+        var alpha = Reading(engine, ReactorA);
+
+        Assert.That((alpha.Wait, alpha.Missing?.Item), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix)));
+
+        engine.Advance(1);
+
+        Assert.That(Reading(engine, ReactorA), Is.EqualTo(alpha), "the tick reads it alike");
+        Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Delivery), Has.Count.EqualTo(1), "fixture: the delivery took the kit");
+    }
+
     [Test]
     public void CancellingAMinerRun_LeavesExactly300KilogramsOfScrap()
     {

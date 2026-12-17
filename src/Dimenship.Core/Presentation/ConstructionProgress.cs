@@ -98,7 +98,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// <summary>
     /// One slot's order read as a phase (room programs spec, Decisions 4 and 7): complete once the slot
     /// is built or the order has delivered; unplanned once it was cancelled, which builds nothing; queued
-    /// until a job is begun (a run made, a kit called, or a room past waiting for one); blocked while a room on one of its jobs is stopped by something the player
+    /// until a job is begun (a run made, a kit called for one of its jobs, or a room working on one); blocked while a room on one of its jobs is stopped by something the player
     /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
     /// closest to it; producing while its jobs are under way; and in transit once every job is
     /// made and the unit is still on its way to the slot.
@@ -143,18 +143,19 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         }
 
         var begun = order.Jobs.Any(j => j.Made > 0)
-            || working.Any(e => e.Room!.Wait is not (RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.WaitingForDelivery)
-                || Called(snapshot, e));
+            || working.Any(e => e.Room!.Wait is RoomWait.None or RoomWait.NoPower || Called(snapshot, e, order));
         return Read(begun ? ConstructionPhase.ProducingUnit : ConstructionPhase.Queued);
     }
 
     /// <summary>
-    /// Whether a room has called its kit: a call into its room still under way. A room given a job
-    /// reads as waiting for its delivery from the command that gave it one (Task 12, D), the tick before
-    /// it calls, so its wait alone no longer says the work has begun.
+    /// Whether a room has called a kit for one of this order's jobs: a call of the order into its room
+    /// still under way. A room given a job reads from the command that gave it one as the call will
+    /// leave it (Task 12, D; fix round 1, item 1), waiting for its kit or changing over, the tick before
+    /// it calls, so its wait alone does not say the work has begun; and another order's call into the
+    /// same room, cut short and still carrying its cargo there, is not this slot's work (item 5).
     /// </summary>
-    private static bool Called(WorldSnapshot snapshot, ExecutorState room) =>
-        snapshot.Tasks.Any(t => t.Purpose == HaulPurpose.Call && t.State != TaskState.Complete
+    private static bool Called(WorldSnapshot snapshot, ExecutorState room, OrderReading order) =>
+        snapshot.Tasks.Any(t => t.Purpose == HaulPurpose.Call && t.State != TaskState.Complete && t.ForOrder == order.Id
             && t.Action is Transfer { } transfer && transfer.To == room.LocalStorage);
 
     /// <summary>

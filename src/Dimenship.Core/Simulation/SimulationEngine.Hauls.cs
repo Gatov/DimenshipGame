@@ -156,11 +156,28 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void Deliver(Order order)
     {
-        if (order.Held || _orders.HangarFor(order.Goal.Item) is not null || DeliversTo(order) is not { } to)
+        if (DeliveryToSend(order, null, out var to, out var line) is > 0 and var send)
         {
-            return;
+            Haul(line!, HaulPurpose.Delivery, new ItemAmount(order.Goal.Item, send), State.Vessel.Hold, to, null, order.Id);
+        }
+    }
+
+    /// <summary>
+    /// What <see cref="Deliver"/> would send for an order now, changing nothing: 0 for a held order, a
+    /// bot's, a storage order, or one with no built line; otherwise the least of what it still has to
+    /// send, the free stock (less <paramref name="spoken"/>, what the call's order has already given out
+    /// before it, which <see cref="ReadRooms"/> counts) and the room at its destination.
+    /// </summary>
+    private long DeliveryToSend(Order order, IReadOnlyDictionary<ItemId, long>? spoken, out StorageId to, out TransportInstance? line)
+    {
+        to = default;
+        line = null;
+        if (order.Held || _orders.HangarFor(order.Goal.Item) is not null || DeliversTo(order) is not { } destination)
+        {
+            return 0;
         }
 
+        to = destination;
         var item = order.Goal.Item;
         var toSend = order.Goal.Quantity - order.Delivered;
         foreach (var task in State.Tasks.All)
@@ -174,12 +191,9 @@ public sealed partial class SimulationEngine
             }
         }
 
-        var hold = State.Vessel.Hold;
-        var send = Math.Min(toSend, Math.Min(_orders.Free(item), _storage.RoomToSend(to, item)));
-        if (send > 0 && HaulLine(hold, to) is { } line)
-        {
-            Haul(line, HaulPurpose.Delivery, new ItemAmount(item, send), hold, to, null, order.Id);
-        }
+        line = HaulLine(State.Vessel.Hold, destination);
+        var send = Math.Min(toSend, Math.Min(FreeBeside(item, spoken), _storage.RoomToSend(destination, item)));
+        return line is null ? 0 : Math.Max(0, send);
     }
 
     /// <summary>

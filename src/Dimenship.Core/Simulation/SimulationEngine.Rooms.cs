@@ -88,7 +88,7 @@ public sealed partial class SimulationEngine
     private void Call(FacilityInstance room, TaskInstance job, Order order)
     {
         var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
-        var called = KitsToCall(room, job, schematic, out var line);
+        var called = KitsToCall(room, job, schematic, null, out var line);
         if (called == 0)
         {
             Refused(room, schematic);
@@ -109,12 +109,24 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// The hold's free stock of an item less what <paramref name="spoken"/> says the call's order has
+    /// already given to a room or a delivery before this one: the call's own measure of what is left
+    /// (<see cref="ReadRooms"/>). With no tally it is the free stock, which the call itself reads.
+    /// </summary>
+    private long FreeBeside(ItemId item, IReadOnlyDictionary<ItemId, long>? spoken) =>
+        _orders.Free(item) - (spoken is not null && spoken.TryGetValue(item, out var taken) ? taken : 0);
+
+    /// <summary>
     /// How many whole kits a room would call for its job now, changing nothing: the program's kits cut
     /// to the runs the job has left, then to the whole kits free in storage, then to the most that fit
     /// beside what is in the room with one run's output; none when no built line reaches the room.
-    /// <see cref="Call"/> calls them, and <see cref="ReadRooms"/> reads a room that has yet to call.
+    /// <see cref="Call"/> calls them, and <see cref="ReadRooms"/> reads a room that has yet to call, with
+    /// <paramref name="spoken"/> the stock the rooms and deliveries before it in the call's order would take
+    /// (null in the call itself, where each call has already set its stock aside).
     /// </summary>
-    private int KitsToCall(FacilityInstance room, TaskInstance job, SchematicDefinition schematic, out TransportInstance? line)
+    private int KitsToCall(
+        FacilityInstance room, TaskInstance job, SchematicDefinition schematic, IReadOnlyDictionary<ItemId, long>? spoken,
+        out TransportInstance? line)
     {
         var runsLeft = RoomList.RunsLeft(job);
         var readings = new RoomReadings(_storage, room, schematic, runsLeft);
@@ -123,7 +135,7 @@ public sealed partial class SimulationEngine
         long kits = Math.Min(ProgramRunner.KitsToCall(program, room.BatchRuns, readings), runsLeft);
         foreach (var input in schematic.Inputs)
         {
-            kits = Math.Min(kits, _orders.Free(input.Item) / input.Quantity);
+            kits = Math.Min(kits, FreeBeside(input.Item, spoken) / input.Quantity);
         }
 
         line = HaulLine(State.Vessel.Hold, room.LocalStorage);
@@ -135,12 +147,17 @@ public sealed partial class SimulationEngine
     /// changing nothing but the readings. Only a tick set a reading before, so a cancel pressed while
     /// the game was paused left a room reading WORKING beside no jobs and the Scrap of the run it had
     /// just lost, and an order placed then left NO ORDERS beside the job, until time ran again. Each room
-    /// reads as its own step would leave it: changing over; Scrap waiting; a run in hand keeps its
-    /// reading (working, or no power, which only a tick's grant can change); a batch waits for its kit or
-    /// on a full storage; a room with no job, or only held ones, says so; and a room with a job it has
-    /// yet to call for reads what its call would refuse now (<see cref="Refused"/>), or waits for the kit
-    /// it will call at the next tick. That last is read room by room, so two rooms wanting the last kit
-    /// both read as waiting for it until the tick's call, by rank, gives it to one.
+    /// reads as its own step would leave it: Scrap waiting; a run in hand keeps its reading (working, or
+    /// no power, which only a tick's grant can change); a batch waits for its kit or on a full storage, or
+    /// changes over; a room with no job, or only held ones, says so.
+    /// <para>
+    /// A room with a job it has yet to call for is read in the call's own order (<see cref="CallBatches"/>:
+    /// orders by rank, each order's rooms in declaration order, then that order's delivery), with a tally
+    /// of the free stock the rooms and deliveries before it would take, by the call's own arithmetic
+    /// (<see cref="KitsToCall"/>, <see cref="DeliveryToSend"/>). So of two rooms wanting the last kit the
+    /// lower reads what it lacks now, as the next tick's call will leave it (fix round 1, item 1); one the
+    /// call would serve waits for its kit, or changes over. Nothing is called, set aside or counted.
+    /// </para>
     /// <para>
     /// No time share is counted: utilization is recorded once a tick, after the room's step, which sets
     /// every room's reading again before it is counted, so a reading made here never reaches a share or
@@ -157,13 +174,10 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            if (room.SwitchOverRemaining > 0)
+            if (room.PendingScrap > 0)
             {
-                SetWait(room, RoomWait.ChangingOver);
-            }
-            else if (room.PendingScrap > 0)
-            {
-                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.GoodsLeaving);
+                SetWait(room, room.SwitchOverRemaining > 0 ? RoomWait.ChangingOver
+                    : GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.GoodsLeaving);
             }
             else if (CurrentOf(room) is { RunActive: true } or { RunAwaitingDeposit: true })
             {
@@ -171,24 +185,52 @@ public sealed partial class SimulationEngine
             }
             else if (room.Batch is { } batch)
             {
-                SetWait(room, CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);
+                SetWait(room, room.SwitchOverRemaining > 0 ? RoomWait.ChangingOver
+                    : CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);
             }
             else if (!firsts.TryGetValue(room.Id, out var first) || first.Job is null)
             {
-                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
+                SetWait(room, room.SwitchOverRemaining > 0 ? RoomWait.ChangingOver
+                    : GoodsCannotGoHome(room) ? RoomWait.StorageFull
                     : firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
             }
-            else
+        }
+
+        var spoken = new Dictionary<ItemId, long>();
+        foreach (var order in State.Orders.Ranked)
+        {
+            foreach (var room in State.Vessel.Facilities)
             {
-                var schematic = Catalog.Schematics.Get(first.Job.Produce.Schematic);
-                if (KitsToCall(room, first.Job, schematic, out _) == 0)
+                if (!room.Built || !IsRoom(room) || !IsEmpty(room)
+                    || !firsts.TryGetValue(room.Id, out var first) || first.Order != order || first.Job is not { } job)
                 {
-                    Refused(room, schematic);
+                    continue;
+                }
+
+                var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
+                var kits = KitsToCall(room, job, schematic, spoken, out _);
+                if (kits == 0)
+                {
+                    Refused(room, schematic, spoken);
                 }
                 else
                 {
-                    SetWait(room, RoomWait.WaitingForDelivery);
+                    SetWait(room, SetUpWait(room, schematic));
+                    foreach (var input in schematic.Inputs)
+                    {
+                        spoken[input.Item] = spoken.GetValueOrDefault(input.Item) + (long)kits * input.Quantity;
+                    }
                 }
+
+                if (room.SwitchOverRemaining > 0)
+                {
+                    SetWait(room, RoomWait.ChangingOver);
+                }
+            }
+
+            if (DeliveryToSend(order, spoken, out _, out _) is > 0 and var sent)
+            {
+                spoken[order.Goal.Item] = spoken.GetValueOrDefault(order.Goal.Item) + sent;
             }
         }
     }
@@ -218,16 +260,14 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void SetUp(FacilityInstance room, TaskInstance job, SchematicDefinition schematic)
     {
-        if (room.SwitchOverRemaining > 0
-            && room.SwitchTarget is { } target
-            && State.Tasks.Task(target)?.Produce.Schematic == schematic.Id)
+        if (TakesOverChangeover(room, schematic))
         {
             room.SwitchTarget = job.Id;
             SetWait(room, RoomWait.ChangingOver);
             return;
         }
 
-        if (room.Configured is { } configured && configured != schematic.Id && SwitchOverTicks(room) > 0)
+        if (NeedsChangeover(room, schematic))
         {
             room.SwitchOverRemaining = SwitchOverTicks(room);
             room.SwitchTarget = job.Id;
@@ -240,6 +280,20 @@ public sealed partial class SimulationEngine
         room.Configured = schematic.Id;
         SetWait(room, RoomWait.WaitingForDelivery);
     }
+
+    /// <summary>A changeover under way toward the recipe a call is for, which the call takes over.</summary>
+    private bool TakesOverChangeover(FacilityInstance room, SchematicDefinition schematic) =>
+        room.SwitchOverRemaining > 0
+        && room.SwitchTarget is { } target
+        && State.Tasks.Task(target)?.Produce.Schematic == schematic.Id;
+
+    /// <summary>A room set up for another recipe, which a call for this one starts a changeover in.</summary>
+    private bool NeedsChangeover(FacilityInstance room, SchematicDefinition schematic) =>
+        room.Configured is { } configured && configured != schematic.Id && SwitchOverTicks(room) > 0;
+
+    /// <summary>What <see cref="SetUp"/> leaves a room reading once it has called for this recipe.</summary>
+    private RoomWait SetUpWait(FacilityInstance room, SchematicDefinition schematic) =>
+        TakesOverChangeover(room, schematic) || NeedsChangeover(room, schematic) ? RoomWait.ChangingOver : RoomWait.WaitingForDelivery;
 
     /// <summary>
     /// Every room making a batch for one of <paramref name="order"/>'s jobs stops calling the rest of it
@@ -337,12 +391,12 @@ public sealed partial class SimulationEngine
     /// and not find one. A room with no built line from storage, which content gives no planned room,
     /// reads as missing its first input, since none of it can arrive.
     /// </summary>
-    private void Refused(FacilityInstance room, SchematicDefinition schematic)
+    private void Refused(FacilityInstance room, SchematicDefinition schematic, IReadOnlyDictionary<ItemId, long>? spoken = null)
     {
         var line = HaulLine(State.Vessel.Hold, room.LocalStorage);
         foreach (var input in schematic.Inputs)
         {
-            var free = _orders.Free(input.Item);
+            var free = FreeBeside(input.Item, spoken);
             if (line is null || free < input.Quantity)
             {
                 var lacks = line is null ? input.Quantity : input.Quantity - free;
@@ -455,8 +509,9 @@ public sealed partial class SimulationEngine
     /// left waiting in a room; a return or an unloading to storage not yet fully landed, which counts
     /// goods in a room that are leaving and cargo aboard alike; a run of an order's job in hand or
     /// waiting to be put down, whatever its order (a cancelled order's last run is finished, and its
-    /// goods go home); or cargo aboard a call cut short, which lands in a room that no longer wants it
-    /// and goes home (<see cref="StorageMath.CutCallGoingHome"/>). Each is something the player need not do anything for.
+    /// goods go home); or cargo aboard a call that its room will send home as it lands, more than its
+    /// batch still needs (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the
+    /// call short. Each is something the player need not do anything for.
     /// </summary>
     private bool OnItsWayToStorage(ItemId item)
     {
@@ -487,7 +542,7 @@ public sealed partial class SimulationEngine
                 return true;
             }
 
-            if (task.IsTransfer && task.Transfer.Item == item && _storage.CutCallGoingHome(task))
+            if (task.IsTransfer && task.Transfer.Item == item && _storage.CallGoingHome(task))
             {
                 return true;
             }
@@ -495,7 +550,6 @@ public sealed partial class SimulationEngine
 
         return false;
     }
-
 
     /// <summary>
     /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put
@@ -559,6 +613,7 @@ public sealed partial class SimulationEngine
             // hydrogen, into room an eject opened), and the goods then do not leave. What the player
             // reads is what the tick left, so a room that said it had no job, only held ones, or goods
             // leaving says storage is full when, after transport, they cannot go home (Stocked seed 605).
+            // A StorageFull the call read stays so for the tick, even if transport has since made room.
             var wait = room.Wait is RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.GoodsLeaving && GoodsCannotGoHome(room)
                 ? RoomWait.StorageFull
                 : room.Wait;
@@ -712,9 +767,6 @@ public sealed partial class SimulationEngine
 
             var buffer = room.LocalStorage;
             var batch = room.Batch;
-            var inputs = batch is not null && State.Tasks.Task(batch.Job) is { } job
-                ? Catalog.Schematics.Get(job.Produce.Schematic).Inputs
-                : Array.Empty<ItemAmount>();
             var order = batch is null ? null : State.Orders.Owning(batch.Job);
 
             foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock.ToList())
@@ -725,16 +777,7 @@ public sealed partial class SimulationEngine
                     continue;
                 }
 
-                var needed = 0L;
-                foreach (var input in inputs)
-                {
-                    if (input.Item == stored.Item)
-                    {
-                        needed += (long)(batch!.Kits - batch.Started) * input.Quantity;
-                    }
-                }
-
-                var send = Math.Min(here, here + _storage.OnItsWayIn(buffer, stored.Item) - needed);
+                var send = Math.Min(here, here + _storage.OnItsWayIn(buffer, stored.Item) - _storage.StillNeeded(room, stored.Item));
                 var home = _orders.HangarFor(stored.Item) ?? State.Vessel.Hold;
                 if (send > 0 && HaulLine(buffer, home) is { } line)
                 {

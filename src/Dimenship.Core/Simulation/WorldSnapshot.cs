@@ -328,8 +328,15 @@ public sealed record TaskInstanceState(
     public HaulPurpose Purpose { get; init; }
 
     /// <summary>
+    /// The order a room's call or return, or a delivery, serves, or null. A property beside the positional
+    /// list, as <see cref="Purpose"/> is, so a projection can tell this order's call into a room from
+    /// another order's cut short and still on its way there (fix round 1, item 5).
+    /// </summary>
+    public OrderId? ForOrder { get; init; }
+
+    /// <summary>
     /// A room's call cut short by a hold or a cancel whose cargo aboard will land in a room that no longer
-    /// wants it and go straight back to storage (<see cref="StorageMath.CutCallGoingHome"/>). The kernel
+    /// wants it and go straight back to storage (<see cref="StorageMath.CallGoingHome"/>). The kernel
     /// counts it as help coming; a view that could not see it would word that help as nobody making
     /// the item. Defaulting to false, beside the positional list as <see cref="Purpose"/> is.
     /// </summary>

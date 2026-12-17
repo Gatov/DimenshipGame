@@ -57,6 +57,33 @@ public class OrderProjectionsTests
         Assert.That(ConstructionProgress.ActiveOrder(engine.Snapshot, DefaultVessel.DockA), Is.Null, "once built");
     }
 
+    /// <summary>
+    /// Fix round 1, item 5: a call still on its way into the room is not this slot's work unless it
+    /// serves one of this order's jobs. Another order's call, cut short by a cancel and still carrying its
+    /// cargo into the same room, read the slot's order as begun before the room had called anything for it.
+    /// </summary>
+    [Test]
+    public void AnotherOrdersCallIntoTheSameRoom_DoesNotBeginThisSlotsConstruction()
+    {
+        var engine = Shipped.Engine();
+        var plan = PlanToBuild(engine, DefaultVessel.DockA);
+        var first = plan.Jobs[0];
+        var made = engine.Catalog.Schematics.Get(first.Schematic).Output;
+        var other = OrderEngine.Order(engine, made.Item, made.Quantity, first.Schematic, first.Room);
+        for (var tick = 0; tick < 30 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new CancelOrder(other.Id)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.ForOrder == other.Id && h.Transfer.To == OrderEngine.Room(engine, first.Room).LocalStorage),
+            Is.True, "fixture: the other order's call is still on its way into the room");
+
+        var order = Place(engine, PlanToBuild(engine, DefaultVessel.DockA));
+
+        Assert.That(ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA).Phase, Is.EqualTo(ConstructionPhase.Queued));
+    }
+
     [Test]
     public void ACancelledConstructionOrder_LeavesTheSlotUnplanned_AndOffersBuildAgain()
     {

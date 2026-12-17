@@ -369,6 +369,40 @@ public class RoomTests
         Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
+    /// <summary>
+    /// Fix round 1, item 2: a hold cuts the call, a release lets the room call the same job again, and
+    /// the old call's cargo, still aboard, is more than the new batch needs, so the room will send it home
+    /// as it lands. It was not counted, because the room's batch was again for the call's job with a kit
+    /// to start, and a third room was told nobody was making the Matter Mix on its way back.
+    /// </summary>
+    [Test]
+    public void ACallCutShort_ThenCalledAgainForTheSameJob_IsStillHelpComing()
+    {
+        var engine = WithReactorBeta(new ItemAmount(MatterMix, 3 * Kit));
+        var first = Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+        for (var tick = 0; tick < 20 && !Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        var cut = Hauls(engine, HaulPurpose.Call).Single();
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new ReleaseOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        engine.Advance(1);
+
+        var alpha = Room(engine, ReactorA);
+        Assert.That(alpha.Batch is { } batch && batch.Job == cut.ForJob && batch.Started < batch.Kits, Is.True,
+            "fixture: Alpha has called the same job again");
+        Assert.That(cut.LoadedQuantity - cut.MovedQuantity, Is.GreaterThan(0), "fixture: the old call still has Matter Mix aboard");
+
+        Assert.That(engine.Execute(new EjectStock(MatterMix, engine.Free(ResourceStorage, MatterMix))), Is.TypeOf<CommandAccepted>());
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorB);
+
+        var beta = Room(engine, ReactorB);
+        Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
+        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
+    }
+
     [Test]
     public void ALastRunWaitingToBePutDown_OfACancelledOrder_IsHelpComing()
     {
