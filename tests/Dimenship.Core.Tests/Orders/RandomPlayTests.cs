@@ -28,19 +28,43 @@ public class RandomPlayTests
     /// </summary>
     [TestCase(PlayedVessel.Stocked)]
     [TestCase(PlayedVessel.Unfinished)]
-    public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) => Play(vessel, 1, 5, saveEvery: 5);
+    public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) =>
+        Play(vessel, Enumerable.Range(1, 5), saveEvery: 5);
 
     [TestCase(PlayedVessel.Stocked)]
     [TestCase(PlayedVessel.Unfinished)]
     [Category("Slow")]
-    public void RandomPlay_LosesNothing_AndEveryOrderFinishes_TwoThousandSeeds(PlayedVessel vessel) => Play(vessel, 1, 2_000, saveEvery: 10);
+    public void RandomPlay_LosesNothing_AndEveryOrderFinishes_TwoThousandSeeds(PlayedVessel vessel) =>
+        Play(vessel, Enumerable.Range(1, 2_000), saveEvery: 10);
 
-    private static void Play(PlayedVessel vessel, int first, int seeds, int saveEvery)
+    /// <summary>
+    /// Every seed above 500 that failed in any run of Task 8, on either vessel, before the fixes and the
+    /// owner's decisions of 2026-12-17 that each failure led to.
+    /// </summary>
+    public const string FailedAbove500 =
+        "502,526,543,584,722,730,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944";
+
+    /// <summary>
+    /// The set the room programs' gate ran on its final code (the coordinator, 2026-12-17): seeds 1 to 500
+    /// of each vessel and every seed above 500 that ever failed, on both. The full two thousand run once
+    /// more after Task 12 removes the old rules.
+    /// </summary>
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    [Explicit("about an hour; the gate's set on its final code")]
+    public void RandomPlay_FirstFiveHundred_AndEverySeedThatEverFailed(PlayedVessel vessel) =>
+        Play(vessel, Enumerable.Range(1, 500).Concat(FailedAbove500.Split(',').Select(int.Parse)), saveEvery: 10);
+
+    private static void Play(PlayedVessel vessel, IEnumerable<int> seedList, int saveEvery)
     {
+        var all = seedList.ToList();
+        var seeds = all.Count;
         var failures = new ConcurrentBag<(int Seed, string Fault)>();
         var finished = new ConcurrentBag<long>();
         var remedies = new ConcurrentDictionary<string, int>();
-        Parallel.For(first, first + seeds, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, seed =>
+        var remedyOrders = new ConcurrentDictionary<string, int>();
+        var seedsUsing = new ConcurrentDictionary<string, ConcurrentBag<int>>();
+        Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, seed =>
         {
             var saveAt = seed % saveEvery == 0 ? new Random(~seed).Next(1, (int)RandomPlayer.PlayTicks) : (long?)null;
             var result = RandomPlayer.Play(vessel, seed, saveAt: saveAt);
@@ -54,6 +78,12 @@ public class RandomPlayTests
             foreach (var (remedy, count) in result.Remedies)
             {
                 remedies.AddOrUpdate(remedy, count, (_, sum) => sum + count);
+            }
+
+            foreach (var (remedy, count) in result.RemedyOrders)
+            {
+                remedyOrders.AddOrUpdate(remedy, count, (_, sum) => sum + count);
+                seedsUsing.GetOrAdd(remedy, _ => new ConcurrentBag<int>()).Add(seed);
             }
 
             if (saveAt is { } at)
@@ -73,7 +103,13 @@ public class RandomPlayTests
         TestContext.Out.WriteLine(
             $"{vessel}: {seeds} sessions, {failures.Count} failed; last order finished by tick {(finished.IsEmpty ? 0 : finished.Max())} at the latest"
             + $" (median {(finished.IsEmpty ? 0 : finished.OrderBy(t => t).ElementAt(finished.Count / 2))}); remedies: "
-            + string.Join(", ", remedies.OrderBy(r => r.Key).Select(r => $"{r.Key} {r.Value}")));
+            + string.Join(", ", remedies.OrderBy(r => r.Key).Select(r => $"{r.Key} {r.Value}"
+                + (remedyOrders.TryGetValue(r.Key, out var orders) ? $" (on {orders} orders)" : ""))));
+        foreach (var (remedy, used) in seedsUsing.OrderBy(r => r.Key))
+        {
+            TestContext.Out.WriteLine($"  {remedy}: {used.Count} sessions, first seeds {string.Join(", ", used.OrderBy(s => s).Take(12))}");
+        }
+
         Assert.That(failures, Is.Empty,
             $"{failures.Count} of {seeds} sessions failed, seeds {string.Join(", ", failures.Select(f => f.Seed).OrderBy(s => s))}:\n\n"
             + string.Join("\n\n", failures.OrderBy(f => f.Seed).Take(5).Select(f => f.Fault)));
@@ -104,7 +140,8 @@ public class RandomPlaySession
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var result = RandomPlayer.Play(vessel, seed);
         TestContext.Out.WriteLine($"{clock.ElapsedMilliseconds} ms, finished at {result.FinishedAtTick}, remedies "
-            + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}")));
+            + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}"
+                + (result.RemedyOrders.TryGetValue(r.Key, out var orders) ? $" (on {orders} orders)" : ""))));
         foreach (var action in result.Actions.SkipWhile(a => !a.Contains("--- finishing")))
         {
             TestContext.Out.WriteLine(action);
@@ -113,6 +150,8 @@ public class RandomPlaySession
         Assert.That(result.Fault, Is.Null, result.Fault);
     }
 
+    [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedAbove500)]
+    [TestCase(PlayedVessel.Unfinished, RandomPlayTests.FailedAbove500)]
     [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
     public void PlayThese(PlayedVessel vessel, string seeds)
     {

@@ -479,20 +479,20 @@ public class KnownStallTests
     }
 
     /// <summary>
-    /// Seed 911 itself, which is also finding 7: the hold filled with goods nothing ejects (components,
-    /// modules, frames, construction units) until no mined material and no room's goods could come in,
-    /// and with everything ejectable gone the player had no remedy left. Random play cancels the top order
-    /// after 2,000 ticks of that. The room's reading is checked on every tick and never says
-    /// <c>NoOrders</c> while its goods cannot go home.
+    /// Seed 911 itself, which was also finding 7: the hold filled with made goods (components, modules,
+    /// frames, construction units) until no mined material and no room's goods could come in, and with the
+    /// raw materials gone nothing could be ejected. Since the owner's decision of 2026-12-17 anything in
+    /// storage can be, and the player ejects made goods and every order finishes. The room's reading is
+    /// checked on every tick and never says <c>NoOrders</c> while its goods cannot go home.
     /// </summary>
     [Test]
     [Category("Slow")]
-    public void Unfinished911_AHoldFullOfGoodsNothingEjects_LeavesNoRemedy_AndTheRoomSaysStorageIsFull()
+    public void Unfinished911_AHoldFullOfMadeGoods_IsEmptiedByEjectingThem_AndEveryOrderFinishes()
     {
         var result = RandomPlayer.Play(PlayedVessel.Unfinished, 911);
 
         Assert.That(result.Fault, Is.Null, result.Fault);
-        Assert.That(result.Remedies.GetValueOrDefault("abandoned, hold full"), Is.GreaterThan(0), "orders were given up on a full hold");
+        Assert.That(result.Remedies.GetValueOrDefault("eject"), Is.GreaterThan(0), "storage was full and the player ejected");
     }
 
     private static Order PlaceTo(SimulationEngine engine, ItemId item, long quantity, StorageId to)

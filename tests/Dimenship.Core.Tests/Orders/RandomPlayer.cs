@@ -22,15 +22,19 @@ public enum PlayedVessel
 
 /// <summary>
 /// What one session of random play came to: the fault it found, or null; the world as saved when the
-/// random part ended, for a twin to compare; the tick its last order finished; and the player's
-/// remedies in the finishing part, which say what it took to finish.
+/// random part ended, for a twin to compare; the tick its last order finished; the player's remedies
+/// in the finishing part, which say what it took to finish, each counted per use; and, for a remedy used
+/// on an order, how many orders it was used on.
 /// </summary>
 internal sealed record RandomPlayResult(
     string? Fault,
     string? PlayedSave,
     long FinishedAtTick,
     IReadOnlyDictionary<string, int> Remedies,
-    IReadOnlyList<string> Actions);
+    IReadOnlyList<string> Actions)
+{
+    public IReadOnlyDictionary<string, int> RemedyOrders { get; init; } = new Dictionary<string, int>();
+}
 
 /// <summary>
 /// One session of random play (room programs spec, "How we know it works", item 1; plan Task 8). A
@@ -51,8 +55,12 @@ internal sealed record RandomPlayResult(
 /// <b>Then it finishes</b> with only the remedies the design allows ("Why it cannot stall by itself"):
 /// release every held order; supply mined material when it is what a room or an order lacks and nobody
 /// is making it (a deposit standing in for a mission); cancel and order again what waits for material
-/// nobody is making; eject Matter Mix (then hydrogen, then metal) while something waits on full storage;
-/// unload a pad with cargo. Every order must finish within <see cref="FinishLimit"/> ticks; one that
+/// nobody is making; eject something while something waits on full storage, as a person would choose
+/// (the raw materials, then Scrap, then goods no order counts on, then any good, never what a waiting
+/// room needs); unload a pad with cargo. Where the design's remedies are not enough it uses a named one
+/// a player would have to find (a finding of the measurements review): <c>cycle</c>, <c>reorder in
+/// parts</c> and <c>prepare</c>; an order it could not order again is <c>dropped</c>. Nothing is given up
+/// on: an order that still cannot finish is a failure. Every order must finish within <see cref="FinishLimit"/> ticks; one that
 /// makes no progress anywhere for <see cref="StallTicks"/> ticks is a stall and is reported at once.
 /// </para>
 /// <para>
@@ -69,7 +77,10 @@ internal sealed class RandomPlayer
     private const long MinedDeposit = 8_000_000;
     private const long EjectPortion = 20_000_000;
 
-    /// <summary>The raw materials, which a trip or the extractor brings back: what random play ejects.</summary>
+    /// <summary>What a person ejects of a counted good at once: five pieces.</summary>
+    private const long CountedEjectPortion = 5_000;
+
+    /// <summary>The raw materials, which a trip or the extractor brings back: what a person ejects first.</summary>
     private static readonly ItemId[] RawMaterials = { new("matter_mix"), new("hydrogen"), new("basic_metals") };
     private const int MostReorders = 500;
 
@@ -79,7 +90,7 @@ internal sealed class RandomPlayer
     /// <summary>How long rooms wait on each other before the player breaks the wait: ten game minutes.</summary>
     private const int CycleTicks = 600;
 
-    /// <summary>How long a slot order's goods may find no room at the slot before the player gives up on it.</summary>
+    /// <summary>How long a slot order's goods may wait unsent for a bare slot before the player prepares its space.</summary>
     private const int UnsendableTicks = 2_000;
 
     private static readonly SchematicId RecycleScrap = new("recycle_scrap");
@@ -92,12 +103,11 @@ internal sealed class RandomPlayer
     private readonly Dictionary<ExecutorId, int> _blockedFor = new();
     private readonly Dictionary<OrderId, int> _starvedFor = new();
     private readonly Dictionary<string, int> _remedies = new();
+    private readonly Dictionary<string, HashSet<OrderId>> _remedyOrders = new();
     private readonly HashSet<ItemId> _passive = new();
     private readonly HashSet<OrderId> _mined = new();
     private readonly Dictionary<ExecutorId, int> _cycleFor = new();
     private readonly Dictionary<OrderId, int> _unsendableFor = new();
-    private int _noRoomToSupply;
-    private int _fullFor;
     private int _reorders;
     private long _passiveAt = -1;
     private Dictionary<TaskId, int> _runsBefore = new();
@@ -161,12 +171,12 @@ internal sealed class RandomPlayer
             var played = WorldSave.Write(Catalog, State);
             if (!finish)
             {
-                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions);
+                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
             }
 
             return Finish() is { } stall
                 ? Failed(stall) with { PlayedSave = played }
-                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions);
+                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -185,7 +195,7 @@ internal sealed class RandomPlayer
             text.AppendLine("  " + action);
         }
 
-        return new RandomPlayResult(text.ToString(), null, State.Clock.Tick, _remedies, _actions);
+        return new RandomPlayResult(text.ToString(), null, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -578,6 +588,9 @@ internal sealed class RandomPlayer
 
                 break;
             case 7:
+                // The raw materials only, as before the owner let anything be ejected, so a seed still
+                // plays the session its finding was pinned on; made goods are ejected by the finishing
+                // remedy, as a person would when storage is full, and by EjectTests.
                 var item = RawMaterials[_random.Next(RawMaterials.Length)];
                 var free = FreeInHold(item);
                 var quantity = free <= 0 ? 1_000 : 1 + (long)(_random.NextDouble() * free);
@@ -790,6 +803,21 @@ internal sealed class RandomPlayer
 
     private void Count(string remedy) => _remedies[remedy] = _remedies.GetValueOrDefault(remedy) + 1;
 
+    /// <summary>Counts a remedy used on an order, and the order it was used on.</summary>
+    private void Count(string remedy, OrderId order)
+    {
+        Count(remedy);
+        if (!_remedyOrders.TryGetValue(remedy, out var orders))
+        {
+            _remedyOrders[remedy] = orders = new HashSet<OrderId>();
+        }
+
+        orders.Add(order);
+    }
+
+    private Dictionary<string, int> RemedyOrderCounts() =>
+        _remedyOrders.ToDictionary(r => r.Key, r => r.Value.Count);
+
     /// <summary>The allowed remedies, as a player who reads the rooms would apply them this tick.</summary>
     private string? Remedy()
     {
@@ -797,7 +825,7 @@ internal sealed class RandomPlayer
         foreach (var order in State.Orders.Ranked.Where(o => o.Held).ToList())
         {
             Do(new ReleaseOrder(order.Id), out fault);
-            Count("release");
+            Count("release", order.Id);
             if (fault is not null)
             {
                 return fault;
@@ -819,8 +847,7 @@ internal sealed class RandomPlayer
             }
         }
 
-        var storageFull = StorageIsFull();
-        if (storageFull && Eject(out fault))
+        if (StorageIsFull() && Eject(out fault))
         {
             Count("eject");
         }
@@ -828,26 +855,6 @@ internal sealed class RandomPlayer
         if (fault is not null)
         {
             return fault;
-        }
-
-        // Storage full for a long while though everything ejectable has been ejected: the hold is full of
-        // goods nothing removes (finding 7). The top order is cancelled and not ordered again; what it left
-        // in a room stays there.
-        _fullFor = storageFull ? _fullFor + 1 : 0;
-        if (_fullFor >= UnsendableTicks && State.Orders.Ranked.FirstOrDefault(o => !o.Held) is { } top)
-        {
-            _fullFor = 0;
-            _actions.Add($"t{State.Clock.Tick} remedy: storage has been full for {UnsendableTicks} ticks with nothing ejectable left; order #{top.Id} cancelled, not ordered again");
-            Count("abandoned, hold full");
-            if (!Cancel(top, out fault))
-            {
-                return fault ?? $"the cancel of #{top.Id} was refused";
-            }
-
-            if (fault is not null)
-            {
-                return fault;
-            }
         }
 
         // A room waiting for material nobody is making: mined material is supplied, anything else is
@@ -874,24 +881,6 @@ internal sealed class RandomPlayer
                 if ((fault = Supply(missing.Item, missing.Quantity)) is not null)
                 {
                     return fault;
-                }
-
-                // The hold is full of goods nothing ejects (finding 7): what the room lacks can never be
-                // brought in, so its first order is cancelled and not ordered again.
-                if (_noRoomToSupply >= UnsendableTicks && firsts.TryGetValue(room.Id, out var stuck) && stuck.Order is { } full)
-                {
-                    _noRoomToSupply = 0;
-                    _actions.Add($"t{State.Clock.Tick} remedy: storage has had no room for {missing.Item} for {UnsendableTicks} tries and nothing ejectable is left; order #{full.Id} cancelled, not ordered again");
-                    Count("abandoned, hold full");
-                    if (!Cancel(full, out fault))
-                    {
-                        return fault ?? $"the cancel of #{full.Id} was refused";
-                    }
-
-                    if (fault is not null)
-                    {
-                        return fault;
-                    }
                 }
             }
             else if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order
@@ -926,7 +915,7 @@ internal sealed class RandomPlayer
             _cycleFor.Clear();
             if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order)
             {
-                Count("cycle");
+                Count("cycle", order.Id);
                 if ((fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item}, told somebody is making it, and every maker waits behind a room's first job that waits too")) is not null)
                 {
                     return fault;
@@ -985,10 +974,9 @@ internal sealed class RandomPlayer
             }
         }
 
-        // An order whose goods are made and free in storage, with nothing on its way and no room at its
-        // slot for a long while: the slot's buffer is full of what nothing there can use (finding 4 of the
-        // measurements review). Nothing the player has can empty it, so the order is cancelled and not
-        // ordered again.
+        // An order whose goods are made and free in storage, with nothing on its way, for a slot that is bare
+        // (finding 6 of the measurements review): the player prepares the space. Nothing else is done for
+        // an order that cannot be sent; one that never finishes is a failure.
         foreach (var order in State.Orders.Ranked.ToList())
         {
             if (!CannotBeSent(order))
@@ -1013,26 +1001,13 @@ internal sealed class RandomPlayer
                 _actions.Add($"t{State.Clock.Tick} remedy: order #{order.Id} waits on {bare.Id}, which is bare");
                 if (Do(new PrepareSpace(bare.Id), out fault))
                 {
-                    Count("prepare");
-                    continue;
+                    Count("prepare", order.Id);
                 }
 
                 if (fault is not null)
                 {
                     return fault;
                 }
-            }
-
-            _actions.Add($"t{State.Clock.Tick} remedy: order #{order.Id}'s {order.Goal.Item} has had no room at {_storage.DestinationOf(order)} for {UnsendableTicks} ticks; cancelled, not ordered again");
-            Count("abandoned");
-            if (!Cancel(order, out fault))
-            {
-                return fault ?? $"the cancel of #{order.Id} was refused";
-            }
-
-            if (fault is not null)
-            {
-                return fault;
             }
         }
 
@@ -1138,7 +1113,6 @@ internal sealed class RandomPlayer
         var room = _engine.Room(Hold, item);
         if (room < quantity || room <= 0)
         {
-            _noRoomToSupply++;
             if (Eject(out var fault, except: item))
             {
                 Count("eject");
@@ -1147,7 +1121,6 @@ internal sealed class RandomPlayer
             return fault;
         }
 
-        _noRoomToSupply = 0;
         var amount = Math.Min(Math.Max(quantity, MinedDeposit), room);
 
         var stock = State.Vessel.Storages.First(s => s.Id == Hold).Stock;
@@ -1250,21 +1223,46 @@ internal sealed class RandomPlayer
         || _storage.FillPermille(Hold) >= StorageArchetype.FullHold;
 
     /// <summary>
-    /// Ejects a portion of the first ejectable item with free stock (Matter Mix, then hydrogen, then metal)
-    /// that no room is waiting for: ejecting the hydrogen a reactor waits on, as the extractor brings it,
-    /// went round for ever (Unfinished seed 10).
+    /// Ejects a portion of something in storage, chosen as a person would: the raw materials first (Matter
+    /// Mix, then hydrogen, then metal), which a trip or the extractor brings back; then Scrap; then a good no
+    /// unfinished order counts on (its goal, or an input of a job it still has to run); then any good.
+    /// Never what a waiting room is missing: ejecting the hydrogen a reactor waits on, as the extractor
+    /// brings it, went round for ever (Unfinished seed 10). A counted good goes five pieces at a time.
     /// </summary>
     private bool Eject(out string? fault, ItemId? except = null)
     {
         fault = null;
         var waitedFor = State.Vessel.Facilities.Where(f => f.Built && f.Wait == RoomWait.MissingMaterial && f.Missing is not null)
             .Select(f => f.Missing!.Value.Item).ToHashSet();
-        foreach (var item in RawMaterials.Where(i => i != except && !waitedFor.Contains(i)))
+        var countedOn = new HashSet<ItemId>();
+        foreach (var order in State.Orders.Ranked)
+        {
+            countedOn.Add(order.Goal.Item);
+            foreach (var id in order.Jobs)
+            {
+                if (State.Tasks.Task(id) is { IsFinished: false } job)
+                {
+                    foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+                    {
+                        countedOn.Add(input.Item);
+                    }
+                }
+            }
+        }
+
+        var goods = Catalog.Items.Where(i => !i.Bot).Select(i => i.Id).ToList();
+        var choices = RawMaterials
+            .Concat(Catalog.Scrap is { } scrap ? new[] { scrap } : Array.Empty<ItemId>())
+            .Concat(goods.Where(i => !countedOn.Contains(i)))
+            .Concat(goods)
+            .Distinct()
+            .Where(i => i != except && !waitedFor.Contains(i));
+        foreach (var item in choices)
         {
             var free = FreeInHold(item);
             if (free > 0)
             {
-                var portion = Math.Min(free, EjectPortion);
+                var portion = Math.Min(free, Catalog.Item(item)!.Unit == ItemUnit.Count ? CountedEjectPortion : EjectPortion);
                 return Do(new EjectStock(item, portion), out fault, new Dictionary<ItemId, long> { [item] = -portion });
             }
         }
@@ -1295,7 +1293,7 @@ internal sealed class RandomPlayer
             return fault;
         }
 
-        Count("reorder");
+        Count("reorder", order.Id);
         if (RequestAgain(order) is not { } request)
         {
             return null;
@@ -1307,7 +1305,7 @@ internal sealed class RandomPlayer
                                          && FreeInHold(goal.Item) < goal.Quantity))
         {
             _actions.Add($"t{State.Clock.Tick} not ordered again: {plan.Refusal ?? "nothing aboard could make it"}");
-            Count("dropped");
+            Count("dropped", order.Id);
             return null;
         }
 
@@ -1357,7 +1355,7 @@ internal sealed class RandomPlayer
             return fault;
         }
 
-        Count("reorder in parts");
+        Count("reorder in parts", order.Id);
         for (var left = request.Goal.Quantity; left > 0; left -= part)
         {
             var size = Math.Min(part, left);
@@ -1365,7 +1363,7 @@ internal sealed class RandomPlayer
             if (plan.Refusal is not null)
             {
                 _actions.Add($"t{State.Clock.Tick} part not ordered: {plan.Refusal}");
-                Count("dropped");
+                Count("dropped", order.Id);
                 continue;
             }
 
