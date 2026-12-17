@@ -1,0 +1,458 @@
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
+using Dimenship.Core.Tests.Content;
+using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.DefaultVessel;
+using static Dimenship.Core.Tests.Orders.OrderEngine;
+
+namespace Dimenship.Core.Tests.Orders;
+
+/// <summary>
+/// Holding and cancelling an order (room programs spec, Decisions 2 and 9). A hold loses nothing: the
+/// run in progress finishes and the rest of the batch goes back. A cancel sends back everything not
+/// used, keeps what was finished, and turns a factory's run in progress into Scrap weighing its inputs;
+/// a reactor's run finishes instead. Material is weighed at every tick (<see cref="MaterialLedger"/>),
+/// so nothing a hold or a cancel moves can appear or vanish on the way.
+/// </summary>
+public class ChangingYourMindTests
+{
+    private static readonly ItemId Scrap = new("scrap");
+    private static readonly SchematicId RecycleScrap = new("recycle_scrap");
+
+    private const long Kit = 250_000;
+    private const long Metals = 40_000_000;
+    private const long Components = 200_000;
+
+    /// <summary>A hold with metal and components for bulkheads and nothing else, and Factory Alpha on Basic with this batch.</summary>
+    private static SimulationEngine ForBulkheads(int batch = 1)
+    {
+        var engine = WithHold(new ItemAmount(BasicMetals, Metals), new ItemAmount(Component, Components));
+        Program(engine, FactoryA, Basic, batch);
+        return engine;
+    }
+
+    private static Order Bulkheads(SimulationEngine engine, int count) =>
+        Order(engine, Bulkhead, 1_000L * count, AssembleBulkheads, FactoryA);
+
+    private static Order Refine(SimulationEngine engine, int runs) =>
+        Order(engine, BasicMetals, 50_000L * runs, SeparateBasic, ReactorA);
+
+    private static CommandResult Accept(SimulationEngine engine, Command command)
+    {
+        var result = engine.Execute(command);
+        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        return result;
+    }
+
+    /// <summary>
+    /// Whether nothing an order moved is still moving: no haul, no batch, no scrap waiting, no changeover
+    /// (a cancel lets one finish), and every room's own storage empty.
+    /// </summary>
+    private static bool Settled(SimulationEngine engine) =>
+        engine.State.Tasks.All.All(t => t.Purpose == HaulPurpose.None || t.IsFinished)
+        && engine.State.Vessel.Facilities.All(f => f.Batch is null && f.PendingScrap == 0 && f.SwitchOverRemaining == 0)
+        && new[] { FactoryABuffer, ReactorABuffer }.All(b => engine.State.Vessel.Storages.Single(s => s.Id == b).Stock.All(s => s.Amount == 0));
+
+    [Test]
+    public void Holding_FinishesTheRun_AndSendsTheRestOfTheBatchBack_LosingNothing()
+    {
+        var engine = Shipped.StockedEngine();
+        Program(engine, ReactorA, Basic, 5);
+        var order = Refine(engine, 5);
+        var job = Job(engine, order);
+        var mix = InHold(engine, MatterMix);
+        var metals = InHold(engine, BasicMetals);
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => job.RunActive, 100, "the first run starts");
+        var room = Room(engine, ReactorA);
+        Assert.That(Hauls(engine, HaulPurpose.Call), Is.Not.Empty, "fixture: kits are still on their way");
+
+        var before = MaterialLedger.Weigh(engine);
+        Accept(engine, new HoldOrder(order.Id));
+
+        Assert.That(MaterialLedger.Change(before, MaterialLedger.Weigh(engine)), Is.Empty, "a hold moves nothing by itself");
+        Assert.That((room.Batch!.Kits, room.Batch.Started), Is.EqualTo((1, 1)), "the batch is cut to the run in progress");
+        Assert.That(Hauls(engine, HaulPurpose.Call).Select(c => c.Transfer.Quantity - c.LoadedQuantity), Is.All.Zero,
+            "every call is cut to what it has loaded");
+        Assert.That(job.RunActive, Is.True, "the run in progress goes on");
+
+        ledger.Rebase();
+        ledger.AdvanceUntil(() => Settled(engine), 200, "the rest of the batch goes home");
+
+        Assert.That((job.CompletedRuns, job.IsFinished), Is.EqualTo((1, false)));
+        Assert.That((order.State, order.Held), Is.EqualTo((OrderState.Active, true)));
+        Assert.That(InHold(engine, MatterMix), Is.EqualTo(mix - Kit), "every kit not started came back");
+        Assert.That(InHold(engine, BasicMetals), Is.EqualTo(metals + 50_000));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Room!.Wait, Is.EqualTo(RoomWait.OrdersHeld));
+    }
+
+    [Test]
+    public void Releasing_CallsAgain()
+    {
+        var engine = Shipped.StockedEngine();
+        var order = Refine(engine, 3);
+        var job = Job(engine, order);
+        Accept(engine, new HoldOrder(order.Id));
+        engine.Advance(20);
+        Assert.That((Room(engine, ReactorA).Batch, Hauls(engine, HaulPurpose.Call).Count), Is.EqualTo(((Batch?)null, 0)),
+            "fixture: a held order is never called");
+
+        Accept(engine, new ReleaseOrder(order.Id));
+        Assert.That(order.Held, Is.False);
+        engine.Advance(1);
+
+        Assert.That(Room(engine, ReactorA).Batch!.Job, Is.EqualTo(job.Id));
+        Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(1));
+        RunUntilComplete(engine, order.Id, 300);
+        Assert.That(job.CompletedRuns, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void AHeldOrder_IsPassedOver_AndTheRoomTakesTheNextOrdersJob()
+    {
+        var engine = Shipped.StockedEngine();
+        var first = Refine(engine, 2);
+        var second = Refine(engine, 1);
+        Accept(engine, new HoldOrder(first.Id));
+
+        engine.Advance(1);
+
+        Assert.That(Room(engine, ReactorA).Batch!.Job, Is.EqualTo(second.Jobs.Single()));
+        RunUntilComplete(engine, second.Id, 300);
+        engine.Advance(20);
+        Assert.That((first.State, Job(engine, first).CompletedRuns, Job(engine, first).FirstStartedAtTick),
+            Is.EqualTo((OrderState.Active, 0, (long?)null)));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Room!.Wait, Is.EqualTo(RoomWait.OrdersHeld));
+    }
+
+    [Test]
+    public void ReleasingDuringAChangeover_GoesOnWithIt_AndDoesNotStartItAgain()
+    {
+        // The call starts a 60-tick changeover; a hold lets the batch go, the changeover goes on, and
+        // the release's call finds it under way toward the same recipe.
+        var engine = Shipped.StockedEngine();
+        var order = Order(engine, TechnicalMaterials, 1_250, SeparateTechnical, ReactorA);
+        engine.Advance(10);
+        Accept(engine, new HoldOrder(order.Id));
+        engine.Advance(10);
+        var room = Room(engine, ReactorA);
+        Assert.That((room.Batch, room.SwitchOverRemaining), Is.EqualTo(((Batch?)null, 40L)), "fixture: the batch let go mid-changeover");
+
+        Accept(engine, new ReleaseOrder(order.Id));
+        RunUntilComplete(engine, order.Id, 300);
+
+        Assert.That(room.Configured, Is.EqualTo(SeparateTechnical));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Utilization.SwitchingOver, Is.EqualTo(60));
+    }
+
+    [Test]
+    public void Cancelling_ReturnsEverythingUnused([Values(1, 2)] int batch)
+    {
+        // A 2-bulkhead order, cancelled at every 7th tick of its life: whatever was made is kept,
+        // every kit not started comes back, and a run being made is Scrap.
+        // The whole order first, weighed at every tick, for how long it lives.
+        var reference = ForBulkheads(batch);
+        var whole = Bulkheads(reference, 2);
+        new MaterialLedger(reference).AdvanceUntil(() => whole.State == OrderState.Complete, 2_000, "the order completes");
+        var lifetime = reference.State.Clock.Tick;
+
+        for (var at = 7L; at < lifetime; at += 7)
+        {
+            var engine = ForBulkheads(batch);
+            var order = Bulkheads(engine, 2);
+            var job = Job(engine, order);
+            var ledger = new MaterialLedger(engine);
+            ledger.Advance(at);
+            var scrapped = job.RunActive && !job.RunAwaitingDeposit;
+            var made = job.CompletedRuns + (job.RunAwaitingDeposit ? 1 : 0);
+
+            var before = MaterialLedger.Weigh(engine);
+            Accept(engine, new CancelOrder(order.Id));
+
+            var expected = scrapped
+                ? new Dictionary<ItemId, long> { [BasicMetals] = -800_000, [Component] = -4_000, [Scrap] = 820_000 }
+                : new Dictionary<ItemId, long>();
+            Assert.That(MaterialLedger.Change(before, MaterialLedger.Weigh(engine)), Is.EquivalentTo(expected),
+                $"tick {at}: the cancel itself scraps the run being made and nothing else");
+            Assert.That(order.State, Is.EqualTo(OrderState.Cancelled));
+
+            ledger.Rebase();
+            ledger.AdvanceUntil(() => Settled(engine), 500, $"tick {at}: everything goes home");
+
+            var started = made + (scrapped ? 1 : 0);
+            Assert.That(
+                (InHold(engine, BasicMetals), InHold(engine, Component), InHold(engine, Bulkhead), InHold(engine, Scrap)),
+                Is.EqualTo((Metals - 800_000L * started, Components - 4_000L * started, 1_000L * made, scrapped ? 820_000L : 0L)),
+                $"tick {at}: {made} made, {(scrapped ? "one" : "none")} scrapped");
+            Assert.That((job.IsFinished, job.CompletedRuns), Is.EqualTo((true, made)), $"tick {at}");
+            ledger.Advance(1);
+            Assert.That(engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!.Wait, Is.EqualTo(RoomWait.NoOrders), $"tick {at}");
+        }
+    }
+
+    [Test]
+    public void CancellingABulkheadRun_LeavesExactly820KilogramsOfScrap()
+    {
+        var engine = ForBulkheads();
+        var order = Bulkheads(engine, 4);
+        var job = Job(engine, order);
+        while (!job.RunActive && engine.State.Clock.Tick < 200)
+        {
+            engine.Advance(1);
+        }
+
+        Accept(engine, new CancelOrder(order.Id));
+
+        var room = Room(engine, FactoryA);
+        Assert.That((room.PendingScrap, room.Current, job.RunActive), Is.EqualTo((820_000L, (TaskId?)null, false)));
+        Assert.That(job.IsFinished, Is.True, "a cancelled job with nothing in hand is done");
+
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => Settled(engine), 200, "the scrap goes to storage");
+        Assert.That(InHold(engine, Scrap), Is.EqualTo(820_000));
+    }
+
+    [Test]
+    public void CancellingAMinerRun_LeavesExactly300KilogramsOfScrap()
+    {
+        var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
+        var order = Order(engine, ExtractionBot, 1_000);
+        var job = Job(engine, order);
+        while (!job.RunActive && engine.State.Clock.Tick < 200)
+        {
+            engine.Advance(1);
+        }
+
+        Accept(engine, new CancelOrder(order.Id));
+
+        Assert.That(Room(engine, FactoryA).PendingScrap, Is.EqualTo(300_000));
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => Settled(engine), 200, "the scrap goes to storage");
+        Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals), engine.Available(Hangar, ExtractionBot)),
+            Is.EqualTo((300_000L, 700_000L, 0L)));
+    }
+
+    [Test]
+    public void AReactorsRun_FinishesAfterACancel()
+    {
+        var engine = Shipped.StockedEngine();
+        Program(engine, ReactorA, Basic, 3);
+        var order = Refine(engine, 3);
+        var job = Job(engine, order);
+        var mix = InHold(engine, MatterMix);
+        var metals = InHold(engine, BasicMetals);
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => job.RunActive, 100, "the first run starts");
+
+        var before = MaterialLedger.Weigh(engine);
+        Accept(engine, new CancelOrder(order.Id));
+
+        Assert.That(MaterialLedger.Change(before, MaterialLedger.Weigh(engine)), Is.Empty, "nothing is scrapped");
+        Assert.That((job.RunActive, job.IsFinished, Room(engine, ReactorA).PendingScrap), Is.EqualTo((true, false, 0L)));
+
+        ledger.Rebase();
+        ledger.AdvanceUntil(() => Settled(engine), 200, "the run finishes and everything goes home");
+
+        Assert.That((job.IsFinished, job.CompletedRuns), Is.EqualTo((true, 1)));
+        Assert.That((InHold(engine, MatterMix), InHold(engine, BasicMetals), InHold(engine, Scrap)),
+            Is.EqualTo((mix - Kit, metals + 50_000, 0L)));
+        Assert.That(engine.State.Journal.Events.Count(e => e.Code == EventCode.JobFinished), Is.Zero,
+            "a job finished is a job made in full; a cancelled one only stops");
+    }
+
+    [Test]
+    public void AFinishedBot_GoesToTheHangar_AfterACancel()
+    {
+        // Batch 2: the second run starts the tick after the first bot is made, while that bot is still
+        // on its way to the hangar.
+        var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
+        Program(engine, FactoryA, Basic, 2);
+        var order = Order(engine, ExtractionBot, 2_000);
+        var job = Job(engine, order);
+        var ledger = new MaterialLedger(engine);
+        ledger.AdvanceUntil(() => job.CompletedRuns == 1 && job.RunActive, 500, "the second run starts");
+        Assert.That(engine.Available(Hangar, ExtractionBot), Is.Zero, "fixture: the first bot is not home yet");
+
+        Accept(engine, new CancelOrder(order.Id));
+
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
+            "the finished bot still takes its place");
+        ledger.Rebase();
+        ledger.AdvanceUntil(() => Settled(engine), 300, "the bot and the scrap go home");
+
+        Assert.That((engine.Available(Hangar, ExtractionBot), InHold(engine, Scrap), InHold(engine, BasicMetals)),
+            Is.EqualTo((1_000L, 300_000L, 400_000L)));
+        Assert.That(order.Delivered, Is.EqualTo(1_000), "the bot that arrived is counted");
+    }
+
+    [Test]
+    public void CancelWithStorageFull_KeepsTheFinishedRunAndTheScrap_UntilThereIsSpace()
+    {
+        var engine = WithHold(
+            new ItemAmount(MatterMix, 1_000),
+            new ItemAmount(BasicMetals, 30_000_000),
+            new ItemAmount(Component, 200_000));
+        Program(engine, FactoryA, Basic, 2);
+        var order = Bulkheads(engine, 2);
+        var job = Job(engine, order);
+
+        // Both kits come in, then storage is kept full: the first bulkhead cannot go home.
+        engine.Advance(1);
+        while (Hauls(engine, HaulPurpose.Call).Count > 0 && engine.State.Clock.Tick < 500)
+        {
+            engine.Advance(1);
+        }
+
+        while (!(job.CompletedRuns == 1 && job.RunActive) && engine.State.Clock.Tick < 1_000)
+        {
+            KeepStorageFull(engine);
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Available(FactoryABuffer, Bulkhead), Is.EqualTo(1_000), "fixture: the first bulkhead is stuck in the room");
+        Accept(engine, new CancelOrder(order.Id));
+
+        // And the room is filled by hand, so the scrap cannot be put down in it either.
+        var filled = engine.Room(FactoryABuffer, BasicMetals);
+        Add(engine, FactoryABuffer, BasicMetals, filled);
+        for (var tick = 0; tick < 20; tick++)
+        {
+            KeepStorageFull(engine);
+            engine.Advance(1);
+        }
+
+        var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
+        Assert.That((Room(engine, FactoryA).PendingScrap, engine.Available(FactoryABuffer, Bulkhead)), Is.EqualTo((820_000L, 1_000L)),
+            "the scrap waits, and the finished run stays");
+        Assert.That(room.Wait, Is.EqualTo(RoomWait.StorageFull));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Utilization.StorageFull, Is.GreaterThan(0));
+
+        // Space is made in storage, and everything goes home by itself.
+        Add(engine, ResourceStorage, MatterMix, -60_000_000);
+        for (var tick = 0; tick < 1_000 && !Settled(engine); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(Settled(engine), Is.True, "everything went home");
+        Assert.That((InHold(engine, Bulkhead), InHold(engine, Scrap), InHold(engine, BasicMetals)),
+            Is.EqualTo((1_000L, 820_000L, 30_000_000L - 1_600_000L + filled)));
+    }
+
+    [Test]
+    public void SavedWithScrapWaiting_ContinuesIdentically()
+    {
+        var catalog = Shipped.Catalog;
+        SimulationEngine Cancelled()
+        {
+            var engine = ForBulkheads(2);
+            var order = Bulkheads(engine, 3);
+            var job = Job(engine, order);
+            while (!job.RunActive && engine.State.Clock.Tick < 200)
+            {
+                engine.Advance(1);
+            }
+
+            Accept(engine, new CancelOrder(order.Id));
+            Assert.That(Room(engine, FactoryA).PendingScrap, Is.EqualTo(820_000), "fixture: scrap is waiting");
+            return engine;
+        }
+
+        var reference = Cancelled();
+        reference.Advance(100);
+
+        var engine = Cancelled();
+        for (var tick = 0; tick < 100; tick++)
+        {
+            var result = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, Shipped.Scenarios);
+            Assert.That(result.Succeeded, Is.True, $"tick {tick}: " + string.Join("\n", result.Errors));
+            engine = new SimulationEngine(catalog, result.State!);
+            engine.Advance(1);
+        }
+
+        Assert.That(WorldSave.Write(catalog, engine.State), Is.EqualTo(WorldSave.Write(catalog, reference.State)));
+        Assert.That(InHold(engine, Scrap), Is.EqualTo(820_000), "and the scrap reached storage");
+    }
+
+    [Test]
+    public void CancellingTwice_IsRefused()
+    {
+        var engine = ForBulkheads();
+        var order = Bulkheads(engine, 2);
+        engine.Advance(5);
+        Accept(engine, new CancelOrder(order.Id));
+        var saved = WorldSave.Write(engine.Catalog, engine.State);
+
+        var again = engine.Execute(new CancelOrder(order.Id));
+
+        Assert.That(again, Is.TypeOf<CommandRefused>());
+        Assert.That(((CommandRefused)again).Reason, Does.Contain("Cancelled"));
+        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(saved));
+    }
+
+    [Test]
+    public void WhatAnOrderCannotBeAsked_IsRefused_ChangingNothing()
+    {
+        var engine = Shipped.StockedEngine();
+        var held = Refine(engine, 2);
+        var running = Refine(engine, 1);
+        var done = Order(engine, BasicMetals, 1_000);
+        Assert.That(done.State, Is.EqualTo(OrderState.Complete), "fixture: storage covers it at once");
+        Accept(engine, new HoldOrder(held.Id));
+        engine.Advance(3);
+        var saved = WorldSave.Write(engine.Catalog, engine.State);
+        var nobody = new OrderId(999);
+
+        foreach (var command in new Command[]
+                 {
+                     new HoldOrder(held.Id), new HoldOrder(done.Id), new HoldOrder(nobody),
+                     new ReleaseOrder(running.Id), new ReleaseOrder(done.Id), new ReleaseOrder(nobody),
+                     new CancelOrder(done.Id), new CancelOrder(nobody),
+                 })
+        {
+            Assert.That(engine.Execute(command), Is.TypeOf<CommandRefused>(), command.ToString());
+        }
+
+        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(saved));
+    }
+
+    [Test]
+    public void Scrap_RecyclesToNinetyPercent_WhenOrdered()
+    {
+        var engine = WithHold(new ItemAmount(Scrap, 800_000));
+        var order = Order(engine, BasicMetals, 720_000, RecycleScrap, ReactorA);
+        Assert.That(Job(engine, order).Produce.Runs, Is.EqualTo(10), "fixture: 72 kg a run");
+        var ledger = new MaterialLedger(engine);
+
+        ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");
+
+        Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals)), Is.EqualTo((0L, 720_000L)));
+    }
+
+    /// <summary>Tops storage up with Matter Mix to exactly full, as a trip landing would.</summary>
+    private static void KeepStorageFull(SimulationEngine engine)
+    {
+        var room = engine.Room(ResourceStorage, MatterMix);
+        if (room > 0)
+        {
+            Add(engine, ResourceStorage, MatterMix, room);
+        }
+    }
+
+    /// <summary>Changes one storage's stock of an item by hand, as a test fixture does.</summary>
+    private static void Add(SimulationEngine engine, StorageId storage, ItemId item, long quantity)
+    {
+        var stock = engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
+        var at = stock.FindIndex(s => s.Item == item);
+        if (at < 0)
+        {
+            stock.Add(new StoredItem(item, quantity));
+            return;
+        }
+
+        stock[at] = stock[at] with { Amount = stock[at].Amount + quantity };
+    }
+}

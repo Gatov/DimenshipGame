@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
@@ -109,6 +110,33 @@ public sealed partial class SimulationEngine
             }
         }
 
+        SetUp(room, job, schematic);
+    }
+
+    /// <summary>
+    /// Sets a room up for the recipe of the job it has just called for. A room already set up for it
+    /// starts at once; one set up for another starts its changeover now, so the kits travel while it
+    /// re-tools.
+    /// <para>
+    /// A hold or a cancel can let a batch go while its changeover is under way (Decision 9), and the
+    /// changeover goes on, since a room half re-tooled is a fact. A call that finds one under way toward
+    /// the same recipe takes it over and does not start it again, or a hold released a few ticks later
+    /// would charge the full 60 ticks twice. One toward another recipe is given up for the call's: back
+    /// toward the recipe the room is still set up for costs nothing, because <see cref="FacilityInstance.Configured"/>
+    /// moves only when a changeover ends, and toward a third starts afresh.
+    /// </para>
+    /// </summary>
+    private void SetUp(FacilityInstance room, TaskInstance job, SchematicDefinition schematic)
+    {
+        if (room.SwitchOverRemaining > 0
+            && room.SwitchTarget is { } target
+            && State.Tasks.Task(target)?.Produce.Schematic == schematic.Id)
+        {
+            room.SwitchTarget = job.Id;
+            SetWait(room, RoomWait.ChangingOver);
+            return;
+        }
+
         if (room.Configured is { } configured && configured != schematic.Id && SwitchOverTicks(room) > 0)
         {
             room.SwitchOverRemaining = SwitchOverTicks(room);
@@ -117,8 +145,96 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        room.SwitchOverRemaining = 0;
+        room.SwitchTarget = null;
         room.Configured = schematic.Id;
         SetWait(room, RoomWait.WaitingForDelivery);
+    }
+
+    /// <summary>
+    /// Every room making a batch for one of <paramref name="order"/>'s jobs stops calling the rest of it
+    /// (Decision 9's hold and cancel share this): the batch's kits drop to the runs started, the one in
+    /// progress included, and each of its calls is cut to what it has loaded (<see cref="CutCalls"/>).
+    /// A cancel then scraps a factory's run being made (<see cref="ScrapRun"/>). A batch with no run left
+    /// in hand is let go at once, so the room is empty from the next call and never reads as waiting
+    /// for a delivery it no longer wants; one with a run in hand is let go when that run is down, as
+    /// any batch is.
+    /// <para>
+    /// Nothing is moved here. Sending home takes it from there by its one rule, since what the batch no
+    /// longer needs is everything not used by a run started: kits in the room, and cargo still on the
+    /// line once it lands.
+    /// </para>
+    /// </summary>
+    private void LetGoOfBatches(Order order, bool scrapRuns)
+    {
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (room.Batch is not { } batch || !order.Jobs.Contains(batch.Job))
+            {
+                continue;
+            }
+
+            batch.Kits = batch.Started;
+            CutCalls(batch.Job);
+            if (scrapRuns)
+            {
+                ScrapRun(room);
+            }
+
+            if (CurrentOf(room) is not { RunActive: true } and not { RunAwaitingDeposit: true })
+            {
+                room.Batch = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stops a factory's run being made and turns its inputs into Scrap of their weight, waiting in the
+    /// room until it can be put down (Decision 9). Only a factory's run: a reactor's product is a raw
+    /// material storage always takes, so it finishes; and a run already made and waiting to be put down
+    /// is finished goods, not work in progress, so it stays. A vessel whose content names no Scrap item
+    /// has nothing to turn the run into, and the run finishes too rather than its inputs vanishing.
+    /// The energy the run drew is spent.
+    /// </summary>
+    private void ScrapRun(FacilityInstance room)
+    {
+        if (Archetype(room).Type != FacilityType.Factory
+            || Catalog.Scrap is null
+            || CurrentOf(room) is not { RunActive: true, RunAwaitingDeposit: false } run)
+        {
+            return;
+        }
+
+        foreach (var input in Catalog.Schematics.Get(run.Produce.Schematic).Inputs)
+        {
+            room.PendingScrap += Catalog.Item(input.Item)!.WeightOf(input.Quantity);
+        }
+
+        run.RunActive = false;
+        run.WorkDoneThisRun = 0;
+        run.EnergyChargedThisRun = 0;
+        room.Current = null;
+    }
+
+    /// <summary>
+    /// Puts the Scrap a cancel left in a room down in it, when it fits with every cargo aboard counted,
+    /// for the room to send home by its ordinary rule (Decision 9: Scrap travels through storage). Until
+    /// it fits the room is not empty and calls nothing, and says why: storage full when goods in the room
+    /// cannot go home for want of room there, which is what keeps the room full, and goods leaving while
+    /// they are on their way out. The tick it is put down reads as goods leaving, which it now is.
+    /// </summary>
+    private void PutDownScrap(FacilityInstance room)
+    {
+        var scrap = new ItemAmount(Catalog.Scrap!.Value, room.PendingScrap);
+        if (_storage.Fits(room.LocalStorage, new[] { scrap }, countAboard: true))
+        {
+            _storage.Deposit(room.LocalStorage, scrap.Item, scrap.Quantity);
+            room.PendingScrap = 0;
+            SetWait(room, RoomWait.GoodsLeaving);
+            return;
+        }
+
+        SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.GoodsLeaving);
     }
 
     /// <summary>
@@ -236,8 +352,8 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// A room's own step, in production's place: a changeover counts down; a run whose output would not
-    /// fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
+    /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put
+    /// down (<see cref="PutDownScrap"/>); a run whose output would not fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
     /// once it is all in the room, starts a run and works it the same tick. A run's kit is the whole of
     /// one run's inputs present and not already sent home. A room with no batch keeps what the call said.
     /// A kit not yet in the room is waiting for delivery, unless its call cannot load for want of room in
@@ -262,6 +378,12 @@ public sealed partial class SimulationEngine
             }
 
             SetWait(room, RoomWait.ChangingOver);
+            return;
+        }
+
+        if (room.PendingScrap > 0)
+        {
+            PutDownScrap(room);
             return;
         }
 
@@ -403,6 +525,13 @@ public sealed partial class SimulationEngine
             job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
             Emit(EventCategory.Production, EventCode.JobFinished, room.Id.Value,
                 new Dictionary<string, long> { ["task"] = job.Id.Value });
+        }
+        else if (State.Orders.Owning(job.Id) is { State: OrderState.Cancelled })
+        {
+            // The run a cancel let finish (Decision 9) was the job's last. Quietly: JobFinished says a
+            // job was made in full, and a cancelled one only stopped.
+            job.State = TaskState.Complete;
+            job.CompletedAtTick = State.Clock.Tick;
         }
 
         return true;

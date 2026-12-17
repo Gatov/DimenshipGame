@@ -161,6 +161,22 @@ public sealed partial class SimulationEngine
                 SetRoomProgram(set.Room, set.Program, set.Batch);
                 return Done();
 
+            case HoldOrder hold:
+                HoldOrder(hold.Order);
+                return new CommandAccepted(command, null, Array.Empty<TaskId>(), hold.Order);
+
+            case ReleaseOrder release:
+                ReleaseOrder(release.Order);
+                return new CommandAccepted(command, null, Array.Empty<TaskId>(), release.Order);
+
+            case CancelOrder cancel:
+                CancelOrder(cancel.Order);
+                return new CommandAccepted(command, null, Array.Empty<TaskId>(), cancel.Order);
+
+            case EjectStock eject:
+                EjectStock(eject.Item, eject.Quantity);
+                return Done();
+
             default:
                 throw new ArgumentException($"Unknown command '{command.GetType().Name}'.", nameof(command));
         }

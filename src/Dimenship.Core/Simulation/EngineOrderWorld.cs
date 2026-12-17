@@ -136,8 +136,8 @@ internal sealed class EngineOrderWorld(
     /// <remarks>
     /// The hangar's capacity for a bot, less every bot it must keep a place for: those inside, those on
     /// their way in (every unfinished transfer into it, at what it has still to deliver, cargo aboard
-    /// included), those away on a trip that will land there, those made and still in a room, and those
-    /// unfinished orders still have to make. Counted in milli-units of bots, which is exact while every
+    /// included), those away on a trip that will land there, those made and still in a room or in the
+    /// run a cancel let finish, and those unfinished orders still have to make. Counted in milli-units of bots, which is exact while every
     /// bot has one hold capacity, as both shipped bots do; bots of different sizes would need it counted
     /// in volume.
     /// <para>
@@ -187,6 +187,20 @@ internal sealed class EngineOrderWorld(
                     if (acceptance.IsBot(stored.Item))
                     {
                         taken += stored.Amount;
+                    }
+                }
+
+                // A run a cancel let finish, made and not yet put down: its order has left the rank,
+                // so no run left counts it below, and the bot is still coming.
+                if (facility.Current is { } current
+                    && state.Tasks.Task(current) is { IsProduce: true } run
+                    && (run.RunActive || run.RunAwaitingDeposit)
+                    && state.Orders.Owning(run.Id) is { IsFinished: true })
+                {
+                    var output = catalog.Schematics.Get(run.Produce.Schematic).Output;
+                    if (acceptance.IsBot(output.Item))
+                    {
+                        taken += output.Quantity;
                     }
                 }
             }

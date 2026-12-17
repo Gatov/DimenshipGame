@@ -497,11 +497,33 @@ public static class WorldSave
                 continue;
             }
 
+            if (o.GoalQuantity is not null && order.Goal.Quantity <= 0)
+            {
+                errors.Add(new SaveError($"{at}.goalQuantity", $"is {order.Goal.Quantity}; an order is for something."));
+            }
+
+            if (o.Delivered is not null && (order.Delivered < 0 || order.Delivered > order.Goal.Quantity))
+            {
+                errors.Add(new SaveError(
+                    $"{at}.delivered", $"is {order.Delivered}, outside nothing to the goal of {order.Goal.Quantity}."));
+            }
+
             foreach (var job in order.Jobs)
             {
                 if (state.Tasks.Task(job) is not { Script.Action: Produce { Runs: not null } })
                 {
                     errors.Add(new SaveError($"{at}.jobs", $"job {job} names no production task with a run count."));
+                }
+                else if (state.Tasks.Retired.Contains(job))
+                {
+                    // Never retired, which would let the window forget a job while its order reads it.
+                    errors.Add(new SaveError(
+                        $"{at}.jobs", $"job {job} is in the retired window; a job is forgotten only with its order."));
+                }
+                else if (Queued(state, job) is { } queue)
+                {
+                    // In no queue, which is what keeps the old rules from running it as well.
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} is queued on '{queue}'; a job is in no queue."));
                 }
                 else if (state.Plans.Owning(job) is { } plan)
                 {
@@ -550,6 +572,67 @@ public static class WorldSave
             {
                 errors.Add(new SaveError($"tasks.tasks[{i}].forJob", $"names no order's job {forJob}."));
             }
+        }
+    }
+
+    /// <summary>The executor whose queue holds a task, or null when none does.</summary>
+    private static ExecutorId? Queued(WorldState state, TaskId task) =>
+        state.Vessel.Facilities.FirstOrDefault(f => f.Queue.Contains(task))?.Id
+        ?? state.Vessel.Transports.FirstOrDefault(t => t.Queue.Contains(task))?.Id;
+
+    /// <summary>
+    /// Reports a room no play could leave (room programs spec, Decisions 2, 4 and 9), by path, rather
+    /// than loading it: a batch size outside 1 to <see cref="SimulationEngine.MostBatchRuns"/>, a batch
+    /// with kits or runs started below nothing or more runs started than kits called, scrap below
+    /// nothing, a <c>missing</c> named beside a wait that is not missing material, and
+    /// <c>somebodyIsMakingIt</c> with nothing missing named. Each would have a room call, send home or say
+    /// something the rules never could. A field the save lacks is reported as missing already, and is
+    /// not reported twice.
+    /// <para>
+    /// The other direction, missing material with nothing named, is not refused yet: a room on the old
+    /// rules reads its wait from its utilization category and names nothing (<c>SimulationEngine.Tick</c>),
+    /// and its queue can empty by a command before its next tick, so a save could hold it from play. It
+    /// becomes refusable when the old rules go (room programs plan, Task 12).
+    /// </para>
+    /// </summary>
+    private static void CheckRoom(FacilityInstance facility, FacilityDto saved, string at, List<SaveError> errors)
+    {
+        if (saved.BatchRuns is not null && facility.BatchRuns is < 1 or > SimulationEngine.MostBatchRuns)
+        {
+            errors.Add(new SaveError(
+                $"{at}.batchRuns", $"is {facility.BatchRuns}; a batch is 1 to {SimulationEngine.MostBatchRuns} runs."));
+        }
+
+        if (facility.Batch is { } batch && saved.Batch is { } savedBatch)
+        {
+            if (savedBatch.Kits is not null && batch.Kits < 0)
+            {
+                errors.Add(new SaveError($"{at}.batch.kits", $"is {batch.Kits}; a batch calls no fewer than no kits."));
+            }
+
+            if (savedBatch.Started is not null && savedBatch.Kits is not null && (batch.Started < 0 || batch.Started > batch.Kits))
+            {
+                errors.Add(new SaveError(
+                    $"{at}.batch.started", $"is {batch.Started}; runs are started from the {batch.Kits} kits called, and no fewer than none."));
+            }
+        }
+
+        if (saved.PendingScrap is not null && facility.PendingScrap < 0)
+        {
+            errors.Add(new SaveError($"{at}.pendingScrap", $"is {facility.PendingScrap}; scrap is never below nothing."));
+        }
+
+        if (saved.Wait is not null && facility.Missing is { } missing && facility.Wait != RoomWait.MissingMaterial)
+        {
+            errors.Add(new SaveError(
+                $"{at}.missing", $"names {missing.Item}, and the room's wait is {facility.Wait}, not missing material."));
+        }
+
+        if (saved.Wait is not null && facility.SomebodyIsMakingIt
+            && (facility.Wait != RoomWait.MissingMaterial || facility.Missing is null))
+        {
+            errors.Add(new SaveError(
+                $"{at}.somebodyIsMakingIt", $"is true, and the room names nothing missing to be made (its wait is {facility.Wait})."));
         }
     }
 
@@ -919,6 +1002,8 @@ public static class WorldSave
                 SomebodyIsMakingIt = read.Value(f.SomebodyIsMakingIt, $"{at}.somebodyIsMakingIt"),
             };
 
+            CheckRoom(facility, f, at, errors);
+
             foreach (var id in read.List(f.Queue, $"{at}.queue"))
             {
                 facility.Queue.Add(new TaskId(id));
@@ -1070,6 +1155,13 @@ public static class WorldSave
                 ForJob = t.ForJob is { } forJob ? new TaskId(forJob) : null,
                 ForOrder = t.ForOrder is { } forOrder ? new OrderId(forOrder) : null,
             };
+
+            // A haul is a transfer the kernel made. A purpose on a run would make a job read as a call
+            // or a return, and set stock aside, or send it home, that no haul is carrying.
+            if (task.Purpose != HaulPurpose.None && action is Produce)
+            {
+                errors.Add(new SaveError($"{at}.purpose", $"is {task.Purpose}, and only a transfer is a haul."));
+            }
 
             task.RestoreHistory(Restore(t.History, $"{at}.history", read));
             tasks.Add(task);

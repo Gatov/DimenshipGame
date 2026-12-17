@@ -214,11 +214,126 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// Holds an unfinished order (<see cref="Simulation.HoldOrder"/>; Decisions 2 and 9): every room
+    /// passes it over from its next call, and a room making a batch for it stops calling the rest of it
+    /// (<see cref="LetGoOfBatches"/>), which is the routine a cancel shares. The run in progress finishes and what the batch no longer needs
+    /// goes home, so a hold loses nothing. An order no room has called for yet is held as well, since
+    /// holding is one of the three answers Decision 2 gives a room that waits for material; holding one
+    /// already held is refused, because it would change nothing the player asked to change.
+    /// </summary>
+    public void HoldOrder(OrderId id)
+    {
+        var order = Unfinished(id);
+        if (order.Held)
+        {
+            throw new ArgumentException($"Order '{id}' is already held.");
+        }
+
+        order.Held = true;
+        LetGoOfBatches(order, scrapRuns: false);
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Releases a held order (<see cref="Simulation.ReleaseOrder"/>): its rooms call for it again at
+    /// their next call, by its rank, which a release can put above the job a room is on (Decision 2).
+    /// </summary>
+    public void ReleaseOrder(OrderId id)
+    {
+        var order = Unfinished(id);
+        if (!order.Held)
+        {
+            throw new ArgumentException($"Order '{id}' is not held.");
+        }
+
+        order.Held = false;
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Cancels an unfinished order (<see cref="Simulation.CancelOrder"/>; Decision 9), the only way an
+    /// order is changed. Its rooms let go of their batches as a hold does (<see cref="LetGoOfBatches"/>), so every material not yet
+    /// used goes home; finished goods, a run waiting to be put down among them, go home too (a bot to
+    /// the hangar); a factory's run being made stops and becomes Scrap (<see cref="ScrapRun"/>); a
+    /// reactor's run finishes. A job with nothing left in hand is finished at once, and one with a run
+    /// still in hand when that run is put down (<see cref="PutDown"/>). The order leaves the rank now,
+    /// and the book keeps it while a haul or a batch still names it.
+    /// <para>
+    /// Nothing softens it beyond Decision 9: the run being made is not finished as a courtesy, and its
+    /// inputs are not given back, because changing your mind is meant to cost something.
+    /// </para>
+    /// </summary>
+    public void CancelOrder(OrderId id)
+    {
+        var order = Unfinished(id);
+        LetGoOfBatches(order, scrapRuns: true);
+        foreach (var jobId in order.Jobs)
+        {
+            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false, RunAwaitingDeposit: false } job)
+            {
+                job.State = TaskState.Complete;
+                job.CompletedAtTick = State.Clock.Tick;
+            }
+        }
+
+        FinishOrder(order, OrderState.Cancelled);
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Throws stock out of the main storage for good (<see cref="Simulation.EjectStock"/>; Decision 5).
+    /// Only an item content marks ejectable, and only free stock: what is present less what a room has
+    /// called and its line has not loaded, and less what an old plan holds there, since either is
+    /// already promised to work under way and an eject that took it would leave that work short with
+    /// nothing on any card to say why. It touches no other storage: a room's own stock goes home by the
+    /// room's rules, never out of the vessel.
+    /// </summary>
+    public void EjectStock(ItemId item, long quantity)
+    {
+        var definition = Catalog.Item(item)
+            ?? throw new ArgumentException($"There is no item {item}.");
+        if (!definition.Ejectable)
+        {
+            throw new ArgumentException($"{item} cannot be ejected: only raw materials can be thrown out.");
+        }
+
+        if (quantity <= 0)
+        {
+            throw new ArgumentException($"An eject needs a quantity, not {quantity}.");
+        }
+
+        var hold = State.Vessel.Hold;
+        var free = Math.Max(0, Available(hold, item) - _storage.SetAside(hold, item) - State.Claims.HeldAt(hold, item));
+        if (quantity > free)
+        {
+            throw new ArgumentException(
+                $"Only {free} of {item} is free in storage; the rest is called by rooms and not yet loaded.");
+        }
+
+        _storage.Withdraw(hold, item, quantity);
+        Snapshot = BuildSnapshot();
+    }
+
+    /// <summary>An order a hold, release or cancel may act on: known, and not finished.</summary>
+    private Order Unfinished(OrderId id)
+    {
+        var order = State.Orders.Find(id)
+            ?? throw new ArgumentException($"No order '{id}'.");
+        if (order.IsFinished)
+        {
+            throw new ArgumentException($"Order '{id}' is {order.State}; only an unfinished order can be held, released or cancelled.");
+        }
+
+        return order;
+    }
+
+    /// <summary>
     /// The one place an order finishes, complete or cancelled: it leaves the rank, and the jobs of any
     /// finished order the book drops past its capacity are forgotten from the task registry. Never
     /// earlier: a job is retired only when its order is, so a long order never loses its first jobs to
     /// the work of other orders. An order a haul still names is not dropped (<see cref="OrderBook.Finish"/>),
-    /// and neither is one whose job a room's batch is for. A complete order emits
+    /// and neither is one whose job a room's batch is for, or a changeover is toward: a cancel lets the
+    /// changeover finish, and it reads its job's recipe when it does. A complete order emits
     /// <see cref="EventCode.OrderCompleted"/>.
     /// </summary>
     internal void FinishOrder(Order order, OrderState state)
@@ -249,7 +364,8 @@ public sealed partial class SimulationEngine
 
             foreach (var facility in State.Vessel.Facilities)
             {
-                if (facility.Batch is { } batch && finished.Jobs.Contains(batch.Job))
+                if ((facility.Batch is { } batch && finished.Jobs.Contains(batch.Job))
+                    || (facility.SwitchTarget is { } target && finished.Jobs.Contains(target)))
                 {
                     return false;
                 }

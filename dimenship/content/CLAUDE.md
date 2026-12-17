@@ -91,7 +91,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   for a counted item with none: shipped, a component is 5 kg and a robot module 20.25 kg. Three more fields are optional
   and default to false: `ejectable` (the raw materials alone, matter mix, hydrogen and basic metals, may be thrown
   overboard), `scrap` (the item a cancelled run's half-made work becomes; at most one item, read as
-  `ContentCatalog.Scrap`) and, on a schematic, `byRequestOnly` (never chosen by a plan's draft; shipped,
+  `ContentCatalog.Scrap`, and it must be a `"kg"` item and not a bot, since a cancel adds its inputs' weight and sends it
+  home to storage) and, on a schematic, `byRequestOnly` (never chosen by a plan's draft; shipped,
   `recycle_scrap`, 80 kg of Scrap for 72 kg of Basic Metals at a reactor, so the planner never turns scrap back into
   metal behind the player's back). A bulkhead is one factory run of 800 kg of Basic Metals and four Components.
   A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch

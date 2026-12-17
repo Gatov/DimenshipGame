@@ -755,6 +755,73 @@ public class WorldSaveTests
             string.Join("\n", result.Errors));
     }
 
+    [TestCase("batchRuns 0", "vessel.facilities[factory_a].batchRuns")]
+    [TestCase("batchRuns 100", "vessel.facilities[factory_a].batchRuns")]
+    [TestCase("kits -1", "vessel.facilities[factory_a].batch.kits")]
+    [TestCase("started -1", "vessel.facilities[factory_a].batch.started")]
+    [TestCase("started 4", "vessel.facilities[factory_a].batch.started")]
+    [TestCase("pendingScrap -1", "vessel.facilities[factory_a].pendingScrap")]
+    [TestCase("goalQuantity 0", "orders.orders[0].goalQuantity")]
+    [TestCase("delivered -1", "orders.orders[1].delivered")]
+    [TestCase("delivered 2001", "orders.orders[1].delivered")]
+    [TestCase("job queued", "orders.orders[0].jobs")]
+    [TestCase("job retired", "orders.orders[0].jobs")]
+    [TestCase("purpose on a job", "tasks.tasks[job].purpose")]
+    [TestCase("missing without its wait", "vessel.facilities[factory_a].missing")]
+    [TestCase("somebody making nothing missing", "vessel.facilities[factory_a].somebodyIsMakingIt")]
+    [TestCase("somebody making nothing named", "vessel.facilities[factory_a].somebodyIsMakingIt")]
+    public void AStateNoPlayCouldLeave_IsReportedByPath(string edit, string path)
+    {
+        // Each one, loaded, would be a room or an order the rules cannot reach: a batch of 100 runs,
+        // more runs started than called, scrap below nothing, an order for nothing or delivered past
+        // its goal, a job the old rules would also run, a job that is a haul, or a wait that names the
+        // wrong cause.
+        var catalog = Shipped.Catalog;
+        var engine = Shipped.Engine();
+        var (first, _, _, _) = WithOrders(engine);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
+        var state = tree["state"]!;
+        var facilities = state["vessel"]!["facilities"]!.AsArray();
+        var factoryAt = facilities.Select((f, i) => (f, i)).Single(p => (string)p.f!["id"]! == DefaultVessel.FactoryA.Value).i;
+        var factory = facilities[factoryAt]!;
+        var tasks = state["tasks"]!["tasks"]!.AsArray();
+        var job = first.Jobs.Single().Value;
+        var jobAt = tasks.Select((t, i) => (t, i)).Single(p => (long)p.t!["id"]! == job).i;
+
+        switch (edit)
+        {
+            case "batchRuns 0": factory["batchRuns"] = 0; break;
+            case "batchRuns 100": factory["batchRuns"] = 100; break;
+            case "kits -1": factory["batch"]!["kits"] = -1; break;
+            case "started -1": factory["batch"]!["started"] = -1; break;
+            case "started 4": factory["batch"]!["started"] = 4; break;
+            case "pendingScrap -1": factory["pendingScrap"] = -1; break;
+            case "goalQuantity 0": state["orders"]!["orders"]![0]!["goalQuantity"] = 0; break;
+            case "delivered -1": state["orders"]!["orders"]![1]!["delivered"] = -1; break;
+            case "delivered 2001": state["orders"]!["orders"]![1]!["delivered"] = 2_001; break;
+            case "job queued": factory["queue"]!.AsArray().Add(job); break;
+            case "job retired": state["tasks"]!["retired"]!.AsArray().Add(job); break;
+            case "purpose on a job": tasks[jobAt]!["purpose"] = "Call"; break;
+            case "missing without its wait":
+                factory["missing"] = new System.Text.Json.Nodes.JsonObject { ["item"] = "basic_metals", ["quantity"] = 1_000 };
+                break;
+            case "somebody making nothing missing": factory["somebodyIsMakingIt"] = true; break;
+            case "somebody making nothing named":
+                factory["wait"] = "MissingMaterial";
+                factory["somebodyIsMakingIt"] = true;
+                break;
+            default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
+        }
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        var expected = path
+            .Replace("[factory_a]", $"[{factoryAt}]")
+            .Replace("[job]", $"[{jobAt}]");
+        Assert.That(result.Succeeded, Is.False, edit);
+        Assert.That(result.Errors.Select(e => e.Path), Has.Member(expected), string.Join("\n", result.Errors));
+    }
+
     [Test]
     public void ASaveFromBeforeTheHeldCategory_LoadsWithNothingHeld()
     {

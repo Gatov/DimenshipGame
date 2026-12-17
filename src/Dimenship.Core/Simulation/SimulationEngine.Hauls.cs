@@ -64,6 +64,49 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// Cuts every unfinished call for a job to what it has loaded (Decision 9's hold and cancel): what
+    /// is aboard still arrives, because cargo on a belt always does, and what is still in storage is no
+    /// longer called. Set-aside stock is derived from the unloaded part of the calls
+    /// (<see cref="StorageMath.SetAside"/>), so the cut frees it at once and nothing else needs undoing.
+    /// <para>
+    /// A call left with nothing on its way, because nothing was loaded or everything loaded has already
+    /// landed, is finished and forgotten now, as a haul is on its last landing: no unload will come to
+    /// finish it, and a call kept unfinished would name its order and keep its room's batch alive for
+    /// ever. A line lets go of a call the cut leaves entirely aboard, as it does of any call fully
+    /// loaded, so the belt is never parked on it.
+    /// </para>
+    /// </summary>
+    private void CutCalls(TaskId job)
+    {
+        foreach (var call in State.Tasks.All.ToList())
+        {
+            if (call.IsFinished
+                || call.Purpose != HaulPurpose.Call
+                || call.ForJob != job
+                || call.Transfer is not { Quantity: { } quantity } transfer
+                || call.LoadedQuantity >= quantity)
+            {
+                continue;
+            }
+
+            call.Replace(new TaskScript(call.Script.Conditions, transfer with { Quantity = call.LoadedQuantity }));
+            var line = _linesById[call.ExecutorId];
+            if (line.Current == call.Id)
+            {
+                line.Current = null;
+            }
+
+            if (call.MovedQuantity >= call.LoadedQuantity)
+            {
+                call.State = TaskState.Complete;
+                call.CompletedAtTick = State.Clock.Tick;
+                line.Queue.Remove(call.Id);
+                State.Tasks.Forget(call.Id);
+            }
+        }
+    }
+
+    /// <summary>
     /// Where an order's goods are delivered when that is not storage, or null for a storage order
     /// (Decision 7): the hangar for a bot, else the order's destination when it is not the main hold.
     /// <see cref="Order.Delivered"/> counts what of the goal arrives there.

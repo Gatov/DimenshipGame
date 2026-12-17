@@ -168,6 +168,38 @@ public sealed record RankOrder(OrderId Order, int Place) : Command;
 /// </summary>
 public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program, int Batch) : Command;
 
+/// <summary>
+/// Holds an unfinished order (room programs spec, Decision 2): every room passes it over. A run in
+/// progress finishes, the rest of its batch goes back to storage, and nothing is lost (Decision 9).
+/// An order that no room has called for yet is held all the same, which is how a player passes over an
+/// order that waits for material (Decision 2). Refused for an order that is unknown, finished or
+/// already held.
+/// </summary>
+public sealed record HoldOrder(OrderId Order) : Command;
+
+/// <summary>
+/// Releases a held order: its rooms take it up at their next call, by its rank. Refused for an order
+/// that is unknown, finished or not held.
+/// </summary>
+public sealed record ReleaseOrder(OrderId Order) : Command;
+
+/// <summary>
+/// Cancels an unfinished order, which is how an order is changed: it is never edited (Decision 9).
+/// Materials not yet used go back to storage, finished goods go home (a bot to the hangar), and a
+/// factory's run being made stops and becomes Scrap weighing its inputs; a reactor's run finishes.
+/// Refused for an order that is unknown or already finished, a cancelled one included.
+/// </summary>
+public sealed record CancelOrder(OrderId Order) : Command;
+
+/// <summary>
+/// Throws <paramref name="Quantity"/> milli-units of an item out of the main storage for good (Decision
+/// 5): the way out of a full storage that always works, because it needs no room anywhere. Only an item
+/// content marks ejectable, and only storage's free stock, never what a room has called and its line
+/// has not loaded yet. Refused, changing nothing, for an unknown item, one not marked ejectable, an
+/// amount that is not positive, and more than is free.
+/// </summary>
+public sealed record EjectStock(ItemId Item, long Quantity) : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {

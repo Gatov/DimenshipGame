@@ -470,7 +470,20 @@ public sealed class JsonContentSource : IContentSource
 
             // At most one: a cancelled run leaves one kind of Scrap, and two would leave it a choice
             // nobody made (room programs spec, Decision 9).
-            if (dto.Scrap == true)
+            // And weighed, and stored: a cancel adds the weight of a run's inputs to the room's scrap
+            // and sends it home through storage, so counted scrap would turn 820 kg into 820 pieces,
+            // and a bot scrap would have no storage that takes it but the hangar.
+            if (dto.Scrap == true && unit != ItemUnit.Kilogram)
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.scrap", "is for a weighed item: a cancelled run's scrap is its inputs' weight in kilograms."));
+            }
+            else if (dto.Scrap == true && bot.Value)
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.scrap", "is not a bot: scrap goes home to storage, which takes no bot."));
+            }
+            else if (dto.Scrap == true)
             {
                 if (scrap is not null)
                 {
