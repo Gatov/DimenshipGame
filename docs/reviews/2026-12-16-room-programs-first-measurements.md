@@ -1,5 +1,8 @@
-Status: written at Task 8 of the room programs plan, 2026-12-17. Findings 1 to 7 go to the owner; no
-rule, price, speed or timing was changed for them. One kernel fault was fixed (a room's reading, below).
+Status: written at Task 8 of the room programs plan, 2026-12-17. One kernel fault was fixed (a room's
+reading, below). Findings 4 and 7 are resolved by the owner's decisions of 2026-12-17 (commits
+`feat: a slot is never sent a construction unit it does not need`, c5f617e, and `feat: anything in storage
+can be ejected`, 3bc795b). Findings 1, 2, 3, 5 and 6 stay open for the owner; no rule, price, speed or
+timing was changed for them.
 # Room programs: the first measurements
 
 The room programs (`docs/superpowers/specs/2026-12-16-room-programs-design.md`) are measured here before
@@ -82,6 +85,11 @@ in Debug, so the quick suite plays five, about seventy seconds in Debug, and the
 | With finding 4's remedy, seeds 1 to 2,000 (slow, Release, about 54 and 100 minutes) | 1 of 2,000 failed (seed 730: random play's own remedy supplied a sliver of Matter Mix into a nearly full hold and ejected it again) | 35 of 2,000 failed (34 finding 6; seed 911 the room reading below, then finding 7) |
 | With the room reading fixed and findings 6 and 7's remedies, seeds 1 to 2,000 (slow, about 54 and 105 minutes) | 0 of 2,000 failed | 1 of 2,000 failed (seed 10: random play ejected the hydrogen a reactor was waiting for each time the extractor brought it) |
 | Random play never ejects what a room waits for, seeds 1 to 2,000 (slow) | 0 of 2,000 failed | stopped part way, superseded by the owner's decisions on findings 4 and 7 |
+| **Final code** (both decisions built, no give-ups): seeds 1 to 500 and every seed above 500 that ever failed (502, 526, 543, 584, 722, 730, 816, 911, 924, 984, 1054, 1060, 1273, 1330, 1382, 1488, 1598, 1661, 1680, 1731, 1741, 1793, 1914, 1944), on each vessel; Release, 15 and 27 minutes | 0 of 524 failed | 0 of 524 failed |
+
+The full two thousand of each vessel run once more after Task 12 removes the old rules (the coordinator,
+2026-12-17); the slow test still plays them. The final set is the explicit test
+`RandomPlay_FirstFiveHundred_AndEverySeedThatEverFailed`.
 
 No session ever failed the material check, the full-storage check or a save's twin. One failed a room's
 cause, once the check was held to the spec's "rooms, pads and the extractor all wait and say STORAGE
@@ -99,31 +107,33 @@ by `Unfinished911_...`.
 
 ### The remedies used
 
-The second slow run's counts, two thousand sessions of each vessel (a remedy is counted each time it is
-used, not per order):
+On the final code, the final set above (524 sessions of each vessel). A remedy used on an order is also
+counted by the orders it was used on; an order cancelled and ordered again is a new order, so each
+counts once.
 
-| Remedy | Stocked | Unfinished |
+| Remedy | Stocked: uses (orders) | Unfinished: uses (orders) |
 | :--- | ---: | ---: |
-| supply mined material | 139,021 | 219,804 |
-| cancel and order again | 10,486 | 21,465 |
-| eject | 4,184 | 14,333 |
-| release | 2,477 | 3,805 |
-| unload | 364 | 243 |
-| dropped (an order random play stopped re-ordering) | 2,462 | 3,903 |
-| reorder in parts (finding 3) | 876 | 1,250 |
-| cycle (finding 1) | 38 | 1 |
-| prepare (finding 6) | 0 | 38 |
-| abandoned (finding 4) | 0 | 123 |
-| abandoned, hold full (finding 7) | 2 | 7 |
+| supply mined material | 35,417 | 54,410 |
+| cancel and order again (`reorder`) | 2,494 (2,494) | 5,255 (5,255) |
+| eject | 719 | 1,677 |
+| release | 610 (610) | 952 (952) |
+| unload | 46 | 0 |
+| `dropped`: not ordered again (refused, or nothing aboard makes it) | 598 (598) | 1,008 (1,008) |
+| `reorder in parts` (finding 3) | 216 (216) | 315 (315) |
+| `cycle` (finding 1) | 11 (11) | 1 (1) |
+| `prepare` (finding 6) | 0 | 35 (35) |
 
-The last order finished by tick 149,944 on the stocked vessel (median 25,165) and 179,666 on the unfinished
-one (median 44,982), inside the 200,000 the brief allows.
+`abandoned` and `abandoned, hold full` are gone with findings 4 and 7: random play gives up on no order.
+The last order finished by tick 119,630 on the stocked vessel (median 23,104) and 153,941 on the unfinished
+one (median 42,892), inside the 200,000 the brief allows. Before the owner's decisions, the second slow
+run (2,000 of each) used `abandoned` 123 times and `abandoned, hold full` 9 times.
 
 ### Findings
 
-None of these was fixed. Each needs a decision of the owner's, and fixing any one in the kernel would add
-a rule the spec does not have. Each is pinned in `KnownStallTests` as it stands, and random play finishes
-it with the remedy named, which a player would have to find.
+Findings 1, 2, 3, 5 and 6 are open: each needs a decision of the owner's, and fixing any one in the kernel
+would add a rule the spec does not have. Each is pinned in `KnownStallTests` as it stands, and random play
+finishes it with the remedy named, which a player would have to find. Findings 4 and 7 were decided by the
+owner on 2026-12-17 and are built; random play no longer gives up on any order.
 
 1. **Two rooms can wait on each other for good, and both say somebody is making what they lack**
    (`Seed72_TwoRoomsWaitOnEachOther_UntilTheirFirstOrderIsCancelledAndOrderedAgain`; Stocked seeds 6, 59 and
@@ -149,7 +159,8 @@ it with the remedy named, which a player would have to find.
    more than the hold takes, so the recipe choice (whole shortfall's cover, `ChooseRecipe`) picks hydrogen
    again. Ordering the same goods again in parts the hold can pay for finishes it. A screen should say why a
    large order chose synthesis, or the order should be split for the player; either is a rule.
-4. **Three construction units in a preparing slot make it unfinishable** (`ThreeUnitsInAPreparingSlot_FillItsBuffer_SoNoBulkheadCanEverArrive`;
+4. **Resolved (c5f617e).** **Three construction units in a preparing slot make it unfinishable** (pinned
+   by `ThreeUnitsInAPreparingSlot_FillItsBuffer_SoNoBulkheadCanEverArrive` until it was resolved;
    Unfinished seeds 4, 35, 45 and 52). An order may send a slot as many units as the player asks. A unit
    waits in the buffer until the space is ready, and a unit is 60,000 kg of hold, so three fill a buffer of
    50 permille. Then no bulkhead can arrive, the space is never ready, no unit commissions, and nothing can
@@ -158,8 +169,11 @@ it with the remedy named, which a player would have to find.
    refuses a surplus of bulkheads at the order for exactly this reason (`RefuseSurplus`) and has no such
    rule for units. The fix the pattern suggests is to refuse, at the order, units beyond the one a slot
    still needs (counting its buffer, cargo aboard and unfinished orders), as `Owed` does for bulkheads; it
-   is left to the owner because it is a new refusal a player meets. Random play cancels such an order after
-   2,000 ticks without room and does not order it again (`abandoned`).
+   is left to the owner because it is a new refusal a player meets. Random play cancelled such an order after
+   2,000 ticks without room and did not order it again (`abandoned`). *The owner decided on 2026-12-17 that
+   an order for more units than a slot still needs, or for another facility's unit, is refused at placing,
+   in every space state until the slot is built; `DeliveryTests` pins the refusal, the stall test is gone,
+   and so is `abandoned`.*
 5. **An order for Scrap is accepted and waits for what nothing makes** (`AnOrderForScrap_IsAccepted_AndWaitsForWhatNothingMakes`;
    three in Stocked seed 1 alone). The plan has no job and a bare shortage of Scrap, the same shape as a
    shortage of mined Matter Mix, so a screen cannot tell "mine it" from "nothing makes it" by the plan.
@@ -173,14 +187,17 @@ it with the remedy named, which a player would have to find.
    goods made. Preparing the space delivers it, but preparing is not among the remedies the brief names,
    and nothing on the order says it is waiting for that. Random play prepares the space after 2,000 ticks
    (`prepare`).
-7. **The hold can fill with goods nothing removes, and then no remedy is left** (`Unfinished911_...`). Only
+7. **Resolved (3bc795b).** **The hold can fill with goods nothing removes, and then no remedy is left** (`Unfinished911_...`). Only
    Matter Mix, Hydrogen and Basic Metals are ejectable. Seed 911 filled the hold to 999 permille with
    components, modules, frames and construction units ordered to storage; with the ejectable stock gone,
    no mined material could come in and a room's last goods could not go home. The spec's two ways out
    (eject; convert in a reactor) both need something ejectable or convertible in the hold. Random play
    gives up the top order after 2,000 ticks of full storage with nothing ejectable left, or a room's
    first order after 2,000 tries to supply it (`abandoned, hold full`); what those orders left in a room
-   stays there.
+   stays there. *The owner decided on 2026-12-17 that anything in storage can be ejected, with the
+   free-stock rule unchanged; the `ejectable` mark is gone. Random play now ejects as a person would (raw
+   materials, then Scrap, then goods no order counts on, then any good, never what a waiting room needs),
+   and `abandoned, hold full` is gone. Seed 911 finishes by ejecting.*
 
 What the remedies counted as ordinary, and not findings: cancelling and ordering again an order whose
 planned stock another order took (`reorder`), which is the planner's documented supply rule, and
