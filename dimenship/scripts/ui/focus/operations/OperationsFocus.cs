@@ -244,11 +244,30 @@ public sealed partial class OperationsFocus : PanelBase
             Fill(card, row, last: i == rows.Count - 1, snapshot);
         }
 
-        if (_scrollToHighlight && _highlighted is { } highlighted && _cards.TryGetValue(highlighted, out var shown))
+        if (_scrollToHighlight && _highlighted is { } highlighted && _cards.ContainsKey(highlighted))
         {
             _scrollToHighlight = false;
-            _orderScroll.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, shown.Root);
+            _ = ScrollToHighlightNextFrame(highlighted);
         }
+    }
+
+    /// <summary>
+    /// The one scroll to a highlighted order, a process frame after its card was made. A card added this
+    /// frame has no size or place until its containers sort, at the end of the frame, and
+    /// <c>EnsureControlVisible</c> on it then scrolled nowhere (task 11 fix round 2): a deferred call in the
+    /// same frame was too early, and nothing tried again. It scrolls once, only if the panel is still in the
+    /// tree (a view change frees it), the order is still highlighted and its card still stands.
+    /// </summary>
+    private async System.Threading.Tasks.Task ScrollToHighlightNextFrame(OrderId order)
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this) || !IsInsideTree() || _highlighted != order
+            || !_cards.TryGetValue(order, out var card) || !IsInstanceValid(card.Root))
+        {
+            return;
+        }
+
+        _orderScroll.EnsureControlVisible(card.Root);
     }
 
     private OrderCard NewCard(OrderId id)

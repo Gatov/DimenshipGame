@@ -368,6 +368,74 @@ public class OrderProjectionsTests
         Assert.That(CancelAndCompare(engine, second.Id), Is.EqualTo((false, false)), "the run being made is the first order's");
     }
 
+    // Fix round 2 (ruling R29): the three cases the kernel's rule turns on that the first four did not reach.
+
+    [Test]
+    public void CancellingAnOrderWhoseFactoryRunWaitsToBePutDown_SaysOnlyCancel_BecauseAMadeRunIsKept()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 0 });
+        var job = engine.State.Tasks.All.Single(t => order.Jobs.Contains(t.Id) && t.RunActive);
+
+        // The room is filled by hand behind the run, so the component cannot be put down when it is made
+        // (as KnownStallTests does for a bot: play keeps room for the output, so only a hand reaches this).
+        var buffer = engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.FactoryABuffer);
+        void Fill()
+        {
+            var room = engine.Room(DefaultVessel.FactoryABuffer, DefaultVessel.BasicMetals);
+            var at = buffer.Stock.FindIndex(s => s.Item == DefaultVessel.BasicMetals);
+            if (at < 0)
+            {
+                buffer.Stock.Add(new StoredItem(DefaultVessel.BasicMetals, room));
+            }
+            else
+            {
+                buffer.Stock[at] = buffer.Stock[at] with { Amount = buffer.Stock[at].Amount + room };
+            }
+        }
+
+        Fill();
+        for (var tick = 0; tick < 500 && !job.RunAwaitingDeposit && job.RunActive; tick++)
+        {
+            engine.Advance(1);
+            Fill();
+        }
+
+        Assume.That(job.RunAwaitingDeposit, Is.True, "fixture: the component is made and waits to be put down");
+        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
+        Assert.That(job.RunAwaitingDeposit, Is.True, "the made run stays, to be put down");
+    }
+
+    [Test]
+    public void CancellingAHeldOrderWithAFactoryRunInHand_SaysTheRunBecomesScrap_AndItDoes()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 1 });
+        Assert.That(engine.Execute(new HoldOrder(order.Id)), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(1);
+        Assume.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.FactoryA).RunTicksRemaining, Is.GreaterThan(0),
+            "fixture: a hold lets the run in hand go on");
+
+        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL: THE RUN BEING MADE BECOMES SCRAP"));
+        Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((true, true)));
+    }
+
+    [Test]
+    public void CancellingAnOrderWhoseKitIsOnItsWay_SaysOnlyCancel_AndTheKitGoesBack()
+    {
+        var engine = Shipped.Engine();
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        AdvanceUntil(engine, _ => OrderEngine.Hauls(engine, HaulPurpose.Call).Any(c => c.ForOrder == order.Id && c.LoadedQuantity > c.MovedQuantity));
+        Assume.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.FactoryA).RunTicksRemaining, Is.Zero,
+            "fixture: no run has started");
+
+        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
+    }
+
     private static void SumsToTheHeldFigure(WorldSnapshot snapshot, IReadOnlyList<HeldRow> held)
     {
         foreach (var item in snapshot.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Items)

@@ -24,7 +24,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   refused. APPROVE plans again first, and if the new plan differs from the one shown it shows the new one
   and places nothing (`Replanned`). The composer is parked on `ShellContext.OperationsComposer` as
   `OrderComposerState` when the view unmounts and restored on mount, so a view change keeps it. A
-  `PendingOperationsTarget` opens the view on an order (highlighted, and scrolled into view once, at the mount; a
-  later snapshot never scrolls the list back) or on the Build composer for a slot. The highlight clears when
+  `PendingOperationsTarget` opens the view on an order (highlighted, and scrolled into view once, one process frame after
+  its card is made, because a card added this frame has no place until its containers sort and
+  `EnsureControlVisible` on it scrolled nowhere; a later snapshot never scrolls the list back) or on the Build composer for a slot. The highlight clears when
   another card is pressed or the composer is touched. `RenderJobs` leaves the room pickers alone while one's list
   is open, or a snapshot would rebuild it under the player's pointer. A screen words nothing a model already words (addendum, item 4).
