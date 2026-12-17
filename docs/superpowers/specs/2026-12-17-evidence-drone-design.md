@@ -2,7 +2,7 @@
 
 Date: 2026-12-17
 
-Status: Draft, for the project owner's approval.
+Status: Approved by the project owner, 2026-12-17. Not built.
 
 ## Goal
 
