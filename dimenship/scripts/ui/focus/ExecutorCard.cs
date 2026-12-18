@@ -220,6 +220,7 @@ public sealed partial class ExecutorCard : NodeCard
         ConstructionPhase.Complete => "COMMISSIONING",
         ConstructionPhase.Waiting =>
             OrderList.For(snapshot, ShellContent.Catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
+        ConstructionPhase.Held => "HELD",
 
         // Every currently-declared ConstructionPhase member is named explicitly above; this is
         // defence against a value outside the enum's declared range only, so a future phase (the

@@ -104,7 +104,8 @@ public class ConstructionProgressTests
     }
 
     /// <summary>
-    /// Fix round 2, item 2 (ruling R32): a construction order's phase never goes backwards. Reactor Beta's
+    /// Fix round 2, item 2 (ruling R32): a construction order's phase does not go back to QUEUED once a
+    /// kit for it has landed, with no hold, release or loss of its goods between. Reactor Beta's
     /// unit needs Basic Metals that storage does not hold, so the order's first job is refining them in
     /// Reactor Alpha, which is set up for Technical Materials and changes over first; its first kit lands
     /// well before the 60-tick changeover ends. With the call landed and forgotten and the room still
@@ -122,7 +123,7 @@ public class ConstructionProgressTests
         var rank = new Dictionary<ConstructionPhase, int>
         {
             [ConstructionPhase.Unplanned] = 0, [ConstructionPhase.Queued] = 1, [ConstructionPhase.ProducingUnit] = 2,
-            [ConstructionPhase.InTransit] = 3, [ConstructionPhase.Complete] = 4,
+            [ConstructionPhase.InTransit] = 3, [ConstructionPhase.Waiting] = 3, [ConstructionPhase.Complete] = 4,
         };
         var highest = ConstructionProgress.For(engine.Snapshot, DefaultVessel.ReactorB).Phase;
         var landedMidChangeover = false;
@@ -134,7 +135,7 @@ public class ConstructionProgressTests
                 && engine.State.Orders.Find(order)!.Jobs.Contains(batch.Job)
                 && f.SwitchOverRemaining > 0
                 && !engine.State.Tasks.All.Any(t => t.Purpose == HaulPurpose.Call && !t.IsFinished && t.ForOrder == order));
-            if (phase == ConstructionPhase.Blocked)
+            if (phase is ConstructionPhase.Blocked or ConstructionPhase.Held)
             {
                 continue;
             }
@@ -146,6 +147,48 @@ public class ConstructionProgressTests
 
         Assert.That(landedMidChangeover, Is.True, "fixture: a kit landed while its room was still changing over");
         Assert.That(highest, Is.EqualTo(ConstructionPhase.ProducingUnit), "fixture: the unit is being made");
+    }
+
+    /// <summary>
+    /// Ruling R33 (final fix wave, item 2): a held order is held, whatever its rooms were doing. The card read
+    /// QUEUED or PRODUCING UNIT for an order the order list read HELD, before its unit was begun and while it
+    /// was being made alike; it reads Held from the command that holds it, paused, and the order list's word.
+    /// </summary>
+    [Test]
+    public void AHeldConstructionOrder_ReadsHeld_BeforeItsUnitIsBegun_AndWhileItIsBeingMade()
+    {
+        var engine = Shipped.Engine();
+        var order = Build(engine, DefaultVessel.DockA);
+        Assert.That(ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA).Phase, Is.EqualTo(ConstructionPhase.Queued),
+            "fixture: placed and not begun");
+
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.InstanceOf<CommandAccepted>());
+        AssertHeld("held before it was begun, read while paused");
+        engine.Advance(60);
+        AssertHeld("held before it was begun, after ticks");
+
+        Assert.That(engine.Execute(new ReleaseOrder(order)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA).Phase, Is.EqualTo(ConstructionPhase.Queued),
+            "released with nothing begun, it is queued until a room calls for it");
+        for (var tick = 0; tick < 3_000
+             && ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA).Phase != ConstructionPhase.ProducingUnit; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA).Phase, Is.EqualTo(ConstructionPhase.ProducingUnit),
+            "fixture: the unit is being made");
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.InstanceOf<CommandAccepted>());
+        AssertHeld("held while its unit was being made, read while paused");
+        engine.Advance(60);
+        AssertHeld("held while its unit was being made, after ticks");
+
+        void AssertHeld(string when)
+        {
+            var progress = ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA);
+            Assert.That((progress.Phase, progress.Order), Is.EqualTo((ConstructionPhase.Held, (OrderId?)order)), when);
+            Assert.That(OrderList.For(engine.Snapshot, engine.Catalog).Single(r => r.Id == order).Status, Is.EqualTo("HELD"), when);
+        }
     }
 
     [Test]

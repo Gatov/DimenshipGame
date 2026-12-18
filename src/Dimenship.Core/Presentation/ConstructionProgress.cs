@@ -14,7 +14,8 @@ namespace Dimenship.Core.Presentation;
 /// GDD's Build plan actually runs (a run, then a delivery); <see cref="Blocked"/> is not a stage in
 /// that sequence but a report over it — see <see cref="ConstructionProgress"/>. <see cref="Waiting"/>
 /// stands where <see cref="InTransit"/> would when the unit is made and none is in storage for the slot,
-/// read in the order list's words. Members are appended, never inserted.
+/// read in the order list's words; <see cref="Held"/>, like <see cref="Blocked"/>, is a report over the
+/// sequence, the player's hold. Members are appended, never inserted.
 /// </para>
 /// </summary>
 public enum ConstructionPhase
@@ -33,6 +34,13 @@ public enum ConstructionPhase
     /// shows those words.
     /// </summary>
     Waiting,
+
+    /// <summary>
+    /// The order is held by the player (ruling R33; final fix wave, item 2): read before its rooms, which
+    /// let go of its work, and worded HELD as the order list words it. Without it the card read QUEUED or
+    /// PRODUCING UNIT for an order the order list read HELD.
+    /// </summary>
+    Held,
 }
 
 /// <summary>
@@ -108,9 +116,14 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
 
     /// <summary>
     /// One slot's order read as a phase (room programs spec, Decisions 4 and 7): complete once the slot
-    /// is built or the order has delivered; unplanned once it was cancelled, which builds nothing; queued
-    /// until a job is begun (a run made, a kit called for one of its jobs, a batch called for one, or a room
-    /// working on one), and never queued again once begun (ruling R32); blocked while a room on one of its jobs is stopped by something the player
+    /// is built or the order has delivered; unplanned once it was cancelled, which builds nothing; held while
+    /// the player holds it, before anything its rooms are doing (ruling R33); queued until a job is begun (a
+    /// run made, a kit called for one of its jobs, a batch called for one, or a room working on one), and
+    /// not queued again while it stays begun (ruling R32: a kit landing mid-changeover keeps it begun).
+    /// The phase is not a ladder that only climbs: a hold reads held from the command, a released order
+    /// whose rooms let go of its batches and made no run reads queued again until a room calls for it, and
+    /// a unit in transit that another delivery takes or the player ejects reads waiting.
+    /// Blocked while a room on one of its jobs is stopped by something the player
     /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
     /// closest to it; producing while its jobs are under way; and once every job is made, in transit
     /// while the unit is moving to the slot (<see cref="OrderReading.Delivering"/>, the order list's
@@ -131,6 +144,11 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
         if (order.State == OrderState.Cancelled)
         {
             return new ConstructionProgress(ConstructionPhase.Unplanned, null, null);
+        }
+
+        if (order.Held)
+        {
+            return Read(ConstructionPhase.Held);
         }
 
         var working = snapshot.Executors
@@ -157,9 +175,10 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
             return Read(order.Delivering ? ConstructionPhase.InTransit : ConstructionPhase.Waiting);
         }
 
-        // Begun, and never unbegun (ruling R32): a run made, a room working or without power on a job, a
-        // kit called and on its way, or a batch called whose kits have landed in a room still changing
-        // over, which once read QUEUED again after PRODUCING (fix round 2, item 2).
+        // Begun (ruling R32): a run made, a room working or without power on a job, a kit called and on its
+        // way, or a batch called whose kits have landed in a room still changing over, which once read
+        // QUEUED again after PRODUCING (fix round 2, item 2). A released order whose rooms let go of its
+        // batches while it was held, with no run made, is not begun until a room calls for it again.
         var begun = order.Jobs.Any(j => j.Made > 0)
             || working.Any(e => e.Room!.Wait is RoomWait.None or RoomWait.NoPower || e.Room.Kits > 0 || Called(snapshot, e, order));
         return Read(begun ? ConstructionPhase.ProducingUnit : ConstructionPhase.Queued);

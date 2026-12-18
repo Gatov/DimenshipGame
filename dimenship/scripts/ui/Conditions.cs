@@ -121,6 +121,7 @@ public static class Conditions
         ConstructionPhase.Waiting =>
             "No construction unit is in storage to send here now. The line says whether one is coming; "
             + "when nobody is making one, the order waits until the player orders one.",
+        ConstructionPhase.Held => "Its order is held. Release it in Operations to build this slot.",
         _ => string.Empty,
     };
 
