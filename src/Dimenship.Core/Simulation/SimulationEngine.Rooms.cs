@@ -274,12 +274,15 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// What each empty reactor would call as the world stands, for the snapshot: the recipe its program came
-    /// to, and what it looked for and did not find.
+    /// to, what it looked for and did not find, and what it will read once it has called.
     /// </summary>
     private IReadOnlyDictionary<ExecutorId, ReactorDecision> ReactorReadings()
     {
         var readings = new Dictionary<ExecutorId, ReactorDecision>();
-        ForecastReactors(RoomList.Of(State), new Dictionary<ItemId, long>(), (reactor, decision) => readings[reactor.Id] = decision);
+        ForecastReactors(RoomList.Of(State), new Dictionary<ItemId, long>(), (reactor, decision) =>
+            readings[reactor.Id] = decision.Kits > 0
+                ? decision with { OnceCalled = SetUpWait(reactor, decision.Recipe!) }
+                : decision);
         return readings;
     }
 

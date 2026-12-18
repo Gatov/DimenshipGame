@@ -255,6 +255,13 @@ internal sealed class SnapshotBuilder
     /// while it has one, else its first job by rank, which for a reactor is a stock order's and only once its
     /// program has come to it: before that it works for every order, and a job shown would say it did not.
     /// Null for anything that is not a room.
+    /// <para>
+    /// A reactor is the one exception to "as the tick left them". Reactors are asked at the head of the tick,
+    /// and hydrogen the extractor lands later in it ends the wait they were given. The sources it named are
+    /// read from storage as it stands now, so the two together said <c>NEEDS 250 kg MATTER MIX · BEING
+    /// MADE</c>, of rock nothing aboard makes, for as long as a game paused there. It reads what its call will
+    /// leave it instead, as a room does after a command (<see cref="ReactorDecision.OnceCalled"/>).
+    /// </para>
     /// </summary>
     private RoomState? RoomOf(
         FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, ReactorDecision? decision)
@@ -267,9 +274,11 @@ internal sealed class SnapshotBuilder
         var reactor = _resolve.Archetype(facility).Type == FacilityType.MatterReactor;
         var job = facility.Batch?.Job
             ?? (reactor ? decision?.StockJob?.Id : firsts.GetValueOrDefault(facility.Id).Job?.Id);
+        var found = reactor && facility.Wait == RoomWait.MissingMaterial ? decision?.OnceCalled : null;
         return new RoomState(
             facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
-            facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
+            facility.BatchRuns, found ?? facility.Wait, found is null ? facility.Missing : null,
+            found is null && facility.SomebodyIsMakingIt, job)
         {
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,

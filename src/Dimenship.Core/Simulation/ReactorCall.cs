@@ -15,7 +15,14 @@ namespace Dimenship.Core.Simulation;
 /// </para>
 /// </summary>
 internal sealed record ReactorDecision(
-    SchematicDefinition? Recipe, int Kits, TaskInstance? StockJob, IReadOnlyList<StockAtLeast> Unmet);
+    SchematicDefinition? Recipe, int Kits, TaskInstance? StockJob, IReadOnlyList<StockAtLeast> Unmet)
+{
+    /// <summary>
+    /// What the reactor will read once it has called these kits, filled in for the snapshot only, and null
+    /// for one that can call nothing.
+    /// </summary>
+    public RoomWait? OnceCalled { get; init; }
+}
 
 /// <summary>
 /// Runs an empty reactor's program (<c>docs/superpowers/specs/2026-12-18-reactor-program-design.md</c>,

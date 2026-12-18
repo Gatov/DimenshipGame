@@ -408,6 +408,32 @@ public class WaitTextTests
         Assert.That(Text(engine.Snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 250 kg MATTER MIX: MINING ONLY"));
     }
 
+    /// <summary>
+    /// The extractor's hydrogen lands after the reactors were asked, so for one tick the wait is older than the
+    /// storage it speaks of. It read <c>NEEDS 250 kg MATTER MIX · BEING MADE</c>, which nothing aboard does, once
+    /// in every gathering, and for as long as a game paused there stayed paused.
+    /// </summary>
+    [Test]
+    public void AReactorWhoseHydrogenJustLanded_NeverSaysMatterMixIsBeingMade()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.Component, 4_000));
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+        var said = new List<string>();
+
+        for (var tick = 0; tick < 1_300; tick++)
+        {
+            engine.Advance(1);
+            if (Text(engine.Snapshot, DefaultVessel.ReactorA) is { } text && said.LastOrDefault() != text)
+            {
+                said.Add(text);
+            }
+        }
+
+        Assert.That(said, Has.Some.EqualTo("NEEDS MATTER MIX OR HYDROGEN"));
+        Assert.That(said, Has.None.Contains("250 kg MATTER MIX"), string.Join("\n", said));
+        TestContext.Out.WriteLine(string.Join("\n", said));
+    }
+
     [Test]
     public void AReactorWithNeitherSource_NamesBoth_AndSoDoesTheFactoryWaitingForIt()
     {

@@ -222,7 +222,9 @@ public sealed partial class ExecutorCard : NodeCard
     /// wait sentence (<c>NEEDS 800 kg BASIC METALS · NOBODY IS MAKING IT</c>) was cut to an ellipsis at
     /// body size on every card; the icon now says what kind of wait it is, so the words keep only the
     /// reading: what is missing as its item's icon and amount, Scrap a cancel left the same way, and a
-    /// short word where the wait has no amount. The whole sentence stays in the tooltip
+    /// short word where the wait has no amount. A reactor that several sources would serve has none
+    /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
+    /// bringing hydrogen. The whole sentence stays in the tooltip
     /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.
     /// <para>
     /// Whether anyone is making what is missing is not shown here: that reading is private to
@@ -239,6 +241,7 @@ public sealed partial class ExecutorCard : NodeCard
 
         return room switch
         {
+            { Wait: RoomWait.MissingMaterial, AnyOf.Count: > 1 } => ("RAW MATERIAL", null),
             { Wait: RoomWait.MissingMaterial, Missing: { } missing } =>
                 (Labels.ShortQuantity(missing.Item, missing.Quantity), missing.Item),
             { Wait: RoomWait.GoodsLeaving, PendingScrap: > 0 } when scrap is { } scrapItem =>

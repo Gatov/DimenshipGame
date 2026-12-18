@@ -305,7 +305,7 @@ A faster facility needs faster lines, because its lines are sized to its present
 | Factory unit | 10,000 kg Basic Metals |
 | Matter Reactor unit | 8,000 kg Basic Metals |
 
-The metals cover the first pad and the first extraction bot exactly. The hydrogen is one miner's metal by synthesis, if the player misspends them: the planner chooses synthesis by itself when the hold cannot pay for the ordinary recipe and the vessel cannot mine (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
+The metals cover the first pad and the first extraction bot exactly. The hydrogen is one miner's metal by synthesis, if the player misspends them: a reactor turns to synthesis by itself when metal is needed and storage has no Matter Mix for a run (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
 
 ### 5.12 The Craft and Its Pad
 

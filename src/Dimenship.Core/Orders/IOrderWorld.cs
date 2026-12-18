@@ -58,7 +58,8 @@ public interface IOrderWorld
 
     /// <summary>
     /// Whether a mining trip could bring more: a bot some site with a yield requires is aboard, away,
-    /// or being made. A vessel that cannot mine plans on hydrogen (kilogram economy, Decision 5).
+    /// or being made. A stock order for metal on a vessel that cannot mine plans on hydrogen (kilogram economy,
+    /// Decision 5); metal an order needs is no plan's to choose a source for (reactor program spec, Decision 1).
     /// </summary>
     bool CanMine { get; }
 
