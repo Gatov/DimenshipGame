@@ -32,9 +32,13 @@ public sealed partial class StorageCard : NodeCard
     private readonly int _span;
     private readonly List<IconRow> _items = new();
 
-    // The wide form's quantities, one under each name. Empty in the narrow form, whose rows carry
-    // the name and the quantity on one line.
+    // The wide form's cells, an item's icon over its quantity. Empty in the narrow form, whose rows
+    // carry the icon and the quantity on one line.
+    private readonly List<IconSlot> _icons = new();
     private readonly List<Label> _amounts = new();
+
+    // The names the tooltip last listed, so it is set only when what the card shows changes.
+    private string _names = string.Empty;
 
     private CardMeter _fill = null!;
 
@@ -88,8 +92,15 @@ public sealed partial class StorageCard : NodeCard
                 cell.AddThemeConstantOverride("separation", 0);
                 cells.AddChild(cell);
 
-                _items.Add(Row(cell, "item", ShellPalette.TextDim));
-                _amounts.Add(Row(cell, ShellPalette.TextPrimary, reading: true));
+                // The icon over the amount, both centred, and no name (the base graph icons spec,
+                // Decision 5): a name in a cell this narrow was cut on every card that had a long one.
+                var icon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
+                cell.AddChild(icon);
+                _icons.Add(icon);
+
+                var amount = Row(cell, ShellPalette.TextPrimary, reading: true);
+                amount.HorizontalAlignment = HorizontalAlignment.Center;
+                _amounts.Add(amount);
             }
 
             return;
@@ -97,8 +108,9 @@ public sealed partial class StorageCard : NodeCard
 
         for (var i = 0; i < VisibleItems; i++)
         {
-            // The icon is the item's, so the row is readable as a glance before the name is read
-            // at all — which is the only thing three rows on a card can offer over the inspector.
+            // The item's icon and its quantity, and no name: the icon reads at a glance, which is the
+            // only thing three rows on a card can offer over the inspector, and the name is in the
+            // tooltip and beside the same icon in the inspector, where the player learns it.
             _items.Add(Row(column, "item", ShellPalette.TextDim, reading: true));
         }
     }
@@ -133,38 +145,47 @@ public sealed partial class StorageCard : NodeCard
         // three rows were matter mix, hydrogen and basic metals at nothing, which it can never hold.
         var items = hangar ? storage.Items.Where(item => IsBot(item.Id)).ToList() : storage.Items;
 
-        for (var i = 0; i < _items.Count; i++)
+        // The names leave the card for its tooltip, in the order the cells show them and without an
+        // amount: Godot does not redraw a tooltip already showing, so an amount there would stand
+        // frozen beside the live one on the card.
+        var shown = System.Math.Min(items.Count, VisibleItems);
+        var names = string.Join("\n", items.Take(shown).Select(item => LabelOf(item.Id).ToUpperInvariant()));
+        if (names != _names)
+        {
+            _names = names;
+            TooltipText = names;
+        }
+
+        for (var i = 0; i < VisibleItems; i++)
         {
             if (i >= items.Count)
             {
-                _items[i].Set(string.Empty, string.Empty);
                 if (Wide)
                 {
+                    _icons[i].Clear();
                     _amounts[i].Text = string.Empty;
+                }
+                else
+                {
+                    _items[i].Set(string.Empty, string.Empty);
                 }
 
                 continue;
             }
 
-            // The catalog's label rather than the id, and the short quantity the resource strip
-            // above reads in, so one stock is not written two ways a few hundred pixels apart.
-            // The item's own unit does the rest: ore reads in kg and a hangar's bot as EXTRACTION
-            // BOT ×2, with no test for a hangar here. A part-made bot, which nothing makes, would
-            // still show its fraction instead of rounding to a bot that is not there.
+            // The short quantity the resource strip above reads in, so one stock is not written two
+            // ways a few hundred pixels apart. The item's own unit does the rest: ore reads in kg and
+            // a hangar's bot as ×2, with no test for a hangar here. A part-made bot, which nothing
+            // makes, would still show its fraction instead of rounding to a bot that is not there.
             var item = items[i];
             if (Wide)
             {
-                // The same two readings, the name over the quantity instead of beside it.
-                _items[i].Set(item.Id.Value, LabelOf(item.Id).ToUpperInvariant());
+                _icons[i].SetIcon("item", item.Id.Value);
                 _amounts[i].Text = Labels.ShortQuantity(item.Id, item.Amount);
                 continue;
             }
 
-            _items[i].Set(
-                item.Id.Value,
-                hangar
-                    ? $"{LabelOf(item.Id).ToUpperInvariant()} {Labels.ShortQuantity(item.Id, item.Amount)}"
-                    : $"{LabelOf(item.Id).ToUpperInvariant()}  {Labels.ShortQuantity(item.Id, item.Amount)}");
+            _items[i].Set(item.Id.Value, Labels.ShortQuantity(item.Id, item.Amount));
         }
     }
 }
