@@ -221,13 +221,19 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     (`AfterCommand`, `ReadRooms`; Task 12, D): a cancel while paused once left a room reading WORKING
     beside no jobs and its Scrap until the next tick. The re-read changes readings only, never a time
     share (each tick sets every reading again before it counts one); a room given a job is read in the
-    call's own order (orders by rank, rooms in declaration order, then the order's delivery) with a
-    tally of the free stock those before it would take, by the call's own arithmetic (`KitsToCall`,
-    `Refused`, `DeliveryToSend`, each given the tally), so of two rooms wanting the last kit the lower
-    reads what it lacks at once, as the next tick leaves it (fix round 1, item 1). `ConstructionProgress`
+    call's own order, walked by the call's own code (`InCallOrder`: orders by rank, rooms in declaration
+    order, then the order's delivery) with a tally of the free stock those before it would take, by the
+    call's own arithmetic (`KitsToCall`, `Refused`, `DeliveryToSend`, each given the tally), so of two
+    rooms wanting the last kit the lower reads what it lacks at once, as the next tick leaves it (fix
+    round 1, item 1). A room the call serves reads what `SetUp` will leave it, so a call back to the
+    recipe a room is still set up for reads the abandoned changeover as WAITING FOR DELIVERY, not
+    CHANGING OVER (fix round 2, item 1). The tally's sum is not shared code;
+    `ChangingYourMindTests.ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn`
+    is what fails when it drifts from what the call sets aside. `ConstructionProgress`
     reads a slot's order as begun only once a kit is called for one of that order's own jobs
-    (`TaskInstanceState.ForOrder`; another order's call cut short into the same room is not, item 5)
-    or a room works one. Every command method rebuilds its own,
+    (`TaskInstanceState.ForOrder`; another order's call cut short into the same room is not, item 5),
+    a room holds a batch for one (`RoomState.Kits`, so a kit that lands mid-changeover never reads
+    QUEUED again: a construction order's phase never goes backwards, ruling R32), or a room works one. Every command method rebuilds its own,
     because the kernel suite calls them directly, and `Execute` rebuilds after a dispatch whose
     method did not, as the net for a new command that forgets. A refusal
     keeps the snapshot it had, reference and all.

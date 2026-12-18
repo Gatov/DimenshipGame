@@ -103,6 +103,51 @@ public class ConstructionProgressTests
         Assert.That(phases.IndexOf(ConstructionPhase.InTransit), Is.GreaterThan(phases.IndexOf(ConstructionPhase.ProducingUnit)));
     }
 
+    /// <summary>
+    /// Fix round 2, item 2 (ruling R32): a construction order's phase never goes backwards. Reactor Beta's
+    /// unit needs Basic Metals that storage does not hold, so the order's first job is refining them in
+    /// Reactor Alpha, which is set up for Technical Materials and changes over first; its first kit lands
+    /// well before the 60-tick changeover ends. With the call landed and forgotten and the room still
+    /// changing over, the order read QUEUED again after PRODUCING. A room holding a batch for one of the
+    /// order's jobs has begun it.
+    /// </summary>
+    [Test]
+    public void AConstructionOrdersPhase_NeverGoesBackwards_WhenItsKitLandsMidChangeover()
+    {
+        var engine = SimulationEngine.NewGame(
+            Shipped.Catalog,
+            Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(DefaultVessel.MatterMix, 40_000_000) }));
+        engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.ReactorA).Configured = DefaultVessel.SeparateTechnical;
+        var order = Build(engine, DefaultVessel.ReactorB);
+        var rank = new Dictionary<ConstructionPhase, int>
+        {
+            [ConstructionPhase.Unplanned] = 0, [ConstructionPhase.Queued] = 1, [ConstructionPhase.ProducingUnit] = 2,
+            [ConstructionPhase.InTransit] = 3, [ConstructionPhase.Complete] = 4,
+        };
+        var highest = ConstructionProgress.For(engine.Snapshot, DefaultVessel.ReactorB).Phase;
+        var landedMidChangeover = false;
+        for (var tick = 0; tick < 120; tick++)
+        {
+            engine.Advance(1);
+            var phase = ConstructionProgress.For(engine.Snapshot, DefaultVessel.ReactorB).Phase;
+            landedMidChangeover |= engine.State.Vessel.Facilities.Any(f => f.Batch is { } batch
+                && engine.State.Orders.Find(order)!.Jobs.Contains(batch.Job)
+                && f.SwitchOverRemaining > 0
+                && !engine.State.Tasks.All.Any(t => t.Purpose == HaulPurpose.Call && !t.IsFinished && t.ForOrder == order));
+            if (phase == ConstructionPhase.Blocked)
+            {
+                continue;
+            }
+
+            Assert.That(rank[phase], Is.GreaterThanOrEqualTo(rank[highest]),
+                $"tick {engine.State.Clock.Tick}: {phase} after {highest}");
+            highest = rank[phase] > rank[highest] ? phase : highest;
+        }
+
+        Assert.That(landedMidChangeover, Is.True, "fixture: a kit landed while its room was still changing over");
+        Assert.That(highest, Is.EqualTo(ConstructionPhase.ProducingUnit), "fixture: the unit is being made");
+    }
+
     [Test]
     public void TwoSlots_NeverReadEachOthersOrder()
     {

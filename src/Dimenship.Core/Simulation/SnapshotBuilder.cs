@@ -256,6 +256,7 @@ internal sealed class SnapshotBuilder
             facility.Program, facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
         {
             PendingScrap = facility.PendingScrap,
+            Kits = facility.Batch?.Kits ?? 0,
         };
     }
 

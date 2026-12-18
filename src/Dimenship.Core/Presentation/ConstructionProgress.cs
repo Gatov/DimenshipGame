@@ -99,7 +99,8 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// <summary>
     /// One slot's order read as a phase (room programs spec, Decisions 4 and 7): complete once the slot
     /// is built or the order has delivered; unplanned once it was cancelled, which builds nothing; queued
-    /// until a job is begun (a run made, a kit called for one of its jobs, or a room working on one); blocked while a room on one of its jobs is stopped by something the player
+    /// until a job is begun (a run made, a kit called for one of its jobs, a batch called for one, or a room
+    /// working on one), and never queued again once begun (ruling R32); blocked while a room on one of its jobs is stopped by something the player
     /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
     /// closest to it; producing while its jobs are under way; and in transit once every job is
     /// made and the unit is still on its way to the slot.
@@ -143,8 +144,11 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
             return Read(ConstructionPhase.InTransit);
         }
 
+        // Begun, and never unbegun (ruling R32): a run made, a room working or without power on a job, a
+        // kit called and on its way, or a batch called whose kits have landed in a room still changing
+        // over, which once read QUEUED again after PRODUCING (fix round 2, item 2).
         var begun = order.Jobs.Any(j => j.Made > 0)
-            || working.Any(e => e.Room!.Wait is RoomWait.None or RoomWait.NoPower || Called(snapshot, e, order));
+            || working.Any(e => e.Room!.Wait is RoomWait.None or RoomWait.NoPower || e.Room.Kits > 0 || Called(snapshot, e, order));
         return Read(begun ? ConstructionPhase.ProducingUnit : ConstructionPhase.Queued);
     }
 

@@ -205,6 +205,14 @@ public sealed record RoomState(
     /// tell that the cancel they pressed was why.
     /// </summary>
     public long PendingScrap { get; init; }
+
+    /// <summary>
+    /// The kits the room's batch has called for <see cref="Job"/>, and 0 with no batch. Beside the
+    /// positional list like <see cref="PendingScrap"/>. Without it a batch whose call had landed, in a
+    /// room still changing over, could not be told from a job not yet called for, and a construction
+    /// order read QUEUED again after PRODUCING (fix round 2, item 2).
+    /// </summary>
+    public int Kits { get; init; }
 }
 
 /// <summary>
