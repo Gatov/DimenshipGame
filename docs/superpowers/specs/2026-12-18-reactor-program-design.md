@@ -1,7 +1,7 @@
 # The Reactor Runs on Need: Every Facility Has a Program — Design
 
 Date: 2026-12-18
-Status: Draft, for the owner's approval.
+Status: Approved by the owner, 2026-12-18. Plan: `docs/superpowers/plans/2026-12-18-reactor-program.md`.
 Follows: `2026-12-16-room-programs-design.md` ("the room programs spec"), whose Decisions 1, 3, 6 and 10 this
 document changes for reactors. Everything it does not mention stays as that document has it.
 
