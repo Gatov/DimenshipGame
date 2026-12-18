@@ -1,7 +1,7 @@
 # A Program Belongs to Its Facility, and the Player Can Write It — Design
 
 Date: 2026-12-18
-Status: Draft, for the owner's approval.
+Status: Approved by the owner, 2026-12-18. Not built.
 Follows: `2026-12-18-reactor-program-design.md` ("the reactor spec") and `2026-12-16-room-programs-design.md`
 ("the room programs spec"). This document replaces the words of both, and is the first spec's project 2,
 "Writing programs". Anything it does not mention stays as those documents have it.
