@@ -69,6 +69,8 @@ public abstract partial class NodeCard : Control
     private Control _badgeChip = null!;
     private Label _caption = null!;
     private Label _value = null!;
+    private IconSlot _stage = null!;
+    private IconSlot _item = null!;
     private Color? _lastValueColor;
     private bool _selected;
     private bool _focused;
@@ -452,8 +454,40 @@ public abstract partial class NodeCard : Control
     /// itself. Colour never travels alone — the value is always a word or a quantity that says the
     /// same thing the colour does.
     /// </summary>
-    protected void Status(string caption, string value, Color color)
+    protected void Status(string caption, string value, Color color) => Status(caption, value, color, null);
+
+    /// <summary>
+    /// The headline with a stage icon before the value, and an item icon between them when the
+    /// value is an amount of that item (the base graph icons spec, Decisions 1 and 2). The icons
+    /// carry what the words used to, so the value can be a reading alone (<c>800 kg</c>) where a
+    /// sentence was cut to an ellipsis. The stage icon takes the value's colour, so the colour still
+    /// never travels alone: the icon is a shape that says the same thing.
+    /// </summary>
+    protected void Status(string caption, string value, Color color, StageIcon? stage, ItemId? item = null)
     {
+        if (stage is { } icon)
+        {
+            _stage.SetIcon(icon.Domain, icon.Name);
+            _stage.SetTint(color);
+        }
+        else
+        {
+            _stage.Clear();
+        }
+
+        _stage.Visible = stage is not null;
+
+        if (item is { } shown)
+        {
+            _item.SetIcon("item", shown.Value);
+        }
+        else
+        {
+            _item.Clear();
+        }
+
+        _item.Visible = item is not null;
+
         // An empty caption hides its label, so the value starts where the caption would have: a
         // facility's standing needs no "STATUS" in front of it.
         _caption.Text = caption;
@@ -567,6 +601,12 @@ public abstract partial class NodeCard : Control
         _caption = new Label();
         _caption.ThemeTypeVariation = ShellTheme.Caption;
         line.AddChild(_caption);
+
+        // Hidden until a card sets them, so a card that never does (storage, power) reads as before.
+        _stage = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim) { Visible = false };
+        line.AddChild(_stage);
+        _item = new IconSlot(IconSlot.RowSize, ShellPalette.TextPrimary) { Visible = false };
+        line.AddChild(_item);
 
         // The card's one coloured word, so it is a step up from every micro row beneath it, at body
         // size, which is the theme default and so is never set here.

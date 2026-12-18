@@ -102,9 +102,11 @@ public sealed partial class ExecutorCard : NodeCard
             ? PadMissions.For(snapshot, _id).UnderWay
             : null;
 
-        // No caption: the standing is the card's headline and says what it is on its own.
+        // No caption: the standing is the card's headline and says what it is on its own. The stage
+        // icon says the rest, so the words are only what an icon cannot (Headline).
         var (text, color, _) = Conditions.Standing(condition, mission);
-        Status(string.Empty, text, color);
+        var (words, item) = Headline(executor.Room, mission, text, snapshot.Scrap);
+        Status(string.Empty, words, color, StageIcons.For(condition, mission, executor.Room), item);
 
         // A slot nothing has commissioned spends this line on where its construction stands instead
         // of on what it is configured for, because it is configured for nothing and an unbuilt dock
@@ -175,6 +177,38 @@ public sealed partial class ExecutorCard : NodeCard
         {
             _run.Clear();
         }
+    }
+
+    /// <summary>
+    /// The headline's words beside its stage icon (the base graph icons spec, Decision 2). A room's
+    /// wait sentence (<c>NEEDS 800 kg BASIC METALS · NOBODY IS MAKING IT</c>) was cut to an ellipsis at
+    /// body size on every card; the icon now says what kind of wait it is, so the words keep only the
+    /// reading: what is missing as its item's icon and amount, Scrap a cancel left the same way, and a
+    /// short word where the wait has no amount. The whole sentence stays in the tooltip
+    /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.
+    /// <para>
+    /// Whether anyone is making what is missing is not shown here: that reading is private to
+    /// <c>WaitText</c>, and issue #94 makes it public and gives it a mark of its own.
+    /// </para>
+    /// </summary>
+    private static (string Text, ItemId? Item) Headline(
+        RoomState? room, MissionState? mission, string standing, ItemId? scrap)
+    {
+        if (room is null || mission is not null)
+        {
+            return (standing, null);
+        }
+
+        return room switch
+        {
+            { Wait: RoomWait.MissingMaterial, Missing: { } missing } =>
+                (Labels.ShortQuantity(missing.Item, missing.Quantity), missing.Item),
+            { Wait: RoomWait.GoodsLeaving, PendingScrap: > 0 } when scrap is { } scrapItem =>
+                (Labels.ShortQuantity(scrapItem, room.PendingScrap), scrapItem),
+            { Wait: RoomWait.WaitingForDelivery } => ("DELIVERY", null),
+            { Wait: RoomWait.GoodsLeaving } => ("LEAVING", null),
+            _ => (standing, null),
+        };
     }
 
     /// <summary>
