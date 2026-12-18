@@ -23,8 +23,8 @@ change planned; the player's answer is given with each. The room programs' rando
   (2026-12-18): a reactor makes what every order together needs.
 - **A stock order for metal keeps the source it was placed with** (found by the review of 2026-12-18). Ordered
   with no Matter Mix aboard it is planned on hydrogen, and stays on hydrogen after a trip lands rock. Cancel it and
-  order again. The reactor program spec says the player picks the recipe, but the composer offers a choice only for
-  metal from Scrap. The owner's to decide: offer it, or let `make ordered stock` pick the source as a need does.
+  order again. **Closed 2026-12-18** (the owner): the composer offers each source by name and the order keeps the one
+  the player chose, as a manual instruction. It still waits for that source rather than turning to another.
 - **Technical Materials wait while any metal is needed, whatever the orders' rank** (reactor program spec,
   Decision 3, known and chosen). With orders that keep coming they can wait for good: under the `replenishment`
   replay of `e1-b-urgent.json` the first module restock gets none of its 750 g in 6,000 ticks, and the

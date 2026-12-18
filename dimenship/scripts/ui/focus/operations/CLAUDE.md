@@ -18,8 +18,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   orders again. **Right,
   NEW ORDER**: `ShellModel/OrderComposerModel`, bound to `ShellContext.PlanOrder` (the engine's `PlanOrder`
   through `SimulationDriver`) and to placing through `ShellActions.Execute(new PlaceOrder(plan))`. MODE BUILD
-  (the unbuilt slots) or PRODUCE (`ComposerTargets.Produce(..., byRequest: true)`, so `Basic Metals from
-  Scrap` is a target of its own), quantity, JOBS with a ROOM picker per job (`OrderComposerModel.RoomsFor`:
+  (the unbuilt slots) or PRODUCE (`ComposerTargets.Produce`: metal is offered once per source, `Basic Metals from
+  Hydrogen`, and `Labels.Job` words the placed order's job `FROM HYDROGEN`), quantity, JOBS with a ROOM picker per job (`OrderComposerModel.RoomsFor`:
   the built rooms of the recipe's kind; a new order's rooms default to the planner's; only an order for stock has a reactor to pick), RAW MATERIALS
   (the plan's `Raws`, each with `WaitText.Raw` under it in the warning colour when it means mining; hidden with
   none), FROM STORAGE (the plan's `Uses` that have no raw material's line), WARNINGS (`WaitText.Warnings`), the plan's refusal, and APPROVE, disabled while locked or

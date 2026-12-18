@@ -230,6 +230,13 @@ make 1,000 kg (designer's call). Nobody orders metal to be told they have some.
 Reactor goods can be ordered to storage only; an order sending them anywhere else is refused (designer's call). No
 screen offers one today.
 
+> *Built 2026-12-18, the same day (the owner):* **the player names the source**. As first built the composer offered
+> only Scrap by name, and a plain `Basic Metals` left the source to planning, which chose once by what storage held
+> and never again. The PRODUCE list now offers `Basic Metals from Matter Mix`, `from Hydrogen` and `from Scrap` and
+> no plain `Basic Metals`. The order keeps that source to the end, waiting for it if it must: it is a manual
+> instruction, where the reactor's program chooses for itself what it makes for a need. A good with one source keeps
+> its plain name. The order list and `STOCK ORDERED HERE` show the source.
+
 ### 6. Every reason is said
 
 | Where | What it says |

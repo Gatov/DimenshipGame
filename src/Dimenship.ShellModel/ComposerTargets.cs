@@ -1,5 +1,7 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.ShellModel;
@@ -25,9 +27,9 @@ public readonly record struct BuildTarget(
 /// order delivers: the hangar for a bot, which the hold refuses (Ruling F-2), and null, the main
 /// hold, for anything else. Produce has no destination picker, so this is the only answer.
 /// <para>
-/// <paramref name="Recipe"/> is set only on a target that runs one recipe by request, one planning
-/// never picks by itself (recycling Scrap, room programs spec Decision 9), and null on every other,
-/// where planning chooses the recipe.
+/// <paramref name="Recipe"/> is set where the player names the source: a good a reactor can make from more
+/// than one thing (reactor program spec, Decision 5), and a recipe planning never picks by itself (recycling
+/// Scrap, room programs spec Decision 9). It is null on every other, where there is nothing to choose.
 /// </para>
 /// </summary>
 public readonly record struct ProduceTarget(ItemId Item, string Label, StorageId? Destination = null, SchematicId? Recipe = null);
@@ -64,57 +66,45 @@ public static class ComposerTargets
     }
 
     /// <summary>
-    /// Every item an unlocked schematic produces, in unlock declaration order and de-duplicated by
-    /// output, which is the order the planner itself prefers a producer in. Reading the scenario's
-    /// unlocked set rather than every schematic in the catalog is what keeps the list to what the
-    /// player can plan today. <paramref name="label"/> is the shell's item wording, passed in
-    /// because it lives with the rest of the shell's words. Each target's destination is
-    /// <see cref="RecipeOrder.Destination"/>, the one ASSEMBLE delivers to, so a bot ordered here
-    /// lands in the hangar ASSEMBLE would have put it in.
+    /// Every item an unlocked schematic produces, in unlock declaration order, which is the order the
+    /// planner itself prefers a producer in. Reading the scenario's unlocked set rather than every schematic
+    /// in the catalog is what keeps the list to what the player can plan today. <paramref name="label"/> is
+    /// the shell's item wording, passed in because it lives with the rest of the shell's words. Each target's
+    /// destination is <see cref="RecipeOrder.Destination"/>, the one ASSEMBLE delivers to, so a bot ordered
+    /// here lands in the hangar ASSEMBLE would have put it in.
     /// <para>
-    /// <paramref name="byRequest"/> asks for the recipes planning never picks by itself
-    /// (<c>byRequestOnly</c>) too, each as its own target after the rest, in unlock order, labelled
-    /// <c>{output} from {first input}</c> and carrying its <see cref="ProduceTarget.Recipe"/>: the
-    /// orders composer runs it (room programs spec, Decision 9). Off by default, because the plan
-    /// composer cannot run a chosen recipe and would show a second Basic Metals that plans the first.
-    /// A by-request recipe never claims its item's place among the ordinary targets.
+    /// <b>A good a reactor can make from more than one thing is offered once per source, and never without
+    /// one</b>: <c>Basic Metals from Matter Mix</c>, <c>from Hydrogen</c>, <c>from Scrap</c>, side by side and
+    /// worded by <see cref="RecipeWords"/>, as the composer's job rows are. An order for stock is a manual
+    /// instruction that keeps its recipe to the end (reactor program spec, Decision 5). A plain <c>Basic
+    /// Metals</c> beside them left the source to planning, which chose by what storage held at that moment, so
+    /// an order placed with no rock aboard stayed on hydrogen after a trip brought some, and the player had
+    /// never been asked. A reactor's own program still chooses for itself what it makes for a need.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<ProduceTarget> Produce(
-        ContentCatalog catalog, Scenario scenario, Func<ItemId, string> label, bool byRequest = false)
+    public static IReadOnlyList<ProduceTarget> Produce(ContentCatalog catalog, Scenario scenario, Func<ItemId, string> label)
     {
-        var seen = new HashSet<ItemId>();
+        var recipes = scenario.UnlockedSchematics
+            .Select(id => catalog.Schematics.TryGet(id, out var schematic) ? schematic : null)
+            .OfType<SchematicDefinition>();
+
         var targets = new List<ProduceTarget>();
-        var requested = new List<ProduceTarget>();
-        foreach (var schematicId in scenario.UnlockedSchematics)
+        foreach (var sources in recipes.GroupBy(r => r.Output.Item))
         {
-            if (!catalog.Schematics.TryGet(schematicId, out var schematic))
+            var item = sources.Key;
+            var destination = RecipeOrder.Destination(catalog, scenario, item);
+            var choice = sources.Count() > 1;
+            var named = sources
+                .Where(r => r.ByRequestOnly || (choice && r.RequiredFacilityType == FacilityType.MatterReactor))
+                .ToList();
+            if (named.Count < sources.Count())
             {
-                continue;
+                targets.Add(new ProduceTarget(item, label(item), destination));
             }
 
-            var item = schematic.Output.Item;
-            if (schematic.ByRequestOnly)
-            {
-                if (byRequest)
-                {
-                    var from = schematic.Inputs.Count > 0 ? $" from {label(schematic.Inputs[0].Item)}" : string.Empty;
-                    requested.Add(new ProduceTarget(
-                        item, label(item) + from, RecipeOrder.Destination(catalog, scenario, item), schematic.Id));
-                }
-
-                continue;
-            }
-
-            if (!seen.Add(item))
-            {
-                continue;
-            }
-
-            targets.Add(new ProduceTarget(item, label(item), RecipeOrder.Destination(catalog, scenario, item)));
+            targets.AddRange(named.Select(r => new ProduceTarget(item, RecipeWords.Of(r, label), destination, r.Id)));
         }
 
-        targets.AddRange(requested);
         return targets;
     }
 }

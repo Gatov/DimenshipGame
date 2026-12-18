@@ -95,7 +95,7 @@ public sealed partial class OperationsFocus : PanelBase
     {
         _model = new OrderComposerModel(
             ComposerTargets.Build(ShellContent.Catalog, ShellContent.DefaultVessel),
-            ComposerTargets.Produce(ShellContent.Catalog, ShellContent.DefaultVessel, Labels.Item, byRequest: true));
+            ComposerTargets.Produce(ShellContent.Catalog, ShellContent.DefaultVessel, Labels.Item));
 
         var outer = new HSplitContainer
         {
@@ -395,7 +395,7 @@ public sealed partial class OperationsFocus : PanelBase
             var job = jobs[i];
             var line = body.GetChild(i);
             var what = line.GetChild<Label>(0);
-            what.Text = $"{Labels.Makes(job.Schematic)} · {job.RoomLabel.ToUpperInvariant()}";
+            what.Text = $"{Labels.Job(job.Schematic)} · {job.RoomLabel.ToUpperInvariant()}";
             what.TooltipText = $"{Labels.Recipe(job.Schematic)} · {job.RoomLabel.ToUpperInvariant()}";
             line.GetChild<Label>(1).Text = $"{job.Made}/{job.Runs}";
             line.GetChild<Label>(2).Visible = job.Now;

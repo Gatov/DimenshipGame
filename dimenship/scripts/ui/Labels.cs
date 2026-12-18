@@ -197,6 +197,18 @@ public static class Labels
     }
 
     /// <summary>
+    /// What an order's job is called on the order's own card: <see cref="Makes"/> for a factory's, and the
+    /// source alone for a reactor's, <c>FROM HYDROGEN</c>. That job is a stock order, so the card's title names
+    /// what it makes and the source is what the player chose. The whole recipe beside a room's name was too long
+    /// for the card and cut the room to <c>MATTER REACTO…</c>, which hid whether it was Alpha or Beta.
+    /// </summary>
+    public static string Job(SchematicId id) =>
+        ShellContent.Catalog.Schematics.TryGet(id, out var schematic)
+        && schematic is { RequiredFacilityType: FacilityType.MatterReactor, Inputs.Count: > 0 }
+            ? $"FROM {string.Join(" AND ", schematic.Inputs.Select(i => Item(i.Item)))}"
+            : Makes(id);
+
+    /// <summary>
     /// A share of a room's time in the player's words (the room inspector's TIME, and the spec's
     /// <c>WORKING 42%   WAITING FOR DELIVERY 58%</c>), worded by <see cref="WaitText.Time"/> beside the wait
     /// line's words, so the two cannot name one wait two ways.

@@ -139,7 +139,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   no CHOOSE (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
   `SimulationEngine.MostBatchRuns`), WAIT (**a reactor** has no BATCH row, marks the
   line of its program its batch came from `← LAST CHOICE`, lists NEEDED from `RoomReport.Needs` above its jobs and
-  heads those STOCK ORDERED HERE, hidden when there are none; CHANGE is shown only when the kind has another program;
+  heads those STOCK ORDERED HERE, each by its whole recipe (`Labels.Recipe`), hidden when there are none; CHANGE is shown only when the kind has another program;
   a program's text is one wrapping label per line, indented by a margin, because one label of the whole text asked
   for its longest line's width; **a Launch Pad** shows its empty program from `PadControls`), TIME shares (named by `WaitText.Time`, so
   the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and

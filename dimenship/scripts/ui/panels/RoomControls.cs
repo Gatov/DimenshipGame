@@ -178,13 +178,14 @@ public sealed partial class RoomControls : VBoxContainer
         }
 
         // A reactor's jobs are the stock ordered in it. What it makes for a need is no order's, so an empty
-        // list here beside a reactor at work would read as a fault; the needs above say what it is on.
+        // list here beside a reactor at work would read as a fault; the needs above say what it is on. Each is
+        // named by its whole recipe, since its source is the player's choice and the order's name only repeats the metal.
         _jobsHead.Text = reactor ? "STOCK ORDERED HERE" : "JOBS";
         _jobsHead.Visible = _jobs.Visible = !reactor || report.Jobs.Count > 0;
         Lines(_jobs, report.Jobs.Count == 0 ? new[] { ((StageIcon?)null, "NO JOBS", string.Empty, false) }
             : report.Jobs.Select(j => (
                 Output(j.Schematic),
-                $"{j.Place + 1}  {Labels.Makes(j.Schematic)} · {OrderList.NameOf(snapshot, ShellContent.Catalog, j.Order)}{(j.Held ? " · HELD" : string.Empty)}",
+                $"{j.Place + 1}  {(reactor ? Labels.Recipe(j.Schematic) : $"{Labels.Makes(j.Schematic)} · {OrderList.NameOf(snapshot, ShellContent.Catalog, j.Order)}")}{(j.Held ? " · HELD" : string.Empty)}",
                 $"{j.Made}/{j.Runs}{(j.Now ? "  ← NOW" : string.Empty)}",
                 j.Now)).ToArray());
     }

@@ -104,11 +104,10 @@ internal sealed class Vessel
 
     /// <summary>
     /// The Operations composer over the same engine, bound as the shell binds it: plan with the
-    /// engine's <c>PlanOrder</c>, place with <c>PlaceOrder</c>. A new one is what a remount builds. Its produce list
-    /// offers the recipes planning never picks by itself, which this composer can order.
+    /// engine's <c>PlanOrder</c>, place with <c>PlaceOrder</c>. A new one is what a remount builds.
     /// </summary>
     public OrderComposerModel OrderComposer() =>
-        new(ComposerTargets.Build(Catalog, Scenario), ComposerTargets.Produce(Catalog, Scenario, item => item.Value, byRequest: true))
+        new(ComposerTargets.Build(Catalog, Scenario), ComposerTargets.Produce(Catalog, Scenario, item => item.Value))
         {
             Planner = Engine.PlanOrder,
             Placer = plan => Engine.Execute(new PlaceOrder(plan)),

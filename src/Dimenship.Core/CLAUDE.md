@@ -189,7 +189,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   a loop.`) rather than recursing; it is a walk over items, users first, and never a depth-first descent.
 - **No plan chooses a source for metal.** Matter Mix or hydrogen is the reactor's program's choice, each time it
   is empty, by what storage holds (reactor spec, Decision 3). The exception is a stock order for metal, whose one job keeps
-  the recipe it was placed with; a plan's `Raws` only say whether the rock is there
+  the recipe it was placed with, which the composer always names (`OrderRequest.Recipe`); a plan's `Raws` only say whether the rock is there
   (`MINE MORE, OR WAIT ON HYDROGEN`). A factory good with two recipes would still go through
   `OrderPlanner.ChooseRecipe`, as a stock order's does; no factory good has two today. A room is the player's choice per recipe
   (`OrderRequest.Rooms`); left unchosen, the planner takes the room of the recipe's kind that would finish it

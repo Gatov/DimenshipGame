@@ -18,11 +18,16 @@ public class OrderComposerModelTests
     private static readonly ExecutorId ReactorA = new("reactor_a");
     private static readonly ExecutorId ReactorB = new("reactor_b");
     private static readonly SchematicId RecycleScrap = new("recycle_scrap");
+    private static readonly SchematicId SeparateBasic = new("separate_basic");
+    private static readonly SchematicId SynthesizeBasic = new("synthesize_basic");
 
+    /// <summary>Asks for an item, from the first source offered unless the test names its recipe.</summary>
     private static void Produce(OrderComposerModel model, ItemId item, long units, SchematicId? recipe = null)
     {
         model.SetMode(build: false);
-        model.SelectProduceTarget(model.ProduceTargets.ToList().FindIndex(t => t.Item == item && t.Recipe == recipe));
+        var index = model.ProduceTargets.ToList().FindIndex(t => t.Item == item && (recipe is null || t.Recipe == recipe));
+        Assert.That(index, Is.GreaterThanOrEqualTo(0), $"fixture: {item} is offered");
+        model.SelectProduceTarget(index);
         model.SetQuantity(units);
     }
 
@@ -81,18 +86,60 @@ public class OrderComposerModelTests
         Assert.That(model.Plan!.Jobs.Single().Room, Is.EqualTo(other));
     }
 
+    /// <summary>
+    /// An order for stock is a manual instruction, so the player names its source and planning never picks
+    /// one that the order would then be stuck with (reactor program spec, Decision 5). A good with one source
+    /// keeps its plain name, because there is nothing to choose.
+    /// </summary>
     [Test]
-    public void TheComposer_OffersScrapRecyclingAsARecipe()
+    public void TheComposer_OffersEverySourceOfAReactorsGood_TogetherAndByName()
+    {
+        var targets = new Vessel().OrderComposer().ProduceTargets.ToList();
+
+        var metals = targets.Where(t => t.Item == BasicMetals).ToList();
+        Assert.That(metals.Select(t => (t.Label, t.Recipe)), Is.EqualTo(new (string, SchematicId?)[]
+        {
+            ("basic_metals from matter_mix", SeparateBasic),
+            ("basic_metals from hydrogen", SynthesizeBasic),
+            ("basic_metals from scrap", RecycleScrap),
+        }), "the shell's item words, joined, and no entry that leaves the source to planning");
+        Assert.That(targets.IndexOf(metals[2]) - targets.IndexOf(metals[0]), Is.EqualTo(2), "listed side by side");
+
+        var technical = targets.Single(t => t.Item == new ItemId("technical_materials"));
+        Assert.That((technical.Label, technical.Recipe), Is.EqualTo(("technical_materials", (SchematicId?)null)));
+        Assert.That(targets.Count(t => t.Item == Component), Is.EqualTo(1), "a factory's good is offered once");
+    }
+
+    [Test]
+    public void AStockOrder_IsMadeFromTheSourceThePlayerChose_WhateverStorageHolds()
     {
         var vessel = new Vessel();
         var model = vessel.OrderComposer();
+        long Stored(string item) => vessel.Engine.Available(vessel.Engine.Snapshot.Hold!.Value, new ItemId(item));
+        var rock = Stored("matter_mix");
+        Assert.That(rock, Is.GreaterThanOrEqualTo(250_000), "fixture: the program would choose Matter Mix");
 
-        var recycle = model.ProduceTargets.Single(t => t.Recipe == RecycleScrap);
-        Assert.That(recycle.Item, Is.EqualTo(BasicMetals));
-        Assert.That(recycle.Label, Is.EqualTo("basic_metals from scrap"), "the shell's item words, joined");
-        Assert.That(model.ProduceTargets.Count(t => t.Item == BasicMetals && t.Recipe is null), Is.EqualTo(1),
-            "Basic Metals by planning's own choice is still offered once");
+        Produce(model, BasicMetals, 20, SynthesizeBasic);
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Plan!.Jobs.Single().Schematic, Is.EqualTo(SynthesizeBasic));
+        Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>());
+        var metals = Stored("basic_metals");
 
+        for (var tick = 0; tick < 3_000 && vessel.Engine.Snapshot.Orders.Single().State == OrderState.Active; tick++)
+        {
+            vessel.Tick();
+        }
+
+        Assert.That(vessel.Engine.Snapshot.Orders.Single().State, Is.EqualTo(OrderState.Complete));
+        Assert.That(Stored("basic_metals"), Is.EqualTo(metals + 20_000));
+        Assert.That(Stored("matter_mix"), Is.EqualTo(rock), "no rock was spent on it");
+    }
+
+    [Test]
+    public void RecyclingScrap_IsPlannedWithNoScrapAboard_AndSaysSo()
+    {
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
         Produce(model, BasicMetals, 72, RecycleScrap);
         model.Refresh(vessel.Engine.Snapshot);
 
@@ -264,7 +311,7 @@ public class OrderComposerModelTests
         var vessel = new Vessel("unfinished_vessel");
         var model = new OrderComposerModel(
             ComposerTargets.Build(Vessel.Catalog, Vessel.Unfinished),
-            ComposerTargets.Produce(Vessel.Catalog, Vessel.Unfinished, item => item.Value, byRequest: true))
+            ComposerTargets.Produce(Vessel.Catalog, Vessel.Unfinished, item => item.Value))
         {
             Planner = vessel.Engine.PlanOrder,
             Placer = plan => vessel.Engine.Execute(new PlaceOrder(plan)),
