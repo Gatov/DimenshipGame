@@ -32,6 +32,7 @@ public sealed partial class SimulationEngine
     private readonly Resolver _resolve;
     private readonly StorageMath _storage;
     private readonly EngineOrderWorld _orders;
+    private readonly Needs _needs;
     private readonly SnapshotBuilder _snapshots;
 
     private bool _starvedThisTick;
@@ -76,7 +77,8 @@ public sealed partial class SimulationEngine
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, Archetype(f).Type, f.Hangar)));
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
         _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance);
-        _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage);
+        _needs = new Needs(catalog, state, _storage);
+        _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs);
 
         Snapshot = BuildSnapshot();
     }

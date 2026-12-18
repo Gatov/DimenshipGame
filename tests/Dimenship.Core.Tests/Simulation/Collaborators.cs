@@ -30,7 +30,10 @@ internal sealed record Collaborators(
         return new Collaborators(catalog, state, resolve, acceptance, storage);
     }
 
-    public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage);
+    public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage, Needs);
+
+    /// <summary>What every order together still needs made.</summary>
+    public Needs Needs { get; } = new(Catalog, State, Storage);
 
     /// <summary>What planning reads of the world, as the engine builds it for the main storage.</summary>
     public EngineOrderWorld Orders() => new(Catalog, State, Resolve, Storage, Acceptance);

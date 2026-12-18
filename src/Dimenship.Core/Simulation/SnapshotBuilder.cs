@@ -8,8 +8,8 @@ namespace Dimenship.Core.Simulation;
 /// <summary>
 /// Builds a <see cref="WorldSnapshot"/> from the state and the catalog. Split out of the engine
 /// (R2.2) so that what the snapshot may read is decided by its constructor rather than by
-/// discipline: it is handed the catalog, the state, the <see cref="Resolver"/> and the
-/// <see cref="StorageMath"/>, and nothing else. The engine's per-tick scratch (the power grants,
+/// discipline: it is handed the catalog, the state, the <see cref="Resolver"/>, the
+/// <see cref="StorageMath"/> and the <see cref="Needs"/>, and nothing else. The engine's per-tick scratch (the power grants,
 /// the starved flag, the reserved power) is out of its reach, so a reading on the shell can never
 /// depend on how far through a tick the snapshot was taken, and
 /// <c>EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState</c> stays true by construction.
@@ -24,6 +24,7 @@ internal sealed class SnapshotBuilder
     private readonly WorldState _state;
     private readonly Resolver _resolve;
     private readonly StorageMath _storage;
+    private readonly Needs _needs;
 
     /// <summary>
     /// Each item's capacity summed over every storage aboard. Computed once: capacity is the
@@ -31,12 +32,13 @@ internal sealed class SnapshotBuilder
     /// </summary>
     private readonly Dictionary<ItemId, long> _holdCapacity = new();
 
-    public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage)
+    public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage, Needs needs)
     {
         _catalog = catalog;
         _state = state;
         _resolve = resolve;
         _storage = storage;
+        _needs = needs;
 
         foreach (var item in catalog.Items)
         {
@@ -220,6 +222,7 @@ internal sealed class SnapshotBuilder
             Orders = Orders(deliveries),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
+            Needs = _needs.All(),
         };
     }
 

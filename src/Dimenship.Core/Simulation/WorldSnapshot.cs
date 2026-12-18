@@ -457,7 +457,22 @@ public sealed record WorldSnapshot(
     /// an amount and no item, can be listed among the places an item is.
     /// </summary>
     public ItemId? Scrap { get; init; }
+
+    /// <summary>
+    /// What every order together still needs the reactors to make, and what of it is already coming
+    /// (reactor program spec, Decision 2): the kernel's own sum, so a screen that says why a reactor is
+    /// working cannot add it up another way. An item with nothing needed and nothing coming is left out.
+    /// </summary>
+    public IReadOnlyList<NeedReading> Needs { get; init; } = Array.Empty<NeedReading>();
 }
+
+/// <summary>
+/// One reactor good's need: <paramref name="Needed"/> is what orders still take beyond what storage has
+/// free, <paramref name="Coming"/> what is being made or on its way to storage, and <paramref name="Orders"/>
+/// how many orders, held ones left out, still take some. <c>need</c> is true while the first is more than
+/// the second.
+/// </summary>
+public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orders);
 
 /// <summary>
 /// An expedition as the shell sees it, in ledger order. Delivered missions stay listed rather

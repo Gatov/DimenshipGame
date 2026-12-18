@@ -141,6 +141,32 @@ internal static class RoomList
         return first;
     }
 
+    /// <summary>An order's jobs with work left, in their place in the order.</summary>
+    public static IEnumerable<TaskInstance> UnfinishedJobs(WorldState state, Order order)
+    {
+        foreach (var id in order.Jobs)
+        {
+            if (state.Tasks.Task(id) is { IsFinished: false } job)
+            {
+                yield return job;
+            }
+        }
+    }
+
+    /// <summary>Kits a room has called for this job and not started a run from yet: in the room or on their way.</summary>
+    public static long KitsCalledNotStarted(WorldState state, TaskInstance job)
+    {
+        foreach (var facility in state.Vessel.Facilities)
+        {
+            if (facility.Batch is { } batch && batch.Job == job.Id)
+            {
+                return Math.Max(0, batch.Kits - batch.Started);
+            }
+        }
+
+        return 0;
+    }
+
     /// <summary>A job's runs not yet finished, the one in progress included.</summary>
     public static int RunsLeft(TaskInstance job) => Math.Max(0, (job.Produce.Runs ?? 0) - job.CompletedRuns);
 }

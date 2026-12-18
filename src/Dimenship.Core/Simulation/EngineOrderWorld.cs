@@ -274,7 +274,7 @@ internal sealed class EngineOrderWorld(
 
             foreach (var order in state.Orders.Ranked)
             {
-                foreach (var job in UnfinishedJobs(order))
+                foreach (var job in RoomList.UnfinishedJobs(state, order))
                 {
                     var output = catalog.Schematics.Get(job.Produce.Schematic).Output;
                     if (acceptance.IsBot(output.Item))
@@ -302,11 +302,11 @@ internal sealed class EngineOrderWorld(
         foreach (var order in state.Orders.Ranked)
         {
             var quantity = order.Goal.Item == item ? order.Goal.Quantity - order.Delivered : 0;
-            foreach (var job in UnfinishedJobs(order))
+            foreach (var job in RoomList.UnfinishedJobs(state, order))
             {
                 var schematic = catalog.Schematics.Get(job.Produce.Schematic);
                 var notStarted = RunsLeft(job) - (job.RunActive ? 1 : 0);
-                var called = KitsCalledNotStarted(job);
+                var called = RoomList.KitsCalledNotStarted(state, job);
                 foreach (var input in schematic.Inputs)
                 {
                     if (input.Item == item)
@@ -433,7 +433,7 @@ internal sealed class EngineOrderWorld(
     {
         foreach (var order in state.Orders.Ranked)
         {
-            foreach (var job in UnfinishedJobs(order))
+            foreach (var job in RoomList.UnfinishedJobs(state, order))
             {
                 if (job.ExecutorId == room.Id)
                 {
@@ -443,31 +443,6 @@ internal sealed class EngineOrderWorld(
         }
     }
 
-    private IEnumerable<TaskInstance> UnfinishedJobs(Order order)
-    {
-        foreach (var id in order.Jobs)
-        {
-            if (state.Tasks.Task(id) is { IsFinished: false } job)
-            {
-                yield return job;
-            }
-        }
-    }
-
-    /// <summary>A job's runs not yet finished, the one in progress included.</summary>
-    private static long RunsLeft(TaskInstance job) => Math.Max(0, (job.Produce.Runs ?? 0) - job.CompletedRuns);
-
-    /// <summary>Kits a room has called for this job and not started a run from yet: in the room or on their way.</summary>
-    private long KitsCalledNotStarted(TaskInstance job)
-    {
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            if (facility.Batch is { } batch && batch.Job == job.Id)
-            {
-                return Math.Max(0, batch.Kits - batch.Started);
-            }
-        }
-
-        return 0;
-    }
+    /// <summary>A job's runs not yet finished, in a long, because they are multiplied by quantities here.</summary>
+    private static long RunsLeft(TaskInstance job) => RoomList.RunsLeft(job);
 }
