@@ -113,6 +113,9 @@ BASIC                              FULL LOAD
 
 ### 1. An order is a list of jobs
 
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* an order lists factory jobs only, and what
+> reactors make or mining brings is its raw materials (its Decision 1).
+
 The player asks for an item and a quantity. Planning lists the **jobs** that make it. A job is one
 recipe, a number of runs, and one room. There is one job per recipe in an order, listed so that
 whatever a job needs is made by a job above it.
@@ -130,6 +133,9 @@ goods bound for storage is at once.
 
 ### 2. Orders have a rank, and a room follows it
 
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* true of factories, and of the stock orders
+> in one reactor. What a reactor makes for a need follows its program's lines, not the orders' rank (its Decision 3).
+
 Orders form one strict list. The player moves them up and down; a new order joins at the bottom. This
 replaces priority levels.
 
@@ -145,6 +151,9 @@ A held order is passed over. A run in progress finishes, and the rest of its bat
 
 ### 3. The room is chosen when planning, and is then fixed
 
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* true of factories, and of a stock order's
+> reactor, which the player picks. No other order names a reactor (its Decisions 1 and 5).
+
 A job goes to the built room expected to finish it soonest, counting the work already listed, one
 changeover if needed, and its slowest line to or from storage; then the first in declaration order.
 This keeps today's rule (builder's call): counting work alone once sent pressing to Factory Gamma,
@@ -158,6 +167,9 @@ The player no longer chooses lines. A haul takes the fastest built line between 
 the first in declaration order.
 
 ### 4. A room calls its materials, a batch at a time
+
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* a factory calls for its first job as below. A
+> reactor calls what its program's `make` says, for what is needed, with the batch in the program (its Decisions 3 and 4).
 
 Nothing is sent to a room unless its program calls for it. A **kit** is the input for one run; a
 **batch** is a number of kits.
@@ -208,6 +220,9 @@ Planning warns before approval when an order would overfill storage: `WILL OVERF
 
 ### 6. Storage belongs to everyone, and double-booking is the player's problem
 
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* true of factory parts. Raw
+> materials cannot be double-booked: the need is still there, and a reactor makes more (its Decision 2).
+
 No order owns stock. The first room to call gets it. If two call in the same tick, the higher-ranked
 order goes first, then declaration order of rooms.
 
@@ -224,6 +239,9 @@ Two orders may therefore count on the same stock. The game **shows this and does
 Seeing it before approval is skilled planning. Handling it automatically is a later program.
 
 ### 7. Deliveries that are not to a room
+
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* a pad has a program of its own, empty for
+> now, and the player still presses UNLOAD (its Decision 8). Reactor goods can be ordered to storage only (its Decision 5).
 
 Some orders end somewhere other than storage: a construction unit or bulkheads to an unfinished slot,
 a bot to the hangar. A delivery moves goods from storage to that place as they become available and
@@ -296,6 +314,9 @@ Designer's calls, for the owner to check:
 **Changing a room's program or batch size** takes effect at its next call.
 
 ### 10. Programs are content, read by the kernel
+
+> *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* a program is for one kind of facility, the
+> first of a kind is what that kind starts on, and the words now include `need`, `stock` and `make` (its Decisions 4 and 8).
 
 Programs live in `programs.json`, which is empty today, as a small tree: `when`, `if`/`else`, `get`,
 and the readings above. The loader refuses an unknown word. The text the player reads is produced from

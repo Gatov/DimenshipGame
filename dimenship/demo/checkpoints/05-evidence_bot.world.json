@@ -1,11 +1,11 @@
 {
-  "saveVersion": 7,
+  "saveVersion": 8,
   "contentVersion": "0.3.0",
-  "savedAtTick": 500,
+  "savedAtTick": 491,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 500,
+      "tick": 491,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 147200
+              "amount": 143600
             },
             {
               "item": "mission_dock_construction_unit",
@@ -57,7 +57,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 12000
+              "amount": 15600
             }
           ]
         },
@@ -162,7 +162,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 49,
-            "measured": 500,
+            "measured": 491,
             "working": [
               10,
               10,
@@ -213,7 +213,7 @@
               10,
               10,
               10,
-              10,
+              1,
               0,
               0,
               0,
@@ -660,7 +660,6 @@
               0
             ]
           },
-          "program": "basic",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -690,7 +689,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 49,
-            "measured": 500,
+            "measured": 491,
             "working": [
               0,
               0,
@@ -708,8 +707,8 @@
               0,
               0,
               5,
-              3,
-              8,
+              10,
+              1,
               0,
               0,
               0,
@@ -771,7 +770,7 @@
               6,
               0,
               0,
-              0,
+              9,
               10,
               10,
               10,
@@ -803,7 +802,7 @@
               10,
               10,
               10,
-              10,
+              1,
               0,
               0,
               0,
@@ -832,8 +831,8 @@
               0,
               4,
               5,
-              7,
-              2,
+              0,
+              0,
               0,
               0,
               0,
@@ -1188,10 +1187,10 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "basic_reactor",
           "batchRuns": 1,
           "pendingScrap": 0,
-          "wait": "NoOrders",
+          "wait": "NothingNeeded",
           "somebodyIsMakingIt": false
         },
         {
@@ -1716,7 +1715,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "basic_reactor",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -1746,7 +1745,7 @@
             "windowTicks": 600,
             "bucketTicks": 10,
             "head": 49,
-            "measured": 500,
+            "measured": 491,
             "working": [
               0,
               0,
@@ -1772,9 +1771,9 @@
               0,
               0,
               0,
+              9,
+              7,
               0,
-              10,
-              6,
               0,
               0,
               0,
@@ -1835,8 +1834,7 @@
               0,
               0,
               0,
-              0,
-              4,
+              3,
               10,
               10,
               10,
@@ -1860,6 +1858,7 @@
               10,
               10,
               10,
+              1,
               0,
               0,
               0,
@@ -1952,7 +1951,7 @@
               10,
               10,
               10,
-              10,
+              1,
               0,
               0,
               0,
@@ -2138,13 +2137,13 @@
               0,
               0,
               0,
-              0,
+              9,
               10,
               10,
               10,
               10,
               10,
-              10,
+              1,
               0,
               0,
               0,
@@ -3329,8 +3328,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 35,
-            "measured": 354,
+            "head": 34,
+            "measured": 345,
             "working": [
               0,
               0,
@@ -3428,8 +3427,8 @@
               10,
               10,
               10,
-              10,
-              4,
+              5,
+              0,
               0,
               0,
               0,
@@ -3828,7 +3827,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "empty",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -4356,7 +4355,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "empty",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -4770,8 +4769,8 @@
           "completedRuns": 8,
           "runActive": true,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 2000,
-          "energyChargedThisRun": 1216,
+          "workDoneThisRun": 1100,
+          "energyChargedThisRun": 669,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -4863,8 +4862,8 @@
           "runAwaitingDeposit": false,
           "workDoneThisRun": 0,
           "energyChargedThisRun": 0,
-          "movedQuantity": 147200,
-          "loadedQuantity": 148000,
+          "movedQuantity": 143600,
+          "loadedQuantity": 144400,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -4980,49 +4979,6 @@
         },
         {
           "id": 7,
-          "executor": "reactor_a",
-          "action": {
-            "kind": "produce",
-            "schematic": "separate_basic",
-            "runs": 2
-          },
-          "state": "Complete",
-          "completedRuns": 2,
-          "runActive": false,
-          "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
-          "movedQuantity": 0,
-          "loadedQuantity": 0,
-          "enqueuedAtTick": 146,
-          "firstStartedAtTick": 156,
-          "completedAtTick": 180,
-          "purpose": "None",
-          "history": [
-            {
-              "tick": 156,
-              "outcome": "Started"
-            },
-            {
-              "tick": 163,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 173,
-              "outcome": "Started"
-            },
-            {
-              "tick": 180,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 180,
-              "outcome": "Completed"
-            }
-          ]
-        },
-        {
-          "id": 8,
           "executor": "factory_a",
           "action": {
             "kind": "produce",
@@ -5038,20 +4994,20 @@
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 146,
-          "firstStartedAtTick": 251,
-          "completedAtTick": 266,
+          "firstStartedAtTick": 242,
+          "completedAtTick": 257,
           "purpose": "None",
           "history": [
             {
-              "tick": 251,
+              "tick": 242,
               "outcome": "Started"
             },
             {
-              "tick": 266,
+              "tick": 257,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 266,
+              "tick": 257,
               "outcome": "Completed"
             }
           ]
@@ -5074,12 +5030,12 @@
           "energyChargedThisRun": 0,
           "movedQuantity": 6500000,
           "loadedQuantity": 8000000,
-          "enqueuedAtTick": 484,
-          "firstStartedAtTick": 485,
+          "enqueuedAtTick": 475,
+          "firstStartedAtTick": 476,
           "purpose": "Unload",
           "history": [
             {
-              "tick": 485,
+              "tick": 476,
               "outcome": "Started"
             }
           ]
@@ -5131,8 +5087,7 @@
           "destination": "hangar",
           "placedAtTick": 146,
           "jobs": [
-            7,
-            8
+            7
           ],
           "state": "Complete",
           "held": false,
@@ -5151,8 +5106,8 @@
           "phase": "Delivered",
           "dock": "dock_a",
           "group": [],
-          "departedAtTick": 274,
-          "arrivesAtTick": 484,
+          "departedAtTick": 265,
+          "arrivesAtTick": 475,
           "manifest": [
             {
               "item": "extraction_bot",
@@ -5169,7 +5124,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 45,
+      "totalEmitted": 43,
       "events": [
         {
           "tick": 1,
@@ -5289,16 +5244,6 @@
           }
         },
         {
-          "tick": 156,
-          "category": "Production",
-          "code": "JobStarted",
-          "subject": "reactor_a",
-          "data": {
-            "runs": 2,
-            "task": 7
-          }
-        },
-        {
           "tick": 171,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -5313,15 +5258,6 @@
           "data": {
             "done": 3,
             "task": 1
-          }
-        },
-        {
-          "tick": 180,
-          "category": "Production",
-          "code": "JobFinished",
-          "subject": "reactor_a",
-          "data": {
-            "task": 7
           }
         },
         {
@@ -5380,26 +5316,26 @@
           }
         },
         {
-          "tick": 251,
+          "tick": 242,
           "category": "Production",
           "code": "JobStarted",
           "subject": "factory_a",
           "data": {
             "runs": 1,
-            "task": 8
+            "task": 7
           }
         },
         {
-          "tick": 266,
+          "tick": 257,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
           "data": {
-            "task": 8
+            "task": 7
           }
         },
         {
-          "tick": 274,
+          "tick": 265,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -5408,7 +5344,7 @@
           }
         },
         {
-          "tick": 274,
+          "tick": 265,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -5532,6 +5468,15 @@
           "data": {}
         },
         {
+          "tick": 475,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 1
+          }
+        },
+        {
           "tick": 480,
           "category": "Production",
           "code": "RunCompleted",
@@ -5561,16 +5506,7 @@
           }
         },
         {
-          "tick": 484,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 1
-          }
-        },
-        {
-          "tick": 500,
+          "tick": 491,
           "category": "Planning",
           "code": "StoryFlagRecorded",
           "subject": "lawyer_request",

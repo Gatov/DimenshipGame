@@ -151,7 +151,7 @@ new piece of data into the right tier is the first question to ask on any kernel
    disjoint rather than disjoint by convention.
 
 An **order plan** is none of the four: `SimulationEngine.PlanOrder` turns the player's `OrderRequest`
-into an `OrderPlan` (one job per recipe, each with its room) that the composer shows and throws away on
+into an `OrderPlan` (one job per factory recipe, each with its room, and the raw materials they take) that the composer shows and throws away on
 every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
 into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. An
 order is the only way to make work: nothing in play queues a task by hand.
@@ -171,13 +171,16 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 7; versions 1 to 6 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 8; versions 1 to 7 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
-- **Every room runs its program**: a built, commandable factory or reactor makes only the jobs of
-  orders, by rank, and never reads a queue. Only a passive source (`commandable: false`), on its one
+- **Every room runs its program.** A built, commandable factory makes only the jobs of orders, by rank. A
+  reactor makes what every order together still needs (`Needs`, worked out each time and never saved), by its
+  program's lines, and then the stock ordered in it. Neither reads a queue. Only a passive source (`commandable: false`), on its one
   standing order, and a scenario's standing hauls run off a queue.
+- **An order plans factory work only**; what reactors make is its raw materials (`OrderPlan.Raws`), never a
+  job, except in an order for a reactor good itself.
 - **The planner's supply is the main hold's free stock and nothing else** (present less what calls and
   deliveries have set aside). Do not reintroduce netting of buffers, belts or queued output.
 

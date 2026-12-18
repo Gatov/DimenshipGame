@@ -1,6 +1,6 @@
 # Reactor Program Implementation Plan
 
-Status: Draft
+Status: Built, 2026-12-18. What came out differently is at the end of the spec.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

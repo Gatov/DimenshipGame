@@ -100,18 +100,21 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
   and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
   capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
-- `catalog/programs.json` holds the **room programs** (`2026-12-16-room-programs-design.md`, Decision 10),
-  read into `ContentCatalog.Programs` in file order as `RoomProgram` trees (`src/Dimenship.Core/Programs/`).
-  **The first is every room's starting program**, so a file with none is refused. A step is exactly one verb:
-  `when` (a reading and `do`), `if` (a reading, `then` and `else`, both required) or `get` (`batch` or
-  `total_needed`); the readings are `room_is_empty` and `total_needed_fits_room`. Every step list is
-  non-empty. Two verbs on one step, a branch beside the wrong verb, or any other word is a collected error
-  naming its path (`programs[0].body[0].do[0].get`). The player's text is printed from the tree by
-  `ProgramText` and run from it by `ProgramRunner`, which names no program id, so a new program is JSON
-  only. `batch(n)` shows the room's batch size, not a number in the file. Shipped: `basic` and `full_load`;
-  `ContentTree` and `WorldBuilder` carry the same two (held to the file by `RoomProgramTests`). They are not
-  the Programs mock in `scripts/ui/focus/programs/`, whose mission programs are the demo's. A scenario authors no
-  tasks: `initialTasks` is refused as an unknown field, and only `initialTransfers` (standing hauls) remain.
+- `catalog/programs.json` holds the **programs** (`2026-12-16-room-programs-design.md`, Decision 10, and
+  `2026-12-18-reactor-program-design.md`, Decisions 3, 4 and 8), read into `ContentCatalog.Programs` in file
+  order as `RoomProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for` one kind of facility (`factory`,
+  `matter_reactor` or `mission_dock`), and **the first for a kind is what that kind starts on**. A step is exactly
+  one verb: `when` (a condition and `do`), `if` (a condition, `then` and optionally `else`), `get` (`batch` or
+  `total_needed`, a factory's) or `make` (a reactor's: `recipe` naming one its facility can run, or `ordered_stock`;
+  `amount` is `fill`, or `batch` with `runs`). The conditions are `room_is_empty`; `total_needed_fits_room`, a
+  factory's; and `need` (an `item`), `stock` (an `item` and `atLeast`, in milli-units) and `stock_is_ordered`, a
+  reactor's. A pad's program is empty and has no word yet. Two verbs on one step, a branch beside the wrong verb, or
+  any other word is a collected error naming its path (`programs[0].body[0].do[0].get`). The player's text is printed
+  from the tree by `ProgramText` and run from it by `ProgramRunner`, which names no program id, so a new program is
+  JSON only. A factory's `batch(n)` shows the room's batch size; a `make`'s number is the program's own. Shipped:
+  `basic`, `full_load`, `basic_reactor` and `empty`. They are not the Programs mock in `scripts/ui/focus/programs/`,
+  whose mission programs are the demo's. A scenario authors no tasks: `initialTasks` is refused as an unknown field,
+  and only `initialTransfers` (standing hauls) remain.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
 - The test project copies the shipped tree beside the test binary, so the fidelity test reads the
   same files the game will. Every other loader test builds its tree in memory.

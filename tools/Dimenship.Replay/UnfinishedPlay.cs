@@ -26,8 +26,8 @@ namespace Dimenship.Replay;
 /// <item>Pad 1 unbuilt with no order for its unit under way: order it built.</item>
 /// <item>Fewer miners than wanted, none being made: order one. One is wanted until the hold has
 /// <see cref="SecondMinerAt"/> of the mined material free, and two from then on. With no miner, no
-/// mined material and no metals, the order plans on the reactor's synthesis from hydrogen by itself
-/// (<c>2026-12-16-kilogram-economy-design.md</c>, Decision 5).</item>
+/// mined material and no metals, a reactor makes the metal from hydrogen by itself
+/// (<c>2026-12-18-reactor-program-design.md</c>, Decision 2).</item>
 /// <item>A delivered trip's cargo in the pad's hold: UNLOAD it (Decision 7, the player's press).</item>
 /// <item>The pad idle, and its hold empty for <paramref name="restTicks"/> since it emptied: launch
 /// with as many free miners as the site and two allow.</item>
@@ -37,24 +37,16 @@ namespace Dimenship.Replay;
 /// is ready.</item>
 /// <item>A room or the pad says the hold is full: eject <see cref="EjectAtOnce"/> of the mined
 /// material, or all of it that is free if less (<see cref="MakeRoom"/>).</item>
-/// <item>A room has waited <see cref="PatienceTicks"/> for something nobody is making that mining
-/// does not bring: cancel its order (<see cref="Unblock"/>), which the steps above order again from
+/// <item>A room has waited <see cref="PatienceTicks"/> for a made part that nobody is making:
+/// cancel its order (<see cref="Unblock"/>), which the steps above order again from
 /// what storage now holds.</item>
 /// </list>
 /// <para>
 /// The last two are what a sensible person does about the rules' two visible ways to stop (Decisions
 /// 5 and 6): the kernel never helps, and these are written here, in the player's own code, so a run
 /// that needed them says so in its controller commands. Material only mining brings is waited for,
-/// because the policy is flying miners for it.
-/// </para>
-/// <para>
-/// A third is read off the plan before it is placed, and only while Pad 1 is unbuilt
-/// (<see cref="OrderUnlessItWaitsForNothing"/>): a plan for Pad 1 or a miner that lacks the mined
-/// material would wait for a trip no pad can fly, so the player orders the metal it needs by the
-/// recipe that does not take the mined material, and orders the goal once that metal is in storage.
-/// It is what a player whose metals went elsewhere does on reading the plan, and what the kernel's
-/// own fallback does only when no miner is anywhere (<c>2026-12-16-kilogram-economy-design.md</c>,
-/// Decision 5): a miner being made, but starved of the same metal, counts as one.
+/// because the policy is flying miners for it, and so is what reactors make: they make what every order
+/// needs, so ordering the goal again would ask for nothing they are not already asked for.
 /// </para>
 /// <para>
 /// It names no shipped id, so it plays any vessel laid out the same way, and finds each thing by
@@ -130,7 +122,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>Step 1: the first pad, from the opening hold.</summary>
-    private static void BuildPad(ControllerContext context, Rules rules) => Build(context, rules, rules.Pad.Id);
+    private static void BuildPad(ControllerContext context, Rules rules) => Build(context, rules.Pad.Id);
 
     /// <summary>Step 2: one miner, then two once the hold can spare the material for the second.</summary>
     private void MakeMiners(ControllerContext context, Rules rules)
@@ -143,59 +135,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         }
 
         var order = rules.MinerOrder.Request;
-        OrderUnlessItWaitsForNothing(context, rules, order.Goal, order.Destination, assemble: null);
-    }
-
-    /// <summary>
-    /// Orders <paramref name="goal"/>, unless Pad 1 is unbuilt and the plan would lack the mined
-    /// material, which then nothing could fetch. In that case the plan is not placed. The first of its
-    /// jobs that takes the mined material is made by another recipe instead, one that does not take it
-    /// (on the shipped vessel, Basic Metals synthesised from hydrogen), as an order of that job's output
-    /// for the hold; and nothing more while that order is under way. Once the metal is in storage the
-    /// goal plans from it and is placed. Reading the plan changes nothing and is no intervention. Each
-    /// tick the goal is held back is reported, with why (<see cref="ControllerContext.NotOrdered"/>):
-    /// before Task 12 it returned in silence, and a vessel with no other recipe stopped building with
-    /// nothing in the report to say so.
-    /// </summary>
-    private static void OrderUnlessItWaitsForNothing(
-        ControllerContext context, Rules rules, ItemAmount goal, StorageId? destination, ExecutorId? assemble)
-    {
-        if (!context.Snapshot.Executors.Single(e => e.Id == rules.Pad.Id).Built)
-        {
-            var plan = context.Plan(goal, destination, assemble);
-            if (plan.Refusal is null && plan.Shortages.Any(s => s.Item == rules.Mined))
-            {
-                foreach (var job in plan.Jobs)
-                {
-                    var schematic = context.Catalog.Schematics.Get(job.Schematic);
-                    if (schematic.Inputs.All(i => i.Item != rules.Mined))
-                    {
-                        continue;
-                    }
-
-                    var made = schematic.Output.Item;
-                    var other = context.Catalog.Schematics.All.FirstOrDefault(s =>
-                        s.Output.Item == made && s.Inputs.All(i => i.Item != rules.Mined));
-                    if (other is null)
-                    {
-                        context.NotOrdered(goal, $"it lacks {rules.Mined}, and nothing makes {made} without it");
-                    }
-                    else
-                    {
-                        context.NotOrdered(goal, $"it waits for {made} ordered by another recipe");
-                        if (!RecipeOrder.UnderWay(context.Snapshot, made))
-                        {
-                            context.Order(
-                                new ItemAmount(made, (long)job.Runs * schematic.Output.Quantity), recipe: other.Id);
-                        }
-                    }
-
-                    return;
-                }
-            }
-        }
-
-        context.Order(goal, destination, assemble: assemble);
+        context.Order(order.Goal, order.Destination);
     }
 
     /// <summary>
@@ -291,7 +231,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
 
         if (Space(context, slot) is { State: SpaceState.Ready })
         {
-            Build(context, rules, slot);
+            Build(context, slot);
         }
     }
 
@@ -335,7 +275,10 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// job and the same item for <see cref="PatienceTicks"/>, the player cancels the order the job
     /// belongs to, and steps 1, 2 and 5 order what is still wanted again, planned from storage as it
     /// now stands. The mined material is never a reason: nothing aboard makes it, the policy's trips
-    /// bring it, and an order waiting for it is waiting for the next trip.
+    /// bring it, and an order waiting for it is waiting for the next trip. Nor is what a reactor makes:
+    /// its program works from what every order together needs (reactor program spec, Decision 3), so a
+    /// metal nobody is making this tick is one the reactors have not reached, and a cancel would only
+    /// give up the order's place.
     /// </summary>
     private void Unblock(ControllerContext context, Rules rules)
     {
@@ -343,7 +286,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         foreach (var executor in snapshot.Executors)
         {
             if (executor is not { Built: true, Room: { Wait: RoomWait.MissingMaterial, Job: { } job, Missing: { } missing, SomebodyIsMakingIt: false } }
-                || missing.Item == rules.Mined)
+                || missing.Item == rules.Mined || rules.ReactorGoods.Contains(missing.Item))
             {
                 _waiting.Remove(executor.Id);
                 continue;
@@ -374,7 +317,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// Orders <paramref name="slot"/> built, as BUILD does, unless it is built or an order for its
     /// unit is still under way into it.
     /// </summary>
-    private static void Build(ControllerContext context, Rules rules, ExecutorId slot)
+    private static void Build(ControllerContext context, ExecutorId slot)
     {
         var snapshot = context.Snapshot;
         var executor = snapshot.Executors.Single(e => e.Id == slot);
@@ -388,7 +331,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             return;
         }
 
-        OrderUnlessItWaitsForNothing(context, rules, order.Goal, order.Destination, order.Slot);
+        context.Order(order.Goal, order.Destination, assemble: order.Slot);
     }
 
     /// <summary>
@@ -416,7 +359,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// </summary>
     private sealed record Rules(
         ScenarioFacility Pad, StorageId Hangar, StratumDefinition Site, ItemId Miner, ItemId Mined,
-        RecipeOrder MinerOrder)
+        RecipeOrder MinerOrder, IReadOnlyList<ItemId> ReactorGoods)
     {
         public static Rules Find(ControllerContext context)
         {
@@ -437,7 +380,15 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             var hangar = pad.Hangar
                 ?? throw new InvalidOperationException($"Dock '{pad.Id}' names no hangar.");
 
-            return new Rules(pad, hangar, site, miner.Item, mined.Item, order);
+            // What a reactor makes unasked, as the kernel's needs read it: a recipe only made by request
+            // (recycling Scrap) is not one a need will ever run.
+            var reactorGoods = catalog.Schematics.All
+                .Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly)
+                .Select(s => s.Output.Item)
+                .Distinct()
+                .ToList();
+
+            return new Rules(pad, hangar, site, miner.Item, mined.Item, order, reactorGoods);
         }
     }
 }

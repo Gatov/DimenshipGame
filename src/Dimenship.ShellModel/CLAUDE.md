@@ -16,7 +16,8 @@ and when the fresh plan does not read the same as the one shown (jobs, runs, roo
 and refusal; estimates ignored) it shows the fresh plan, sets `Replanned` and places nothing. `ToState()` /
 `FromState(OrderComposerState)` park and restore the mode, the build slot (by facility), the produce target,
 the quantity, the room picks and the approve lock across a view change (UX-01), and `RoomsFor(recipe,
-snapshot)` is what a job's room picker offers: the built rooms of the recipe's kind.
+snapshot)` is what a job's room picker offers: the built rooms of the recipe's kind. Only an order for stock
+has a reactor's job to pick a room for, because no other plan holds one (reactor program spec, Decisions 1 and 5).
 `ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
 `ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls

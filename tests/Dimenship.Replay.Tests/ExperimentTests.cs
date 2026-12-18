@@ -43,18 +43,18 @@ public class ExperimentTests
             .TicksByCategory[(int)UtilizationCategory.Working];
 
     [Test]
-    public void InSituationA_EveryFactoryAndTheSecondReactorWork_ReactorAlphaChangesOverAtMostOnce_AndChangeoversStayUnderHalfOfE1s()
+    public void InSituationA_EveryFactoryWorks_AReactorMakesWhatTheyNeed_AndChangeoversStayUnderHalfOfE1s()
     {
         // K5c, as Decision 3 keeps it. Before it, Reactor Beta never worked in A and Reactor Alpha
         // switched eight times; each job now goes to the room that finishes it soonest, a changeover
-        // counted. The one reactor stage left in A, the frames' Technical Materials, goes to Reactor
-        // Beta, whose opening setup matches it, so Reactor Alpha has no work in A today. The bound on
-        // its changeovers stays all the same, the guard against the eight it once made: a change that
-        // sent A's reactor work back to it, or split it between the two reactors, would break it.
+        // counted. No reactor job is planned any more (reactor program spec, Decision 4): the one
+        // reactor good A runs short of, the frames' Technical Materials, is made by the first reactor
+        // whose program asks, Reactor Alpha, in one batch that covers it, so Reactor Beta has nothing
+        // left to make. The bound on Alpha's changeovers stays, the guard against the eight it once made.
         var queue = Run("e1-a-sustained.json");
 
         Assert.That(
-            new[] { "reactor_b", "factory_a", "factory_b", "factory_c" }.Select(f => Working(queue, f)),
+            new[] { "reactor_a", "factory_a", "factory_b", "factory_c" }.Select(f => Working(queue, f)),
             Has.All.GreaterThan(0));
         Assert.That(ChangeoversAt(queue, "reactor_a").Count, Is.LessThanOrEqualTo(1));
         Assert.That(queue.Changeovers.Sum(c => c.Count), Is.LessThan(39 / 2), "under half of E1's 39");

@@ -127,29 +127,6 @@ public sealed class ControllerContext
         ExecutorId? assemble = null,
         SchematicId? recipe = null) =>
         _run.Order(goal, destination, assign, assemble, recipe);
-
-    /// <summary>
-    /// Says the controller read a plan for <paramref name="goal"/> and did not place it, and why, so the
-    /// report shows what a policy held back (<see cref="Dimenship.Replay.NotOrdered"/>). It changes
-    /// nothing and is no intervention.
-    /// </summary>
-    public void NotOrdered(ItemAmount goal, string why) => _run.NotOrdered(goal.Item, why);
-
-    /// <summary>
-    /// What ordering <paramref name="goal"/> would plan now, without placing it: the plan the player
-    /// reads before approving (<see cref="SimulationEngine.PlanOrder"/>). It changes nothing, so it is
-    /// no intervention. A construction goal with no destination is planned into the slot's buffer, as
-    /// <see cref="Order"/> sends it.
-    /// </summary>
-    public OrderPlan Plan(ItemAmount goal, StorageId? destination = null, ExecutorId? assemble = null)
-    {
-        if (destination is null && assemble is { } slot)
-        {
-            destination = Snapshot.Executors.Single(e => e.Id == slot).LocalStorage;
-        }
-
-        return _run.Engine.PlanOrder(new OrderRequest(goal, destination, assemble));
-    }
 }
 
 /// <summary>

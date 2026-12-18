@@ -72,7 +72,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   time. Two moves are a sensible player's answers to the rules' two visible stops, in the policy's own
   code and never the kernel's: the pad, or a room with goods going home to the hold, saying storage is full
   ejects 10,000 kg of Matter Mix (or all that is free; never for a full hangar, which an eject cannot help), and a room that has said for a minute that it lacks something nobody is making,
-  mined material excepted, has its order cancelled, which the other moves order again. With no build
+  mined material and what reactors make excepted (they make what every order needs, so a cancel gains nothing), has its order cancelled, which the other moves order again. With no build
   order they decide nothing. The report then gains a `Facilities finished` table, with the ejects and the
   mining counted up to the last facility built and over the whole run (`ReplayResult.Ejected`, `.Mined`):
   a run goes on to its `endTick`, so whole-run counts are not what finishing took. Neither policy nor the
@@ -83,9 +83,6 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   in its last 20,000 ticks (otherwise it runs further). The times are in
   `docs/reviews/2026-12-16-room-programs-first-measurements.md`. `Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`
   is quick. `AVesselThatMisspentItsMetals_StillGetsAMiner` is
-  quick too (about 20 seconds for 26 operational hours): with Pad 1 unbuilt, a plan that lacks the mined material
-  is not placed (each tick it is held back is counted, with why, in the report's `Not ordered by the controller`
-  table: `ControllerContext.NotOrdered`, `ReplayResult.NotOrdered`),
-  and the player orders the metal it needs from hydrogen by name first, because the kernel's
-  fallback counts a miner being made as a way to mine (`2026-12-16-kilogram-economy-design.md`, Decision 5). `--ignore-hash` drops the
+  quick too (26 operational hours): nobody orders metal, because the reactor makes what Pad 1 and the miner need
+  from hydrogen by itself (reactor program spec, Decision 3). `--ignore-hash` drops the
   final-state hash line for a commit that moves the save version.

@@ -241,7 +241,6 @@ public class ControllerTests
 
     [TestCase("e1-a-sustained.json", "queue-order")]
     [TestCase("e1-a-sustained.json", "replenishment")]
-    [TestCase("e1-b-urgent.json", "replenishment")]
     [TestCase("e1-c-held-out.json", "queue-order")]
     public void EveryScriptedDemandOfTheExperiment_IsDelivered(string file, string policy)
     {
@@ -250,6 +249,20 @@ public class ControllerTests
         var result = Run(Shipped(file), Policies.Create(policy));
 
         Assert.That(result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id), Is.Empty);
+    }
+
+    [Test]
+    public void AStockOrder_WaitsBehindEveryNeed_WhileAPolicyKeepsOrdering()
+    {
+        // Reactor program spec, Decision 5: a reactor makes ordered stock only when nothing is needed.
+        // Replenishment orders modules and bulkheads again at every reading, so metal is always needed
+        // and the upgrade's Technical Materials, ordered for storage at tick 0, are never reached.
+        // Everything else the script asks for is delivered.
+        var result = Run(Shipped("e1-b-urgent.json"), Policies.Create("replenishment"));
+
+        Assert.That(
+            result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id),
+            Is.EqualTo(new[] { "upgrade_technical" }));
     }
 
     [TestCase("e1-b-urgent.json", "queue-order", "upgrade_modules")]

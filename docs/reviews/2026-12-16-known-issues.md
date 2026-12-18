@@ -15,20 +15,30 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Two orders that need each other's output wait on each other** (finding 1). A room never skips its first
   job, so two rooms whose first jobs each wait for the other's later job stand still. The screen names the
   loop (`ARE WAITING ON EACH OTHER`). Cancel one and order it again.
-- **Very large hydrogen-fed orders take days** (finding 3). An order too large for the hold's Matter Mix, on a
-  vessel that cannot mine, plans its whole metal on hydrogen. Split it into orders the hold can pay for.
+- **Very large hydrogen-fed orders take days** (finding 3). **Closed 2026-12-18** (reactor program spec): no
+  order is tied to hydrogen. A reactor uses it while storage has no Matter Mix and goes back to rock after at
+  most ten runs. A vessel that cannot mine is still slow.
+- **Two orders can count on the same factory parts**, and one then waits for parts nobody is making. The plan
+  says so before approval; cancel the order that waits and order it again. Raw materials no longer do this
+  (2026-12-18): a reactor makes what every order together needs.
+- **Technical Materials wait while any metal is needed, whatever the orders' rank** (reactor program spec,
+  Decision 3, known and chosen). With orders that keep coming they can wait for good: under the `replenishment`
+  replay of `e1-b-urgent.json` the first module restock gets none of its 750 g in 6,000 ticks, and the
+  stock order behind every need is never reached
+  (`ControllerTests.AStockOrder_WaitsBehindEveryNeed_WhileAPolicyKeepsOrdering`). The screens name it
+  (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal; a program with the two lines
+  swapped is project 2's.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
   `NOTHING ABOARD MAKES SCRAP`; cancel the order.
 - **An order to a bare slot waits until its space is prepared** (finding 6). The order list says
   `WAITING: PREPARE THIS SPACE FIRST`. No screen control places such an order.
 - **A full hold stops the extractor** (finding 2): a reactor waiting on hydrogen reads that help is coming
   while the hydrogen cannot land. Ejecting from the hold frees it.
-- **After a misspent opening the vessel reaches Pad 1 only by ordering metal from hydrogen first.** With the
-  opening metal pressed into components, Pad 1 is built at tick 90,524, about 25 game hours
+- **After a misspent opening Pad 1 takes about a day of hydrogen.** With the opening metal pressed into
+  components, the reactor makes the rest from hydrogen by itself and Pad 1 is built at tick 86,024, about 24 game hours
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who does this restarts.
-- **A plan is silent about the wait for passively made hydrogen.** Hydrogen the extractor makes is neither a
-  job nor a shortage in a plan, so the plan does not say the order will wait for it; the room, once waiting,
-  names it as missing and says it is being made.
+- **A plan does not say how long hydrogen will take.** Its raw materials say `MINE MORE, OR WAIT ON HYDROGEN`
+  and no time, and its estimate leaves the reactors out (reactor program spec, Decision 1).
 - **Power draw fell with the treatment lines**: 9,800 to 9,000 on the vessel built out, 6,350 to 5,950 at the
   unfinished opening. Nothing was retuned for it.
 - **The base graph's flow-band label is drawn over its percentage** on some routes. Older than the room

@@ -148,17 +148,16 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
 - **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. On the
-  unfinished vessel with every opening metal pressed into components first, the player reaches Pad 1
-  only by ordering its metal from hydrogen first, and it is built at 90,524
+  unfinished vessel with every opening metal pressed into components first, the reactor makes Pad 1's
+  metal from hydrogen by itself, and the pad is built at 86,024
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who spends the opening
   metal before the first pad restarts: nothing but the opening minutes is lost. Cancelling an order
   before its metal is spent gives the unused material back, so a mistake caught early costs less.
-- **The fallback is not only for a miner.** The planner turns to hydrogen for any order placed while
-  the vessel cannot mine (`IOrderWorld.CanMine` false), not just a miner's. On a vessel with a pad and
-  no miner, a bulkhead or factory order plans on tonnes of hydrogen, many hours of extraction, and the
-  reactor works that order's job before a miner ordered after it, because a room follows the orders'
-  rank. Order the miner first, rank it above the large order, or cancel the large order: a cancel
-  sends its unused hydrogen back to storage. Very large hydrogen-fed orders take days; split them.
+- **It is not only for a miner.** A reactor uses hydrogen whenever metal is needed and storage has no
+  Matter Mix for a run, whoever needs it and even while a miner is away
+  (`docs/superpowers/specs/2026-12-18-reactor-program-design.md`, Decision 3). It goes ten runs at a time
+  and then looks again, so it returns to Matter Mix soon after a trip lands. The metal goes to storage, and the
+  first factory to call gets it, higher rank first: on a vessel that cannot mine, rank the miner above a large order.
 - **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
@@ -194,8 +193,8 @@ ticks; divide by 5 for seconds at the demo's ×5.
 
 This table was measured under the production rules that came before the room programs, and has not been
 measured again. The demo's checkpoints have since been re-recorded on the room programs, where the
-evidence bot's beat is 709 ticks, about 142 s at ×5 (its reactor, on Basic at batch 1, calls one kit at a
-time).
+evidence bot's beat is 413 ticks, about 83 s at ×5, since reactors run on need and fill their room (it was
+709 ticks, about 142 s, while a reactor called one kit at a time).
 Numbers are preliminary, and tuning comes later.
 
 **Not measured:** upgrades, which do not exist; parts outside the bulkhead chain; and the October

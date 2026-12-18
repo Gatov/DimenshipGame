@@ -1,5 +1,5 @@
 {
-  "saveVersion": 7,
+  "saveVersion": 8,
   "contentVersion": "0.3.0",
   "savedAtTick": 146,
   "state": {
@@ -638,7 +638,6 @@
               0
             ]
           },
-          "program": "basic",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -1166,10 +1165,10 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "basic_reactor",
           "batchRuns": 1,
           "pendingScrap": 0,
-          "wait": "NoOrders",
+          "wait": "NothingNeeded",
           "somebodyIsMakingIt": false
         },
         {
@@ -1694,7 +1693,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "basic_reactor",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -3806,7 +3805,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "empty",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -4334,7 +4333,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "empty",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",

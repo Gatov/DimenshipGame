@@ -137,7 +137,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, CHANGE listing
   `RoomReport.Choices`, the catalog's programs worded at the room's batch, the current one marked CURRENT with
   no CHOOSE (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
-  `SimulationEngine.MostBatchRuns`), WAIT, TIME shares (named by `WaitText.Time`, so
+  `SimulationEngine.MostBatchRuns`), WAIT (**a reactor** has no BATCH row, marks the
+  line of its program its batch came from `← LAST CHOICE`, lists NEEDED from `RoomReport.Needs` above its jobs and
+  heads those STOCK ORDERED HERE, hidden when there are none; CHANGE is shown only when the kind has another program;
+  a program's text is one wrapping label per line, indented by a margin, because one label of the whole text asked
+  for its longest line's width; **a Launch Pad** shows its empty program from `PadControls`), TIME shares (named by `WaitText.Time`, so
   the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and
   LOCAL STORAGE under them. A facility that is no room (the extractor) shows its RUN and OUTPUT and
   LOCAL STORAGE, and nothing else. **A storage** lists
@@ -157,8 +161,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
-  (`2026-12-16-kilogram-economy-design.md`, Decision 5): a player with no metal and no miner presses
-  ASSEMBLE on a miner, and the planner plans it on hydrogen by itself. **The side zone is a fixed width**
+  (`2026-12-18-reactor-program-design.md`, Decision 3): a player with no metal and no miner presses
+  ASSEMBLE on a miner, and the reactor makes its metal from hydrogen by itself. **The side zone is a fixed width**
   (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value

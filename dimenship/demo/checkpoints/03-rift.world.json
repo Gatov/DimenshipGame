@@ -1,11 +1,11 @@
 {
-  "saveVersion": 7,
+  "saveVersion": 8,
   "contentVersion": "0.3.0",
-  "savedAtTick": 274,
+  "savedAtTick": 265,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 274,
+      "tick": 265,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 72800
+              "amount": 69200
             },
             {
               "item": "mission_dock_construction_unit",
@@ -57,7 +57,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 6400
+              "amount": 10000
             }
           ]
         },
@@ -153,12 +153,12 @@
           "current": 1,
           "programs": [],
           "status": "RunningTask",
-          "powerDrawLastTick": 211,
+          "powerDrawLastTick": 210,
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
-            "measured": 274,
+            "head": 26,
+            "measured": 265,
             "working": [
               10,
               10,
@@ -186,8 +186,8 @@
               10,
               10,
               10,
-              10,
-              4,
+              5,
+              0,
               0,
               0,
               0,
@@ -656,7 +656,6 @@
               0
             ]
           },
-          "program": "basic",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -685,8 +684,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
-            "measured": 274,
+            "head": 26,
+            "measured": 265,
             "working": [
               0,
               0,
@@ -704,8 +703,8 @@
               0,
               0,
               5,
-              3,
-              8,
+              10,
+              1,
               0,
               0,
               0,
@@ -767,17 +766,17 @@
               6,
               0,
               0,
+              9,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              5,
               0,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              4,
               0,
               0,
               0,
@@ -828,8 +827,8 @@
               0,
               4,
               5,
-              7,
-              2,
+              0,
+              0,
               0,
               0,
               0,
@@ -1184,10 +1183,10 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "basic_reactor",
           "batchRuns": 1,
           "pendingScrap": 0,
-          "wait": "NoOrders",
+          "wait": "NothingNeeded",
           "somebodyIsMakingIt": false
         },
         {
@@ -1712,7 +1711,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "basic_reactor",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -1741,8 +1740,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
-            "measured": 274,
+            "head": 26,
+            "measured": 265,
             "working": [
               0,
               0,
@@ -1768,9 +1767,9 @@
               0,
               0,
               0,
+              9,
+              7,
               0,
-              10,
-              6,
               0,
               0,
               0,
@@ -1831,9 +1830,9 @@
               0,
               0,
               0,
+              3,
+              5,
               0,
-              4,
-              4,
               0,
               0,
               0,
@@ -1948,7 +1947,7 @@
               10,
               10,
               10,
-              10,
+              1,
               0,
               0,
               0,
@@ -2134,13 +2133,13 @@
               0,
               0,
               0,
-              0,
+              9,
               10,
               10,
               10,
               10,
               10,
-              10,
+              1,
               0,
               0,
               0,
@@ -3325,8 +3324,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 12,
-            "measured": 128,
+            "head": 11,
+            "measured": 119,
             "working": [
               0,
               0,
@@ -3401,8 +3400,8 @@
               10,
               10,
               10,
-              10,
-              8,
+              9,
+              0,
               0,
               0,
               0,
@@ -3824,7 +3823,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "empty",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -4352,7 +4351,7 @@
               0
             ]
           },
-          "program": "basic",
+          "program": "empty",
           "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
@@ -4719,7 +4718,7 @@
       ],
       "energy": {
         "capacity": 10000,
-        "drawLastTick": 7911,
+        "drawLastTick": 7910,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4745,8 +4744,8 @@
           "completedRuns": 4,
           "runActive": true,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 3400,
-          "energyChargedThisRun": 2068,
+          "workDoneThisRun": 2500,
+          "energyChargedThisRun": 1520,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -4806,8 +4805,8 @@
           "runAwaitingDeposit": false,
           "workDoneThisRun": 0,
           "energyChargedThisRun": 0,
-          "movedQuantity": 72800,
-          "loadedQuantity": 73600,
+          "movedQuantity": 69200,
+          "loadedQuantity": 70000,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -4887,49 +4886,6 @@
         },
         {
           "id": 7,
-          "executor": "reactor_a",
-          "action": {
-            "kind": "produce",
-            "schematic": "separate_basic",
-            "runs": 2
-          },
-          "state": "Complete",
-          "completedRuns": 2,
-          "runActive": false,
-          "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
-          "movedQuantity": 0,
-          "loadedQuantity": 0,
-          "enqueuedAtTick": 146,
-          "firstStartedAtTick": 156,
-          "completedAtTick": 180,
-          "purpose": "None",
-          "history": [
-            {
-              "tick": 156,
-              "outcome": "Started"
-            },
-            {
-              "tick": 163,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 173,
-              "outcome": "Started"
-            },
-            {
-              "tick": 180,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 180,
-              "outcome": "Completed"
-            }
-          ]
-        },
-        {
-          "id": 8,
           "executor": "factory_a",
           "action": {
             "kind": "produce",
@@ -4945,20 +4901,20 @@
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 146,
-          "firstStartedAtTick": 251,
-          "completedAtTick": 266,
+          "firstStartedAtTick": 242,
+          "completedAtTick": 257,
           "purpose": "None",
           "history": [
             {
-              "tick": 251,
+              "tick": 242,
               "outcome": "Started"
             },
             {
-              "tick": 266,
+              "tick": 257,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 266,
+              "tick": 257,
               "outcome": "Completed"
             }
           ]
@@ -5010,8 +4966,7 @@
           "destination": "hangar",
           "placedAtTick": 146,
           "jobs": [
-            7,
-            8
+            7
           ],
           "state": "Complete",
           "held": false,
@@ -5029,7 +4984,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 26,
+      "totalEmitted": 24,
       "events": [
         {
           "tick": 1,
@@ -5149,16 +5104,6 @@
           }
         },
         {
-          "tick": 156,
-          "category": "Production",
-          "code": "JobStarted",
-          "subject": "reactor_a",
-          "data": {
-            "runs": 2,
-            "task": 7
-          }
-        },
-        {
           "tick": 171,
           "category": "Logistics",
           "code": "PostponeInsufficientSource",
@@ -5173,15 +5118,6 @@
           "data": {
             "done": 3,
             "task": 1
-          }
-        },
-        {
-          "tick": 180,
-          "category": "Production",
-          "code": "JobFinished",
-          "subject": "reactor_a",
-          "data": {
-            "task": 7
           }
         },
         {
@@ -5240,26 +5176,26 @@
           }
         },
         {
-          "tick": 251,
+          "tick": 242,
           "category": "Production",
           "code": "JobStarted",
           "subject": "factory_a",
           "data": {
             "runs": 1,
-            "task": 8
+            "task": 7
           }
         },
         {
-          "tick": 266,
+          "tick": 257,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
           "data": {
-            "task": 8
+            "task": 7
           }
         },
         {
-          "tick": 274,
+          "tick": 265,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",

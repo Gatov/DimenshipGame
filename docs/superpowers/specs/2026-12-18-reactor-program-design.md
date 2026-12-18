@@ -1,7 +1,8 @@
 # The Reactor Runs on Need: Every Facility Has a Program — Design
 
 Date: 2026-12-18
-Status: Approved by the owner, 2026-12-18. Plan: `docs/superpowers/plans/2026-12-18-reactor-program.md`.
+Status: Built, 2026-12-18 (`docs/superpowers/plans/2026-12-18-reactor-program.md`). Approved by the owner,
+2026-12-18. What came out differently is listed at the end.
 Follows: `2026-12-16-room-programs-design.md` ("the room programs spec"), whose Decisions 1, 3, 6 and 10 this
 document changes for reactors. Everything it does not mention stays as that document has it.
 
@@ -321,3 +322,24 @@ first-choice set, a rehearsal) are started only when the owner says so.
 - How `WILL OVERFILL STORAGE` counts the reactor's share.
 - Exact layout and wording, within the existing style.
 - The order of the work, except that random play on the new kernel comes before any screen, as last time.
+
+## What came out differently
+
+The decisions above are what was built, with these additions. They are the build's rulings, not the owner's.
+
+- **A reactor stopped at a locked recipe says so and counts as stuck**: a factory waiting for it reads
+  `REACTORS ARE STOPPED BY A LOCKED RECIPE`. The lines after the locked one are not tried.
+- **More is said than Decision 6 lists.** A reactor with no source adds `ON THE WAY` or `STORAGE IS FULL`, a raw
+  material with nothing in storage reads `NONE IN STORAGE`, and goods going home to a full storage read
+  `STORAGE IS FULL` for every item.
+- **Raw materials are left out of a plan's warnings**, since each has a line of its own, and the inspector's build
+  quote lists them in full where COST showed only storage's share.
+- **The NEEDED list shows every order's needs on every reactor**, because need is shared.
+- **A reactor's card** on the base graph reads `1 STOCK ORDER`, or nothing, where a factory's reads its jobs.
+- **A policy that never stops ordering starves Technical Materials and stock orders.** Decision 3 chose metal
+  first; the replay of `e1-b-urgent.json` under `replenishment` shows how far it goes
+  (`docs/reviews/2026-12-16-known-issues.md`).
+- **The demo's evidence bot beat is 413 ticks**, from 709. Nothing was tuned.
+- **Three pinned random-play sessions were removed**: seeds 6, 150 and 171 no longer reach the cases they pinned.
+- Not run, and the owner's to ask for: the 2,000-seed random play, the full first-choice set, an export and a
+  rehearsal. One first choice (reactor_b, attentive) was played and finished all four slots by tick 9,703.

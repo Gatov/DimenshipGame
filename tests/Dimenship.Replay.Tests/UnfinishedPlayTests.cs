@@ -229,14 +229,9 @@ public class UnfinishedPlayTests
     [Test]
     public void AVesselThatMisspentItsMetals_StillGetsAMiner()
     {
-        // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5, and nothing presses a
-        // synthesis button, which the shell no longer has. The components are ordered first and take the
-        // metal Pad 1's and the miner's orders also counted on (room programs spec, Decision 6), so the
-        // player cancels Pad 1's order, which waits for metal nobody makes. Ordered again, Pad 1 would
-        // plan on Matter Mix, because a miner is being made and the kernel's fallback counts that as a way
-        // to mine; with no pad nothing can fetch it, so the player, reading the plan, orders the metal from
-        // hydrogen by name first, and Pad 1 once it is in storage. Measured: the miner is ready at 1,414,
-        // Pad 1 is built at 90,524 (about 25 operational hours), and the first trip leaves at once.
+        // docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decisions 2 and 3: with no metal and
+        // no Matter Mix, the reactor makes what Pad 1 and the miner need from hydrogen by itself. Nobody
+        // orders metal, and nobody cancels an order that waits for it.
         var script = Unfinished("first-reactor_b.json") with { EndTick = 26 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
 
@@ -247,15 +242,11 @@ public class UnfinishedPlayTests
         var miner = result.ControllerOrders.FirstOrDefault(o => o.Demand.Goal.Item.Value == "extraction_bot" && o.ReadyAtTick is not null);
         Assert.That(miner, Is.Not.Null, ReplayReport.Format(result));
         Assert.That(
-            result.ControllerOrders.Where(o => o.Demand.Goal.Item.Value == "basic_metals").Select(o => o.Demand.Recipe?.Value),
-            Has.Some.EqualTo("synthesize_basic"),
-            "the metal for Pad 1 is ordered from hydrogen by name");
-        var held = result.NotOrdered.Where(n => n.Item.Value == "mission_dock_construction_unit").ToList();
-        Assert.That(held.Select(n => n.Why), Is.EqualTo(new[] { "it waits for basic_metals ordered by another recipe" }),
-            "the plan it did not place is reported, with why (Task 12, F)");
-        Assert.That(held[0].Times, Is.GreaterThan(0));
-        Assert.That(ReplayReport.Format(result), Does.Contain("## Not ordered by the controller")
-            .And.Contain("| mission_dock_construction_unit | it waits for basic_metals ordered by another recipe |"));
+            result.ControllerOrders.Select(o => o.Demand.Goal.Item.Value), Does.Not.Contain("basic_metals"),
+            "the reactor makes the metal unasked");
+        Assert.That(
+            result.ControllerCommands.Where(c => c.Kind == "CancelOrder"), Is.Empty,
+            "a wait for metal the reactor will get to is not a reason to cancel");
         Assert.That(watch.PadBuiltAt, Is.Not.Null, "Pad 1 is built from hydrogen too");
         Assert.That(watch.Trips, Is.Not.Empty, "and the miner flies");
         TestContext.Out.WriteLine($"miner ready at {miner!.ReadyAtTick}, Pad 1 built at {watch.PadBuiltAt}, first trip {watch.Trips[0].Departed}");

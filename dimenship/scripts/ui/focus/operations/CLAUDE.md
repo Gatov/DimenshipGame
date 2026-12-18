@@ -20,8 +20,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   through `SimulationDriver`) and to placing through `ShellActions.Execute(new PlaceOrder(plan))`. MODE BUILD
   (the unbuilt slots) or PRODUCE (`ComposerTargets.Produce(..., byRequest: true)`, so `Basic Metals from
   Scrap` is a target of its own), quantity, JOBS with a ROOM picker per job (`OrderComposerModel.RoomsFor`:
-  the built rooms of the recipe's kind; a new order's rooms default to the planner's), FROM STORAGE (the
-  plan's `Uses`), WARNINGS (`WaitText.Warnings`), the plan's refusal, and APPROVE, disabled while locked or
+  the built rooms of the recipe's kind; a new order's rooms default to the planner's; only an order for stock has a reactor to pick), RAW MATERIALS
+  (the plan's `Raws`, each with `WaitText.Raw` under it in the warning colour when it means mining; hidden with
+  none), FROM STORAGE (the plan's `Uses` that have no raw material's line), WARNINGS (`WaitText.Warnings`), the plan's refusal, and APPROVE, disabled while locked or
   refused. APPROVE plans again first, and if the new plan differs from the one shown it shows the new one
   and places nothing (`Replanned`). The composer is parked on `ShellContext.OperationsComposer` as
   `OrderComposerState` when the view unmounts and restored on mount, so a view change keeps it. A
