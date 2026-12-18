@@ -43,10 +43,20 @@ public class RandomPlayTests
     /// <summary>
     /// Every seed above 500 that failed in any run of Task 8, on either vessel, before the fixes and the
     /// owner's decisions of 2026-12-17 that each failure led to, and 605 (Stocked), which failed after Task
-    /// 11: a room with no job read NO ORDERS while its goods could not go home (Task 12, B).
+    /// 11: a room with no job read NO ORDERS while its goods could not go home (Task 12, B). And six of the
+    /// seven that failed the 2,000-seed run on 198231e (Task 12, fix round 3): 836, 1352 and 1667 (Stocked),
+    /// 872, 1197 and 1582 (Unfinished), each a room told for one tick that nobody was making what a hold or
+    /// cancel had left in a room to go home. The seventh, 151 (Stocked), is below 500, in every set that
+    /// plays the first five hundred, and in <see cref="FailedBelow500"/>.
     /// </summary>
     public const string FailedAbove500 =
-        "502,526,543,584,605,722,730,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944";
+        "502,526,543,584,605,722,730,816,836,872,911,924,984,1054,1060,1197,1273,1330,1352,1382,1488,1582,1598,1661,1667,1680,1731,1741,1793,1914,1944";
+
+    /// <summary>
+    /// The seeds of 500 and below that failed after Task 8's gate was set, so a run of the first thirty
+    /// and <see cref="FailedAbove500"/> can play them too: 151 (Stocked), from the 2,000-seed run on 198231e.
+    /// </summary>
+    public const string FailedBelow500 = "151";
 
     /// <summary>
     /// The set the room programs' gate ran on its final code (the coordinator, 2026-12-17): seeds 1 to 500
@@ -162,6 +172,7 @@ public class RandomPlaySession
 
     [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedAbove500)]
     [TestCase(PlayedVessel.Unfinished, RandomPlayTests.FailedAbove500)]
+    [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedBelow500)]
     [TestCase(PlayedVessel.Stocked, RandomPlaySession.FirstHundred)]
     [TestCase(PlayedVessel.Unfinished, RandomPlaySession.FirstHundred)]
     [TestCase(PlayedVessel.Stocked, "45,48,53,71,105,115,128,132,134,135,136,154,161,166,179,206,207,219,285,294,307,313,330,355,356,373,375,380,381,402,443,460,477,478,493,497,584,1273,1741")]
