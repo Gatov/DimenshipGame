@@ -448,8 +448,9 @@ public class RoomTests
     }
 
     /// <summary>
-    /// Fix round 3's neighbour, as in seeds 1667, 872 and 1582: a cancel, another kind of room, and
-    /// another room waiting. Reactor Alpha's kit of Matter Mix has landed while it changes over, and its
+    /// Fix round 3's neighbour: a cancel (seeds 872, 1197 and 1582 were cancels), a reactor (as in 1667,
+    /// 872 and 1582), and another room waiting (as in 1667, where Reactor Beta held the Matter Mix and
+    /// Reactor Alpha waited). Reactor Alpha's kit of Matter Mix has landed while it changes over, and its
     /// order is cancelled, which lets the batch go with nothing in hand; the kit goes home at the end of
     /// the next tick, and Reactor Beta, short of Matter Mix, must hear that some is coming meanwhile.
     /// </summary>
