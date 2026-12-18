@@ -304,6 +304,12 @@ Design work lands in `docs/` before the code does:
   line (Draft / Built) and a `## Why`.
 - `docs/reviews/` — reviews of a design, and the adjudication of that review.
 
+**Tickets are GitHub issues** on https://github.com/Gatov/DimenshipGame, this repository's own
+remote: "create a ticket" means `gh issue create`, and an existing one is found with
+`gh issue list --state all` / `gh issue view N`. There is no ticket folder under `docs/`. An issue's
+title is a declarative sentence about the behaviour, and its body runs `## Why`, what exists today,
+what should change (or the questions to settle), and `## Done when` (#87 and #93 are the model).
+
 For anything larger than a small fix, read the relevant spec first; the code cites these documents
 by filename in its comments, and the specs record decisions the code alone does not explain.
 
