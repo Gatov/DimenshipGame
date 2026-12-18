@@ -61,18 +61,32 @@ public sealed partial class SimulationEngine
             }
         }
 
+        InCallOrder(firsts, Call, Deliver);
+    }
+
+    /// <summary>
+    /// The call's order, written once (fix round 2, item 1): for each order by rank, each empty built room
+    /// in declaration order whose first job is that order's, then the order's delivery. <see cref="CallBatches"/>
+    /// calls and delivers in it, and <see cref="ReadRooms"/> reads in it, so the reading cannot walk the
+    /// rooms in an order the call does not.
+    /// </summary>
+    private void InCallOrder(
+        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
+        Action<FacilityInstance, TaskInstance, Order> room,
+        Action<Order> delivery)
+    {
         foreach (var order in State.Orders.Ranked)
         {
-            foreach (var room in State.Vessel.Facilities)
+            foreach (var facility in State.Vessel.Facilities)
             {
-                if (room.Built && IsRoom(room) && IsEmpty(room)
-                    && firsts.TryGetValue(room.Id, out var first) && first.Order == order)
+                if (facility.Built && IsRoom(facility) && IsEmpty(facility)
+                    && firsts.TryGetValue(facility.Id, out var first) && first.Order == order)
                 {
-                    Call(room, first.Job!, order);
+                    room(facility, first.Job!, order);
                 }
             }
 
-            Deliver(order);
+            delivery(order);
         }
     }
 
@@ -151,12 +165,17 @@ public sealed partial class SimulationEngine
     /// no power, which only a tick's grant can change); a batch waits for its kit or on a full storage, or
     /// changes over; a room with no job, or only held ones, says so.
     /// <para>
-    /// A room with a job it has yet to call for is read in the call's own order (<see cref="CallBatches"/>:
-    /// orders by rank, each order's rooms in declaration order, then that order's delivery), with a tally
-    /// of the free stock the rooms and deliveries before it would take, by the call's own arithmetic
-    /// (<see cref="KitsToCall"/>, <see cref="DeliveryToSend"/>). So of two rooms wanting the last kit the
-    /// lower reads what it lacks now, as the next tick's call will leave it (fix round 1, item 1); one the
-    /// call would serve waits for its kit, or changes over. Nothing is called, set aside or counted.
+    /// A room with a job it has yet to call for is read in the call's own order, walked by the same code
+    /// (<see cref="InCallOrder"/>: orders by rank, each order's rooms in declaration order, then that
+    /// order's delivery), with a tally of the free stock the rooms and deliveries before it would take, by
+    /// the call's own arithmetic (<see cref="KitsToCall"/>, <see cref="DeliveryToSend"/>). So of two rooms
+    /// wanting the last kit the lower reads what it lacks now, as the next tick's call will leave it (fix
+    /// round 1, item 1); one the call would serve reads what <see cref="SetUp"/> will leave it, waiting
+    /// for its kit or changing over. Nothing is called, set aside or counted. The tally's sum (kits times
+    /// each input's quantity, and a delivery's quantity) is what the call's hauls set aside; it is not
+    /// shared code, so <c>ChangingYourMindTests.ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn</c>
+    /// is what fails if the two drift: in each of its worlds the reading a command leaves must be the
+    /// next tick's wherever the tick did not move the room on.
     /// </para>
     /// <para>
     /// No time share is counted: utilization is recorded once a tick, after the room's step, which sets
@@ -197,42 +216,42 @@ public sealed partial class SimulationEngine
         }
 
         var spoken = new Dictionary<ItemId, long>();
-        foreach (var order in State.Orders.Ranked)
-        {
-            foreach (var room in State.Vessel.Facilities)
+        InCallOrder(
+            firsts,
+            (room, job, order) =>
             {
-                if (!room.Built || !IsRoom(room) || !IsEmpty(room)
-                    || !firsts.TryGetValue(room.Id, out var first) || first.Order != order || first.Job is not { } job)
-                {
-                    continue;
-                }
-
                 var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
                 var kits = KitsToCall(room, job, schematic, spoken, out _);
                 if (kits == 0)
                 {
+                    // Refused, the room calls nothing, and a changeover under way goes on through the
+                    // tick, which reads it (StepRoom).
                     Refused(room, schematic, spoken);
-                }
-                else
-                {
-                    SetWait(room, SetUpWait(room, schematic));
-                    foreach (var input in schematic.Inputs)
+                    if (room.SwitchOverRemaining > 0)
                     {
-                        spoken[input.Item] = spoken.GetValueOrDefault(input.Item) + (long)kits * input.Quantity;
+                        SetWait(room, RoomWait.ChangingOver);
                     }
+
+                    return;
                 }
 
-                if (room.SwitchOverRemaining > 0)
+                // Called, the room reads what SetUp will leave: a changeover taken over or started, or
+                // none, when the call goes back to the recipe the room is still set up for, which abandons
+                // one under way (fix round 2, item 1: it read CHANGING OVER here and the tick then read
+                // WAITING FOR DELIVERY).
+                SetWait(room, SetUpWait(room, schematic));
+                foreach (var input in schematic.Inputs)
                 {
-                    SetWait(room, RoomWait.ChangingOver);
+                    spoken[input.Item] = spoken.GetValueOrDefault(input.Item) + (long)kits * input.Quantity;
                 }
-            }
-
-            if (DeliveryToSend(order, spoken, out _, out _) is > 0 and var sent)
+            },
+            order =>
             {
-                spoken[order.Goal.Item] = spoken.GetValueOrDefault(order.Goal.Item) + sent;
-            }
-        }
+                if (DeliveryToSend(order, spoken, out _, out _) is > 0 and var sent)
+                {
+                    spoken[order.Goal.Item] = spoken.GetValueOrDefault(order.Goal.Item) + sent;
+                }
+            });
     }
 
     /// <summary>

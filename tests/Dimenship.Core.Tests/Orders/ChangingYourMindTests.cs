@@ -323,6 +323,253 @@ public class ChangingYourMindTests
         Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Delivery), Has.Count.EqualTo(1), "fixture: the delivery took the kit");
     }
 
+    /// <summary>
+    /// Fix round 2, item 1: Reactor Alpha is set up for Basic and changing over to Technical when the
+    /// Technical order is held; a Basic order is then placed while paused. The call it will make goes back
+    /// to the recipe the room is still set up for, which abandons the changeover at no cost, so the room
+    /// waits for its kit. It read CHANGING OVER until the tick, which then read WAITING FOR DELIVERY.
+    /// </summary>
+    [Test]
+    public void AChangeoverTheCallWillAbandon_ReadsAsTheCallLeavesIt_WhilePaused()
+    {
+        var engine = Shipped.StockedEngine();
+        var technical = Order(engine, TechnicalMaterials, 1_250, SeparateTechnical, ReactorA);
+        engine.Advance(1);
+        Accept(engine, new HoldOrder(technical.Id));
+        Assert.That((Room(engine, ReactorA).Batch, Room(engine, ReactorA).SwitchOverRemaining > 0),
+            Is.EqualTo(((Batch?)null, true)), "fixture: the batch let go mid-changeover");
+
+        Refine(engine, 1);
+        var read = Reading(engine, ReactorA);
+
+        Assert.That(read.Wait, Is.EqualTo(RoomWait.WaitingForDelivery), "the call goes back to Basic, which the room is set up for");
+
+        engine.Advance(1);
+
+        Assert.That(Reading(engine, ReactorA), Is.EqualTo(read), "the tick reads it alike");
+        Assert.That(Room(engine, ReactorA).SwitchOverRemaining, Is.Zero, "fixture: the call abandoned the changeover");
+    }
+
+    /// <summary>The worlds <see cref="ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn"/> gives a command in.</summary>
+    private static readonly string[] PausedWorlds =
+    {
+        "rooms empty", "mid-changeover", "mid-batch", "waiting for material", "storage full", "order held",
+        "order cancelled", "two rooms contending", "a batch takes the last kits", "a delivery takes the last kit",
+        "changeover abandoned",
+    };
+
+    /// <summary>
+    /// Fix round 2, item 1, the general rule: the reading a command leaves is the one the next tick
+    /// leaves when nothing else happens. In each world a command is given while paused, every room is
+    /// read, one tick passes with nothing else done, and each room is read again. A room's reading may
+    /// differ only where the tick itself moved the room on, which here means one of: the room works after
+    /// the tick (a kit landed and a run started, or a run went on); a run of it started, finished or was
+    /// put down; its changeover ended; Scrap waiting in it changed; its own storage's stock changed (a kit
+    /// landed, goods left for home); or storage gained some of an input of its job or of what it named
+    /// missing (goods came home, the extractor made some). Stock leaving storage is not moving on: that is
+    /// the call loading what the reading already counted on. The loop order and the free-stock tally of
+    /// the reading are the call's (shared code walks both, <c>InCallOrder</c>); this test is what fails if
+    /// the tally drifts from what the call sets aside, as the two-rooms world shows.
+    /// </summary>
+    [TestCaseSource(nameof(PausedWorlds))]
+    public void ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn(string world)
+    {
+        var (engine, command) = PausedWorld(world);
+        Accept(engine, command);
+        var before = Moments(engine);
+        Assert.That(before, Is.Not.Empty, "fixture: there are rooms to read");
+
+        engine.Advance(1);
+
+        var after = Moments(engine);
+        var compared = 0;
+        foreach (var (room, then) in before)
+        {
+            var now = after[room];
+            var movedOn = now.Wait == RoomWait.None
+                || now.Run != then.Run
+                || (then.SwitchOver == 1 && now.SwitchOver == 0)
+                || now.Scrap != then.Scrap
+                || now.Buffer != then.Buffer
+                || then.Inputs.Concat(now.Inputs).Distinct().Any(item => InHold(engine, item) > then.Hold.GetValueOrDefault(item));
+            if (movedOn)
+            {
+                continue;
+            }
+
+            compared++;
+            Assert.That((now.Wait, now.Missing, now.Somebody), Is.EqualTo((then.Wait, then.Missing, then.Somebody)),
+                $"{world}: {room} read {then.Wait} after the command and {now.Wait} after the tick");
+        }
+
+        Assert.That(compared, Is.GreaterThan(0), $"{world}: the tick moved every room on, so nothing was compared");
+    }
+
+    private sealed record RoomMoment(
+        RoomWait Wait, ItemAmount? Missing, bool Somebody, long SwitchOver, long Scrap, string Run, string Buffer,
+        IReadOnlyList<ItemId> Inputs, IReadOnlyDictionary<ItemId, long> Hold);
+
+    /// <summary>Every built room's reading, with what the test needs to tell a room the tick moved on.</summary>
+    private static Dictionary<ExecutorId, RoomMoment> Moments(SimulationEngine engine)
+    {
+        var moments = new Dictionary<ExecutorId, RoomMoment>();
+        foreach (var executor in engine.Snapshot.Executors.Where(e => e.Built && e.Room is not null))
+        {
+            var room = Room(engine, executor.Id);
+            var reading = executor.Room!;
+            var current = room.Current is { } id ? engine.State.Tasks.Task(id) : null;
+            var job = reading.Job is { } j ? engine.State.Tasks.Task(j) : null;
+            var inputs = (job is null ? Array.Empty<ItemId>()
+                    : engine.Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Select(i => i.Item))
+                .Concat(reading.Missing is { } missing ? new[] { missing.Item } : Array.Empty<ItemId>())
+                .Distinct()
+                .ToList();
+            var buffer = engine.State.Vessel.Storages.Single(s => s.Id == room.LocalStorage).Stock
+                .Where(s => s.Amount != 0).OrderBy(s => s.Item.Value, StringComparer.Ordinal)
+                .Select(s => $"{s.Item}={s.Amount}");
+            moments[executor.Id] = new RoomMoment(
+                reading.Wait, reading.Missing, reading.SomebodyIsMakingIt, room.SwitchOverRemaining, room.PendingScrap,
+                $"{room.Current}/{current?.RunActive}/{current?.RunAwaitingDeposit}/{current?.CompletedRuns}/{room.Batch?.Started ?? 0}",
+                string.Join(",", buffer),
+                inputs,
+                inputs.ToDictionary(i => i, i => InHold(engine, i)));
+        }
+
+        return moments;
+    }
+
+    /// <summary>One of <see cref="PausedWorlds"/>, and the command given in it while paused.</summary>
+    private static (SimulationEngine Engine, Command Command) PausedWorld(string world)
+    {
+        static Command Placing(SimulationEngine engine, ItemId item, long quantity, SchematicId recipe, ExecutorId room) =>
+            new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe,
+                Rooms: new Dictionary<SchematicId, ExecutorId> { [recipe] = room })));
+
+        static void Until(SimulationEngine engine, Func<bool> done, string what)
+        {
+            while (!done() && engine.State.Clock.Tick < 2_000)
+            {
+                engine.Advance(1);
+            }
+
+            Assert.That(done(), $"fixture: {what}");
+        }
+
+        switch (world)
+        {
+            case "rooms empty":
+            {
+                var engine = Shipped.StockedEngine();
+                engine.Advance(3);
+                return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
+            }
+
+            case "mid-changeover":
+            {
+                var engine = Shipped.StockedEngine();
+                Order(engine, TechnicalMaterials, 1_250, SeparateTechnical, ReactorA);
+                engine.Advance(10);
+                return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
+            }
+
+            case "mid-batch":
+            {
+                var engine = Shipped.StockedEngine();
+                Program(engine, ReactorA, Basic, 3);
+                Refine(engine, 3);
+                Until(engine, () => Room(engine, ReactorA) is { Batch: not null, Wait: RoomWait.WaitingForDelivery }, "a batch waits for its kits");
+                return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
+            }
+
+            case "waiting for material":
+            {
+                var engine = WithHold(new ItemAmount(MatterMix, Kit / 2));
+                Refine(engine, 1);
+                engine.Advance(2);
+                Assert.That(Room(engine, ReactorA).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: half a kit");
+                return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
+            }
+
+            case "storage full":
+            {
+                var engine = WithHold(
+                    new ItemAmount(MatterMix, 1_000),
+                    new ItemAmount(BasicMetals, 30_000_000),
+                    new ItemAmount(Component, 200_000));
+                Program(engine, FactoryA, Basic, 99);
+                var job = Job(engine, Order(engine, Bulkhead, 26_000, AssembleBulkheads, FactoryA));
+                Until(engine, () => job.CompletedRuns >= 3 && Room(engine, FactoryA).Wait == RoomWait.WaitingForDelivery, "three bulkheads made");
+                KeepStorageFull(engine);
+                Add(engine, FactoryABuffer, Bulkhead, engine.Room(FactoryABuffer, Bulkhead));
+                for (var tick = 0; tick < 30; tick++)
+                {
+                    KeepStorageFull(engine);
+                    engine.Advance(1);
+                }
+
+                KeepStorageFull(engine);
+                Assert.That(Room(engine, FactoryA).Wait, Is.EqualTo(RoomWait.StorageFull), "fixture: goods cannot go home");
+
+                // A command that loads nothing from storage, so it stays full through the tick.
+                return (engine, new SetRoomProgram(ReactorA, Basic, 2));
+            }
+
+            case "order held":
+            {
+                var engine = Shipped.StockedEngine();
+                Program(engine, ReactorA, Basic, 3);
+                var order = Refine(engine, 3);
+                Until(engine, () => Room(engine, ReactorA) is { Batch: not null, Wait: RoomWait.WaitingForDelivery }, "a batch waits for its kits");
+                return (engine, new HoldOrder(order.Id));
+            }
+
+            case "order cancelled":
+            {
+                var engine = ForBulkheads();
+                var order = Bulkheads(engine, 4);
+                var job = Job(engine, order);
+                Until(engine, () => job.RunActive, "a bulkhead is being made");
+                return (engine, new CancelOrder(order.Id));
+            }
+
+            case "two rooms contending":
+            {
+                var engine = WithReactorBeta(new ItemAmount(MatterMix, Kit));
+                Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+                return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorB));
+            }
+
+            case "a batch takes the last kits":
+            {
+                // Two kits, and Alpha's batch of two calls both: Beta reads what it lacks only if the
+                // reading counts a call by its kits, as the call sets them aside.
+                var engine = WithReactorBeta(new ItemAmount(MatterMix, 2 * Kit));
+                Program(engine, ReactorA, Basic, 2);
+                Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
+                return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorB));
+            }
+
+            case "a delivery takes the last kit":
+            {
+                var engine = WithHold(new ItemAmount(MatterMix, Kit));
+                Accept(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, Kit), FactoryABuffer))));
+                return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorA));
+            }
+
+            case "changeover abandoned":
+            {
+                var engine = Shipped.StockedEngine();
+                var technical = Order(engine, TechnicalMaterials, 1_250, SeparateTechnical, ReactorA);
+                engine.Advance(1);
+                Accept(engine, new HoldOrder(technical.Id));
+                return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorA));
+            }
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(world), world, null);
+        }
+    }
+
     [Test]
     public void CancellingAMinerRun_LeavesExactly300KilogramsOfScrap()
     {
