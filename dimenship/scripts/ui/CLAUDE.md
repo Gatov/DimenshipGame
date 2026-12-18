@@ -119,14 +119,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   health is NOMINAL, ATTENTION, BLOCKED, CRITICAL or the driver's fault. The attention summary
   counts blocked facilities and lines (U3) plus `WorldSnapshot.Alerts`, skipping an
   `ExecutorBlocked` alert the derived reading already covers, and each press opens the next item.
-  Before it, `Alerts` was read nowhere in the shell and `PlanWaiting` reached no screen. That spec
+  That spec
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
   `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
   headings no longer use `StateWarn`. A new campaign starts paused, and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
 - **The inspector builds an unbuilt slot itself** (U4,
-  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`; on orders since the
-  room programs' Task 11). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
+  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
   a second press (BUILD, then CONFIRM BUILD) plans again and places it through `ShellActions.Execute(new
   PlaceOrder(plan))`; then VIEW ORDER opens Operations on `ConstructionProgress.ActiveOrder`. Any other
@@ -138,7 +137,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `SimulationEngine.MostBatchRuns`), WAIT, TIME shares (named by `WaitText.Time`, so
   the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and
   LOCAL STORAGE under them. A facility that is no room (the extractor) shows its RUN and OUTPUT and
-  LOCAL STORAGE, and nothing else; the old QUEUE of tasks went with the plans at Task 12. **A storage** lists
+  LOCAL STORAGE, and nothing else. **A storage** lists
   HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside
   the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
   Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`, armed for that item and
@@ -154,8 +153,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `SpacePreparation.RemainderRequest`, which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
-  `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor's EMERGENCY SYNTHESIS button was
-  removed (`2026-12-16-kilogram-economy-design.md`, Decision 5): a player with no metal and no miner presses
+  `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
+  (`2026-12-16-kilogram-economy-design.md`, Decision 5): a player with no metal and no miner presses
   ASSEMBLE on a miner, and the planner plans it on hydrogen by itself. **The side zone is a fixed width**
   (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each

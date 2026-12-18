@@ -67,9 +67,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   met straight off the lane. So the drawing does not depend on which of an opposing pair of routes
   the scenario declares first. Where no gutter beyond the barrier is clear at all the router falls
   back to a straight line through it, and nothing reports that: it is the engine-free layer, so a
-  new layout's routes are checked by a test of that layout, as the shipped one's are. Lines from Factory Alpha to the reactors go round the left end of Resource Storage that way,
-  Reactor Beta's over the top of Reactor Alpha: the treatment lines did until they went with the hardening of blanks,
-  and `GraphRoutingTests` adds the pair to the shipped edges to keep the way round tested. For a barrier that starts at column 0 that gutter is
+  new layout's routes are checked by a test of that layout, as the shipped one's are. A line from Factory Alpha to a reactor would go round the left end of Resource Storage that way,
+  Reactor Beta's over the top of Reactor Alpha; the shipped vessel has no such line, so `GraphRoutingTests`
+  adds the pair to the shipped edges to keep the way round tested. For a barrier that starts at column 0 that gutter is
   left of the origin, so **the router works in grid space and a route may hold negative
   coordinates**, within `GraphGrid.LaneMarginX` and `LaneMarginY`; `BaseGraphFocus` moves every card
   and every route point by that margin as it reaches the canvas, in `Place` and `Routes` and nowhere

@@ -3,6 +3,8 @@
 Date: 2026-10-10
 Status: Decided (K6d, #76)
 
+**Superseded, 2026-12-18, by `2026-12-16-room-programs-design.md`:** a job never moves after approval, and the player cancels and orders again (its Decision 3). Kept as history.
+
 ## Goal
 
 The scheduling design's §5 lists *assign eligible work* as a control. Before approval the

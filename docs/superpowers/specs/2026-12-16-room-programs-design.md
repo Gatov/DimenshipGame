@@ -1,7 +1,9 @@
 # Room Programs: Simple Rules the Player Can Read and Improve — Design
 
 Date: 2026-12-16
-Status: Approved by the owner, 2026-12-16; revised the same day for the kilogram economy (below).
+Status: Built, 2026-12-18 (`docs/superpowers/plans/2026-12-16-room-programs.md`, Tasks 1 to 13). Approved by
+the owner, 2026-12-16; revised the same day for the kilogram economy (below). What came out differently is
+listed at the end.
 
 ## Revision: after the kilogram economy
 
@@ -195,7 +197,7 @@ in a later project. Until then the player has two ways to deal with it:
 
 - **Eject** a portion of anything in storage. The player picks the item and the amount and presses
   twice; it is gone for good. This is the way out that always works, since it needs no room. Only what
-  is free can go: what a room has called and its line has not loaded, and what an old plan holds, stay.
+  is free can go: what a room has called, or a delivery will take, and its line has not loaded stays.
   (The owner, 2026-12-17. The designer's proposal marked Matter Mix, Hydrogen and Basic Metals alone as
   ejectable in content; random play then filled storage with made goods once those were gone, and the
   player had no way out, finding 7 of the first measurements. The mark is gone.)
@@ -229,7 +231,9 @@ as they fit, in rank order. A bot goes straight from the factory to the hangar, 
 a hangar line can be given that job.
 
 A slot is still never sent more bulkheads than it needs, and the hangar still keeps room for bots that
-are away.
+are away. An order for a bot is refused if the hangar has no place left once bots that are away **and
+bots other orders have still to make** are counted, so a finished bot never sits in a factory waiting
+for one.
 
 **Nor is a slot sent a construction unit it does not need** (the owner, 2026-12-17, after random play's
 finding 4: three units in a preparing slot filled its buffer, so no bulkhead could arrive and the slot could
@@ -239,9 +243,7 @@ unfinished transfers have still to deliver (cargo aboard included, also cargo a 
 units other unfinished orders have still to send it, each counted once. A unit of another facility's kind
 is refused for that slot. This holds whatever the space's state, bare, preparing or ready, until the slot is
 built; a built room's buffer is ordinary storage. The refusal says which slot, what it still needs and what
-was asked, and nothing is trimmed, repaired or reserved. The old rules' plans are asked the same. An order for a bot is refused if the hangar has no place left once bots that are away **and
-bots other orders have still to make** are counted, so a finished bot never sits in a factory waiting
-for one.
+was asked, and nothing is trimmed, repaired or reserved.
 
 **UNLOAD** on a pad is still the player's press (designer's call), and the haul waits while storage is full.
 Queueing a single task by hand goes away.
@@ -385,3 +387,47 @@ If item 3, 4 or 5 fails, the result goes to the owner before any tuning.
 - Whether the existing `Programs/Condition` and `Operand` types are extended or replaced.
 - Exact layout of the room inspector and order list, within the existing visual style.
 - The order of the work, except that random play comes before the screens.
+
+## What came out differently
+
+The decisions above are what was built, with these changes. The owner's decisions are dated; the rulings
+are the build's, recorded in its ledger.
+
+- **Anything in storage can be ejected** (the owner, 2026-12-17; random play's finding 7). Decision 5 first
+  marked Matter Mix, Hydrogen and Basic Metals alone as ejectable. The mark is gone, and the content loader
+  refuses an `ejectable` field. Goods set aside for a room's call or a delivery stay protected.
+- **An order for construction units a slot does not need, or of the wrong kind, is refused at placing**
+  (the owner, 2026-12-17; finding 4), with the reason. Decision 7 has the rule.
+- **A job cannot move and a quantity cannot change; cancel and order again.** Cancel turns a factory's run
+  in hand into Scrap, 90% back, and a reactor's run finishes (Decision 9, as designed). Rooms start on
+  Basic, batch 1. Double-booking is shown, never fixed, and no rule protects the player from poor planning.
+- **Numbers are preliminary; tuning comes later** (the owner, 2026-12-17). From Task 10 on nothing was
+  timed: no timing comparison, tick-cost run or finishing-time table. The first measurements, taken at
+  Tasks 5, 8 and 9, are in `docs/reviews/2026-12-16-room-programs-first-measurements.md`. The demo plays at
+  batch 1 only, and its evidence-bot beat is 709 ticks where it was 406 (about 142 s at ×5).
+- **A passively made good is neither a job nor a shortage in a plan.** "Mining only" would be false for
+  hydrogen, which the extractor makes. A plan is therefore silent about the wait for it; a room waiting on
+  it names it and says it is being made.
+- **A ninth wait, `GoodsLeaving`** (`FINISHED GOODS ARE LEAVING`), for a kit free in storage that waits only
+  for goods already on their way out of the room, counted as waiting for delivery. None of the eight
+  planned waits was true there.
+- **"Whether help is coming" (Decision 6) counts goods already made and on their way to storage**, read
+  `ON THE WAY`, beside a job in another room (`BEING MADE`) and the extractor. A room short of a mined
+  material reads `NEEDS 250 kg MATTER MIX: MINING ONLY`, as the plan's warning does.
+- **Random play's open findings are worded, not fixed.** Two rooms waiting on each other read `ARE WAITING ON
+  EACH OTHER`; an order for Scrap reads `NOTHING ABOARD MAKES SCRAP`; an order to a bare slot reads `WAITING:
+  PREPARE THIS SPACE FIRST`. The owner keeps findings 1, 3 and 5 as they stand
+  (`docs/reviews/2026-12-16-known-issues.md`).
+- **An order to a storage no built or planned line will ever reach is refused at placing**, since it could
+  never finish. Holding an order no room has called for is allowed, which is how a waiting room is passed
+  over.
+- **A bot order counts as delivered when the bot lands in the hangar**, carried there as the factory's
+  return.
+- **A facility that is not a room keeps one standing order and nothing else.** The extractor's standing run
+  and a scenario's standing hauls are the only work outside orders; hand-queued tasks, task conditions,
+  priorities, the per-task hold and scenario `initialTasks` are deleted, not kept as a second path.
+- **A command given while paused reads every room as the next tick will leave it**, so a cancel at pause
+  does not leave a room reading WORKING beside no jobs.
+- **A changeover under way when a call comes**: a call toward the same recipe takes it over, one back to the
+  recipe the room is set up for abandons it, and one toward a third restarts it.
+- The composer is `OrderComposerModel`. Refusals name items, rooms and recipes in the player's words.

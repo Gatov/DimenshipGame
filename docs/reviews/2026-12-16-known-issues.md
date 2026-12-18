@@ -1,11 +1,43 @@
-# Known issues after the co-input room change
+Status: recorded 2026-12-16 after the co-input room change; brought up to date 2026-12-18, when the room
+programs were built (`docs/superpowers/specs/2026-12-16-room-programs-design.md`). Sections 1, 3, 4, 5, 6, 8
+and 10 are **closed**, each marked with why; section 2 is kept for the record; section 7's reading has changed;
+section 9 stands. What stands on the room programs is listed first, under "Standing".
 
-Status: recorded 2026-12-16. Nothing here is being fixed in this branch.
+# Known issues
 
-Revisited at Task 9 of the room programs plan (2026-12-17), when the replay harness began to play by orders:
-sections 1, 3, 4, 5, 6, 8 and 10 are **closed**, each marked below with why; section 2 is kept for the record,
-section 7's reading has changed, and section 9 is still open. The room programs' own findings are in
-`docs/reviews/2026-12-16-room-programs-first-measurements.md`.
+## Standing on the room programs
+
+Each of these is the rules working as the owner chose, or a gap in what the screen says. None has a rule
+change planned; the player's answer is given with each. The room programs' random-play findings are in
+`docs/reviews/2026-12-16-room-programs-first-measurements.md`, pinned in `KnownStallTests`.
+
+- **Two orders that need each other's output wait on each other** (finding 1). A room never skips its first
+  job, so two rooms whose first jobs each wait for the other's later job stand still. The screen names the
+  loop (`ARE WAITING ON EACH OTHER`). Cancel one and order it again.
+- **Very large hydrogen-fed orders take days** (finding 3). An order too large for the hold's Matter Mix, on a
+  vessel that cannot mine, plans its whole metal on hydrogen. Split it into orders the hold can pay for.
+- **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
+  `NOTHING ABOARD MAKES SCRAP`; cancel the order.
+- **An order to a bare slot waits until its space is prepared** (finding 6). The order list says
+  `WAITING: PREPARE THIS SPACE FIRST`. No screen control places such an order.
+- **A full hold stops the extractor** (finding 2): a reactor waiting on hydrogen reads that help is coming
+  while the hydrogen cannot land. Ejecting from the hold frees it.
+- **After a misspent opening the vessel reaches Pad 1 only by ordering metal from hydrogen first.** With the
+  opening metal pressed into components, Pad 1 is built at tick 90,524, about 25 game hours
+  (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who does this restarts.
+- **A plan is silent about the wait for passively made hydrogen.** Hydrogen the extractor makes is neither a
+  job nor a shortage in a plan, so the plan does not say the order will wait for it; the room, once waiting,
+  names it as missing and says it is being made.
+- **Power draw fell with the treatment lines**: 9,800 to 9,000 on the vessel built out, 6,350 to 5,950 at the
+  unfinished opening. Nothing was retuned for it.
+- **The base graph's flow-band label is drawn over its percentage** on some routes. Older than the room
+  programs.
+- **An unbuilt room's card reads `0 JOBS`.**
+- **Text is small at 1024x768.**
+- **Godot prints an ObjectDB leak warning at exit** (and "1 resources still in use"), on every run, the
+  checkpoint check included. Older than the room programs.
+
+## Before the room programs
 
 The co-input room change (`docs/superpowers/specs/2026-12-16-co-input-room-design.md`) made a large
 order complete, and the unfinished vessel's stopgaps came out with it (Task 6 of
@@ -164,6 +196,10 @@ pins the new reading.
 
 ## 9. Task 5 was not built, and the first-choice price measurement was not taken
 
+*Stands.* The seeded check is now the room programs' random play (`RandomPlayTests`), which plays every
+command on both vessels. The price measurement stays untaken: the numbers are preliminary, and the owner has
+asked for no measuring until tuning starts.
+
 Neither the seeded property check nor the exhaustive sweep (Task 5 of the co-input plan) exist. The
 first-choice table in `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md` is therefore not filled
 in, and no price was changed. Four of the eight runs (every first choice under the relaxed player) finish
@@ -202,5 +238,6 @@ read `Unfinished work`.
 
 ## Next step: simpler room rules
 
-The current rule set (per-owner floors, the head owner, the cover trim) took four design rounds and still has
-the open paths above. The owner has asked for simpler rules next.
+*Done.* The rule set this file was written against (per-owner floors, the head owner, the cover trim) took four
+design rounds and still had the open paths above. The owner asked for simpler rules, and the room programs
+replaced it; what stands on them is at the top of this file.

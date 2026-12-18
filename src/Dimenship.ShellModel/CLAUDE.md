@@ -7,8 +7,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 State a view holds across frames and edits, and the rules about it, where those need kernel
 types and so cannot live in `Dimenship.Shell`. It references Core and Shell and never Godot
 (`ShellModelAssemblyTests` checks it). `ComposerTargets` resolves the build and produce
-lists from content once. **`OrderComposerModel` is the Operations composer** (Task 10; the plan composer
-`ComposerModel` and its tests were deleted at Task 11, when the screen moved onto orders): no draft, undo,
+lists from content once. **`OrderComposerModel` is the Operations composer**: it has no draft, undo,
 locks, line picks or step edits; the player sets the quantity and a job's room (`SetRoom`, kept in the request's
 `Rooms` through every refresh and a quantity change, forgotten with a new target), the plan is made again
 from the request on every `Refresh` through `Planner` (the engine's `PlanOrder`), and `Approve` places it
@@ -21,9 +20,9 @@ snapshot)` is what a job's room picker offers: the built rooms of the recipe's k
 `ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
 `ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
-(`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (there is no other way to
-queue work since Task 12), and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
-Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject** (Task 11, fix round 1): the hold's
+(`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (an order is the only way to
+make work), and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
+Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject**: the hold's
 EJECT arms for its item and amount, an order's CANCEL for its order and whether it would make Scrap, and `See` disarms
 on any other subject, whoever changed it (the player, a refresh clamping the amount, a run starting), so a confirming
 press never acts on a sentence the player did not read. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the

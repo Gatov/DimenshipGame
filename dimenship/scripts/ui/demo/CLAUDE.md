@@ -83,10 +83,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   presets, ASSEMBLE, the Mission domain and Corridor Watch are mock content and live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
-  campaign. LOAD and the SITE picker are gone: LAUNCH opens the holoscreen (`ShellActions.LaunchRequested`,
+  campaign. There is no LOAD and no SITE picker: LAUNCH opens the holoscreen (`ShellActions.LaunchRequested`,
   below), CANCEL is offered in `Preparing`, and CANCEL and UNLOAD go through `ShellActions.Execute`; UNLOAD
-  sends the one `UnloadPad` command `PadCargo.UnloadCommand` answers (room programs, Task 11), never a
-  transfer per item.
+  sends the one `UnloadPad` command `PadCargo.UnloadCommand` answers, which makes one haul home per item in the
+  pad's hold, each loading only what storage takes.
   LAUNCH is offered whenever the pad has no craft under way, with or without a bot free, because the
   screen shows the empty bay and says why, where a button greyed out by a second copy of the launch
   rules would drift from them. The demo launches through the same screen, and its directives name

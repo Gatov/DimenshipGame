@@ -1,10 +1,17 @@
-Status: written at Task 8 of the room programs plan, 2026-12-17. One kernel fault was fixed (a room's
-reading, below). Findings 4 and 7 are resolved by the owner's decisions of 2026-12-17 (commits
+Status: a record of the first measurements, taken 2026-12-17 at Tasks 8 and 9 of the room programs plan on
+preliminary numbers. It is not measured again: tuning comes later, and the owner has asked for no measuring
+until then. Section 1 compares the rooms with the old plans, which have since been deleted. More than one
+kernel fault was found and fixed: a room with no job left that read `NO ORDERS` while its goods could not go
+home (below), finding 8 (below), and, after this was written, a room reading `NO ORDERS` while its return
+waited on a full storage (Stocked seed 605, fixed at Task 12). Findings 4 and 7 are resolved by the owner's decisions of 2026-12-17 (commits
 `feat: a slot is never sent a construction unit it does not need`, c5f617e, and `feat: anything in storage
 can be ejected`, 3bc795b). Finding 8 was a kernel fault against the spec and is fixed (a room counts goods
-already on their way as help coming). Findings 1, 2, 3, 5 and 6 stay open for the owner; no rule, price,
-speed or timing was changed for them. Section 5, the unfinished vessel played by orders, was added at
+already on their way as help coming). Findings 1, 2, 3, 5 and 6 changed no rule, price, speed or timing:
+the screens word each as a reading the player can act on, and the owner keeps 1, 3 and 5 as they stand (cancel
+and order again; split a large order; cancel an order for Scrap). What stands is listed in
+`docs/reviews/2026-12-16-known-issues.md`. Section 5, the unfinished vessel played by orders, was added at
 Task 9 (2026-12-17): every slot finishes, first or not, in all sixteen runs.
+
 # Room programs: the first measurements
 
 The room programs (`docs/superpowers/specs/2026-12-16-room-programs-design.md`) are measured here before

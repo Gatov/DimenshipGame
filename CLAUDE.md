@@ -81,7 +81,7 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 
 | Notes | What they cover |
 | :--- | :--- |
-| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, orders and rooms, hold / cancel / eject, deliveries, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
+| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and sorties, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
 | `src/Dimenship.ShellModel/CLAUDE.md` | `OrderComposerModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, story plates and `LawyerRequest`. |
@@ -153,9 +153,8 @@ new piece of data into the right tier is the first question to ask on any kernel
 An **order plan** is none of the four: `SimulationEngine.PlanOrder` turns the player's `OrderRequest`
 into an `OrderPlan` (one job per recipe, each with its room) that the composer shows and throws away on
 every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
-into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. The old
-plan drafts, committed plans, claims, priorities and room budgets were deleted with it (room programs
-plan, Task 12): there is no second way to make work.
+into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. An
+order is the only way to make work: nothing in play queues a task by hand.
 
 Name resolution goes through `WorldState.NameOf(catalog, instance)` and nowhere else, so no call
 site can forget the archetype fallback.
@@ -176,9 +175,9 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
-- **Every room runs its program**: a commandable factory or reactor makes only the jobs of orders,
-  by rank, and never reads a queue. Only a passive source (`commandable: false`) and a scenario's
-  standing hauls still run off a queue, and nothing in play queues work by hand.
+- **Every room runs its program**: a built, commandable factory or reactor makes only the jobs of
+  orders, by rank, and never reads a queue. Only a passive source (`commandable: false`), on its one
+  standing order, and a scenario's standing hauls run off a queue.
 - **The planner's supply is the main hold's free stock and nothing else** (present less what calls and
   deliveries have set aside). Do not reintroduce netting of buffers, belts or queued output.
 
@@ -268,7 +267,7 @@ Notes:
   `EnergyState`. New public types are expected to carry the same kind of comment: what the thing is,
   what alternative was rejected, and what goes wrong if the rule is broken. Match the register of
   the surrounding file; do not add thin comments that restate the signature.
-- Where something is deliberately absent (shipped programs, the robot domain, mission systems), say
+- Where something is deliberately absent (player-written programs, the robot domain, mission systems), say
   so in the doc comment rather than leaving a gap.
 
 ## Tests

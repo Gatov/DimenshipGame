@@ -18,6 +18,8 @@ Cancel reached the step the proof had left open and ended in a wait for good. A 
 it did not make now stops making the rest, a task with nothing left to deposit keeps no output floor,
 and the steps the proof does not discharge are stated with their bounds (Decision 2).
 
+**Superseded, 2026-12-18, by `2026-12-16-room-programs-design.md`:** rooms call whole kits from storage that always fit (its Decision 5), and the room budget, admission and claims this design built are deleted. Kept as history.
+
 ## Goal
 
 **Any single order the planner accepts eventually completes, on any vessel, given its inputs exist.**

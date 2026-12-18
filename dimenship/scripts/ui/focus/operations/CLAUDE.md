@@ -5,7 +5,7 @@ Loaded when working under `dimenship/scripts/ui/focus/operations/`. Its model is
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 
 - `OperationsFocus` is **not** a concept mock, unlike `ProgramsFocus` and `LoadoutsFocus` beside it: it
-  is the console's orders (room programs spec, "What the player sees"; Task 11). **Left, ORDERS**: the
+  is the console's orders (room programs spec, "What the player sees"). **Left, ORDERS**: the
   ranked unfinished orders from `Presentation/OrderList` (name such as `BULKHEADS #1`, done of goal, status,
   and per job its recipe's output, room, made of runs and `← NOW`), each with UP, DOWN, HOLD or RELEASE and
   CANCEL, all through `ShellActions.Execute` (`RankOrder`, `HoldOrder`, `ReleaseOrder`, `CancelOrder`). CANCEL
@@ -14,7 +14,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   kernel's cancel would scrap a factory run of the order's, else `CANCEL THIS ORDER`. It disarms when the order
   goes, when that answer changes, on UP, DOWN or HOLD, and on any touch of the composer. Cards are recycled by order id. A refusal is worded by
   `Labels.Refusal` above the list. There is **no** priority, amend, move, relinquish, reassign or line
-  control, not even disabled: a job cannot move and a quantity cannot change (addendum, item 8). **Right,
+  control, not even disabled: a job cannot move and a quantity cannot change; the player cancels and
+  orders again. **Right,
   NEW ORDER**: `ShellModel/OrderComposerModel`, bound to `ShellContext.PlanOrder` (the engine's `PlanOrder`
   through `SimulationDriver`) and to placing through `ShellActions.Execute(new PlaceOrder(plan))`. MODE BUILD
   (the unbuilt slots) or PRODUCE (`ComposerTargets.Produce(..., byRequest: true)`, so `Basic Metals from
@@ -28,4 +29,4 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   its card is made, because a card added this frame has no place until its containers sort and
   `EnsureControlVisible` on it scrolled nowhere; a later snapshot never scrolls the list back) or on the Build composer for a slot. The highlight clears when
   another card is pressed or the composer is touched. `RenderJobs` leaves the room pickers alone while one's list
-  is open, or a snapshot would rebuild it under the player's pointer. A screen words nothing a model already words (addendum, item 4).
+  is open, or a snapshot would rebuild it under the player's pointer. A screen words nothing a model already words.

@@ -3,6 +3,8 @@
 Date: 2026-09-16
 Status: Approved
 
+**Superseded, 2026-12-18, by `2026-12-16-room-programs-design.md`:** there are no plan drafts, locks or step edits; the player sets an order's quantity and a job's room before approval, and an order is never edited after it (its Decisions 1, 3 and 9). Kept as history.
+
 ## Goal
 
 Turn the Operations preview into a collaborative plan editor. The planner generates a complete

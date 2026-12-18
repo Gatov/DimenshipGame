@@ -42,6 +42,6 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   [--movie]` runs the exported build at 1920x1080 and prints the report's path, and `--movie` records
   the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
   record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo rehearses
-  clean in 5:22 at 1920x1080 through Mara's reply (before the wait was added it was 4:30 at 1920x1080 and at 1280x720), and it lists what is open for the owner, among it that a plan finishing during a demo
+  clean in 5:22 at 1920x1080 through Mara's reply (before the wait was added it was 4:30 at 1920x1080 and at 1280x720), and it lists what is open for the owner, among it that an order finishing during a demo
   trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
   page is `docs/publisher-demo-rehearsal-sheet.md`.

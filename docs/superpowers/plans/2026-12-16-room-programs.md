@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built, 2026-12-18. What came out differently is at the end, and in the spec's own list.
 
 **Goal:** Factories and reactors run a short program the player can read, calling small batches from storage, in place of plans that haul everything in advance and the hidden rules that keep those hauls apart.
 
@@ -135,7 +135,7 @@ public void AProgram_CallsWhatItsTextSays(string id, bool empty, int needed, int
 - Test: `tests/Dimenship.Core.Tests/Content/ShippedBalanceTests.cs`, `ScrapContentTests.cs` (new)
 
 **Interfaces:**
-- Produces: `ItemDefinition(ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, bool Ejectable = false, long? PieceWeight = null)`; `long ItemDefinition.WeightOf(long quantity)` in milli-kg; `SchematicDefinition.ByRequestOnly` (bool, init); `ContentCatalog.Scrap` (`ItemId?`), the item marked `"scrap": true`, at most one.
+- Produces: `ItemDefinition(ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, bool Ejectable = false, long? PieceWeight = null)`; `long ItemDefinition.WeightOf(long quantity)` in milli-kg; `SchematicDefinition.ByRequestOnly` (bool, init); `ContentCatalog.Scrap` (`ItemId?`), the item marked `"scrap": true`, at most one. (Built without `Ejectable`: the owner let the player eject anything in storage. See What came out differently.)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -551,7 +551,7 @@ public static class WaitText { public static string For(RoomState room, ContentC
 
 - [ ] **Step 1: Operations.** The order list in rank order, each with `[up] [down] [hold] [cancel]`, its jobs and how many are made. The composer shows the job list, each job with a room picker, the warnings, and APPROVE. Cancel is a two-press button reading `CANCEL: THE RUN BEING MADE BECOMES SCRAP`.
 - [ ] **Step 2: Room inspector**, as the spec's "What the player sees": program name with its text, `[change]` listing the catalog's programs with their text, the batch stepper (1 to 99), the wait line, the time shares and the job list with the current one marked.
-- [ ] **Step 3: Storage inspector.** Scrap appears with the other stock. Ejectable items get an amount stepper and a two-press `EJECT` reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`.
+- [ ] **Step 3: Storage inspector.** Scrap appears with the other stock. Every item in storage gets an amount stepper and a two-press `EJECT` (as built; the plan first said ejectable items only) reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`.
 - [ ] **Step 4:** `PadControls` sends `UnloadPad`. Remove priority, amend, move, relinquish, reassign and line pickers from every panel.
 - [ ] **Step 5:** `dotnet build dimenship/Dimenship.csproj`, then run the game and take screenshots of: a room waiting, a room short of material, both programs, a storage eject, an order with each warning. Check text fits at the smallest supported window size. Send the screenshots to the owner.
 - [ ] **Step 6: Commit** `feat: the console shows orders by rank, and each room's program and time`
@@ -584,3 +584,38 @@ public static class WaitText { public static string For(RoomState room, ContentC
 - [ ] **Step 3:** `tools/rehearse.sh build/rehearsal/room-programs`. Expected: exit 0, no findings. Update the rehearsal sheet's times from its report.
 - [ ] **Step 4: Commit** `docs: the design documents describe rooms that run programs`
 - [ ] **Step 5: Hand to the owner** for the first ten minutes of play (the spec's last check), with the measurements review. Do not push or merge.
+
+---
+
+## What came out differently
+
+The rules that came out differently from the spec are listed at the end of
+`docs/superpowers/specs/2026-12-16-room-programs-design.md`. These are the steps of this plan that changed,
+from the owner's decisions and the build's rulings:
+
+- **Eject (Tasks 2, 6, 11).** `OnlyRawMaterials_MayBeEjected` and `OnlyMarkedItems_AreEjected` were turned
+  round when the owner let the player eject anything in storage (2026-12-17): `ItemDefinition` has no
+  `Ejectable`, the loader refuses the field, and the storage inspector offers EJECT for every item.
+- **Construction units (Tasks 7, 8).** The owner's decision of 2026-12-17 added a refusal at placing for units
+  a slot does not need or of another facility's kind; Task 7 had accepted any item to a slot's buffer.
+- **Saves (Tasks 4 to 12).** Version 7 throughout. Each task that changed the save's shape or the content
+  re-recorded the demo's checkpoints rather than moving the version, since nobody holds a version 7 save; Task
+  12 removed the old plans' fields still at version 7. Task 4's save test built hauls by hand, before Task 5
+  could make them.
+- **Measuring (Tasks 5, 8, 9 against 10 to 13).** Tasks 5, 8 and 9 measured, and their numbers are in
+  `docs/reviews/2026-12-16-room-programs-first-measurements.md`. On 2026-12-17 the owner stopped all timing:
+  numbers are preliminary and tuning comes later. Task 12 did not re-run the tick-cost measurement, Task 11 took
+  no real-time timings, and Task 13 did not update the rehearsal sheet's times from a rehearsal report; it
+  changed only the evidence-bot wait (about 142 s at ×5) the re-recorded checkpoints give. The demo plays at
+  batch 1 only.
+- **Random play (Tasks 8, 12).** Task 8's final run was seeds 1 to 500 a vessel plus earlier failing seeds;
+  the full run of 2,000 a vessel is run once on the final code, after Task 12. Every quick-suite run filters
+  `TestCategory!=Slow`, because a name filter alone pulled the 2,000-seed runs in.
+- **The composer (Tasks 10, 11).** Task 10 built `OrderComposerModel` beside the old `ComposerModel`, so the
+  Godot project kept compiling; Task 11 moved the screen onto it and deleted the old one.
+- **The old rules (Task 12).** The queue executor shrank to a non-room's one standing order, and the mechanics
+  tests that stood on hand-queued work moved onto rooms or onto that standing order. Of 293 deleted tests, each
+  was sorted as a rule gone, covered by an order test, or moved.
+- **Task 9's player.** The improved controller went with priority levels; the unfinished players eject
+  Matter Mix when storage is full and cancel an order a room has said for a minute nobody is making.
+- **Task 13.** The rehearsal (Step 3) is run by the controller after its own long test run, not in this task.
