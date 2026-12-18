@@ -708,7 +708,9 @@ public abstract partial class NodeCard : Control
         /// <summary>
         /// Sets both halves with an icon from any domain: a line whose subject changes kind with the
         /// card's state (an unbuilt slot's phase is a status glyph, its preparing space the material's
-        /// item) cannot keep one domain. A null icon empties the slot and keeps its width.
+        /// item) cannot keep one domain. A null icon hides the slot, unlike the other overload's empty
+        /// name: this is one line, with no rows beside it to align with, and an empty slot kept its
+        /// 20 pixels out of words that never have an icon (a pad's SITE · PHASE · SORTIE 2/4).
         /// </summary>
         public void Set(StageIcon? icon, string text)
         {
@@ -720,6 +722,8 @@ public abstract partial class NodeCard : Control
             {
                 _icon.Clear();
             }
+
+            _icon.Visible = icon is not null;
 
             _text.Text = text;
         }
