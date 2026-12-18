@@ -1,5 +1,6 @@
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -175,6 +176,71 @@ public class RoomReportTests
 
         Assert.That(RoomReport.For(snapshot, Shipped.Catalog, DefaultVessel.Extractor01), Is.Null);
         Assert.That(RoomReport.For(snapshot, Shipped.Catalog, new ExecutorId("nowhere")), Is.Null);
+    }
+
+    /// <summary>
+    /// A reactor works for every order, so its inspector shows what they need together and which comes first,
+    /// with the line of its program it is on (reactor program spec, Decisions 3 and 6).
+    /// </summary>
+    [Test]
+    public void AReactor_ShowsWhatIsNeeded_WhatComesFirst_AndTheLineItIsOn()
+    {
+        var engine = WaitTextTests.TechnicalMaterialsBehindMetal();
+
+        var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
+
+        Assert.That(report.Needs, Is.EqualTo(new[]
+        {
+            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 800_000, 2, null),
+            new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, DefaultVessel.BasicMetals),
+        }));
+        Assert.That(report.CurrentLine, Is.EqualTo(3));
+        Assert.That(report.ProgramLines[3], Does.Contain("make Basic Metals from Matter Mix"));
+        Assert.That(report.UsesBatch, Is.False);
+        Assert.That(report.Notes, Is.EqualTo(ProgramText.Notes(Shipped.Catalog.Program(OrderEngine.BasicReactor)!)));
+        Assert.That(report.Jobs, Is.Empty, "no order's job is the reactor's");
+    }
+
+    [Test]
+    public void AReactorOnAStockOrder_IsOnTheLineThatMakesOrderedStock()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 10_000_000));
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000);
+        engine.Advance(1);
+
+        var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
+
+        Assert.That(report.CurrentLine, Is.Not.Null);
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Trim(), Is.EqualTo("make ordered stock, batch(10)"));
+        Assert.That(report.Jobs, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void AFactory_ShowsNoNeeds_AndItsProgramUsesTheRoomsBatch()
+    {
+        var engine = WaitTextTests.TechnicalMaterialsBehindMetal();
+
+        var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+
+        Assert.That((report.Needs.Count, report.UsesBatch, report.CurrentLine, report.Notes.Count), Is.EqualTo((0, true, (int?)null, 0)));
+    }
+
+    [Test]
+    public void AStockOrderBehindNeeds_SaysWhoHasTheReactor()
+    {
+        var engine = OrderEngine.WithHold(
+            new ItemAmount(DefaultVessel.Component, 4_000),
+            new ItemAmount(DefaultVessel.MatterMix, 20_000_000));
+        var stock = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000);
+        var bulkhead = OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000);
+        string Status() => OrderList.For(engine.Snapshot, Shipped.Catalog).Single(o => o.Id == stock.Id).Status;
+        engine.Advance(1);
+
+        Assert.That(Status(), Is.EqualTo("WAITING: ORDERS NEED THE REACTOR FIRST"));
+
+        engine.Execute(new CancelOrder(bulkhead.Id));
+        OrderEngine.RunUntilComplete(engine, stock.Id, 2_000);
+        Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog), Is.Empty);
     }
 
     [Test]

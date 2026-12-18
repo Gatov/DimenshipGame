@@ -172,8 +172,9 @@ public static class OrderList
     /// sends them, <c>DELIVERING</c> while they are moving (the kernel's <see cref="OrderReading.Delivering"/>:
     /// a delivery of it under way, or free stock in the hold for it by the call's own order; a bot always,
     /// which goes to its hangar as its room's return), and otherwise <see cref="WaitText.Undelivered"/>,
-    /// <c>WAITING: NONE IN STORAGE</c> and whether help is coming; and <c>WAITING</c> otherwise, whose cause
-    /// each room's own line names.
+    /// <c>WAITING: NONE IN STORAGE</c> and whether help is coming; <c>WAITING: ORDERS NEED THE REACTOR
+    /// FIRST</c> for a stock order whose reactor is making what orders need; and <c>WAITING</c> otherwise,
+    /// whose cause each room's own line names.
     /// <para>
     /// It read DELIVERING for every order whose jobs were made, so two slot orders planned on one stock, a
     /// higher delivery taking it, or the goods ejected left an order reading DELIVERING for ever with
@@ -205,8 +206,19 @@ public static class OrderList
                 : WaitText.Undelivered(order, snapshot, catalog);
         }
 
-        return "WAITING";
+        return jobs.Any(j => j.Made < j.Runs && NeedsComeFirst(snapshot, j)) ? "WAITING: ORDERS NEED THE REACTOR FIRST" : "WAITING";
     }
+
+    /// <summary>
+    /// Whether a stock order's reactor is busy with what orders need (reactor program spec, Decisions 3 and
+    /// 5): its batch is no order's, or its program has come to something other than ordered stock. Without it
+    /// the order at the top of the list read WAITING while its reactor worked on something no list names.
+    /// </summary>
+    private static bool NeedsComeFirst(WorldSnapshot snapshot, OrderJobRow job) =>
+        snapshot.Executors.FirstOrDefault(e => e.Id == job.Room) is { Type: FacilityType.MatterReactor, Room: { } room }
+        && (room.Job is { } on
+            ? !snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == on))
+            : room.Recipe is not null || room.AnyOf.Count > 0);
 
     /// <summary>The unbuilt slot an order sends its goods to, or null.</summary>
     private static ExecutorState? SlotOf(WorldSnapshot snapshot, OrderReading order)

@@ -2,6 +2,7 @@ using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -58,7 +59,9 @@ public static class WaitText
             RoomWait.NoPower => "NO POWER",
             RoomWait.GoodsLeaving => "FINISHED GOODS ARE LEAVING",
             RoomWait.NothingNeeded => "NOTHING NEEDED",
-            RoomWait.RecipeLocked => "ITS RECIPE IS NOT UNLOCKED",
+            RoomWait.RecipeLocked => room.Recipe is { } recipe && catalog.Schematics.TryGet(recipe, out var locked)
+                ? $"{RecipeWords.Of(locked, item => catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant()} IS NOT UNLOCKED YET"
+                : "ITS RECIPE IS NOT UNLOCKED YET",
             _ => throw new ArgumentOutOfRangeException(nameof(room), room.Wait, "A room wait with no words."),
         };
     }
@@ -99,9 +102,19 @@ public static class WaitText
             return "NO ORDERS";
         }
 
-        return state is { Wait: RoomWait.MissingMaterial, Missing: not null }
-            ? Missing(state, catalog, Help(snapshot, catalog, executor))
-            : For(state, catalog);
+        if (state is not { Wait: RoomWait.MissingMaterial, Missing: { } missing })
+        {
+            return For(state, catalog);
+        }
+
+        if (state.AnyOf.Count > 1)
+        {
+            return AnyOf(state, catalog, HelpForAnyOf(snapshot, catalog, state));
+        }
+
+        return !state.SomebodyIsMakingIt && Lacking(snapshot, catalog, missing.Item) is { } lacking && catalog.Item(missing.Item) is { } item
+            ? $"NEEDS {Amount(item, missing.Quantity)} · {lacking}"
+            : Missing(state, catalog, Help(snapshot, catalog, executor));
     }
 
     /// <summary>
@@ -139,13 +152,8 @@ public static class WaitText
                 continue;
             }
 
-            var gathered = plan.Raws.Where(r => r.Source == RawSource.Reactors)
-                .SelectMany(r => RecipeSupply.GatheredInputs(r.Item, catalog.Schematics))
-                .Distinct()
-                .Select(i => catalog.Item(i) is { } input ? Upper(input) : i.Value)
-                .ToList();
             warnings.Add($"NEEDS {Amount(item, raw.Needed - raw.InStorage, more: true)}: "
-                + (raw.Source == RawSource.MineOnly ? "MINING ONLY" : $"MINE, OR WAIT ON {Join(gathered)}"));
+                + (raw.Source == RawSource.MineOnly ? "MINING ONLY" : $"MINE, OR WAIT ON {Gathered(plan, catalog)}"));
         }
 
         foreach (var use in plan.Uses)
@@ -175,6 +183,42 @@ public static class WaitText
 
         return warnings;
     }
+
+    /// <summary>
+    /// Where one raw material of a plan comes from, beside its amount (reactor program spec, Decision 1):
+    /// <c>IN STORAGE</c> when storage covers it, or what storage has and then what brings the rest,
+    /// <c>REACTORS MUST MAKE 6,240 kg</c>, <c>MINE MORE, OR WAIT ON HYDROGEN</c> or <c>MINING ONLY</c>.
+    /// It tells the player before approval whether to mine, and none of it stops the approval.
+    /// </summary>
+    public static string Raw(RawNeed raw, OrderPlan plan, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(raw);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        string Short(long quantity) => catalog.Item(raw.Item) is { } item ? ItemQuantity.Short(item, quantity) : $"{quantity}";
+        if (raw.Source == RawSource.InStorage)
+        {
+            return "IN STORAGE";
+        }
+
+        var stored = raw.InStorage > 0 ? $"IN STORAGE {Short(raw.InStorage)}" : "NONE IN STORAGE";
+        return $"{stored} · " + raw.Source switch
+        {
+            RawSource.Reactors => $"REACTORS MUST MAKE {Short(raw.Needed - raw.InStorage)}",
+            RawSource.MineOrWait => $"MINE MORE, OR WAIT ON {Gathered(plan, catalog)}",
+            RawSource.MineOnly => "MINING ONLY",
+            _ => throw new ArgumentOutOfRangeException(nameof(raw), raw.Source, "A raw material's source with no words."),
+        };
+    }
+
+    /// <summary>What the reactors can make the plan's raw materials from with nothing mined: <c>HYDROGEN</c>.</summary>
+    private static string Gathered(OrderPlan plan, ContentCatalog catalog) =>
+        Join(plan.Raws.Where(r => r.Source == RawSource.Reactors)
+            .SelectMany(r => RecipeSupply.GatheredInputs(r.Item, catalog.Schematics))
+            .Distinct()
+            .Select(i => Name(catalog, i))
+            .ToList());
 
     /// <summary>
     /// An order sending goods to a slot whose jobs are made and whose goods are not in storage for it
@@ -220,12 +264,24 @@ public static class WaitText
 
         /// <summary>Every maker is stopped by a full storage.</summary>
         StorageFull,
+
+        /// <summary>A reactor will come to it once what it is making now is done.</summary>
+        Behind,
+
+        /// <summary>The reactors that would make it lack something themselves, which is coming.</summary>
+        ReactorsNeed,
     }
 
-    private sealed record HelpReading(HelpKind Kind, IReadOnlyList<string> Rooms);
+    /// <summary>A reading of help, and the names its sentence needs: the rooms of a loop, or what reactors make first or lack.</summary>
+    private sealed record HelpReading(HelpKind Kind, IReadOnlyList<string> Names);
 
     private static string Missing(RoomState room, ContentCatalog catalog, HelpReading? help)
     {
+        if (room.AnyOf.Count > 1)
+        {
+            return AnyOf(room, catalog, null);
+        }
+
         if (room.Missing is not { } missing || catalog.Item(missing.Item) is not { } item)
         {
             return "WAITING FOR MATERIAL";
@@ -246,10 +302,110 @@ public static class WaitText
         return help?.Kind switch
         {
             HelpKind.OnTheWay => $"{needs} · ON THE WAY",
-            HelpKind.Loop => $"{needs} · {Join(help.Rooms)} ARE WAITING ON EACH OTHER",
+            HelpKind.Loop => $"{needs} · {Join(help.Names)} ARE WAITING ON EACH OTHER",
             HelpKind.StorageFull => $"{needs} · STORAGE IS FULL",
+            HelpKind.Behind => $"{needs} · REACTORS ARE MAKING {Join(help.Names)} FIRST",
+            HelpKind.ReactorsNeed => $"{needs} · REACTORS NEED {Join(help.Names, "OR")}",
             _ => $"{needs} · BEING MADE",
         };
+    }
+
+    /// <summary>
+    /// A reactor whose program looked for more than one source and found none: any would do, so it names
+    /// them all and gives no amount, <c>NEEDS MATTER MIX OR HYDROGEN</c>. Naming the first alone sent the
+    /// player to mine while the extractor was already bringing the second.
+    /// </summary>
+    private static string AnyOf(RoomState room, ContentCatalog catalog, HelpKind? help)
+    {
+        var needs = $"NEEDS {Join(room.AnyOf.Select(i => Name(catalog, i)).ToList(), "OR")}";
+        return help switch
+        {
+            HelpKind.OnTheWay => $"{needs} · ON THE WAY",
+            HelpKind.StorageFull => $"{needs} · STORAGE IS FULL",
+            _ => needs,
+        };
+    }
+
+    /// <summary>
+    /// The help on its way for any of the sources: a full storage first, since then none of it can land, and
+    /// null when there is nothing more to say than what is needed.
+    /// </summary>
+    private static HelpKind? HelpForAnyOf(WorldSnapshot snapshot, ContentCatalog catalog, RoomState room) =>
+        !room.SomebodyIsMakingIt ? null
+        : HoldIsFull(snapshot) ? HelpKind.StorageFull
+        : room.AnyOf.Any(i => GoingHome(snapshot, catalog, i)) ? HelpKind.OnTheWay
+        : null;
+
+    /// <summary>
+    /// The built reactors whose program has a line making the item, in declaration order. A line for a
+    /// recipe not unlocked counts here: the kernel says whether help is coming, and this says only whose
+    /// reading explains it.
+    /// </summary>
+    private static IReadOnlyList<ExecutorState> ReactorsFor(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
+        snapshot.Executors.Where(e => e is { Built: true, Type: FacilityType.MatterReactor, Room: { } room }
+                && catalog.Program(room.Program) is { } program
+                && ProgramText.Steps(program.Body).OfType<MakeStep>()
+                    .Any(m => catalog.Schematics.Get(m.Recipe).Output.Item == item))
+            .ToList();
+
+    /// <summary>Whether a reactor has a batch called for the item, whoever it is for.</summary>
+    private static bool IsMaking(ExecutorState reactor, ContentCatalog catalog, ItemId item) =>
+        Making(reactor, catalog) == item;
+
+    /// <summary>What a reactor's batch makes, or null for one with no batch and for anything else.</summary>
+    internal static ItemId? Making(ExecutorState executor, ContentCatalog catalog) =>
+        executor is { Type: FacilityType.MatterReactor, Room: { Kits: > 0, Recipe: { } recipe } }
+        && catalog.Schematics.TryGet(recipe, out var schematic)
+            ? schematic.Output.Item
+            : null;
+
+    /// <summary>
+    /// Why no reactor can make an item now (reactor program spec, Decision 6): what those that would make it
+    /// lack, or that a locked recipe stops them; null when no reactor would, which is then nobody making it.
+    /// </summary>
+    private static string? Lacking(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
+    {
+        var reactors = ReactorsFor(snapshot, catalog, item);
+        var lacks = ReactorsLack(reactors, catalog);
+        return lacks.Count > 0 ? $"REACTORS NEED {Join(lacks, "OR")}"
+            : reactors.Any(r => r.Room!.Wait == RoomWait.RecipeLocked) ? "REACTORS ARE STOPPED BY A LOCKED RECIPE"
+            : null;
+    }
+
+    /// <summary>Every source the reactors waiting for material looked for, once each, in the order they looked.</summary>
+    private static IReadOnlyList<string> ReactorsLack(IEnumerable<ExecutorState> reactors, ContentCatalog catalog) =>
+        reactors.Where(r => r.Room is { Wait: RoomWait.MissingMaterial })
+            .SelectMany(r => r.Room!.AnyOf.Count > 0 ? r.Room.AnyOf
+                : r.Room.Missing is { } missing ? new[] { missing.Item } : Array.Empty<ItemId>())
+            .Distinct()
+            .Select(i => Name(catalog, i))
+            .ToList();
+
+    /// <summary>
+    /// What explains the wait for an item reactors make when none has a batch for it: storage full, what they
+    /// are making first, what they lack, or null when the snapshot cannot tell more.
+    /// </summary>
+    private static HelpReading? ReactorHelp(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
+    {
+        var reactors = ReactorsFor(snapshot, catalog, item);
+        if (reactors.Count == 0 || reactors.Any(r => IsMaking(r, catalog, item)))
+        {
+            return null;
+        }
+
+        if (reactors.All(r => r.Room!.Wait == RoomWait.StorageFull))
+        {
+            return new HelpReading(HelpKind.StorageFull, Array.Empty<string>());
+        }
+
+        var first = reactors.Select(r => Making(r, catalog)).OfType<ItemId>().Distinct().Select(i => Name(catalog, i)).ToList();
+        if (first.Count > 0)
+        {
+            return new HelpReading(HelpKind.Behind, first);
+        }
+
+        var lacks = ReactorsLack(reactors, catalog);
+        return lacks.Count > 0 ? new HelpReading(HelpKind.ReactorsNeed, lacks) : null;
     }
 
     /// <summary>
@@ -259,7 +415,7 @@ public static class WaitText
     /// Two readings of goods already made are kept apart. <see cref="InHand"/> is the kernel's own
     /// <c>OnItsWayToStorage</c> (Scrap waiting in a room, a return or an unloading not yet landed, a cut
     /// call's cargo going back, a run of an order's job in hand or waiting to be put down, whatever its
-    /// order): any of it means the room is not stuck, so it
+    /// order, or a reactor's for a need): any of it means the room is not stuck, so it
     /// rules out the loop reading. <see cref="GoingHome"/> is the narrower ON THE WAY: only goods made and
     /// travelling home (and Scrap waiting to go), never a run still being made, which reads BEING MADE,
     /// and never a standing transfer, which is not goods the vessel made for anyone.
@@ -279,7 +435,11 @@ public static class WaitText
 
         if (makers.Count == 0 && passive.Count == 0)
         {
-            return goingHome ? new HelpReading(HelpKind.OnTheWay, Array.Empty<string>()) : null;
+            // Goods that cannot land for a full storage are on no way: a reactor's batch is over once its
+            // goods leave, so nothing else would tell the player that storage is what stops them.
+            return goingHome
+                ? new HelpReading(HoldIsFull(snapshot) ? HelpKind.StorageFull : HelpKind.OnTheWay, Array.Empty<string>())
+                : ReactorHelp(snapshot, catalog, item);
         }
 
         if (passive.Count == 0 && !InHand(snapshot, catalog, item) && Loop(snapshot, catalog, waiting) is { Count: > 0 } loop)
@@ -295,13 +455,15 @@ public static class WaitText
             return new HelpReading(HelpKind.StorageFull, Array.Empty<string>());
         }
 
-        return new HelpReading(HelpKind.BeingMade, Array.Empty<string>());
+        // A stock order waiting its turn in a reactor is a maker, and the turn comes after the needs.
+        return (passive.Count == 0 && !goingHome ? ReactorHelp(snapshot, catalog, item) : null)
+            ?? new HelpReading(HelpKind.BeingMade, Array.Empty<string>());
     }
 
     /// <summary>
     /// The rooms other than <paramref name="except"/> with a job of an unfinished order not held that
-    /// still has a run to make <paramref name="item"/>, in declaration order: the jobs the kernel counts
-    /// as help coming. A job in the waiting room itself sits behind the job that waits; an order waiting
+    /// still has a run to make <paramref name="item"/>, and the reactors with a batch of it for a need, in
+    /// declaration order: the work under way the kernel counts as help coming. A job in the waiting room itself sits behind the job that waits; an order waiting
     /// on its delivery passes no room over (<paramref name="except"/> null).
     /// </summary>
     private static IReadOnlyList<ExecutorState> RoomsMaking(
@@ -325,7 +487,9 @@ public static class WaitText
             }
         }
 
-        return snapshot.Executors.Where(e => rooms.Contains(e.Id)).ToList();
+        return snapshot.Executors
+            .Where(e => rooms.Contains(e.Id) || (e.Id != except && IsMaking(e, catalog, item)))
+            .ToList();
     }
 
     /// <summary>
@@ -369,13 +533,13 @@ public static class WaitText
     /// <summary>
     /// The kernel's <c>OnItsWayToStorage</c> read off the snapshot: goods going home
     /// (<see cref="GoingHome"/>), or a run of the item in hand or waiting to be put down that is a job of
-    /// an order, whatever that order's state. Help in hand: a room waiting on it is not stuck. A run that
-    /// is no order's job is not counted, as the kernel does not count it: read as help, it hid a loop the
-    /// kernel says nobody will break.
+    /// an order, whatever that order's state, or a reactor's batch for a need. Help in hand: a room waiting on
+    /// it is not stuck. Any other run is not counted, as the kernel does not count it: read as help, it hid a
+    /// loop the kernel says nobody will break.
     /// </summary>
     private static bool InHand(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
         GoingHome(snapshot, catalog, item)
-        || snapshot.Executors.Any(e => e.RunOutput is { } output && output.Item == item
+        || snapshot.Executors.Any(e => IsMaking(e, catalog, item) || e.RunOutput is { } output && output.Item == item
             && e.CurrentTask is { } task && snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == task)));
 
     private static bool HoldIsFull(WorldSnapshot snapshot) =>
@@ -607,11 +771,15 @@ public static class WaitText
     private static string Pronoun(ItemDefinition item, long milliUnits) =>
         item.Unit == ItemUnit.Kilogram || milliUnits <= Units.MilliPerUnit ? "IT" : "THEM";
 
-    /// <summary><c>A</c>, <c>A AND B</c>, <c>A, B AND C</c>.</summary>
-    private static string Join(IReadOnlyList<string> names) => names.Count switch
+    /// <summary>An item's name in capitals by its id, or the id itself for one the catalog has lost.</summary>
+    private static string Name(ContentCatalog catalog, ItemId item) =>
+        catalog.Item(item) is { } definition ? Upper(definition) : item.Value.ToUpperInvariant();
+
+    /// <summary><c>A</c>, <c>A AND B</c>, <c>A, B AND C</c>, or with <c>OR</c> where any one would do.</summary>
+    private static string Join(IReadOnlyList<string> names, string last = "AND") => names.Count switch
     {
         0 => string.Empty,
         1 => names[0],
-        _ => string.Join(", ", names.Take(names.Count - 1)) + " AND " + names[^1],
+        _ => string.Join(", ", names.Take(names.Count - 1)) + $" {last} " + names[^1],
     };
 }

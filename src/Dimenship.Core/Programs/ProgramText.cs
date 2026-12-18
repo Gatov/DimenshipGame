@@ -30,7 +30,27 @@ public static class ProgramText
             return new[] { "(no instructions)" };
         }
 
-        var lines = new List<string>();
+        return Written(program, batch, catalog).Select(line => line.Text).ToList();
+    }
+
+    /// <summary>
+    /// The index in <see cref="Lines"/> of the line a reactor's batch came from: the first <c>make</c> of
+    /// <paramref name="recipe"/>, or of ordered stock when it is null. Null when the program has no such line,
+    /// as when it was changed while the batch it called is finished. Read off the same writing as the text, so
+    /// the line marked is never the one above it.
+    /// </summary>
+    public static int? LineOfMake(RoomProgram program, ContentCatalog catalog, SchematicId? recipe)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var at = Written(program, 1, catalog)
+            .FindIndex(line => recipe is { } made ? line.Step is MakeStep make && make.Recipe == made : line.Step is MakeOrderedStockStep);
+        return at < 0 ? null : at;
+    }
+
+    private static List<(string Text, ProgramStep? Step)> Written(RoomProgram program, int batch, ContentCatalog catalog)
+    {
+        var lines = new List<(string Text, ProgramStep? Step)>();
         Write(program.Body, batch, catalog, string.Empty, lines);
         return lines;
     }
@@ -99,31 +119,32 @@ public static class ProgramText
         });
 
     private static void Write(
-        IReadOnlyList<ProgramStep> steps, int batch, ContentCatalog catalog, string indent, List<string> lines)
+        IReadOnlyList<ProgramStep> steps, int batch, ContentCatalog catalog, string indent,
+        List<(string Text, ProgramStep? Step)> lines)
     {
         foreach (var step in steps)
         {
             switch (step)
             {
                 case WhenStep gate:
-                    lines.Add($"{indent}when {Words(gate.Condition, catalog)}");
+                    lines.Add(($"{indent}when {Words(gate.Condition, catalog)}", step));
                     Write(gate.Do, batch, catalog, indent + Indent, lines);
                     break;
                 case IfStep branch:
                     WriteIf(branch, "if", batch, catalog, indent, lines);
                     break;
                 case GetBatchStep:
-                    lines.Add($"{indent}get batch({batch})");
+                    lines.Add(($"{indent}get batch({batch})", step));
                     break;
                 case GetTotalNeededStep:
-                    lines.Add($"{indent}get total_needed");
+                    lines.Add(($"{indent}get total_needed", step));
                     break;
                 case MakeStep make:
                     var recipe = RecipeWords.Of(catalog.Schematics.Get(make.Recipe), item => Label(item, catalog));
-                    lines.Add($"{indent}make {recipe}, {Amount(make.Runs)}");
+                    lines.Add(($"{indent}make {recipe}, {Amount(make.Runs)}", step));
                     break;
                 case MakeOrderedStockStep stock:
-                    lines.Add($"{indent}make ordered stock, {Amount(stock.Runs)}");
+                    lines.Add(($"{indent}make ordered stock, {Amount(stock.Runs)}", step));
                     break;
                 default:
                     throw new InvalidOperationException($"A program step of type {step.GetType().Name} has no text.");
@@ -136,9 +157,10 @@ public static class ProgramText
     /// same depth, which is what it means: a list of choices tried in turn would otherwise march off the panel.
     /// </summary>
     private static void WriteIf(
-        IfStep branch, string opening, int batch, ContentCatalog catalog, string indent, List<string> lines)
+        IfStep branch, string opening, int batch, ContentCatalog catalog, string indent,
+        List<(string Text, ProgramStep? Step)> lines)
     {
-        lines.Add($"{indent}{opening} {Words(branch.Condition, catalog)}");
+        lines.Add(($"{indent}{opening} {Words(branch.Condition, catalog)}", branch));
         Write(branch.Then, batch, catalog, indent + Indent, lines);
         if (branch.Else is [IfStep next])
         {
@@ -146,7 +168,7 @@ public static class ProgramText
         }
         else if (branch.Else.Count > 0)
         {
-            lines.Add($"{indent}else");
+            lines.Add(($"{indent}else", null));
             Write(branch.Else, batch, catalog, indent + Indent, lines);
         }
     }

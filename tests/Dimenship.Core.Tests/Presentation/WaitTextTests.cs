@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Orders;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -353,6 +354,137 @@ public class WaitTextTests
 
         Assert.That(WaitText.Warnings(plan, two, Shipped.Catalog),
             Is.EqualTo(new[] { "NEEDS 210,000 kg HYDROGEN · ABOUT 88 HOURS TO GATHER" }), "87.5 hours, rounded");
+    }
+
+    // ---- A reactor, and the factories waiting for it (reactor program spec, Decision 6) ----------
+    // Each world here is one the engine reached: which of these is true turns on what the reactor's
+    // program came to, which a room written by hand would only repeat back.
+
+    private const long Kg = 1_000;
+
+    private static string After1(SimulationEngine engine, ExecutorId room)
+    {
+        engine.Advance(1);
+        return Text(engine.Snapshot, room);
+    }
+
+    /// <summary>An evidence bot first, with its metal in storage, and a bulkhead under it whose metal is not.</summary>
+    internal static SimulationEngine TechnicalMaterialsBehindMetal()
+    {
+        var engine = OrderEngine.WithHold(
+            new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg), new ItemAmount(DefaultVessel.Component, 4_000),
+            new ItemAmount(DefaultVessel.MatterMix, 20_000 * Kg));
+        OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000);
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+        engine.Advance(1);
+        return engine;
+    }
+
+    [Test]
+    public void AFactoryShortOfMetal_AReactorIsMaking_SaysSo()
+    {
+        var engine = OrderEngine.WithHold(
+            new ItemAmount(DefaultVessel.BasicMetals, 500 * Kg), new ItemAmount(DefaultVessel.Component, 4_000),
+            new ItemAmount(DefaultVessel.MatterMix, 10_000 * Kg));
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+
+        Assert.That(After1(engine, DefaultVessel.FactoryA), Is.EqualTo("NEEDS 300 kg BASIC METALS · BEING MADE"));
+    }
+
+    [Test]
+    public void AFactoryShortOfWhatAReactorWillGetTo_SaysWhatComesFirst()
+    {
+        Assert.That(Text(TechnicalMaterialsBehindMetal().Snapshot, DefaultVessel.FactoryA),
+            Is.EqualTo("NEEDS 35 kg TECHNICAL MATERIALS · REACTORS ARE MAKING BASIC METALS FIRST"));
+    }
+
+    [Test]
+    public void AFactoryShortOfWhatNoReactorCanMakeNow_SaysWhatTheReactorsNeed()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
+        OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000);
+
+        Assert.That(After1(engine, DefaultVessel.FactoryA), Is.EqualTo("NEEDS 35 kg TECHNICAL MATERIALS · REACTORS NEED MATTER MIX"));
+        Assert.That(Text(engine.Snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 250 kg MATTER MIX: MINING ONLY"));
+    }
+
+    [Test]
+    public void AReactorWithNeitherSource_NamesBoth_AndSoDoesTheFactoryWaitingForIt()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.Component, 4_000));
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+
+        Assert.That(After1(engine, DefaultVessel.ReactorA), Is.EqualTo("NEEDS MATTER MIX OR HYDROGEN"));
+        Assert.That(Text(engine.Snapshot, DefaultVessel.FactoryA),
+            Is.EqualTo("NEEDS 800 kg BASIC METALS · REACTORS NEED MATTER MIX OR HYDROGEN"));
+        Assert.That(Text(WithFullHold(engine.Snapshot), DefaultVessel.ReactorA),
+            Is.EqualTo("NEEDS MATTER MIX OR HYDROGEN · STORAGE IS FULL"), "the extractor has nowhere to put any (finding 2)");
+    }
+
+    [Test]
+    public void AReactorWhoseRecipeIsLocked_NamesIt_AndTheFactoryIsToldItStopsThem()
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
+        {
+            new ItemAmount(DefaultVessel.Component, 4_000), new ItemAmount(DefaultVessel.MatterMix, 10_000 * Kg),
+        }));
+        state.Progress.UnlockedSchematics.Remove(DefaultVessel.SeparateBasic);
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+
+        Assert.That(After1(engine, DefaultVessel.ReactorA), Is.EqualTo("BASIC METALS FROM MATTER MIX IS NOT UNLOCKED YET"));
+        Assert.That(Text(engine.Snapshot, DefaultVessel.FactoryA),
+            Is.EqualTo("NEEDS 800 kg BASIC METALS · REACTORS ARE STOPPED BY A LOCKED RECIPE"));
+    }
+
+    [Test]
+    public void AReactorWithNothingToDo_SaysNothingIsNeeded()
+    {
+        Assert.That(After1(Shipped.Engine(), DefaultVessel.ReactorA), Is.EqualTo("NOTHING NEEDED"));
+    }
+
+    /// <summary>
+    /// From the first batch to the bulkhead's own kit, the factory is told of help every tick: the moment
+    /// between a reactor's batches, or with the metal on its way home, is not nobody making it.
+    /// </summary>
+    [Test]
+    public void AFactoryWaitingForTwoLoadsOfMetal_IsNeverToldNobodyIsMakingIt()
+    {
+        var engine = OrderEngine.WithHold(
+            new ItemAmount(DefaultVessel.Component, 8_000), new ItemAmount(DefaultVessel.MatterMix, 20_000 * Kg));
+        OrderEngine.Program(engine, DefaultVessel.FactoryA, OrderEngine.Basic, 2);
+        OrderEngine.Order(engine, Bulkhead, 2_000);
+
+        var said = new HashSet<string>();
+        for (var tick = 0; tick < 1_000 && OrderEngine.Room(engine, DefaultVessel.FactoryA).Batch is null; tick++)
+        {
+            var text = After1(engine, DefaultVessel.FactoryA);
+            if (text.StartsWith("NEEDS", StringComparison.Ordinal))
+            {
+                said.Add(text[(text.LastIndexOf('·') + 2)..]);
+            }
+        }
+
+        Assert.That(said, Is.SubsetOf(new[] { "BEING MADE", "ON THE WAY" }));
+        Assert.That(said, Does.Contain("BEING MADE"));
+    }
+
+    // ---- A plan's raw materials -------------------------------------------------------------------
+
+    private static string Raw(RawNeed raw, params RawNeed[] beside) =>
+        WaitText.Raw(raw, Plan(new ItemAmount(Bulkhead, 1_000)) with { Raws = beside.Append(raw).ToList() }, Shipped.Catalog);
+
+    [Test]
+    public void ARawMaterial_SaysWhatStorageHas_AndWhereTheRestComesFrom()
+    {
+        var metal = new RawNeed(DefaultVessel.BasicMetals, 8_240 * Kg, 2_000 * Kg, RawSource.Reactors);
+        Assert.That(Raw(metal), Is.EqualTo("IN STORAGE 2,000 kg · REACTORS MUST MAKE 6,240 kg"));
+        Assert.That(Raw(new RawNeed(DefaultVessel.MatterMix, 31_250 * Kg, 12_000 * Kg, RawSource.MineOrWait), metal),
+            Is.EqualTo("IN STORAGE 12,000 kg · MINE MORE, OR WAIT ON HYDROGEN"));
+        Assert.That(Raw(new RawNeed(DefaultVessel.MatterMix, 7_000 * Kg, 500 * Kg, RawSource.MineOnly)),
+            Is.EqualTo("IN STORAGE 500 kg · MINING ONLY"));
+        Assert.That(Raw(metal with { InStorage = 0 }), Is.EqualTo("NONE IN STORAGE · REACTORS MUST MAKE 8,240 kg"));
+        Assert.That(Raw(new RawNeed(DefaultVessel.BasicMetals, 80 * Kg, 80 * Kg, RawSource.InStorage)), Is.EqualTo("IN STORAGE"));
     }
 
     // ---- A plan's warnings ----------------------------------------------------------------------

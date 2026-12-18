@@ -1,8 +1,10 @@
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Orders;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -79,6 +81,21 @@ public class ConstructionProgressTests
         Assert.That(
             (progress.Phase, progress.BlockedReason, progress.Order),
             Is.EqualTo((ConstructionPhase.Blocked, (PostponeReason?)PostponeReason.InsufficientEnergy, (OrderId?)order)));
+    }
+
+    /// <summary>
+    /// The metal a reactor makes for it is no job of the order, so the card keeps the phase its factory's job
+    /// gives it: queued until a kit is called, and never blocked while the metal is coming.
+    /// </summary>
+    [Test]
+    public void AConstructionOrderWaitingForMetalAReactorIsMaking_IsQueued()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.Component, 100_000), new ItemAmount(DefaultVessel.MatterMix, 50_000_000));
+        Build(engine, DefaultVessel.DockA);
+        engine.Advance(1);
+
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.ReactorA).Batch, Is.Not.Null, "fixture: a reactor is on it");
+        Assert.That(ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockA).Phase, Is.EqualTo(ConstructionPhase.Queued));
     }
 
     [Test]

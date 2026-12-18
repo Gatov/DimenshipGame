@@ -19,6 +19,18 @@ public sealed record RoomJobRow(OrderId Order, int Place, SchematicId Schematic,
 public sealed record ProgramChoice(ProgramId Id, string Label, IReadOnlyList<string> Lines, bool Current);
 
 /// <summary>
+/// One thing every order together needs the reactors to make, as a reactor's inspector lists it (reactor
+/// program spec, Decisions 2 and 6): how much storage lacks, how much of that is being made or on its way,
+/// and the orders that take it.
+/// <para>
+/// <paramref name="Behind"/> is what the reactors are making while none of this is coming, which is how a
+/// player sees that the order of a program's lines is what decides. Without it a list saying 35 kg needed and
+/// none coming reads as a reactor that forgot.
+/// </para>
+/// </summary>
+public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orders, ItemId? Behind);
+
+/// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
 /// and 11): the program's name and the text it runs, printed from the program's own tree with the
 /// room's batch size; the batch size; why it waits, in words; how its recent time went; and its jobs in
@@ -53,6 +65,21 @@ public sealed record RoomReport(
     /// </summary>
     public IReadOnlyList<ProgramChoice> Choices { get; init; } = Array.Empty<ProgramChoice>();
 
+    /// <summary>What every order together needs made, the same for every reactor since they share it; empty for a factory.</summary>
+    public IReadOnlyList<RoomNeedRow> Needs { get; init; } = Array.Empty<RoomNeedRow>();
+
+    /// <summary>What the program's words promise beyond what they say (<see cref="ProgramText.Notes"/>).</summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Whether the program calls the room's own batch (<see cref="ProgramText.UsesRoomBatch"/>). Where it does
+    /// not, the batch setting is not shown: a control that changes nothing teaches the player to distrust the rest.
+    /// </summary>
+    public bool UsesBatch { get; init; }
+
+    /// <summary>The index in <see cref="ProgramLines"/> of the <c>make</c> a reactor's batch is for, or null with no batch.</summary>
+    public int? CurrentLine { get; init; }
+
     /// <summary>The room's report, or null for an executor that is not a room or not in the snapshot.</summary>
     public static RoomReport? For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
     {
@@ -78,7 +105,27 @@ public sealed record RoomReport(
                 .Where(p => p.For == executor.Type)
                 .Select(p => new ProgramChoice(p.Id, p.Label, ProgramText.Lines(p, state.Batch, catalog), p.Id == state.Program))
                 .ToList(),
+            Notes = program is null ? Array.Empty<string>() : ProgramText.Notes(program),
+            UsesBatch = program is not null && ProgramText.UsesRoomBatch(program),
+            Needs = executor.Type == FacilityType.MatterReactor ? NeedsOf(snapshot, catalog) : Array.Empty<RoomNeedRow>(),
+            CurrentLine = program is not null && executor.Type == FacilityType.MatterReactor && state is { Kits: > 0, Recipe: { } recipe }
+                ? ProgramText.LineOfMake(program, catalog,
+                    snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == state.Job)) ? null : recipe)
+                : null,
         };
+    }
+
+    /// <summary>
+    /// What every order needs the reactors to make (<see cref="WorldSnapshot.Needs"/>), and for one none of
+    /// which is coming, what the first reactor on something else is making instead.
+    /// </summary>
+    private static IReadOnlyList<RoomNeedRow> NeedsOf(WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        var making = snapshot.Executors.Select(e => WaitText.Making(e, catalog)).OfType<ItemId>().ToList();
+        return snapshot.Needs
+            .Select(n => new RoomNeedRow(n.Item, n.Needed, n.Coming, n.Orders,
+                n.Coming == 0 && making.Count > 0 ? making[0] : null))
+            .ToList();
     }
 
     /// <summary>
