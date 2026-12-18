@@ -704,6 +704,25 @@ public abstract partial class NodeCard : Control
 
             _text.Text = text;
         }
+
+        /// <summary>
+        /// Sets both halves with an icon from any domain: a line whose subject changes kind with the
+        /// card's state (an unbuilt slot's phase is a status glyph, its preparing space the material's
+        /// item) cannot keep one domain. A null icon empties the slot and keeps its width.
+        /// </summary>
+        public void Set(StageIcon? icon, string text)
+        {
+            if (icon is { } shown)
+            {
+                _icon.SetIcon(shown.Domain, shown.Name);
+            }
+            else
+            {
+                _icon.Clear();
+            }
+
+            _text.Text = text;
+        }
     }
 
     /// <summary>A 4px bar with a right-aligned percentage in a fixed-width slot.</summary>

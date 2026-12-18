@@ -32,7 +32,8 @@ public sealed partial class ExecutorCard : NodeCard
     /// </summary>
     private readonly bool _buildable;
 
-    private Label _detail = null!;
+    private IconRow _detail = null!;
+    private RecipeRow _recipe = null!;
     private Label _queue = null!;
     private CardMeter _run = null!;
     private CardGauge _hold = null!;
@@ -57,7 +58,11 @@ public sealed partial class ExecutorCard : NodeCard
 
     protected override void BuildBody(VBoxContainer column)
     {
-        _detail = Row(column, ShellPalette.TextDim);
+        // One of the two shows at a time: the recipe in icons while the facility is set up for one,
+        // the words (with an icon where one says something) for everything else.
+        _detail = Row(column, "status", ShellPalette.TextDim);
+        _recipe = new RecipeRow();
+        column.AddChild(_recipe);
         _queue = Row(column, ShellPalette.TextFaint, reading: true);
         _run = Meter(column, ShellPalette.StateOk);
 
@@ -124,16 +129,40 @@ public sealed partial class ExecutorCard : NodeCard
         // A built pad with a craft out spends the line on the mission instead, in the words its
         // inspector controls use: MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
         // the site, and says nothing about the one thing the pad is doing.
+        //
+        // A built facility set up for a recipe draws it in icons (RecipeRow): the words were cut on
+        // every card. One set up for nothing keeps its words, since there is nothing to draw, and a
+        // pad's line never had a recipe to show.
         var progress = executor.Built ? null : ConstructionProgress.For(snapshot, _id);
-        _detail.Text = progress is null
-            ? mission is not null
-                ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"
-                : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}"
-            : space.State == SpaceState.Preparing
-                ? Preparing(space)
-                : progress.Phase == ConstructionPhase.Unplanned && _buildable
-                    ? "DOUBLE-CLICK TO BUILD"
-                    : Phase(progress, snapshot);
+        var recipe = progress is null && mission is null && (condition.Setup ?? condition.SwitchingTo) is not null;
+        _recipe.Visible = recipe;
+        _detail.Visible = !recipe;
+        if (recipe)
+        {
+            _recipe.Set(condition.Setup, condition.SwitchingTo);
+        }
+        else if (progress is null)
+        {
+            _detail.Set(
+                (StageIcon?)null,
+                mission is not null
+                    ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"
+                    : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}");
+        }
+        else if (space.State == SpaceState.Preparing)
+        {
+            _detail.Set(
+                snapshot.PreparationMaterial is { } fitting ? new StageIcon("item", fitting.Value) : null,
+                Preparing(space, snapshot.PreparationMaterial is not null));
+        }
+        else if (progress.Phase == ConstructionPhase.Unplanned && _buildable)
+        {
+            _detail.Set((StageIcon?)null, "DOUBLE-CLICK TO BUILD");
+        }
+        else
+        {
+            _detail.Set(StageIcons.For(progress.Phase), Phase(progress, snapshot));
+        }
         TooltipText = progress is null
             ? Conditions.Explain(condition)
             : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
@@ -212,14 +241,15 @@ public sealed partial class ExecutorCard : NodeCard
     }
 
     /// <summary>
-    /// A space being prepared, as <c>PREPARING 4/6</c>: bulkheads fitted of the price fixed when it
+    /// A space being prepared, as <c>4/6</c> beside the material's icon, or <c>PREPARING 4/6</c> where
+    /// the snapshot names no material to draw (<paramref name="iconShown"/> false): bulkheads fitted of the price fixed when it
     /// started, in whole units. Fitted is rounded down, by integer division, because the space is
     /// ready only at the whole price, and a count rounded up would read 6/6 over a slot that still
     /// cannot be built in. This line and not the construction phase, which would say UNBUILT or
     /// DOUBLE-CLICK TO BUILD of a slot whose hull is not yet there to build on.
     /// </summary>
-    private static string Preparing(SpaceReading space) =>
-        $"PREPARING {space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
+    private static string Preparing(SpaceReading space, bool iconShown) =>
+        $"{(iconShown ? string.Empty : "PREPARING ")}{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
 
     /// <summary>
     /// Where an unbuilt slot's construction has got to, in one word. The same vocabulary the
