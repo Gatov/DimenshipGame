@@ -32,6 +32,7 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly VBoxContainer _choices;
     private readonly SpinBox _batch;
     private readonly Label _wait;
+    private readonly IconSlot _waitIcon;
     private readonly VBoxContainer _time;
     private readonly VBoxContainer _jobs;
     private readonly Label _feedback;
@@ -83,7 +84,12 @@ public sealed partial class RoomControls : VBoxContainer
         };
         batchRow.AddChild(_batch);
 
+        // The wait's icon before its name, as the inspector's STATUS row carries its icon: the card
+        // shows this icon alone, and this row is where its words stand beside it.
         var waitRow = Row("WAIT");
+        _waitIcon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
+        waitRow.AddChild(_waitIcon);
+        waitRow.MoveChild(_waitIcon, 0);
         _wait = Reading(waitRow);
         _wait.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
@@ -132,14 +138,19 @@ public sealed partial class RoomControls : VBoxContainer
             _syncing = false;
         }
 
+        var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
-        _wait.AddThemeColorOverride("font_color", report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn);
+        _wait.AddThemeColorOverride("font_color", waitColor);
+        var wait = StageIcons.For(snapshot.Executors.First(e => e.Id == room).Room!.Wait);
+        _waitIcon.SetIcon(wait.Domain, wait.Name);
+        _waitIcon.SetTint(waitColor);
 
-        Lines(_time, report.Time.Count == 0 ? new[] { ("NOT MEASURED YET", string.Empty, false) }
-            : report.Time.Select(t => (Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
+        Lines(_time, report.Time.Count == 0 ? new[] { ((StageIcon?)null, "NOT MEASURED YET", string.Empty, false) }
+            : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
-        Lines(_jobs, report.Jobs.Count == 0 ? new[] { ("NO JOBS", string.Empty, false) }
+        Lines(_jobs, report.Jobs.Count == 0 ? new[] { ((StageIcon?)null, "NO JOBS", string.Empty, false) }
             : report.Jobs.Select(j => (
+                Output(j.Schematic),
                 $"{j.Place + 1}  {Labels.Makes(j.Schematic)} · {OrderList.NameOf(snapshot, ShellContent.Catalog, j.Order)}{(j.Held ? " · HELD" : string.Empty)}",
                 $"{j.Made}/{j.Runs}{(j.Now ? "  ← NOW" : string.Empty)}",
                 j.Now)).ToArray());
@@ -212,8 +223,17 @@ public sealed partial class RoomControls : VBoxContainer
         return label;
     }
 
-    /// <summary>Sets a list of name-and-reading lines, reusing the labels while the count holds.</summary>
-    private static void Lines(VBoxContainer body, IReadOnlyList<(string Name, string Value, bool Now)> lines)
+    /// <summary>A job's output as its item icon, which the card's recipe row ends on.</summary>
+    private static StageIcon? Output(SchematicId schematic) =>
+        ShellContent.Catalog.Schematics.TryGet(schematic, out var made)
+            ? new StageIcon("item", made.Output.Item.Value)
+            : null;
+
+    /// <summary>
+    /// Sets a list of icon, name and reading lines, reusing the nodes while the count holds. The icon's
+    /// slot keeps its width when it is empty, so every name starts at the same x.
+    /// </summary>
+    private static void Lines(VBoxContainer body, IReadOnlyList<(StageIcon? Icon, string Name, string Value, bool Now)> lines)
     {
         if (body.GetChildCount() != lines.Count)
         {
@@ -227,6 +247,7 @@ public sealed partial class RoomControls : VBoxContainer
             {
                 var row = new HBoxContainer();
                 row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+                row.AddChild(new IconSlot(IconSlot.RowSize, ShellPalette.TextDim));
                 var name = new Label
                 {
                     SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -245,11 +266,21 @@ public sealed partial class RoomControls : VBoxContainer
         for (var i = 0; i < lines.Count; i++)
         {
             var row = body.GetChild(i);
-            var name = row.GetChild<Label>(0);
+            var icon = row.GetChild<IconSlot>(0);
+            if (lines[i].Icon is { } shown)
+            {
+                icon.SetIcon(shown.Domain, shown.Name);
+            }
+            else
+            {
+                icon.Clear();
+            }
+
+            var name = row.GetChild<Label>(1);
             name.Text = lines[i].Name;
             name.TooltipText = lines[i].Name;
             name.AddThemeColorOverride("font_color", lines[i].Now ? ShellPalette.TextPrimary : ShellPalette.TextDim);
-            var value = row.GetChild<Label>(1);
+            var value = row.GetChild<Label>(2);
             value.Text = lines[i].Value;
             value.AddThemeColorOverride("font_color", lines[i].Now ? ShellPalette.StateOk : ShellPalette.TextPrimary);
         }

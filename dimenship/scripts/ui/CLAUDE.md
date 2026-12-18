@@ -182,3 +182,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   both the inspector's PURPOSE row and the construction preview's capability line — content, never
   derived from `FacilityType`, so a fifth facility kind is a content edit and not a code change. See
   `docs/superpowers/specs/2026-09-13-vessel-construction-interface-design.md`.
+- **`StageIcons` is the one table of which icon a stage is drawn with** (`docs/superpowers/specs/2026-12-18-base-graph-icons-design.md`,
+  Decision 1): a built facility (a pad with its craft away is `active`; a room by its own `RoomWait`; anything else by its
+  standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. `Conditions.Standing`
+  takes its icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
+  these icons without words; **the inspector is where every one appears beside its words** (STATUS, SETUP's output,
+  WAIT, the TIME and JOBS rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.

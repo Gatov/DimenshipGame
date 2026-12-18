@@ -440,7 +440,12 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             return;
         }
 
-        Row("SETUP", Conditions.Setup(condition));
+        // The output's icon beside the recipe in words: the card draws the recipe in icons alone, and
+        // this is where the player learns which icon is which.
+        Row("SETUP", Conditions.Setup(condition), ShellPalette.TextPrimary, null,
+            condition.Setup is { } setup && ShellContent.Catalog.Schematics.TryGet(setup, out var made)
+                ? new IconRef("item", made.Output.Item.Value)
+                : null);
         Power(executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)

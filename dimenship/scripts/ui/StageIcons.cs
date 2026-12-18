@@ -107,7 +107,8 @@ public static class StageIcons
         _ => Idle,
     };
 
-    private static StageIcon For(RoomWait wait) => wait switch
+    /// <summary>A room's wait alone, which the inspector's WAIT row draws beside the same words the card's tooltip carries.</summary>
+    public static StageIcon For(RoomWait wait) => wait switch
     {
         RoomWait.None => Active,
         RoomWait.OrdersHeld => Paused,

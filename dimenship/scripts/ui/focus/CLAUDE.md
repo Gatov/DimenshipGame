@@ -75,7 +75,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   coordinates**, within `GraphGrid.LaneMarginX` and `LaneMarginY`; `BaseGraphFocus` moves every card
   and every route point by that margin as it reaches the canvas, in `Place` and `Routes` and nowhere
   else, so the belts, the hit test and the camera read canvas coordinates that start at zero. A
-  wide `StorageCard` lays its contents across as cells, a name over a quantity, two a column. The
+  wide `StorageCard` lays its contents across as cells, an item's icon over its quantity, two a column (names in the card's tooltip; see the icons bullet below). The
   vessel crosses nowhere (the four-row vessel before it crossed twice, the six-row one 5, the
   per-edge router 11) and `OnTheShippedVessel_NoTwoEdgesCross` holds that. **To add a facility, give
   it the next column of its row and lengthen both spans in the same edit**; the loader refuses a
@@ -113,7 +113,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **The hangar is a card on the base graph, docked to the pads by clamps, and the selected card has a
   halo.** `StorageCard` says HANGAR rather than HOLD for exactly the storage some executor names as its
   hangar (read off the snapshot, so a renamed archetype changes nothing) and lists bots alone, counted
-  (`EXTRACTION BOT ×2`), because the snapshot lists every item in every storage and a hangar's first
+  (its icon and `×2`), because the snapshot lists every item in every storage and a hangar's first
   rows were matter mix, hydrogen and basic metals at nothing, which it can never hold. A pad is joined
   to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
   that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),
@@ -154,5 +154,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   A **bare** slot is `NodeCard.SetBare`: body, badge and dashed outline hidden, a `ShellTheme.BareSlot`
   plate (`BgSlot` edged in the `Border` hairline, no new colour) that still selects and wears the halo,
   and its double-click only selects. A **preparing** slot is an unbuilt card whose detail line reads
-  `PREPARING 4/6` (fitted in whole units, rounded down), and its double-click opens its active
+  `4/6` beside the material's icon (fitted in whole units, rounded down; `PREPARING 4/6` when the snapshot names no material), and its double-click opens its active
   preparation order (`SpacePreparation.Order`), if any. On a vessel with no bare slot every line is drawn and every card is as before.
+- **The cards read in icons; the inspector teaches them** (`docs/superpowers/specs/2026-12-18-base-graph-icons-design.md`).
+  Words that were cut to an ellipsis at the resting zoom became icons. A card's headline (`NodeCard.Status` with a
+  `StageIcon`) draws a stage icon in the reading's colour, from `StageIcons`, then an item icon where the reading is an
+  amount: a room missing material reads `[queue] [item] 800 kg`, Scrap a cancel left `[outgoing] [scrap] {amount}`,
+  waiting for a delivery `DELIVERY`, goods leaving `LEAVING`, anything else the standing's own short words. The wait
+  sentence stays in the tooltip (`Conditions.Explain`) and the inspector. A facility set up for a recipe draws it as a
+  `RecipeRow` (`[inputs] → [output]`, and `» [next recipe]` during a changeover; `»` because the IBM Plex faces
+  certainly carry it), rebuilt only when the recipes change; one set up for nothing, a pad at rest included, keeps its
+  words. An unbuilt slot's phase line is the phase icon and its word; `DOUBLE-CLICK TO BUILD` stays words. A storage
+  card's cells and rows are an icon and a quantity, and its tooltip lists the names, never an amount (a tooltip
+  already showing is not redrawn). The mark for material nothing will bring is issue #94, which gives it `status/alert`.
