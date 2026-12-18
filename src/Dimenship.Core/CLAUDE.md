@@ -179,8 +179,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
 
 - Adding a `RngDomain` is append-only. Inserting one in the middle re-points every existing save.
 - Facilities with `commandable: false` (the Emergency Hydrogen Extractor) must stay unschedulable —
-  no scenario may queue a task on one, and no program may target one. This is a GDD rule, stated
-  three times.
+  their one task is the standing order the seeder gives them from their configuration, no order's job
+  runs in one (only a room takes a job, and `EngineOrderWorld.IsRoom` asks `Commandable`), and no
+  program may target one. This is a GDD rule, stated three times. (Scenarios queue no tasks since
+  rooms run programs, so the old "no scenario may queue a task on one" has nothing left to forbid.)
 - The order planner refuses recipes that go round in a loop (`The recipes that make {item} go round in
   a loop.`) rather than recursing; it is a walk over items, users first, and never a depth-first descent.
 - **A recipe is chosen by what can pay for it** (`2026-12-16-kilogram-economy-design.md`, Decision 5;

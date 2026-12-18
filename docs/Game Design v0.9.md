@@ -132,7 +132,7 @@ The Vessel SCADA Schematic is a fixed or authored blueprint-like graph represent
 | Filter overlay | Yes | Switch between energy, materials, data/evidence, drones, and stabilization views. |
 | Highlight dependency chain | Yes | Show why a selected quest, process, or facility is blocked. |
 | Acknowledge or pin warning | Yes | Manage player attention without hiding unresolved problems. |
-| Edit production priorities directly on graph | No for MVP | Use Operations page instead. |
+| Place, rank or hold orders directly on graph | No for MVP | Use the Operations page instead: one ranked list of orders, placed, ranked, held and cancelled there. There are no production priorities; an order's rank decides what is made first. |
 | Draw new lines or move facilities | No | Avoid graph-editor scope and layout complexity. |
 | Edit robot doctrines on graph | No | Use Robotics / Doctrine page instead. |
 
@@ -156,7 +156,7 @@ The schematic must show cause, not only state. A weak version says “Factory 70
 | Output blocked | 4% |
 | Current job | Drone Armor Plate x3 |
 | Affected operations | Breach Drone Refit; Quest Operation: Guarded Archive Access |
-| Suggested page | Operations > Production Priorities |
+| Suggested page | Operations (the ranked order list) |
 
 ### 5.7 Visual Language
 
@@ -324,7 +324,7 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
 
 > **Recovery after a loss**  
-> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe and its kilogram prices it takes about 77 game minutes, measured from a pad and an empty hold (`docs/Dimenship Balance.md`, Hydrogen, the way back).
+> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/Dimenship Balance.md`, Hydrogen, the way back).
 
 ## 6. Base Layer Without Base-Building
 
@@ -592,7 +592,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Specialized Construction Unit | A Factory-built item that installs into a target facility's upgrade socket to build or upgrade it in place. | Vessel progression without freeform placement. |
 
 > **Final design recommendation**  
-> Build the SCADA vessel schematic as a diagnostic and navigational overview first. Let it reveal the health of the system, not become the system editor. The planning depth should remain in the scheduler, doctrine editor, production priorities, robotics screen, research queue, storage management, and Case Board.
+> Build the SCADA vessel schematic as a diagnostic and navigational overview first. Let it reveal the health of the system, not become the system editor. The planning depth should remain in the scheduler, doctrine editor, the Operations page's ranked orders, robotics screen, research queue, storage management, and Case Board.
 
 ## Appendix 1
 

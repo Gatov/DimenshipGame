@@ -119,7 +119,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   health is NOMINAL, ATTENTION, BLOCKED, CRITICAL or the driver's fault. The attention summary
   counts blocked facilities and lines (U3) plus `WorldSnapshot.Alerts`, skipping an
   `ExecutorBlocked` alert the derived reading already covers, and each press opens the next item.
-  That spec
+  The UX review spec named above
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
   `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
   headings no longer use `StateWarn`. A new campaign starts paused, and a concept view's

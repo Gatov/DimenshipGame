@@ -609,7 +609,8 @@ from the owner's decisions and the build's rulings:
   changed only the evidence-bot wait (about 142 s at ×5) the re-recorded checkpoints give. The demo plays at
   batch 1 only.
 - **Random play (Tasks 8, 12).** Task 8's final run was seeds 1 to 500 a vessel plus earlier failing seeds;
-  the full run of 2,000 a vessel is run once on the final code, after Task 12. Every quick-suite run filters
+  the full run of 2,000 a vessel is run on the final code, after Task 12; it passed on 4e51f38, as did the
+  rehearsal (exit 0, no findings), and ruling R35 repeats both after the final fix wave. Every quick-suite run filters
   `TestCategory!=Slow`, because a name filter alone pulled the 2,000-seed runs in.
 - **The composer (Tasks 10, 11).** Task 10 built `OrderComposerModel` beside the old `ComposerModel`, so the
   Godot project kept compiling; Task 11 moved the screen onto it and deleted the old one.
@@ -619,3 +620,7 @@ from the owner's decisions and the build's rulings:
 - **Task 9's player.** The improved controller went with priority levels; the unfinished players eject
   Matter Mix when storage is full and cancel an order a room has said for a minute nobody is making.
 - **Task 13.** The rehearsal (Step 3) is run by the controller after its own long test run, not in this task.
+- **The final fix wave (after Task 13).** An order for a slot reads DELIVERING, and its slot IN TRANSIT, only
+  while its goods are moving; otherwise it waits in the rooms' words (`OrderReading.Delivering` and `HelpComing`,
+  `ConstructionPhase.Waiting`, appended). A held construction order reads HELD on its slot (`ConstructionPhase.Held`,
+  appended; ruling R33). Both are in the spec's list.

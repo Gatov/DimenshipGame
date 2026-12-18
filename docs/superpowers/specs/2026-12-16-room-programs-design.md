@@ -401,8 +401,9 @@ are the build's, recorded in its ledger.
 - **A job cannot move and a quantity cannot change; cancel and order again.** Cancel turns a factory's run
   in hand into Scrap, 90% back, and a reactor's run finishes (Decision 9, as designed). Rooms start on
   Basic, batch 1. Double-booking is shown, never fixed, and no rule protects the player from poor planning.
-- **Numbers are preliminary; tuning comes later** (the owner, 2026-12-17). From Task 10 on nothing was
-  timed: no timing comparison, tick-cost run or finishing-time table. The first measurements, taken at
+- **Numbers are preliminary; tuning comes later** (the owner, 2026-12-17). Task 10 reported the demo's beat
+  lengths, read off its re-recorded checkpoints; after the owner's decision of 2026-12-17 nothing was timed: no
+  timing comparison, tick-cost run or finishing-time table. The first measurements, taken at
   Tasks 5, 8 and 9, are in `docs/reviews/2026-12-16-room-programs-first-measurements.md`. The demo plays at
   batch 1 only, and its evidence-bot beat is 709 ticks where it was 406 (about 142 s at ×5).
 - **A passively made good is neither a job nor a shortage in a plan.** "Mining only" would be false for
@@ -431,3 +432,14 @@ are the build's, recorded in its ledger.
 - **A changeover under way when a call comes**: a call toward the same recipe takes it over, one back to the
   recipe the room is set up for abandons it, and one toward a third restarts it.
 - The composer is `OrderComposerModel`. Refusals name items, rooms and recipes in the player's words.
+- **An order sending goods to a slot reads DELIVERING only while its goods are moving** (final fix wave, item 1):
+  a delivery of it under way, or free stock in storage for it by the call's own order. Otherwise it reads
+  `WAITING: NONE IN STORAGE` with `NOBODY IS MAKING IT`, `ON THE WAY` or `BEING MADE`, by the kernel's own answer of
+  whether help is coming, and the slot's card reads the same words. It read DELIVERING for ever when another
+  delivery had taken the stock or the player had ejected it. Nothing is repaired: the order waits.
+- **A held construction order reads HELD on its slot** (ruling R33; final fix wave, item 2), as the order list
+  reads it; the card read QUEUED or PRODUCING. A construction order's phase is not a ladder that only climbs:
+  a hold, a release whose rooms let go of their batches, and a unit taken or ejected each move it back.
+- **The checks on the final code.** The 2,000-seed random play (both vessels) and the exported build's
+  rehearsal both ran clean on 4e51f38, the code the final review read (rehearsal exit 0, no findings). Ruling
+  R35 repeats both once more after the final fix wave, which changed kernel files.

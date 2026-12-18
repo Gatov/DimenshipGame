@@ -1,7 +1,8 @@
 Status: recorded 2026-12-16 after the co-input room change; brought up to date 2026-12-18, when the room
 programs were built (`docs/superpowers/specs/2026-12-16-room-programs-design.md`). Sections 1, 3, 4, 5, 6, 8
 and 10 are **closed**, each marked with why; section 2 is kept for the record; section 7's reading has changed;
-section 9 stands. What stands on the room programs is listed first, under "Standing".
+section 9 stands. What stands on the room programs is listed first, under "Standing", and was brought up to
+date again after the final fix wave of 2026-12-18 (`.superpowers/sdd/2026-12-16-room-programs/final-findings.md`).
 
 # Known issues
 
@@ -36,6 +37,29 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Text is small at 1024x768.**
 - **Godot prints an ObjectDB leak warning at exit** (and "1 resources still in use"), on every run, the
   checkpoint check included. Older than the room programs.
+- **VIEW ORDER may not scroll the order list to the order on a real mouse press** (unconfirmed). One process
+  frame may fall before the list's container has sorted its cards (`OperationsFocus`), so the scroll would aim
+  at a card not yet placed. The capture tour, which presses the button from code, saw it scroll; nobody has seen
+  a press by hand miss. To be hardened if the owner's play sees it.
+- **An order may name an already built room as its delivery place, and its goods then go straight home.**
+  The kernel does not refuse one at placing (the owner's to decide). No screen can place one: the composer and
+  the inspector send goods to storage or to an unbuilt slot.
+- **The content version is still 0.3.0 though the content changed** with the room programs (the owner's to
+  decide). A save names its content by that version, so a save from before reads as the same content.
+- **An armed CANCEL disarms in the tick between two runs.** The armed CANCEL says what the second press costs,
+  the Scrap warning while a run would become Scrap and a plain confirmation otherwise (`OrderList.ArmedCancel`);
+  in the tick between two runs that changes, the card disarms, and the player presses twice again.
+- **The export command wrote the build and then did not exit.** On the room programs' last export
+  (`tools/export-demo.sh` at 4e51f38) Godot wrote the whole build and then stayed running until its 15-minute
+  limit ended it; the build was complete and its fourteen checkpoints loaded. Seen once; not investigated.
+- **`schematics.json` still says "a priority" in a note**, though there is no priority. Content is not edited in
+  this wave; the note is the owner's to reword with the next content change.
+- **Formulas written twice, which can drift apart.** Each is right today and is checked by tests, but each lives
+  in two places with nothing making them one: a job's runs left (`RoomList.RunsLeft`, and the save's batch check
+  and the projections that count runs), the gate on what a room sends home (`StorageMath.SendingHome` and the
+  rooms' own step), what fits in a room (`StorageMath.RoomToSend` and the call's own reading), and whether help is
+  coming, which the kernel answers (`SomebodyMakes`) and `WaitText` re-derives to choose between ON THE WAY and
+  BEING MADE. A change to one without the other would make a screen say something the kernel does not do.
 
 ## Before the room programs
 
