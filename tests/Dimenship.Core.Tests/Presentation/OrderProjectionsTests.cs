@@ -107,6 +107,8 @@ public class OrderProjectionsTests
         Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.MissionDockConstructionUnit));
         Assert.That(quote.MadeAt, Is.EqualTo(plan.Jobs[^1].Room));
         Assert.That(quote.FromHold, Is.EqualTo(plan.Uses.Select(u => new ItemAmount(u.Item, u.Quantity))));
+        Assert.That(quote.Raws, Is.Not.Empty, "fixture: it takes metal");
+        Assert.That(quote.RawWords, Is.EqualTo(plan.Raws.Select(r => WaitText.Raw(r, plan, engine.Catalog))));
         Assert.That(quote.Short, Is.Empty);
         Assert.That(quote.Notes, Is.Empty);
         Assert.That(quote.Committable, Is.True);

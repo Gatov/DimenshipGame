@@ -56,6 +56,31 @@ public class OrderComposerModelTests
         Assert.That(model.Plan!.Jobs.Single(j => j.Schematic == job.Schematic).Room, Is.EqualTo(other), "and a new quantity keeps it");
     }
 
+    /// <summary>
+    /// An order for goods plans factory work and names its raw materials; only an order for a reactor's own
+    /// goods has a job in one, and then the player picks which (reactor program spec, Decisions 1 and 5).
+    /// </summary>
+    [Test]
+    public void AReactorJobsRoom_IsPickedOnlyForAStockOrder()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(ReactorB);
+        var model = vessel.OrderComposer();
+
+        Produce(model, new ItemId("bulkhead"), 20);
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Plan!.Jobs.Select(j => j.Room), Has.None.EqualTo(ReactorA).And.None.EqualTo(ReactorB));
+        Assert.That(model.Plan.Raws.Select(r => r.Item), Does.Contain(BasicMetals));
+
+        Produce(model, BasicMetals, 500);
+        model.Refresh(vessel.Engine.Snapshot);
+        var job = model.Plan!.Jobs.Single();
+        var other = job.Room == ReactorA ? ReactorB : ReactorA;
+        model.SetRoom(job.Schematic, other);
+        model.Refresh(vessel.Engine.Snapshot);
+        Assert.That(model.Plan!.Jobs.Single().Room, Is.EqualTo(other));
+    }
+
     [Test]
     public void TheComposer_OffersScrapRecyclingAsARecipe()
     {

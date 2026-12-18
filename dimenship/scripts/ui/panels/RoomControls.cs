@@ -13,7 +13,10 @@ namespace Dimenship.Ui;
 /// A room's program, batch, wait, time and jobs in the inspector (room programs spec, "What the player
 /// sees" and Decisions 2, 10 and 11): the program's name and the text it runs, CHANGE listing the
 /// catalog's programs each with its own text at the room's batch (the current one marked CURRENT), a batch stepper from 1 to 99, the wait in words, the time
-/// shares, and the jobs in the order the room works them with the current one marked.
+/// shares, and the jobs in the order the room works them with the current one marked. A reactor shows what
+/// every order needs made above its jobs, which are stock orders only, and the line of its program its batch
+/// came from (reactor program spec, Decisions 3 and 6). BATCH is shown only where the program calls the
+/// room's batch, and CHANGE only where there is another program to change to.
 /// <para>
 /// Every reading is <see cref="RoomReport"/>'s, and every change is one <see cref="SetRoomProgram"/>
 /// through <see cref="ShellActions.Execute"/>, whose refusal is shown as the kernel worded it. Built
@@ -28,12 +31,16 @@ public sealed partial class RoomControls : VBoxContainer
 
     private readonly Label _program;
     private readonly Button _change;
-    private readonly Label _programText;
+    private readonly VBoxContainer _programText;
     private readonly VBoxContainer _choices;
+    private readonly HBoxContainer _batchRow;
     private readonly SpinBox _batch;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
     private readonly VBoxContainer _time;
+    private readonly Label _needsHead;
+    private readonly VBoxContainer _needs;
+    private readonly Label _jobsHead;
     private readonly VBoxContainer _jobs;
     private readonly Label _feedback;
 
@@ -58,15 +65,15 @@ public sealed partial class RoomControls : VBoxContainer
         };
         programRow.AddChild(_change);
 
-        _programText = ProgramLines();
+        _programText = Listing();
         AddChild(_programText);
 
         _choices = new VBoxContainer { Visible = false };
         _choices.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(_choices);
 
-        var batchRow = Row("BATCH");
-        batchRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _batchRow = Row("BATCH");
+        _batchRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _batch = new SpinBox
         {
             MinValue = 1,
@@ -82,7 +89,7 @@ public sealed partial class RoomControls : VBoxContainer
                 Issue(new SetRoomProgram(_room, _current, (int)value));
             }
         };
-        batchRow.AddChild(_batch);
+        _batchRow.AddChild(_batch);
 
         // The wait's icon before its name, as the inspector's STATUS row carries its icon: the card
         // shows this icon alone, and this row is where its words stand beside it.
@@ -98,7 +105,14 @@ public sealed partial class RoomControls : VBoxContainer
         _time.AddThemeConstantOverride("separation", 0);
         AddChild(_time);
 
-        AddChild(ShellTheme.Text("JOBS", ShellTheme.Caption));
+        _needsHead = ShellTheme.Text("NEEDED", ShellTheme.Caption);
+        AddChild(_needsHead);
+        _needs = new VBoxContainer();
+        _needs.AddThemeConstantOverride("separation", 0);
+        AddChild(_needs);
+
+        _jobsHead = ShellTheme.Text("JOBS", ShellTheme.Caption);
+        AddChild(_jobsHead);
         _jobs = new VBoxContainer();
         _jobs.AddThemeConstantOverride("separation", 0);
         AddChild(_jobs);
@@ -125,10 +139,17 @@ public sealed partial class RoomControls : VBoxContainer
         }
 
         _room = room;
-        _current = snapshot.Executors.First(e => e.Id == room).Room!.Program;
+        var executor = snapshot.Executors.First(e => e.Id == room);
+        _current = executor.Room!.Program;
 
-        _program.Text = $"{report.Program.ToUpperInvariant()} · BATCH {report.Batch}";
-        _programText.Text = string.Join("\n", report.ProgramLines);
+        _program.Text = report.Program.ToUpperInvariant() + (report.UsesBatch ? $" · BATCH {report.Batch}" : string.Empty);
+        Fill(_programText, report.ProgramLines, report.CurrentLine);
+        _programText.TooltipText = string.Join("\n", report.Notes);
+        _batchRow.Visible = report.UsesBatch;
+
+        // One program is nothing to change to: a list holding only the current one taught nothing.
+        _change.Visible = report.Choices.Count > 1;
+        _choices.Visible &= _change.Visible;
         FillChoices(report.Choices);
 
         if (!_batch.GetLineEdit().HasFocus() && (int)_batch.Value != report.Batch)
@@ -141,19 +162,50 @@ public sealed partial class RoomControls : VBoxContainer
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
         _wait.AddThemeColorOverride("font_color", waitColor);
-        var wait = StageIcons.For(snapshot.Executors.First(e => e.Id == room).Room!.Wait);
+        var wait = StageIcons.For(executor.Room.Wait);
         _waitIcon.SetIcon(wait.Domain, wait.Name);
         _waitIcon.SetTint(waitColor);
 
         Lines(_time, report.Time.Count == 0 ? new[] { ((StageIcon?)null, "NOT MEASURED YET", string.Empty, false) }
             : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
+        var reactor = executor.Type == FacilityType.MatterReactor;
+        _needsHead.Visible = _needs.Visible = reactor;
+        if (reactor)
+        {
+            Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }
+                : report.Needs.SelectMany(Need).ToArray());
+        }
+
+        // A reactor's jobs are the stock ordered in it. What it makes for a need is no order's, so an empty
+        // list here beside a reactor at work would read as a fault; the needs above say what it is on.
+        _jobsHead.Text = reactor ? "STOCK ORDERED HERE" : "JOBS";
+        _jobsHead.Visible = _jobs.Visible = !reactor || report.Jobs.Count > 0;
         Lines(_jobs, report.Jobs.Count == 0 ? new[] { ((StageIcon?)null, "NO JOBS", string.Empty, false) }
             : report.Jobs.Select(j => (
                 Output(j.Schematic),
                 $"{j.Place + 1}  {Labels.Makes(j.Schematic)} · {OrderList.NameOf(snapshot, ShellContent.Catalog, j.Order)}{(j.Held ? " · HELD" : string.Empty)}",
                 $"{j.Made}/{j.Runs}{(j.Now ? "  ← NOW" : string.Empty)}",
                 j.Now)).ToArray());
+    }
+
+    /// <summary>
+    /// One need as two lines: how much for how many orders, then what of it is coming or what is made first.
+    /// Two because the inspector is 320 wide, and one line of it all would cut the item's name to nothing.
+    /// </summary>
+    private static IEnumerable<(StageIcon? Icon, string Name, string Value, bool Now)> Need(RoomNeedRow need)
+    {
+        var icon = new StageIcon("item", need.Item.Value);
+        var orders = need.Orders == 1 ? "1 ORDER" : $"{need.Orders} ORDERS";
+        yield return (icon, Labels.Item(need.Item), need.Needed > 0 ? $"{Labels.ShortQuantity(need.Item, need.Needed)} · {orders}" : "NOTHING MORE", false);
+        if (need.Coming > 0)
+        {
+            yield return (null, string.Empty, $"{Labels.ShortQuantity(need.Item, need.Coming)} BEING MADE", true);
+        }
+        else if (need.Behind is { } first)
+        {
+            yield return (null, string.Empty, $"BEHIND {Labels.Item(first)}", false);
+        }
     }
 
     /// <summary>
@@ -185,7 +237,7 @@ public sealed partial class RoomControls : VBoxContainer
             head.GetChild<Label>(0).Text = choices[i].Label.ToUpperInvariant();
             head.GetChild<Label>(1).Visible = choices[i].Current;
             head.GetChild<Button>(2).Visible = !choices[i].Current;
-            box.GetChild<Label>(1).Text = string.Join("\n", choices[i].Lines);
+            Fill(box.GetChild<VBoxContainer>(1), choices[i].Lines, null);
         }
     }
 
@@ -210,17 +262,52 @@ public sealed partial class RoomControls : VBoxContainer
         };
         head.AddChild(choose);
         box.AddChild(head);
-        box.AddChild(ProgramLines());
+        box.AddChild(Listing());
         return box;
     }
 
-    /// <summary>A program's text: fixed-width, left-aligned and kept as printed, because its indentation is its structure.</summary>
-    private static Label ProgramLines()
+    /// <summary>An empty program text, filled by <see cref="Fill"/>; a pad's is the same (<see cref="PadControls"/>).</summary>
+    internal static VBoxContainer Listing()
     {
-        var label = new Label { ThemeTypeVariation = ShellTheme.Value, AutowrapMode = TextServer.AutowrapMode.Off };
-        label.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        label.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        return label;
+        var listing = new VBoxContainer();
+        listing.AddThemeConstantOverride("separation", 0);
+        return listing;
+    }
+
+    /// <summary>
+    /// A program's text: fixed-width and left-aligned, each line at the indentation it was printed with,
+    /// because its indentation is its structure. The indentation is a margin and not the line's own spaces,
+    /// so a line too long for the panel wraps under its own start: one label of the whole text asked for the
+    /// width of its longest line, and a reactor's program pushed the inspector into the graph.
+    /// <paramref name="current"/> is the line the room's batch came from, marked and drawn brighter.
+    /// </summary>
+    internal static void Fill(VBoxContainer listing, IReadOnlyList<string> lines, int? current)
+    {
+        while (listing.GetChildCount() > lines.Count)
+        {
+            var last = listing.GetChild(listing.GetChildCount() - 1);
+            listing.RemoveChild(last);
+            last.QueueFree();
+        }
+
+        while (listing.GetChildCount() < lines.Count)
+        {
+            var margin = new MarginContainer();
+            var text = new Label { ThemeTypeVariation = ShellTheme.Value, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            text.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            margin.AddChild(text);
+            listing.AddChild(margin);
+        }
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var text = lines[i].TrimStart(' ');
+            var margin = listing.GetChild<MarginContainer>(i);
+            margin.AddThemeConstantOverride("margin_left", (lines[i].Length - text.Length) * ShellPalette.SpaceSm);
+            var label = margin.GetChild<Label>(0);
+            label.Text = i == current ? $"{text}  ← LAST CHOICE" : text;
+            label.AddThemeColorOverride("font_color", i == current ? ShellPalette.TextPrimary : ShellPalette.TextDim);
+        }
     }
 
     /// <summary>A job's output as its item icon, which the card's recipe row ends on.</summary>

@@ -119,10 +119,10 @@ public static class WaitText
 
     /// <summary>
     /// What a plan warns of before approval, in this order: material only mining brings, or nothing
-    /// aboard makes (Decision 1); what the reactors lack to make what it needs, and whether waiting is an
-    /// alternative to mining it (reactor program spec, Decision 1); stock other unfinished orders also count on (Decision 6); hydrogen the
+    /// aboard makes (Decision 1); stock other unfinished orders also count on (Decision 6); hydrogen the
     /// passive source has still to gather; and storage it would overfill (Decision 5). Warnings never
     /// stop approval: the plan's <see cref="OrderPlan.Refusal"/> does, and is shown in its own words.
+    /// Its raw materials are no part of this: each has a line of its own (<see cref="Raw"/>).
     /// </summary>
     public static IReadOnlyList<string> Warnings(OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -143,17 +143,6 @@ public static class WaitText
             warnings.Add(Mined(catalog, shortage.Item) ? $"NEEDS {Amount(item, shortage.Quantity)}: MINING ONLY"
                 : NothingMakes(catalog, shortage.Item) ? $"NOTHING ABOARD MAKES {Upper(item)}"
                 : $"NEEDS {Amount(item, shortage.Quantity)} · NOBODY IS MAKING {Pronoun(item, shortage.Quantity)}");
-        }
-
-        foreach (var raw in plan.Raws)
-        {
-            if (raw.Source is not (RawSource.MineOrWait or RawSource.MineOnly) || catalog.Item(raw.Item) is not { } item)
-            {
-                continue;
-            }
-
-            warnings.Add($"NEEDS {Amount(item, raw.Needed - raw.InStorage, more: true)}: "
-                + (raw.Source == RawSource.MineOnly ? "MINING ONLY" : $"MINE, OR WAIT ON {Gathered(plan, catalog)}"));
         }
 
         foreach (var use in plan.Uses)
@@ -746,12 +735,11 @@ public static class WaitText
 
     /// <summary>
     /// An amount in the player's words: <c>1,200 kg MATTER MIX</c> for a weighed item, <c>2 COMPONENTS</c>
-    /// and <c>1 COMPONENT</c> for a counted one, its digits from <see cref="ItemQuantity.Short"/>; with
-    /// <paramref name="more"/>, <c>1,200 kg MORE MATTER MIX</c>.
+    /// and <c>1 COMPONENT</c> for a counted one, its digits from <see cref="ItemQuantity.Short"/>.
     /// </summary>
-    internal static string Amount(ItemDefinition item, long milliUnits, bool more = false)
+    internal static string Amount(ItemDefinition item, long milliUnits)
     {
-        var quantity = ItemQuantity.Short(item, milliUnits) + (more ? " MORE" : string.Empty);
+        var quantity = ItemQuantity.Short(item, milliUnits);
         if (item.Unit == ItemUnit.Kilogram)
         {
             return $"{quantity} {Upper(item)}";

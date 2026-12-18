@@ -499,35 +499,16 @@ public class WaitTextTests
             Is.EqualTo(new[] { "NEEDS 1,200 kg MATTER MIX: MINING ONLY" }));
     }
 
-    [TestCase(false, "NEEDS 19,250 kg MORE MATTER MIX: MINE, OR WAIT ON HYDROGEN")]
-    [TestCase(true, "NEEDS 2,500 kg MORE MATTER MIX: MINING ONLY")]
-    public void APlanWhoseReactorsLackTheirSource_SaysToMine_AndWhetherWaitingIsAnother(bool technical, string warning)
-    {
-        var raws = technical
-            ? new[]
-            {
-                new RawNeed(DefaultVessel.TechnicalMaterials, 10_000, 0, RawSource.Reactors),
-                new RawNeed(DefaultVessel.MatterMix, 2_500_000, 0, RawSource.MineOnly),
-            }
-            : new[]
-            {
-                new RawNeed(DefaultVessel.BasicMetals, 4_000_000, 150_000, RawSource.Reactors),
-                new RawNeed(DefaultVessel.MatterMix, 20_750_000, 1_500_000, RawSource.MineOrWait),
-            };
-        var plan = Plan(new ItemAmount(Bulkhead, 5_000)) with { Raws = raws };
-
-        Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog), Is.EqualTo(new[] { warning }));
-    }
-
+    /// <summary>A plan's raw materials have a section of their own, worded by <see cref="WaitText.Raw"/>; said twice, the two would be read as two shortages.</summary>
     [Test]
-    public void APlanWhoseReactorsHaveTheirSource_WarnsOfNothing()
+    public void APlansRawMaterials_AreNotRepeatedInItsWarnings()
     {
-        var plan = Plan(new ItemAmount(Bulkhead, 1_000)) with
+        var plan = Plan(new ItemAmount(Bulkhead, 5_000)) with
         {
             Raws = new[]
             {
-                new RawNeed(DefaultVessel.BasicMetals, 800_000, 0, RawSource.Reactors),
-                new RawNeed(DefaultVessel.MatterMix, 4_000_000, 4_000_000, RawSource.InStorage),
+                new RawNeed(DefaultVessel.BasicMetals, 4_000_000, 150_000, RawSource.Reactors),
+                new RawNeed(DefaultVessel.MatterMix, 20_750_000, 1_500_000, RawSource.MineOrWait),
             },
         };
 

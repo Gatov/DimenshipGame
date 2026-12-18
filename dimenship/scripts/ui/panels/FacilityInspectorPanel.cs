@@ -822,7 +822,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     }
 
     /// <summary>
-    /// The quote's rows. Cost is what leaves the hold. A shortage reads as a wait, because it never
+    /// The quote's rows. Cost is what leaves the hold, and for what reactors make, all of it and where it
+    /// comes from: storage's share alone read as the price of a build that needs far more. A shortage reads as a wait, because it never
     /// blocks placing, and a warning as a note, because the order would be placed and might never
     /// deliver. What blocks is named in the fault colour.
     /// </summary>
@@ -834,11 +835,20 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row("MADE AT", label.ToUpperInvariant(), ShellPalette.TextPrimary, null, new IconRef("status", "active"));
         }
 
-        for (var i = 0; i < quote.FromHold.Count; i++)
+        var held = quote.FromHold.Where(c => quote.Raws.All(r => r.Item != c.Item)).ToList();
+        for (var i = 0; i < held.Count; i++)
         {
-            var cost = quote.FromHold[i];
+            var cost = held[i];
             Row(i == 0 ? "COST" : string.Empty, $"{Labels.Quantity(cost.Item, cost.Quantity)} {Labels.Item(cost.Item)}",
                 ShellPalette.TextPrimary, null, new IconRef("item", cost.Item.Value));
+        }
+
+        foreach (var ((raw, words), i) in quote.Raws.Zip(quote.RawWords).Select((r, i) => (r, i)))
+        {
+            Row(i == 0 && held.Count == 0 ? "COST" : string.Empty,
+                $"{Labels.Quantity(raw.Item, raw.Needed)} {Labels.Item(raw.Item)} · {words}",
+                raw.Source is RawSource.MineOrWait or RawSource.MineOnly ? ShellPalette.StateWarn : ShellPalette.TextPrimary,
+                null, new IconRef("item", raw.Item.Value));
         }
 
         foreach (var shortage in quote.Short)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Godot;
@@ -47,6 +48,8 @@ public sealed partial class PadControls : VBoxContainer
     private readonly Button _launch;
     private readonly Button _cancel;
     private readonly Button _unload;
+    private readonly Label _program;
+    private readonly VBoxContainer _programText;
     private readonly Label _feedback;
 
     private ExecutorId _dock;
@@ -77,6 +80,10 @@ public sealed partial class PadControls : VBoxContainer
         _lastRow = Row("LAST");
         _last = Reading(_lastRow);
         _lastRow.Visible = false;
+
+        _program = Reading(Row("PROGRAM"));
+        _programText = RoomControls.Listing();
+        AddChild(_programText);
 
         var buttons = new HFlowContainer();
         buttons.AddThemeConstantOverride("h_separation", ShellPalette.SpaceSm);
@@ -139,6 +146,16 @@ public sealed partial class PadControls : VBoxContainer
         {
             _last.Text = $"{Labels.Site(last.Site)} · {Labels.Phase(last.Phase)}";
         }
+
+        // The pad's program is empty and nothing runs it yet (reactor program spec, Decision 8). It is shown
+        // so that the place a program goes is there before the tutorial asks for one, and says who does its
+        // work today. There is no CHANGE: a pad's kind has one program.
+        var program = snapshot.Executors.FirstOrDefault(e => e.Id == dock)?.Program is { } runs
+            ? ShellContent.Catalog.Program(runs) : null;
+        _program.Text = (program?.Label ?? "NONE").ToUpperInvariant();
+        RoomControls.Fill(_programText,
+            program is null or { Body.Count: 0 } ? new[] { "(no instructions: you press UNLOAD)" } : ProgramText.Lines(program, 1, ShellContent.Catalog),
+            null);
 
         var idle = _underWay is null;
 

@@ -75,6 +75,9 @@ public sealed partial class OperationsFocus : PanelBase
     private Control _capabilityRow = null!;
     private Label _capability = null!;
     private VBoxContainer _jobsBody = null!;
+    private PanelContainer _rawsBox = null!;
+    private VBoxContainer _rawsBody = null!;
+    private PanelContainer _usesBox = null!;
     private VBoxContainer _usesBody = null!;
     private VBoxContainer _warningsBody = null!;
     private Label _refusal = null!;
@@ -509,7 +512,10 @@ public sealed partial class OperationsFocus : PanelBase
         scroll.AddChild(sections);
 
         sections.AddChild(BoxSection.Create("JOBS", out _jobsBody));
-        sections.AddChild(BoxSection.Create("FROM STORAGE", out _usesBody));
+        _rawsBox = BoxSection.Create("RAW MATERIALS", out _rawsBody);
+        sections.AddChild(_rawsBox);
+        _usesBox = BoxSection.Create("FROM STORAGE", out _usesBody);
+        sections.AddChild(_usesBox);
         sections.AddChild(BoxSection.Create("WARNINGS", out _warningsBody));
 
         _refusal = new Label
@@ -716,8 +722,11 @@ public sealed partial class OperationsFocus : PanelBase
 
         RenderJobs(plan, snapshot);
 
+        Clear(_rawsBody);
         Clear(_usesBody);
         Clear(_warningsBody);
+        _rawsBox.Visible = plan is { Raws.Count: > 0 };
+        _usesBox.Visible = true;
         if (plan is null || snapshot is null)
         {
             _usesBody.AddChild(ShellTheme.Text("—", ShellTheme.Note));
@@ -727,7 +736,28 @@ public sealed partial class OperationsFocus : PanelBase
             return;
         }
 
-        foreach (var use in plan.Uses)
+        foreach (var raw in plan.Raws)
+        {
+            _rawsBody.AddChild(BoxSection.Row(Labels.Item(raw.Item), Labels.Quantity(raw.Item, raw.Needed)));
+            var source = new Label
+            {
+                Text = WaitText.Raw(raw, plan, ShellContent.Catalog),
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                ThemeTypeVariation = ShellTheme.Caption,
+            };
+            if (raw.Source is RawSource.MineOrWait or RawSource.MineOnly)
+            {
+                source.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
+            }
+
+            _rawsBody.AddChild(source);
+        }
+
+        // A raw material's line above says what storage has of it, so it is not listed a second time.
+        var uses = plan.Uses.Where(u => plan.Raws.All(r => r.Item != u.Item)).ToList();
+        _usesBox.Visible = uses.Count > 0 || plan.Raws.Count == 0;
+        foreach (var use in uses)
         {
             _usesBody.AddChild(BoxSection.Row(Labels.Item(use.Item), Labels.Quantity(use.Item, use.Quantity)));
         }

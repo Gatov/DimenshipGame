@@ -42,6 +42,9 @@ public sealed record BuildQuote(
     /// </summary>
     public IReadOnlyList<RawNeed> Raws { get; init; } = Array.Empty<RawNeed>();
 
+    /// <summary>Where each of <see cref="Raws"/> comes from, in the same order and in the composer's words (<see cref="WaitText.Raw"/>).</summary>
+    public IReadOnlyList<string> RawWords { get; init; } = Array.Empty<string>();
+
     /// <summary>Why the order plan cannot be placed, in the kernel's words, or null.</summary>
     public string? Refusal { get; init; }
 
@@ -75,6 +78,7 @@ public sealed record BuildQuote(
         {
             Notes = WaitText.Warnings(plan, snapshot, catalog),
             Raws = plan.Raws,
+            RawWords = plan.Raws.Select(r => WaitText.Raw(r, plan, catalog)).ToList(),
             Refusal = plan.Refusal,
         };
     }
