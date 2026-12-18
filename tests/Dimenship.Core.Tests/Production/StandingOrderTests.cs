@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
 using Dimenship.Core.Simulation;
 using NUnit.Framework;
 
@@ -25,7 +24,11 @@ public class StandingOrderTests
     private static readonly ExecutorId Refinery = new("refinery");
     private static readonly ExecutorId Line = new("line");
 
-    /// <summary>Ten ore makes one alloy, on one refinery working out of the hold.</summary>
+    /// <summary>
+    /// Ten ore makes one alloy, on one refinery working out of the hold. It is a passive source
+    /// (<c>commandable: false</c>), which is what runs a standing order since rooms make only what
+    /// orders ask for: the seeder queues its configured schematic with no count.
+    /// </summary>
     private static WorldBuilder Reactor(long oreOnHand) =>
         new WorldBuilder()
             .Item(Ore)
@@ -33,12 +36,12 @@ public class StandingOrderTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, oreOnHand))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Producer(Refinery, FacilityType.MatterReactor, Smelt);
+            .Producer(Refinery, FacilityType.MatterReactor, Smelt, commandable: false);
 
     [Test]
     public void AStandingOrder_KeepsRunning_PastAnyCountItCouldHaveBeenGiven()
     {
-        var engine = Reactor(oreOnHand: 1_000).Task(Smelt, null, Refinery).Engine();
+        var engine = Reactor(oreOnHand: 1_000).Engine();
 
         engine.Advance(500);
 
@@ -56,41 +59,13 @@ public class StandingOrderTests
         // planner now reads the hold and nothing else, so a standing order can only move the
         // supply by what it has actually withdrawn — and the alloy it owes is not supply until it
         // has landed in the hold.
-        var engine = Reactor(oreOnHand: 1_000).Task(Smelt, null, Refinery).Engine();
+        var engine = Reactor(oreOnHand: 1_000).Engine();
 
         Assert.That(engine.InHold(Ore), Is.EqualTo(1_000), "an unstarted standing order claimed ore");
 
         engine.Advance(1);
 
         Assert.That(engine.InHold(Ore), Is.EqualTo(990), "the run in flight took ten ore out of the hold");
-    }
-
-    [Test]
-    public void AStandingOrder_MakesItsFacilityOccupied_RatherThanDeeplyQueued()
-    {
-        IWorldView world = Reactor(oreOnHand: 1_000).Task(Smelt, null, Refinery).Engine();
-
-        var facility = world.Facilities.Single();
-
-        // Not a large number standing in for "busy": that was the placeholder, and expressing it
-        // as a queue depth is the placeholder again in a new place.
-        Assert.That(facility.QueuedTicks, Is.Zero);
-        Assert.That(facility.Occupied, Is.True);
-    }
-
-    [Test]
-    public void ThePlanner_PrefersAFreeFacility_ToOneRunningAStandingOrder()
-    {
-        var second = new ExecutorId("refinery_b");
-        var engine = Reactor(oreOnHand: 1_000)
-            .Producer(second, FacilityType.MatterReactor, Smelt)
-            .Task(Smelt, null, Refinery)
-            .Engine();
-
-        var plan = ProductionPlanner.Plan(new ItemAmount(Alloy, 1), engine);
-
-        // The occupied facility is declared first, so definition order alone would have picked it.
-        Assert.That(plan.Runs().Single().Executor, Is.EqualTo(second));
     }
 
     [Test]

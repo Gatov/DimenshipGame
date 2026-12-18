@@ -1,0 +1,1789 @@
+using System.Text;
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
+using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
+
+namespace Dimenship.Core.Tests.Orders;
+
+/// <summary>The two vessels random play is played on.</summary>
+public enum PlayedVessel
+{
+    /// <summary>Free play's vessel with a hold stocked for bulk work (<see cref="Shipped.StockedEngine"/>).</summary>
+    Stocked,
+
+    /// <summary>The unfinished vessel, four slots bare and a thin opening hold (<see cref="Shipped.Unfinished"/>).</summary>
+    Unfinished,
+}
+
+/// <summary>
+/// What one session of random play came to: the fault it found, or null; the world as saved when the
+/// random part ended, for a twin to compare; the tick its last order finished; the player's remedies
+/// in the finishing part, which say what it took to finish, each counted per use; and, for a remedy used
+/// on an order, how many orders it was used on.
+/// </summary>
+internal sealed record RandomPlayResult(
+    string? Fault,
+    string? PlayedSave,
+    long FinishedAtTick,
+    IReadOnlyDictionary<string, int> Remedies,
+    IReadOnlyList<string> Actions)
+{
+    public IReadOnlyDictionary<string, int> RemedyOrders { get; init; } = new Dictionary<string, int>();
+}
+
+/// <summary>
+/// One session of random play (room programs spec, "How we know it works", item 1; plan Task 8). A
+/// seeded <see cref="Random"/>, never the kernel's, does one thing a player can do every 1 to 60 ticks
+/// for <see cref="PlayTicks"/> ticks: place an order (any shipped item to storage, a bot to the hangar, a
+/// construction unit or the bulkheads a slot still owes to a slot), cancel, hold, release, re-rank,
+/// eject, change a room's program or batch, launch, unload, recycle Scrap, or start a slot's space.
+/// Refusals are expected and ignored, but a refusal must change nothing.
+/// <para>
+/// <b>After every tick</b> three things are checked, and answered as text so a failure can name its seed,
+/// tick and actions: nothing appeared or vanished (<see cref="MaterialLedger"/>, with each command's own
+/// change worked out here before the command: an eject's stock, a cancel's scrap); no storage is over
+/// full, by its stock and by its stock with every cargo bound for it; and every room on its program
+/// that is not working names a cause that is true. A wait is read at the call and kept through the tick,
+/// so a cause is false only when it has stayed false for <see cref="FalseCauseTicks"/> ticks running.
+/// A fourth is an outcome rather than a derivation: an item a room said nobody was making must not then
+/// reach storage from what was already aboard or in hand when it said so (<see cref="NothingSaidMissingArrives"/>).
+/// </para>
+/// <para>
+/// <b>Then it finishes</b> with only the remedies the design allows ("Why it cannot stall by itself"):
+/// release every held order; supply mined material when it is what a room or an order lacks and nobody
+/// is making it (a deposit standing in for a mission); cancel and order again what waits for material
+/// nobody is making; eject something while something waits on full storage, as a person would choose
+/// (the raw materials, then Scrap, then goods no order counts on, then any good, never what a waiting
+/// room needs); unload a pad with cargo. Where the design's remedies are not enough it uses a named one
+/// a player would have to find (a finding of the measurements review): <c>cycle</c>, <c>reorder in
+/// parts</c> and <c>prepare</c>; an order it could not order again is <c>dropped</c>. Nothing is given up
+/// on: an order that still cannot finish is a failure. Every order must finish within <see cref="FinishLimit"/> ticks; one that
+/// makes no progress anywhere for <see cref="StallTicks"/> ticks is a stall and is reported at once.
+/// </para>
+/// <para>
+/// Test support. It holds nothing between sessions, so sessions run in parallel.
+/// </para>
+/// </summary>
+internal sealed class RandomPlayer
+{
+    public const long PlayTicks = 6_000;
+    public const long FinishLimit = 200_000;
+    public const long StallTicks = 20_000;
+    public const int FalseCauseTicks = 3;
+
+    private const long MinedDeposit = 8_000_000;
+    private const long EjectPortion = 20_000_000;
+
+    /// <summary>What a person ejects of a counted good at once: five pieces.</summary>
+    private const long CountedEjectPortion = 5_000;
+
+    /// <summary>The raw materials, which a trip or the extractor brings back: what a person ejects first.</summary>
+    private static readonly ItemId[] RawMaterials = { new("matter_mix"), new("hydrogen"), new("basic_metals") };
+    private const int MostReorders = 500;
+
+    /// <summary>More passively made input than the extractor makes in about fifteen thousand ticks.</summary>
+    private const long PassiveBacklogLimit = 5_000_000;
+
+    /// <summary>How long rooms wait on each other before the player breaks the wait: ten game minutes.</summary>
+    private const int CycleTicks = 600;
+
+    /// <summary>How long a slot order's goods may wait unsent for a bare slot before the player prepares its space.</summary>
+    private const int UnsendableTicks = 2_000;
+
+    private static readonly SchematicId RecycleScrap = new("recycle_scrap");
+
+    private readonly PlayedVessel _vessel;
+    private readonly int _seed;
+    private readonly Random _random;
+    private readonly List<string> _actions = new();
+    private readonly Dictionary<ExecutorId, int> _falseFor = new();
+    private readonly Dictionary<ExecutorId, int> _blockedFor = new();
+    private readonly Dictionary<OrderId, int> _starvedFor = new();
+    private readonly Dictionary<string, int> _remedies = new();
+    private readonly Dictionary<string, HashSet<OrderId>> _remedyOrders = new();
+    private readonly HashSet<ItemId> _passive = new();
+    private readonly HashSet<OrderId> _mined = new();
+    private readonly Dictionary<ExecutorId, int> _cycleFor = new();
+    private readonly Dictionary<OrderId, int> _unsendableFor = new();
+
+    /// <summary>What each order was placed as, so an order cancelled and placed again keeps its recipe and rooms.</summary>
+    private readonly Dictionary<OrderId, OrderRequest> _requests = new();
+
+    /// <summary>Orders the player has waited on once for their unmade input to come home (ruling R19, 1), logged once each.</summary>
+    private readonly HashSet<OrderId> _waitedOn = new();
+    private int _reorders;
+    private long _passiveAt = -1;
+    private Dictionary<TaskId, int> _runsBefore = new();
+    private SimulationEngine _engine;
+    private MaterialLedger _ledger;
+    private StorageMath _storage;
+
+    private RandomPlayer(PlayedVessel vessel, int seed)
+    {
+        _vessel = vessel;
+        _seed = seed;
+        _random = new Random(seed);
+        _engine = vessel == PlayedVessel.Stocked
+            ? Shipped.StockedEngine()
+            : SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        _ledger = new MaterialLedger(_engine);
+        _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+    }
+
+    /// <summary>A player over a world a test built, for <see cref="CheckRooms"/>.</summary>
+    private RandomPlayer(SimulationEngine engine)
+    {
+        _vessel = PlayedVessel.Stocked;
+        _seed = 0;
+        _random = new Random(0);
+        _engine = engine;
+        _ledger = new MaterialLedger(_engine);
+        _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+        _runsBefore = State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
+    }
+
+    /// <summary>
+    /// The room check random play runs every tick, run on a world as a test left it, for
+    /// <see cref="FalseCauseTicks"/> ticks without advancing it: what it would fail a session with, or
+    /// null. It is how a test shows the check can fail (ruling R17).
+    /// </summary>
+    internal static string? CheckRooms(SimulationEngine engine)
+    {
+        var player = new RandomPlayer(engine);
+        string? fault = null;
+        for (var i = 0; i < FalseCauseTicks && fault is null; i++)
+        {
+            fault = player.EveryIdleRoomNamesATrueCause();
+        }
+
+        return fault;
+    }
+
+    private ContentCatalog Catalog => _engine.Catalog;
+
+    private WorldState State => _engine.State;
+
+    private StorageId Hold => State.Vessel.Hold;
+
+    /// <summary>
+    /// Plays one session: <paramref name="ticks"/> of random play, saved and loaded once at
+    /// <paramref name="saveAt"/> when given, then, when <paramref name="finish"/>, the finishing part.
+    /// </summary>
+    public static RandomPlayResult Play(PlayedVessel vessel, int seed, long ticks = PlayTicks, long? saveAt = null, bool finish = true) =>
+        new RandomPlayer(vessel, seed).Run(ticks, saveAt, finish);
+
+    private RandomPlayResult Run(long ticks, long? saveAt, bool finish)
+    {
+        try
+        {
+            var nextAction = (long)_random.Next(1, 61);
+            for (var tick = 1L; tick <= ticks; tick++)
+            {
+                if (saveAt == tick)
+                {
+                    SaveAndLoad();
+                }
+
+                if (State.Clock.Tick >= nextAction)
+                {
+                    if (Act() is { } refusalFault)
+                    {
+                        return Failed(refusalFault);
+                    }
+
+                    nextAction = State.Clock.Tick + _random.Next(1, 61);
+                }
+
+                if (Tick() is { } fault)
+                {
+                    return Failed(fault);
+                }
+            }
+
+            var played = WorldSave.Write(Catalog, State);
+            if (!finish)
+            {
+                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
+            }
+
+            return Finish() is { } stall
+                ? Failed(stall) with { PlayedSave = played }
+                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return Failed($"threw {ex}");
+        }
+    }
+
+    private RandomPlayResult Failed(string fault)
+    {
+        var text = new StringBuilder();
+        text.AppendLine($"{_vessel} seed {_seed}, tick {State.Clock.Tick}: {fault}");
+        text.AppendLine(Describe());
+        text.AppendLine("actions:");
+        foreach (var action in _actions)
+        {
+            text.AppendLine("  " + action);
+        }
+
+        return new RandomPlayResult(text.ToString(), null, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // One tick and its checks.
+    // ------------------------------------------------------------------------------------------------
+
+    private string? Tick()
+    {
+        _runsBefore = State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
+        var hauls = HaulsNow();
+        return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // The outcome check for "nobody is making it" (Task 12, E).
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What a room said nobody was making, and when: an item a room read as missing with no help
+    /// coming (<c>NOBODY IS MAKING IT</c>, or <c>MINING ONLY</c>), and, from that tick, how much of it has
+    /// landed in storage and how much could have landed there without having been aboard or in hand
+    /// then: made by a run that was not in hand then. <c>InHand</c> is the runs of the item in hand when
+    /// it was said, which may each finish once without counting.
+    /// </summary>
+    private sealed class Said
+    {
+        public required ExecutorId Room { get; init; }
+
+        public required long Tick { get; init; }
+
+        public required HashSet<TaskId> InHand { get; init; }
+
+        public long Arrived { get; set; }
+
+        public long Supplied { get; set; }
+    }
+
+    /// <summary>One haul as it stood before a tick: what it carries, from where to where, and how much it had loaded and landed.</summary>
+    private readonly record struct HaulBefore(Transfer Transfer, long Loaded, long Moved);
+
+    private readonly Dictionary<ItemId, Said> _said = new();
+
+    /// <summary>The unfinished hauls before a tick, or null when no room has said anything the check follows.</summary>
+    private Dictionary<TaskId, HaulBefore>? HaulsNow() =>
+        _said.Count == 0
+            ? null
+            : State.Tasks.All.Where(t => t.IsTransfer && !t.IsFinished)
+                .ToDictionary(t => t.Id, t => new HaulBefore(t.Transfer, t.LoadedQuantity, t.MovedQuantity));
+
+    /// <summary>
+    /// The outcome check (Task 12, E), which watches what happens rather than working out what should:
+    /// when a room says nobody is making an item, and more of it then lands in storage than was made
+    /// since, with no move between that changes where cargo already aboard ends up, the rest came from
+    /// what was already aboard or in hand when the room said so, and the room's words were false. The
+    /// help-coming derivation in <see cref="FalseCause"/> is held to the kernel's own list of what is on
+    /// its way; this is held to what arrives, so a way home neither list knows (a call cut short, before
+    /// Task 12's C) still fails a session.
+    /// <para>
+    /// What leaves storage after the room spoke is not counted (fix round 1, item 4): it was not aboard
+    /// then, but with no move between nothing loaded after can come home, since a call loads only kits
+    /// its batch will use and a delivery goes to a slot, and counted it hid a return of what was aboard
+    /// (a second call of the same job loading beside the first's cargo coming home, item 2). What was
+    /// said is forgotten only at a hold, a cancel or an unloading, which send cargo already aboard home,
+    /// and at a supply, which puts goods in storage by hand (ruling R30); a save and load keeps it, task
+    /// ids and all, and so does any other move.
+    /// </para>
+    /// </summary>
+    private string? NothingSaidMissingArrives(Dictionary<TaskId, HaulBefore>? before)
+    {
+        if (before is not null)
+        {
+            foreach (var (item, said) in _said)
+            {
+                foreach (var (id, was) in before)
+                {
+                    if (was.Transfer.Item == item && was.Transfer.To == Hold)
+                    {
+                        var moved = State.Tasks.Task(id)?.MovedQuantity ?? was.Transfer.Quantity ?? was.Moved;
+                        said.Arrived += moved - was.Moved;
+                    }
+                }
+
+                foreach (var task in State.Tasks.All)
+                {
+                    if (task.IsProduce && Catalog.Schematics.Get(task.Produce.Schematic).Output is { } output && output.Item == item)
+                    {
+                        var made = task.CompletedRuns - _runsBefore.GetValueOrDefault(task.Id);
+                        if (made > 0 && said.InHand.Remove(task.Id))
+                        {
+                            made--;
+                        }
+
+                        said.Supplied += made * output.Quantity;
+                    }
+                }
+
+                if (said.Arrived > said.Supplied)
+                {
+                    return $"{said.Room} said at tick {said.Tick} that nobody was making {item}, and {said.Arrived - said.Supplied} of it "
+                        + "has since reached storage from what was already aboard or in hand then, with no move by the player between";
+                }
+            }
+        }
+
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (room.Built && IsRoom(room) && room is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false, Missing: { } missing }
+                && !_said.ContainsKey(missing.Item))
+            {
+                _said[missing.Item] = new Said
+                {
+                    Room = room.Id,
+                    Tick = State.Clock.Tick,
+                    InHand = State.Tasks.All
+                        .Where(t => t.IsProduce && (t.RunActive || t.RunAwaitingDeposit)
+                            && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == missing.Item)
+                        .Select(t => t.Id)
+                        .ToHashSet(),
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The outcome check run on a world as a test left it, for <paramref name="ticks"/> ticks with no
+    /// move between: what it would fail a session with, or null. It is how a test shows the check can
+    /// fail (ruling R17).
+    /// </summary>
+    internal static string? WatchArrivals(SimulationEngine engine, long ticks)
+    {
+        var player = new RandomPlayer(engine);
+        var fault = player.NothingSaidMissingArrives(null);
+        for (var i = 0L; i < ticks && fault is null; i++)
+        {
+            player._runsBefore = player.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
+            var hauls = player.HaulsNow();
+            fault = player._ledger.StepAndCheck() ?? player.NothingSaidMissingArrives(hauls);
+        }
+
+        return fault;
+    }
+
+    /// <summary>Every storage's stock fits it, and so does its stock with every cargo bound for it.</summary>
+    private string? NoStorageIsOverFull()
+    {
+        var aboard = new Dictionary<(StorageId, ItemId), long>();
+        foreach (var line in State.Vessel.Transports)
+        {
+            foreach (var slot in line.Belt)
+            {
+                if (slot is not null)
+                {
+                    aboard[(line.To, slot.Item)] = aboard.GetValueOrDefault((line.To, slot.Item)) + slot.Quantity;
+                }
+            }
+        }
+
+        foreach (var storage in State.Vessel.Storages)
+        {
+            long held = 0, booked = 0;
+            foreach (var stored in storage.Stock)
+            {
+                if (stored.Amount > _storage.CapacityOf(storage.Id, stored.Item) && stored.Amount > 0)
+                {
+                    return $"{storage.Id} holds {stored.Amount} of {stored.Item}, past its capacity {_storage.CapacityOf(storage.Id, stored.Item)}";
+                }
+
+                held += Volume(storage.Id, stored.Item, stored.Amount);
+                booked += Volume(storage.Id, stored.Item, stored.Amount + aboard.GetValueOrDefault((storage.Id, stored.Item)));
+                aboard.Remove((storage.Id, stored.Item));
+            }
+
+            foreach (var ((to, item), quantity) in aboard)
+            {
+                if (to == storage.Id)
+                {
+                    booked += Volume(to, item, quantity);
+                }
+            }
+
+            if (held > StorageArchetype.FullVolume)
+            {
+                return $"{storage.Id} is over full: {held} of {StorageArchetype.FullVolume}";
+            }
+
+            if (booked > StorageArchetype.FullVolume)
+            {
+                return $"{storage.Id} is over full with its cargo aboard counted: {booked} of {StorageArchetype.FullVolume}";
+            }
+        }
+
+        return null;
+    }
+
+    private long Volume(StorageId storage, ItemId item, long amount)
+    {
+        var capacity = _storage.CapacityOf(storage, item);
+        return amount <= 0 || capacity <= 0 ? 0 : amount * StorageArchetype.FullVolume / capacity;
+    }
+
+    /// <summary>
+    /// Every built room on its program reads <see cref="RoomWait.None"/> only when it worked this tick,
+    /// and otherwise a cause that is true of the world, checked here from the world and not from the
+    /// kernel's own reasons. A false cause is a fault once it has lasted <see cref="FalseCauseTicks"/>.
+    /// </summary>
+    private string? EveryIdleRoomNamesATrueCause()
+    {
+        if (State.Orders.All.Count == 0)
+        {
+            return null;
+        }
+
+        var firsts = RoomList.Of(State);
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (!room.Built || !IsRoom(room))
+            {
+                continue;
+            }
+
+            var why = FalseCause(room, firsts);
+            if (why is null)
+            {
+                _falseFor.Remove(room.Id);
+                continue;
+            }
+
+            var ticks = _falseFor.GetValueOrDefault(room.Id) + 1;
+            _falseFor[room.Id] = ticks;
+            if (room.Wait == RoomWait.None || ticks >= FalseCauseTicks)
+            {
+                return $"{room.Id} reads {room.Wait}{(room.Missing is { } m ? $" ({m.Item} {m.Quantity}, somebody making it: {room.SomebodyIsMakingIt})" : "")} but {why}"
+                    + (room.Wait == RoomWait.None ? "" : $", for {ticks} ticks running");
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Why a room's wait is not true of the world, or null when it is.</summary>
+    private string? FalseCause(FacilityInstance room, Dictionary<ExecutorId, RoomList.First> firsts)
+    {
+        var buffer = room.LocalStorage;
+        var current = room.Current is { } id ? State.Tasks.Task(id) : null;
+        switch (room.Wait)
+        {
+            case RoomWait.None:
+                var worked = current is { RunActive: true }
+                    || State.Tasks.All.Any(t => t.IsProduce && t.ExecutorId == room.Id && t.CompletedRuns > _runsBefore.GetValueOrDefault(t.Id));
+                return worked ? null : "it neither works a run nor finished one this tick";
+
+            case RoomWait.NoOrders:
+                if (room.Batch is not null || room.PendingScrap > 0)
+                {
+                    return "it has a batch or scrap in hand";
+                }
+
+                if (GoodsCannotGoHome(room))
+                {
+                    return "goods leaving it cannot go home for want of room, which rooms say as STORAGE FULL (spec)";
+                }
+
+                return firsts.ContainsKey(room.Id) ? "an unfinished order has a job in it" : null;
+
+            case RoomWait.OrdersHeld:
+                if (GoodsCannotGoHome(room))
+                {
+                    return "goods leaving it cannot go home for want of room, which rooms say as STORAGE FULL (spec)";
+                }
+
+                return firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? null : "it has a job of an order not held, or none held";
+
+            case RoomWait.MissingMaterial:
+                if (room.Missing is not { } missing)
+                {
+                    return "it names nothing missing";
+                }
+
+                if (room.Batch is not null)
+                {
+                    return "it has a batch in hand";
+                }
+
+                if (!firsts.TryGetValue(room.Id, out var first) || first.Job is not { } job)
+                {
+                    return "it has no job";
+                }
+
+                var kit = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.FirstOrDefault(i => i.Item == missing.Item);
+                if (kit.Quantity == 0)
+                {
+                    return $"its first job takes no {missing.Item}";
+                }
+
+                var reached = State.Vessel.Transports.Any(l => l.Built && l.From == Hold && l.To == buffer);
+                if (reached && FreeInHold(missing.Item) >= kit.Quantity)
+                {
+                    return $"storage has {FreeInHold(missing.Item)} of {missing.Item} free, a kit's {kit.Quantity}";
+                }
+
+                var makes = SomebodyMakes(room.Id, missing.Item) || OnItsWayToStorage(missing.Item);
+                return makes == room.SomebodyIsMakingIt ? null : $"help coming is {makes}";
+
+            case RoomWait.WaitingForDelivery:
+                if (room.Batch is not { } batch)
+                {
+                    return "it has no batch";
+                }
+
+                return Hauls(HaulPurpose.Call).Any(h => h.ForJob == batch.Job && h.Transfer.To == buffer && h.MovedQuantity < h.Transfer.Quantity)
+                    ? null
+                    : "nothing its batch called is on its way";
+
+            case RoomWait.ChangingOver:
+                return room.SwitchOverRemaining > 0 ? null : "no changeover is under way";
+
+            case RoomWait.StorageFull:
+                return current is { RunAwaitingDeposit: true } || GoodsCannotGoHome(room) ? null : "every good leaving it has room at home";
+
+            case RoomWait.GoodsLeaving:
+                return room.PendingScrap > 0 || Hauls(HaulPurpose.Return).Any(h => h.Transfer.From == buffer)
+                    ? null
+                    : "nothing is leaving it";
+
+            case RoomWait.NoPower:
+                return null;
+
+            default:
+                return $"{room.Wait} is not a wait random play knows";
+        }
+    }
+
+    /// <summary>An item in the room on its way home (a return not yet loaded) whose home has no room a haul could load into.</summary>
+    private bool GoodsCannotGoHome(FacilityInstance room)
+    {
+        foreach (var stored in State.Vessel.Storages.First(s => s.Id == room.LocalStorage).Stock)
+        {
+            var leaving = Hauls(HaulPurpose.Return)
+                .Where(h => h.Transfer.From == room.LocalStorage && h.Transfer.Item == stored.Item)
+                .Sum(h => (h.Transfer.Quantity ?? 0) - h.LoadedQuantity);
+            if (stored.Amount > 0 && leaving > 0 && _storage.RoomForHaul(HomeOf(stored.Item), stored.Item) == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
+    /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
+    /// unloading to storage not fully landed, a run of an order's job in hand or waiting to be put down,
+    /// cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>), or goods
+    /// in a room that it will send home at the end of the tick, before any return carries them
+    /// (<see cref="SendsHomeNow"/>, fix round 3).
+    /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
+    /// still read <see cref="SomebodyMakes"/> alone, as before.
+    /// </summary>
+    private bool OnItsWayToStorage(ItemId item) =>
+        (item == Catalog.Scrap && State.Vessel.Facilities.Any(f => f.PendingScrap > 0))
+        || State.Tasks.All.Any(t => !t.IsFinished
+            && (((t.Purpose == HaulPurpose.Return || t.Purpose == HaulPurpose.Unload)
+                 && t.Transfer.Item == item && t.Transfer.To == Hold && t.MovedQuantity < (t.Transfer.Quantity ?? 0))
+                || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && State.Orders.Owning(t.Id) is not null
+                    && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
+                || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
+                    && WillSendHome(t))))
+        || State.Vessel.Facilities.Any(f => f.Built && IsRoom(f) && SendsHomeNow(f, item));
+
+    /// <summary>
+    /// Whether a room holds some of an item, not already leaving, beyond what everything bound for it and
+    /// its batch's kits not started leave it needing, with a built line home to storage (fix round 3),
+    /// worked out here from the room: what it will send home at the end of the tick, which no return
+    /// carries yet when the rooms are read at the call or after a command.
+    /// </summary>
+    private bool SendsHomeNow(FacilityInstance room, ItemId item)
+    {
+        var buffer = room.LocalStorage;
+        var stored = State.Vessel.Storages.First(s => s.Id == buffer).Stock.FirstOrDefault(s => s.Item == item)?.Amount ?? 0;
+        var leaving = Hauls(HaulPurpose.Return).Where(h => h.Transfer.From == buffer && h.Transfer.Item == item)
+            .Sum(h => (h.Transfer.Quantity ?? 0) - h.LoadedQuantity);
+        var here = stored - leaving;
+        if (here <= 0 || HomeOf(item) != Hold || !State.Vessel.Transports.Any(l => l.Built && l.From == buffer && l.To == Hold))
+        {
+            return false;
+        }
+
+        var bound = State.Tasks.All
+            .Where(t => !t.IsFinished && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && t.Transfer.To == buffer && t.Transfer.Item == item)
+            .Sum(t => (t.Transfer.Quantity ?? 0) - t.MovedQuantity);
+        var willTake = 0L;
+        if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
+        {
+            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            willTake = (batch.Kits - batch.Started) * perRun;
+        }
+
+        return here + bound > willTake;
+    }
+
+    /// <summary>
+    /// Whether a call's room will send some of its cargo home as it lands (Task 12, C; fix round 1,
+    /// item 2), worked out here from the room: everything bound for the room that has yet to land, set
+    /// against what its batch will still take, the kits it has not started, each a run of the batch's
+    /// recipe. Bound for it beyond that is more than the room will use, and a room keeps nothing it will
+    /// not use. Asking why the call was cut instead (no batch, a batch for another job, no kit left) missed
+    /// a hold, a release and the same job called again.
+    /// </summary>
+    private bool WillSendHome(TaskInstance call)
+    {
+        var room = State.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == call.Transfer.To);
+        if (room is null)
+        {
+            return false;
+        }
+
+        var item = call.Transfer.Item;
+        var bound = State.Tasks.All
+            .Where(t => !t.IsFinished && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && t.Transfer.To == room.LocalStorage && t.Transfer.Item == item)
+            .Sum(t => (t.Transfer.Quantity ?? 0) - t.MovedQuantity);
+        var willTake = 0L;
+        if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
+        {
+            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            willTake = (batch.Kits - batch.Started) * perRun;
+        }
+
+        return bound > willTake;
+    }
+
+    /// <summary>Whether a built passive source makes the item, or a job of an order not held, in another room, has runs of it left.</summary>
+    private bool SomebodyMakes(ExecutorId? waiting, ItemId item)
+    {
+        if (MadePassively(item))
+        {
+            return true;
+        }
+
+        foreach (var order in State.Orders.Ranked.Where(o => !o.Held))
+        {
+            foreach (var id in order.Jobs)
+            {
+                if (State.Tasks.Task(id) is { IsFinished: false } job
+                    && job.ExecutorId != waiting
+                    && (job.Produce.Runs ?? 0) > job.CompletedRuns
+                    && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool MadePassively(ItemId item)
+    {
+        if (_passiveAt != State.Clock.Tick)
+        {
+            _passiveAt = State.Clock.Tick;
+            _passive.Clear();
+            foreach (var facility in State.Vessel.Facilities)
+            {
+                if (facility.Built && !Catalog.Facility(facility.Archetype)!.Commandable)
+                {
+                    foreach (var id in facility.Queue)
+                    {
+                        if (State.Tasks.Task(id) is { IsProduce: true } task)
+                        {
+                            _passive.Add(Catalog.Schematics.Get(task.Produce.Schematic).Output.Item);
+                        }
+                    }
+                }
+            }
+        }
+
+        return _passive.Contains(item);
+    }
+
+    /// <summary>Whether a site yields the item: material only a mission brings.</summary>
+    private bool IsMined(ItemId item) => Catalog.Strata.Any(s => s.Yields.Any(y => y.Item == item));
+
+    private bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Catalog.Facility(facility.Archetype)!);
+
+    private StorageId HomeOf(ItemId item) =>
+        Catalog.Item(item)!.Bot ? State.Vessel.Facilities.First(f => f.Hangar is not null).Hangar!.Value : Hold;
+
+    private long FreeInHold(ItemId item) => Math.Max(0, _engine.Available(Hold, item) - _storage.SetAside(Hold, item));
+
+    private IEnumerable<TaskInstance> Hauls(HaulPurpose purpose) =>
+        State.Tasks.All.Where(t => t.Purpose == purpose && !t.IsFinished);
+
+    // ------------------------------------------------------------------------------------------------
+    // Commands.
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Runs a command and checks what it moved: an accepted command changes the material tally by
+    /// exactly <paramref name="change"/> (nothing, unless given), and a refused one changes nothing.
+    /// Answers whether it was accepted, and a fault in <paramref name="fault"/>.
+    /// </summary>
+    private bool Do(Command command, out string? fault, Dictionary<ItemId, long>? change = null)
+    {
+        var before = MaterialLedger.Weigh(_engine);
+        var result = _engine.Execute(command);
+        var after = MaterialLedger.Weigh(_engine);
+        var moved = MaterialLedger.Change(before, after);
+        var accepted = result is CommandAccepted;
+        var expected = accepted ? change ?? new Dictionary<ItemId, long>() : new Dictionary<ItemId, long>();
+        var said = command is PlaceOrder { Plan: var plan }
+            ? $"place {plan.Request.Goal} to {plan.Request.Destination?.ToString() ?? "storage"}, jobs [{string.Join(", ", plan.Jobs.Select(j => $"{j.Schematic}x{j.Runs}@{j.Room}"))}]"
+              + (plan.Shortages.Count > 0 ? $", short [{string.Join(", ", plan.Shortages.Select(x => $"{x.Item} {x.Quantity}"))}]" : "")
+            : command.ToString();
+        _actions.Add($"t{State.Clock.Tick} {said} -> {(accepted ? "accepted" + (result is CommandAccepted { Order: { } o } ? $" #{o}" : "") : "refused: " + ((CommandRefused)result).Reason)}");
+        if (accepted && command is HoldOrder or CancelOrder or UnloadPad)
+        {
+            _said.Clear();
+        }
+
+        if (command is PlaceOrder { Plan: var placed } && result is CommandAccepted { Order: { } placedId })
+        {
+            _requests[placedId] = placed.Request;
+        }
+
+        fault = null;
+        if (!expected.OrderBy(e => e.Key.Value).SequenceEqual(moved.OrderBy(e => e.Key.Value)))
+        {
+            fault = $"{command} changed the material by {Show(moved)}, expected {Show(expected)}";
+        }
+
+        _ledger.Rebase();
+        return accepted;
+    }
+
+    private static string Show(IReadOnlyDictionary<ItemId, long> change) =>
+        change.Count == 0 ? "nothing" : string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"));
+
+    /// <summary>What a cancel turns into Scrap: each factory's run of the order being made, its inputs out and their weight in.</summary>
+    private Dictionary<ItemId, long> ScrapOf(Order order)
+    {
+        var change = new Dictionary<ItemId, long>();
+        if (Catalog.Scrap is not { } scrap)
+        {
+            return change;
+        }
+
+        foreach (var id in order.Jobs)
+        {
+            if (State.Tasks.Task(id) is not { RunActive: true, RunAwaitingDeposit: false } job)
+            {
+                continue;
+            }
+
+            var room = State.Vessel.Facilities.First(f => f.Id == job.ExecutorId);
+            if (Catalog.Facility(room.Archetype)!.Type != FacilityType.Factory)
+            {
+                continue;
+            }
+
+            foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+            {
+                change[input.Item] = change.GetValueOrDefault(input.Item) - input.Quantity;
+                change[scrap] = change.GetValueOrDefault(scrap) + Catalog.Item(input.Item)!.WeightOf(input.Quantity);
+            }
+        }
+
+        return change;
+    }
+
+    private bool Cancel(Order order, out string? fault) => Do(new CancelOrder(order.Id), out fault, ScrapOf(order));
+
+    /// <summary>One random thing a player can do, or a fault if what it did moved material it should not have.</summary>
+    private string? Act()
+    {
+        string? fault = null;
+        var ranked = State.Orders.Ranked.ToList();
+        switch (_random.Next(12))
+        {
+            case 0:
+            case 1:
+            case 2:
+                PlaceRandomOrder(out fault);
+                break;
+            case 3:
+                if (ranked.Count > 0)
+                {
+                    Cancel(ranked[_random.Next(ranked.Count)], out fault);
+                }
+
+                break;
+            case 4:
+                if (ranked.Count > 0)
+                {
+                    Do(new HoldOrder(ranked[_random.Next(ranked.Count)].Id), out fault);
+                }
+
+                break;
+            case 5:
+                var held = ranked.Where(o => o.Held).ToList();
+                if (held.Count > 0)
+                {
+                    Do(new ReleaseOrder(held[_random.Next(held.Count)].Id), out fault);
+                }
+
+                break;
+            case 6:
+                if (ranked.Count > 0)
+                {
+                    Do(new RankOrder(ranked[_random.Next(ranked.Count)].Id, _random.Next(ranked.Count)), out fault);
+                }
+
+                break;
+            case 7:
+                // Mostly a raw material; one time in four any good with free stock, as a player may
+                // eject anything in storage (the owner, 2026-12-17).
+                var anyGood = _random.Next(4) == 0;
+                var stocked = Catalog.Items.Where(i => !i.Bot && FreeInHold(i.Id) > 0).Select(i => i.Id).ToList();
+                var item = anyGood && stocked.Count > 0
+                    ? stocked[_random.Next(stocked.Count)]
+                    : RawMaterials[_random.Next(RawMaterials.Length)];
+                var free = FreeInHold(item);
+                var quantity = free <= 0 ? 1_000 : 1 + (long)(_random.NextDouble() * free);
+                Do(new EjectStock(item, quantity), out fault, new Dictionary<ItemId, long> { [item] = -quantity });
+                break;
+            case 8:
+                var rooms = State.Vessel.Facilities.Where(IsRoom).ToList();
+                var room = rooms[_random.Next(rooms.Count)];
+                var program = Catalog.Programs[_random.Next(Catalog.Programs.Count)].Id;
+                var batch = _random.Next(4) == 0 ? _random.Next(1, SimulationEngine.MostBatchRuns + 1) : _random.Next(1, 11);
+                Do(new SetRoomProgram(room.Id, program, batch), out fault);
+                break;
+            case 9:
+                var pads = Docks();
+                var site = Catalog.Strata[_random.Next(Catalog.Strata.Count)].Id;
+                Do(new LaunchExpedition(pads[_random.Next(pads.Count)].Id, site, _random.Next(1, 3)), out fault);
+                break;
+            case 10:
+                var docks = Docks();
+                Do(new UnloadPad(docks[_random.Next(docks.Count)].Id), out fault);
+                break;
+            default:
+                if (_random.Next(2) == 0)
+                {
+                    RecycleRandomScrap(out fault);
+                }
+                else
+                {
+                    var bare = State.Vessel.Facilities.Where(f => f.Space.State == SpaceState.Bare).ToList();
+                    if (bare.Count > 0)
+                    {
+                        Do(new PrepareSpace(bare[_random.Next(bare.Count)].Id), out fault);
+                    }
+                }
+
+                break;
+        }
+
+        return fault;
+    }
+
+    private List<FacilityInstance> Docks() =>
+        State.Vessel.Facilities.Where(f => Catalog.Facility(f.Archetype)!.Type == FacilityType.MissionDock).ToList();
+
+    /// <summary>
+    /// An order a player could give: any shipped item, 1 to 10 runs of its first recipe (or 1 to 10 of
+    /// it when nothing makes it); to its slot when it is a construction unit some unbuilt slot takes, or
+    /// the bulkheads a slot still owes, half the time; and now and then with each job in another room.
+    /// </summary>
+    private void PlaceRandomOrder(out string? fault)
+    {
+        fault = null;
+        var item = Catalog.Items[_random.Next(Catalog.Items.Count)].Id;
+        var maker = Catalog.Schematics.All.FirstOrDefault(s => s.Output.Item == item && !s.ByRequestOnly);
+        var quantity = _random.Next(1, 11) * (maker?.Output.Quantity ?? 1_000);
+        OrderRequest request = new(new ItemAmount(item, quantity));
+
+        var slots = State.Vessel.Facilities.Where(f => !f.Built && Catalog.Facility(f.Archetype)!.ConstructionUnit == item).ToList();
+        if (slots.Count > 0 && _random.Next(2) == 0)
+        {
+            var slot = slots[_random.Next(slots.Count)];
+            request = new OrderRequest(new ItemAmount(item, 1_000), slot.LocalStorage, slot.Id);
+        }
+
+        if (State.Vessel.Preparation is { } preparation && preparation.Material == item && _random.Next(2) == 0)
+        {
+            var owing = State.Vessel.Facilities.Where(f => _engine.Owed(f.Id) >= 1_000).ToList();
+            if (owing.Count > 0)
+            {
+                var slot = owing[_random.Next(owing.Count)];
+                var pieces = _random.Next(1, (int)(_engine.Owed(slot.Id) / 1_000) + 1);
+                request = new OrderRequest(new ItemAmount(item, pieces * 1_000L), slot.LocalStorage, slot.Id);
+            }
+        }
+
+        Place(request, _random.Next(5) == 0, out fault);
+    }
+
+    /// <summary>Plans and places a request, each job moved to a random built room of its kind when <paramref name="pickRooms"/>.</summary>
+    private Order? Place(OrderRequest request, bool pickRooms, out string? fault)
+    {
+        var plan = _engine.PlanOrder(request);
+        if (pickRooms && plan.Refusal is null && plan.Jobs.Count > 0)
+        {
+            var rooms = new Dictionary<SchematicId, ExecutorId>();
+            foreach (var job in plan.Jobs)
+            {
+                var type = Catalog.Schematics.Get(job.Schematic).RequiredFacilityType;
+                var able = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f) && Catalog.Facility(f.Archetype)!.Type == type).ToList();
+                rooms[job.Schematic] = able[_random.Next(able.Count)].Id;
+            }
+
+            plan = _engine.PlanOrder(request with { Rooms = rooms });
+        }
+
+        if (plan.Refusal is { } refusal)
+        {
+            _actions.Add($"t{State.Clock.Tick} plan {request.Goal} to {request.Destination?.ToString() ?? "storage"} -> refused: {refusal}");
+            fault = null;
+            return null;
+        }
+
+        return Do(new PlaceOrder(plan), out fault) ? State.Orders.All[^1] : null;
+    }
+
+    /// <summary>Orders some of the free Scrap recycled, 1 to 10 runs, in a reactor the planner picks.</summary>
+    private void RecycleRandomScrap(out string? fault)
+    {
+        fault = null;
+        if (Catalog.Scrap is not { } scrap || !Catalog.Schematics.TryGet(RecycleScrap, out var recycle))
+        {
+            return;
+        }
+
+        var runs = (int)Math.Min(10, FreeInHold(scrap) / recycle.Inputs[0].Quantity);
+        if (runs > 0)
+        {
+            var pick = _random.Next(1, runs + 1);
+            Place(new OrderRequest(new ItemAmount(recycle.Output.Item, pick * recycle.Output.Quantity), Recipe: RecycleScrap), false, out fault);
+        }
+    }
+
+    private void SaveAndLoad()
+    {
+        var text = WorldSave.Write(Catalog, State);
+        var loaded = WorldSave.Read(text, Catalog, Shipped.Scenarios);
+        if (!loaded.Succeeded)
+        {
+            throw new InvalidOperationException("the save did not load: " + string.Join("\n", loaded.Errors));
+        }
+
+        _engine = new SimulationEngine(Catalog, loaded.State!);
+        _ledger = new MaterialLedger(_engine);
+        _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+        _actions.Add($"t{State.Clock.Tick} saved and loaded");
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // The finishing part.
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Plays on with the allowed remedies only until no order is unfinished, checking every tick as
+    /// before. Answers a fault, or null once every order has finished.
+    /// </summary>
+    private string? Finish()
+    {
+        _actions.Add($"t{State.Clock.Tick} --- finishing ---");
+        var start = State.Clock.Tick;
+        var lastProgress = State.Clock.Tick;
+        var signature = Progress();
+        while (State.Orders.Ranked.Count > 0)
+        {
+            if (State.Clock.Tick - start >= FinishLimit)
+            {
+                return $"orders still unfinished after {FinishLimit} ticks of finishing";
+            }
+
+            if (Remedy() is { } fault)
+            {
+                return fault;
+            }
+
+            if (Tick() is { } tickFault)
+            {
+                return tickFault;
+            }
+
+            var now = Progress();
+            if (now != signature)
+            {
+                signature = now;
+                lastProgress = State.Clock.Tick;
+            }
+            else if (State.Clock.Tick - lastProgress >= StallTicks)
+            {
+                return $"stalled: nothing moved for {StallTicks} ticks";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A number that changes whenever anything is made, carried, delivered or finished.</summary>
+    private long Progress()
+    {
+        long sum = State.Orders.All.Count(o => o.IsFinished) * 1_000_003L + State.Orders.NextOrderId * 7;
+        foreach (var task in State.Tasks.All)
+        {
+            sum += task.CompletedRuns * 31L + task.MovedQuantity + task.LoadedQuantity + task.WorkDoneThisRun;
+        }
+
+        foreach (var order in State.Orders.Ranked)
+        {
+            sum += order.Delivered;
+        }
+
+        foreach (var mission in State.Missions.Missions)
+        {
+            sum += (long)mission.Phase * 13;
+        }
+
+        foreach (var room in State.Vessel.Facilities)
+        {
+            sum += room.SwitchOverRemaining + room.Space.Fitted + (room.Built ? 17 : 0);
+        }
+
+        return sum;
+    }
+
+    private void Count(string remedy) => _remedies[remedy] = _remedies.GetValueOrDefault(remedy) + 1;
+
+    /// <summary>Counts a remedy used on an order, and the order it was used on.</summary>
+    private void Count(string remedy, OrderId order)
+    {
+        Count(remedy);
+        if (!_remedyOrders.TryGetValue(remedy, out var orders))
+        {
+            _remedyOrders[remedy] = orders = new HashSet<OrderId>();
+        }
+
+        orders.Add(order);
+    }
+
+    private Dictionary<string, int> RemedyOrderCounts() =>
+        _remedyOrders.ToDictionary(r => r.Key, r => r.Value.Count);
+
+    /// <summary>The allowed remedies, as a player who reads the rooms would apply them this tick.</summary>
+    private string? Remedy()
+    {
+        string? fault = null;
+        foreach (var order in State.Orders.Ranked.Where(o => o.Held).ToList())
+        {
+            Do(new ReleaseOrder(order.Id), out fault);
+            Count("release", order.Id);
+            if (fault is not null)
+            {
+                return fault;
+            }
+        }
+
+        foreach (var dock in Docks().Where(d => d.Built))
+        {
+            var cargo = State.Vessel.Storages.First(s => s.Id == dock.LocalStorage).Stock.Any(s => s.Amount > 0);
+            var unloading = Hauls(HaulPurpose.Unload).Any(h => h.Transfer.From == dock.LocalStorage);
+            if (cargo && !unloading && Do(new UnloadPad(dock.Id), out fault))
+            {
+                Count("unload");
+            }
+
+            if (fault is not null)
+            {
+                return fault;
+            }
+        }
+
+        if (StorageIsFull() && Eject(out fault))
+        {
+            Count("eject");
+        }
+
+        if (fault is not null)
+        {
+            return fault;
+        }
+
+        // A room waiting for material nobody is making: mined material is supplied, anything else is
+        // cancelled and ordered again, which plans from what storage now holds.
+        var firsts = RoomList.Of(State);
+        foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
+        {
+            if (room.Wait != RoomWait.MissingMaterial || room.SomebodyIsMakingIt || room.Missing is not { } missing)
+            {
+                _blockedFor.Remove(room.Id);
+                continue;
+            }
+
+            // Only a reading the room check accepts as true, held as long as the check takes to fail a
+            // false one: a remedy any sooner would cancel the order of a room that says "nobody is
+            // making it" beside a kit free in storage, and hide that stall as an ordinary re-order.
+            var ticks = _blockedFor.GetValueOrDefault(room.Id) + 1;
+            _blockedFor[room.Id] = ticks;
+            if (ticks < FalseCauseTicks || FalseCause(room, firsts) is not null)
+            {
+                continue;
+            }
+
+            _blockedFor.Remove(room.Id);
+            if (IsMined(missing.Item))
+            {
+                if ((fault = Supply(missing.Item, missing.Quantity)) is not null)
+                {
+                    return fault;
+                }
+            }
+            else if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order && first.Job is { } job)
+            {
+                // Double-booking (spec Decision 6) is another order having used the stock: the hold's free
+                // stock is short of the kit. Anything else is counted apart, so it cannot hide there.
+                var kit = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.First(i => i.Item == missing.Item).Quantity;
+                var remedy = FreeInHold(missing.Item) < kit ? "reorder (double-booked)" : "reorder (kit free)";
+                if ((fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item} and nobody is making it", remedy)) is not null)
+                {
+                    return fault;
+                }
+            }
+        }
+
+        // A room told somebody is making what it lacks, when every job that makes it sits behind a room's
+        // first job that waits too: the rooms wait on each other, and only the player can break it. The
+        // reading is the kernel's documented one (SomebodyMakes counts a job in another room even when
+        // that room is stuck), so this is a finding the measurements review reports, not a false cause
+        // the check fails on. The player cancels the waiting room's first order and orders it again.
+        var moving = RoomsThatWillMove();
+        foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
+        {
+            if (room.Wait != RoomWait.MissingMaterial || !room.SomebodyIsMakingIt || room.Missing is not { } missing
+                || moving.Contains(room.Id))
+            {
+                _cycleFor.Remove(room.Id);
+                continue;
+            }
+
+            var ticks = _cycleFor.GetValueOrDefault(room.Id) + 1;
+            _cycleFor[room.Id] = ticks;
+            if (ticks < CycleTicks)
+            {
+                continue;
+            }
+
+            _cycleFor.Clear();
+            if (firsts.TryGetValue(room.Id, out var first) && first.Order is { } order)
+            {
+                if ((fault = CancelAndOrderAgain(order, $"{room.Id} lacks {missing.Item}, told somebody is making it, and every maker waits behind a room's first job that waits too", "cycle")) is not null)
+                {
+                    return fault;
+                }
+            }
+
+            break;
+        }
+
+        // An order a vessel that could not mine planned on the extractor's hydrogen, with more of it to
+        // wait for than the extractor makes in a long while: the player mines until a new plan of the
+        // same order would read the mined material, then cancels and orders again. Each order once; if
+        // storage cannot take enough, it is left to the extractor.
+        foreach (var order in State.Orders.Ranked.ToList())
+        {
+            if (_mined.Contains(order.Id) || PassiveBacklog(order) <= PassiveBacklogLimit)
+            {
+                continue;
+            }
+
+            _mined.Add(order.Id);
+            if (RequestAgain(order) is not { } request)
+            {
+                continue;
+            }
+
+            var plan = _engine.PlanOrder(request);
+            var mined = Catalog.Strata.SelectMany(s => s.Yields).Select(y => y.Item).First();
+            for (var trip = 0; trip < 40 && plan.Refusal is null && FeedsOnPassive(plan) && _engine.Room(Hold, mined) >= MinedDeposit; trip++)
+            {
+                if ((fault = Supply(mined, MinedDeposit)) is not null)
+                {
+                    return fault;
+                }
+
+                plan = _engine.PlanOrder(request);
+            }
+
+            if (!FeedsOnPassive(plan))
+            {
+                if ((fault = CancelAndOrderAgain(order, $"order #{order.Id} waits on {PassiveBacklog(order)} of passively made input, and mined material now covers it", "reorder on mined material")) is not null)
+                {
+                    return fault;
+                }
+
+                _mined.Add(State.Orders.All[^1].Id);
+                continue;
+            }
+
+            // Storage cannot hold the mined material the whole order needs at once, so a new plan of it
+            // reads hydrogen again: the player orders it again in parts small enough that the mined
+            // material in the hold pays for one. A finding (the measurements review), not a fix.
+            if ((fault = CancelAndOrderInParts(order, request)) is not null)
+            {
+                return fault;
+            }
+        }
+
+        // An order whose goods are made and free in storage, with nothing on its way, for a slot that is bare
+        // (finding 6 of the measurements review): the player prepares the space. Nothing else is done for
+        // an order that cannot be sent; one that never finishes is a failure.
+        foreach (var order in State.Orders.Ranked.ToList())
+        {
+            if (!CannotBeSent(order))
+            {
+                _unsendableFor.Remove(order.Id);
+                continue;
+            }
+
+            var ticks = _unsendableFor.GetValueOrDefault(order.Id) + 1;
+            _unsendableFor[order.Id] = ticks;
+            if (ticks < UnsendableTicks)
+            {
+                continue;
+            }
+
+            _unsendableFor.Remove(order.Id);
+
+            // A bare slot's supply line is laid only when its space is prepared, and an order for it is
+            // accepted before then (finding 6): the player prepares the space.
+            if (BareSlotOf(order) is { } bare)
+            {
+                _actions.Add($"t{State.Clock.Tick} remedy: order #{order.Id} waits on {bare.Id}, which is bare");
+                if (Do(new PrepareSpace(bare.Id), out fault))
+                {
+                    Count("prepare", order.Id);
+                }
+
+                if (fault is not null)
+                {
+                    return fault;
+                }
+            }
+        }
+
+        // An order with no job left that waits for stock: storage's free stock for a storage order,
+        // stock free to send for a slot's. Mined material is supplied, passively made material comes by
+        // itself, and anything else nobody is making is cancelled and ordered again.
+        foreach (var order in State.Orders.Ranked.ToList())
+        {
+            if (!WaitsForStock(order, out var short_))
+            {
+                _starvedFor.Remove(order.Id);
+                continue;
+            }
+
+            var ticks = _starvedFor.GetValueOrDefault(order.Id) + 1;
+            _starvedFor[order.Id] = ticks;
+            if (ticks < 5)
+            {
+                continue;
+            }
+
+            _starvedFor.Remove(order.Id);
+            var item = order.Goal.Item;
+            if (IsMined(item))
+            {
+                fault = Supply(item, short_);
+            }
+            else if (!MadePassively(item) && !SomebodyMakes(null, item))
+            {
+                fault = CancelAndOrderAgain(order, $"order #{order.Id} waits for {short_} of {item} and nobody is making it", "reorder (stock gone)");
+            }
+
+            if (fault is not null)
+            {
+                return fault;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>What an order's unfinished jobs still need of an input a passive source makes (the extractor's hydrogen).</summary>
+    private long PassiveBacklog(Order order)
+    {
+        var backlog = 0L;
+        foreach (var id in order.Jobs)
+        {
+            if (State.Tasks.Task(id) is not { IsFinished: false } job)
+            {
+                continue;
+            }
+
+            foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+            {
+                if (MadePassively(input.Item))
+                {
+                    backlog += (long)Math.Max(0, (job.Produce.Runs ?? 0) - job.CompletedRuns) * input.Quantity;
+                }
+            }
+        }
+
+        return backlog;
+    }
+
+    /// <summary>Whether a plan has a job on a recipe fed by a passive source.</summary>
+    private bool FeedsOnPassive(OrderPlan plan) =>
+        plan.Jobs.Any(j => Catalog.Schematics.Get(j.Schematic).Inputs.Any(i => MadePassively(i.Item)));
+
+    /// <summary>
+    /// Whether an order has no job left and waits for stock it is short of, and how much: for a storage
+    /// order its goal less the free stock, for a slot's its undelivered goal when nothing of it is free.
+    /// </summary>
+    private bool WaitsForStock(Order order, out long short_)
+    {
+        short_ = 0;
+        if (order.Held || order.Jobs.Any(j => State.Tasks.Task(j) is { IsFinished: false }))
+        {
+            return false;
+        }
+
+        var item = order.Goal.Item;
+        if (order.Destination is null && order.AssemblyTarget is null && !Catalog.Item(item)!.Bot)
+        {
+            short_ = order.Goal.Quantity - FreeInHold(item);
+            return short_ > 0;
+        }
+
+        if (Catalog.Item(item)!.Bot)
+        {
+            return false;
+        }
+
+        var carried = Hauls(HaulPurpose.Delivery).Where(h => h.ForOrder == order.Id).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
+        short_ = order.Goal.Quantity - order.Delivered - carried;
+        return short_ > 0 && FreeInHold(item) == 0;
+    }
+
+    /// <summary>Supplies mined material, as a mission would bring it: at least a trip's worth, as much as storage takes.</summary>
+    private string? Supply(ItemId item, long quantity)
+    {
+        // Too little room for what is lacking: make room by ejecting something else first, never the
+        // material being supplied, or a sliver supplied and then ejected again would go round for ever.
+        var room = _engine.Room(Hold, item);
+        if (room < quantity || room <= 0)
+        {
+            if (Eject(out var fault, except: item))
+            {
+                Count("eject");
+            }
+
+            return fault;
+        }
+
+        var amount = Math.Min(Math.Max(quantity, MinedDeposit), room);
+
+        var stock = State.Vessel.Storages.First(s => s.Id == Hold).Stock;
+        var at = stock.FindIndex(s => s.Item == item);
+        if (at < 0)
+        {
+            stock.Add(new StoredItem(item, amount));
+        }
+        else
+        {
+            stock[at] = stock[at] with { Amount = stock[at].Amount + amount };
+        }
+
+        _ledger.Rebase();
+        _said.Clear(); // goods put in storage by hand could be read as arriving (ruling R30)
+        _actions.Add($"t{State.Clock.Tick} supplied {amount} of {item}");
+        Count("supply");
+        return null;
+    }
+
+    /// <summary>
+    /// The rooms that will move without the player: every room not waiting for material, one whose
+    /// missing material a passive source makes or the player mines (supplying it is a remedy), and, until nothing changes, one whose missing material a
+    /// job of an order not held makes in another room that will move. A room on <c>MissingMaterial</c>
+    /// outside the set waits on rooms that wait on it, or on rooms that do.
+    /// </summary>
+    private HashSet<ExecutorId> RoomsThatWillMove()
+    {
+        var rooms = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)).ToList();
+        var moving = rooms.Where(r => r.Wait != RoomWait.MissingMaterial || r.Missing is null
+                || MadePassively(r.Missing.Value.Item) || IsMined(r.Missing.Value.Item))
+            .Select(r => r.Id).ToHashSet();
+        var makers = new List<(ExecutorId Room, ItemId Item)>();
+        foreach (var order in State.Orders.Ranked)
+        {
+            if (order.Held)
+            {
+                continue;
+            }
+
+            foreach (var id in order.Jobs)
+            {
+                if (State.Tasks.Task(id) is { IsFinished: false } job && RoomList.RunsLeft(job) > 0 && job.ExecutorId is { } at)
+                {
+                    makers.Add((at, Catalog.Schematics.Get(job.Produce.Schematic).Output.Item));
+                }
+            }
+        }
+
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            foreach (var room in rooms)
+            {
+                if (!moving.Contains(room.Id) && room.Missing is { } missing
+                    && makers.Any(m => m.Item == missing.Item && m.Room != room.Id && moving.Contains(m.Room)))
+                {
+                    moving.Add(room.Id);
+                    changed = true;
+                }
+            }
+        }
+
+        return moving;
+    }
+
+    /// <summary>The bare slot a slot order sends to, if its slot is bare.</summary>
+    private FacilityInstance? BareSlotOf(Order order) =>
+        _storage.DestinationOf(order) is { } to
+            ? State.Vessel.Facilities.FirstOrDefault(f => f.LocalStorage == to && !f.Built && f.Space.State == SpaceState.Bare)
+            : null;
+
+    /// <summary>
+    /// Whether a slot order's goods are all made and free in storage, nothing of it is on its way, and its
+    /// slot has no room for them.
+    /// </summary>
+    private bool CannotBeSent(Order order)
+    {
+        if (order.Held || _storage.DestinationOf(order) is not { } to || to == Hold
+            || Catalog.Item(order.Goal.Item)!.Bot
+            || order.Jobs.Any(id => State.Tasks.Task(id) is { IsFinished: false })
+            || Hauls(HaulPurpose.Delivery).Any(h => h.ForOrder == order.Id))
+        {
+            return false;
+        }
+
+        return FreeInHold(order.Goal.Item) > 0 && (BareSlotOf(order) is not null || _storage.RoomToSend(to, order.Goal.Item) == 0);
+    }
+
+    /// <summary>
+    /// Whether something waits on full storage: a line into the hold or a passive source stopped for room
+    /// (finding 2), a room reading it, an unload or a return that cannot load for room at home, or a hold
+    /// full to the permille.
+    /// </summary>
+    private bool StorageIsFull() =>
+        State.Tasks.All.Any(t => !t.IsFinished && t.Script.Action is Transfer { To: var to } && to == Hold && t.LastReason == PostponeReason.DestinationFull)
+        || State.Vessel.Facilities.Any(f => f.Built && f.BlockReason == PostponeReason.DestinationFull)
+        || State.Vessel.Facilities.Any(f => f.Built && f.Wait == RoomWait.StorageFull)
+        || Hauls(HaulPurpose.Unload).Any(h => h.LastReason == PostponeReason.DestinationFull)
+        || State.Missions.Missions.Any(m => m.Phase == MissionPhase.Unloading)
+        || _storage.FillPermille(Hold) >= StorageArchetype.FullHold;
+
+    /// <summary>
+    /// Ejects a portion of something in storage, chosen as a person would: the raw materials first (Matter
+    /// Mix, then hydrogen, then metal), which a trip or the extractor brings back; then Scrap; then a good no
+    /// unfinished order counts on (its goal, or an input of a job it still has to run); then any good.
+    /// Never what a waiting room is missing: ejecting the hydrogen a reactor waits on, as the extractor
+    /// brings it, went round for ever (Unfinished seed 10). A counted good goes five pieces at a time.
+    /// </summary>
+    private bool Eject(out string? fault, ItemId? except = null)
+    {
+        fault = null;
+        var waitedFor = State.Vessel.Facilities.Where(f => f.Built && f.Wait == RoomWait.MissingMaterial && f.Missing is not null)
+            .Select(f => f.Missing!.Value.Item).ToHashSet();
+        var countedOn = new HashSet<ItemId>();
+        foreach (var order in State.Orders.Ranked)
+        {
+            countedOn.Add(order.Goal.Item);
+            foreach (var id in order.Jobs)
+            {
+                if (State.Tasks.Task(id) is { IsFinished: false } job)
+                {
+                    foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+                    {
+                        countedOn.Add(input.Item);
+                    }
+                }
+            }
+        }
+
+        var goods = Catalog.Items.Where(i => !i.Bot).Select(i => i.Id).ToList();
+        var choices = RawMaterials
+            .Concat(Catalog.Scrap is { } scrap ? new[] { scrap } : Array.Empty<ItemId>())
+            .Concat(goods.Where(i => !countedOn.Contains(i)))
+            .Concat(goods)
+            .Distinct()
+            .Where(i => i != except && !waitedFor.Contains(i));
+        foreach (var item in choices)
+        {
+            var free = FreeInHold(item);
+            if (free > 0)
+            {
+                var portion = Math.Min(free, Catalog.Item(item)!.Unit == ItemUnit.Count ? CountedEjectPortion : EjectPortion);
+                return Do(new EjectStock(item, portion), out fault, new Dictionary<ItemId, long> { [item] = -portion });
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Cancels an order and orders it again (<see cref="RequestAgain"/>), planned from what storage holds
+    /// now, counting it under <paramref name="remedy"/>. A recycling is not cancelled while its Scrap is
+    /// still coming, and is ordered again without its recipe when none is (<c>reorder (other recipe)</c>);
+    /// only an order for what nothing aboard makes is not ordered again (<c>dropped (nothing makes it)</c>);
+    /// a new plan refused fails the session with the refusal, because giving up on it in silence would
+    /// hide a refusal a player meets (ruling R19).
+    /// </summary>
+    private string? CancelAndOrderAgain(Order order, string why, string remedy)
+    {
+        // Ruling R19, 1: an order placed on a recipe whose input nothing aboard makes (a recycling, on
+        // Scrap) is not cancelled while some of that input is still coming: Scrap a cancel left in a room,
+        // or on its way home. The player waits for it.
+        if (UnmadeInput(order) is { } input && Coming(input) > 0)
+        {
+            if (_waitedOn.Add(order.Id))
+            {
+                _actions.Add($"t{State.Clock.Tick} waits: {why}, and {Coming(input)} of {input} is on its way");
+            }
+
+            return null;
+        }
+
+        if (++_reorders > MostReorders)
+        {
+            return $"more than {MostReorders} cancels and new orders; the last because {why}";
+        }
+
+        _actions.Add($"t{State.Clock.Tick} remedy: {why}");
+        if (!Cancel(order, out var fault))
+        {
+            return fault ?? $"the cancel of #{order.Id} was refused";
+        }
+
+        if (fault is not null)
+        {
+            return fault;
+        }
+
+        if (RequestAgain(order) is not { } request)
+        {
+            Count(remedy, order.Id);
+            return null;
+        }
+
+        // A new plan refused is not given up on: the session fails with the refusal's reason, so a
+        // refusal a player would meet is reported, not excused.
+        var plan = _engine.PlanOrder(request);
+        var goal = request.Goal;
+        if (plan.Refusal is { } refusal)
+        {
+            return $"order #{order.Id} was cancelled to be ordered again ({remedy}: {why}), and its new plan, {request.Goal} to {request.Destination?.ToString() ?? "storage"}, was refused: {refusal}";
+        }
+
+        // Ruling R19, 3: only an order whose goal nothing aboard makes (Scrap itself, finding 5) is
+        // dropped; there is nothing to order again.
+        if (NothingMakes(goal.Item) && FreeInHold(goal.Item) < goal.Quantity)
+        {
+            _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {goal.Item}");
+            Count(remedy, order.Id);
+            Count("dropped (nothing makes it)", order.Id);
+            return null;
+        }
+
+        // Ruling R19, 2: an order whose recipe is short of what nothing aboard makes, with none of it
+        // coming (above), is ordered again without the recipe, an ordinary plan, keeping its rooms where
+        // the new plan can use them. It must then finish like any order.
+        var counted = remedy;
+        if (request.Recipe is not null && plan.Shortages.Any(s => NothingMakes(s.Item)))
+        {
+            request = request with { Recipe = null };
+            plan = _engine.PlanOrder(request);
+            if (plan.Refusal is { } other)
+            {
+                return $"order #{order.Id} was cancelled to be ordered again ({remedy}: {why}) without its recipe, and its new plan, {request.Goal} to {request.Destination?.ToString() ?? "storage"}, was refused: {other}";
+            }
+
+            counted = "reorder (other recipe)";
+        }
+
+        Count(counted, order.Id);
+        Do(new PlaceOrder(plan), out fault);
+        return fault;
+    }
+
+    /// <summary>Whether nothing aboard makes an item: not mined, not made passively, and no recipe's output (Scrap).</summary>
+    private bool NothingMakes(ItemId item) =>
+        !IsMined(item) && !MadePassively(item) && !Catalog.Schematics.All.Any(s => s.Output.Item == item);
+
+    /// <summary>The first input nothing aboard makes of the recipe an order was placed with, or null.</summary>
+    private ItemId? UnmadeInput(Order order) =>
+        _requests.TryGetValue(order.Id, out var asked) && asked.Recipe is { } recipe
+            ? Catalog.Schematics.Get(recipe).Inputs.Select(i => (ItemId?)i.Item).FirstOrDefault(i => NothingMakes(i!.Value))
+            : null;
+
+    /// <summary>
+    /// How much of an item is on its way to storage without the player: Scrap a cancel left waiting in a
+    /// room, and what returns home still carry, unloaded or aboard.
+    /// </summary>
+    private long Coming(ItemId item) =>
+        (item == Catalog.Scrap ? State.Vessel.Facilities.Sum(f => f.PendingScrap) : 0)
+        + Hauls(HaulPurpose.Return).Where(h => h.Transfer.Item == item).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
+
+    /// <summary>
+    /// Cancels an order whose new plan would wait on the extractor for want of room for mined material,
+    /// and orders it again as several orders, each the most whole pieces a plan pays for from the hold's
+    /// mined material. Left to the extractor when not even one piece is.
+    /// </summary>
+    private string? CancelAndOrderInParts(Order order, OrderRequest request)
+    {
+        var piece = PieceOf(request.Goal.Item);
+        var pieces = (request.Goal.Quantity + piece - 1) / piece;
+        var part = 0L;
+        for (var n = pieces / 2; n >= 1; n /= 2)
+        {
+            var plan = _engine.PlanOrder(request with { Goal = request.Goal with { Quantity = n * piece } });
+            if (plan.Refusal is null && !FeedsOnPassive(plan))
+            {
+                part = n * piece;
+                break;
+            }
+        }
+
+        if (part == 0)
+        {
+            _actions.Add($"t{State.Clock.Tick} order #{order.Id} is left to the extractor: not even one piece plans on mined material");
+            return null;
+        }
+
+        if (++_reorders > MostReorders)
+        {
+            return $"more than {MostReorders} cancels and new orders; the last splitting #{order.Id}";
+        }
+
+        _actions.Add($"t{State.Clock.Tick} remedy: order #{order.Id} plans on hydrogen and storage cannot hold the mined material for all of it; ordered again in parts of {part}");
+        if (!Cancel(order, out var fault))
+        {
+            return fault ?? $"the cancel of #{order.Id} was refused";
+        }
+
+        if (fault is not null)
+        {
+            return fault;
+        }
+
+        Count("reorder in parts", order.Id);
+        for (var left = request.Goal.Quantity; left > 0; left -= part)
+        {
+            var size = Math.Min(part, left);
+            var plan = _engine.PlanOrder(request with { Goal = request.Goal with { Quantity = size } });
+            if (plan.Refusal is { } refusal)
+            {
+                return $"order #{order.Id} was cancelled to be ordered again in parts of {part}, and a part's plan, {size} of {request.Goal.Item}, was refused: {refusal}";
+            }
+
+            Do(new PlaceOrder(plan), out fault);
+            if (fault is not null)
+            {
+                return fault;
+            }
+
+            _mined.Add(State.Orders.All[^1].Id);
+        }
+
+        return null;
+    }
+
+    /// <summary>One piece of an item: its first recipe's output, or a whole unit.</summary>
+    private long PieceOf(ItemId item) =>
+        Catalog.Schematics.All.FirstOrDefault(s => s.Output.Item == item && !s.ByRequestOnly)?.Output.Quantity ?? 1_000;
+
+    /// <summary>
+    /// What a cancelled order is ordered again as: the same goal for a storage order, what has not
+    /// arrived for a bot's, and for a slot's what is not delivered or on its way, no more than the slot
+    /// is still owed; null when nothing is left to order.
+    /// </summary>
+    private OrderRequest? RequestAgain(Order order)
+    {
+        var goal = order.Goal;
+        if (order.Destination is not null || order.AssemblyTarget is not null)
+        {
+            var carried = Hauls(HaulPurpose.Delivery).Where(h => h.ForOrder == order.Id).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
+            var left = goal.Quantity - order.Delivered - carried;
+            if (State.Vessel.Preparation is { } preparation && preparation.Material == goal.Item && order.AssemblyTarget is { } slot)
+            {
+                left = Math.Min(left, _engine.Owed(slot) + (order.IsFinished ? 0 : goal.Quantity - order.Delivered - carried));
+            }
+
+            goal = goal with { Quantity = left };
+        }
+        else if (Catalog.Item(goal.Item)!.Bot)
+        {
+            // A bot of the order already on its way home lands in the hangar after the cancel too, so it
+            // is not ordered again (random play's seed 71 ordered it twice, and the hangar refused it).
+            var homing = Hauls(HaulPurpose.Return).Where(h => h.ForOrder == order.Id && h.Transfer.Item == goal.Item)
+                .Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
+            goal = goal with { Quantity = goal.Quantity - order.Delivered - homing };
+        }
+
+        // The recipe and rooms the order was placed with are kept, so the order placed again is the one
+        // cancelled, planned from what storage holds now.
+        var asked = _requests.GetValueOrDefault(order.Id);
+        return goal.Quantity > 0 ? new OrderRequest(goal, order.Destination, order.AssemblyTarget, asked?.Recipe, asked?.Rooms) : null;
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // What a failure prints.
+    // ------------------------------------------------------------------------------------------------
+
+    private string Describe()
+    {
+        var text = new StringBuilder();
+        foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
+        {
+            text.AppendLine($"  room {room.Id}: {room.Wait} missing {room.Missing?.ToString() ?? "-"} somebody {room.SomebodyIsMakingIt}"
+                + $" batch {(room.Batch is { } b ? $"job {b.Job} {b.Started}/{b.Kits}" : "-")} scrap {room.PendingScrap}"
+                + $" current {room.Current?.ToString() ?? "-"} changeover {room.SwitchOverRemaining} program {room.Program}/{room.BatchRuns}"
+                + $" holds [{string.Join(", ", State.Vessel.Storages.First(s => s.Id == room.LocalStorage).Stock.Where(s => s.Amount > 0).Select(s => $"{s.Item} {s.Amount}"))}]");
+        }
+
+        foreach (var order in State.Orders.Ranked)
+        {
+            text.AppendLine($"  order #{order.Id} {order.Goal} to {order.Destination?.ToString() ?? "storage"} held {order.Held} delivered {order.Delivered} jobs ["
+                + string.Join(", ", order.Jobs.Select(j => State.Tasks.Task(j) is { } t ? $"{t.Id} {t.Produce.Schematic}@{t.ExecutorId} {t.CompletedRuns}/{t.Produce.Runs}{(t.IsFinished ? " done" : "")}" : $"{j} gone")) + "]");
+        }
+
+        foreach (var haul in State.Tasks.All.Where(t => t.Purpose != HaulPurpose.None && !t.IsFinished))
+        {
+            text.AppendLine($"  haul {haul.Id} {haul.Purpose} {haul.Transfer.Item} {haul.Transfer.From}->{haul.Transfer.To} {haul.LoadedQuantity}/{haul.MovedQuantity}/{haul.Transfer.Quantity} on {haul.ExecutorId} last {haul.LastReason} room there {_storage.RoomForHaul(haul.Transfer.To, haul.Transfer.Item)}");
+        }
+
+        foreach (var slot in State.Vessel.Facilities.Where(f => !f.Built || f.Space.State != SpaceState.Ready))
+        {
+            var buffer = State.Vessel.Storages.First(st => st.Id == slot.LocalStorage);
+            text.AppendLine($"  slot {slot.Id}: built {slot.Built} space {slot.Space.State} owed {_engine.Owed(slot.Id)}"
+                + $" buffer [{string.Join(", ", buffer.Stock.Where(st => st.Amount > 0).Select(st => $"{st.Item} {st.Amount}"))}]");
+        }
+
+        text.Append($"  hold [{string.Join(", ", State.Vessel.Storages.First(s => s.Id == Hold).Stock.Where(s => s.Amount > 0).Select(s => $"{s.Item} {s.Amount}"))}] fill {_storage.FillPermille(Hold)}");
+        return text.ToString();
+    }
+}

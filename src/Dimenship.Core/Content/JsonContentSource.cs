@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -66,6 +67,32 @@ public sealed class JsonContentSource : IContentSource
             ["mining"] = MissionKind.Mining,
             ["scavenging"] = MissionKind.Scavenging,
             ["investigation"] = MissionKind.Investigation,
+        };
+
+    /// <summary>A room program's readings by their JSON names, for the reason <see cref="FacilityTypes"/> is a table.</summary>
+    private static readonly IReadOnlyDictionary<string, ProgramReading> ProgramReadings =
+        new Dictionary<string, ProgramReading>
+        {
+            ["room_is_empty"] = ProgramReading.RoomIsEmpty,
+            ["total_needed_fits_room"] = ProgramReading.TotalNeededFitsRoom,
+        };
+
+    /// <summary>
+    /// What a <c>get</c> may name. An enum private to the loader, because the tree holds one record
+    /// per word (<see cref="GetBatchStep"/>, <see cref="GetTotalNeededStep"/>) and this only lets
+    /// <see cref="Named{T}"/> refuse an unknown word with the known ones listed, as every other table does.
+    /// </summary>
+    private enum ProgramGet
+    {
+        Batch,
+        TotalNeeded,
+    }
+
+    private static readonly IReadOnlyDictionary<string, ProgramGet> ProgramGets =
+        new Dictionary<string, ProgramGet>
+        {
+            ["batch"] = ProgramGet.Batch,
+            ["total_needed"] = ProgramGet.TotalNeeded,
         };
 
     private readonly IContentFileSystem _files;
@@ -214,7 +241,7 @@ public sealed class JsonContentSource : IContentSource
         IReadOnlyDictionary<string, string> paths,
         List<ContentError> errors)
     {
-        var itemList = LinkItems(items, paths["items.json"], errors);
+        var itemList = LinkItems(items, paths["items.json"], errors, out var scrap);
         var known = new HashSet<ItemId>();
         foreach (var item in itemList)
         {
@@ -229,21 +256,10 @@ public sealed class JsonContentSource : IContentSource
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
         var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
         var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, errors);
-        CheckWorkpieces(itemList, schematicList, facilityList, stratumList, paths, errors);
+        CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        // The envelope is read; the language is not. Reporting a program rather than half-parsing
-        // one keeps the file in place without inventing a schema the programming work has to live
-        // with.
-        if (programs.Programs is { Count: > 0 })
-        {
-            errors.Add(new ContentError(
-                paths["programs.json"],
-                "programs",
-                $"{programs.Programs.Count} shipped program(s) are declared, and the program " +
-                "language is not read yet. The file exists so the field it feeds can arrive with " +
-                "the programming work; until then it must be empty."));
-        }
+        var programList = LinkPrograms(programs, paths["programs.json"], errors);
 
         return new ContentCatalog(
             version,
@@ -254,46 +270,269 @@ public sealed class JsonContentSource : IContentSource
             transportList,
             sinkList,
             reactorList,
-            stratumList);
+            stratumList,
+            programList)
+        {
+            Scrap = scrap,
+        };
+    }
+
+    /// <summary>
+    /// The room programs (room programs spec, Decision 10), in file order. At least one is required,
+    /// because the first is every room's starting program and a room with none would call nothing
+    /// and wait for good. Every word is checked against the language, so a misspelled reading or an
+    /// unknown <c>get</c> is a collected error naming its path, never a step a room silently skips.
+    /// </summary>
+    private static IReadOnlyList<RoomProgram> LinkPrograms(
+        ProgramsFile file, string path, List<ContentError> errors)
+    {
+        var result = new List<RoomProgram>();
+        var seen = new HashSet<string>();
+        if (file.Programs is not { Count: > 0 })
+        {
+            errors.Add(new ContentError(
+                path, "programs", "declares no program; the first is every room's starting program."));
+            return result;
+        }
+
+        for (var i = 0; i < file.Programs.Count; i++)
+        {
+            var dto = file.Programs[i];
+            var at = $"programs[{i}]";
+            var before = errors.Count;
+            var id = Id(dto.Id, path, at, seen, errors);
+            var label = Required(dto.Label, path, $"{at}.label", errors);
+            var body = Steps(dto.Body, path, $"{at}.body", errors);
+
+            if (errors.Count > before || id is null || label is null || body is null)
+            {
+                continue;
+            }
+
+            result.Add(new RoomProgram(new ProgramId(id), label, body));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// A list of steps: required and never empty, since an empty <c>do</c>, branch or body is a
+    /// program that reads as doing something and does nothing. Null when any step is refused.
+    /// </summary>
+    private static IReadOnlyList<ProgramStep>? Steps(
+        IReadOnlyList<ProgramStepDto>? steps, string path, string at, List<ContentError> errors)
+    {
+        if (steps is not { Count: > 0 })
+        {
+            errors.Add(new ContentError(path, at, "needs at least one step."));
+            return null;
+        }
+
+        var result = new List<ProgramStep>();
+        var valid = true;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (Step(steps[i], path, $"{at}[{i}]", errors) is { } step)
+            {
+                result.Add(step);
+            }
+            else
+            {
+                valid = false;
+            }
+        }
+
+        return valid ? result : null;
+    }
+
+    /// <summary>
+    /// One step: exactly one of <c>when</c>, <c>if</c> or <c>get</c>, and only the branches its verb
+    /// takes. A step with two verbs is refused rather than read as either, because the text would
+    /// show one and the player could not tell the other was dropped.
+    /// </summary>
+    private static ProgramStep? Step(ProgramStepDto dto, string path, string at, List<ContentError> errors)
+    {
+        var verbs = new[] { ("when", dto.When), ("if", dto.If), ("get", dto.Get) }
+            .Where(v => v.Item2 is not null)
+            .Select(v => v.Item1)
+            .ToList();
+        if (verbs.Count != 1)
+        {
+            errors.Add(new ContentError(
+                path, at,
+                verbs.Count == 0
+                    ? "names no verb; a step is one of when, if or get."
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of when, if or get."));
+            return null;
+        }
+
+        var before = errors.Count;
+        var verb = verbs[0];
+        Stray(dto.Do, verb != "when", path, $"{at}.do", "only a when has do.", errors);
+        Stray(dto.Then, verb != "if", path, $"{at}.then", "only an if has then.", errors);
+        Stray(dto.Else, verb != "if", path, $"{at}.else", "only an if has else.", errors);
+
+        ProgramStep? step = null;
+        switch (verb)
+        {
+            case "when":
+            {
+                var reading = Named(ProgramReadings, "reading", dto.When, path, $"{at}.when", errors);
+                var todo = Steps(dto.Do, path, $"{at}.do", errors);
+                if (reading is not null && todo is not null)
+                {
+                    step = new WhenStep(reading.Value, todo);
+                }
+
+                break;
+            }
+
+            case "if":
+            {
+                var reading = Named(ProgramReadings, "reading", dto.If, path, $"{at}.if", errors);
+                var then = Steps(dto.Then, path, $"{at}.then", errors);
+                var otherwise = Steps(dto.Else, path, $"{at}.else", errors);
+                if (reading is not null && then is not null && otherwise is not null)
+                {
+                    step = new IfStep(reading.Value, then, otherwise);
+                }
+
+                break;
+            }
+
+            default:
+                step = Named(ProgramGets, "thing a room can get", dto.Get, path, $"{at}.get", errors) switch
+                {
+                    ProgramGet.Batch => new GetBatchStep(),
+                    ProgramGet.TotalNeeded => new GetTotalNeededStep(),
+                    _ => null,
+                };
+                break;
+        }
+
+        return errors.Count > before ? null : step;
+    }
+
+    private static void Stray(
+        IReadOnlyList<ProgramStepDto>? branch, bool stray, string path, string at, string message,
+        List<ContentError> errors)
+    {
+        if (branch is not null && stray)
+        {
+            errors.Add(new ContentError(path, at, message));
+        }
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
-        ItemsFile file, string path, List<ContentError> errors)
+        ItemsFile file, string path, List<ContentError> errors, out ItemId? scrap)
     {
         var result = new List<ItemDefinition>();
         var seen = new HashSet<string>();
+        scrap = null;
 
         for (var i = 0; i < (file.Items?.Count ?? 0); i++)
         {
             var dto = file.Items![i];
             var at = $"items[{i}]";
+            var before = errors.Count;
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var capacity = Positive(dto.HoldCapacity, path, $"{at}.holdCapacity", errors);
 
-            // Required, never defaulted: an intermediate whose author forgot the flag would
-            // otherwise become storable without anyone deciding it should (D2 Decision 4).
-            var workpiece = Flag(dto.Workpiece, path, $"{at}.workpiece", errors);
-
-            // Required for the same reason: a bot whose author forgot the flag would be an
-            // ordinary stored good, and nothing would say a launch could not find it.
+            // Required, never defaulted: a bot whose author forgot the flag would be an ordinary
+            // stored good, and nothing would say a launch could not find it.
             var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
 
             // Required as well: an item whose author forgot its unit would be written in one nobody
             // chose. Exactly two spellings, so a "t" or a "KG" is a collected error and not a guess.
             var unit = ItemUnitOf(dto.Unit, path, $"{at}.unit", errors);
 
-            if (id is null || label is null || capacity is null || workpiece is null || bot is null
+            // Whether a counted item needs one depends on the schematics, which are linked after the
+            // items (CheckPieceWeights). What can be said here is that a weight is a weight.
+            if (dto.PieceWeight is { } weight)
+            {
+                if (unit == ItemUnit.Kilogram)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.pieceWeight", "is for a counted item; a kilogram already weighs a kilogram."));
+                }
+                else if (weight <= 0)
+                {
+                    errors.Add(new ContentError(path, $"{at}.pieceWeight", $"is {weight}; it has to be positive."));
+                }
+            }
+
+            if (errors.Count > before || id is null || label is null || capacity is null || bot is null
                 || unit is null)
             {
                 continue;
             }
 
+            // At most one: a cancelled run leaves one kind of Scrap, and two would leave it a choice
+            // nobody made (room programs spec, Decision 9).
+            // And weighed, and stored: a cancel adds the weight of a run's inputs to the room's scrap
+            // and sends it home through storage, so counted scrap would turn 820 kg into 820 pieces,
+            // and a bot scrap would have no storage that takes it but the hangar.
+            if (dto.Scrap == true && unit != ItemUnit.Kilogram)
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.scrap", "is for a weighed item: a cancelled run's scrap is its inputs' weight in kilograms."));
+            }
+            else if (dto.Scrap == true && bot.Value)
+            {
+                errors.Add(new ContentError(
+                    path, $"{at}.scrap", "is not a bot: scrap goes home to storage, which takes no bot."));
+            }
+            else if (dto.Scrap == true)
+            {
+                if (scrap is not null)
+                {
+                    errors.Add(new ContentError(
+                        path, $"{at}.scrap", $"'{scrap}' is already the vessel's scrap; only one item may be."));
+                }
+                else
+                {
+                    scrap = new ItemId(id);
+                }
+            }
+
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, workpiece.Value, bot.Value));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Every counted item a factory consumes says what a piece weighs (room programs spec, Decision 9).
+    /// A cancelled factory run becomes Scrap weighing the run's inputs, so a part with no weight would
+    /// leave a cancel unable to say how much Scrap it made. A reactor's run finishes instead of being
+    /// scrapped, so what only a reactor consumes needs none.
+    /// </summary>
+    private static void CheckPieceWeights(
+        IReadOnlyList<ItemDefinition> items,
+        IReadOnlyList<SchematicDefinition> schematics,
+        string path,
+        List<ContentError> errors)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (item.Unit != ItemUnit.Count || item.PieceWeight is not null)
+            {
+                continue;
+            }
+
+            var user = schematics.FirstOrDefault(s =>
+                s.RequiredFacilityType == FacilityType.Factory && s.Inputs.Any(input => input.Item == item.Id));
+            if (user is not null)
+            {
+                errors.Add(new ContentError(
+                    path, $"items[{i}].pieceWeight",
+                    $"is required: '{item.Id}' is counted and '{user.Id}' consumes it in a factory, " +
+                    "and a cancelled run is scrapped by weight."));
+            }
+        }
     }
 
     private static ItemUnit? ItemUnitOf(string? value, string path, string at, List<ContentError> errors)
@@ -315,76 +554,8 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// The catalog's workpiece rules (D2 Decision 4). A workpiece is made by some schematic and
-    /// consumed by some schematic: one nothing consumes could never leave a buffer, and one nothing
-    /// makes could not exist. It is never a construction unit, which belongs to the equipment side,
-    /// and never a stratum yield, because missions return through docks and a dock accepts none.
-    /// </summary>
-    private static void CheckWorkpieces(
-        IReadOnlyList<ItemDefinition> items,
-        IReadOnlyList<SchematicDefinition> schematics,
-        IReadOnlyList<FacilityArchetype> facilities,
-        IReadOnlyList<StratumDefinition> strata,
-        IReadOnlyDictionary<string, string> paths,
-        List<ContentError> errors)
-    {
-        for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            if (!item.Workpiece)
-            {
-                continue;
-            }
-
-            var at = $"items[{i}]";
-            if (!schematics.Any(s => s.Output.Item == item.Id))
-            {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is a workpiece and no schematic produces it, so it could never exist."));
-            }
-
-            if (!schematics.Any(s => s.Inputs.Any(input => input.Item == item.Id)))
-            {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is a workpiece and no schematic consumes it, so it could never leave a buffer."));
-            }
-
-            for (var f = 0; f < facilities.Count; f++)
-            {
-                if (facilities[f].ConstructionUnit == item.Id)
-                {
-                    errors.Add(new ContentError(
-                        paths["facilities.json"], $"facilities[{f}].constructionUnit",
-                        $"'{item.Id}' is a workpiece, and a construction unit belongs to the equipment side."));
-                }
-            }
-
-            for (var s = 0; s < strata.Count; s++)
-            {
-                if (strata[s].Yields.Any(y => y.Item == item.Id))
-                {
-                    errors.Add(new ContentError(
-                        paths["strata.json"], $"strata[{s}].yields",
-                        $"'{item.Id}' is a workpiece, and a mission returns through a dock, which accepts none."));
-                }
-
-                if (strata[s].Requires.Any(r => r.Item == item.Id))
-                {
-                    errors.Add(new ContentError(
-                        paths["strata.json"], $"strata[{s}].requires",
-                        $"'{item.Id}' is a workpiece, and a mission leaves from a dock, which accepts none."));
-                }
-            }
-        }
-    }
-
-    /// <summary>
     /// The catalog's bot rules. A bot is made by some schematic: one nothing makes could never
-    /// exist, and a hangar waiting on it would wait for good. It is never a workpiece, because a
-    /// workpiece is refused by every storage but a working buffer and a bot must sit in the
-    /// hangar. It is never a construction unit, which commissions a slot out of a facility's own
+    /// exist, and a hangar waiting on it would wait for good. It is never a construction unit, which commissions a slot out of a facility's own
     /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
     /// mission lands its yield in a pad's hold, which takes no bot. A bot is allowed in a stratum's
     /// requirements, which is what a bot is for.
@@ -406,14 +577,6 @@ public sealed class JsonContentSource : IContentSource
             }
 
             var at = $"items[{i}]";
-            if (item.Workpiece)
-            {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is both a bot and a workpiece, and a bot has to sit in the hangar, " +
-                    "which no workpiece may enter."));
-            }
-
             if (!schematics.Any(s => s.Output.Item == item.Id))
             {
                 errors.Add(new ContentError(
@@ -497,6 +660,7 @@ public sealed class JsonContentSource : IContentSource
                 EffortPerRun = new WorkAmount(effort.Value),
                 EnergyPerRun = new EnergyAmount(energy.Value),
                 RequiredFacilityType = type.Value,
+                ByRequestOnly = dto.ByRequestOnly ?? false,
             });
         }
 
@@ -1335,7 +1499,6 @@ public sealed class JsonContentSource : IContentSource
         ("power", file.Power is not null),
         ("sinks", file.Sinks is not null),
         ("unlockedSchematics", file.UnlockedSchematics is not null),
-        ("initialTasks", file.InitialTasks is not null),
         ("initialTransfers", file.InitialTransfers is not null),
     };
 
@@ -1827,89 +1990,6 @@ public sealed class JsonContentSource : IContentSource
             unlocked.Add(schematicId);
         }
 
-        var tasks = new List<ScenarioTask>();
-        for (var i = 0; i < (file.InitialTasks?.Count ?? 0); i++)
-        {
-            var dto = file.InitialTasks![i];
-            var at = $"initialTasks[{i}]";
-            var schematicId = Required(dto.Schematic, path, $"{at}.schematic", errors);
-            var executorId = Required(dto.Executor, path, $"{at}.executor", errors);
-
-            if (dto.Runs is { } runs && runs <= 0)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.runs", "a task must request at least one run. Omit it for a standing order."));
-            }
-
-            SchematicDefinition? schematic = null;
-            if (schematicId is not null
-                && !catalog.Schematics.TryGet(new SchematicId(schematicId), out schematic))
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.schematic", $"no schematic '{schematicId}'."));
-            }
-
-            FacilityArchetype? archetype = null;
-            if (executorId is not null)
-            {
-                var executor = new ExecutorId(executorId);
-                if (!facilityArchetypes.TryGetValue(executor, out archetype))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.executor", $"no facility '{executorId}' in this scenario."));
-                }
-                else if (!archetype.Commandable)
-                {
-                    // A passive source runs what it is configured with and is scheduled by nobody.
-                    // Queueing work on one says the player ordered it, which is the misstatement
-                    // the flag exists to catch.
-                    errors.Add(new ContentError(
-                        path,
-                        $"{at}.executor",
-                        $"'{executorId}' is a {archetype.Id}, which is not commandable. A passive " +
-                        "facility runs what it is configured with and is scheduled by nobody."));
-                }
-                else
-                {
-                    ScenarioFacility? authoredFacility = null;
-                    foreach (var candidate in facilities)
-                    {
-                        if (candidate.Id.Value == executorId)
-                        {
-                            authoredFacility = candidate;
-                            break;
-                        }
-                    }
-
-                    if (authoredFacility is { BuiltAtStart: false })
-                    {
-                        errors.Add(new ContentError(
-                            path,
-                            $"{at}.executor",
-                            $"'{executorId}' is unbuilt. A scenario may not queue a task on a " +
-                            "facility that has not been commissioned."));
-                    }
-                }
-            }
-
-            if (schematic is not null && archetype is not null
-                && schematic.RequiredFacilityType != archetype.Type)
-            {
-                errors.Add(new ContentError(
-                    path,
-                    at,
-                    $"'{schematic.Id}' needs a {schematic.RequiredFacilityType} and " +
-                    $"'{executorId}' is a {archetype.Type}."));
-            }
-
-            if (schematicId is null || executorId is null || schematic is null || archetype is null)
-            {
-                continue;
-            }
-
-            tasks.Add(new ScenarioTask(schematic.Id, dto.Runs, new ExecutorId(executorId)));
-        }
-
         var transfers = new List<ScenarioTransfer>();
         for (var i = 0; i < (file.InitialTransfers?.Count ?? 0); i++)
         {
@@ -2052,8 +2132,8 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
-        // A scenario may not open with a workpiece or a bot somewhere that will never accept it,
-        // or queue one there (D2 Decision 4; launch holoscreen Decision 2). Checked by the same
+        // A scenario may not open with a bot somewhere that will never accept it, or anything else
+        // in a hangar, or queue one there (launch holoscreen Decision 2). Checked by the same
         // derived rule the engine enforces, so a hangar stocked with ore is met here.
         var acceptance = ItemAcceptance.For(
             catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type, f.Hangar)));
@@ -2086,7 +2166,7 @@ public sealed class JsonContentSource : IContentSource
 
         return new Scenario(
             id, label, capacity.Value, new StorageId(hold), storages, facilities, routes, power,
-            sinks, unlocked, tasks, transfers)
+            sinks, unlocked, transfers)
         {
             Intro = intro,
             StoryLocks = file.StoryLocks ?? false,

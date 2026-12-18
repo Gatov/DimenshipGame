@@ -857,7 +857,7 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     /// <summary>
     /// A double-click on an unbuilt slot opens Operations on building exactly that slot: on its
-    /// construction plan while one is still active, the same door the inspector's VIEW PLAN uses, and
+    /// construction order while one is still active, the same door the inspector's VIEW ORDER uses, and
     /// otherwise on the Build composer with the slot preselected. A slot whose archetype names no
     /// construction unit is not a build target, and Operations handed one would fall back to
     /// whichever slot its list happens to start with, so it opens nothing. A double-click on a built
@@ -901,9 +901,9 @@ public sealed partial class BaseGraphFocus : PanelBase
         {
             var scenario = ShellLaunch.Scenario ?? ShellContent.DefaultVessel;
             if (executor.Space.State == SpaceState.Preparing &&
-                SpacePreparation.For(snapshot, id, scenario.Hold)?.Plan is { } preparation)
+                SpacePreparation.For(snapshot, id, scenario.Hold)?.Order is { } preparation)
             {
-                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Plan: preparation));
+                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: preparation));
             }
 
             return;
@@ -916,8 +916,8 @@ public sealed partial class BaseGraphFocus : PanelBase
             return;
         }
 
-        var target = ConstructionProgress.ActivePlan(snapshot, id) is { } plan
-            ? new PendingOperationsTarget(Plan: plan)
+        var target = ConstructionProgress.ActiveOrder(snapshot, id) is { } order
+            ? new PendingOperationsTarget(Order: order)
             : new PendingOperationsTarget(BuildTarget: id);
 
         _context?.Actions.OperationsRequested.Invoke(target);

@@ -24,7 +24,7 @@
       "bufferPermille": 50,
       "commandable": true,
       "constructionUnit": "matter_reactor_construction_unit",
-      "purpose": "Separates recovered Matter Mix into the vessel's standard resources, and treats workpieces between factory stages.",
+      "purpose": "Separates recovered Matter Mix into the vessel's standard resources, and recycles Scrap back into Basic Metals.",
       "notes": "Separates recovered Matter Mix into standardized resources, in one of several processing modes. It makes no power - that is the Power Core, which is a state card and not a node."
     },
     {

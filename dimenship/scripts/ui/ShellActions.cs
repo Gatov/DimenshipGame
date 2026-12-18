@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Dimenship.Core.Planning;
-using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
@@ -53,25 +51,16 @@ public sealed class ShellActions
     public required Action InspectRequested { get; init; }
 
     /// <summary>
-    /// The composer's draft was approved. Returns committed or refused in the same call so the
-    /// composer can react before the next snapshot refresh — parking a refusal on
-    /// <see cref="ShellContext"/> would show it after the view had already moved on. The flattened
-    /// plan is not kept anywhere past a successful commit; what comes back afterwards is whatever
-    /// the next snapshot's <c>Plans</c>/<c>Tasks</c> lists say happened.
-    /// </summary>
-    public required Func<PlanDraft, PlanApproval> PlanApproved { get; init; }
-
-    /// <summary>
-    /// Any kernel command: priority, hold, release, cancel, amend, and moving held stock (C0). Bound
-    /// to <c>SimulationDriver.Execute</c>, the door a controller uses too, so a panel never reaches
-    /// the engine by another route. A <c>Func</c>, like <see cref="PlanApproved"/>, because a
-    /// refusal has to come back on the same press.
+    /// Any kernel command: placing, ranking, holding and cancelling an order, a room's program, an
+    /// eject, an unload, a launch (C0). Bound to <c>SimulationDriver.Execute</c>, the door a controller
+    /// uses too, so a panel never reaches the engine by another route. A <c>Func</c> because a refusal
+    /// has to come back on the same press.
     /// </summary>
     public required Func<Command, CommandResult> Execute { get; init; }
 
     /// <summary>
     /// The inspector's construction action was pressed: open Operations with either a build target
-    /// prefilled (an unbuilt slot with no plan yet) or an existing plan selected (one already targets
+    /// prefilled (an unbuilt slot with no order yet) or an existing order shown (one already builds
     /// it). One command rather than two, because the button that fires it already decided which case
     /// applies — see FacilityInspectorPanel.
     /// </summary>

@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -154,7 +153,6 @@ public class ExpeditionTests
         Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
         Assert.That(mission.Destination, Is.EqualTo(PadHold));
         Assert.That(mission.Group, Is.Empty);
-        Assert.That(mission.ForPlan, Is.Null);
         Assert.That(mission.RngStream, Is.Zero);
         Assert.That(
             engine.Snapshot.RecentEvents.Count(e =>
@@ -279,10 +277,18 @@ public class ExpeditionTests
     }
 
     [Test]
-    public void ALaunch_TakesFreeStockOnly_SoStockHeldForAPlanIsRefused()
+    public void ALaunch_TakesFreeStockOnly_SoABotSetAsideForADeliveryIsRefused()
     {
+        // A delivery out of the hangar not yet loaded sets its bot aside (free is the amount less
+        // what unloaded calls and deliveries take), so the launch does not send it away from under it.
         var engine = Vessel().Engine();
-        engine.State.Claims.Change(new PlanId(7), Hangar, Bot, 1_000);
+        engine.State.Tasks.Add(new TaskInstance
+        {
+            Id = engine.State.Tasks.Mint(),
+            Script = new TaskScript(new Transfer(Bot, 1_000, Hangar, PadHold)),
+            ExecutorId = new ExecutorId("anywhere"),
+            Purpose = HaulPurpose.Delivery,
+        });
 
         AssertRefused(
             engine, new LaunchExpedition(Pad, Rift),
@@ -390,12 +396,13 @@ public class ExpeditionTests
         var engine = Vessel(botCapacity: 1_000)
             .Schematic(assemble, new ItemAmount(Bot, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(Ore, 10) })
             .Storage(factoryBuffer, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
-            .Producer(factory, FacilityType.Factory, null, storage: factoryBuffer)
+            // Not a room: a room would send the bot home itself, and the haul under test is the scenario's.
+            .Producer(factory, FacilityType.Factory, null, storage: factoryBuffer, commandable: false)
             .Transport(line, factoryBuffer, Hangar, throughputPerTick: 1_000, lengthTicks: 2)
+            .Transfer(Bot, 1_000, factoryBuffer, Hangar, line)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Bot, 1_000, factoryBuffer, Hangar)), line);
 
         engine.Advance(Trip - 1);
 
@@ -430,29 +437,6 @@ public class ExpeditionTests
 
         Assert.That(engine.Snapshot.Transports.Single(t => t.Id == padOut).Parcels, Is.Not.Empty,
             "a return is an unload, and runs before transport loads");
-    }
-
-    [Test]
-    public void AReturn_LeavesNoClaimShortWhileFreeStockSitsBesideIt()
-    {
-        // A plan that will haul the site's ore away from the pad: its need at the pad's hold has
-        // nothing inbound, so ore landing there must be held for it the tick it lands.
-        var padOut = new ExecutorId("pad_out");
-        var engine = Vessel()
-            .Transport(padOut, PadHold, Hold, throughputPerTick: 100, lengthTicks: 3)
-            .Engine();
-        engine.Commit(new ProductionPlan(
-            new ItemAmount(Ore, 500),
-            Hold,
-            new[] { new PlannedTask(new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 500, PadHold, Hold)), padOut, 0) },
-            Array.Empty<Unplannable>(),
-            0));
-        engine.Execute(new LaunchExpedition(Pad, Rift));
-
-        engine.Advance(Trip);
-
-        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     [Test]
@@ -495,9 +479,9 @@ public class ExpeditionTests
         var engine = Vessel()
             .Storage(new StorageId("slag_heap"), StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Transport(feed, new StorageId("slag_heap"), PadHold, throughputPerTick: 1_000)
+            .Transfer(Slag, 1_000, new StorageId("slag_heap"), PadHold, feed)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 1_000, new StorageId("slag_heap"), PadHold)), feed);
 
         engine.Advance(Trip);
 
@@ -530,7 +514,6 @@ public class ExpeditionTests
                 e.Code == EventCode.ExpeditionCancelled && e.Category == EventCategory.Logistics
                 && e.Subject == Pad.Value && e.Data["mission"] == mission.Id.Value),
             Is.EqualTo(1));
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
 
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>(),
             "a cancelled mission is not under way, so the pad can launch again");
@@ -600,10 +583,10 @@ public class ExpeditionTests
         var engine = Vessel()
             .Storage(heap, StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Transport(feed, heap, PadHold, throughputPerTick: 1_000)
+            .Transfer(Slag, 1_000, heap, PadHold, feed)
             .Engine();
         engine.Execute(new LaunchExpedition(Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(Slag, 1_000, heap, PadHold)), feed);
 
         engine.Advance(3);
         Assert.That(engine.Available(PadHold, Slag), Is.LessThan(1_000), "the reserved room keeps some of the slag out while the mission is under way");
@@ -614,38 +597,6 @@ public class ExpeditionTests
         Assert.That(engine.State.Missions.Missions, Has.Count.EqualTo(1), "a cancelled mission stays in the ledger");
         Assert.That(engine.Available(PadHold, Slag), Is.EqualTo(1_000), "and holds no room: the slag lands now");
         Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(1_000));
-    }
-
-    [Test]
-    public void ACancel_OffersTheBotsToOutstandingClaims()
-    {
-        // A plan that will haul bots out of the hangar to a second pad's hangar: its need there has
-        // nothing inbound while the bots are aboard, so the bots a cancel puts back must be held for
-        // it that tick.
-        var otherHangar = new StorageId("other_hangar");
-        var hangarOut = new ExecutorId("hangar_out");
-        var engine = Vessel()
-            .Storage(new StorageId("other_pad_hold"))
-            .Storage(otherHangar)
-            .Producer(new ExecutorId("other_pad"), FacilityType.MissionDock, null,
-                storage: new StorageId("other_pad_hold"), hangar: otherHangar)
-            .Transport(hangarOut, Hangar, otherHangar, throughputPerTick: 100, lengthTicks: 3)
-            .Engine();
-        engine.Execute(new LaunchExpedition(Pad, Rift));
-        var mission = engine.State.Missions.Missions.Single();
-        var plan = engine.Commit(new ProductionPlan(
-            new ItemAmount(Bot, 1_000),
-            otherHangar,
-            new[] { new PlannedTask(new TaskScript(Array.Empty<Condition>(), new Transfer(Bot, 1_000, Hangar, otherHangar)), hangarOut, 0) },
-            Array.Empty<Unplannable>(),
-            0));
-        Assert.That(engine.State.Claims.Held(plan.Plan, Hangar, Bot), Is.Zero, "the bots are away, so nothing is held yet");
-
-        engine.Execute(new CancelExpedition(mission.Id));
-
-        Assert.That(engine.State.Claims.Held(plan.Plan, Hangar, Bot), Is.EqualTo(1_000), "the plan receives the returned bots");
-        Assert.That(engine.Free(Hangar, Bot), Is.Zero);
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     [Test]
@@ -674,7 +625,6 @@ public class ExpeditionTests
         Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000), "both bots are home");
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "the yield is the site's, whatever the crew");
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     [Test]
@@ -751,7 +701,6 @@ public class ExpeditionTests
         Assert.That(result, Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000), "both bots are back");
         Assert.That(engine.Free(Hangar, Bot), Is.EqualTo(2_000));
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     /// <summary>

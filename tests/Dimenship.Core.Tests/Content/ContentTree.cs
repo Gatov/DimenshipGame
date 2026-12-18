@@ -52,7 +52,7 @@ internal sealed class MemoryContentFileSystem : IContentFileSystem
 
 /// <summary>
 /// The smallest tree that loads clean: two items, one schematic, one facility archetype, one line,
-/// two storages, one sink, and a scenario that uses them. Tests take a copy and break exactly one
+/// two storages, one sink, the two shipped room programs, and a scenario that uses them. Tests take a copy and break exactly one
 /// thing, so what a test asserts is what the rule under test rejects — not a pile of unrelated
 /// errors from a fixture that was already broken.
 /// </summary>
@@ -85,8 +85,8 @@ internal static class ContentTree
             .Write(Items, """
                 {
                   "items": [
-                    { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "workpiece": false, "bot": false, "unit": "kg" },
-                    { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "workpiece": false, "bot": false, "unit": "kg" }
+                    { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg" },
+                    { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }
                   ]
                 }
                 """)
@@ -157,7 +157,17 @@ internal static class ContentTree
                 }
                 """)
             .Write(Reactors, """{ "reactors": [] }""")
-            .Write(Programs, """{ "programs": [] }""")
+            .Write(Programs, """
+                {
+                  "programs": [
+                    { "id": "basic", "label": "Basic", "body": [
+                      { "when": "room_is_empty", "do": [ { "get": "batch" } ] } ] },
+                    { "id": "full_load", "label": "Full Load", "body": [
+                      { "when": "room_is_empty", "do": [
+                        { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] }
+                  ]
+                }
+                """)
             .Write(Strata, """{ "strata": [] }""")
             .Write(Scenario, """
                 {
@@ -212,9 +222,6 @@ internal static class ContentTree
                   "power": { "column": 2, "row": 0, "badge": "P" },
                   "sinks": [ "stabilization_field" ],
                   "unlockedSchematics": [ "smelt" ],
-                  "initialTasks": [
-                    { "schematic": "smelt", "executor": "refinery_a" }
-                  ],
                   "initialTransfers": [
                     { "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" }
                   ]

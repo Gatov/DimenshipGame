@@ -1,3 +1,4 @@
+using Dimenship.Core.Orders;
 using Dimenship.Core.State;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Content;
@@ -20,8 +21,7 @@ public class SimulationEngineTests
             .Item(Ore, oreCapacity)
             .Storage(Hold)
             .Schematic(Mine, new ItemAmount(Ore, 100), FacilityType.Extractor, energy: energyPerRun)
-            .Producer(extractor, FacilityType.Extractor, Mine)
-            .Task(Mine, 1_000_000, extractor);
+            .Producer(extractor, FacilityType.Extractor, Mine, commandable: false);
     }
 
     private static List<string> Describe(IReadOnlyList<StorageState> storages) =>
@@ -176,10 +176,8 @@ public class SimulationEngineTests
                 .Item(Ore)
                 .Storage(Hold)
                 .Schematic(Mine, new ItemAmount(Ore, 100), FacilityType.Extractor, energy: 6_000)
-                .Producer(first, FacilityType.Extractor, Mine)
-                .Producer(second, FacilityType.Extractor, Mine)
-                .Task(Mine, 5, first)
-                .Task(Mine, 5, second)
+                .Producer(first, FacilityType.Extractor, Mine, commandable: false)
+                .Producer(second, FacilityType.Extractor, Mine, commandable: false)
                 .Engine();
 
         var zuluFirst = EngineWith(zulu, alpha);
@@ -216,10 +214,8 @@ public class SimulationEngineTests
             .Item(Ore)
             .Storage(Hold)
             .Schematic(Mine, new ItemAmount(Ore, 100), FacilityType.Extractor, energy: 6_000)
-            .Producer(fed, FacilityType.Extractor, Mine)
-            .Producer(starved, FacilityType.Extractor, Mine)
-            .Task(Mine, 100, fed)
-            .Task(Mine, 100, starved)
+            .Producer(fed, FacilityType.Extractor, Mine, commandable: false)
+            .Producer(starved, FacilityType.Extractor, Mine, commandable: false)
             .Engine();
 
         engine.Advance(10);
@@ -243,8 +239,7 @@ public class SimulationEngineTests
         foreach (var name in new[] { "a", "b", "c" })
         {
             builder
-                .Producer(new ExecutorId(name), FacilityType.Extractor, Mine)
-                .Task(Mine, 100, new ExecutorId(name));
+                .Producer(new ExecutorId(name), FacilityType.Extractor, Mine, commandable: false);
         }
 
         var engine = builder.Engine();
@@ -310,7 +305,7 @@ public class SimulationEngineTests
     }
 
     [Test]
-    public void DefaultWorld_StayQuietUntilWorkIsQueued()
+    public void DefaultWorld_StaysQuietUntilAnOrderIsPlaced()
     {
         var engine = Shipped.Engine();
 
@@ -321,16 +316,19 @@ public class SimulationEngineTests
             Is.EqualTo(6_200_000),
             "no reactor is seeded, so opening Basic Metals must not grow on their own");
 
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(DefaultVessel.SeparateBasic, 1)), DefaultVessel.ReactorA);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.MatterMix, 250_000, DefaultVessel.ResourceStorage, DefaultVessel.ReactorABuffer)), DefaultVessel.ReactorAFeed);
-        engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Transfer(DefaultVessel.BasicMetals, null, DefaultVessel.ReactorABuffer, DefaultVessel.ResourceStorage)), DefaultVessel.ReactorAReturn);
+        var order = engine.PlaceOrder(engine.PlanOrder(new OrderRequest(
+            new ItemAmount(DefaultVessel.BasicMetals, 1_000), Recipe: DefaultVessel.SeparateBasic)));
 
-        engine.Advance(60);
+        for (var tick = 0; tick < 2_000 && !order.IsFinished; tick++)
+        {
+            engine.Advance(1);
+        }
 
+        Assert.That(order.State, Is.EqualTo(OrderState.Complete));
         Assert.That(
             engine.Snapshot.Resources.Single(r => r.Id == DefaultVessel.BasicMetals).Amount,
             Is.GreaterThan(6_200_000),
-            "once queued, the hold-star feed and return must complete a reactor run");
+            "once ordered, a reactor's call and its return home complete a run");
     }
 
     [Test]
@@ -359,67 +357,14 @@ public class SimulationEngineTests
             .Schematic(
                 smelt, new ItemAmount(Alloy, 8_000), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 40_000))
-            .Producer(new ExecutorId("extractor"), FacilityType.Extractor, extract)
+            .Producer(new ExecutorId("extractor"), FacilityType.Extractor, extract, commandable: false)
             .Producer(
-                new ExecutorId("smelter"), FacilityType.MatterReactor, smelt, storage: buffer)
-            .Task(extract, 10, new ExecutorId("extractor"))
-            .Task(smelt, 1, new ExecutorId("smelter"))
+                new ExecutorId("smelter"), FacilityType.MatterReactor, smelt, storage: buffer, commandable: false)
             .Engine();
 
         engine.Advance(1);
 
         var ore = engine.Snapshot.Resources.Single(r => r.Id == Ore);
         Assert.That(ore.NetRatePerTick, Is.EqualTo(-37_600));
-    }
-
-    /// <summary>
-    /// Facilities and lines live in separate indexes, so an action addressed at the other kind of
-    /// executor used to read as an executor that is not aboard. The message has to name the
-    /// mismatch, or the author goes looking for a line they already have.
-    /// </summary>
-    [Test]
-    public void Enqueue_RefusesAProduceOnALine_NamingTheMismatch()
-    {
-        var buffer = new StorageId("buffer");
-        var feed = new ExecutorId("feed");
-
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Storage(Hold, initial: new ItemAmount(Ore, 100))
-            .Storage(buffer)
-            .Schematic(Mine, new ItemAmount(Alloy, 1), FacilityType.MatterReactor)
-            .Transport(feed, Hold, buffer, throughputPerTick: 50)
-            .Engine();
-
-        var error = Assert.Throws<ArgumentException>(() =>
-            engine.Enqueue(new TaskScript(Array.Empty<Condition>(), new Produce(Mine, 1)), feed));
-
-        Assert.That(error!.Message, Does.Contain("transport line"));
-        Assert.That(engine.Snapshot.Tasks, Is.Empty);
-    }
-
-    [Test]
-    public void Enqueue_RefusesATransferOnAFacility_NamingTheMismatch()
-    {
-        var smelter = new ExecutorId("smelter");
-        var buffer = new StorageId("buffer");
-
-        var engine = new WorldBuilder()
-            .Item(Ore)
-            .Item(Alloy)
-            .Storage(Hold, initial: new ItemAmount(Ore, 100))
-            .Storage(buffer)
-            .Schematic(Mine, new ItemAmount(Alloy, 1), FacilityType.MatterReactor)
-            .Producer(smelter, FacilityType.MatterReactor, Mine)
-            .Engine();
-
-        var error = Assert.Throws<ArgumentException>(() =>
-            engine.Enqueue(
-                new TaskScript(Array.Empty<Condition>(), new Transfer(Ore, 10, Hold, buffer)),
-                smelter));
-
-        Assert.That(error!.Message, Does.Contain("facility"));
-        Assert.That(engine.Snapshot.Tasks, Is.Empty);
     }
 }

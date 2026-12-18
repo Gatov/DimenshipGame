@@ -3,6 +3,8 @@
 Date: 2026-09-24
 Status: Decided (D3)
 
+**Superseded, 2026-12-18, by `2026-12-16-room-programs-design.md`:** committed plans, material claims and priority levels are deleted; orders are ranked, no order owns stock, and stock is set aside only by a room's call (its Decisions 2 and 6). Kept as history.
+
 ## Goal
 
 Answer the scheduling design's §7.3 before any kernel code is written against it:

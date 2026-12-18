@@ -1,5 +1,5 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -142,16 +142,18 @@ public class SpacePreparationTests
     private static int Count(SimulationEngine engine, EventCode code) =>
         engine.State.Journal.Events.Count(e => e.Code == code);
 
-    /// <summary>Hauls <paramref name="quantity"/> bulkheads from the hold by hand, with no plan.</summary>
-    private static void Deliver(SimulationEngine engine, long quantity, ExecutorId line, StorageId to) =>
-        engine.Enqueue(
-            new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, quantity, Hold, to)), line);
+    /// <summary>
+    /// Orders <paramref name="quantity"/> bulkheads from the hold into <paramref name="to"/>: a delivery
+    /// down the slot's supply line, the one line that reaches it. These tests hauled them by hand until
+    /// queueing by hand went with the old plans (room programs plan, Task 12).
+    /// </summary>
+    private static void Deliver(SimulationEngine engine, long quantity, StorageId to) => Ordered(engine, quantity, to);
 
     /// <summary>Prepares a slot's space and brings it its whole price down its supply line.</summary>
-    private static void Ready(SimulationEngine engine, ExecutorId slot, ExecutorId supply, StorageId buffer)
+    private static void Ready(SimulationEngine engine, ExecutorId slot, StorageId buffer)
     {
         engine.PrepareSpace(slot);
-        Deliver(engine, Slot(engine, slot).Space.Price, supply, buffer);
+        Deliver(engine, Slot(engine, slot).Space.Price, buffer);
         engine.Advance(Slot(engine, slot).Space.Price / 1_000 + 1);
         Assert.That(Slot(engine, slot).Space.State, Is.EqualTo(SpaceState.Ready), "test setup readies the slot");
     }
@@ -244,7 +246,7 @@ public class SpacePreparationTests
     {
         var engine = TwoBareSlots();
         engine.PrepareSpace(Smelter);
-        Deliver(engine, 2_000, Supply, Buffer);
+        Deliver(engine, 2_000, Buffer);
 
         for (var tick = 0; tick < 5; tick++)
         {
@@ -299,7 +301,7 @@ public class SpacePreparationTests
         engine.PrepareSpace(Smelter);
         Assert.That(engine.Owed(Smelter), Is.EqualTo(6_000));
 
-        Deliver(engine, 2_000, Supply, Buffer);
+        Deliver(engine, 2_000, Buffer);
         Assert.That(engine.Owed(Smelter), Is.EqualTo(4_000), "ordered and not yet loaded");
 
         engine.Advance(1);
@@ -319,7 +321,7 @@ public class SpacePreparationTests
     {
         var engine = TwoBareSlots();
         engine.PrepareSpace(Smelter);
-        Deliver(engine, 6_000, Supply, Buffer);
+        Deliver(engine, 6_000, Buffer);
 
         var ticks = 0;
         while (Slot(engine, Smelter).Space.Fitted < 6_000)
@@ -348,11 +350,11 @@ public class SpacePreparationTests
     {
         var engine = TwoBareSlots();
 
-        Ready(engine, Smelter, Supply, Buffer);
+        Ready(engine, Smelter, Buffer);
 
         Assert.That(IsBuilt(engine, Link), Is.False, "the other end is still bare hull");
 
-        Ready(engine, Other, OtherSupply, OtherBuffer);
+        Ready(engine, Other, OtherBuffer);
 
         Assert.That(IsBuilt(engine, Link), Is.True, "laid when the second space is ready");
     }
@@ -365,8 +367,8 @@ public class SpacePreparationTests
         var engine = TwoBareSlots(prices: new long[] { 6_000, 6_000 });
         engine.PrepareSpace(Smelter);
         engine.PrepareSpace(Other);
-        Deliver(engine, 6_000, Supply, Buffer);
-        Deliver(engine, 6_000, OtherSupply, OtherBuffer);
+        Deliver(engine, 6_000, Buffer);
+        Deliver(engine, 6_000, OtherBuffer);
 
         var ticks = 0;
         while (Slot(engine, Smelter).Space.State != SpaceState.Ready)
@@ -384,7 +386,7 @@ public class SpacePreparationTests
     {
         var engine = TwoBareSlots();
 
-        Ready(engine, Smelter, Supply, Buffer);
+        Ready(engine, Smelter, Buffer);
 
         Assert.That(IsBuilt(engine, Interconnect), Is.False);
     }
@@ -394,7 +396,7 @@ public class SpacePreparationTests
     {
         var engine = TwoBareSlots();
         engine.PrepareSpace(Smelter);
-        Deliver(engine, 6_000, Supply, Buffer);
+        Deliver(engine, 6_000, Buffer);
 
         var ticks = 0;
         while (Slot(engine, Smelter).Space.State != SpaceState.Ready)
@@ -413,19 +415,16 @@ public class SpacePreparationTests
             engine.State.Journal.Events.Single(e => e.Code == EventCode.SpaceReady).Tick, Is.EqualTo(tick));
     }
 
-    /// <summary>Orders bulkheads into a storage as the shell does: a plan, with no assembly target.</summary>
-    private static CommandResult Order(SimulationEngine engine, long quantity, StorageId to) =>
-        engine.Execute(new OrderGoal(new ItemAmount(Bulkhead, quantity), to));
+    /// <summary>Orders bulkheads into a storage as the shell does: an order, with no assembly target.</summary>
+    private static Command Order(SimulationEngine engine, long quantity, StorageId to) =>
+        new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, quantity), to)));
 
-    private static PlanId Ordered(SimulationEngine engine, long quantity, StorageId to)
+    private static OrderId Ordered(SimulationEngine engine, long quantity, StorageId to)
     {
-        var result = Order(engine, quantity, to);
+        var result = engine.Execute(Order(engine, quantity, to));
         Assert.That(result.Accepted, Is.True, (result as CommandRefused)?.Reason);
-        return ((CommandAccepted)result).Plan!.Value;
+        return ((CommandAccepted)result).Order!.Value;
     }
-
-    private static QueueTask ByHand(long? quantity, ExecutorId line, StorageId to) =>
-        new(new TaskScript(Array.Empty<Condition>(), new Transfer(Bulkhead, quantity, Hold, to)), line);
 
     /// <summary>Advances a tick at a time until <paramref name="done"/>, checking each tick, and never past the limit.</summary>
     private static void RunUntil(SimulationEngine engine, Func<bool> done, Action? eachTick = null, int limit = 200)
@@ -441,7 +440,6 @@ public class SpacePreparationTests
 
     [TestCase("over the price", "'smelter' is owed ×6 more and cannot be sent ×6.001.")]
     [TestCase("beside an order under way", "'smelter' is owed ×0 more and cannot be sent ×0.001.")]
-    [TestCase("open-ended", "'smelter' is owed ×6 more and cannot be sent an open-ended supply.")]
     [TestCase("bare", "'smelter' is owed ×0 more and cannot be sent ×1.")]
     [TestCase("ready, not built", "'other' is owed ×0 more and cannot be sent ×1.")]
     public void MoreThanIsOwed_IsRefused(string situation, string reason)
@@ -465,13 +463,12 @@ public class SpacePreparationTests
         var before = Fingerprint(engine);
         var snapshot = engine.Snapshot;
 
-        Command command = situation switch
+        var command = situation switch
         {
-            "over the price" => new OrderGoal(new ItemAmount(Bulkhead, 6_001), Buffer),
-            "beside an order under way" => new OrderGoal(new ItemAmount(Bulkhead, 1), Buffer),
-            "open-ended" => ByHand(null, Supply, Buffer),
-            "bare" => ByHand(1_000, Supply, Buffer),
-            _ => ByHand(1_000, OtherSupply, OtherBuffer),
+            "over the price" => Order(engine, 6_001, Buffer),
+            "beside an order under way" => Order(engine, 1, Buffer),
+            "bare" => Order(engine, 1_000, Buffer),
+            _ => Order(engine, 1_000, OtherBuffer),
         };
         var result = engine.Execute(command);
 
@@ -482,62 +479,19 @@ public class SpacePreparationTests
     }
 
     [Test]
-    public void AmendingAPreparationPlan_IsRefused()
-    {
-        var engine = TwoBareSlots();
-        engine.PrepareSpace(Smelter);
-        var plan = Ordered(engine, 6_000, Buffer);
-        engine.Advance(2);
-        var before = Fingerprint(engine);
-
-        var result = engine.Execute(new AmendPlan(plan, 3_000));
-
-        Assert.That(result, Is.InstanceOf<CommandRefused>());
-        Assert.That(((CommandRefused)result).Reason, Is.EqualTo(
-            $"Plan '{plan}' prepares smelter's space and cannot be amended. Cancel it and order the remainder."));
-        Assert.That(Fingerprint(engine), Is.EqualTo(before));
-    }
-
-    [Test]
     public void ABuiltFacility_TakesBulkheadsAsAnyStorageDoes()
     {
         var engine = TwoBareSlots();
-        Ready(engine, Smelter, Supply, Buffer);
+        Ready(engine, Smelter, Buffer);
         Assert.That(Slot(engine, Smelter).Built, Is.True, "test setup builds the smelter");
 
-        var sent = engine.Execute(ByHand(7_000, Supply, Buffer));
-        var standing = engine.Execute(ByHand(null, Supply, Buffer));
+        var order = engine.State.Orders.Find(Ordered(engine, 7_000, Buffer))!;
 
-        Assert.That(sent.Accepted, Is.True, (sent as CommandRefused)?.Reason);
-        Assert.That(standing.Accepted, Is.True, (standing as CommandRefused)?.Reason);
+        // A built slot is a room, which sends what it has no job for home again, so what is read is
+        // the delivery: every bulkhead ordered arrives, none refused as surplus.
         engine.Advance(20);
-        Assert.That(engine.Available(Buffer, Bulkhead), Is.GreaterThan(7_000), "nothing fits a built slot's buffer");
-    }
-
-    [Test]
-    public void CancelledWithCargoAboard_TheRemainderIsWhatIsMissing()
-    {
-        var engine = TwoBareSlots();
-        engine.PrepareSpace(Smelter);
-        var plan = Ordered(engine, 6_000, Buffer);
-        var leg = engine.State.Tasks.All.Single(t => t.IsTransfer && t.Transfer.To == Buffer);
-        RunUntil(engine, () => leg.MovedQuantity >= 2_000 && leg.LoadedQuantity - leg.MovedQuantity == 1_000);
-
-        engine.Execute(new CancelPlan(plan));
-        var owed = engine.Owed(Smelter);
-        Assert.That(owed, Is.EqualTo(6_000 - leg.LoadedQuantity), "the cargo aboard is not owed again");
-        Ordered(engine, owed, Buffer);
-
-        RunUntil(
-            engine,
-            () => Slot(engine, Smelter).Space.State == SpaceState.Ready,
-            () => Assert.That(
-                engine.Snapshot.Transports.Single(t => t.Id == Supply).Status,
-                Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked), $"tick {engine.State.Clock.Tick}"));
-
-        Assert.That(Slot(engine, Smelter).Space.Fitted, Is.EqualTo(6_000));
-        Assert.That(engine.Available(Buffer, Bulkhead), Is.Zero);
-        Assert.That(engine.Available(Hold, Bulkhead), Is.EqualTo(14_000), "exactly the price left the hold");
+        Assert.That(order.Delivered, Is.EqualTo(7_000), "nothing fits a built slot's buffer");
+        Assert.That(order.State, Is.EqualTo(OrderState.Complete));
     }
 
     [Test]
@@ -571,126 +525,5 @@ public class SpacePreparationTests
         Assert.That(Slot(engine, Other).Space.Fitted, Is.EqualTo(10_000));
         Assert.That(engine.Available(Hold, Bulkhead), Is.EqualTo(4_000));
         Assert.That(engine.Available(Buffer, Bulkhead) + engine.Available(OtherBuffer, Bulkhead), Is.Zero);
-    }
-
-    [Test]
-    public void APlanDeliveringBulkheads_KeepsTheClaimInvariant_UntilTheSpaceIsReady()
-    {
-        var engine = TwoBareSlots();
-        engine.PrepareSpace(Smelter);
-        Ordered(engine, 6_000, Buffer);
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
-
-        RunUntil(
-            engine,
-            () => Slot(engine, Smelter).Space.State == SpaceState.Ready,
-            () => Assert.That(engine.ClaimInvariantViolations(), Is.Empty, $"tick {engine.State.Clock.Tick}"));
-    }
-
-    private static readonly ItemId Ore = new("ore");
-    private static readonly SchematicId Press = new("press");
-    private static readonly ExecutorId Alpha = new("alpha");
-    private static readonly ExecutorId Beta = new("beta");
-    private static readonly StorageId BufferA = new("buffer_a");
-    private static readonly StorageId BufferB = new("buffer_b");
-
-    /// <summary>
-    /// The smelter's slot, bare and priced at 6 bulkheads, beside two factories that press them out
-    /// of ore, each fed from the hold and returning to it. A run takes three ticks and its ore one,
-    /// so a move lands with some runs' ore aboard and the rest still in the hold.
-    /// </summary>
-    private static SimulationEngine TwoPresses() => Presses().Engine();
-
-    private static WorldBuilder Presses() =>
-        new WorldBuilder()
-            .Item(Bulkhead, holdCapacity: 100_000, unit: ItemUnit.Count)
-            .Item(DockUnit, holdCapacity: 40_000)
-            .Item(Ore, holdCapacity: 100_000)
-            .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 20_000))
-            .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(DockUnit, 1_000))
-            .Storage(BufferA)
-            .Storage(BufferB)
-            .Schematic(Press, new ItemAmount(Bulkhead, 1_000), FacilityType.Factory, effort: 300,
-                inputs: new ItemAmount(Ore, 1_000))
-            .Producer(Smelter, FacilityType.MatterReactor, initialSchematic: null,
-                storage: Buffer, builtAtStart: false, constructionUnit: DockUnit)
-            .Producer(Alpha, FacilityType.Factory, null, storage: BufferA)
-            .Producer(Beta, FacilityType.Factory, null, storage: BufferB)
-            .Transport(Supply, Hold, Buffer, 1_000)
-            .Transport(new ExecutorId("feed_a"), Hold, BufferA, 1_000)
-            .Transport(new ExecutorId("return_a"), BufferA, Hold, 1_000)
-            .Transport(new ExecutorId("feed_b"), Hold, BufferB, 1_000)
-            .Transport(new ExecutorId("return_b"), BufferB, Hold, 1_000)
-            .Unfinished(Bulkhead, new long[] { 6_000 }, new[] { new BareSlot(Smelter, Supply, "Gutted.") });
-
-    [Test]
-    public void MovingTheBulkheadRuns_NeverOverships()
-    {
-        var engine = TwoPresses();
-        engine.PrepareSpace(Smelter);
-        var plan = Ordered(engine, 6_000, Buffer);
-        var runs = engine.State.Tasks.All.Single(t => t.IsProduce);
-        Assert.That(runs.ExecutorId, Is.EqualTo(Alpha), "test setup: the planner presses on Alpha");
-        RunUntil(engine, () => runs.RunActive);
-
-        var moved = engine.Execute(new MoveWork(plan, Press, Beta));
-
-        Assert.That(moved.Accepted, Is.True, (moved as CommandRefused)?.Reason);
-        RunUntil(
-            engine,
-            () => Slot(engine, Smelter).Space.State == SpaceState.Ready,
-            () => Assert.That(engine.ClaimInvariantViolations(), Is.Empty, $"tick {engine.State.Clock.Tick}"));
-        engine.Advance(20);
-
-        Assert.That(Slot(engine, Smelter).Space.Fitted, Is.EqualTo(6_000));
-        Assert.That(
-            new[] { Hold, Buffer, BufferA, BufferB }.Sum(s => engine.Available(s, Bulkhead)), Is.Zero,
-            "exactly the price was pressed, and all of it was fitted");
-        Assert.That(engine.Available(Hold, Ore), Is.EqualTo(14_000));
-    }
-
-    [Test]
-    public void MovingRunsThatDeliverStraightToTheSlot_ResendsWhatItCuts_AndNoMore()
-    {
-        // Each press has a line straight to the slot's buffer, and the plan presses there directly,
-        // so the move cuts a leg into the slot and queues another. The slot is owed nothing beyond
-        // the plan, so only what the cut releases lets the new leg through. A line into bare hull
-        // starts unbuilt, so the test lays both.
-        var outA = new ExecutorId("out_a");
-        var outB = new ExecutorId("out_b");
-        var engine = Presses()
-            .Transport(outA, BufferA, Buffer, 1_000)
-            .Transport(outB, BufferB, Buffer, 1_000)
-            .Engine();
-        foreach (var line in engine.State.Vessel.Transports.Where(t => t.Id == outA || t.Id == outB))
-        {
-            line.Built = true;
-        }
-
-        engine.PrepareSpace(Smelter);
-        engine.Commit(new ProductionPlan(
-            new ItemAmount(Bulkhead, 6_000), Buffer,
-            new[]
-            {
-                new PlannedTask(Script(new Transfer(Ore, 6_000, Hold, BufferA)), new ExecutorId("feed_a"), 0),
-                new PlannedTask(Script(new Produce(Press, 6)), Alpha, 0),
-                new PlannedTask(Script(new Transfer(Bulkhead, 6_000, BufferA, Buffer)), outA, 0),
-            },
-            Array.Empty<Unplannable>(), EstimatedTicks: 1));
-        var plan = engine.State.Plans.Plans[^1].Id;
-        Assert.That(engine.Owed(Smelter), Is.Zero, "test setup: the plan is all the slot is owed");
-        var runs = engine.State.Tasks.All.Single(t => t.IsProduce);
-        RunUntil(engine, () => runs.RunActive);
-
-        var moved = engine.Execute(new MoveWork(plan, Press, Beta));
-
-        Assert.That(moved.Accepted, Is.True, (moved as CommandRefused)?.Reason);
-        Assert.That(engine.Owed(Smelter), Is.Zero, "the new leg sends exactly what the cut released");
-        RunUntil(engine, () => Slot(engine, Smelter).Space.State == SpaceState.Ready);
-        engine.Advance(20);
-        Assert.That(Slot(engine, Smelter).Space.Fitted, Is.EqualTo(6_000));
-        Assert.That(new[] { Hold, Buffer, BufferA, BufferB }.Sum(s => engine.Available(s, Bulkhead)), Is.Zero);
-
-        static TaskScript Script(TaskAction action) => new(Array.Empty<Condition>(), action);
     }
 }

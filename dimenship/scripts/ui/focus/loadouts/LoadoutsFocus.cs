@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
@@ -102,12 +102,12 @@ public sealed partial class LoadoutsFocus : PanelBase
     private WorldSnapshot? _snapshot;
 
     /// <summary>
-    /// The draft of the selected bot's order, as the snapshot and the recipe it was composed for left
-    /// it. HANGAR FULL and the cost readouts' sources both read it, and composing one walks every
-    /// storage, belt and task, so it is composed once per snapshot (the shell replaces the snapshot
-    /// wholesale, and reference inequality is the change test) and once per recipe, never per frame.
+    /// The plan of the selected bot's order, as the snapshot and the recipe it was planned for left
+    /// it. HANGAR FULL and the cost readouts' sources both read it, and planning walks the world, so
+    /// it is planned once per snapshot (the shell replaces the snapshot wholesale, and reference
+    /// inequality is the change test) and once per recipe, never per frame.
     /// </summary>
-    private (WorldSnapshot? Snapshot, string Recipe, PlanDraft Draft)? _orderDraft;
+    private (WorldSnapshot? Snapshot, string Recipe, OrderPlan Plan)? _orderPlan;
 
     /// <summary>The last <see cref="RecipeSupply"/> shown, so a snapshot that moves no source redraws nothing.</summary>
     private IReadOnlyList<InputSupply>? _supply;
@@ -582,20 +582,20 @@ public sealed partial class LoadoutsFocus : PanelBase
     }
 
     /// <summary>
-    /// Whether the planner would refuse <paramref name="order"/> because the hangar is full (Ruling
-    /// F-1), read off the draft the order would be approved from rather than worked out here: the
-    /// kernel's rule counts the bots away and the bots already ordered, and a copy of it in the view
-    /// would be one more place for the two to disagree. False before the view is mounted.
+    /// Whether the planner refuses <paramref name="order"/> because the hangar is full (Ruling F-1,
+    /// room programs Decision 7), read off the plan the order would be placed from rather than worked
+    /// out here: the kernel's rule counts the bots away and the bots already ordered, and a copy of it
+    /// in the view would be one more place for the two to disagree. False before the view is mounted.
     /// </summary>
     private bool HangarFull(RecipeOrder order) =>
-        OrderDraft(order)?.Issues.Any(i => i.Kind == DraftIssueKind.HangarFull) == true;
+        OrderPlanOf(order)?.Refusal == OrderPlanner.NoHangarPlace;
 
     /// <summary>
-    /// The draft ASSEMBLE would approve for <paramref name="order"/>, composed through
-    /// <see cref="ShellContext.ComposeDraft"/> as the button's order is planned, and kept until the
-    /// snapshot or the recipe changes. Null before the view is mounted.
+    /// The plan ASSEMBLE would place for <paramref name="order"/>, planned through
+    /// <see cref="ShellContext.PlanOrder"/>, and kept until the snapshot or the recipe changes. Null
+    /// before the view is mounted.
     /// </summary>
-    private PlanDraft? OrderDraft(RecipeOrder order)
+    private OrderPlan? OrderPlanOf(RecipeOrder order)
     {
         if (_context is null)
         {
@@ -603,14 +603,14 @@ public sealed partial class LoadoutsFocus : PanelBase
         }
 
         var recipe = order.Recipe.Id.Value;
-        if (_orderDraft is { } kept && ReferenceEquals(kept.Snapshot, _snapshot) && kept.Recipe == recipe)
+        if (_orderPlan is { } kept && ReferenceEquals(kept.Snapshot, _snapshot) && kept.Recipe == recipe)
         {
-            return kept.Draft;
+            return kept.Plan;
         }
 
-        var draft = _context.ComposeDraft(order.Order.Goal, order.Order.Destination, order.Order.AssemblyTarget);
-        _orderDraft = (_snapshot, recipe, draft);
-        return draft;
+        var plan = _context.PlanOrder(order.Request);
+        _orderPlan = (_snapshot, recipe, plan);
+        return plan;
     }
 
     /// <summary>
@@ -622,8 +622,8 @@ public sealed partial class LoadoutsFocus : PanelBase
     private IReadOnlyList<InputSupply>? Supply() =>
         Current is { Recipe: { } recipe }
         && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order
-        && OrderDraft(order) is { } draft
-            ? RecipeSupply.Of(draft, order.Recipe, ShellContent.Catalog.Schematics)
+        && OrderPlanOf(order) is { } plan
+            ? RecipeSupply.Of(plan, order.Recipe, ShellContent.Catalog.Schematics)
             : null;
 
     /// <summary>Two supply readings are the same when every input has the same source and the same makings, in order.</summary>
@@ -635,9 +635,9 @@ public sealed partial class LoadoutsFocus : PanelBase
                 && pair.First.MadeFrom.SequenceEqual(pair.Second.MadeFrom));
 
     /// <summary>
-    /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press places the recipe's order through
-    /// <see cref="ShellActions.Execute"/> and words a refusal with <see cref="Labels.Refusal"/>;
-    /// an accepted order needs no words, because the next snapshot shows the plan under way and
+    /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press plans the recipe's order afresh and
+    /// places it through <see cref="ShellActions.Execute"/>, and shows a refusal in the kernel's words;
+    /// an accepted order needs no words, because the next snapshot shows the order under way and
     /// the button gives way to ASSEMBLING.
     /// </summary>
     private void OnAssemblePressed()
@@ -656,8 +656,9 @@ public sealed partial class LoadoutsFocus : PanelBase
         if (_context is not null
             && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
         {
-            _assembleRefusal = _context.Actions.Execute.Invoke(order.Order) is CommandRefused refused
-                ? Labels.Refusal(refused)
+            var plan = _context.PlanOrder(order.Request);
+            _assembleRefusal = plan.Refusal is { } planned ? $"REFUSED: {planned}"
+                : _context.Actions.Execute.Invoke(new PlaceOrder(plan)) is CommandRefused refused ? Labels.Refusal(refused)
                 : null;
         }
 

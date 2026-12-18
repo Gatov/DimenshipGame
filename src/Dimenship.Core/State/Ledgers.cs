@@ -81,7 +81,7 @@ public sealed class RandomState
 
 /// <summary>
 /// Every task, by id. Executors hold ids; the registry holds bodies — a task is referenced from an
-/// executor queue, a plan and the journal, and only one of those can own it.
+/// executor queue, an order and the journal, and only one of those can own it.
 /// <para>
 /// <b>Completed tasks retire.</b> "Every task, by id" cannot mean every task ever. A registry that
 /// only grows is a snapshot rebuild and a planner pass that both grow without bound, and a save
@@ -107,7 +107,7 @@ public sealed class TaskRegistry
     /// Tasks in the order they were queued, live ones and retired ones alike. A retired task keeps
     /// its body until the window rolls past it: a task that vanished the instant it finished would
     /// leave the console and the inspector with nothing to say about work the player just watched
-    /// happen. Production and transport share one list so a plan is one ordered sequence.
+    /// happen. Production and transport share one list, in the order they were made.
     /// </summary>
     public IReadOnlyList<TaskInstance> All => _order;
 
@@ -125,9 +125,9 @@ public sealed class TaskRegistry
     public TaskInstance? Task(TaskId id) => _byId.GetValueOrDefault(id);
 
     /// <summary>
-    /// Moves a finished task out of the live registry. It stays addressable as a retired id until
-    /// the window rolls past it, which is what lets a plan whose tasks have all finished still say
-    /// so without holding every one of them forever.
+    /// Moves a finished task out of the live registry's window of finished tasks. It stays
+    /// addressable as a retired id until the window rolls past it. Only a standing order or haul can
+    /// finish into it now: a job is forgotten with its order and a haul as it lands (<see cref="Forget"/>).
     /// </summary>
     public void Retire(TaskId id)
     {
@@ -147,10 +147,16 @@ public sealed class TaskRegistry
     /// <summary>
     /// Drops a task that has rolled out of the retired window. This is the whole point of the
     /// window: the registry only ever grew before, so a snapshot rebuild projected every task ever
-    /// queued and the planner scanned them all on every expansion step — a session that committed
-    /// plans for an hour paid for all of it, and a save would have carried all of it too.
+    /// queued — a session that ran for an hour paid for all of it, and a save would have carried all
+    /// of it too.
+    /// <para>
+    /// Internal, for the room programs' tasks, which never enter the window (room programs spec): a
+    /// haul is forgotten as soon as it finishes, and an order's jobs when the order leaves the
+    /// <see cref="OrderBook"/>. Through the window, hauls would push an unfinished order's finished jobs
+    /// out of memory while the order still reads them.
+    /// </para>
     /// </summary>
-    private void Forget(TaskId id)
+    internal void Forget(TaskId id)
     {
         if (_byId.Remove(id, out var task))
         {
@@ -181,134 +187,16 @@ public sealed class ProgressLedger
 }
 
 /// <summary>
-/// A goal the player committed, and the work it turned into.
-/// <para>
-/// This exists because <b>the goal is the only level at which progress is legible.</b> Tasks are
-/// per-executor by design — execution order belongs to executors, not to the plan — so nothing in
-/// the task list can answer "how far along is <i>produce 4 robot frames</i>" without the plan that
-/// grouped them.
-/// </para>
-/// </summary>
-public sealed class CommittedPlan
-{
-    public required PlanId Id { get; init; }
-
-    /// <summary>
-    /// The thing the player actually asked for. An amend replaces it (D3, Decision 7); nothing
-    /// else does.
-    /// </summary>
-    public required ItemAmount Goal { get; set; }
-
-    /// <summary>Where the goal amount should finally land, or null when the plan has no final delivery.</summary>
-    public StorageId? Destination { get; init; }
-
-    public required long CommittedAtTick { get; init; }
-
-    /// <summary>
-    /// Production and transport alike, in commit order. An amend appends the replanned tasks
-    /// through <see cref="PlanRegistry.Append"/>, which keeps the task → plan index in step; a
-    /// task is never removed, because a cancelled one finishes rather than disappearing.
-    /// </summary>
-    public required IReadOnlyList<TaskId> SpawnedTasks { get => _spawned; init => _spawned = value.ToList(); }
-
-    private List<TaskId> _spawned = new();
-
-    internal void AppendTasks(IEnumerable<TaskId> tasks) => _spawned.AddRange(tasks);
-
-    /// <summary>
-    /// How many of its tasks have finished. Counted as they finish rather than by rescanning
-    /// <see cref="SpawnedTasks"/>, because a retired task is no longer in the registry to scan.
-    /// </summary>
-    public int CompletedTasks { get; set; }
-
-    public PlanState State { get; set; } = PlanState.Active;
-
-    /// <summary>
-    /// How urgent this objective is, and so how urgent every task it spawned is. A plan task reads
-    /// this live and carries no priority of its own (D3, Decision 1): changing it reaches every
-    /// stage of the chain in the same tick, and a per-task override inside a plan would be exactly
-    /// the inadequate promotion the design names, raising the final assembly and leaving its
-    /// prerequisites behind.
-    /// </summary>
-    public Priority Priority { get; set; } = Priority.Normal;
-
-    /// <summary>
-    /// A held plan starts no new work: its tasks between runs, and its transfers not yet loaded,
-    /// postpone with <see cref="PostponeReason.SafetyLock"/>. What is physically committed is
-    /// untouched (D3, Decision 7) — a run in progress finishes and deposits, a switch-over toward
-    /// it completes, cargo aboard arrives. Plan-level, never per task, for the same reason priority
-    /// is. Set by <c>SimulationEngine.Hold</c> and cleared by <c>Release</c>, which is what offers
-    /// the plan free stock again.
-    /// </summary>
-    public bool Held { get; set; }
-
-    /// <summary>
-    /// The last tick any of its tasks moved: a run started or deposited, cargo picked up or
-    /// delivered. The commit tick until then. What the waiting-plan alert measures a stall from
-    /// (K8), and state rather than a scan of the tasks, because the tasks retire.
-    /// </summary>
-    public long LastProgressAtTick { get; set; }
-
-    public bool IsFinished => CompletedTasks >= SpawnedTasks.Count;
-}
-
-/// <summary>Committed plans, in commit order, and the counter that mints their ids.</summary>
-public sealed class PlanRegistry
-{
-    /// <summary>
-    /// Task to plan, rebuilt from <see cref="Plans"/> whenever a plan is recorded and never saved.
-    /// Membership is the plan's list and nothing else; the task does not store its plan.
-    /// </summary>
-    private readonly Dictionary<TaskId, CommittedPlan> _owners = new();
-
-    private readonly List<CommittedPlan> _plans = new();
-
-    public long NextPlanId { get; set; }
-
-    /// <summary>
-    /// Every plan recorded, in commit order. Read-only (R7): a plan added straight to a public list
-    /// would skip <see cref="_owners"/>, and every task it spawned would then read as queued by
-    /// hand, carrying its own priority and held flag instead of the plan's. <see cref="Record"/> is
-    /// the one way in, for a commit and for a save restore alike.
-    /// </summary>
-    public IReadOnlyList<CommittedPlan> Plans => _plans;
-
-    public PlanId Mint() => new(++NextPlanId);
-
-    public void Record(CommittedPlan plan)
-    {
-        _plans.Add(plan);
-        foreach (var task in plan.SpawnedTasks)
-        {
-            _owners[task] = plan;
-        }
-    }
-
-    /// <summary>Adds an amend's replanned tasks to a plan already recorded.</summary>
-    public void Append(CommittedPlan plan, IReadOnlyList<TaskId> tasks)
-    {
-        plan.AppendTasks(tasks);
-        foreach (var task in tasks)
-        {
-            _owners[task] = plan;
-        }
-    }
-
-    /// <summary>The plan a task belongs to, if any. A task queued by hand belongs to none.</summary>
-    public CommittedPlan? Owning(TaskId task) => _owners.GetValueOrDefault(task);
-}
-
-/// <summary>
 /// An expedition: a craft sent from a Launch Pad to a site and back (<c>SimulationEngine.Launch</c>,
 /// <c>AdvanceExpeditions</c>). Every mission is kept for the life of the campaign; views filter to
 /// the current ones (spec Decision 13). Three things about the shape were load-bearing before any
 /// mission existed, and still are.
 /// <para>
-/// <see cref="ForPlan"/> turns "41 raw material missing" into a tracked resolution rather than a
-/// warning the player has to remember. <see cref="Dock"/> is an ordinary executor with a queue, so
-/// nothing here is built as a parallel system. And <see cref="RngStream"/> is per mission rather
-/// than per world, so a mission that draws from its own stream replays identically whether or not
-/// another mission ran first.
+/// <see cref="Dock"/> is an ordinary executor with a queue, so nothing here is built as a parallel
+/// system. And <see cref="RngStream"/> is per mission rather than per world, so a mission that draws
+/// from its own stream replays identically whether or not another mission ran first. (A mission once
+/// named the plan whose shortage it was mounted to fix; it went with the plans, room programs plan,
+/// Task 12, and nothing had ever set it.)
 /// </para>
 /// </summary>
 public sealed class Mission
@@ -349,9 +237,6 @@ public sealed class Mission
     /// the dock and not stored here, because the dock already saves its hangar.
     /// </summary>
     public required StorageId Destination { get; init; }
-
-    /// <summary>The shortage this was mounted to fix.</summary>
-    public PlanId? ForPlan { get; set; }
 
     /// <summary>This mission's generator as it now stands, not the seed it started from.</summary>
     public ulong RngStream { get; set; }
@@ -403,9 +288,8 @@ public sealed class Alert
     public PostponeReason? RootCause { get; set; }
 
     /// <summary>
-    /// The other party, when the condition has one: for <see cref="AlertCode.PlanWaiting"/>, the
-    /// plan (<c>plan:7</c>) or hand-queued task (<c>task:42</c>) it waits behind. Settable, because
-    /// what a plan waits behind can change while it stays stuck, and the alert is the same alert.
+    /// The other party, when the condition has one. Settable, because what an alert's subject waits
+    /// behind can change while the condition stays, and the alert is the same alert.
     /// </summary>
     public string? RelatedSubjectId { get; set; }
 
@@ -415,8 +299,8 @@ public sealed class Alert
 }
 
 /// <summary>
-/// Live alerts, and the counter that mints their ids. <see cref="AlertCode.PlanWaiting"/> is the
-/// only code anything raises so far.
+/// Live alerts, and the counter that mints their ids. Nothing raises one today (see
+/// <see cref="AlertCode"/>); the ledger is saved so the alerts the telemetry work raises have a seat.
 /// </summary>
 public sealed class AlertLedger
 {

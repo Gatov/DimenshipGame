@@ -28,22 +28,34 @@ public sealed class StorageInstance
 
 /// <summary>
 /// The one disposition a facility is counted under for one tick. Declaration order is the order of
-/// the window's arrays and of the snapshot's reading, and nothing else; <see cref="Held"/> is
-/// appended, being the one added after saves already carried the first six.
+/// the window's arrays and of the snapshot's reading, and nothing else: no save names a category by
+/// its number, each array being saved under its own name, so the room programs could rename the two
+/// waits and put <see cref="WaitingForDelivery"/> between them (room programs spec, Decision 11).
 /// </summary>
 public enum UtilizationCategory
 {
     Working,
     Idle,
-    WaitingInput,
-    WaitingOutput,
+
+    /// <summary>
+    /// A room whose batch is called and on its way: the time a kit spends on its line. Its own
+    /// category because it is the cost a larger batch buys down, and filed under missing material it
+    /// would tell the player storage is short when storage has already given everything asked.
+    /// </summary>
+    WaitingForDelivery,
+
+    /// <summary>Short of input: what the old rules called waiting for input.</summary>
+    MissingMaterial,
+
+    /// <summary>Output, or goods leaving, with nowhere to go: what the old rules called waiting on output.</summary>
+    StorageFull,
     Throttled,
     SwitchingOver,
 
     /// <summary>
     /// Stopped by a gate rather than by the physical world: a condition that is false, a safety
     /// lock, a prerequisite not yet met. Its own category because folding it into
-    /// <see cref="Idle"/> would hide queued work, and folding it into <see cref="WaitingInput"/>
+    /// <see cref="Idle"/> would hide queued work, and folding it into <see cref="MissingMaterial"/>
     /// would tell the player to fetch ore that would not start the run.
     /// </summary>
     Held,
@@ -102,9 +114,14 @@ public sealed class UtilizationWindow
 
     public required long[] Idle { get; init; }
 
-    public required long[] WaitingInput { get; init; }
+    /// <inheritdoc cref="UtilizationCategory.WaitingForDelivery"/>
+    public required long[] WaitingForDelivery { get; init; }
 
-    public required long[] WaitingOutput { get; init; }
+    /// <inheritdoc cref="UtilizationCategory.MissingMaterial"/>
+    public required long[] MissingMaterial { get; init; }
+
+    /// <inheritdoc cref="UtilizationCategory.StorageFull"/>
+    public required long[] StorageFull { get; init; }
 
     public required long[] Throttled { get; init; }
 
@@ -123,8 +140,9 @@ public sealed class UtilizationWindow
             BucketTicks = bucketTicks,
             Working = new long[buckets],
             Idle = new long[buckets],
-            WaitingInput = new long[buckets],
-            WaitingOutput = new long[buckets],
+            WaitingForDelivery = new long[buckets],
+            MissingMaterial = new long[buckets],
+            StorageFull = new long[buckets],
             Throttled = new long[buckets],
             SwitchingOver = new long[buckets],
             Held = new long[buckets],
@@ -152,30 +170,41 @@ public sealed class UtilizationWindow
             ExecutorStatus.AllQueuedTasksBlocked => reason switch
             {
                 PostponeReason.InsufficientInputMaterial or PostponeReason.InsufficientSourceMaterial
-
-                    // Input that is aboard and held for another plan is, to this facility, input
-                    // it does not have. The cause is named on the task (MaterialClaimed).
-                    or PostponeReason.MaterialClaimed
-                    => UtilizationCategory.WaitingInput,
+                    => UtilizationCategory.MissingMaterial,
                 PostponeReason.DestinationFull or PostponeReason.OutputRouteUnavailable
                     or PostponeReason.RouteUnsafe
-                    => UtilizationCategory.WaitingOutput,
+                    => UtilizationCategory.StorageFull,
                 PostponeReason.InsufficientEnergy or PostponeReason.InsufficientFuel
                     or PostponeReason.ComputeDeferred
                     => UtilizationCategory.Throttled,
-                PostponeReason.SafetyLock or PostponeReason.ConditionNotMet
-                    or PostponeReason.PrerequisiteMissing
-
-                    // A task-level reason: an executor running the winner is not blocked, so no
-                    // facility carries it. Held if one ever did — passed over by a decision, not
-                    // stopped by the physical world.
-                    or PostponeReason.Outranked
+                PostponeReason.SafetyLock or PostponeReason.PrerequisiteMissing
                     => UtilizationCategory.Held,
                 _ => throw new InvalidOperationException(
                     $"A blocked executor with reason '{reason?.ToString() ?? "none"}' has no category."),
             },
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unmapped executor status."),
         };
+
+    /// <summary>
+    /// The category one tick of a room on its program falls under: the wait its step named, counted
+    /// as itself (room programs spec, Decision 11). A room is filled from its wait and never from its
+    /// status, so the cause it names and the share of time it shows are one answer. Goods leaving is
+    /// waiting for delivery: its kit is in storage and comes once the room has made room, which is a
+    /// delivery on its way and not a storage at fault.
+    /// </summary>
+    public static UtilizationCategory CategoryOf(RoomWait wait) => wait switch
+    {
+        RoomWait.None => UtilizationCategory.Working,
+        RoomWait.NoOrders => UtilizationCategory.Idle,
+        RoomWait.OrdersHeld => UtilizationCategory.Held,
+        RoomWait.WaitingForDelivery => UtilizationCategory.WaitingForDelivery,
+        RoomWait.ChangingOver => UtilizationCategory.SwitchingOver,
+        RoomWait.MissingMaterial => UtilizationCategory.MissingMaterial,
+        RoomWait.StorageFull => UtilizationCategory.StorageFull,
+        RoomWait.NoPower => UtilizationCategory.Throttled,
+        RoomWait.GoodsLeaving => UtilizationCategory.WaitingForDelivery,
+        _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, "A room wait with no category."),
+    };
 
     /// <summary>
     /// Counts one tick. When the head bucket is already full the ring moves on first, and the
@@ -213,8 +242,9 @@ public sealed class UtilizationWindow
     {
         UtilizationCategory.Working => Working,
         UtilizationCategory.Idle => Idle,
-        UtilizationCategory.WaitingInput => WaitingInput,
-        UtilizationCategory.WaitingOutput => WaitingOutput,
+        UtilizationCategory.WaitingForDelivery => WaitingForDelivery,
+        UtilizationCategory.MissingMaterial => MissingMaterial,
+        UtilizationCategory.StorageFull => StorageFull,
         UtilizationCategory.Throttled => Throttled,
         UtilizationCategory.SwitchingOver => SwitchingOver,
         UtilizationCategory.Held => Held,
@@ -351,6 +381,52 @@ public sealed class FacilityInstance : IExecutorInstance
     public long PowerDrawLastTick { get; set; }
 
     public required UtilizationWindow Utilization { get; init; }
+
+    /// <summary>
+    /// The room program this facility runs (room programs spec, Decision 10), by id: the player's
+    /// choice, so state, and an id, so an edit to the program's text reaches a campaign under way.
+    /// Every facility starts on the catalog's first program. Only a room (a factory or a reactor) runs
+    /// one; a pad or the extractor carries the first program unread, so every facility saves one shape.
+    /// </summary>
+    public required ProgramId Program { get; set; }
+
+    /// <summary>
+    /// The number in <c>batch(n)</c>, 1 to 99, the room's own and not the program's (Decision 10). A
+    /// change takes effect at the room's next call: the batch in hand finishes as it was called.
+    /// </summary>
+    public int BatchRuns { get; set; } = 1;
+
+    /// <summary>What the room has called and is making, or null when it has called nothing (Decision 4).</summary>
+    public Batch? Batch { get; set; }
+
+    /// <summary>
+    /// Scrap a cancelled run left in the room that storage has not taken yet, in milli-units (Decision
+    /// 9). It is put down before the room calls again, so a room with scrap waiting is not empty.
+    /// </summary>
+    public long PendingScrap { get; set; }
+
+    /// <summary>
+    /// Why the room is not working, or <see cref="RoomWait.None"/> while it is (Decision 2, and the
+    /// rule that everything the kernel does to a room is readable). Written by the tick and saved, and
+    /// never derived when the snapshot is built: the cause is what the call and the room's step
+    /// decided, and deriving it again later would be a second decision that could name another cause.
+    /// </summary>
+    public RoomWait Wait { get; set; } = RoomWait.NoOrders;
+
+    /// <summary>
+    /// The first input the room's first job is short of, at what one kit still lacks, while
+    /// <see cref="Wait"/> is <see cref="RoomWait.MissingMaterial"/>; null otherwise.
+    /// </summary>
+    public ItemAmount? Missing { get; set; }
+
+    /// <summary>
+    /// Whether help is coming for <see cref="Missing"/> (Decision 6's <c>NOBODY IS MAKING THEM</c> when
+    /// false): some of it will reach storage without the player, because a built passive source makes it,
+    /// an unfinished order not held has a job left that does, or some is already made and on its way to
+    /// storage (Scrap waiting in a room, a return or unloading not yet landed, a run in hand). The one
+    /// definition is the engine's <c>SomebodyMakes</c>; a reading only.
+    /// </summary>
+    public bool SomebodyIsMakingIt { get; set; }
 }
 
 /// <summary>

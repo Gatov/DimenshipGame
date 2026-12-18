@@ -12,7 +12,7 @@
 | **Core Mode** | Single-player deterministic strategy with autonomous missions, operational-time simulation, storyline-driven progression, and SCADA-style vessel supervision. |
 | **Campaign Frame** | Fugitive investigation: reconstruct a fabricated murder case through autonomous strata operations, witness discovery, contradiction analysis, and final return to Native Strata. |
 | **Technical Direction** | C# .NET 10 simulation core. UI/engine layer remains replaceable. Deterministic, serializable, testable simulation state. |
-| **Last Updated** | 2026-12-15 |
+| **Last Updated** | 2026-12-18 |
 
 > **Design shift in v0.9**  
 > The production layer is named. The schematic shows only the facilities a player can meaningfully schedule, prioritize, automate, or optimize — Mission Docks, Resource Storage, Matter Reactors, Factories. Everything else the vessel runs, including the Power Core and the Stabilization Array, is a state card rather than a node. Missions recover Matter Mix rather than a dozen separate ores, and reactors separate it under selectable processing modes. See §5.8 and §5.9.
@@ -132,7 +132,7 @@ The Vessel SCADA Schematic is a fixed or authored blueprint-like graph represent
 | Filter overlay | Yes | Switch between energy, materials, data/evidence, drones, and stabilization views. |
 | Highlight dependency chain | Yes | Show why a selected quest, process, or facility is blocked. |
 | Acknowledge or pin warning | Yes | Manage player attention without hiding unresolved problems. |
-| Edit production priorities directly on graph | No for MVP | Use Operations page instead. |
+| Place, rank or hold orders directly on graph | No for MVP | Use the Operations page instead: one ranked list of orders, placed, ranked, held and cancelled there. There are no production priorities; an order's rank decides what is made first. |
 | Draw new lines or move facilities | No | Avoid graph-editor scope and layout complexity. |
 | Edit robot doctrines on graph | No | Use Robotics / Doctrine page instead. |
 
@@ -156,7 +156,7 @@ The schematic must show cause, not only state. A weak version says “Factory 70
 | Output blocked | 4% |
 | Current job | Drone Armor Plate x3 |
 | Affected operations | Breach Drone Refit; Quest Operation: Guarded Archive Access |
-| Suggested page | Operations > Production Priorities |
+| Suggested page | Operations (the ranked order list) |
 
 ### 5.7 Visual Language
 
@@ -175,9 +175,9 @@ The schematic must show cause, not only state. A weak version says “Factory 70
 | Facility | Purpose | Optimization / Automation | Scale |
 |---|---|---|---|
 | Mission Dock | Receives expedition cargo and stages outbound missions. | Dock queue; launch/recovery priority; storage-block handling. | 1-3 |
-| Resource Storage | Single shared buffer for raw, refined and manufactured resources, except workpieces (below). | Capacity; reservations; allocation; incoming-cargo priority. | 1 global |
-| Matter Reactor | Separates/converts recovered Matter Mix into standardized resources, and treats workpieces between factory stages. Distinct from the Power Core. | Processing mode; input selection; reactor assignment; queue/priority; yield vs effort. | 1-3 |
-| Factory | Builds components, robot frames/modules, equipment and facility upgrades. | Production queues; job assignment; priorities; resource reservation. | 1-4 |
+| Resource Storage | Single shared buffer for raw, refined and manufactured resources. Every input a room uses comes from it, and every output goes back to it, except bots, which go to the hangar. | Capacity; what to eject when it fills; which orders count on the same stock. | 1 global |
+| Matter Reactor | Separates/converts recovered Matter Mix into standardized resources, and recycles Scrap when asked. Distinct from the Power Core. | Recipe (processing mode); the room's program and batch size; which room a job goes to; order rank; yield vs effort. | 1-3 |
+| Factory | Builds components, robot frames/modules, bulkheads, construction units, equipment and facility upgrades. | The room's program and batch size; which room a job goes to; order rank. | 1-4 |
 | Emergency Hydrogen Extractor | Passive orbital collection of hydrogen. See §5.9. | None. It is not an automation node and cannot be disabled by player programs. | 1, passive |
 
 The extractor is listed here so the vessel's material sources are readable in one place, and it is the one entry in this table that the player does not schedule. It appears on the schematic as a read-only source; every other passive system stays a state card.
@@ -194,24 +194,22 @@ Standard reactor outputs:
 - **Chemical Feedstock** - polymers, batteries, coolants and consumables
 - **Phase Materials** - dimensional and other high-tier technology
 
-One shared Resource Storage sits between every stage except a workpiece's. A factory never draws from another factory directly except across an authored factory interconnect, and never from a reactor except across an authored treatment line; docks connect to storage and to nothing else.
+One shared Resource Storage sits between every stage. A room never draws from another room; docks connect to storage and to nothing else. Every good a recipe uses is an ordinary stored good, so a **Bulkhead** (`bulkhead`) is one Factory run of 800 kg of Basic Metals and four Components. The only goods storage never holds are bots, which live in the hangar.
 
-**Workpieces and treatment.** A **workpiece** is an intermediate that exists only between the stages of one production chain. It is an ordinary interchangeable good in every respect but one: it is **never held in Resource Storage**. It lives in the buffer of a facility that works it, or on a line between two such buffers. Committing material to a workpiece therefore commits a particular facility's space until the finished product leaves, rather than returning to a common pool, and that commitment is the scheduling decision the tier exists to create.
+**Rooms run programs.** A *room* is a Factory or a Matter Reactor. The player gives **orders**; a room does the work by running a short **program** the player can read. The rules are in `docs/superpowers/specs/2026-12-16-room-programs-design.md`; in brief:
 
-A storage accepts a workpiece only if it is the local buffer of a facility whose type has a recipe that consumes or produces it. The rule is read from the recipes rather than authored per storage, so Resource Storage, the extractor and the Mission Docks accept none, and adding a recipe widens it in the same edit. Every other item is accepted anywhere there is room, as before. A misplaced workpiece is refused when the order is given, never when cargo arrives, because a line whose destination will never accept its cargo would be blocked for good.
+- **An order is a list of jobs.** The player asks for an item and a quantity. Planning reads storage as it stands now: what storage has is not made again, and what it lacks becomes one **job** per recipe, each a number of runs in one room, listed so that whatever a job needs is made by a job above it. What nothing aboard can make (mined material) is shown as a shortage (`NEEDS 1,200 kg MATTER MIX: MINING ONLY`), and the order can still be approved. When several recipes make an item, planning takes the first that storage can pay for, else one fed by the hydrogen extractor if the vessel has no way to mine, else the first. Each job goes to the room expected to finish it soonest; before approval the player may move a job to another built room of its kind.
+- **Orders have a rank.** Orders form one list; a new one joins at the bottom and the player moves them up and down. A room works on the first unfinished job of an order that is not held, by rank and then by the job's place in its order. It never skips that job: a room whose first job lacks material **waits and says why**. The batch in hand always finishes first, and changing recipe costs a 60-tick changeover.
+- **A room calls its materials from storage, a batch at a time.** A *kit* is one run's inputs and a *batch* is a number of kits. Basic, every room's starting program, reads `when room is empty, get batch(1)`; Full Load reads `when room is empty, if total_needed fits room, get total_needed, else get batch(1)`. The batch size, 1 to 99, is the room's own and starts at 1. Kits travel one after another on the fastest built line, so the first run starts when the first kit is in. What a room calls is **set aside** for it at once: the first room to call gets it, and a batch is never half another room's.
+- **A room can never choke.** A call is never larger than fits beside what is in the room, what is on its way and one run's output, and whatever the batch in hand does not need goes back to storage. Changing a room's program or batch size takes effect at its next call.
+- **Storage can still fill, and then it blocks.** No space is kept back for anyone, and rooms, pads and the extractor wait and say `STORAGE FULL`. The player can **eject** any item in storage, Scrap included, in an amount they choose, with two presses; it is gone for good. Only free stock can go: goods a room has called and its line has not loaded stay protected. Refining Matter Mix into Basic Metals in a free reactor also frees most of the space it took. Planning warns before approval when an order would overfill storage (`WILL OVERFILL STORAGE`).
+- **Storage belongs to everyone.** No order owns stock, so two orders may count on the same stock. The game shows it and never fixes it: the plan says `USES 2 COMPONENTS FROM STORAGE · BULKHEADS #1 NEEDS THEM TOO`, and a room that comes up short says whether help is coming (`NEEDS 2 COMPONENTS · NOBODY IS MAKING THEM`, `· BEING MADE`, `· ON THE WAY`). No rule protects the player from poor planning.
+- **Some orders end outside storage.** Bulkheads and construction units go to an unbuilt slot, a bot to the hangar. A slot is never sent more bulkheads than its space still needs. An order for more construction units than a slot still needs, or for a unit of another facility's kind, is refused when it is placed, and the refusal says which slot, what it still needs and what was asked. A bot is refused when the hangar has no place left once the bots away and the bots other orders will make are counted. A pad's hold is unloaded when the player presses UNLOAD.
+- **An order is never edited.** Its quantity, rooms and recipes are fixed at approval, and a job cannot move to another room. The player cancels and orders again. **Holding** an order loses nothing: the run in hand finishes and the rest of its batch goes back. **Cancelling** returns every unused material to storage and sends finished goods home, and the **factory run being made stops and becomes Scrap** of its inputs' weight. A reactor's run in progress finishes instead, since its product is a raw material storage always takes.
+- **Scrap** is stored and has one use: a Matter Reactor recycles it into Basic Metals, 80 kg into 72 kg, so **90% comes back**. It is an ordinary order the player gives by name; planning never chooses that recipe by itself.
+- **Every room says how its time goes**: the share of recent time it spent working, idle with no orders, waiting for delivery, changing over, missing material, blocked by full storage, without power, or with only held orders.
 
-Workpieces move over **treatment lines**: authored, fixed, one-way lines between a factory buffer and a reactor buffer, in the same sense as a factory interconnect. The first chain revisits a factory after a reactor has treated its product:
-
-**BASIC METALS -> FACTORY (form) -> MATTER REACTOR (harden) -> FACTORY (finish) -> STORAGE**
-
-- **Plate Blank** (`plate_blank`) - workpiece; formed from Basic Metals by a Factory.
-- **Hardened Blank** (`hardened_blank`) - workpiece; a Plate Blank after a Matter Reactor has treated it.
-- **Bulkhead** (`bulkhead`) - an ordinary stored good; finished by a Factory from a Hardened Blank and Components.
-
-Factory Alpha forms and finishes, and both Matter Reactors are joined to it by treatment lines, so a reactor chooses between separating material and treating workpieces, and the factory chooses between starting work and finishing work that releases its space. Components, Robot Modules, Robot Frames and construction units remain ordinary stored goods.
-
-> **Scope of this passage**
-> Workpieces and treatment lines are added for the production-scheduling experiment (`docs/production scheduling and automation - gameplay design.md`; decided in `docs/superpowers/specs/2026-09-24-storage-topology-and-direct-routes-design.md`). If that experiment's go/no-go rejects the direction, this passage and the three ids it names are withdrawn together.
+Better programs, programs the player writes and programs found on missions are later projects. The two programs here are content, read by the kernel, so what the player reads is what runs.
 
 ### 5.9 Passive Systems and Emergency Recovery
 
@@ -235,7 +233,7 @@ The consequence is that fitting and removing equipment are material movements, n
 
 A part in transit aboard the vessel is never lost. (A failed expedition is the exception: what its craft was carrying is lost, §5.12.) If its destination is not ready — a reactor mid-run, a full buffer — the line holds it at its source until the destination has room, rather than dropping it or diverting it somewhere it does not belong.
 
-**Fitted modules are not stockpiled.** In MVP such a module lives in a socket, in a facility buffer, or in transit between them, and never as a line in Resource Storage. There is no spare-parts inventory: equipment cannot be hoarded, cannot be built in advance of the refit that needs it, and a part once removed has nowhere to sit. Resource Storage stays a materials ledger rather than becoming an equipment manager, and upgrade downtime cannot be softened by preparation. Materials and components are ordinary stored goods and are unaffected by this; it restricts only the things that occupy sockets. A **workpiece** (§5.8) is also kept out of Resource Storage, but it is not a fitted module and is kept out for a different reason under a separate rule: it is interchangeable, never occupies a socket, and is excluded to make committing it a decision, not to prevent a spare-parts inventory.
+**Fitted modules are not stockpiled.** In MVP such a module lives in a socket, in a facility buffer, or in transit between them, and never as a line in Resource Storage. There is no spare-parts inventory: equipment cannot be hoarded, cannot be built in advance of the refit that needs it, and a part once removed has nowhere to sit. Resource Storage stays a materials ledger rather than becoming an equipment manager, and upgrade downtime cannot be softened by preparation. Materials and components are ordinary stored goods and are unaffected by this; it restricts only the things that occupy sockets.
 
 A robot's sockets are reachable only while it is docked at the facility performing the work. This is why a refit requires recall, and it is the reason a deployed robot cannot be reconfigured mid-mission.
 
@@ -254,7 +252,7 @@ The material chain of §5.8 therefore has a second inflow, which rejoins it alre
 
 **ROBOT SLOT -> FACTORY (disassembly) -> MATTER REACTOR (purification) -> STORAGE**
 
-**Facility upgrades.** A facility does not travel, so it is upgraded in place. The one part of a facility that does travel is a Mission Dock's craft, and it is upgraded as part of its dock (§5.12). A Factory builds a **specialized construction unit** for the target system, and commissioning that unit installs it into the target's upgrade socket. The cost of an upgrade is therefore Factory occupancy: it appears as node utilization with a named current job, competes against components and mission loadouts in the same queue under the same priorities, and is subject to the same energy pressure. Upgrading the vessel means not building something else, which is the intended tension. Constructing a facility that does not yet exist works the same way against an authored empty slot, once that slot's space has been prepared (§5.11); the schematic layout stays fixed, and §5.3's exclusion of freeform placement is unaffected.
+**Facility upgrades.** A facility does not travel, so it is upgraded in place. The one part of a facility that does travel is a Mission Dock's craft, and it is upgraded as part of its dock (§5.12). A Factory builds a **specialized construction unit** for the target system, and commissioning that unit installs it into the target's upgrade socket. The cost of an upgrade is therefore Factory occupancy: it appears as node utilization with a named current job, competes against components and mission loadouts for the same rooms in the same ranked list of orders, and is subject to the same energy pressure. Upgrading the vessel means not building something else, which is the intended tension. Constructing a facility that does not yet exist works the same way against an authored empty slot, once that slot's space has been prepared (§5.11); the schematic layout stays fixed, and §5.3's exclusion of freeform placement is unaffected.
 
 ### 5.11 The Unfinished Vessel
 
@@ -275,7 +273,7 @@ The opening schematic is quieter for it: the player reads the few systems that w
 
 **Price.** Preparing a slot costs **Bulkheads**, which the opening facilities can make and nothing else consumes. The price rises with each slot prepared, whichever one it is, so the cost falls mainly on Factory time.
 
-A bulkhead is a hull section of about 820 kg: 800 kg of Hardened Blank and four components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The bulkhead, metal and expedition columns are the prices in `docs/Dimenship Balance.md` (Preparing a slot). The *Factory time, one factory* column is a first-pass figure from before the kilogram economy and has not been re-measured since; the balance document does not carry it.
+A bulkhead is a hull section of about 820 kg, made in one Factory run from 800 kg of Basic Metals and four Components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The bulkhead, metal and expedition columns are the prices in `docs/Dimenship Balance.md` (Preparing a slot). The *Factory time, one factory* column is a first-pass figure from before the kilogram economy and has not been re-measured since; the balance document does not carry it.
 
 | Slot prepared | Bulkheads | Metal | Expeditions (8,000 kg Matter Mix each) | Factory time, one factory |
 |---|---|---|---|---|
@@ -326,7 +324,7 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
 
 > **Recovery after a loss**  
-> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe and its kilogram prices it takes about 77 game minutes, measured from a pad and an empty hold (`docs/Dimenship Balance.md`, Hydrogen, the way back).
+> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/Dimenship Balance.md`, Hydrogen, the way back).
 
 ## 6. Base Layer Without Base-Building
 
@@ -520,6 +518,10 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 
 ## 15. Revision Notes
 
+- v0.9.4: §5.8: **rooms run programs** (`docs/superpowers/specs/2026-12-16-room-programs-design.md`). The player gives orders, ranked in one list; each is a list of jobs, one per recipe, each fixed to one room at approval. A Factory or Matter Reactor runs a readable program (Basic or Full Load, batch 1 to start) that calls whole kits from Resource Storage, which is set aside for it at once. Double-booked stock is shown and never fixed. An order is never edited: it is held, or cancelled and ordered again.
+- v0.9.4: §5.8: the workpiece passage is withdrawn, as its scope note allowed: Plate Blank, Hardened Blank and the treatment lines are gone, and a **bulkhead is one Factory recipe** of 800 kg of Basic Metals and four Components. Every good a recipe uses is stored, bots excepted. §5.10's and §5.11's mentions of workpieces and the glossary's three entries go with it.
+- v0.9.4: §5.8: cancelling turns the factory run being made into **Scrap**, which a reactor recycles into Basic Metals at **90%**, by the player's order only. Anything free in storage can be ejected. An order for construction units a slot does not need is refused when placed.
+- v0.9.4: Glossary: added Room, Order, Job, Rank, Room Program, Kit and Batch, Set Aside, Eject and Scrap.
 - v0.9.4: §5.9 and §5.11 are priced in kilograms (`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`, numbers in `docs/Dimenship Balance.md`). A bulkhead is about 820 kg, so the slot prices of 6, 10, 16 and 24 bulkheads stay and mean about 3, 5, 8 and 12 trips of 8,000 kg of Matter Mix; the opening hold and every unit cost are in kilograms. Emergency synthesis is the planner's choice and no longer a reactor button, and §5.9 states what it reaches: one miner in about 75 to 90 game minutes, and not a Launch Pad in any reasonable time. A player who spends the opening before the first pad restarts.
 - v0.9.3: Added §5.11, **the unfinished vessel**. The emergency departure left one Launch Pad nearly finished and nothing else started. A slot's space must be prepared, expensively, before a facility is built in it; the player chooses the order; upgrades are considerably cheaper and come first; and the opening hold barely finishes the first pad.
 - v0.9.3: Added §5.12, **the craft and its pad**. The craft is part of its Mission Dock, so a pad upgrade is a craft upgrade. The craft always returns. A failed expedition can lose its robots, and the cargo already loaded with them.
@@ -577,14 +579,20 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Fitted Module | An item that grants its rates or capabilities to a machine while it occupies one of that machine's sockets. Never held in Resource Storage: it is in a socket, in a buffer, or in transit. **Distinct from the bulk Robot Module commodity of the factory chain**, which is stored normally; the two need separating names before implementation. | Robot loadouts; facility upgrades. |
 | Refit | Recall, removal, recycling, construction and installation, performed as ordinary production and transport. Not a distinct mechanic. | Robot progression. |
 | Salvage | Recycling an obsolete component into the materials it was built from, each reduced by a recovery fraction. The component's own recipe, read backwards. | Returning spent equipment to the material chain. |
-| Workpiece | An intermediate that exists only between the stages of one chain. Stored by quantity like any good, but never in Resource Storage: only in the buffer of a facility whose recipes consume or produce it, or on a line between two. **Not a fitted module**: it occupies no socket and has no identity. | Committing material and space to a product before it is finished. |
-| Treatment Line | An authored, fixed, one-way transport line between a factory buffer and a reactor buffer. It carries workpieces between chain stages without passing through Resource Storage. | Facility revisits. |
-| Treatment | A Matter Reactor run on a workpiece rather than on Matter Mix, such as hardening a Plate Blank. Switching between separation and treatment is an ordinary recipe changeover. | Reactor allocation. |
+| Room | A Factory or a Matter Reactor: a facility that runs a program and works on the jobs of orders. | Production. |
+| Order | The player's request for an item and a quantity, listed as jobs and approved whole. Never edited: it is held, cancelled or ordered again. | Production. |
+| Job | One recipe, a number of runs and one room, within an order. Its room is fixed at approval. | Production. |
+| Rank | An order's place in the one list of orders. A room works on the first unfinished job of the highest-ranked order not held. | Choosing what is made first. |
+| Room Program | A short rule a room runs to decide what to call from storage, such as Basic or Full Load. Content the kernel reads, so the text shown is the rule that runs. | Making a room's waste visible and improvable. |
+| Kit, Batch | A kit is one run's inputs; a batch is the number of kits a room calls at once, its batch size. | Room programs. |
+| Set Aside | Stock a room has called, or a delivery will take, that its line has not loaded yet. No other room can take it, and it cannot be ejected. | Storage. |
+| Eject | Throwing a chosen amount of any free stock out of Resource Storage, for good. The way out that always works when storage is full. | Storage. |
+| Scrap | What a cancelled factory run leaves: its inputs' weight, stored. A reactor recycles it into Basic Metals at 90% when the player orders it. | The cost of changing your mind. |
 | Recovery Fraction | The proportion of each build material a recycled component returns. Always below 100%, and per component. | Making the conservation invariant arithmetic rather than balance. |
 | Specialized Construction Unit | A Factory-built item that installs into a target facility's upgrade socket to build or upgrade it in place. | Vessel progression without freeform placement. |
 
 > **Final design recommendation**  
-> Build the SCADA vessel schematic as a diagnostic and navigational overview first. Let it reveal the health of the system, not become the system editor. The planning depth should remain in the scheduler, doctrine editor, production priorities, robotics screen, research queue, storage management, and Case Board.
+> Build the SCADA vessel schematic as a diagnostic and navigational overview first. Let it reveal the health of the system, not become the system editor. The planning depth should remain in the scheduler, doctrine editor, the Operations page's ranked orders, robotics screen, research queue, storage management, and Case Board.
 
 ## Appendix 1
 

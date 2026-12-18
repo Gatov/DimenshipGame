@@ -2,12 +2,13 @@ namespace Dimenship.ShellModel;
 
 /// <summary>
 /// A control that acts only on its second press: the first arms it, the second confirms, and
-/// anything else in between disarms it. Inspector BUILD and plan CANCEL are the two today. Each
+/// anything else in between disarms it. Inspector BUILD, PREPARE SPACE and Loadouts' ASSEMBLE use it;
+/// EJECT and an order's CANCEL, whose subject can change under the player, use <see cref="SubjectGate{T}"/>. Each
 /// once carried its own flag and its own copy of the arm, confirm and reset steps, and a third
 /// irreversible control would have been a third copy to keep in step by hand.
 /// <para>
-/// It holds no subject. What disarms it (another selection, another plan, the draft stopping being
-/// committable) belongs to the view that owns it, which calls <see cref="Disarm"/>. A gate that
+/// It holds no subject. What disarms it (another selection, another plan, the plan stopping being
+/// placeable) belongs to the view that owns it, which calls <see cref="Disarm"/>. A gate that
 /// tracked its subject would need a type parameter and an equality rule to answer a question each
 /// owner already asks in one line.
 /// </para>

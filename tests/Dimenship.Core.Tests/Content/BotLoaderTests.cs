@@ -10,13 +10,13 @@ namespace Dimenship.Core.Tests.Content;
 public class BotLoaderTests
 {
     private const string OreItem =
-        "\"holdCapacity\": 1000000, \"workpiece\": false, \"bot\": false";
+        "\"holdCapacity\": 1000000, \"bot\": false";
 
     private const string AlloyItem =
-        "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": false";
+        "\"holdCapacity\": 500000, \"bot\": false";
 
     private const string BotAlloy =
-        "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": true";
+        "\"holdCapacity\": 500000, \"bot\": true";
 
     private static string Site(string requires, string yields) => $$"""
         {
@@ -57,7 +57,7 @@ public class BotLoaderTests
     public void AnItemWithoutABotFlag_IsRejected_RatherThanDefaultedToStorable()
     {
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"workpiece\": false")
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000")
             .Load();
 
         Assert.That(
@@ -66,24 +66,11 @@ public class BotLoaderTests
     }
 
     [Test]
-    public void AnItemThatIsBothABotAndAWorkpiece_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, AlloyItem, "\"holdCapacity\": 500000, \"workpiece\": true, \"bot\": true")
-            .Load();
-
-        Assert.That(
-            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[1]"
-                && e.Message.Contains("both a bot and a workpiece")),
-            Is.True, Report(result));
-    }
-
-    [Test]
     public void ABotNoSchematicMakes_IsRejected()
     {
         // Ore is the one item the tree's only schematic consumes and does not make.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"workpiece\": false, \"bot\": true")
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"bot\": true")
             .Load();
 
         Assert.That(
@@ -135,6 +122,45 @@ public class BotLoaderTests
 
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == path && e.Message.Contains(says)),
+            Is.True, Report(result));
+    }
+
+    /// <summary>
+    /// A scenario may not open with an item where it is never accepted (launch holoscreen Decision 2):
+    /// here the alloy is a bot and the hold refuses it. Checked by the rule the engine enforces, so a
+    /// world the loader passes is one the engine can hold.
+    /// </summary>
+    [Test]
+    public void AScenarioOpeningWithABotInTheHold_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Edit(
+                ContentTree.Scenario,
+                "\"initial\": [ { \"item\": \"ore\", \"quantity\": 1000 } ]",
+                "\"initial\": [ { \"item\": \"ore\", \"quantity\": 1000 }, { \"item\": \"alloy\", \"quantity\": 1000 } ]")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.Path == "storages[0].initial" && e.Message.Contains("does not accept 'alloy'")),
+            Is.True, Report(result));
+    }
+
+    /// <summary>The same rule for a transfer the scenario queues at the start: a bot sent to the hold.</summary>
+    [Test]
+    public void AScenarioTransferOfABotToTheHold_IsRejected()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
+            .Edit(
+                ContentTree.Scenario,
+                """{ "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" }""",
+                """{ "item": "ore", "from": "hold", "to": "refinery_buffer", "executor": "hold_to_refinery" },""" +
+                """{ "item": "alloy", "from": "refinery_buffer", "to": "hold", "executor": "refinery_to_hold" }""")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.Path == "initialTransfers[1]" && e.Message.Contains("does not accept 'alloy'")),
             Is.True, Report(result));
     }
 }

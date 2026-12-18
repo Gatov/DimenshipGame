@@ -1,0 +1,223 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Presentation;
+
+/// <summary>
+/// One job of an order as the order list shows it: its recipe, its room by label, the runs made of
+/// its runs, and whether its room is working on it now.
+/// </summary>
+public sealed record OrderJobRow(TaskId Job, SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Runs, bool Now);
+
+/// <summary>
+/// One unfinished order as the order list shows it (room programs spec, "What the player sees"): its
+/// place in the rank (0 the top), its name (<c>BULKHEADS #1</c>), the goal, how much of it is done,
+/// what it is doing in words, whether it is held, and its jobs makers first.
+/// <para>
+/// <paramref name="Done"/> is what has arrived where the order sends it, for an order whose goods leave
+/// storage (a slot, or a bot's hangar), and otherwise what its last job has made, never more than the
+/// goal. An order fully covered by storage when placed has no jobs and is complete at once, so it is
+/// never listed here.
+/// </para>
+/// </summary>
+public sealed record OrderRow(
+    OrderId Id,
+    int Place,
+    string Name,
+    ItemAmount Goal,
+    long Done,
+    string Status,
+    bool Held,
+    IReadOnlyList<OrderJobRow> Jobs);
+
+/// <summary>
+/// The unfinished orders in rank order, each with its jobs and what it is doing, projected from the
+/// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). Operations shows it and
+/// <see cref="WaitText.Warnings"/> names orders by it, so a warning's <c>BULKHEADS #1</c> is the
+/// first line of the list the player is looking at.
+/// <para>
+/// An order is named by its item and its place in the rank, not its id: the id is the kernel's and
+/// grows with every order ever placed, while the place is the number on the list beside it. The cost
+/// is that a re-rank renames an order, which is what the list then shows too.
+/// </para>
+/// </summary>
+public static class OrderList
+{
+    /// <summary>Every unfinished order, top first.</summary>
+    public static IReadOnlyList<OrderRow> For(WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        return snapshot.Orders
+            .Where(o => o.State == OrderState.Active && o.Place >= 0)
+            .OrderBy(o => o.Place)
+            .Select(o => Row(snapshot, catalog, o))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Whether cancelling <paramref name="order"/> now would turn a run into Scrap, by the kernel's own rule
+    /// (<c>SimulationEngine.ScrapRun</c>, Decision 9): a factory's run of one of the order's jobs being made
+    /// in a room on its batch, on content that names a Scrap item. A reactor's run finishes, and so does a
+    /// run already made and waiting to be put down, which the snapshot shows as a run with no work left.
+    /// <para>
+    /// The armed CANCEL once warned of Scrap for every order, including one no room had started, which
+    /// taught the player to read past the one warning that matters (fix round 1, item 6). Each case is
+    /// tested by cancelling through the kernel and comparing, so this cannot drift from the rule it reads.
+    /// </para>
+    /// </summary>
+    public static bool CancelScrapsARun(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        if (catalog.Scrap is null || snapshot.Orders.FirstOrDefault(o => o.Id == order) is not { } reading)
+        {
+            return false;
+        }
+
+        return snapshot.Executors.Any(e =>
+            e.Type == FacilityType.Factory
+            && e.Room is { Job: { } job }
+            && e.CurrentTask == job
+            && reading.Jobs.Any(j => j.Id == job)
+            && e.RunOutput is not null
+            && e.RunTicksRemaining > 0);
+    }
+
+    /// <summary>
+    /// The armed CANCEL's words: the Scrap warning when <see cref="CancelScrapsARun"/> says a run would
+    /// become Scrap, and a plain confirmation otherwise.
+    /// </summary>
+    public static string ArmedCancel(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order) =>
+        CancelScrapsARun(snapshot, catalog, order) ? "CANCEL: THE RUN BEING MADE BECOMES SCRAP" : "CANCEL THIS ORDER";
+
+    /// <summary>
+    /// An order's name as the list shows it: <c>BULKHEADS #1</c>, its item's label for more than one and
+    /// its place counted from 1. A finished order, which has no place, reads <c>ORDER 12</c> by its id.
+    /// </summary>
+    public static string NameOf(WorldSnapshot snapshot, ContentCatalog catalog, OrderId id)
+    {
+        var order = snapshot.Orders.FirstOrDefault(o => o.Id == id);
+        if (order is null || order.Place < 0)
+        {
+            return $"ORDER {id}";
+        }
+
+        var label = catalog.Item(order.Goal.Item) is { } item ? WaitText.Plural(item) : order.Goal.Item.Value.ToUpperInvariant();
+        return $"{label} #{order.Place + 1}";
+    }
+
+    private static OrderRow Row(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
+    {
+        var jobs = order.Jobs
+            .Select(job => new OrderJobRow(
+                job.Id,
+                job.Schematic,
+                job.Room,
+                snapshot.Executors.FirstOrDefault(e => e.Id == job.Room)?.Label ?? job.Room.Value,
+                job.Made,
+                job.Runs,
+                IsNow(snapshot, job)))
+            .ToList();
+
+        return new OrderRow(
+            order.Id,
+            order.Place,
+            NameOf(snapshot, catalog, order.Id),
+            order.Goal,
+            Done(snapshot, catalog, order),
+            Status(snapshot, catalog, order, jobs),
+            order.Held,
+            jobs);
+    }
+
+    /// <summary>Whether the job's room is on it: its batch is for it, or it is its first job.</summary>
+    private static bool IsNow(WorldSnapshot snapshot, JobState job) =>
+        job.Made < job.Runs && snapshot.Executors.Any(e => e.Id == job.Room && e.Room?.Job == job.Id);
+
+    private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
+    {
+        if (LeavesStorage(snapshot, catalog, order))
+        {
+            return order.Delivered;
+        }
+
+        if (order.Jobs.Count == 0)
+        {
+            return 0;
+        }
+
+        var last = order.Jobs[^1];
+        var made = catalog.Schematics.TryGet(last.Schematic, out var schematic) && schematic.Output.Item == order.Goal.Item
+            ? (long)last.Made * schematic.Output.Quantity
+            : 0;
+        return Math.Min(made, order.Goal.Quantity);
+    }
+
+    /// <summary>Goods bound for a slot, or a bot, whose order counts arrivals where they were sent.</summary>
+    private static bool LeavesStorage(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order) =>
+        order.AssemblyTarget is not null
+        || (order.Destination is { } to && to != snapshot.Hold)
+        || catalog.Item(order.Goal.Item) is { Bot: true };
+
+    /// <summary>
+    /// What the order is doing: <c>HELD</c>; <c>WAITING: PREPARE THIS SPACE FIRST</c> when it goes to a
+    /// slot whose space is bare, which nobody is preparing and no line reaches until someone does
+    /// (random play's finding 6: the order sat ranked with nothing saying why); <c>MAKING</c> while a
+    /// room works on one of its jobs; once its jobs are made and not all its goods have arrived where it
+    /// sends them, <c>DELIVERING</c> while they are moving (the kernel's <see cref="OrderReading.Delivering"/>:
+    /// a delivery of it under way, or free stock in the hold for it by the call's own order; a bot always,
+    /// which goes to its hangar as its room's return), and otherwise <see cref="WaitText.Undelivered"/>,
+    /// <c>WAITING: NONE IN STORAGE</c> and whether help is coming; and <c>WAITING</c> otherwise, whose cause
+    /// each room's own line names.
+    /// <para>
+    /// It read DELIVERING for every order whose jobs were made, so two slot orders planned on one stock, a
+    /// higher delivery taking it, or the goods ejected left an order reading DELIVERING for ever with
+    /// nothing moving and nothing coming (final fix wave, item 1).
+    /// </para>
+    /// </summary>
+    private static string Status(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
+    {
+        if (order.Held)
+        {
+            return "HELD";
+        }
+
+        if (SlotOf(snapshot, order) is { Space.State: SpaceState.Bare })
+        {
+            return "WAITING: PREPARE THIS SPACE FIRST";
+        }
+
+        if (jobs.Any(j => j.Now && snapshot.Executors.Any(e => e.Id == j.Room && e.Room?.Wait == RoomWait.None)))
+        {
+            return "MAKING";
+        }
+
+        if (jobs.All(j => j.Made >= j.Runs) && order.Delivered < order.Goal.Quantity
+            && (order.AssemblyTarget is not null || (order.Destination is { } to && to != snapshot.Hold)))
+        {
+            return order.Delivering || catalog.Item(order.Goal.Item) is { Bot: true }
+                ? "DELIVERING"
+                : WaitText.Undelivered(order, snapshot, catalog);
+        }
+
+        return "WAITING";
+    }
+
+    /// <summary>The unbuilt slot an order sends its goods to, or null.</summary>
+    private static ExecutorState? SlotOf(WorldSnapshot snapshot, OrderReading order)
+    {
+        if (order.AssemblyTarget is { } target)
+        {
+            return snapshot.Executors.FirstOrDefault(e => e.Id == target && !e.Built);
+        }
+
+        return order.Destination is { } to
+            ? snapshot.Executors.FirstOrDefault(e => !e.Built && e.LocalStorage == to)
+            : null;
+    }
+}

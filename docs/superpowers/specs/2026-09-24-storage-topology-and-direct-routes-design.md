@@ -3,6 +3,8 @@
 Date: 2026-09-24
 Status: Decided (D2)
 
+**Superseded in its workpiece part, 2026-12-18, by `2026-12-16-room-programs-design.md` (Decision 8):** the workpiece tier, both blanks and the treatment lines are removed, and a bulkhead is one factory recipe. Its other decisions stand. Kept as history.
+
 ## Goal
 
 Answer the three questions of the scheduling design's §7.2 before any kernel code or content is

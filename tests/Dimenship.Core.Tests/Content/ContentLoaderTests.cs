@@ -237,23 +237,6 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void ATaskQueuedOnAPassiveFacility_IsRejected_NamingTheRule()
-    {
-        // The GDD says three times that the extractor is not an automation node. Without the flag
-        // it becomes commandable by construction the moment programs are installable, and the rule
-        // then breaks by one extra row appearing in a target picker.
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Scenario, "\"archetype\": \"refinery\"", "\"archetype\": \"collector\"")
-            .Edit(ContentTree.Scenario, "\"initialSchematic\": \"smelt\"", "\"initialSchematic\": null")
-            .Load();
-
-        var error = result.Errors.Single(e => e.Path == "initialTasks[0].executor");
-
-        Assert.That(error.Message, Does.Contain("not commandable"));
-        Assert.That(error.Message, Does.Contain("scheduled by nobody"));
-    }
-
-    [Test]
     public void AFacilityConfiguredForASchematicItCannotRun_IsRejected()
     {
         var result = ContentTree.Valid()
@@ -545,21 +528,6 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void AShippedProgram_IsReported_BecauseTheLanguageIsNotReadYet()
-    {
-        // The file exists so the catalog field it feeds can arrive with the programming work. A
-        // program appearing before then is reported rather than half-parsed.
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Programs, """{ "programs": [ { "id": "balance_refining" } ] }""")
-            .Load();
-
-        Assert.That(
-            result.Errors.Any(e => e.File == ContentTree.Programs),
-            Is.True,
-            string.Join("\n", Messages(result)));
-    }
-
-    [Test]
     public void ACatalogFileTheManifestDoesNotList_IsALoadError()
     {
         var result = ContentTree.Valid()
@@ -602,42 +570,16 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void AnAbsentRunCount_IsAStandingOrder_RatherThanAMissingField()
+    public void AScenarioThatStillQueuesTasks_IsRejected_RatherThanLoadedWithoutThem()
     {
-        var result = ContentTree.Valid().Load();
-
-        var task = result.Scenarios.Single().InitialTasks.Single();
-
-        Assert.That(task.Runs, Is.Null);
-        Assert.That(task.Schematic, Is.EqualTo(new SchematicId("smelt")));
-    }
-
-    [Test]
-    public void ARunCountOfZero_IsRejected_AndSaysWhatToWriteInstead()
-    {
+        // Initial tasks went with the old plans (room programs plan, Task 12): rooms make what orders
+        // ask for. A scenario written before still naming them is told so, not run without its tasks.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Scenario, "{ \"schematic\": \"smelt\", \"executor\": \"refinery_a\" }",
-                "{ \"schematic\": \"smelt\", \"runs\": 0, \"executor\": \"refinery_a\" }")
+            .Edit(ContentTree.Scenario, "\"initialTransfers\": [",
+                "\"initialTasks\": [ { \"schematic\": \"smelt\", \"executor\": \"refinery_a\" } ],\n  \"initialTransfers\": [")
             .Load();
 
-        var error = result.Errors.Single(e => e.Path == "initialTasks[0].runs");
-
-        Assert.That(error.Message, Does.Contain("standing order"));
-    }
-
-    [Test]
-    public void ATaskQueuedOnAnUnbuiltFacility_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Edit(
-                ContentTree.Scenario,
-                "\"initialSchematic\": \"smelt\",\n      \"builtAtStart\": true",
-                "\"initialSchematic\": \"smelt\",\n      \"builtAtStart\": false")
-            .Load();
-
-        var error = result.Errors.Single(e => e.Path == "initialTasks[0].executor");
-
-        Assert.That(error.Message, Does.Contain("unbuilt"));
+        Assert.That(result.Errors.Select(e => e.Message), Has.Some.Contains("initialTasks"), string.Join("\n", Messages(result)));
     }
 
     [Test]
@@ -745,8 +687,8 @@ public class ContentLoaderTests
         // Alloy made a bot, so the site may ask for one; it yields ore, because a bot is no yield.
         var result = ContentTree.Valid()
             .Edit(ContentTree.Items,
-                "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": false",
-                "\"holdCapacity\": 500000, \"workpiece\": false, \"bot\": true")
+                "\"holdCapacity\": 500000, \"bot\": false",
+                "\"holdCapacity\": 500000, \"bot\": true")
             .Write(ContentTree.Strata, Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""",
                 yields: """[ { "item": "ore", "quantity": 500 } ]"""))
             .Load();
@@ -1016,5 +958,35 @@ public class ContentLoaderTests
         Assert.That(result.Succeeded, Is.False, "a file still naming the round trip must not load");
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Message.Contains("travelTicks")), Is.True,
             string.Join("\n", Messages(result)));
+    }
+
+    private static string Report(ContentLoadResult result) =>
+        string.Join("\n", result.Errors.Select(e => e.ToString()));
+
+    // Moved unchanged from WorkpieceLoaderTests when the workpiece tier went (room programs spec,
+    // Decision 8): the unit rule they hold is still enforced.
+    [Test]
+    public void AnItemWithNoUnit_IsReported_NotDefaulted()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, ", \"unit\": \"kg\" },", " },")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].unit"),
+            Is.True, Report(result));
+    }
+
+    [Test]
+    public void AnItemWithAnUnknownUnit_IsReported()
+    {
+        var result = ContentTree.Valid()
+            .Edit(ContentTree.Items, ", \"unit\": \"kg\" },", ", \"unit\": \"t\" },")
+            .Load();
+
+        Assert.That(
+            result.Errors.Any(e => e.File == ContentTree.Items && e.Path == "items[0].unit"
+                && e.Message.Contains("\"kg\"") && e.Message.Contains("\"count\"")),
+            Is.True, Report(result));
     }
 }

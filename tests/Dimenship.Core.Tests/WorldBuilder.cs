@@ -43,7 +43,6 @@ internal sealed class WorldBuilder
     private readonly List<ScenarioFacility> _facilities = new();
     private readonly List<ScenarioRoute> _routes = new();
     private readonly List<PowerSinkId> _vesselSinks = new();
-    private readonly List<ScenarioTask> _tasks = new();
     private readonly List<ScenarioTransfer> _transfers = new();
 
     private long _energyCapacity = 1_000_000;
@@ -76,7 +75,7 @@ internal sealed class WorldBuilder
     }
 
     public WorldBuilder Item(
-        ItemId id, long holdCapacity = 1_000_000, bool workpiece = false, bool bot = false, ItemUnit? unit = null)
+        ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -88,7 +87,7 @@ internal sealed class WorldBuilder
         }
 
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), workpiece, bot));
+            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot));
         return this;
     }
 
@@ -108,6 +107,7 @@ internal sealed class WorldBuilder
         long effort = 100,
         long energy = 0,
         bool unlocked = true,
+        bool byRequestOnly = false,
         params ItemAmount[] inputs)
     {
         _schematics.Add(new SchematicDefinition
@@ -118,6 +118,7 @@ internal sealed class WorldBuilder
             EffortPerRun = new WorkAmount(effort),
             EnergyPerRun = new EnergyAmount(energy),
             RequiredFacilityType = facility,
+            ByRequestOnly = byRequestOnly,
         });
 
         if (unlocked)
@@ -229,12 +230,6 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    public WorldBuilder Task(SchematicId schematic, int? runs, ExecutorId executor)
-    {
-        _tasks.Add(new ScenarioTask(schematic, runs, executor));
-        return this;
-    }
-
     public ContentCatalog Catalog() =>
         new(
             "test",
@@ -247,7 +242,31 @@ internal sealed class WorldBuilder
             _transportArchetypes,
             _sinks,
             Array.Empty<ReactorArchetype>(),
-            _strata);
+            _strata,
+            Programs);
+
+    /// <summary>
+    /// The two shipped room programs, Basic first, built step for step as <c>programs.json</c> authors
+    /// them: every room starts on the first, so a built world needs them as a loaded one does.
+    /// <c>RoomProgramTests.TheTestBuilder_CarriesTheShippedPrograms_StepForStep</c> holds them to the file.
+    /// </summary>
+    private static readonly IReadOnlyList<RoomProgram> Programs = new[]
+    {
+        new RoomProgram(new ProgramId("basic"), "Basic", new ProgramStep[]
+        {
+            new WhenStep(ProgramReading.RoomIsEmpty, new ProgramStep[] { new GetBatchStep() }),
+        }),
+        new RoomProgram(new ProgramId("full_load"), "Full Load", new ProgramStep[]
+        {
+            new WhenStep(ProgramReading.RoomIsEmpty, new ProgramStep[]
+            {
+                new IfStep(
+                    ProgramReading.TotalNeededFitsRoom,
+                    new ProgramStep[] { new GetTotalNeededStep() },
+                    new ProgramStep[] { new GetBatchStep() }),
+            }),
+        }),
+    };
 
     public Scenario Scenario() =>
         new(
@@ -261,13 +280,18 @@ internal sealed class WorldBuilder
             new NodePlacement(-1, 0, "P"),
             _vesselSinks,
             _unlocked,
-            _tasks,
             _transfers)
         {
             StoryLocks = _storyLocks,
             Unfinished = _unfinished,
         };
 
+    /// <summary>
+    /// The world as the seeder opens it, and nothing written onto it afterwards: a built passive
+    /// source (<c>commandable: false</c>) set up for a recipe works it as its standing order, and a
+    /// line carries the hauls the scenario authors. Writing other work onto a queue was how the old
+    /// executor's tests chose among tasks, and it went with that executor (ruling R31, Task 12 fix round 1).
+    /// </summary>
     public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
 
     public SimulationEngine Engine() => new(Catalog(), State());

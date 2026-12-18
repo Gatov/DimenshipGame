@@ -25,7 +25,7 @@ internal static class ShippedPads
         var pad = engine.State.Vessel.Facilities.Single(f => f.Id == dock);
         var order = ConstructionOrder.For(engine.Catalog.Facility(pad.Archetype)!, pad.Id, pad.LocalStorage)!;
 
-        Assert.That(engine.Execute(new OrderGoal(order.Goal, order.Destination)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order.Request))), Is.InstanceOf<CommandAccepted>());
         return AdvanceUntil(engine, () => pad.Built);
     }
 
@@ -35,8 +35,8 @@ internal static class ShippedPads
     /// </summary>
     public static long AssembleBot(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Order;
-        Assert.That(engine.Execute(order), Is.InstanceOf<CommandAccepted>());
+        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Request;
+        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
         return AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, bot) == 1_000);
     }
 

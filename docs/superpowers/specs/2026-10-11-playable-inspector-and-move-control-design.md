@@ -3,6 +3,8 @@
 Date: 2026-10-11
 Status: Built (2026-10-11, #77); review `docs/reviews/2026-10-11-u4-playable-inspector.md`
 
+**Superseded, 2026-12-18, by `2026-12-16-room-programs-design.md`:** there is no move control, since a job never moves after approval and the player cancels and orders again (its Decision 3), and the inspector's BUILD places an order, not a plan, with VIEW ORDER opening it in Operations (`dimenship/scripts/ui/CLAUDE.md` describes the inspector as it is). Kept as history.
+
 ## Goal
 
 The kernel gained a lot of control between K2 and K6d: priority, hold, claims, wait causes,

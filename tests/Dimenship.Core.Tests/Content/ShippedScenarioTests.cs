@@ -1,5 +1,5 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -74,8 +74,10 @@ public class ShippedScenarioTests
             state.Vessel.Sinks.Sum(id => catalog.Sinks.Single(s => s.Id == id).PowerDraw)
             + state.Vessel.Facilities.Where(f => f.Built).Sum(f => catalog.Facility(f.Archetype)!.StandingPowerDraw)
             + state.Vessel.Transports.Where(t => t.Built).Sum(t => catalog.Transport(t.Archetype)!.StandingPowerDraw);
-        Assert.That(standing, Is.EqualTo(6_350), "the standing draw the spec opens at");
-        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(10));
+        // The spec opened at 6,350 with Reactor Alpha's two treatment lines built; they went with the
+        // hardening of blanks (room programs spec, Decision 8), and their 400 with them.
+        Assert.That(standing, Is.EqualTo(5_950), "the standing draw the vessel opens at");
+        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(8));
     }
 
     [Test]
@@ -100,21 +102,22 @@ public class ShippedScenarioTests
         // presses ASSEMBLE on a miner once, and the order plans on hydrogen and finishes by itself.
         var catalog = Shipped.Catalog;
         var engine = SimulationEngine.NewGame(catalog, Shipped.Unfinished);
-        // 79 press runs of 80 kg: the 6,300 kg of opening metal and 20 kg more, which the order
-        // synthesizes from 100 kg of the opening hydrogen.
-        Accept(engine, new OrderGoal(new ItemAmount(DefaultVessel.Component, 1_260_000)));
-        Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "every opening metal went into components");
+        // The opening metal is spent: ejected here, since an order only counts on free stock and two
+        // orders may count on the same stock (the planner's supply is storage's free stock and nothing
+        // else), so an order placed first would not take it out of the miner's reach until called.
+        var metals = engine.Snapshot.Resources.Single(r => r.Id == DefaultVessel.BasicMetals).Amount;
+        Accept(engine, new EjectStock(DefaultVessel.BasicMetals, metals));
+        Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "fixture: no metal left");
 
-        var miner = RecipeOrder.For(catalog, Shipped.Unfinished, DefaultVessel.ExtractionBot)!.Order;
-        var draft = PlanDraftEditor.Create(miner.Goal, engine, miner.Destination);
+        var miner = engine.PlanOrder(RecipeOrder.For(catalog, Shipped.Unfinished, DefaultVessel.ExtractionBot)!.Request);
 
         Assert.That(
-            draft.Steps.Select(s => s.Work).OfType<DraftProduce>().Select(p => p.Schematic),
+            miner.Jobs.Select(j => j.Schematic),
             Has.Member(DefaultVessel.SynthesizeBasic).And.No.Member(new SchematicId("separate_basic")),
             "no Matter Mix and no miner: the metals are synthesized from hydrogen");
-        Assert.That(draft.IsCommittable, Is.True, string.Join("; ", draft.Issues));
+        Assert.That(miner.Refusal, Is.Null);
 
-        Accept(engine, miner);
+        Accept(engine, new PlaceOrder(miner));
         var bound = Units.TicksPerHour * 3;
         for (var tick = 0L; tick < bound && !MinerInTheHangar(engine); tick++)
         {
@@ -150,7 +153,6 @@ public class ShippedScenarioTests
         Assert.That(campaign.Facilities, Is.EqualTo(freePlay.Facilities));
         Assert.That(campaign.Routes, Is.EqualTo(freePlay.Routes));
         Assert.That(campaign.UnlockedSchematics, Is.EqualTo(freePlay.UnlockedSchematics));
-        Assert.That(campaign.InitialTasks, Is.EqualTo(freePlay.InitialTasks));
         Assert.That(campaign.InitialTransfers, Is.EqualTo(freePlay.InitialTransfers));
     }
 

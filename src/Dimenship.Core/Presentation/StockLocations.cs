@@ -13,13 +13,18 @@ public enum StockPlace
 
     /// <summary>The expected output of a run in progress, not yet deposited.</summary>
     Run,
+
+    /// <summary>
+    /// Scrap a cancel left in a room, waiting to be put down in the room's buffer (room programs spec,
+    /// Decision 9). Appended, so the places before it keep their numbers.
+    /// </summary>
+    Scrap,
 }
 
 /// <summary>
 /// One place an item is, and how much of it. <paramref name="Storage"/> is set for a storage,
-/// <paramref name="Executor"/> for a belt or a run. <paramref name="Held"/> is the part held for
-/// committed plans (K6b), and is only ever non-zero in a storage: claims are on stock that is put
-/// down.
+/// <paramref name="Executor"/> for a belt, a run or a room's Scrap. <paramref name="Held"/> is the part
+/// that is not free (<see cref="ItemStock.Held"/>: set aside for a room's call or a delivery), and is only ever non-zero in a storage.
 /// </summary>
 public sealed record StockAt(StockPlace Place, StorageId? Storage, ExecutorId? Executor, long Amount, long Held);
 
@@ -28,9 +33,9 @@ public sealed record StockAt(StockPlace Place, StorageId? Storage, ExecutorId? E
 /// run in progress that will make it, in that order and each in world order. Places holding none
 /// are left out.
 /// <para>
-/// A projection over the snapshot, thrown away, like <see cref="WaitCause"/> and
-/// <see cref="ConstructionProgress"/>. The scheduling plan put this on <c>IWorldView</c>, and it is
-/// deliberately not there: the planner's supply is the main hold's free stock and nothing else, by
+/// A projection over the snapshot, thrown away, like <see cref="WaitText"/> and
+/// <see cref="ConstructionProgress"/>. The scheduling plan put this on the planner's view of the
+/// world, and it was deliberately not there: the planner's supply is the main hold's free stock and nothing else, by
 /// the project owner's decision, and a view offering it every buffer and belt would be an invitation
 /// to net against stock it must not count. The reader this is for is the inspector (U2).
 /// </para>
@@ -68,6 +73,14 @@ public static class StockLocations
             if (executor.RunOutput is { } output && output.Item == item)
             {
                 places.Add(new StockAt(StockPlace.Run, null, executor.Id, output.Quantity, 0));
+            }
+        }
+
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.Room is { PendingScrap: > 0 } room && item == snapshot.Scrap)
+            {
+                places.Add(new StockAt(StockPlace.Scrap, null, executor.Id, room.PendingScrap, 0));
             }
         }
 
@@ -109,6 +122,14 @@ public static class StockLocations
             if (executor.LocalStorage == storage && executor.RunOutput is { } output)
             {
                 incoming.Add(new Incoming(StockPlace.Run, executor.Id, output.Item, output.Quantity));
+            }
+        }
+
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.LocalStorage == storage && executor.Room is { PendingScrap: > 0 } room && snapshot.Scrap is { } scrap)
+            {
+                incoming.Add(new Incoming(StockPlace.Scrap, executor.Id, scrap, room.PendingScrap));
             }
         }
 

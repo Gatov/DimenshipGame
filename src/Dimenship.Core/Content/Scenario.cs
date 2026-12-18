@@ -36,7 +36,6 @@ public sealed record Scenario(
     NodePlacement Power,
     IReadOnlyList<PowerSinkId> Sinks,
     IReadOnlyList<SchematicId> UnlockedSchematics,
-    IReadOnlyList<ScenarioTask> InitialTasks,
     IReadOnlyList<ScenarioTransfer> InitialTransfers)
 {
     /// <summary>
@@ -211,12 +210,6 @@ public sealed record ScenarioRoute(
     StorageId To,
     long LengthTicks,
     bool BuiltAtStart);
-
-/// <summary>
-/// A task the campaign starts with. <c>Runs</c> is null for a standing order — produce for as long
-/// as the inputs keep arriving.
-/// </summary>
-public sealed record ScenarioTask(SchematicId Schematic, int? Runs, ExecutorId Executor);
 
 /// <summary>
 /// A transfer the campaign starts with. <c>Quantity</c> is null for a standing order — haul this

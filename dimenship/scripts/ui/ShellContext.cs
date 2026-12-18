@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dimenship.Core.Planning;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -14,13 +13,13 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What the inspector's construction button, or a double-click on an unbuilt card in the base
+/// What the inspector's VIEW ORDER, a job row, or a double-click on an unbuilt card in the base
 /// graph, asked Operations to open with — a build target (an unbuilt slot to prefill the Build
-/// composer with) or a plan to select directly. Exactly one of the two is set, never both: the
+/// composer with) or an order to show in the list. Exactly one of the two is set, never both: the
 /// control that creates this decided which case applies before firing
 /// <see cref="ShellActions.OperationsRequested"/>.
 /// </summary>
-public readonly record struct PendingOperationsTarget(ExecutorId? BuildTarget = null, PlanId? Plan = null);
+public readonly record struct PendingOperationsTarget(ExecutorId? BuildTarget = null, OrderId? Order = null);
 
 /// <summary>
 /// The whole surface a panel is allowed to touch. Deliberately tiny: a panel that needs more
@@ -40,21 +39,14 @@ public sealed class ShellContext
     public GraphSelection? CurrentSelection { get; set; }
 
     /// <summary>
-    /// A live read into the kernel, bound to <see cref="SimulationDriver.Draft"/>. It is the one
-    /// exception to "a panel reaches for nothing but its snapshot": a draft being composed is a
-    /// hypothesis, not committed state, and no snapshot carries one — the Operations composer has
-    /// to ask the planner again on every edit, against however the vessel stands right now, and
-    /// there is nowhere else in this tiny surface for a question like that to live. Required at
-    /// construction, like every handler on <see cref="ShellActions"/>, so no panel ever finds it
-    /// unbound.
+    /// A live read into the kernel, bound to <see cref="SimulationDriver.PlanOrder"/>. It is the one
+    /// exception to "a panel reaches for nothing but its snapshot": an order not yet placed is a
+    /// hypothesis, and no snapshot carries one. The Operations composer, the inspector's BUILD and
+    /// ORDER, and the Loadouts' ASSEMBLE plan through it against however the vessel stands now, then
+    /// place the plan with <see cref="ShellActions.Execute"/>. Required at construction, like every
+    /// handler on <see cref="ShellActions"/>, so no panel ever finds it unbound.
     /// </summary>
-    public required Func<ItemAmount, StorageId?, ExecutorId?, PlanDraft> ComposeDraft { get; init; }
-
-    /// <summary>
-    /// Re-expands one edit against the live world, bound to <see cref="SimulationDriver.Adjust"/>.
-    /// Required at construction; the Operations composer is its only caller.
-    /// </summary>
-    public required Func<PlanDraft, DraftEdit, PlanDraft> AdjustDraft { get; init; }
+    public required Func<OrderRequest, OrderPlan> PlanOrder { get; init; }
 
     /// <summary>
     /// The fraction of a tick the wall clock has run since the last one, bound to
@@ -168,12 +160,11 @@ public sealed class ShellContext
 
     /// <summary>
     /// The Operations composer kept across a view change (UX-01). Session-lifetime, like the camera
-    /// above, and for the same reason never written anywhere: a draft is a proposal, never saved
-    /// (see the editable-plans spec), and a context belongs to one shell, so a new campaign starts
-    /// with none rather than inheriting ids from another world. Null until Operations has been
-    /// left once.
+    /// above, and for the same reason never written anywhere: an order not yet placed is a proposal,
+    /// never saved, and a context belongs to one shell, so a new campaign starts with none rather than
+    /// inheriting ids from another world. Null until Operations has been left once.
     /// </summary>
-    public OperationsComposerState? OperationsComposer { get; set; }
+    public OrderComposerState? OperationsComposer { get; set; }
 
     /// <summary>
     /// The Programs mock's library, kept across a view change. <see cref="Zone.Show"/> frees the

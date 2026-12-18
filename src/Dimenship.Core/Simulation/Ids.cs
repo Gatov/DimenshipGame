@@ -133,6 +133,11 @@ public enum TaskState
 /// <para>
 /// Members may be reordered only by deciding the priority again. Adding one means placing it.
 /// </para>
+/// <para>
+/// Three reasons that followed <see cref="InsufficientSourceMaterial"/> went with the old rules (room
+/// programs plan, Task 12): a task script's false condition, a task passed over for a higher
+/// priority, and stock held for another plan. They were last, so no other reason moved.
+/// </para>
 /// </summary>
 public enum PostponeReason
 {
@@ -161,50 +166,6 @@ public enum PostponeReason
 
     /// <summary>Nothing at the source to haul. The most ordinary reason, and the least specific.</summary>
     InsufficientSourceMaterial,
-
-    /// <summary>
-    /// A task script's start conditions are false. Appended last on purpose: declaration order is
-    /// root-cause priority, and a false condition must lose to every physical readiness reason so
-    /// a factory short of ore reports the ore rather than the gate. Deliberate exception to the
-    /// recycling/refit "no new PostponeReason" rule — that rule still holds for construction and
-    /// refit; this reason belongs to the task-script / program layer.
-    /// </summary>
-    ConditionNotMet,
-
-    /// <summary>
-    /// Ready to run, and passed over for a task of strictly higher priority on the same executor
-    /// (K2). Appended after <see cref="ConditionNotMet"/>: it is never a physical cause, so every
-    /// physical reason outranks it as a root cause, and it is the one reason that means the task
-    /// could have run. Only a strictly higher priority records it. At equal priority, waiting
-    /// behind setup preference is explained by K8 instead, so that a world where nobody touched a
-    /// priority runs exactly as it did before K2.
-    /// </summary>
-    Outranked,
-
-    /// <summary>
-    /// The stock is physically there and held for another plan (K6b; D3, Decision 5). Appended
-    /// after <see cref="Outranked"/>: a physical shortage, reported as such, outranks it as a root
-    /// cause, and this reason means precisely that the shortage is an allocation, not the vessel.
-    /// </summary>
-    MaterialClaimed,
-}
-
-/// <summary>
-/// How urgent a task is. Higher outranks lower; declaration order is the rank, so the members are
-/// never reordered and none is inserted. Saved by name.
-/// <para>
-/// Four named tiers rather than an open integer (D3's vocabulary, the programming doc's names):
-/// bounded, so two controllers cannot escalate past each other one point at a time, and every task
-/// starts at <see cref="Normal"/>, which is what keeps an untouched world byte-identical to one
-/// from before priority existed.
-/// </para>
-/// </summary>
-public enum Priority
-{
-    Low,
-    Normal,
-    High,
-    Critical,
 }
 
 /// <summary>The one comparer every surface uses to pick a root cause.</summary>
@@ -248,9 +209,6 @@ public static class PostponeReasons
         (PostponeReason.InsufficientEnergy, EventCode.PostponeInsufficientEnergy),
         (PostponeReason.OutputRouteUnavailable, EventCode.PostponeOutputRoute),
         (PostponeReason.SafetyLock, EventCode.PostponeSafetyLock),
-        (PostponeReason.ConditionNotMet, EventCode.PostponeConditionNotMet),
-        (PostponeReason.Outranked, EventCode.PostponeOutranked),
-        (PostponeReason.MaterialClaimed, EventCode.PostponeMaterialClaimed),
     };
 
     /// <summary>The event a postponement for <paramref name="reason"/> is journalled as.</summary>
@@ -298,7 +256,7 @@ public enum EventCategory
     /// <summary>Material moving between storages.</summary>
     Logistics,
 
-    /// <summary>A plan being committed, and what it could not supply.</summary>
+    /// <summary>The player's own decisions: an order finished, a story flag recorded.</summary>
     Planning,
 
     Power,
@@ -309,10 +267,21 @@ public enum EventCategory
 /// What happened. Postponement reasons are codes rather than a field inside
 /// <see cref="SimEvent.Data"/> because the console's filter and severity mapping switch over
 /// codes — a reason buried in a dictionary could not be filtered on.
+/// <para>
+/// Saved by name, and appended to, never inserted into. The codes of the old plans, claims,
+/// priorities and held or cancelled tasks were removed with them (room programs plan, Task 12):
+/// nothing emits them, and a save naming one is from a version this build refuses.
+/// </para>
 /// </summary>
 public enum EventCode
 {
-    /// <summary>A task was added to an executor's queue.</summary>
+    /// <summary>
+    /// A task was added to an executor's queue. <b>No longer written</b> (Task 12 fix round 1, ruling
+    /// R30): nothing in play queues work, since a room's jobs are in no queue and a passive source's
+    /// standing order and a scenario's standing hauls are seeded before the first tick, and seeding
+    /// emitted nothing. It stays because the enum is saved by name and appended to, never edited, so
+    /// removing the first member would only make an old journal entry unreadable for nothing.
+    /// </summary>
     TaskQueued,
 
     /// <summary>One execution of a schematic began. Inputs were consumed this tick.</summary>
@@ -324,7 +293,18 @@ public enum EventCode
     /// <summary>Every requested run of a task is done.</summary>
     TaskCompleted,
 
+    /// <summary>
+    /// A changeover began. <b>No longer written</b> (Task 12 fix round 2, ruling R32): only the many-task
+    /// executor that changed over between queued recipes wrote it, and it went with the queues; a room's
+    /// changeover starts on its call (<c>SetUp</c>) and shows as its CHANGING OVER wait, and a facility
+    /// that is not a room never changes over. It stays because the enum is saved by name and appended to.
+    /// </summary>
     SwitchOverStarted,
+
+    /// <summary>
+    /// A changeover finished. <b>No longer written</b>, for the reason <see cref="SwitchOverStarted"/>
+    /// gives: a room's changeover ends in <c>StepRoom</c>, which writes no event.
+    /// </summary>
     SwitchOverCompleted,
 
     /// <summary>A transfer moved material for the first time.</summary>
@@ -336,22 +316,12 @@ public enum EventCode
     /// <summary>Per-executor: work is queued and none of it can proceed.</summary>
     AllTasksBlocked,
 
-    /// <summary>A plan's tasks were injected into executor queues.</summary>
-    PlanCommitted,
-
-    /// <summary>A committed plan could not supply something at all. One event per entry.</summary>
-    PlanUnplannable,
-
-    /// <summary>Every task a plan spawned has retired. The player's next turn.</summary>
-    PlanCompleted,
-
     PostponeInsufficientInput,
     PostponeInsufficientSource,
     PostponeDestinationFull,
     PostponeInsufficientEnergy,
     PostponeOutputRoute,
     PostponeSafetyLock,
-    PostponeConditionNotMet,
 
     /// <summary>Vessel-wide: total draw reached capacity, whether or not anything was refused.</summary>
     PowerCapReached,
@@ -362,67 +332,14 @@ public enum EventCode
     /// </summary>
     FacilityBuilt,
 
-    /// <summary>A ready task was passed over for a strictly higher-priority one.</summary>
-    PostponeOutranked,
-
     /// <summary>
-    /// A switch-over gave way to a strictly higher-priority task, by cancelling back to the setup
-    /// still loaded or by restarting toward a third schematic. Carries the abandoned target
-    /// (<c>task</c>) and its replacement (<c>for</c>); a restart's <see cref="SwitchOverStarted"/>
-    /// follows it. A retarget to the same schematic continues the countdown and emits nothing.
-    /// </summary>
-    SwitchOverAbandoned,
-
-    /// <summary>A command set the priority of a task, or of every task a plan spawned.</summary>
-    PriorityChanged,
-
-    /// <summary>
-    /// Free stock went to a plan's outstanding claim (K6b): when the plan was committed, on an
-    /// arrival, or by a reassign. Carries <c>plan</c> and <c>quantity</c>; the subject is the
-    /// storage and the item. A plan's own delivery, held for it on arrival, emits nothing: that is
-    /// the cargo keeping its owner, not a decision.
-    /// </summary>
-    ClaimAllocated,
-
-    /// <summary>A task could not take stock that is present and held for another plan.</summary>
-    PostponeMaterialClaimed,
-
-    /// <summary>
-    /// A command held a plan (<c>plan</c>) or a task queued by hand (<c>task</c>): its unstarted
-    /// work stops at the next boundary, and what is physically committed finishes (K6c).
-    /// </summary>
-    Held,
-
-    /// <summary>A held plan or task was released, and its work is selectable again.</summary>
-    Released,
-
-    /// <summary>
-    /// A plan or a task queued by hand was cancelled: its work was cut back to what had physically
-    /// started, and a plan's holdings went back to allocation. Carries <c>plan</c> or <c>task</c>.
-    /// </summary>
-    Cancelled,
-
-    /// <summary>
-    /// A plan was replanned under its own id for a new goal quantity. Carries <c>plan</c>,
-    /// <c>goal</c> and the number of <c>tasks</c> appended.
-    /// </summary>
-    PlanAmended,
-
-    /// <summary>
-    /// An alert was raised (K8). The subject is the alert's subject; a waiting plan's carries
-    /// <c>plan</c> and the <c>reason</c> it waits for, as the reason's ordinal.
+    /// An alert was raised (K8). The subject is the alert's subject. The one alert the kernel raised,
+    /// a plan waiting behind another, went with the old plans (room programs plan, Task 12).
     /// </summary>
     AlertRaised,
 
     /// <summary>An alert's condition cleared, and the alert with it.</summary>
     AlertCleared,
-
-    /// <summary>
-    /// A command moved a plan's unstarted runs of one schematic to another facility (K6d). The
-    /// subject is that facility. Carries <c>plan</c>, the <c>runs</c> moved, and the number of
-    /// <c>tasks</c> appended.
-    /// </summary>
-    WorkMoved,
 
     /// <summary>
     /// A launch pad sent an expedition, taking the bot its site requires out of the pad's hangar.
@@ -469,4 +386,21 @@ public enum EventCode
     /// says so with its own <see cref="FacilityBuilt"/>.
     /// </summary>
     SpaceReady,
+
+    /// <summary>
+    /// A room started the first run of an order's job (room programs spec, Decision 2). Category
+    /// <see cref="EventCategory.Production"/>; the subject is the room, and it carries <c>task</c> and
+    /// <c>runs</c>. One event per job and not per run, nor per call or haul: a room calling kits all
+    /// day would bury the log, and the room's own reading already says what it is doing every tick.
+    /// </summary>
+    JobStarted,
+
+    /// <summary>A room finished the last run of an order's job. Category <see cref="EventCategory.Production"/>; the subject is the room, and it carries <c>task</c>.</summary>
+    JobFinished,
+
+    /// <summary>
+    /// An order is complete: its jobs are done and its goods are where it sent them. Category
+    /// <see cref="EventCategory.Planning"/>; the subject is <c>order</c>, and it carries <c>order</c>.
+    /// </summary>
+    OrderCompleted,
 }

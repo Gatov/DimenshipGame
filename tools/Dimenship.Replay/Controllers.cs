@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -8,11 +9,11 @@ namespace Dimenship.Replay;
 /// <summary>
 /// A reference controller (E2): a policy the replay runs beside a script, deciding once per tick.
 /// <para>
-/// It is C#, not a program, by the scheduling plan's Decision 6: the program language does not
-/// exist, and <c>programs.json</c> is required to be empty. What keeps it honest is the door it
+/// It is C#, not a program, by the scheduling plan's Decision 6: the room programs in
+/// <c>programs.json</c> decide only what material a room calls, and cannot place an order. What keeps it honest is the door it
 /// uses. It reads the snapshot, and changes the world only through <see cref="ControllerContext"/>,
-/// which is <see cref="SimulationEngine.Execute"/> and the composer's draft, approve and commit
-/// path. Those are the player's own controls, so a policy that wins here is one a player could
+/// which is <see cref="SimulationEngine.Execute"/> and the player's plan-then-place path for an
+/// order. Those are the player's own controls, so a policy that wins here is one a player could
 /// play, and one a program could later run, with no command the other lacks.
 /// </para>
 /// <para>
@@ -30,15 +31,15 @@ public interface IController
 }
 
 /// <summary>
-/// A plan the run committed, as a controller sees it: the demand or order that committed it, what
-/// it asked for and where, and whether the controller placed it. <paramref name="Id"/> is the
-/// script's demand id, or <c>{item}#{n}</c> for the controller's own order.
+/// An order the run placed, as a controller sees it: the demand or order that placed it, what it
+/// asked for and where, and whether the controller placed it. <paramref name="Id"/> is the script's
+/// demand id, or <c>{item}#{n}</c> for the controller's own order.
 /// </summary>
-public sealed record KnownPlan(
-    string Id, ItemAmount Goal, StorageId? Destination, ExecutorId? Assemble, PlanId Plan, bool ByController);
+public sealed record KnownOrder(
+    string Id, ItemAmount Goal, StorageId? Destination, ExecutorId? Assemble, OrderId Order, bool ByController);
 
 /// <summary>
-/// What a controller may read and do. Reading is the snapshot and the plans this run committed;
+/// What a controller may read and do. Reading is the snapshot and the orders this run placed;
 /// doing is a command or an order, and each one accepted is an intervention in the report.
 /// </summary>
 public sealed class ControllerContext
@@ -65,8 +66,8 @@ public sealed class ControllerContext
 
     /// <summary>
     /// The scenario the run opened, for what the snapshot does not carry: which dock is first in
-    /// declaration order, the hold's return routes, the archetype of an unbuilt slot. The shell's
-    /// projections take it for the same reasons.
+    /// declaration order, the archetype of an unbuilt slot. The shell's projections take it for the
+    /// same reasons.
     /// </summary>
     public Scenario Scenario { get; }
 
@@ -75,50 +76,84 @@ public sealed class ControllerContext
 
     public WorldSnapshot Snapshot => _run.Engine.Snapshot;
 
-    /// <summary>The storage the planner routes through and counts as supply.</summary>
-    public StorageId Hold => ((IWorldView)_run.Engine).Hold;
+    /// <summary>The main storage, which orders plan from and rooms call from.</summary>
+    public StorageId Hold => _run.Engine.State.Vessel.Hold;
 
-    /// <summary>Every plan a scripted demand or the controller committed, in commit order.</summary>
-    public IReadOnlyList<KnownPlan> Plans => _run.Known;
+    /// <summary>Every order a scripted demand or the controller placed, in placing order.</summary>
+    public IReadOnlyList<KnownOrder> Orders => _run.Known;
 
     /// <summary>
-    /// What the hold has of an item that no plan holds: the planner's own reading of supply
-    /// (<see cref="IWorldView.InHold"/>), so a controller and the planner it orders through never
-    /// disagree about what is there.
+    /// What the hold has of an item that nothing has set aside, read off the snapshot: present less
+    /// its held part, which counts what every
+    /// unfinished call or delivery out of the hold has still to load (<see cref="ItemStock.Held"/>). That
+    /// is the free stock an order plans from and an eject may take (room programs spec, Decisions 4 and 5),
+    /// so a controller reading it never disagrees with the kernel it orders through. It once summed the
+    /// hauls itself as well, and took set-aside stock off twice once the snapshot counted it, so
+    /// replenishment ordered for stock the hold had.
     /// </summary>
-    public long FreeInHold(ItemId item) => ((IWorldView)_run.Engine).InHold(item);
+    public long FreeInHold(ItemId item)
+    {
+        var stock = Snapshot.Storages.Single(s => s.Id == Hold).Items.FirstOrDefault(i => i.Id == item);
+        return stock is null ? 0 : Math.Max(0, stock.Amount - stock.Held);
+    }
 
     /// <summary>One command through <see cref="SimulationEngine.Execute"/>.</summary>
     public CommandResult Execute(Command command) => _run.Execute(command);
 
     /// <summary>
-    /// Orders <paramref name="goal"/> as the Operations composer would, and approves it. Null when
-    /// approval refused it. <paramref name="destination"/> null means the hold.
+    /// Orders <paramref name="goal"/> as the player does: planned against the world as it stands
+    /// (<see cref="SimulationEngine.PlanOrder"/>) and placed as planned (<see cref="PlaceOrder"/>).
+    /// Null when planning or placing refused it. <paramref name="destination"/> null means the hold.
     /// <para>
-    /// <paramref name="assign"/> is the composer's facility picker, exactly as a scripted demand's
-    /// <c>assign</c> is (E3's follow-up 4): before approval, every production step running a listed
-    /// schematic moves to the listed facility, and each move is an intervention. Without it a
-    /// controller could schedule only by priority and hold, never by placement, which is the one
-    /// manual move that decided situation A. An assignment the draft cannot honour, such as a
-    /// facility of the wrong type, makes approval refuse the order, and it counts for nothing.
+    /// <paramref name="assign"/> is the player's room pick (Decision 3), exactly as a scripted
+    /// demand's <c>assign</c> is: each listed recipe's job goes to the listed room, and each job it
+    /// moves is an intervention. A pick the plan cannot honour, such as a room of the wrong type,
+    /// makes planning refuse the order, and it counts for nothing.
     /// </para>
     /// <para>
-    /// <paramref name="assemble"/> makes it a construction draft, the inspector's BUILD, exactly as
-    /// a scripted demand's <c>assemble</c> does; the unit is then delivered into the slot's own
-    /// buffer when no destination is given.
+    /// <paramref name="assemble"/> makes it a construction order, the inspector's BUILD, exactly as a
+    /// scripted demand's <c>assemble</c> does; the unit is then delivered into the slot's own buffer
+    /// when no destination is given.
+    /// </para>
+    /// <para>
+    /// <paramref name="recipe"/> asks for the goal's recipe by name, as the player may
+    /// (<see cref="OrderRequest.Recipe"/>); null lets planning choose.
     /// </para>
     /// </summary>
-    public PlanId? Order(
+    public OrderId? Order(
         ItemAmount goal,
         StorageId? destination = null,
         IReadOnlyList<ScriptedAssignment>? assign = null,
-        ExecutorId? assemble = null) =>
-        _run.Order(goal, destination, assign, assemble);
+        ExecutorId? assemble = null,
+        SchematicId? recipe = null) =>
+        _run.Order(goal, destination, assign, assemble, recipe);
+
+    /// <summary>
+    /// Says the controller read a plan for <paramref name="goal"/> and did not place it, and why, so the
+    /// report shows what a policy held back (<see cref="Dimenship.Replay.NotOrdered"/>). It changes
+    /// nothing and is no intervention.
+    /// </summary>
+    public void NotOrdered(ItemAmount goal, string why) => _run.NotOrdered(goal.Item, why);
+
+    /// <summary>
+    /// What ordering <paramref name="goal"/> would plan now, without placing it: the plan the player
+    /// reads before approving (<see cref="SimulationEngine.PlanOrder"/>). It changes nothing, so it is
+    /// no intervention. A construction goal with no destination is planned into the slot's buffer, as
+    /// <see cref="Order"/> sends it.
+    /// </summary>
+    public OrderPlan Plan(ItemAmount goal, StorageId? destination = null, ExecutorId? assemble = null)
+    {
+        if (destination is null && assemble is { } slot)
+        {
+            destination = Snapshot.Executors.Single(e => e.Id == slot).LocalStorage;
+        }
+
+        return _run.Engine.PlanOrder(new OrderRequest(goal, destination, assemble));
+    }
 }
 
 /// <summary>
-/// The baseline: decides nothing. Every demand runs as committed, in the engine's own selection
-/// order. This is what every replay before E2 measured.
+/// The baseline: decides nothing. Every demand runs as placed, in the rank it was placed in.
 /// </summary>
 public sealed class QueueOrder : IController
 {
@@ -142,7 +177,8 @@ public sealed class QueueOrder : IController
 /// Its flaw is deliberate, and it is the one the design names. A reading counts only free stock in
 /// the hold, never what is already being made or carried, so every reading taken while an order is
 /// still in production orders again. The design's own sentence is that such a policy "repeatedly
-/// changes recipes"; this one also over-produces, and the report's end stock shows by how much.
+/// changes recipes"; this one also over-produces, and the report's end stock shows by how much. Each
+/// order joins the bottom of the rank, so a restock never overtakes the demand it restocks.
 /// Readings are taken every <see cref="ReadingTicks"/>, not every tick: once a tick it would order
 /// hundreds of duplicates per shortage, which measures nothing but the queue's length.
 /// </para>
@@ -160,9 +196,9 @@ public sealed class SimpleReplenishment : IController
 
     public void Decide(ControllerContext context)
     {
-        for (; _seen < context.Plans.Count; _seen++)
+        for (; _seen < context.Orders.Count; _seen++)
         {
-            var plan = context.Plans[_seen];
+            var plan = context.Orders[_seen];
             if (plan.ByController || plan.Assemble is not null)
             {
                 continue;
@@ -200,18 +236,18 @@ public sealed class SimpleReplenishment : IController
 public static class Policies
 {
     /// <summary>
-    /// In the order the scheduling design lists them; the first is the default. The two ways of
-    /// playing the unfinished vessel are appended after them, and decide nothing on a script with no
-    /// build order, so every report of the first three still reads as it did.
+    /// The first is the default. <c>queue-order</c> and <c>replenishment</c> are the scheduling
+    /// design's first two rungs; <c>improved</c> drove the old scheduler with priority and holds, and
+    /// went with it (room programs spec, "What goes away"). The two ways of playing the unfinished
+    /// vessel come after them, and decide nothing on a script with no build order.
     /// </summary>
     public static IReadOnlyList<string> Names { get; } =
-        new[] { "queue-order", "replenishment", "improved", "attentive", "relaxed" };
+        new[] { "queue-order", "replenishment", "attentive", "relaxed" };
 
     public static IController? Create(string name) => name switch
     {
         "queue-order" => new QueueOrder(),
         "replenishment" => new SimpleReplenishment(),
-        "improved" => new ImprovedController(),
         "attentive" => new UnfinishedPlay("attentive", 0),
         "relaxed" => new UnfinishedPlay("relaxed", UnfinishedPlay.RelaxedRestTicks),
         _ => null,

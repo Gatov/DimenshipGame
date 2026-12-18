@@ -3,7 +3,9 @@
 Status: Built, 2026-12-16, in content 0.3.0. The change that put it there is
 `docs/superpowers/specs/2026-12-16-kilogram-economy-design.md` (Task 6 of
 `docs/superpowers/plans/2026-12-16-kilogram-economy.md`). `ShippedBalanceTests` holds aims 1, 2 and 4 below, the
-first slot's price and the buffer every schematic must fit, against the shipped content.
+first slot's price and the buffer every schematic must fit, against the shipped content. The bulkhead's
+recipe and Scrap are the room programs design's (`docs/superpowers/specs/2026-12-16-room-programs-design.md`,
+Decisions 8 and 9), in the same content version.
 
 This is the home of the economy's numbers: what things cost, what a trip brings, and why. Once the
 change is built, the JSON under `dimenship/content/` holds the values the game runs on and this
@@ -22,10 +24,12 @@ document holds the reasons. A retune edits both in one commit.
 
 ## Units
 
-- **Bulk goods are in kilograms:** Matter Mix, Hydrogen, Basic Metals, Technical Materials, Plate
-  Blanks and Hardened Blanks.
+- **Bulk goods are in kilograms:** Matter Mix, Hydrogen, Basic Metals, Technical Materials and
+  Scrap.
 - **Built things are counted:** components, modules, frames, bulkheads, construction units and bots.
 - In content, 1 kg or 1 piece is 1,000 milli-units. One tick is one game second.
+- **A counted part a factory uses has a weight per piece** (`pieceWeight`): a component is 5 kg and a
+  robot module 20.25 kg. It is what a cancelled run's half-made work weighs when it becomes Scrap.
 
 ## What a tonne of rock is worth
 
@@ -79,13 +83,24 @@ A pad is sold with its craft.
 | Component | 5 kg metal | 5 kg | 25 kg |
 | Robot Module | 4 components + 0.25 kg Technical Materials | about 20 kg | 150 kg |
 | Robot Frame | 4 modules | about 81 kg | 600 kg |
-| Plate Blank, Hardened Blank | metal, kilogram for kilogram | | 5 kg per kg |
-| Bulkhead | 800 kg Hardened Blank + 4 components | about 820 kg | 4,100 kg |
+| Bulkhead | 800 kg metal + 4 components, one factory run | about 820 kg | 4,100 kg |
 
 A frame now costs less than half of a miner. Before, it cost six miners.
 
 A bulkhead is a hull section, so it is the heaviest part: it carries the unfinished vessel's slot
-prices (below) at the trip counts GDD §5.11 was written for.
+prices (below) at the trip counts GDD §5.11 was written for. It is one factory run of 8 s (room
+programs design, Decision 8). It was three steps, the metal formed into a Plate Blank, hardened at a
+reactor and finished; the four treatment lines went with the hardening, and with them their standing
+draw of 200 each: the vessel built out draws 9,000 where it drew 9,800, and the unfinished vessel's
+opening 5,950 where it drew 6,350.
+
+## Scrap
+
+A factory run that is cancelled while it is being made becomes Scrap, by the weight of its inputs (room
+programs design, Decision 9; nothing else makes it). A reactor recycles 80 kg of Scrap into 72 kg of Basic
+Metals in 8 s, ninety percent back, and only when the player asks: no plan ever chooses the recycling
+itself. Anything free in storage may be ejected, Scrap included; goods a room has called and its line has
+not loaded may not.
 
 ## Preparing a slot (the unfinished vessel)
 
@@ -93,18 +108,18 @@ The unfinished vessel opens with four slots as bare hull. Each is prepared with 
 facility can be built, and the price rises with each slot started, whichever it is. A Rift trip
 brings 8,000 kg of Matter Mix, which refines to 1,600 kg of metal.
 
-| Slot started | Bulkheads | Metal | In Matter Mix | Rift trips | Built at, relaxed | Built at, attentive |
-|---|---:|---:|---:|---:|---:|---:|
-| First | 6 | 4,920 kg | 24,600 kg | about 3 | 5,748 to 8,098 | 2,929 to 3,569 |
-| Second | 10 | 8,200 kg | 41,000 kg | about 5 | 13,209 to 16,359 | 6,505 to 7,145 |
-| Third | 16 | 13,120 kg | 65,600 kg | about 8 | 23,717 to 26,864 | not built |
-| Fourth | 24 | 19,680 kg | 98,400 kg | about 12 | 37,698 to 38,736 | not built |
+| Slot started | Bulkheads | Metal | In Matter Mix | Rift trips |
+|---|---:|---:|---:|---:|
+| First | 6 | 4,920 kg | 24,600 kg | about 3 |
+| Second | 10 | 8,200 kg | 41,000 kg | about 5 |
+| Third | 16 | 13,120 kg | 65,600 kg | about 8 |
+| Fourth | 24 | 19,680 kg | 98,400 kg | about 12 |
 
-The two right-hand columns are measured: the tick each slot's facility was built in the unfinished
-replays (`tools/Dimenship.Replay/scripts/unfinished/first-*.json`, all four first choices, under the
-`relaxed` and `attentive` players), as a range over the four. `ShippedBalanceTests.AFirstSpace_CostsAboutThreeRiftTrips`
-walks the first slot's price back to rock and finds 3.075 trips. The attentive player stalls at the
-third slot with Resource Storage full (`docs/reviews/2026-12-16-known-issues.md`, issue 1).
+`ShippedBalanceTests.AFirstSpace_CostsAboutThreeRiftTrips` walks the first slot's price back to rock and
+finds 3.075 trips. The ticks at which each slot's facility is built in the unfinished replays
+(`tools/Dimenship.Replay/scripts/unfinished/first-*.json`, all four first choices, under the `relaxed` and
+`attentive` players, at batch 1 and 5) are in `docs/reviews/2026-12-16-room-programs-first-measurements.md`,
+section 5: every slot is finished in all sixteen runs. They are first measurements on preliminary numbers.
 
 The facility's own construction unit comes on top. Its opening hold is 6,300 kg of Basic Metals and
 1,500 kg of Hydrogen, with no Matter Mix: one pad and one miner, and hydrogen for one miner more.
@@ -129,22 +144,21 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 |---|---|
 | Extractor | 20 kg a minute, always on |
 | Synthesis | 5 kg of hydrogen makes 1 kg of metal |
-| One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, about 8 more to make the metal and the bot. Measured with a pad and nothing else in the hold or the extractor's buffer: 4,632 ticks, 77.2 game minutes (`ShippedBalanceTests`) |
+| One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the extractor's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
-- **It is a way back to a bot, not to a pad.** A pad's metal would take 25 game hours. Measured on the
-  unfinished vessel with every opening metal pressed into components first, Pad 1 is built at 85,959
-  and the miner is ready at 90,460 (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who
-  spends the opening metal before the first pad restarts: nothing but the opening minutes is lost.
-  Once a cancelled order gives its unused material back, cancelling will do as well; that waits for
-  the simpler room rules.
+- **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. On the
+  unfinished vessel with every opening metal pressed into components first, the player reaches Pad 1
+  only by ordering its metal from hydrogen first, and it is built at 90,524
+  (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who spends the opening
+  metal before the first pad restarts: nothing but the opening minutes is lost. Cancelling an order
+  before its metal is spent gives the unused material back, so a mistake caught early costs less.
 - **The fallback is not only for a miner.** The planner turns to hydrogen for any order placed while
-  the vessel cannot mine (`IWorldView.CanMine` false), not just a miner's. On a vessel with a pad and
-  no miner, a bulkhead or factory order plans on 19 to 23 tonnes of hydrogen, about 16 to 19 hours of
-  extraction, and its synthesis rows take the extractor's output ahead of a miner ordered after it,
-  so the miner waits behind it. The player has to cancel that order to get the miner. Until a
-  cancelled order gives its material back (the simpler room rules, not built), hydrogen already
-  carried to the reactor's buffer for it stays there. Order the miner first.
+  the vessel cannot mine (`IOrderWorld.CanMine` false), not just a miner's. On a vessel with a pad and
+  no miner, a bulkhead or factory order plans on tonnes of hydrogen, many hours of extraction, and the
+  reactor works that order's job before a miner ordered after it, because a room follows the orders'
+  rank. Order the miner first, rank it above the large order, or cancel the large order: a cancel
+  sends its unused hydrogen back to storage. Very large hydrogen-fed orders take days; split them.
 - **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
@@ -178,10 +192,13 @@ ticks; divide by 5 for seconds at the demo's ×5.
 - A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
   reactor is the bottleneck by then, which is the reason to build a second.
 
-The built content gives the last column's numbers: the recorded checkpoints end at tick 1,898, the lead
-goes to Mara at 1,458, and the two-bot trip is home at 1,796, 102 ticks before her reply.
+This table was measured under the production rules that came before the room programs, and has not been
+measured again. The demo's checkpoints have since been re-recorded on the room programs, where the
+evidence bot's beat is 709 ticks, about 142 s at ×5 (its reactor, on Basic at batch 1, calls one kit at a
+time).
+Numbers are preliminary, and tuning comes later.
 
 **Not measured:** upgrades, which do not exist; parts outside the bulkhead chain; and the October
 scheduling experiment at changeover 60 against 120 (above). The second pad was timed with 500 kg less
-opening rock, which does not change the refining time. The hydrogen path is measured above, and the
-bulkheads in the slot table.
+opening rock, which does not change the refining time. The hydrogen path is held by a test (above), and
+the slots' finishing ticks are in the room programs' first measurements (above).

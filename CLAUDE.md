@@ -81,10 +81,10 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 
 | Notes | What they cover |
 | :--- | :--- |
-| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (planner choice, priority, hold / cancel / amend / move, claims, postponements, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
+| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and sorties, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
-| `src/Dimenship.ShellModel/CLAUDE.md` | `ComposerModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, story plates and `LawyerRequest`. |
+| `src/Dimenship.ShellModel/CLAUDE.md` | `OrderComposerModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, story plates and `LawyerRequest`. |
 | `tools/Dimenship.Replay/CLAUDE.md` | The replay harness: scripts, commands, controllers, `assign`. |
 | `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector. |
 | `dimenship/scripts/ui/focus/CLAUDE.md` | The base graph: edge bands, belt cargo, camera, routing, unbuilt slots, hangar clamps and the selection halo. |
@@ -150,15 +150,11 @@ new piece of data into the right tier is the first question to ask on any kernel
    catalog id pattern `^[a-z][a-z0-9_]*$` cannot represent, so the two id spaces are provably
    disjoint rather than disjoint by convention.
 
-A **plan draft** is none of the four: it is a proposal the shell holds across frames while the
-player edits it. It is never saved, never on the snapshot, and structurally incapable of reaching
-`SimulationEngine.Commit` — approval flattens to an ordinary `ProductionPlan` first. Identity of a
-draft step is its `RequirementKey` (parent + role + item), never the row index, so locks survive
-neighbours being inserted or removed. Legs merge at flatten by `(item, from, to, executor)`; line
-choice is per route per draft so an unedited draft still commits byte-identically to what the old
-flat planner emitted. An `ASSEMBLE` / `DraftAssemble` row is the root of a construction draft and
-flattens to **no** task — commissioning is already a tick phase and `ConstructionProgress.For`
-already reads it. See `docs/superpowers/specs/2026-09-16-editable-production-plans-design.md`.
+An **order plan** is none of the four: `SimulationEngine.PlanOrder` turns the player's `OrderRequest`
+into an `OrderPlan` (one job per recipe, each with its room) that the composer shows and throws away on
+every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
+into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. An
+order is the only way to make work: nothing in play queues a task by hand.
 
 Name resolution goes through `WorldState.NameOf(catalog, instance)` and nowhere else, so no call
 site can forget the archetype fallback.
@@ -172,15 +168,18 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   and `RngDomain` is append-only. Pause, speed and catch-up live in `SimulationDriver`, outside it.
 - **Declaration order is the determinism contract.** A helper that reorders content, executors or
   items is hiding a bug. Enums that are saved or ranked are **appended to, never inserted into**.
-- **A tick advances expeditions, then transport, then commissioning, then production**, and
+- **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 6; a version 5 save is upgraded and versions 1 to 4 are refused.
+  equals advancing 1,000, byte for byte. Saves are version 7; versions 1 to 6 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
-- **The planner's supply is the main hold's free stock and nothing else.** Do not reintroduce
-  netting of buffers, belts or queued output.
+- **Every room runs its program**: a built, commandable factory or reactor makes only the jobs of
+  orders, by rank, and never reads a queue. Only a passive source (`commandable: false`), on its one
+  standing order, and a scenario's standing hauls run off a queue.
+- **The planner's supply is the main hold's free stock and nothing else** (present less what calls and
+  deliveries have set aside). Do not reintroduce netting of buffers, belts or queued output.
 
 ## Building and testing
 
@@ -195,9 +194,9 @@ dotnet test DimenshipGame.sln --filter "TestCategory!=Slow"   # skips the long r
 
 # A replay: content root, then script. Prints a Markdown report to stdout.
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/smoke.json
-# The same, under a reference controller: queue-order (default), replenishment or improved
+# The same, under a reference controller: queue-order (default) or replenishment
 # (attentive and relaxed are the unfinished vessel's, below).
-dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json improved
+dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json replenishment
 
 # A refactor's behaviour check: every script under every policy, built at a base ref and in the
 # working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
@@ -210,7 +209,8 @@ tools/replay-diff.sh --base-content master
 tools/replay-diff.sh --base-content --ignore-hash master
 
 # The unfinished vessel is played by policy, attentive or relaxed, through a script's buildOrder; the report
-# gains a Facilities finished table. No slot finishes yet (docs/reviews/2026-12-16-co-input-deadlock.md).
+# gains a Facilities finished table. Every slot finishes, first or not, at batch 1 and 5
+# (docs/reviews/2026-12-16-room-programs-first-measurements.md).
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
@@ -267,7 +267,7 @@ Notes:
   `EnergyState`. New public types are expected to carry the same kind of comment: what the thing is,
   what alternative was rejected, and what goes wrong if the rule is broken. Match the register of
   the surrounding file; do not add thin comments that restate the signature.
-- Where something is deliberately absent (shipped programs, the robot domain, mission systems), say
+- Where something is deliberately absent (player-written programs, the robot domain, mission systems), say
   so in the doc comment rather than leaving a gap.
 
 ## Tests

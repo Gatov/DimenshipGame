@@ -1,0 +1,336 @@
+using System.Collections.Concurrent;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.Tests.Content;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Orders;
+
+/// <summary>
+/// Random play, the gate before any screen is built on the room programs (spec, "How we know it works",
+/// item 1; plan Task 8). Each session is one seed of <see cref="RandomPlayer"/> on one vessel: random
+/// orders, cancels, holds, re-ranks, ejects, program changes, launches, unloads and recycling for
+/// <see cref="RandomPlayer.PlayTicks"/> ticks, every tick checked for material that appeared or vanished,
+/// a storage over full and a room standing still without a true cause; then the design's remedies only,
+/// until every order has finished. One seed in ten (the fifth, in the quick suite) is saved and loaded at a tick of its own and must end
+/// its random part byte for byte where its twin, never saved, does.
+/// <para>
+/// Sessions run in parallel, each on its own engine. A failure lists every failing session with its
+/// seed, tick, the rooms and orders as they stood, and the actions that led there; the count of sessions
+/// and failures is written either way, with the remedies the finishing part needed.
+/// </para>
+/// </summary>
+public class RandomPlayTests
+{
+    /// <summary>
+    /// Five seeds a vessel in the quick suite, the fifth saved and loaded, where the brief asked for a
+    /// hundred: a session is 2 to 30 seconds in Release and about twice that in Debug, a hundred of each
+    /// vessel took seven and a half minutes on sixteen cores, and even ten took two and a half minutes in
+    /// Debug, far past the minute the quick suite can spare. The slow suite plays all two thousand of each,
+    /// one in ten saved.
+    /// </summary>
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) =>
+        Play(vessel, Enumerable.Range(1, 5), saveEvery: 5);
+
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    [Category("Slow")]
+    public void RandomPlay_LosesNothing_AndEveryOrderFinishes_TwoThousandSeeds(PlayedVessel vessel) =>
+        Play(vessel, Enumerable.Range(1, 2_000), saveEvery: 10);
+
+    /// <summary>
+    /// Every seed above 500 that failed in any run of Task 8, on either vessel, before the fixes and the
+    /// owner's decisions of 2026-12-17 that each failure led to, and 605 (Stocked), which failed after Task
+    /// 11: a room with no job read NO ORDERS while its goods could not go home (Task 12, B). And six of the
+    /// seven that failed the 2,000-seed run on 198231e (Task 12, fix round 3): 836, 1352 and 1667 (Stocked),
+    /// 872, 1197 and 1582 (Unfinished), each a room told for one tick that nobody was making what a hold or
+    /// cancel had left in a room to go home. The seventh, 151 (Stocked), is below 500, in every set that
+    /// plays the first five hundred, and in <see cref="FailedBelow500"/>.
+    /// </summary>
+    public const string FailedAbove500 =
+        "502,526,543,584,605,722,730,816,836,872,911,924,984,1054,1060,1197,1273,1330,1352,1382,1488,1582,1598,1661,1667,1680,1731,1741,1793,1914,1944";
+
+    /// <summary>
+    /// The seeds of 500 and below that failed after Task 8's gate was set, so a run of the first thirty
+    /// and <see cref="FailedAbove500"/> can play them too: 151 (Stocked), from the 2,000-seed run on 198231e.
+    /// </summary>
+    public const string FailedBelow500 = "151";
+
+    /// <summary>
+    /// The set the room programs' gate ran on its final code (the coordinator, 2026-12-17): seeds 1 to 500
+    /// of each vessel and every seed above 500 that ever failed, on both. The full two thousand run once
+    /// more after Task 12 removes the old rules.
+    /// </summary>
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    [Explicit("about an hour; the gate's set on its final code")]
+    public void RandomPlay_FirstFiveHundred_AndEverySeedThatEverFailed(PlayedVessel vessel) =>
+        Play(vessel, Enumerable.Range(1, 500).Concat(FailedAbove500.Split(',').Select(int.Parse)), saveEvery: 10);
+
+    private static void Play(PlayedVessel vessel, IEnumerable<int> seedList, int saveEvery)
+    {
+        var all = seedList.ToList();
+        var seeds = all.Count;
+        var failures = new ConcurrentBag<(int Seed, string Fault)>();
+        var finished = new ConcurrentBag<long>();
+        var remedies = new ConcurrentDictionary<string, int>();
+        var remedyOrders = new ConcurrentDictionary<string, int>();
+        var seedsUsing = new ConcurrentDictionary<string, ConcurrentBag<int>>();
+        Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, seed =>
+        {
+            var saveAt = seed % saveEvery == 0 ? new Random(~seed).Next(1, (int)RandomPlayer.PlayTicks) : (long?)null;
+            var result = RandomPlayer.Play(vessel, seed, saveAt: saveAt);
+            if (result.Fault is not null)
+            {
+                failures.Add((seed, result.Fault));
+                return;
+            }
+
+            finished.Add(result.FinishedAtTick);
+            foreach (var (remedy, count) in result.Remedies)
+            {
+                remedies.AddOrUpdate(remedy, count, (_, sum) => sum + count);
+                seedsUsing.GetOrAdd(remedy, _ => new ConcurrentBag<int>()).Add(seed);
+            }
+
+            foreach (var (remedy, count) in result.RemedyOrders)
+            {
+                remedyOrders.AddOrUpdate(remedy, count, (_, sum) => sum + count);
+            }
+
+            if (saveAt is { } at)
+            {
+                var twin = RandomPlayer.Play(vessel, seed, finish: false);
+                if (twin.Fault is not null)
+                {
+                    failures.Add((seed, "the twin, never saved, failed: " + twin.Fault));
+                }
+                else if (twin.PlayedSave != result.PlayedSave)
+                {
+                    failures.Add((seed, $"saved and loaded at tick {at}, it ended its random part unlike its twin"));
+                }
+            }
+        });
+
+        TestContext.Out.WriteLine(
+            $"{vessel}: {seeds} sessions, {failures.Count} failed; last order finished by tick {(finished.IsEmpty ? 0 : finished.Max())} at the latest"
+            + $" (median {(finished.IsEmpty ? 0 : finished.OrderBy(t => t).ElementAt(finished.Count / 2))}); remedies: "
+            + string.Join(", ", remedies.OrderBy(r => r.Key).Select(r => $"{r.Key} {r.Value}"
+                + (remedyOrders.TryGetValue(r.Key, out var orders) ? $" (on {orders} orders)" : ""))));
+        foreach (var (remedy, used) in seedsUsing.OrderBy(r => r.Key))
+        {
+            TestContext.Out.WriteLine($"  {remedy}: {used.Count} sessions, first seeds {string.Join(", ", used.OrderBy(s => s).Take(12))}");
+        }
+
+        Assert.That(failures, Is.Empty,
+            $"{failures.Count} of {seeds} sessions failed, seeds {string.Join(", ", failures.Select(f => f.Seed).OrderBy(s => s))}:\n"
+            + string.Join("\n", failures.OrderBy(f => f.Seed).Select(f => "  " + f.Fault.Split('\n')[0]))
+            + "\n\nThe first five in full:\n\n"
+            + string.Join("\n\n", failures.OrderBy(f => f.Seed).Take(5).Select(f => f.Fault)));
+    }
+}
+
+/// <summary>One session by hand, for a seed a failure names: its result and how long it took.</summary>
+[Explicit("a single session, run by hand")]
+public class RandomPlaySession
+{
+    /// <summary>Seeds 1 to 100, which finding 8's fix compares finishing ticks on before and after.</summary>
+    public const string FirstHundred = "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100";
+
+    [TestCase(PlayedVessel.Stocked, 1)]
+    [TestCase(PlayedVessel.Unfinished, 1)]
+    [TestCase(PlayedVessel.Unfinished, 2)]
+    [TestCase(PlayedVessel.Stocked, 2)]
+    [TestCase(PlayedVessel.Stocked, 4)]
+    [TestCase(PlayedVessel.Stocked, 6)]
+    [TestCase(PlayedVessel.Stocked, 24)]
+    [TestCase(PlayedVessel.Stocked, 59)]
+    [TestCase(PlayedVessel.Stocked, 72)]
+    [TestCase(PlayedVessel.Unfinished, 35)]
+    [TestCase(PlayedVessel.Unfinished, 52)]
+    [TestCase(PlayedVessel.Stocked, 730)]
+    [TestCase(PlayedVessel.Unfinished, 911)]
+    [TestCase(PlayedVessel.Unfinished, 10)]
+    [TestCase(PlayedVessel.Stocked, 10)]
+    [TestCase(PlayedVessel.Stocked, 605)]
+    public void Play(PlayedVessel vessel, int seed)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var result = RandomPlayer.Play(vessel, seed);
+        TestContext.Out.WriteLine($"{clock.ElapsedMilliseconds} ms, finished at {result.FinishedAtTick}, remedies "
+            + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}"
+                + (result.RemedyOrders.TryGetValue(r.Key, out var orders) ? $" (on {orders} orders)" : ""))));
+        foreach (var action in result.Actions.SkipWhile(a => !a.Contains("--- finishing")))
+        {
+            TestContext.Out.WriteLine(action);
+        }
+
+        Assert.That(result.Fault, Is.Null, result.Fault);
+    }
+
+    [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedAbove500)]
+    [TestCase(PlayedVessel.Unfinished, RandomPlayTests.FailedAbove500)]
+    [TestCase(PlayedVessel.Stocked, RandomPlayTests.FailedBelow500)]
+    [TestCase(PlayedVessel.Stocked, RandomPlaySession.FirstHundred)]
+    [TestCase(PlayedVessel.Unfinished, RandomPlaySession.FirstHundred)]
+    [TestCase(PlayedVessel.Stocked, "45,48,53,71,105,115,128,132,134,135,136,154,161,166,179,206,207,219,285,294,307,313,330,355,356,373,375,380,381,402,443,460,477,478,493,497,584,1273,1741")]
+    [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
+    public void PlayThese(PlayedVessel vessel, string seeds)
+    {
+        var results = new System.Collections.Concurrent.ConcurrentDictionary<int, RandomPlayResult>();
+        Parallel.ForEach(seeds.Split(',').Select(int.Parse), seed => results[seed] = RandomPlayer.Play(vessel, seed));
+        foreach (var (seed, result) in results.OrderBy(r => r.Key))
+        {
+            TestContext.Out.WriteLine($"seed {seed}: {(result.Fault is null ? "finished" : "FAILED: " + result.Fault.Split('\n')[0])} at {result.FinishedAtTick}, "
+                + string.Join(", ", result.Remedies.Select(r => $"{r.Key} {r.Value}")));
+        }
+
+        Assert.That(results.Where(r => r.Value.Fault is not null).Select(r => r.Value.Fault), Is.Empty);
+    }
+}
+
+/// <summary>
+/// The gate's two checks can fail (ruling R17): a gate whose checks never fire says nothing, so each is
+/// shown failing on a world a test broke by hand.
+/// </summary>
+public class RandomPlayChecksTests
+{
+    [Test]
+    public void TheLedger_SaysSo_WhenStockVanishesByHand()
+    {
+        var engine = Shipped.StockedEngine();
+        var ledger = new MaterialLedger(engine);
+        Assert.That(ledger.StepAndCheck(), Is.Null, "fixture: an untouched tick changes nothing");
+
+        var hold = engine.State.Vessel.Storages.Single(s => s.Id == engine.State.Vessel.Hold);
+        var at = hold.Stock.FindIndex(s => s.Amount >= 1_000);
+        hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount - 1_000 };
+
+        Assert.That(ledger.StepAndCheck(), Does.Contain(hold.Stock[at].Item.Value));
+    }
+
+    [Test]
+    public void TheRoomCheck_SaysSo_WhenARoomReadsACauseThatIsFalse()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        engine.Advance(1);
+        var reactor = OrderEngine.Room(engine, DefaultVessel.ReactorA);
+        Assert.That((reactor.Batch is not null, RandomPlayer.CheckRooms(engine)), Is.EqualTo((true, (string?)null)),
+            "fixture: the reactor has called its kit and reads a true cause");
+
+        reactor.Wait = RoomWait.NoOrders;
+
+        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NoOrders"));
+    }
+
+    /// <summary>
+    /// Reactor Alpha's order is held while its first kit of Matter Mix is on the feed, so the cut call
+    /// brings it back to storage by itself; everything else that was free is ejected, and Reactor Beta is
+    /// given an order for the same metal. Returns the engine one tick on, the Matter Mix still aboard.
+    /// </summary>
+    private static SimulationEngine ACallCutShort_AndAnotherRoomWaitingForItsCargo()
+    {
+        var engine = OrderEngine.WithReactorBeta(new ItemAmount(DefaultVessel.MatterMix, 500_000));
+        var first = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        for (var tick = 0; tick < 20 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new EjectStock(DefaultVessel.MatterMix, engine.Free(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix))),
+            Is.TypeOf<CommandAccepted>());
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorB);
+        engine.Advance(1);
+        Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Call).Single().LoadedQuantity, Is.GreaterThan(0), "fixture: Matter Mix is aboard the cut call");
+        return engine;
+    }
+
+    /// <summary>
+    /// The outcome check can fail (ruling R17): a room made to say by hand that nobody is making the
+    /// Matter Mix a cut call is bringing back fails it once that Matter Mix reaches storage.
+    /// </summary>
+    [Test]
+    public void TheOutcomeCheck_SaysSo_WhenWhatARoomSaidNobodyWasMaking_ThenArrivesFromWhatWasAboard()
+    {
+        var engine = ACallCutShort_AndAnotherRoomWaitingForItsCargo();
+        var factory = OrderEngine.Room(engine, DefaultVessel.FactoryA);
+        factory.Wait = RoomWait.MissingMaterial;
+        factory.Missing = new ItemAmount(DefaultVessel.MatterMix, 1);
+        factory.SomebodyIsMakingIt = false;
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 40), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
+    }
+
+    /// <summary>
+    /// And it finds nothing false in the kernel's own words over the same world (Task 12, C): Reactor
+    /// Beta says the Matter Mix is on its way, and it lands in storage.
+    /// </summary>
+    [Test]
+    public void TheOutcomeCheck_FindsNothingFalse_WhenACallCutShortBringsItsCargoBack()
+    {
+        var engine = ACallCutShort_AndAnotherRoomWaitingForItsCargo();
+        var loaded = OrderEngine.Hauls(engine, HaulPurpose.Call).Single().LoadedQuantity;
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 40), Is.Null);
+        Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.EqualTo(loaded), "fixture: what the cut call had loaded is back in storage");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.ReactorB).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: short of a kit, Beta still waits");
+    }
+
+    /// <summary>
+    /// Item 2's world (fix round 1): a call held, released and called again for the same job, its first
+    /// cargo still aboard and more than the new batch needs, while the new call goes on loading out of
+    /// storage, and Reactor Beta waiting for Matter Mix.
+    /// </summary>
+    private static SimulationEngine ACallCalledAgain_WithItsOldCargoGoingHome()
+    {
+        var engine = OrderEngine.WithReactorBeta(new ItemAmount(DefaultVessel.MatterMix, 750_000));
+        var first = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
+        for (var tick = 0; tick < 20 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new ReleaseOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+        engine.Advance(1);
+        Assert.That(engine.Execute(new EjectStock(DefaultVessel.MatterMix, engine.Free(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix))),
+            Is.TypeOf<CommandAccepted>());
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 50_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorB);
+        Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Call).Count(h => h.Transfer.To == DefaultVessel.ReactorABuffer), Is.EqualTo(2),
+            "fixture: the first call, cut short, and the second, beside it");
+        return engine;
+    }
+
+    /// <summary>
+    /// Fix round 1, item 4: the outcome check counted every load out of storage after a room spoke as
+    /// supply, so the second call's loads hid the first call's cargo coming home. Made to say by hand that
+    /// nobody is making the Matter Mix, Factory Alpha is caught once that cargo lands.
+    /// </summary>
+    [Test]
+    public void TheOutcomeCheck_SaysSo_WhenWhatARoomSaidNobodyWasMaking_ArrivesBesideASecondCallLoadingOutOfStorage()
+    {
+        var engine = ACallCalledAgain_WithItsOldCargoGoingHome();
+        var factory = OrderEngine.Room(engine, DefaultVessel.FactoryA);
+        factory.Wait = RoomWait.MissingMaterial;
+        factory.Missing = new ItemAmount(DefaultVessel.MatterMix, 1);
+        factory.SomebodyIsMakingIt = false;
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 60), Does.Contain("factory_a said at tick").And.Contain("nobody was making matter_mix"));
+    }
+
+    /// <summary>And it finds nothing false in the kernel's own words over the same world: Reactor Beta says the Matter Mix is on its way.</summary>
+    [Test]
+    public void TheOutcomeCheck_FindsNothingFalse_WhenACallCalledAgainSendsItsOldCargoHome()
+    {
+        var engine = ACallCalledAgain_WithItsOldCargoGoingHome();
+        var toLoad = OrderEngine.Hauls(engine, HaulPurpose.Call).Sum(h => (h.Transfer.Quantity ?? 0) - h.LoadedQuantity);
+        var inHold = OrderEngine.InHold(engine, DefaultVessel.MatterMix);
+
+        Assert.That(RandomPlayer.WatchArrivals(engine, 60), Is.Null);
+        Assert.That(OrderEngine.InHold(engine, DefaultVessel.MatterMix), Is.GreaterThan(inHold - toLoad), "fixture: the old cargo reached storage");
+    }
+}

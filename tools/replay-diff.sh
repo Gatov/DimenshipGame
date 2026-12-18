@@ -73,7 +73,10 @@ base_content_dir="$content"
 if [ "$base_content" -eq 1 ]; then
     base_content_dir="$work/base/dimenship/content"
 fi
-policies=(queue-order replenishment improved)
+# The improved controller went with priority levels and the old plans (room programs plan, Task 9),
+# so a base older than that compares only these two. The unfinished vessel's attentive and relaxed
+# are left out with the unfinished/ folder: they decide nothing on any script without a build order.
+policies=(queue-order replenishment)
 same=0
 differ=0
 failed=0

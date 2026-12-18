@@ -324,7 +324,6 @@ public class PublisherDemoTests
             leftAt.TryAdd(line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..line.IndexOf(" -> ", StringComparison.Ordinal)], tick);
         }
 
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
         return new Played(director, engine, leftAt, firstDone, transitions, debriefs);
     }
 
@@ -393,7 +392,8 @@ public class PublisherDemoTests
         bool Done() => objective.Done(new DemoState(engine.Snapshot, CorridorWatch.Preset, false,
             new HashSet<MissionId>(), null));
 
-        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, new ItemId(bot))!.Order), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, new ItemId(bot))!.Request))),
+            Is.Not.InstanceOf<CommandRefused>());
         var start = engine.Snapshot.Tick;
         while (!Done())
         {

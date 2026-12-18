@@ -67,8 +67,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   met straight off the lane. So the drawing does not depend on which of an opposing pair of routes
   the scenario declares first. Where no gutter beyond the barrier is clear at all the router falls
   back to a straight line through it, and nothing reports that: it is the engine-free layer, so a
-  new layout's routes are checked by a test of that layout, as the shipped one's are. Factory Alpha's two treatment lines go round the left end of Resource Storage that way,
-  Reactor Beta's over the top of Reactor Alpha. For a barrier that starts at column 0 that gutter is
+  new layout's routes are checked by a test of that layout, as the shipped one's are. A line from Factory Alpha to a reactor would go round the left end of Resource Storage that way,
+  Reactor Beta's over the top of Reactor Alpha; the shipped vessel has no such line, so `GraphRoutingTests`
+  adds the pair to the shipped edges to keep the way round tested. For a barrier that starts at column 0 that gutter is
   left of the origin, so **the router works in grid space and a route may hold negative
   coordinates**, within `GraphGrid.LaneMarginX` and `LaneMarginY`; `BaseGraphFocus` moves every card
   and every route point by that margin as it reaches the canvas, in `Place` and `Routes` and nowhere
@@ -100,10 +101,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   to transparent black. An
   edge reaching an unbuilt facility is dimmed too (`Edge.EndsBuilt`) while it is idle and empty
   (`Edge.Faded`), so a feed carrying the construction unit keeps its live colour. Only an unbuilt
-  line is dashed. Double-clicking an unbuilt card opens Operations on building it (its plan while
-  `ConstructionProgress.ActivePlan` names one, else the Build composer on that slot) through
-  `OperationsRequested`. `ActivePlan`, not `For(...).Plan`, is what a control navigates by: `For`
-  keeps attributing a cancelled plan, which is right for a phase and a dead end for a button.
+  line is dashed. Double-clicking an unbuilt card opens Operations on building it (its order while
+  `ConstructionProgress.ActiveOrder` names one, else the Build composer on that slot) through
+  `OperationsRequested`. `ActiveOrder`, not `For(...)`, is what a control navigates by: `For`
+  names a finished build order as the slot's, which is right for a phase and a dead end for a button
+  (a cancelled one it reads as unplanned, naming no order).
   `ExecutorCard.Refresh` reads `ExecutorState.Built` off every snapshot delivery, which is what
   re-chromes a card the tick commissioning sets it — there is no separate `FacilityBuilt` event
   handler, because the snapshot already carries the flag on every delivery there is one to read.
@@ -128,9 +130,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   whole of the colour story — one alpha silhouette, no parallel ramp — and the two signals added
   beside it are deliberately not colours. `ExecutorCard` spends an unbuilt card's schematic line on
   the construction phase instead (`UNBUILT`, `QUEUED`, `PRODUCING`, `IN TRANSIT`,
-  `BLOCKED — {root cause}`, `COMMISSIONING`), read off `Presentation/ConstructionProgress.For` rather
+  `BLOCKED — {root cause}`, `COMMISSIONING`, `HELD`, and for `Waiting` the order list's own status, `WAITING: NONE IN
+  STORAGE · …`), read off `Presentation/ConstructionProgress.For` rather
   than re-derived, so the card, the inspector and the Operations detail cannot name one condition
-  three ways. Before any plan the card writes `DOUBLE-CLICK TO BUILD` there instead of
+  three ways. Before any order the card writes `DOUBLE-CLICK TO BUILD` there instead of
   `UNBUILT`, because its headline already reads Not built; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
   constants `DashLength` and `DashGap` — outlines an unbuilt card (`NodeCard._Draw`, over a frame
   whose stylebox gives its border up) and strokes an unbuilt route (`GraphCanvas`), both, because
@@ -151,4 +154,4 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   plate (`BgSlot` edged in the `Border` hairline, no new colour) that still selects and wears the halo,
   and its double-click only selects. A **preparing** slot is an unbuilt card whose detail line reads
   `PREPARING 4/6` (fitted in whole units, rounded down), and its double-click opens its active
-  preparation plan, if any. On a vessel with no bare slot every line is drawn and every card is as before.
+  preparation order (`SpacePreparation.Order`), if any. On a vessel with no bare slot every line is drawn and every card is as before.

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -165,8 +164,7 @@ public sealed partial class ShellRoot : Control
         _actions = WireActions();
         _context = new ShellContext(_actions)
         {
-            ComposeDraft = _driver.Draft,
-            AdjustDraft = _driver.Adjust,
+            PlanOrder = _driver.PlanOrder,
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
@@ -616,20 +614,6 @@ public sealed partial class ShellRoot : Control
         },
         StepRequested = _driver.Step,
         Execute = _driver.Execute,
-        PlanApproved = draft =>
-        {
-            var result = _driver.Approve(draft);
-            if (result is PlanApprovalCommitted { Plan: var plan }
-                && _driver.Execute(new CommitPlan(plan)) is CommandRefused refused)
-            {
-                // The world moved between approval and commit in a way the plan cannot survive.
-                // The composer reads a refusal as "not committed", which is the truth.
-                GD.PushWarning($"Plan not committed: {refused.Reason}");
-                return new PlanApprovalRefused(refused.Issues);
-            }
-
-            return result;
-        },
         // Parks the target on the context, then invokes FocusRequested (above) rather than
         // repeating its layout persistence and rail highlighting here.
         OperationsRequested = target =>

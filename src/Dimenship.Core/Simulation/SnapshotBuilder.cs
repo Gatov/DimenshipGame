@@ -1,4 +1,6 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -54,9 +56,13 @@ internal sealed class SnapshotBuilder
     /// The world as it stands, with <paramref name="lastDelta"/> as each item's change over the last
     /// tick. The delta is passed in rather than read because it is the one figure here that is not
     /// in the state: the engine measures it across a tick, and a builder that could read the
-    /// engine's fields to find it could read the rest of its scratch as well.
+    /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
+    /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
+    /// is the engine's own call forecast and help predicate over the state, which this builder cannot run.
     /// </summary>
-    public WorldSnapshot Build(IReadOnlyDictionary<ItemId, long> lastDelta)
+    public WorldSnapshot Build(
+        IReadOnlyDictionary<ItemId, long> lastDelta,
+        IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries)
     {
         // Built from the definition's ordering rather than dictionary ordering, so the lists
         // are stable across runs.
@@ -67,6 +73,7 @@ internal sealed class SnapshotBuilder
                 item.Id, _storage.TotalOf(item.Id), _holdCapacity[item.Id], lastDelta[item.Id]));
         }
 
+        var setAside = SetAside();
         var storages = new List<StorageState>(_state.Vessel.Storages.Count);
         foreach (var storage in _state.Vessel.Storages)
         {
@@ -77,7 +84,7 @@ internal sealed class SnapshotBuilder
                     item.Id,
                     _storage.Available(storage.Id, item.Id),
                     _storage.CapacityOf(storage, item),
-                    _state.Claims.HeldAt(storage.Id, item.Id)));
+                    setAside.GetValueOrDefault((storage.Id, item.Id))));
             }
 
             storages.Add(new StorageState(
@@ -87,6 +94,7 @@ internal sealed class SnapshotBuilder
                 contents));
         }
 
+        var firsts = RoomList.Of(_state);
         var executors = new List<ExecutorState>(_state.Vessel.Facilities.Count);
         foreach (var executor in _state.Vessel.Facilities)
         {
@@ -115,6 +123,7 @@ internal sealed class SnapshotBuilder
             {
                 Hangar = executor.Hangar,
                 Space = SpaceOf(executor),
+                Room = RoomOf(executor, firsts),
             });
         }
 
@@ -150,13 +159,6 @@ internal sealed class SnapshotBuilder
         var tasks = new List<TaskInstanceState>(_state.Tasks.All.Count);
         foreach (var task in _state.Tasks.All)
         {
-            // The last attempt carries the cause of the last postponement: postponing always
-            // records one unless it repeats the last exactly, and anything else that happens to the
-            // task clears LastReason.
-            var cause = task.LastReason is not null && task.History.Count > 0
-                && task.History[^1].Outcome == TaskAttemptOutcome.Postponed
-                    ? task.History[^1]
-                    : null;
             tasks.Add(new TaskInstanceState(
                 task.Id,
                 task.ExecutorId,
@@ -169,26 +171,12 @@ internal sealed class SnapshotBuilder
                 task.LoadedQuantity,
                 task.EnqueuedAtTick,
                 task.FirstStartedAtTick,
-                task.CompletedAtTick,
-                _resolve.PriorityOf(task),
-                _resolve.IsHeld(task),
-                cause?.ByTask,
-                cause?.ByPlan));
-        }
-
-        var plans = new List<CommittedPlanState>(_state.Plans.Plans.Count);
-        foreach (var plan in _state.Plans.Plans)
-        {
-            plans.Add(new CommittedPlanState(
-                plan.Id,
-                plan.Goal,
-                plan.Destination,
-                plan.CommittedAtTick,
-                plan.SpawnedTasks,
-                plan.CompletedTasks,
-                plan.State,
-                plan.Priority,
-                plan.Held));
+                task.CompletedAtTick)
+            {
+                Purpose = task.Purpose,
+                ForOrder = task.ForOrder,
+                GoingHome = task.IsTransfer && _storage.CallGoingHome(task),
+            });
         }
 
         var alerts = _state.Alerts.Alerts
@@ -211,11 +199,9 @@ internal sealed class SnapshotBuilder
             transports,
             sinks,
             tasks,
-            plans,
             _state.Journal.Events.ToList(),
             _state.Journal.TotalEmitted,
             InProcess(),
-            _state.Claims.Entries.Select(c => new ClaimState(c.Plan, c.Storage, c.Item, c.Held)).ToList(),
             alerts,
             _state.Missions.Missions
                 .Select(m => new MissionState(
@@ -230,7 +216,99 @@ internal sealed class SnapshotBuilder
             _state.StoryFlags.ToList())
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
+            Orders = Orders(deliveries),
+            Hold = _state.Vessel.Hold,
+            Scrap = _catalog.Scrap,
         };
+    }
+
+    /// <summary>
+    /// What every unfinished call and delivery has still to load, per storage and item: the stock set
+    /// aside for them (<see cref="StorageMath.SetAside"/>), summed in one pass over the tasks rather
+    /// than one pass per storage and item.
+    /// </summary>
+    private Dictionary<(StorageId, ItemId), long> SetAside()
+    {
+        var aside = new Dictionary<(StorageId, ItemId), long>();
+        foreach (var task in _state.Tasks.All)
+        {
+            if (!task.IsFinished
+                && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && task.Script.Action is Transfer { Quantity: { } quantity } transfer)
+            {
+                var key = (transfer.From, transfer.Item);
+                aside[key] = aside.GetValueOrDefault(key) + Math.Max(0, quantity - task.LoadedQuantity);
+            }
+        }
+
+        return aside;
+    }
+
+    /// <summary>
+    /// A room's program, batch size and wait, as the tick left them, and the job it is on: its batch's
+    /// while it has one, else its first job by rank. Null for anything that is not a room.
+    /// </summary>
+    private RoomState? RoomOf(FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts)
+    {
+        if (!EngineOrderWorld.IsRoom(_resolve.Archetype(facility)))
+        {
+            return null;
+        }
+
+        var job = facility.Batch?.Job
+            ?? (firsts.TryGetValue(facility.Id, out var first) ? first.Job?.Id : null);
+        return new RoomState(
+            facility.Program, facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
+        {
+            PendingScrap = facility.PendingScrap,
+            Kits = facility.Batch?.Kits ?? 0,
+            SendingHome = _storage.SendingHome(facility),
+        };
+    }
+
+    /// <summary>
+    /// Every order the book keeps, in placing order, with its place in the rank, its jobs, and for one
+    /// sending goods to a slot whether they are moving and whether help is coming.
+    /// </summary>
+    private IReadOnlyList<OrderReading> Orders(IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries)
+    {
+        var readings = new List<OrderReading>(_state.Orders.All.Count);
+        foreach (var order in _state.Orders.All)
+        {
+            var jobs = new List<JobState>(order.Jobs.Count);
+            foreach (var id in order.Jobs)
+            {
+                if (_state.Tasks.Task(id) is { } job)
+                {
+                    jobs.Add(new JobState(id, job.Produce.Schematic, job.ExecutorId, job.Produce.Runs ?? 0, job.CompletedRuns));
+                }
+            }
+
+            var place = order.IsFinished ? -1 : IndexIn(_state.Orders.Ranked, order);
+            var delivery = deliveries.GetValueOrDefault(order.Id);
+            readings.Add(new OrderReading(
+                order.Id, order.Goal, order.Destination, order.AssemblyTarget, place, order.State, order.Held,
+                order.Delivered, jobs)
+            {
+                Delivering = delivery.Delivering,
+                HelpComing = delivery.HelpComing,
+            });
+        }
+
+        return readings;
+
+        static int IndexIn(IReadOnlyList<Order> ranked, Order order)
+        {
+            for (var i = 0; i < ranked.Count; i++)
+            {
+                if (ranked[i] == order)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
     }
 
     /// <summary>
@@ -262,8 +340,9 @@ internal sealed class SnapshotBuilder
             window.Measured,
             window.Total(UtilizationCategory.Working),
             window.Total(UtilizationCategory.Idle),
-            window.Total(UtilizationCategory.WaitingInput),
-            window.Total(UtilizationCategory.WaitingOutput),
+            window.Total(UtilizationCategory.WaitingForDelivery),
+            window.Total(UtilizationCategory.MissingMaterial),
+            window.Total(UtilizationCategory.StorageFull),
             window.Total(UtilizationCategory.Throttled),
             window.Total(UtilizationCategory.SwitchingOver),
             window.Total(UtilizationCategory.Held));

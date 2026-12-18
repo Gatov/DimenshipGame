@@ -6,15 +6,26 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 State a view holds across frames and edits, and the rules about it, where those need kernel
 types and so cannot live in `Dimenship.Shell`. It references Core and Shell and never Godot
-(`ShellModelAssemblyTests` checks it). `ComposerModel` is the Operations composer: mode, target,
-quantity, draft, undo and redo, the approve lock, and the UX-01 park and restore through
-`ToState()` / `FromState(OperationsComposerState)`. It reaches the kernel through three delegates
-the view binds on mount (`Compose`, `Adjust`, `Approver`), and tells the view when a draft was
-re-expanded (`Adjusted`) and when the revision stack was thrown away (`RevisionsCleared`). Its
-choices only set state; the view follows each with `Refresh(snapshot, freshCompose: true)`, which
-says whether the build picker needs rebuilding. `ComposerTargets` resolves the build and produce
-lists from content once. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD and
-plan CANCEL. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
+(`ShellModelAssemblyTests` checks it). `ComposerTargets` resolves the build and produce
+lists from content once. **`OrderComposerModel` is the Operations composer**: it has no draft, undo,
+locks, line picks or step edits; the player sets the quantity and a job's room (`SetRoom`, kept in the request's
+`Rooms` through every refresh and a quantity change, forgotten with a new target), the plan is made again
+from the request on every `Refresh` through `Planner` (the engine's `PlanOrder`), and `Approve` places it
+once through `Placer` and locks; a kernel refusal is kept in `Refused`. **`Approve` plans again first**,
+and when the fresh plan does not read the same as the one shown (jobs, runs, rooms, shortages, uses, overfill
+and refusal; estimates ignored) it shows the fresh plan, sets `Replanned` and places nothing. `ToState()` /
+`FromState(OrderComposerState)` park and restore the mode, the build slot (by facility), the produce target,
+the quantity, the room picks and the approve lock across a view change (UX-01), and `RoomsFor(recipe,
+snapshot)` is what a job's room picker offers: the built rooms of the recipe's kind.
+`ComposerTargets.Produce(..., byRequest: true)` adds each `byRequestOnly` recipe as its own target with
+`ProduceTarget.Recipe` (`Basic Metals from Scrap`). The demo's playthrough places orders (`PlaceOrder` of
+`PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
+(`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (an order is the only way to
+make work), and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
+Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject**: the hold's
+EJECT arms for its item and amount, an order's CANCEL for its order and whether it would make Scrap, and `See` disarms
+on any other subject, whoever changed it (the player, a refresh clamping the amount, a run starting), so a confirming
+press never acts on a sentence the player did not read. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
@@ -56,9 +67,9 @@ checklist never un-ticks work the player did, and **an objective must also last 
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
 director misses and the beat then stands still. **The two bot beats' objective is a bot aboard with no
-order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's plan holds
-the bot until it reaches the hangar, a beat that opened sooner let the next order plan a second bot by
-the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
+order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's order is
+under way until the bot reaches the hangar, a beat that opened sooner let the next order plan a second bot
+by the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
 objective F8 could stop on and the director then miss. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
@@ -170,7 +181,7 @@ per bay of the pad's craft**, `craftBays`; those past `OpenBays`, the least of t
 the craft's bays, are closed and say `CLOSED · SITE LIMIT {n}`, and at a site that needs no bot the first
 says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no closed bay promises a limit
 the kernel does not hold), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
-takes free stock and a count that included a bot held for a plan would offer one the kernel then
+takes free stock and a count that included a bot set aside for a delivery would offer one the kernel then
 refuses), the `TripEstimate` from `SiteWork` and the phases the kernel will step, and the one
 `LaunchExpedition` a LAUNCH press issues, carrying `Crew`, the bays that hold a bot. `TripEstimate` has the
 rounds the crew flies and `OneBotTotal`, the same trip flown by one bot, so `Saving` is what the crew buys

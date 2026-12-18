@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -10,7 +9,7 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
-/// Where each input of an ASSEMBLE order comes from, read off the draft the order would commit
+/// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
 /// (<see cref="RecipeSupply"/>). The Loadouts cost box once compared the recipe's inputs with the
 /// raw hold and read SHORT on three demo screens whose order then succeeded, because the planner made
 /// the missing metal from rock or hydrogen.
@@ -82,11 +81,12 @@ public class RecipeSupplyTests
             .Engine();
     }
 
+    /// <summary>A probe's supply, read off the order plan ASSEMBLE places.</summary>
     private static IReadOnlyList<InputSupply> SupplyOfAProbe(SimulationEngine engine)
     {
         var recipe = engine.Catalog.Schematics.Get(MakeProbe);
-        var draft = PlanDraftEditor.Create(recipe.Output, engine);
-        return RecipeSupply.Of(draft, recipe, engine.Catalog.Schematics);
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(recipe.Output, Recipe: MakeProbe));
+        return RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics);
     }
 
     private static InputSupply Line(IReadOnlyList<InputSupply> supply, ItemId item) =>
@@ -148,7 +148,7 @@ public class RecipeSupplyTests
         var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Short),
-            "a miner aboard: separation is planned on rock the hold lacks, and the draft says so");
+            "a miner aboard: separation is planned on rock the hold lacks, and the plan says so");
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Held), "the other input is not tarred with it");
     }
 
@@ -162,14 +162,14 @@ public class RecipeSupplyTests
     }
 
     [Test]
-    public void AnInputMadeOnlyByALockedSchematic_IsShort()
+    public void AnInputMadeOnlyByALockedSchematic_IsShort_InAnOrderPlanToo()
     {
         var engine = Vessel(metal: 100, wire: 0);
         var recipe = engine.Catalog.Schematics.Get(MakeProbe);
-        var draft = PlanDraftEditor.Create(recipe.Output, engine);
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(recipe.Output, Recipe: MakeProbe));
 
-        Assert.That(draft.Issues.Select(i => i.Kind), Does.Contain(DraftIssueKind.LockedSchematic), "the precondition");
-        Assert.That(Line(RecipeSupply.Of(draft, recipe, engine.Catalog.Schematics), Wire).Source, Is.EqualTo(InputSource.Short));
+        Assert.That(plan.Shortages.Select(s => s.Item), Does.Contain(Wire), "the precondition");
+        Assert.That(Line(RecipeSupply.Of(plan, recipe, engine.Catalog.Schematics), Wire).Source, Is.EqualTo(InputSource.Short));
     }
 
     [Test]
@@ -182,12 +182,11 @@ public class RecipeSupplyTests
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Held));
     }
 
-    /// <summary>The draft ASSEMBLE would commit for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
+    /// <summary>The order plan ASSEMBLE would place for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
     private static IReadOnlyList<InputSupply> ShippedSupply(SimulationEngine engine, ItemId bot)
     {
         var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!;
-        var draft = PlanDraftEditor.Create(order.Order.Goal, engine, order.Order.Destination, order.Order.AssemblyTarget);
-        return RecipeSupply.Of(draft, order.Recipe, engine.Catalog.Schematics);
+        return RecipeSupply.Of(engine.PlanOrder(order.Request), order.Recipe, engine.Catalog.Schematics);
     }
 
     [Test]

@@ -29,13 +29,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   model so a console panel switch does not restart it) and `LatestNews`, worded by `EventNews.Sentence`
   and coloured by `EventLogPanel.Tag`, the log's own table. **The card and a pad feed's ticker show news
   in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built, a space made ready (`SpaceReady`; starting one is not news),
-  an order done or short, an alert, the story moving on and a frozen belt, and nothing routine (runs,
-  hauls, queued tasks, claims, waits), and the count is of news only. They once showed the log's own
+  an order done, the story moving on and a frozen belt, and nothing routine (runs,
+  hauls, jobs, waits), and the count is of news only. They once showed the log's own
   line, `T+00:06:43 LAUNC DOCK_A mission=0.001`, under a count of every event, which read `76 NEW` over
   the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1 launched to the
   Shallow Rift`; on the pad's own feed, `Launched to the Shallow Rift`) and carries no tick. `LatestNews`
   is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
-  out of. **The log has two levels, and info is the default** (`ShellContext.Verbose`, session-lifetime, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so its id still stands on a working facility's card and in queues at either level. `event_log` stays
+  out of. **The log has two levels, and info is the default** (`ShellContext.Verbose`, session-lifetime, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so the shell words it from what it makes (`Labels.Makes`, `Labels.Recipe` over `RecipeWords`) at either level. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
   own shape around `MissionScene.Focus` as a trip is bound, never taller than the scene's `viewHeight`

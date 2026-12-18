@@ -12,6 +12,16 @@ namespace Dimenship.Ui;
 /// <summary>One production facility: what it is set up for, what it is doing, and how far in.</summary>
 public sealed partial class ExecutorCard : NodeCard
 {
+    /// <summary>
+    /// What a facility that is not a room has to say on its queue line: what it makes, for one set up
+    /// for a recipe (the extractor's standing order, <c>MAKES HYDROGEN</c>), and nothing for one that is
+    /// not (a Launch Pad). It once counted TASKS QUEUED, which on the extractor was its one standing
+    /// order for ever and on a pad was 0 for ever, since nothing in play queues work any more (ruling R31,
+    /// Task 12 fix round 1).
+    /// </summary>
+    private static string Standing(ExecutorState executor) =>
+        executor.Configured is { } recipe ? $"MAKES {Labels.Makes(recipe)}" : string.Empty;
+
     private readonly ExecutorId _id;
     private readonly StorageId _buffer;
 
@@ -86,7 +96,8 @@ public sealed partial class ExecutorCard : NodeCard
 
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
         // down, and a facility waiting for input it asked for is amber, not the fault colour.
-        var condition = ExecutorCondition.For(snapshot, _id);
+        // With the catalog, so a room on its program reads its wait in the inspector's own words.
+        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, _id);
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, _id).UnderWay
             : null;
@@ -120,16 +131,19 @@ public sealed partial class ExecutorCard : NodeCard
                 ? Preparing(space)
                 : progress.Phase == ConstructionPhase.Unplanned && _buildable
                     ? "DOUBLE-CLICK TO BUILD"
-                    : Phase(progress);
+                    : Phase(progress, snapshot);
         TooltipText = progress is null
             ? Conditions.Explain(condition)
             : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
                 ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : Conditions.Explain(progress);
 
-        var queued = snapshot.Tasks.Where(t => t.Action is Produce).Count(
-            t => t.Executor == _id && t.State != TaskState.Complete);
-        var tasks = queued == 1 ? "1 TASK QUEUED" : $"{queued} TASKS QUEUED";
+        // A room on its program has jobs, not queued tasks: its jobs are in no queue (the room programs
+        // spec, Decision 2), so a count of queued tasks read 0 over a room working through four orders.
+        var tasks = executor.Room is not null && RoomReport.For(snapshot, ShellContent.Catalog, _id) is { } room
+            ? room.Jobs.Count == 1 ? "1 JOB" : $"{room.Jobs.Count} JOBS"
+            : Standing(executor);
+        var lead = tasks.Length > 0 ? $"{tasks} · " : string.Empty;
 
         // The facility's own buffer has no card of its own — it is drawn here — so this line is
         // the only place on the graph that a facility starved of input can be seen filling or
@@ -137,8 +151,8 @@ public sealed partial class ExecutorCard : NodeCard
         // empty: the two look identical on a meter and mean entirely different things.
         var buffer = snapshot.Storages.FirstOrDefault(s => s.Id == _buffer);
         _queue.Text = buffer is null
-            ? $"{tasks} · BUFFER ABSENT"
-            : $"{tasks} · BUF {Units.FormatPermille(buffer.FillPermille)}";
+            ? $"{lead}BUFFER ABSENT"
+            : $"{lead}BUF {Units.FormatPermille(buffer.FillPermille)}";
 
         // The same reading as the text beside it, down the card's right edge, so a buffer filling
         // toward full is visible across a graph of cards without any of them being read.
@@ -188,8 +202,14 @@ public sealed partial class ExecutorCard : NodeCard
     /// print <c>UNBUILT</c> over a slot whose unit has already arrived, which is the one thing this
     /// line exists to stop being said.
     /// </para>
+    /// <para>
+    /// <see cref="ConstructionPhase.Waiting"/>, the unit made and none in storage for the slot, reads the
+    /// order list's own status for the order, word for word (<c>WAITING: NONE IN STORAGE · NOBODY IS
+    /// MAKING IT</c>), so the card and the list say one thing (final fix wave, item 1). It read IN
+    /// TRANSIT for ever when another order's delivery had taken the unit or the player had ejected it.
+    /// </para>
     /// </summary>
-    private static string Phase(ConstructionProgress progress) => progress.Phase switch
+    private static string Phase(ConstructionProgress progress, WorldSnapshot snapshot) => progress.Phase switch
     {
         ConstructionPhase.Unplanned => "UNBUILT",
         ConstructionPhase.Queued => "QUEUED",
@@ -198,6 +218,9 @@ public sealed partial class ExecutorCard : NodeCard
         ConstructionPhase.Blocked =>
             $"{Conditions.Verb(progress.BlockedReason)} — {Conditions.Describe(progress.BlockedReason)}",
         ConstructionPhase.Complete => "COMMISSIONING",
+        ConstructionPhase.Waiting =>
+            OrderList.For(snapshot, ShellContent.Catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
+        ConstructionPhase.Held => "HELD",
 
         // Every currently-declared ConstructionPhase member is named explicitly above; this is
         // defence against a value outside the enum's declared range only, so a future phase (the

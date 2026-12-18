@@ -66,34 +66,16 @@
       "requiredFacilityType": "factory"
     },
     {
-      "id": "form_blanks",
-      "output": { "item": "plate_blank", "quantity": 800000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 800000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
-      "requiredFacilityType": "factory",
-      "notes": "The revisit chain's first stage (D2 Decision 3): form at a factory, treat at a reactor, finish at the same factory. Ten times a press run's metal: a run is one bulkhead's 800 kg, because a bulkhead is a hull section and the heaviest part, about 820 kg with its four components, which keeps the unfinished vessel's slot prices at the trip counts GDD 5.11 was written for. Forming competes with pressing for Factory Alpha's time and the hold's Basic Metals, not for a new raw material."
-    },
-    {
-      "id": "harden_blanks",
-      "output": { "item": "hardened_blank", "quantity": 800000 },
-      "inputs": [ { "item": "plate_blank", "quantity": 800000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 4800,
-      "requiredFacilityType": "matter_reactor",
-      "notes": "Treatment. Twice a separation run's energy, so a reactor treating is a real cost against the Basic Metals or Technical Materials it is not separating, and switching between the two is an ordinary changeover."
-    },
-    {
       "id": "assemble_bulkheads",
       "output": { "item": "bulkhead", "quantity": 1000 },
       "inputs": [
-        { "item": "hardened_blank", "quantity": 800000 },
+        { "item": "basic_metals", "quantity": 800000 },
         { "item": "component", "quantity": 4000 }
       ],
       "effortPerRun": 800,
       "energyPerRun": 2400,
       "requiredFacilityType": "factory",
-      "notes": "Finishing. It takes components as well, which is what makes the component common: it now feeds modules and bulkheads, and Factory Alpha presses, forms and finishes."
+      "notes": "One run, one bulkhead (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 8): 800 kg of Basic Metals and four Components, about 820 kg, because a bulkhead is a hull section and the heaviest part, which keeps the unfinished vessel's slot prices at the trip counts GDD 5.11 was written for. It was formed into a Plate Blank, hardened at a reactor and finished here; the owner dropped the hardening, and the blank went with it, so the metal and the price are as they were and only the forming and hardening time went. It takes components as well, which is what makes the component common: they feed modules and bulkheads."
     },
     {
       "id": "assemble_dock_unit",
@@ -142,6 +124,16 @@
       "energyPerRun": 7200,
       "requiredFacilityType": "factory",
       "notes": "The demo's second and more capable build, and the one that needs a mining trip: its 35 kg of Technical Materials are 7,000 kg of Matter Mix refined the rare way, which the opening stock does not hold and one Shallow Rift trip does, with a little to spare. 65 kg of Basic Metals make up the rest of its 100 kg."
+    },
+    {
+      "id": "recycle_scrap",
+      "output": { "item": "basic_metals", "quantity": 72000 },
+      "inputs": [ { "item": "scrap", "quantity": 80000 } ],
+      "effortPerRun": 800,
+      "energyPerRun": 2400,
+      "requiredFacilityType": "matter_reactor",
+      "byRequestOnly": true,
+      "notes": "What a cancel costs, and how much of it comes back (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 9): 80 kg of Scrap makes 72 kg of Basic Metals, so ninety percent returns and the tenth lost is the price of changing your mind. A separation run's time and energy. byRequestOnly: the player orders it, and planning never picks it as a recipe for Basic Metals by itself, which would spend Scrap nobody offered or plan on Scrap the vessel does not have. Declared last, so separate_basic is still the first recipe for Basic Metals. Unlocked by Free play's vessel, which every other scenario takes through basedOn."
     }
   ]
 }

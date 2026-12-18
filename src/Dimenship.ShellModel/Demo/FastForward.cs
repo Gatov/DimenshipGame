@@ -20,53 +20,69 @@ public static class FastForward
 {
     /// <summary>
     /// The most one press may advance: an hour of simulated time. A wait the rule failed to
-    /// recognise as ended, or a plan that never completes, must still hand control back.
+    /// recognise as ended, or an order that never completes, must still hand control back.
     /// </summary>
     public const long Cap = Units.TicksPerHour;
 
     /// <summary>
     /// Whether anything is in progress that fast-forward could wait out: a mission anywhere from
-    /// Preparing through Unloading, a plan still Active, or work queued by hand that has an end.
+    /// Preparing through Unloading, an order still Active and not held, or an unloading or other
+    /// standing-free work that has an end.
+    /// <para>
+    /// A held order is left out: it makes nothing until the player releases it, so a press waiting for
+    /// it to finish would run the whole <see cref="Cap"/> for nothing.
+    /// </para>
     /// </summary>
     public static bool SomethingUnderWay(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase))
-        || snapshot.Plans.Any(p => p.State == PlanState.Active)
-        || QueuedByHand(snapshot).Any();
+        || Running(snapshot).Any()
+        || WorkWithAnEnd(snapshot).Any();
+
+    /// <summary>The orders under way: active and not held (room programs spec, Decision 2).</summary>
+    private static IEnumerable<OrderReading> Running(WorldSnapshot snapshot) =>
+        snapshot.Orders.Where(o => o.State == OrderState.Active && !o.Held);
 
     /// <summary>
-    /// The unfinished tasks no plan spawned and whose script ends: a transfer of a stated quantity or
-    /// a production of a stated number of runs. UNLOAD TO HOLD queues its transfers this way, with no
-    /// plan, and before these counted F8 saw nothing under way after it and advanced nothing; the
+    /// The unfinished tasks no order owns, and whose script ends: a pad's unloading
+    /// (<see cref="HaulPurpose.Unload"/>), which the player pressed for, or a transfer of a stated
+    /// quantity that the scenario seeded. A room's calls,
+    /// returns and deliveries are the kernel's own and are left out with the order's jobs: they come and
+    /// go many times a minute, and each one finishing would end a press after a tick or two. Before an
+    /// unloading counted, F8 saw nothing under way after UNLOAD TO HOLD and advanced nothing; the
     /// presenter then watched a pad's Matter Mix crawl down its line for half a minute.
     /// <para>
     /// Open-ended work is left out on purpose. The shipped vessel opens with standing orders that
     /// never finish (the Hydrogen extractor's run and the line out of its buffer), and counting them
-    /// would make every press between beats run the full hour of <see cref="Cap"/>.
+    /// would make every press between beats run the full hour of <see cref="Cap"/>. Work queued by hand
+    /// and the old plans' tasks were counted here too until both went (room programs plan, Task 12), and
+    /// so was a production of a stated number of runs until a facility that is not a room could hold
+    /// nothing but its standing order (ruling R31, Task 12 fix round 1): a room's job is an order's, and
+    /// no other production has an end.
     /// </para>
     /// </summary>
-    private static IEnumerable<TaskInstanceState> QueuedByHand(WorldSnapshot snapshot)
+    private static IEnumerable<TaskInstanceState> WorkWithAnEnd(WorldSnapshot snapshot)
     {
-        var planned = snapshot.Plans.SelectMany(p => p.SpawnedTasks).ToHashSet();
+        var jobs = snapshot.Orders.SelectMany(o => o.Jobs.Select(j => j.Id)).ToHashSet();
         return snapshot.Tasks.Where(t =>
             t.State != TaskState.Complete
-            && !planned.Contains(t.Id)
-            && t.Action is Transfer { Quantity: not null } or Produce { Runs: not null });
+            && !jobs.Contains(t.Id)
+            && t.Purpose is HaulPurpose.None or HaulPurpose.Unload
+            && t.Action is Transfer { Quantity: not null });
     }
 
     /// <summary>
     /// Whether a wait that was on in <paramref name="before"/> has finished in <paramref name="now"/>:
-    /// a mission that was under way is Delivered or Cancelled, or a plan that was Active is not, or
-    /// work queued by hand that had an end has finished, and no craft is away.
+    /// a mission that was under way is Delivered or Cancelled, or an order that was under way is not,
+    /// or an unloading or other work that had an end has finished, and no craft is away.
     /// <para>
-    /// A plan finishing is ignored while any mission is under way in <paramref name="now"/>. A
+    /// An order finishing is ignored while any mission is under way in <paramref name="now"/>. A
     /// fast-forward goes through a wait (publisher demo spec, D4), and a trip is the wait the
-    /// presenter pressed it for. The presenter's scripted path has no plan running when a craft
-    /// leaves, but a presenter who orders something just before launching does (the suite's case
-    /// orders Matter Mix to the other pad as the craft leaves): that plan finishes part way through
-    /// the flight and no beat waits on it, so ending there would stop the press mid-trip and take
-    /// a second to finish it.
+    /// presenter pressed it for. The presenter's scripted path has no order running when a craft
+    /// leaves, but a presenter who orders something just before launching does: that order finishes
+    /// part way through the flight and no beat waits on it, so ending there would stop the press
+    /// mid-trip and take a second to finish it.
     /// </para>
-    /// A mission or plan that appeared since, or was already finished, is not an end: only a wait
+    /// A mission or order that appeared since, or was already finished, is not an end: only a wait
     /// that was seen running can be seen to stop.
     /// </summary>
     public static bool WaitEnded(WorldSnapshot before, WorldSnapshot now)
@@ -84,24 +100,21 @@ public static class FastForward
         if (now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
             return false;
 
-        foreach (var plan in before.Plans)
+        foreach (var order in Running(before))
         {
-            if (plan.State != PlanState.Active)
-                continue;
-
-            var after = now.Plans.FirstOrDefault(p => p.Id == plan.Id);
-            if (after is null || after.State != PlanState.Active)
+            var after = now.Orders.FirstOrDefault(o => o.Id == order.Id);
+            if (after is null || after.State != OrderState.Active)
                 return true;
         }
 
         // A task the registry has retired out of the snapshot's window is finished too. The earlier
-        // snapshot is read first: this runs once a tick of a press, and an assembly or plan wait
-        // has no work queued by hand, so the later one is then never read.
-        var waiting = QueuedByHand(before).Select(t => t.Id).ToList();
+        // snapshot is read first: this runs once a tick of a press, and an assembly wait has no
+        // other work with an end, so the later one is then never read.
+        var waiting = WorkWithAnEnd(before).Select(t => t.Id).ToList();
         if (waiting.Count == 0)
             return false;
 
-        var unfinished = QueuedByHand(now).Select(t => t.Id).ToHashSet();
+        var unfinished = WorkWithAnEnd(now).Select(t => t.Id).ToHashSet();
         return waiting.Any(id => !unfinished.Contains(id));
     }
 

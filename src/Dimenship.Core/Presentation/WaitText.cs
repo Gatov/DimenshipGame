@@ -1,0 +1,597 @@
+using System.Globalization;
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Presentation;
+
+/// <summary>
+/// A room's wait and an order plan's warnings in the player's words (room programs spec, Decisions 1,
+/// 5, 6 and 11): <c>WAITING FOR DELIVERY</c>, <c>NEEDS 2 COMPONENTS · NOBODY IS MAKING THEM</c>,
+/// <c>WILL OVERFILL STORAGE</c>. Projected from the snapshot and the catalog and thrown away, as the
+/// old rules' wait causes were until they went (room programs plan, Task 12).
+/// <para>
+/// <b>Readings, never rules.</b> The kernel names why a room waits (<see cref="RoomWait"/>, with what is
+/// missing and whether help is coming); everything here only words that answer, and where the snapshot
+/// can say more (the help is goods already on their way, two rooms wait on each other, the only makers
+/// are stopped by a full storage) it says that instead. Nothing a room does depends on these words, so a
+/// reading that grew a rule of its own would be a cause the player reads and the kernel never acts on.
+/// Where the snapshot cannot support a sharper reading, the plain one stands: a guess shown as a cause
+/// is the lie Decision 6 exists to prevent.
+/// </para>
+/// <para>
+/// One place for every sentence, because the room inspector, the order composer and the replay all
+/// show them, and a second copy of a sentence in a view is a sentence that drifts.
+/// </para>
+/// </summary>
+public static class WaitText
+{
+    /// <summary>
+    /// A room's wait from its own reading alone: what the kernel named, and nothing worked out from the
+    /// rest of the vessel. <see cref="For(WorldSnapshot, ContentCatalog, ExecutorId)"/> is the fuller
+    /// reading a screen shows; this is what it falls back to.
+    /// </summary>
+    public static string For(RoomState room, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        // Scrap a cancel left is put down before the room does anything else, and goods leaving is
+        // what the room then reads; the player is told the cause they set off. A full storage is still
+        // named as such, because that is the one the player must act on.
+        if (room.PendingScrap > 0 && room.Wait == RoomWait.GoodsLeaving)
+        {
+            return "CLEARING SCRAP";
+        }
+
+        return room.Wait switch
+        {
+            RoomWait.None => "WORKING",
+            RoomWait.NoOrders => "NO ORDERS",
+            RoomWait.OrdersHeld => "ORDERS HELD",
+            RoomWait.WaitingForDelivery => "WAITING FOR DELIVERY",
+            RoomWait.ChangingOver => "CHANGING OVER",
+            RoomWait.MissingMaterial => Missing(room, catalog, help: null),
+            RoomWait.StorageFull => "STORAGE FULL",
+            RoomWait.NoPower => "NO POWER",
+            RoomWait.GoodsLeaving => "FINISHED GOODS ARE LEAVING",
+            _ => throw new ArgumentOutOfRangeException(nameof(room), room.Wait, "A room wait with no words."),
+        };
+    }
+
+    /// <summary>
+    /// A share of a room's time as TIME names it. A category a room's wait counts under is named as the
+    /// wait line names that wait (<c>NO POWER</c>, <c>WAITING FOR DELIVERY</c>), so the two readings beside
+    /// each other in the inspector never name one thing two ways: TIME once read <c>SHORT OF POWER</c> under
+    /// a wait reading <c>NO POWER</c> (task 11 fix round 1, item 8; the plan's copy is <c>NO POWER</c>).
+    /// </summary>
+    public static string Time(UtilizationCategory category) => category switch
+    {
+        UtilizationCategory.Working => "WORKING",
+        UtilizationCategory.Idle => "IDLE",
+        UtilizationCategory.WaitingForDelivery => "WAITING FOR DELIVERY",
+        UtilizationCategory.MissingMaterial => "MISSING MATERIAL",
+        UtilizationCategory.StorageFull => "STORAGE FULL",
+        UtilizationCategory.Throttled => "NO POWER",
+        UtilizationCategory.SwitchingOver => "CHANGING OVER",
+        UtilizationCategory.Held => "HELD",
+        // Visibly unworded rather than blank, or a throw out of a screen's render.
+        _ => $"UNWORDED ({category.ToString().ToUpperInvariant()})",
+    };
+
+    /// <summary>
+    /// A room's wait as a screen shows it: <see cref="For(RoomState, ContentCatalog)"/>, sharpened by what
+    /// the snapshot shows of the rest of the vessel when the room lacks material. Throws for an executor
+    /// the snapshot does not have; answers the plain reading's <c>NO ORDERS</c> for one that is not a room.
+    /// </summary>
+    public static string For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == room)
+            ?? throw new KeyNotFoundException($"No executor '{room}' in this snapshot.");
+        if (executor.Room is not { } state)
+        {
+            return "NO ORDERS";
+        }
+
+        return state is { Wait: RoomWait.MissingMaterial, Missing: not null }
+            ? Missing(state, catalog, Help(snapshot, catalog, executor))
+            : For(state, catalog);
+    }
+
+    /// <summary>
+    /// What a plan warns of before approval, in this order: material only mining brings, or nothing
+    /// aboard makes (Decision 1); stock other unfinished orders also count on (Decision 6); hydrogen the
+    /// passive source has still to gather; and storage it would overfill (Decision 5). Warnings never
+    /// stop approval: the plan's <see cref="OrderPlan.Refusal"/> does, and is shown in its own words.
+    /// </summary>
+    public static IReadOnlyList<string> Warnings(OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        var warnings = new List<string>();
+        foreach (var shortage in plan.Shortages)
+        {
+            if (catalog.Item(shortage.Item) is not { } item)
+            {
+                continue;
+            }
+
+            // The room's own test (Missing): NOTHING ABOARD MAKES only when no recipe in the catalog
+            // makes it, locked or not; an item a locked recipe makes can be made once it is opened.
+            warnings.Add(Mined(catalog, shortage.Item) ? $"NEEDS {Amount(item, shortage.Quantity)}: MINING ONLY"
+                : NothingMakes(catalog, shortage.Item) ? $"NOTHING ABOARD MAKES {Upper(item)}"
+                : $"NEEDS {Amount(item, shortage.Quantity)} · NOBODY IS MAKING {Pronoun(item, shortage.Quantity)}");
+        }
+
+        foreach (var use in plan.Uses)
+        {
+            if (use.AlsoCountedOnBy.Count == 0 || catalog.Item(use.Item) is not { } item)
+            {
+                continue;
+            }
+
+            var others = use.AlsoCountedOnBy.Select(id => OrderList.NameOf(snapshot, catalog, id)).ToList();
+            var verb = others.Count == 1 ? "NEEDS" : "NEED";
+            warnings.Add($"USES {Amount(item, use.Quantity)} FROM STORAGE · {Join(others)} {verb} {Pronoun(item, use.Quantity)} TOO");
+        }
+
+        foreach (var (item, shortfall) in PassiveShortfalls(plan, snapshot, catalog))
+        {
+            var gather = TicksToGather(snapshot, catalog, item.Id, shortfall);
+            warnings.Add(gather is { } ticks
+                ? $"NEEDS {Amount(item, shortfall)} · ABOUT {Duration(ticks)} TO GATHER"
+                : $"NEEDS {Amount(item, shortfall)} · STILL TO BE GATHERED");
+        }
+
+        if (plan.WillOverfillStorage)
+        {
+            warnings.Add("WILL OVERFILL STORAGE");
+        }
+
+        return warnings;
+    }
+
+    /// <summary>
+    /// An order sending goods to a slot whose jobs are made and whose goods are not in storage for it
+    /// (final fix wave, item 1): <c>WAITING: NONE IN STORAGE · NOBODY IS MAKING THEM</c> (IT for a weighed
+    /// amount or one piece still to arrive), or with <c>ON THE WAY</c> or <c>BEING MADE</c> when the kernel
+    /// says help is coming (<see cref="OrderReading.HelpComing"/>), split as a room's wait is: ON THE WAY
+    /// when no room's job and no passive source makes it and goods already made are going home, BEING
+    /// MADE otherwise. It only words the kernel's answer; nothing is repaired, and the order still waits.
+    /// </summary>
+    public static string Undelivered(OrderReading order, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        const string none = "WAITING: NONE IN STORAGE";
+        var item = order.Goal.Item;
+        if (!order.HelpComing)
+        {
+            var left = order.Goal.Quantity - order.Delivered;
+            return $"{none} · NOBODY IS MAKING {(catalog.Item(item) is { } definition ? Pronoun(definition, left) : "IT")}";
+        }
+
+        var onTheWay = RoomsMaking(snapshot, catalog, item, except: null).Count == 0
+            && PassiveMakers(snapshot, catalog, item).Count == 0
+            && GoingHome(snapshot, catalog, item);
+        return onTheWay ? $"{none} · ON THE WAY" : $"{none} · BEING MADE";
+    }
+
+    // ---- The missing-material reading -----------------------------------------------------------
+
+    /// <summary>What the snapshot shows of the help a room waiting on an item can expect.</summary>
+    private enum HelpKind
+    {
+        /// <summary>A job is making it, a passive source gathers it, or the snapshot cannot tell more.</summary>
+        BeingMade,
+
+        /// <summary>Nothing is making it; some already made is on its way home to storage (a return or an unloading).</summary>
+        OnTheWay,
+
+        /// <summary>Its makers are rooms that each wait, in the end, on one of the others.</summary>
+        Loop,
+
+        /// <summary>Every maker is stopped by a full storage.</summary>
+        StorageFull,
+    }
+
+    private sealed record HelpReading(HelpKind Kind, IReadOnlyList<string> Rooms);
+
+    private static string Missing(RoomState room, ContentCatalog catalog, HelpReading? help)
+    {
+        if (room.Missing is not { } missing || catalog.Item(missing.Item) is not { } item)
+        {
+            return "WAITING FOR MATERIAL";
+        }
+
+        var needs = $"NEEDS {Amount(item, missing.Quantity)}";
+        if (!room.SomebodyIsMakingIt)
+        {
+            // A mined material reads as the composer's warning does (Warnings, below), so the room and
+            // the plan never word one shortage two ways (fix round 1, item 5). Help coming (ON THE WAY,
+            // a loop) is read first, in the branch below, because the kernel says some is.
+            return Mined(catalog, missing.Item) ? $"{needs}: MINING ONLY"
+                : NothingMakes(catalog, missing.Item)
+                ? $"{needs} · NOTHING ABOARD MAKES {Pronoun(item, missing.Quantity)}"
+                : $"{needs} · NOBODY IS MAKING {Pronoun(item, missing.Quantity)}";
+        }
+
+        return help?.Kind switch
+        {
+            HelpKind.OnTheWay => $"{needs} · ON THE WAY",
+            HelpKind.Loop => $"{needs} · {Join(help.Rooms)} ARE WAITING ON EACH OTHER",
+            HelpKind.StorageFull => $"{needs} · STORAGE IS FULL",
+            _ => $"{needs} · BEING MADE",
+        };
+    }
+
+    /// <summary>
+    /// What the snapshot shows of the help the kernel says is coming for a waiting room. Read only when
+    /// the kernel says some is: when it says none, nothing here could make it come.
+    /// <para>
+    /// Two readings of goods already made are kept apart. <see cref="InHand"/> is the kernel's own
+    /// <c>OnItsWayToStorage</c> (Scrap waiting in a room, a return or an unloading not yet landed, a cut
+    /// call's cargo going back, a run of an order's job in hand or waiting to be put down, whatever its
+    /// order): any of it means the room is not stuck, so it
+    /// rules out the loop reading. <see cref="GoingHome"/> is the narrower ON THE WAY: only goods made and
+    /// travelling home (and Scrap waiting to go), never a run still being made, which reads BEING MADE,
+    /// and never a standing transfer, which is not goods the vessel made for anyone.
+    /// </para>
+    /// </summary>
+    private static HelpReading? Help(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
+    {
+        if (waiting.Room is not { SomebodyIsMakingIt: true, Missing: { } missing })
+        {
+            return null;
+        }
+
+        var item = missing.Item;
+        var makers = RoomsMaking(snapshot, catalog, item, waiting.Id);
+        var passive = PassiveMakers(snapshot, catalog, item);
+        var goingHome = GoingHome(snapshot, catalog, item);
+
+        if (makers.Count == 0 && passive.Count == 0)
+        {
+            return goingHome ? new HelpReading(HelpKind.OnTheWay, Array.Empty<string>()) : null;
+        }
+
+        if (passive.Count == 0 && !InHand(snapshot, catalog, item) && Loop(snapshot, catalog, waiting) is { Count: > 0 } loop)
+        {
+            return new HelpReading(HelpKind.Loop, loop);
+        }
+
+        var holdFull = HoldIsFull(snapshot);
+        if ((!goingHome || holdFull)
+            && makers.All(m => m.Room?.Wait == RoomWait.StorageFull)
+            && passive.All(p => holdFull || p.BlockReason == PostponeReason.DestinationFull))
+        {
+            return new HelpReading(HelpKind.StorageFull, Array.Empty<string>());
+        }
+
+        return new HelpReading(HelpKind.BeingMade, Array.Empty<string>());
+    }
+
+    /// <summary>
+    /// The rooms other than <paramref name="except"/> with a job of an unfinished order not held that
+    /// still has a run to make <paramref name="item"/>, in declaration order: the jobs the kernel counts
+    /// as help coming. A job in the waiting room itself sits behind the job that waits; an order waiting
+    /// on its delivery passes no room over (<paramref name="except"/> null).
+    /// </summary>
+    private static IReadOnlyList<ExecutorState> RoomsMaking(
+        WorldSnapshot snapshot, ContentCatalog catalog, ItemId item, ExecutorId? except)
+    {
+        var rooms = new HashSet<ExecutorId>();
+        foreach (var order in snapshot.Orders)
+        {
+            if (order.State != OrderState.Active || order.Held)
+            {
+                continue;
+            }
+
+            foreach (var job in order.Jobs)
+            {
+                if (job.Room != except && job.Made < job.Runs
+                    && catalog.Schematics.TryGet(job.Schematic, out var schematic) && schematic.Output.Item == item)
+                {
+                    rooms.Add(job.Room);
+                }
+            }
+        }
+
+        return snapshot.Executors.Where(e => rooms.Contains(e.Id)).ToList();
+    }
+
+    /// <summary>
+    /// Built facilities that run no program and are set up for a recipe making the item, in declaration
+    /// order: the hydrogen extractor, which gathers by itself (the kernel's <c>IsMadePassively</c>).
+    /// </summary>
+    private static IReadOnlyList<ExecutorState> PassiveMakers(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
+        snapshot.Executors.Where(e => e is { Built: true, Room: null, Configured: { } configured }
+                && e.Type != FacilityType.MissionDock
+                && catalog.Schematics.TryGet(configured, out var schematic) && schematic.Output.Item == item)
+            .ToList();
+
+    /// <summary>
+    /// Whether some of the item is made and going home to the main storage: Scrap a cancel left in a room,
+    /// which goes home as an ordinary return once put down, a room's return or a pad's unloading into
+    /// the main storage not yet fully landed, cargo aboard a call cut short that goes back to storage
+    /// as it lands (<see cref="TaskInstanceState.GoingHome"/>, Task 12, C), or goods in a room that it
+    /// sends home at the end of this tick and no return carries yet (<see cref="RoomState.SendingHome"/>,
+    /// fix round 3). A standing transfer the
+    /// scenario seeded is not counted: nothing says its goods were made for anyone, and the kernel does
+    /// not count it either.
+    /// </summary>
+    private static bool GoingHome(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
+    {
+        if (item == catalog.Scrap && snapshot.Executors.Any(e => e.Room is { PendingScrap: > 0 }))
+        {
+            return true;
+        }
+
+        if (snapshot.Executors.Any(e => e.Room is { } room && room.SendingHome.Any(g => g.Item == item)))
+        {
+            return true;
+        }
+
+        return snapshot.Hold is { } hold && snapshot.Tasks.Any(t => t.State != TaskState.Complete
+            && t.Action is Transfer { Quantity: { } quantity } transfer && transfer.Item == item
+            && (t.Purpose is HaulPurpose.Return or HaulPurpose.Unload && transfer.To == hold && t.MovedQuantity < quantity
+                || t.GoingHome));
+    }
+
+    /// <summary>
+    /// The kernel's <c>OnItsWayToStorage</c> read off the snapshot: goods going home
+    /// (<see cref="GoingHome"/>), or a run of the item in hand or waiting to be put down that is a job of
+    /// an order, whatever that order's state. Help in hand: a room waiting on it is not stuck. A run that
+    /// is no order's job is not counted, as the kernel does not count it: read as help, it hid a loop the
+    /// kernel says nobody will break.
+    /// </summary>
+    private static bool InHand(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
+        GoingHome(snapshot, catalog, item)
+        || snapshot.Executors.Any(e => e.RunOutput is { } output && output.Item == item
+            && e.CurrentTask is { } task && snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == task)));
+
+    private static bool HoldIsFull(WorldSnapshot snapshot) =>
+        snapshot.Hold is { } hold
+        && snapshot.Storages.FirstOrDefault(s => s.Id == hold) is { FillPermille: >= StorageArchetype.FullHold };
+
+    /// <summary>
+    /// The loop the waiting room is stuck on, by label, or none. The stuck rooms are those that lack
+    /// material with no passive source and no help in hand, and whose every maker is itself stuck: the
+    /// largest such set, found by striking out, until none is left to strike, any room one of whose makers
+    /// is not in it. A stuck room waits only on stuck rooms, so following its makers always comes to a loop.
+    /// <para>
+    /// A room on a loop (it can reach itself back through its makers) names its loop, the rooms that reach
+    /// it and that it reaches, in the order it reaches them and itself last. A room behind a loop is not
+    /// in it and nothing it does could free it, so it names the first loop it reaches and not itself. Only
+    /// one loop is ever named: a loop that reaches another, which never reaches back, is a second loop, and
+    /// merging them would send the player to break a loop that is not theirs to break.
+    /// </para>
+    /// </summary>
+    private static IReadOnlyList<string> Loop(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
+    {
+        var makersOf = new Dictionary<ExecutorId, IReadOnlyList<ExecutorState>>();
+        foreach (var executor in snapshot.Executors)
+        {
+            if (executor.Room is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Missing: { } missing }
+                && PassiveMakers(snapshot, catalog, missing.Item).Count == 0
+                && !InHand(snapshot, catalog, missing.Item))
+            {
+                makersOf[executor.Id] = RoomsMaking(snapshot, catalog, missing.Item, executor.Id);
+            }
+        }
+
+        var stuck = makersOf.Where(m => m.Value.Count > 0).Select(m => m.Key).ToHashSet();
+        bool struck;
+        do
+        {
+            struck = stuck.RemoveWhere(id => makersOf[id].Any(maker => !stuck.Contains(maker.Id))) > 0;
+        }
+        while (struck);
+
+        if (!stuck.Contains(waiting.Id))
+        {
+            return Array.Empty<string>();
+        }
+
+        // Every stuck room the waiting room reaches through its makers, in the order it reaches them:
+        // breadth first, each room's makers in declaration order.
+        var reach = Reach(makersOf, waiting.Id);
+        var onLoop = reach.Contains(waiting.Id);
+        var loopOf = onLoop ? waiting.Id : reach.First(id => Reach(makersOf, id).Contains(id));
+        var members = Reach(makersOf, loopOf).Where(id => Reach(makersOf, id).Contains(loopOf)).ToHashSet();
+
+        var labels = snapshot.Executors.ToDictionary(e => e.Id, e => e.Label.ToUpperInvariant());
+        var named = reach.Where(id => id != waiting.Id && members.Contains(id)).Select(id => labels[id]).ToList();
+        if (onLoop)
+        {
+            named.Add(labels[waiting.Id]);
+        }
+
+        return named;
+    }
+
+    /// <summary>
+    /// The rooms <paramref name="from"/> reaches through its makers, breadth first in declaration order,
+    /// not counting itself unless a path leads back to it.
+    /// </summary>
+    private static List<ExecutorId> Reach(IReadOnlyDictionary<ExecutorId, IReadOnlyList<ExecutorState>> makersOf, ExecutorId from)
+    {
+        var order = new List<ExecutorId>();
+        var seen = new HashSet<ExecutorId>();
+        var queue = new Queue<ExecutorId>();
+        queue.Enqueue(from);
+        while (queue.Count > 0)
+        {
+            foreach (var maker in makersOf[queue.Dequeue()])
+            {
+                if (seen.Add(maker.Id))
+                {
+                    order.Add(maker.Id);
+                    queue.Enqueue(maker.Id);
+                }
+            }
+        }
+
+        return order;
+    }
+
+    // ---- Planning's passive shortfall -----------------------------------------------------------
+
+    /// <summary>
+    /// Each passively made item the plan needs beyond what storage has free, in the order the plan
+    /// first uses it. Planning leaves such an item neither a job nor a shortage, since it comes by
+    /// itself, so a plan on hydrogen the extractor has yet to gather read as covered.
+    /// </summary>
+    private static IEnumerable<(ItemDefinition Item, long Shortfall)> PassiveShortfalls(
+        OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        var need = new Dictionary<ItemId, long>();
+        var order = new List<ItemId>();
+        void Add(ItemId item, long quantity)
+        {
+            if (PassiveMakers(snapshot, catalog, item).Count == 0)
+            {
+                return;
+            }
+
+            if (!need.ContainsKey(item))
+            {
+                order.Add(item);
+                need[item] = 0;
+            }
+
+            need[item] += quantity;
+        }
+
+        if (plan.Request.Recipe is null && plan.Jobs.All(j =>
+                !catalog.Schematics.TryGet(j.Schematic, out var made) || made.Output.Item != plan.Request.Goal.Item))
+        {
+            Add(plan.Request.Goal.Item, plan.Request.Goal.Quantity);
+        }
+
+        foreach (var job in plan.Jobs)
+        {
+            if (catalog.Schematics.TryGet(job.Schematic, out var schematic))
+            {
+                foreach (var input in schematic.Inputs)
+                {
+                    Add(input.Item, input.Quantity * job.Runs);
+                }
+            }
+        }
+
+        foreach (var item in order)
+        {
+            var used = plan.Uses.Where(u => u.Item == item).Sum(u => u.Quantity);
+            var shortfall = need[item] - used;
+            if (shortfall > 0 && catalog.Item(item) is { } definition)
+            {
+                yield return (definition, shortfall);
+            }
+        }
+    }
+
+    /// <summary>
+    /// How long the passive sources making the item take to gather <paramref name="quantity"/>, from
+    /// their own rate: one run's output over one run's ticks, read off the run in progress, or off the
+    /// catalog when none is. Null when no rate can be read.
+    /// </summary>
+    private static long? TicksToGather(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item, long quantity)
+    {
+        var perTickNumerator = 0L;
+        var perTickDenominator = 1L;
+        foreach (var source in PassiveMakers(snapshot, catalog, item))
+        {
+            var schematic = catalog.Schematics.Get(source.Configured!.Value);
+            var runTicks = source.RunTicksTotal > 0 ? source.RunTicksTotal : CatalogRunTicks(catalog, schematic);
+            if (runTicks <= 0)
+            {
+                continue;
+            }
+
+            // Rates summed as fractions over a common denominator: integers only.
+            perTickNumerator = perTickNumerator * runTicks + schematic.Output.Quantity * perTickDenominator;
+            perTickDenominator *= runTicks;
+        }
+
+        return perTickNumerator <= 0 ? null : IntMath.CeilDiv(quantity * perTickDenominator, perTickNumerator);
+    }
+
+    private static long CatalogRunTicks(ContentCatalog catalog, SchematicDefinition schematic)
+    {
+        var archetype = catalog.Facilities.FirstOrDefault(f => !f.Commandable && f.Type == schematic.RequiredFacilityType);
+        return archetype is null || archetype.WorkRatePerTick <= 0
+            ? 0
+            : IntMath.CeilDiv(schematic.EffortPerRun.Value, archetype.WorkRatePerTick);
+    }
+
+    /// <summary>About how long, in the largest unit that reads well: minutes below two hours, hours from there.</summary>
+    private static string Duration(long ticks)
+    {
+        var minutes = (ticks + Units.TicksPerMinute / 2) / Units.TicksPerMinute;
+        if (ticks < 2 * Units.TicksPerHour)
+        {
+            minutes = Math.Max(1, minutes);
+            return minutes == 1 ? "1 MINUTE" : $"{minutes.ToString("N0", CultureInfo.InvariantCulture)} MINUTES";
+        }
+
+        var hours = (ticks + Units.TicksPerHour / 2) / Units.TicksPerHour;
+        return $"{hours.ToString("N0", CultureInfo.InvariantCulture)} HOURS";
+    }
+
+    // ---- Words ----------------------------------------------------------------------------------
+
+    /// <summary>Whether some site's yield brings the item: material only mining fetches.</summary>
+    private static bool Mined(ContentCatalog catalog, ItemId item) =>
+        catalog.Strata.Any(site => site.Yields.Any(y => y.Item == item));
+
+    /// <summary>
+    /// Whether nothing aboard can bring the item at all: no recipe makes it and no site yields it.
+    /// Scrap, which only a cancel leaves (random play's finding 5).
+    /// </summary>
+    private static bool NothingMakes(ContentCatalog catalog, ItemId item) =>
+        catalog.Schematics.ForOutput(item).Count == 0 && !Mined(catalog, item);
+
+    /// <summary>
+    /// An amount in the player's words: <c>1,200 kg MATTER MIX</c> for a weighed item, <c>2 COMPONENTS</c>
+    /// and <c>1 COMPONENT</c> for a counted one, its digits from <see cref="ItemQuantity.Short"/>.
+    /// </summary>
+    internal static string Amount(ItemDefinition item, long milliUnits)
+    {
+        var quantity = ItemQuantity.Short(item, milliUnits);
+        if (item.Unit == ItemUnit.Kilogram)
+        {
+            return $"{quantity} {Upper(item)}";
+        }
+
+        return $"{quantity.Replace("×", string.Empty, StringComparison.Ordinal)} {(milliUnits == Units.MilliPerUnit ? Upper(item) : Plural(item))}";
+    }
+
+    /// <summary>The item's label in capitals, for the player's sentences.</summary>
+    internal static string Upper(ItemDefinition item) => item.Label.ToUpperInvariant();
+
+    /// <summary>A counted item's label for more than one, in capitals: <c>BULKHEADS</c>, <c>ROBOT MODULES</c>.</summary>
+    internal static string Plural(ItemDefinition item) =>
+        item.Unit == ItemUnit.Kilogram ? Upper(item) : Upper(item) + "S";
+
+    /// <summary><c>IT</c> for a weighed amount or one piece, <c>THEM</c> for several pieces.</summary>
+    private static string Pronoun(ItemDefinition item, long milliUnits) =>
+        item.Unit == ItemUnit.Kilogram || milliUnits <= Units.MilliPerUnit ? "IT" : "THEM";
+
+    /// <summary><c>A</c>, <c>A AND B</c>, <c>A, B AND C</c>.</summary>
+    private static string Join(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => string.Empty,
+        1 => names[0],
+        _ => string.Join(", ", names.Take(names.Count - 1)) + " AND " + names[^1],
+    };
+}

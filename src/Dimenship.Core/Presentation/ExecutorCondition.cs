@@ -52,6 +52,12 @@ public enum ExecutorStanding
 /// the journal and wrong for the card: the full buffer is the one the player has to act on (K8
 /// review, Open).
 /// </para>
+/// <para>
+/// <b>A room stands as its wait says</b> (room programs spec, Decision 11), with orders or without, since
+/// every room runs its program: the kernel's <see cref="RoomState.Wait"/> is the one answer,
+/// and reading the tasks instead took a job's old postponement, for room it found a tick later, as
+/// output the room could not put down while it was only waiting for its next kit.
+/// </para>
 /// </summary>
 /// <param name="Setup">The schematic the facility is set up for, or null if never configured.</param>
 /// <param name="SwitchingTo">The setup a changeover in progress is loading.</param>
@@ -64,6 +70,30 @@ public sealed record ExecutorCondition(
     long ChangeoverTicksRemaining,
     long ChangeoverTicksTotal)
 {
+    /// <summary>
+    /// A room's wait in the player's words (<see cref="WaitText.For(WorldSnapshot, Content.ContentCatalog, ExecutorId)"/>),
+    /// when its standing was read from that wait and is one the player must read a cause for (waiting,
+    /// held, throttled or blocked); null otherwise, and always null from the catalog-free
+    /// <see cref="For(WorldSnapshot, ExecutorId)"/>. The card and the inspector show this and not
+    /// <see cref="Reason"/>, because no postponement reason says a kit is on its line or finished goods
+    /// are leaving, and the nearest one, missing input, is a cause the room does not have.
+    /// </summary>
+    public string? Cause { get; init; }
+
+    /// <summary>
+    /// <see cref="For(WorldSnapshot, ExecutorId)"/> with a room's <see cref="Cause"/> worded, which needs the
+    /// catalog for the items a room lacks.
+    /// </summary>
+    public static ExecutorCondition For(WorldSnapshot snapshot, Content.ContentCatalog catalog, ExecutorId id)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var condition = For(snapshot, id);
+        var readFromWait = snapshot.Executors.First(e => e.Id == id) is { Built: true, Room: not null };
+        return readFromWait && condition.Standing is not (ExecutorStanding.Working or ExecutorStanding.Idle or ExecutorStanding.ChangingOver)
+            ? condition with { Cause = WaitText.For(snapshot, catalog, id) }
+            : condition;
+    }
+
     public static ExecutorCondition For(WorldSnapshot snapshot, ExecutorId id)
     {
         var executor = snapshot.Executors.FirstOrDefault(e => e.Id == id)
@@ -88,6 +118,24 @@ public sealed record ExecutorCondition(
             return (ExecutorStanding.Unbuilt, null);
         }
 
+        if (executor.Room is { } room)
+        {
+            return room.Wait switch
+            {
+                RoomWait.None => (ExecutorStanding.Working, null),
+                RoomWait.NoOrders => (ExecutorStanding.Idle, null),
+                RoomWait.ChangingOver => (ExecutorStanding.ChangingOver, null),
+                RoomWait.OrdersHeld => (ExecutorStanding.Held, PostponeReason.SafetyLock),
+                RoomWait.StorageFull => (ExecutorStanding.Blocked, PostponeReason.DestinationFull),
+                RoomWait.NoPower => (ExecutorStanding.Throttled, PostponeReason.InsufficientEnergy),
+                RoomWait.MissingMaterial => (ExecutorStanding.Waiting, PostponeReason.InsufficientInputMaterial),
+
+                // A kit on its line, or finished goods on their way out: waiting, for no reason a
+                // postponement names. Missing input was the nearest, and it is a cause the room does not have.
+                _ => (ExecutorStanding.Waiting, null),
+            };
+        }
+
         switch (executor.Status)
         {
             case ExecutorStatus.RunningTask:
@@ -104,7 +152,7 @@ public sealed record ExecutorCondition(
         {
             if (task.Executor == executor.Id
                 && task is { State: TaskState.Postponed, LastReason: { } taskReason }
-                && Category(taskReason) == UtilizationCategory.WaitingOutput)
+                && Category(taskReason) == UtilizationCategory.StorageFull)
             {
                 return (ExecutorStanding.Blocked, taskReason);
             }
@@ -117,8 +165,8 @@ public sealed record ExecutorCondition(
 
         return Category(reason) switch
         {
-            UtilizationCategory.WaitingInput => (ExecutorStanding.Waiting, reason),
-            UtilizationCategory.WaitingOutput => (ExecutorStanding.Blocked, reason),
+            UtilizationCategory.MissingMaterial => (ExecutorStanding.Waiting, reason),
+            UtilizationCategory.StorageFull => (ExecutorStanding.Blocked, reason),
             UtilizationCategory.Throttled => (ExecutorStanding.Throttled, reason),
             _ => (ExecutorStanding.Held, reason),
         };

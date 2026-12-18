@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -14,6 +15,12 @@ public class FastForwardTests
     private static readonly MissionProgram NoProgram = new(Array.Empty<MissionRule>());
 
     private sealed class Reached : Exception;
+
+    /// <summary>ASSEMBLE's order for one extraction bot, as the Loadouts mock places it.</summary>
+    private static Command AssembleABot(SimulationEngine engine) =>
+        new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Request));
+
+    private static bool AnOrderActive(WorldSnapshot snapshot) => snapshot.Orders.Any(o => o.State == OrderState.Active);
 
     /// <summary>
     /// The shipped vessel at the first tick the presenter's path shows a rift mission still
@@ -43,15 +50,17 @@ public class FastForwardTests
 
     /// <summary>
     /// <see cref="WithARiftLaunched"/>, with twenty Matter Mix ordered to Launch Pad 2 as the craft
-    /// leaves: a plan that finishes while the craft is away. The presenter's own path leaves none
+    /// leaves: an order that finishes while the craft is away. The presenter's own path leaves none
     /// running at launch once each bot beat waits for its assembly order to finish, so the case is
     /// built here.
     /// </summary>
     private static SimulationEngine WithARiftLaunchedAndAnOrderRunning()
     {
         var engine = WithARiftLaunched();
-        Assert.That(engine.Execute(new OrderGoal(new ItemAmount(new ItemId("matter_mix"), 20_000), new StorageId("dock_b_hold"))), Is.Not.InstanceOf<CommandRefused>());
-        Assert.That(engine.Snapshot.Plans.Any(p => p.State == PlanState.Active), Is.True);
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
+            new OrderRequest(new ItemAmount(new ItemId("matter_mix"), 20_000), new StorageId("dock_b_hold")))));
+        Assert.That(placed, Is.Not.InstanceOf<CommandRefused>(), (placed as CommandRefused)?.Reason);
+        Assert.That(AnOrderActive(engine.Snapshot), Is.True);
         return engine;
     }
 
@@ -74,10 +83,10 @@ public class FastForwardTests
         var engine = vessel.Engine;
         Missions.LaunchFromDockA(vessel);
 
-        var completedBefore = engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete);
+        var completedBefore = engine.Snapshot.Orders.Count(o => o.State == OrderState.Complete);
         Missions.AdvanceUntilAllHome(engine);
 
-        Assert.That(engine.Snapshot.Plans.Count(p => p.State == PlanState.Complete), Is.EqualTo(completedBefore));
+        Assert.That(engine.Snapshot.Orders.Count(o => o.State == OrderState.Complete), Is.EqualTo(completedBefore));
     }
 
     /// <summary>The shipped vessel the tick the rift craft is home, before anything is unloaded.</summary>
@@ -104,19 +113,18 @@ public class FastForwardTests
     }
 
     /// <summary>
-    /// UNLOAD TO HOLD queues its transfers by hand, with no plan, and F8 used to see nothing under
-    /// way there and advance nothing: the presenter then watched 80 Matter Mix crawl down a
-    /// half-unit-a-tick line for 160 ticks, half a minute at the demo speed, with nothing to press.
+    /// UNLOAD TO HOLD is no order, and F8 once saw nothing under way there and advanced nothing: the
+    /// presenter then watched 80 Matter Mix crawl down a half-unit-a-tick line for 160 ticks, half a
+    /// minute at the demo speed, with nothing to press.
     /// </summary>
     [Test]
-    public void FastForward_RunsAnUnloadQueuedByHand_ToItsEnd()
+    public void FastForward_RunsAnUnloading_ToItsEnd()
     {
         var (engine, _) = WithTheRiftCraftHome();
         var padHold = new StorageId("dock_a_hold");
-        var unloads = PadCargo.Unload(engine.Snapshot, Vessel.Scenario, padHold);
-        Assert.That(unloads, Is.Not.Empty);
-        foreach (var unload in unloads)
-            Assert.That(engine.Execute(unload), Is.Not.InstanceOf<CommandRefused>());
+        var unload = PadCargo.UnloadCommand(engine.Snapshot, new ExecutorId("dock_a"));
+        Assert.That(unload, Is.Not.Null);
+        Assert.That(engine.Execute(unload!), Is.Not.InstanceOf<CommandRefused>());
         Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
@@ -137,8 +145,7 @@ public class FastForwardTests
     {
         var (engine, director) = WithTheRiftCraftHome();
         director.Observe(engine.Snapshot, CorridorWatch.Preset, false);
-        foreach (var unload in PadCargo.Unload(engine.Snapshot, Vessel.Scenario, new StorageId("dock_a_hold")))
-            engine.Execute(unload);
+        engine.Execute(PadCargo.UnloadCommand(engine.Snapshot, new ExecutorId("dock_a"))!);
 
         var ticks = PressF8(engine, director);
 
@@ -162,10 +169,10 @@ public class FastForwardTests
     }
 
     [Test]
-    public void FastForward_StopsTheTickAnAssemblyPlanCompletes()
+    public void FastForward_StopsTheTickAnAssemblyOrderCompletes()
     {
         var engine = new Vessel().Engine;
-        Assert.That(engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(engine.Execute(AssembleABot(engine)), Is.Not.InstanceOf<CommandRefused>());
         Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
@@ -174,9 +181,9 @@ public class FastForwardTests
         Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
         Assert.That(engine.Snapshot.Tick, Is.EqualTo(ticks));
 
-        // One tick earlier, the same world still had the plan active.
+        // One tick earlier, the same world still had the order active.
         var replay = new Vessel().Engine;
-        replay.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
+        replay.Execute(AssembleABot(replay));
         replay.Advance(ticks - 1);
         Assert.That(RecipeOrder.UnderWay(replay.Snapshot, ExtractionBot), Is.True);
     }
@@ -188,21 +195,21 @@ public class FastForwardTests
         Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Preparing));
         var start = engine.Snapshot.Tick;
         var phases = new List<MissionPhase>();
-        var planWasActive = engine.Snapshot.Plans.Any(p => p.State == PlanState.Active);
-        var planLeftActiveMidTrip = false;
+        var orderWasActive = AnOrderActive(engine.Snapshot);
+        var orderLeftActiveMidTrip = false;
 
         var ticks = FastForward.Run(() => engine.Snapshot, () =>
         {
             engine.Advance(1);
             var mission = engine.Snapshot.Missions.Single(m => m.Site == Rift);
             phases.Add(mission.Phase);
-            var active = engine.Snapshot.Plans.Any(p => p.State == PlanState.Active);
-            if (planWasActive && !active && mission.Phase != MissionPhase.Delivered)
-                planLeftActiveMidTrip = true;
-            planWasActive = active;
+            var active = AnOrderActive(engine.Snapshot);
+            if (orderWasActive && !active && mission.Phase != MissionPhase.Delivered)
+                orderLeftActiveMidTrip = true;
+            orderWasActive = active;
         }, _ => false);
 
-        Assert.That(planLeftActiveMidTrip, Is.True,
+        Assert.That(orderLeftActiveMidTrip, Is.True,
             "the order placed at launch finishes while the craft is away, and it must not end the wait");
 
         Assert.That(engine.Snapshot.Missions.Single(m => m.Site == Rift).Phase, Is.EqualTo(MissionPhase.Delivered));
@@ -215,14 +222,14 @@ public class FastForwardTests
     }
 
     [Test]
-    public void FastForward_APlanFinishingWhileACraftIsAway_DoesNotEndTheWait()
+    public void FastForward_AnOrderFinishingWhileACraftIsAway_DoesNotEndTheWait()
     {
         var engine = WithARiftLaunchedAndAnOrderRunning();
         var before = engine.Snapshot;
 
-        // Advance until that plan has left Active, with the craft still away.
+        // Advance until that order has left Active, with the craft still away.
         var now = before;
-        while (now.Plans.Any(p => p.State == PlanState.Active))
+        while (AnOrderActive(now))
         {
             engine.Advance(1);
             now = engine.Snapshot;
@@ -236,7 +243,7 @@ public class FastForwardTests
     public void FastForward_StopsWhenTheDirectorWouldTickAnObjective()
     {
         var engine = new Vessel().Engine;
-        engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
+        engine.Execute(AssembleABot(engine));
         var start = engine.Snapshot.Tick;
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), s => s.Tick - start >= 5);
@@ -248,7 +255,7 @@ public class FastForwardTests
     public void FastForward_StopsAtOnce_WhenTimeCannotMove()
     {
         var engine = new Vessel().Engine;
-        engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
+        engine.Execute(AssembleABot(engine));
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => { }, _ => false);
 
@@ -259,7 +266,7 @@ public class FastForwardTests
     public void FastForward_NeverRunsPastTheCap()
     {
         var engine = new Vessel().Engine;
-        engine.Execute(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Order);
+        engine.Execute(AssembleABot(engine));
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false, cap: 3);
 
@@ -328,5 +335,40 @@ public class FastForwardTests
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), s => s.Tick - start >= 30, storyPending: false);
 
         Assert.That(ticks, Is.EqualTo(0));
+    }
+
+    private static Dimenship.Core.Orders.OrderId PlaceComponents(SimulationEngine engine, long units)
+    {
+        var plan = engine.PlanOrder(new Dimenship.Core.Orders.OrderRequest(new ItemAmount(new ItemId("component"), units * 1_000)));
+        var placed = engine.Execute(new PlaceOrder(plan));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        return ((CommandAccepted)placed).Order!.Value;
+    }
+
+    [Test]
+    public void FastForward_WaitsOutAnOrder_AndStopsTheTickItIsDone()
+    {
+        // The room programs' order (Task 10) is under way as a plan was, and a room's calls and
+        // returns, which come and go many times a minute, never end the wait on their own.
+        var engine = new Vessel().Engine;
+        var order = PlaceComponents(engine, 2);
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.True);
+
+        FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
+
+        var reading = engine.Snapshot.Orders.Single(o => o.Id == order);
+        Assert.That(reading.State, Is.EqualTo(OrderState.Complete));
+        Assert.That(engine.Snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted).Tick, Is.EqualTo(engine.Snapshot.Tick),
+            "it stopped on the tick the order was done, and not at a call's landing before it");
+    }
+
+    [Test]
+    public void FastForward_DoesNotWaitOnAHeldOrder()
+    {
+        var engine = new Vessel().Engine;
+        var order = PlaceComponents(engine, 2);
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(FastForward.SomethingUnderWay(engine.Snapshot), Is.False, "a held order makes nothing until released");
     }
 }

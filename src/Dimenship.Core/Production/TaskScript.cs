@@ -1,4 +1,3 @@
-using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Production;
@@ -23,8 +22,13 @@ public sealed record Produce(SchematicId Schematic, int? Runs) : TaskAction;
 public sealed record Transfer(ItemId Item, long? Quantity, StorageId From, StorageId To) : TaskAction;
 
 /// <summary>
-/// A task as authored: conditions that gate starting, and the action that runs when they hold.
-/// Empty conditions mean attempt every tick — the byte-identical behaviour every planner and
-/// scenario task already had before conditions existed.
+/// A task as the kernel holds it: the action it runs. A record of its own rather than the action
+/// alone, because a cancel cuts a task back by replacing its script, and the saved shape names it.
+/// <para>
+/// It once carried start conditions too, a gate a player or program could put on a task queued by
+/// hand. Queueing by hand went with the old plans (room programs plan, Task 12): every task is now a
+/// room's job, a haul the kernel makes, or a standing order, and none of them is gated, so the gate
+/// went with them rather than stay as a field nothing could fill.
+/// </para>
 /// </summary>
-public sealed record TaskScript(IReadOnlyList<Condition> Conditions, TaskAction Action);
+public sealed record TaskScript(TaskAction Action);

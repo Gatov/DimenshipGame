@@ -56,10 +56,7 @@ public class PadMissionsTests
         Assert.That(delivered.LastFinished.Id, Is.EqualTo(first.UnderWay.Id));
 
         // The delivered matter mix fills the hold, so the relaunch waits on the unload, as in play.
-        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold))
-        {
-            Assert.That(engine.Execute(task), Is.InstanceOf<CommandAccepted>());
-        }
+        Assert.That(engine.Execute(PadCargo.UnloadCommand(engine.Snapshot, DefaultVessel.DockA)!), Is.InstanceOf<CommandAccepted>());
 
         engine.Advance(200);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);

@@ -69,7 +69,7 @@ public sealed partial class SimulationEngine
 
         Emit(EventCategory.Production, EventCode.SpacePreparationStarted, facility.Value,
             new Dictionary<string, long> { ["price"] = price });
-        Snapshot = BuildSnapshot();
+        Snapshot = AfterCommand();
     }
 
     /// <inheritdoc cref="StorageMath.Owed"/>
@@ -84,76 +84,91 @@ public sealed partial class SimulationEngine
         ItemQuantity.Format(Catalog.Item(preparation.Material)!, milliUnits);
 
     /// <summary>
-    /// Refuses a batch of tasks that would send an unbuilt facility's buffer more of the preparation
-    /// material than its space is still owed (<see cref="StorageMath.Owed"/>), or an open-ended
-    /// supply of it. Transfers are summed per buffer across the whole batch, so a plan cannot split
-    /// a surplus over two legs. Called before anything is queued, by <see cref="Enqueue"/>,
-    /// <see cref="Commit"/> and <see cref="Move"/>, so a refusal changes nothing. Does nothing on a
-    /// vessel with no preparation.
+    /// Refuses an order's delivery that would send an unbuilt facility's buffer more of the preparation
+    /// material than its space is still owed (<see cref="StorageMath.Owed"/>, which counts every
+    /// unfinished transfer and order sending it there), or a construction unit it does not need
+    /// (<see cref="RefuseSurplusUnits"/>). Called by <see cref="RequireDeliverable"/> before anything is
+    /// placed, so a refusal changes nothing. Does nothing on a vessel with no preparation.
     /// <para>
     /// A surplus is refused at the order and never at the belt head (spec Decision 4). Nothing in
     /// an unbuilt slot's buffer consumes the material but the space's fitting, so bulkheads past the
     /// price would sit there for good, and a buffer holds two and a half: a surplus fills it and
     /// freezes the one line the facility's construction unit must arrive on. A space that is
     /// <see cref="SpaceState.Bare"/>, or <see cref="SpaceState.Ready"/> and not yet built, is owed
-    /// nothing, so every such transfer is refused; a built facility's buffer is ordinary storage and
+    /// nothing, so every such delivery is refused; a built facility's buffer is ordinary storage and
     /// is never checked.
     /// </para>
-    /// <para>
-    /// <paramref name="released"/> is what the caller's own cuts take off transfers already queued
-    /// into each buffer, which <see cref="StorageMath.Owed"/> still counts as on their way because
-    /// the cuts have not been made yet. A move that re-sends the quantity it cuts is therefore asked
-    /// about the net, not refused for sending the same bulkheads twice.
-    /// </para>
     /// </summary>
-    private void RefuseSurplus(
-        IEnumerable<TaskScript> scripts, IReadOnlyDictionary<StorageId, long>? released = null)
+    private void RefuseSurplus(ItemAmount goods, StorageId to)
     {
-        if (State.Vessel.Preparation is not { } preparation)
+        RefuseSurplusUnits(goods, to);
+        if (State.Vessel.Preparation is not { } preparation || goods.Item != preparation.Material
+            || UnbuiltAt(to) is not { } slot)
         {
             return;
         }
 
-        var asked = new Dictionary<StorageId, long>();
-        foreach (var script in scripts)
+        var owed = _storage.Owed(slot);
+        if (goods.Quantity > owed)
         {
-            if (script.Action is not Transfer transfer || transfer.Item != preparation.Material
-                || UnbuiltAt(transfer.To) is not { } slot)
-            {
-                continue;
-            }
-
-            if (transfer.Quantity is not { } quantity)
-            {
-                throw new ArgumentException(
-                    $"'{WorldState.NameOf(Catalog, slot)}' is owed {Material(preparation, OwedBeside(slot))} more " +
-                    "and cannot be sent an open-ended supply.");
-            }
-
-            asked[transfer.To] = asked.GetValueOrDefault(transfer.To) + quantity;
+            throw new ArgumentException(
+                $"'{WorldState.NameOf(Catalog, slot)}' is owed {Material(preparation, owed)} more " +
+                $"and cannot be sent {Material(preparation, goods.Quantity)}.");
         }
-
-        // Declaration order, so which of two over-asked buffers a refusal names never depends on a
-        // dictionary's order.
-        foreach (var facility in State.Vessel.Facilities)
-        {
-            if (!asked.TryGetValue(facility.LocalStorage, out var sent) || UnbuiltAt(facility.LocalStorage) != facility)
-            {
-                continue;
-            }
-
-            var owed = OwedBeside(facility);
-            if (sent > owed)
-            {
-                throw new ArgumentException(
-                    $"'{WorldState.NameOf(Catalog, facility)}' is owed {Material(preparation, owed)} more " +
-                    $"and cannot be sent {Material(preparation, sent)}.");
-            }
-        }
-
-        long OwedBeside(FacilityInstance slot) =>
-            _storage.Owed(slot) + (released?.GetValueOrDefault(slot.LocalStorage) ?? 0);
     }
+
+    /// <summary>
+    /// Refuses an order's delivery that would send an unbuilt slot a construction unit it does not need
+    /// (the owner, 2026-12-17; random play's finding 4): one of another facility's kind, or more of its
+    /// own than <see cref="StorageMath.UnitsOwed"/> says it still needs. Every space state is checked,
+    /// bare, preparing and ready, until the slot is built; a built facility's buffer is ordinary storage
+    /// and is never checked. Called from <see cref="RefuseSurplus"/>, so a refusal changes nothing.
+    /// <para>
+    /// Nothing in an unbuilt slot's buffer takes a unit but commissioning, which takes its own kind,
+    /// one. A unit past that stays in the buffer for good, and three fill it: no bulkhead can then
+    /// arrive, the space is never ready, and the slot can never be finished. Nothing is trimmed,
+    /// repaired or reserved: the order is refused, in words, and the player orders what is needed.
+    /// </para>
+    /// </summary>
+    private void RefuseSurplusUnits(ItemAmount goods, StorageId to)
+    {
+        if (!IsConstructionUnit(goods.Item) || UnbuiltAt(to) is not { } slot)
+        {
+            return;
+        }
+
+        var own = Archetype(slot).ConstructionUnit;
+        if (own != goods.Item)
+        {
+            var sent = Catalog.Item(goods.Item)!.Label;
+            throw new ArgumentException(own is { } unit
+                ? $"'{WorldState.NameOf(Catalog, slot)}' is built from a {Catalog.Item(unit)!.Label} and cannot be sent a {sent}."
+                : $"'{WorldState.NameOf(Catalog, slot)}' is built from no construction unit and cannot be sent a {sent}.");
+        }
+
+        if (goods.Quantity > _storage.UnitsOwed(slot))
+        {
+            throw new ArgumentException(
+                $"'{WorldState.NameOf(Catalog, slot)}' needs {UnitsWanted()} and cannot be sent {Count(goods.Quantity)}.");
+        }
+
+        // "1 more Matter Reactor Construction Unit", or "no more" when nothing is owed.
+        string UnitsWanted()
+        {
+            var owed = _storage.UnitsOwed(slot);
+            var label = Catalog.Item(own!.Value)!.Label;
+            return owed > 0 ? $"{Count(owed)} more {label}" : $"no more {label}";
+        }
+
+        // A unit is counted whole; a fraction, which only a test could order, keeps its digits.
+        static string Count(long milliUnits) => milliUnits % Units.MilliPerUnit == 0
+            ? (milliUnits / Units.MilliPerUnit).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            : Units.Format(milliUnits);
+    }
+
+    /// <summary>Whether some facility archetype is commissioned by <paramref name="item"/>.</summary>
+    private bool IsConstructionUnit(ItemId item) =>
+        Catalog.Facilities.Any(f => f.ConstructionUnit == item);
 
     /// <summary>
     /// The first unbuilt facility, in declaration order, working out of a storage: the slot whose
@@ -163,38 +178,13 @@ public sealed partial class SimulationEngine
         State.Vessel.Facilities.FirstOrDefault(f => !f.Built && f.LocalStorage == storage);
 
     /// <summary>
-    /// Refuses to amend a preparation plan: one whose goal is the preparation material, delivered
-    /// into an unbuilt facility's buffer. An amend replans the new goal against the hold as a fresh
-    /// order would, and plans nothing against what is already fitted, in the buffer or on the line,
-    /// so an amended preparation order could ask for more than is owed and fill the buffer. Cancelling
-    /// and ordering the remainder does the same thing with the remainder worked out
-    /// (spec Decision 4), so nothing is lost by refusing outright.
-    /// </summary>
-    private void RefuseAmendingPreparation(CommittedPlan plan)
-    {
-        if (State.Vessel.Preparation is not { } preparation || plan.Goal.Item != preparation.Material
-            || plan.Destination is not { } destination || UnbuiltAt(destination) is not { } slot)
-        {
-            return;
-        }
-
-        throw new ArgumentException(
-            $"Plan '{plan.Id}' prepares {WorldState.NameOf(Catalog, slot)}'s space and cannot be amended. " +
-            "Cancel it and order the remainder.");
-    }
-
-    /// <summary>
     /// The head of the commissioning phase: each space being prepared, in declaration order, takes
     /// the free preparation material in its buffer, up to what it still lacks. A space whose price is
     /// then fitted becomes <see cref="SpaceState.Ready"/>, has its lines laid
     /// (<see cref="LayLines"/>) and emits <see cref="EventCode.SpaceReady"/>, all in this tick.
     /// <para>
-    /// Free stock only, as commissioning takes its unit: stock a plan holds is that plan's to spend.
-    /// A bulkhead a plan delivers here arrives free, because no plan withdraws the material from a
-    /// bare slot's buffer (every line out of it is unbuilt, and its facility is not), so the plan's
-    /// need there is nothing and <see cref="AllocateArrival"/> holds none of it. Fitting therefore
-    /// only lowers free stock, which can leave no outstanding claim unoffered, and needs no claim
-    /// released or reallocated.
+    /// Free stock only, as commissioning takes its unit (<see cref="StorageMath.Free"/>): nothing calls
+    /// out of a slot's buffer, so in play that is all of it.
     /// </para>
     /// <para>
     /// Material past the price stays in the buffer. Nothing aboard consumes it there, which is why

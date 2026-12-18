@@ -8,7 +8,7 @@ namespace Dimenship.Core.Content;
 /// whose type has a schematic in the catalog that makes or consumes it, and nowhere else. A hangar
 /// takes bots only (Question 4). Every other item is accepted wherever it was.
 /// <para>
-/// <b>Derived, never authored</b>, as <see cref="WorkpieceAcceptance"/> is and for its reasons: an
+/// <b>Derived, never authored</b>: an
 /// accept-list per storage would be a second record of what the schematics and the docks already
 /// say, and it would drift. It reads the whole catalog rather than the unlocked schematics, so
 /// acceptance never changes mid-campaign on an unlock, and a facility's <i>type</i> rather than its
@@ -109,7 +109,7 @@ public sealed class BotAcceptance
             : !_hangars.Contains(storage);
 
     /// <summary>The sentence a refusal gives, for a bot out of place and for anything else put in a
-    /// hangar alike, the same at <c>Enqueue</c>, in the draft and in a save's drift report.</summary>
+    /// hangar alike, the same when an order is placed and in a save's drift report.</summary>
     public static string Refusal(ItemId item, StorageId storage) =>
         $"'{storage}' does not accept '{item}': a bot goes only to a hangar or the buffer of a " +
         "facility whose type works it, and a hangar takes bots only.";

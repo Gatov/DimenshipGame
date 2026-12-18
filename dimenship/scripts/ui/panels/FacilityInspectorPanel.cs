@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -30,7 +30,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <summary>
     /// The construction action, outside the recycled <see cref="DetailRow"/>s: nothing in that
     /// index-reconciled mechanism can be clicked, so the one row that needs to be is a real
-    /// persistent child instead. BUILD and VIEW PLAN on an unbuilt slot, and PREPARE SPACE and ORDER
+    /// persistent child instead. BUILD and VIEW ORDER on an unbuilt slot, and PREPARE SPACE and ORDER
     /// on an unprepared one (the <c>FacilityInspectorPanel.Space.cs</c> part) — see <see cref="OnSnapshot"/> and
     /// <see cref="Executor"/> — and hidden by default so every other selection leaves it alone.
     /// </summary>
@@ -82,6 +82,26 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private bool _showPad;
 
+    /// <summary>
+    /// A room's program, batch, wait, time and jobs (<see cref="RoomControls"/>), and the main hold's EJECT
+    /// (<see cref="EjectControls"/>): persistent controls like <see cref="_padControls"/>, built in
+    /// <see cref="OnMount"/>, refreshed per snapshot and shown only when their visibility changes, for the
+    /// same reason.
+    /// </summary>
+    private RoomControls? _roomControls;
+
+    private EjectControls? _ejectControls;
+    private bool _showRoom;
+    private bool _showEject;
+
+    /// <summary>
+    /// The rows after the persistent controls: a room's LOCAL STORAGE under its jobs, and a storage's
+    /// ELSEWHERE ABOARD under its EJECT. <see cref="Split"/> marks where the rows above end.
+    /// </summary>
+    private VBoxContainer _tail = null!;
+
+    private int? _splitAt;
+
     public override PanelId Id => ShellRoot.FacilityInspectorId;
 
     public override string Title => "Facility Inspector";
@@ -102,14 +122,38 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _padControls = new PadControls(context) { Visible = false };
             _column.AddChild(_padControls);
             _column.MoveChild(_padControls, _rows.GetIndex() + 1);
+
+            _roomControls = new RoomControls(context) { Visible = false };
+            _column.AddChild(_roomControls);
+            _column.MoveChild(_roomControls, _padControls.GetIndex() + 1);
+
+            _ejectControls = new EjectControls(context) { Visible = false };
+            _column.AddChild(_ejectControls);
+            _column.MoveChild(_ejectControls, _roomControls.GetIndex() + 1);
         }
     }
 
     public override void _Ready()
     {
-        var column = new VBoxContainer();
+        // A room's program, time and jobs above its storage stand taller than a 1080-line screen, and
+        // a panel as tall as its content pushed the console under it off the window. The column
+        // scrolls instead, vertically only, so nothing here may still ask for width.
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        AddChild(scroll);
+
+        // A gutter for the scroll bar, so a reading flush right is never drawn under it.
+        var gutter = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceMd);
+        scroll.AddChild(gutter);
+
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        AddChild(column);
+        gutter.AddChild(column);
         _column = column;
 
         // The header is built like a node card's: the same icon at the same size beside the same
@@ -140,6 +184,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _rows = new VBoxContainer();
         _rows.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         column.AddChild(_rows);
+
+        _tail = new VBoxContainer();
+        _tail.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        column.AddChild(_tail);
 
         // A third child beside head and _rows, not a row inside either — the precedent is
         // EventLogPanel's filter row above its output, built the same way.
@@ -180,6 +228,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _pendingActionCommand = null;
         _actionButton.Disabled = false;
         _showPad = false;
+        _showRoom = false;
+        _showEject = false;
+        _splitAt = null;
 
         var selectedId = _context?.CurrentSelection?.Id;
         if (selectedId != _actionFor)
@@ -187,6 +238,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _actionFor = selectedId;
             _buildGate.Disarm();
             _prepareGate.Disarm();
+            _ejectControls?.Disarm();
             _refusal = null;
         }
 
@@ -231,6 +283,23 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         if (_padControls is not null && _padControls.Visible != _showPad)
         {
             _padControls.Visible = _showPad;
+        }
+
+        if (_roomControls is not null && _roomControls.Visible != _showRoom)
+        {
+            _roomControls.Visible = _showRoom;
+        }
+
+        if (_ejectControls is not null && !_showEject)
+        {
+            // Hidden is disarmed: an EJECT armed on the hold must not be waiting, armed, when the hold is
+            // selected again (task 11 fix round 1, item 3).
+            _ejectControls.Disarm();
+        }
+
+        if (_ejectControls is not null && _ejectControls.Visible != _showEject)
+        {
+            _ejectControls.Visible = _showEject;
         }
     }
 
@@ -305,40 +374,28 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 null,
                 new IconRef("item", unit.Value));
 
-            // Safe unconditionally here: executor is confirmed present in snapshot.Executors (the
-            // method returned via Gone(id) above otherwise), which is the only case ConstructionProgress.For
-            // throws for. The active plan only: a cancelled build still attributes to the slot, and
-            // opening its detail would leave the player no way to order the slot again.
-            if (ConstructionProgress.ActivePlan(snapshot, executor.Id) is { } planId)
+            // The active order only: a cancelled build is not the slot's any more, and showing it would
+            // leave the player no way to order the slot again.
+            if (ConstructionProgress.ActiveOrder(snapshot, executor.Id) is { } orderId)
             {
                 _buildGate.Disarm();
                 _refusal = null;
                 _actionFeedback.Visible = false;
-                _actionButton.Text = "VIEW PLAN";
+                _actionButton.Text = "VIEW ORDER";
                 _actionButton.Visible = true;
                 _pendingActionCommand = () =>
-                    _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Plan: planId));
+                    _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: orderId));
                 return;
             }
 
-            // The composer's own door, so the quote is of the draft BUILD would commit (U4). It is
-            // recomposed per snapshot while the slot is selected and unordered: one small planner
-            // pass, and a quote that never shows the world as it was a minute ago.
+            // Planned through the composer's own door, so the quote is of the order BUILD would place
+            // (U4), and planned again per snapshot while the slot is selected and unordered.
             if (_context is null)
             {
                 return;
             }
 
-            var draft = _context.ComposeDraft(order.Goal, order.Destination, order.Slot);
-
-            // After a kernel fault the driver hands back an empty draft that assembles nothing,
-            // and a quote of it would throw on every delivery. There is nothing to build then.
-            if (draft.AssemblyTarget is null)
-            {
-                return;
-            }
-
-            var quote = BuildQuote.For(draft, ShellContent.Catalog.Schematics, ShellContent.DefaultVessel.Hold);
+            var quote = BuildQuote.For(_context.PlanOrder(order.Request), snapshot, ShellContent.Catalog);
             Quote(snapshot, quote);
 
             if (!quote.Committable)
@@ -355,7 +412,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         // The card's reading, from the same projection (U3), so the two never disagree about
         // whether a facility is waiting or blocked.
-        var condition = ExecutorCondition.For(snapshot, executor.Id);
+        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, executor.Id);
         var underWay = executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, executor.Id).UnderWay
             : null;
@@ -374,7 +431,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             if (_padControls is not null)
             {
                 _showPad = true;
-                _padControls.Refresh(snapshot, executor.Id, executor.LocalStorage);
+                _padControls.Refresh(snapshot, executor.Id);
             }
 
             return;
@@ -415,24 +472,22 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 new IconRef("item", output.Item.Value));
         }
 
-        Heading("QUEUE", new IconRef("status", "queue"));
-        var queue = FacilityQueue.For(snapshot, ShellContent.Catalog, executor.Id);
-        if (queue.Count == 0)
+        // A room's work is its program and its jobs, which are in no queue (room programs spec, Decision
+        // 2): the room's controls show them, and its storage follows under them.
+        if (executor.Room is not null && _roomControls is not null
+            && RoomReport.For(snapshot, ShellContent.Catalog, executor.Id) is { } report)
         {
-            Row("—", "NOTHING QUEUED", ShellPalette.TextFaint);
+            _showRoom = true;
+            _roomControls.Refresh(snapshot, executor.Id, report);
+            Split();
+            Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
+            Contents(snapshot, executor.LocalStorage);
+            return;
         }
 
-        foreach (var row in queue.Take(MaxQueueRows))
-        {
-            QueueRow(row);
-        }
-
-        // A side panel, not a campaign's ledger: past this many, Operations is where to read on.
-        if (queue.Count > MaxQueueRows)
-        {
-            Row($"+{queue.Count - MaxQueueRows} MORE", "SEE OPERATIONS", ShellPalette.TextFaint);
-        }
-
+        // A facility that is no room (the extractor, whose standing run is all it does) has its RUN and
+        // OUTPUT above, and nothing else to list. The old rules' QUEUE of tasks was read here, by plan
+        // and priority, until they went (room programs plan, Task 12).
         Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
         Contents(snapshot, executor.LocalStorage);
     }
@@ -568,6 +623,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         Heading("CONTENTS", new IconRef("status", "queue"));
         Contents(snapshot, storage.Id);
+
+        // Only the main hold ejects (EjectStock withdraws from it alone), any item it has.
+        if (storage.Id == snapshot.Hold && _ejectControls is not null)
+        {
+            _showEject = true;
+            _ejectControls.Refresh(storage);
+            Split();
+        }
+
         Elsewhere(snapshot, storage);
     }
 
@@ -680,9 +744,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         foreach (var item in items)
         {
-            // The held part is said beside the amount (U2), because it is the part a plan-less
-            // task or another plan cannot take: without it, a full-looking buffer whose work
-            // postpones with MATERIAL_CLAIMED reads as a contradiction.
+            // The held part is said beside the amount (U2), because it is the part nothing else can
+            // take or eject; the HELD list under the contents says who holds it.
             var held = item.Held > 0 ? $" · {Labels.Quantity(item.Id, item.Held)} HELD" : string.Empty;
             Row(
                 Labels.Item(item.Id),
@@ -692,33 +755,32 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 new IconRef("item", item.Id.Value));
         }
 
-        Claims(snapshot, id);
+        Held(snapshot, id);
         Incoming(snapshot, id);
     }
 
     /// <summary>
-    /// Who holds what here (U2, K6b): one row per plan and item, in the snapshot's (plan, storage,
-    /// item) order. A plan put on hold still holds its stock, which is exactly when the player
-    /// needs to see whose it is, so the row says so.
+    /// Who holds what here, as <see cref="HeldStock"/> lists it: a room's call or a delivery to a slot.
+    /// Per item it sums to the HELD figure beside the amount above it, which once counted calls while
+    /// this list named the old plans' claims alone (task 11 addendum, item 11).
     /// </summary>
-    private void Claims(WorldSnapshot snapshot, StorageId id)
+    private void Held(WorldSnapshot snapshot, StorageId id)
     {
-        var claims = snapshot.Claims.Where(c => c.Storage == id && c.Held > 0).ToList();
-        if (claims.Count == 0)
+        var held = HeldStock.For(snapshot, ShellContent.Catalog, id);
+        if (held.Count == 0)
         {
             return;
         }
 
-        Heading("HELD FOR PLANS", new IconRef("status", "durability"));
-        foreach (var claim in claims)
+        Heading("HELD", new IconRef("status", "durability"));
+        foreach (var row in held)
         {
-            var onHold = snapshot.Plans.FirstOrDefault(p => p.Id == claim.Plan)?.Held == true;
             Row(
-                $"#{claim.Plan.Value} · {claim.Item.Value}",
-                onHold ? $"{Labels.Quantity(claim.Item, claim.Held)} · PLAN ON HOLD" : Labels.Quantity(claim.Item, claim.Held),
-                onHold ? ShellPalette.StateWarn : ShellPalette.TextPrimary,
+                Labels.Item(row.Item),
+                $"{Labels.Quantity(row.Item, row.Amount)} · {row.For}",
+                ShellPalette.TextPrimary,
                 null,
-                new IconRef("item", claim.Item.Value));
+                new IconRef("item", row.Item.Value));
         }
     }
 
@@ -751,49 +813,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
     }
 
-    private const int MaxQueueRows = 8;
-
-    /// <summary>
-    /// One task in up to three lines: what it runs and how far along; which plan it is for, at what
-    /// priority (that line opens the plan); and who it waits behind, when K8 names someone. A task
-    /// queued by hand says so and opens nothing. A standing order shows a running total rather than
-    /// a ratio with an invented denominator.
-    /// </summary>
-    private void QueueRow(FacilityQueueRow row)
-    {
-        var progress = row.Runs is { } requested
-            ? $"{row.CompletedRuns}/{requested}"
-            : $"{row.CompletedRuns} · STANDING";
-        var (state, color, glyph) = row.Reason is { } reason
-            ? ($"WAITING — {Conditions.Describe(reason)}", Conditions.Colour(reason), "blocked")
-            : row.Current
-                ? ("RUNNING", ShellPalette.StateOk, "active")
-                : ("QUEUED", ShellPalette.TextFaint, "idle");
-        Row($"{(row.Current ? "▶ " : string.Empty)}{row.Schematic.Value} {progress}", state, color, null,
-            new IconRef("status", glyph), row.Plan);
-
-        var standing = row.Held
-            ? " · HELD"
-            : row.Priority != Priority.Normal ? $" · {row.Priority.ToString().ToUpperInvariant()}" : string.Empty;
-        if (row.Plan is { } plan && row.PlanGoal is { } goal)
-        {
-            Row($"  FOR PLAN {plan}", $"→ {Labels.Quantity(goal.Item, goal.Quantity)} {Labels.Item(goal.Item)}{standing}",
-                ShellPalette.TextDim, null, null, plan);
-        }
-        else
-        {
-            Row("  BY HAND", standing.Length == 0 ? "NORMAL" : standing.TrimStart(' ', '·'), ShellPalette.TextFaint);
-        }
-
-        if (row.Waiting is { } cause)
-        {
-            Row("  BEHIND", cause.Text, ShellPalette.StateWarn, null, null, row.Plan);
-        }
-    }
-
     /// <summary>
     /// The quote's rows. Cost is what leaves the hold. A shortage reads as a wait, because it never
-    /// blocks approval, and a warning as a note, because the draft would commit and might never
+    /// blocks placing, and a warning as a note, because the order would be placed and might never
     /// deliver. What blocks is named in the fault colour.
     /// </summary>
     private void Quote(WorldSnapshot snapshot, BuildQuote quote)
@@ -817,15 +839,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 ShellPalette.StateWarn, null, new IconRef("item", shortage.Item.Value));
         }
 
-        foreach (var warning in quote.Warnings)
+        // An order plan's warnings and refusal, in the kernel's words (WaitText.Warnings, ruling R26).
+        foreach (var note in quote.Notes)
         {
-            Row("NOTE", $"{Labels.Issue(warning.Kind)} · {Labels.Item(warning.Item)}", ShellPalette.StateWarn);
+            Row("NOTE", note, ShellPalette.StateWarn);
         }
 
-        foreach (var blocking in quote.Blocking)
+        if (quote.Refusal is { } refusal)
         {
-            Row("BLOCKED", $"{Labels.Issue(blocking.Kind)} · {Labels.Item(blocking.Item)}",
-                ShellPalette.StateFault, null, new IconRef("status", "blocked"));
+            Row("REFUSED", refusal, ShellPalette.StateFault, null, new IconRef("status", "blocked"));
         }
 
         Row("EST", Units.FormatSimTime(quote.EstimatedTicks), ShellPalette.TextPrimary, null,
@@ -833,10 +855,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     }
 
     /// <summary>
-    /// The first press arms; the second composes a fresh draft and approves it, so anything
-    /// committed or built since the preview is accounted for. A refusal is shown as the planner's
-    /// issues and disarms. Acceptance needs no words: the engine rebuilt its snapshot inside the
-    /// commit, so the next frame shows the slot QUEUED and the button VIEW PLAN, paused or not.
+    /// The first press arms; the second plans the order afresh and places it, so anything ordered
+    /// or built since the quote is accounted for. A refusal is shown in the kernel's words and
+    /// disarms. Acceptance needs no words: the engine rebuilt its snapshot inside the command, so the
+    /// next frame shows the slot QUEUED and the button VIEW ORDER, paused or not.
     /// </summary>
     private void OnBuildPressed(ConstructionOrder order)
     {
@@ -847,15 +869,30 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
 
         _actionButton.Text = "BUILD";
+        ShowRefusal(PlaceOrder(order.Request));
+    }
+
+    /// <summary>
+    /// Plans <paramref name="request"/> against the world now and places it: BUILD's second press and a
+    /// preparing space's ORDER. Answers the refusal in the kernel's words, the planner's or the one placing
+    /// met, or null once placed.
+    /// </summary>
+    private string? PlaceOrder(OrderRequest request)
+    {
         if (_context is null)
         {
-            return;
+            return null;
         }
 
-        var draft = _context.ComposeDraft(order.Goal, order.Destination, order.Slot);
-        ShowRefusal(_context.Actions.PlanApproved(draft) is PlanApprovalRefused refused
-            ? Labels.Refusal(refused)
-            : null);
+        var plan = _context.PlanOrder(request);
+        if (plan.Refusal is { } refused)
+        {
+            return $"REFUSED: {refused}";
+        }
+
+        return _context.Actions.Execute(new Core.Simulation.PlaceOrder(plan)) is CommandRefused placing
+            ? Labels.Refusal(placing)
+            : null;
     }
 
     /// <summary>
@@ -945,23 +982,33 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private void Row(string name, string value, bool prose = false) =>
         Row(name, value, ShellPalette.TextPrimary, prose: prose);
 
+    /// <summary>Marks the lines so far as the rows above the persistent controls; the rest go under them.</summary>
+    private void Split() => _splitAt = _lines.Count;
+
     private void Sync()
     {
-        while (_rows.GetChildCount() < _lines.Count)
+        var split = _splitAt ?? _lines.Count;
+        Sync(_rows, _lines.Take(split).ToList());
+        Sync(_tail, _lines.Skip(split).ToList());
+    }
+
+    private static void Sync(VBoxContainer rows, IReadOnlyList<Line> lines)
+    {
+        while (rows.GetChildCount() < lines.Count)
         {
-            _rows.AddChild(new DetailRow { Open = OpenPlan });
+            rows.AddChild(new DetailRow());
         }
 
-        while (_rows.GetChildCount() > _lines.Count)
+        while (rows.GetChildCount() > lines.Count)
         {
-            var extra = _rows.GetChild(_rows.GetChildCount() - 1);
-            _rows.RemoveChild(extra);
+            var extra = rows.GetChild(rows.GetChildCount() - 1);
+            rows.RemoveChild(extra);
             extra.QueueFree();
         }
 
-        for (var i = 0; i < _lines.Count; i++)
+        for (var i = 0; i < lines.Count; i++)
         {
-            ((DetailRow)_rows.GetChild(i)).Update(_lines[i]);
+            ((DetailRow)rows.GetChild(i)).Update(lines[i]);
         }
     }
 
@@ -971,21 +1018,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <paramref name="IsProse"/> says it is a sentence.
     /// </summary>
     private readonly record struct Line(
-        string Name, string Value, Color Color, float? Fill, bool IsHeading, IconRef? Icon, PlanId? Opens,
-        bool IsProse = false);
+        string Name, string Value, Color Color, float? Fill, bool IsHeading, IconRef? Icon, bool IsProse = false);
 
     private void Heading(string text, IconRef? icon = null) =>
-        _lines.Add(
-            new Line(text.ToUpperInvariant(), string.Empty, ShellPalette.TextFaint, null, true, icon, null));
+        _lines.Add(new Line(text.ToUpperInvariant(), string.Empty, ShellPalette.TextFaint, null, true, icon));
 
     private void Row(
-        string name, string value, Color color, float? fill = null, IconRef? icon = null, PlanId? opens = null,
-        bool prose = false) =>
-        _lines.Add(new Line(name.ToUpperInvariant(), value, color, fill, false, icon, opens, prose));
-
-    /// <summary>A queue row's press: Operations opened on the plan, the same door VIEW PLAN uses.</summary>
-    private void OpenPlan(PlanId plan) =>
-        _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Plan: plan));
+        string name, string value, Color color, float? fill = null, IconRef? icon = null, bool prose = false) =>
+        _lines.Add(new Line(name.ToUpperInvariant(), value, color, fill, false, icon, prose));
 
     /// <summary>
     /// Which icon a line carries, if any. A pair rather than one <c>domain/name</c> string because
@@ -1010,25 +1050,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         /// the whole panel (ShellRoot.InspectorWidth).
         /// </summary>
         private const int NameMaxWidth = 170;
-
-        /// <summary>
-        /// What a press on a row naming a plan does. A row is recycled between lines, so the plan
-        /// is read from the line it holds now, never captured when the row was made. U4 made the
-        /// queue's rows open their plan, and a separate pool of buttons beside these rows would
-        /// have split the panel's order in two.
-        /// </summary>
-        public System.Action<PlanId>? Open { get; init; }
-
-        private PlanId? _opens;
-
-        public override void _GuiInput(InputEvent @event)
-        {
-            if (_opens is { } plan && @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-            {
-                Open?.Invoke(plan);
-                AcceptEvent();
-            }
-        }
 
         private IconSlot _icon = null!;
         private Label _name = null!;
@@ -1087,9 +1108,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         public void Update(Line line)
         {
-            _opens = line.Opens;
-            MouseFilter = line.Opens is null ? MouseFilterEnum.Pass : MouseFilterEnum.Stop;
-            MouseDefaultCursorShape = line.Opens is null ? CursorShape.Arrow : CursorShape.PointingHand;
+            MouseFilter = MouseFilterEnum.Pass;
             if (_name.Text != line.Name)
             {
                 _name.Text = line.Name;

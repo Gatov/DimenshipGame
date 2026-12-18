@@ -60,19 +60,23 @@ public sealed partial class SimulationEngine
         }
     }
 
+    /// <summary>
+    /// One tick of a facility that is not a room: a passive source working its standing order (the
+    /// extractor and its hydrogen), or anything else with nothing to do. A room never comes here; it
+    /// runs its program (<see cref="StepRoom"/>).
+    /// <para>
+    /// A facility that is not a room holds at most its one standing order (ruling R31, Task 12 fix
+    /// round 1): one task of its configured recipe, with no run count, never finished, which the seeder
+    /// gives a built passive source and a save may hold and nothing else (<c>WorldSave</c> refuses any
+    /// other queue). So there is no choice to make among tasks and no changeover to pay: put down a run
+    /// that would not fit, work a run, else start the next run of the standing order. The many-task
+    /// executor that chose among queued work by setup and queue order, and changed over between
+    /// recipes, kept nothing alive but test fixtures once hand-queued work went, and went with them.
+    /// </para>
+    /// </summary>
     private void StepProducer(FacilityInstance executor)
     {
         executor.BlockReason = null;
-
-        if (executor.SwitchOverRemaining > 0)
-        {
-            if (!TryAbandonSwitchOver(executor))
-            {
-                AdvanceSwitchOver(executor);
-            }
-
-            return;
-        }
 
         // A finished run whose output would not fit holds the facility. Neither the work nor the
         // consumed inputs are lost; the run is deposited as soon as room appears.
@@ -92,275 +96,46 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        SelectAndStart(executor);
+        StartStandingRun(executor);
     }
 
-    private void SelectAndStart(FacilityInstance executor)
+    /// <summary>
+    /// Starts the standing order's next run when it can start; when it cannot, the order records why
+    /// and the facility reads blocked, writing <see cref="EventCode.AllTasksBlocked"/> once as it
+    /// becomes so. With no standing order the facility has nothing to do.
+    /// </summary>
+    private void StartStandingRun(FacilityInstance executor)
     {
-        // Priority ranks first (D1, Decision 2): only the highest priority among tasks that can
-        // start is considered, and within that tier today's three steps keep their order exactly.
-        // An unready task never enters a tier, so an urgent order still waiting for its ore does
-        // not hold the machine. With every task at the default, the tier is everything ready and
-        // the steps choose what they always chose.
-        if (TopReadyPriority(executor) is { } tier)
-        {
-            Select(executor, tier);
-            RecordPassedOver(executor, tier);
-            return;
-        }
-
-        // 4. Nothing can run. Every unfinished task records why, which is what turns "the vessel
-        //    stopped" into "the vessel stopped because these three things are missing".
-        var pending = 0;
-        foreach (var task in Queued(executor))
-        {
-            if (task.IsFinished)
-            {
-                continue;
-            }
-
-            pending++;
-            ReadyToStart(executor, task, out var reason);
-            Postpone(executor, task, reason);
-        }
-
-        if (pending == 0)
+        if (Queued(executor).FirstOrDefault() is not { } standing)
         {
             executor.Status = ExecutorStatus.NoTasksQueued;
             executor.Current = null;
             return;
         }
 
+        if (CanStart(executor, standing, out var reason))
+        {
+            executor.Current = standing.Id;
+            StartRun(executor, standing);
+            return;
+        }
+
+        Postpone(executor, standing, reason);
         if (executor.Status != ExecutorStatus.AllQueuedTasksBlocked)
         {
             Emit(EventCategory.Production, EventCode.AllTasksBlocked, executor.Id.Value,
-                new Dictionary<string, long> { ["queued"] = pending });
+                new Dictionary<string, long> { ["queued"] = 1 });
         }
 
         executor.Status = ExecutorStatus.AllQueuedTasksBlocked;
     }
 
     /// <summary>
-    /// Today's three selection steps, run within one priority tier. The caller has established
-    /// that some task in the tier can start, so one of the steps always takes it.
+    /// Whether a run can start now: every input in the facility's buffer, and room there for its output
+    /// beside the stock and every cargo aboard a line bound for it, so a run that starts can always put
+    /// its output down. Room is checked before anything is consumed: a facility that cannot place its
+    /// output must not shred its input for nothing.
     /// </summary>
-    private void Select(FacilityInstance executor, Priority tier)
-    {
-        // 1. Continue the current task when its next run can start. Preferring the work already
-        //    configured is what keeps a facility producing instead of reconfiguring.
-        if (CurrentOf(executor) is { } current && !current.IsFinished && PriorityOf(current) == tier
-            && ReadyToStart(executor, current, out _))
-        {
-            StartRun(executor, current);
-            return;
-        }
-
-        // 2. Any queued task using the configuration already loaded.
-        if (executor.Configured is { } configured)
-        {
-            foreach (var task in Queued(executor))
-            {
-                if (!task.IsFinished && PriorityOf(task) == tier && task.Produce.Schematic == configured
-                    && ReadyToStart(executor, task, out _))
-                {
-                    executor.Current = task.Id;
-                    StartRun(executor, task);
-                    return;
-                }
-            }
-        }
-
-        // 3. A runnable task on a different schematic, which costs a reconfiguration. A facility
-        //    that has never been configured has nothing to tear down and pays nothing.
-        foreach (var task in Queued(executor))
-        {
-            if (task.IsFinished || PriorityOf(task) != tier || !ReadyToStart(executor, task, out _))
-            {
-                continue;
-            }
-
-            executor.Current = task.Id;
-
-            if (executor.Configured is null || SwitchOverTicks(executor) <= 0)
-            {
-                executor.Configured = task.Produce.Schematic;
-                StartRun(executor, task);
-                return;
-            }
-
-            BeginSwitchOver(executor, task);
-            return;
-        }
-    }
-
-    private void BeginSwitchOver(FacilityInstance executor, TaskInstance task)
-    {
-        executor.SwitchOverRemaining = SwitchOverTicks(executor);
-        executor.SwitchTarget = task.Id;
-        Emit(EventCategory.Production, EventCode.SwitchOverStarted, executor.Id.Value,
-            new Dictionary<string, long>
-            {
-                ["task"] = task.Id.Value,
-                ["ticks"] = SwitchOverTicks(executor),
-            });
-
-        // The tick that decides to reconfigure is the first tick of the reconfiguration, not
-        // a free one spent deciding. Otherwise a switch-over always costs its ticks plus one.
-        AdvanceSwitchOver(executor);
-    }
-
-    /// <summary>
-    /// The highest priority among this facility's tasks that could start now, if any, optionally
-    /// only among priorities strictly above <paramref name="above"/>.
-    /// </summary>
-    private Priority? TopReadyPriority(FacilityInstance executor, Priority? above = null) =>
-        TopReadyPriority(
-            executor, task => !task.IsFinished,
-            (TaskInstance task, out PostponeReason reason) => ReadyToStart(executor, task, out reason), above);
-
-    /// <summary>
-    /// The facility's passed-over tasks (see the shared overload). The facility's current task is
-    /// the one selection chose, by every path that reaches here: a run started, a switch-over
-    /// begun, or one retargeted. Outranked is a production event, and a physical reason files by
-    /// its own category (<see cref="CategoryFor"/>), so a task short of power is a power event.
-    /// </summary>
-    private void RecordPassedOver(FacilityInstance executor, Priority tier) =>
-        RecordPassedOver(
-            executor, tier, executor.Current, task => !task.IsFinished,
-            (TaskInstance task, out PostponeReason reason) => ReadyToStart(executor, task, out reason),
-            CategoryFor);
-
-    /// <summary>
-    /// D1, Decision 4: a switch-over commits time and no material, so a ready task of strictly
-    /// higher priority than its target may redirect it. The new task's schematic decides the cost.
-    /// The target's schematic retargets, and the countdown runs on. The setup still loaded
-    /// cancels, and the run starts this tick. Anything else restarts the full countdown. Within the
-    /// winning tier a task on the loaded setup is preferred, then queue order, as in selection.
-    /// Returns false, having changed nothing, when nothing outranks the target.
-    /// </summary>
-    private bool TryAbandonSwitchOver(FacilityInstance executor)
-    {
-        if (executor.SwitchTarget is not { } targetId || State.Tasks.Task(targetId) is not { } target)
-        {
-            return false;
-        }
-
-        if (TopReadyPriority(executor, above: PriorityOf(target)) is not { } tier)
-        {
-            return false;
-        }
-
-        TaskInstance? chosen = null;
-        foreach (var task in Queued(executor))
-        {
-            if (task.IsFinished || PriorityOf(task) != tier || !ReadyToStart(executor, task, out _))
-            {
-                continue;
-            }
-
-            if (task.Produce.Schematic == executor.Configured)
-            {
-                chosen = task;
-                break;
-            }
-
-            chosen ??= task;
-        }
-
-        var replacement = chosen!;
-        executor.Current = replacement.Id;
-
-        if (replacement.Produce.Schematic == target.Produce.Schematic)
-        {
-            executor.SwitchTarget = replacement.Id;
-            AdvanceSwitchOver(executor);
-
-            // A cancelled target waited for its switch-over; it no longer has one.
-            FinishIfCutShort(target);
-            RecordPassedOver(executor, tier);
-            return true;
-        }
-
-        Emit(EventCategory.Production, EventCode.SwitchOverAbandoned, executor.Id.Value,
-            new Dictionary<string, long>
-            {
-                ["task"] = target.Id.Value,
-                ["for"] = replacement.Id.Value,
-                ["remaining"] = executor.SwitchOverRemaining,
-            });
-
-        if (replacement.Produce.Schematic == executor.Configured)
-        {
-            // Configured never changes while a switch-over runs, which is what makes cancelling
-            // honest: the machine is still set up for this, and only the elapsed ticks are lost.
-            executor.SwitchOverRemaining = 0;
-            executor.SwitchTarget = null;
-            StartRun(executor, replacement);
-        }
-        else
-        {
-            BeginSwitchOver(executor, replacement);
-        }
-
-        FinishIfCutShort(target);
-        RecordPassedOver(executor, tier);
-        return true;
-    }
-
-    /// <summary>
-    /// Conditions and physical readiness together. Both are evaluated so
-    /// <see cref="PostponeReasons.RootCause"/> can pick — ConditionNotMet is last, so missing
-    /// inputs beat a false gate. An early return on conditions alone would hide the ore.
-    /// </summary>
-    private bool ReadyToStart(FacilityInstance executor, TaskInstance task, out PostponeReason reason)
-    {
-        var reasons = new List<PostponeReason>();
-        if (IsHeld(task))
-        {
-            reasons.Add(PostponeReason.SafetyLock);
-        }
-
-        if (!ConditionEvaluator.AllMet(task.Script.Conditions, State))
-        {
-            reasons.Add(PostponeReason.ConditionNotMet);
-        }
-
-        if (!CanStart(executor, task, out var physical))
-        {
-            reasons.Add(physical);
-        }
-
-        if (reasons.Count == 0)
-        {
-            reason = default;
-            return true;
-        }
-
-        reason = PostponeReasons.RootCause(reasons)!.Value;
-        return false;
-    }
-
-    private void AdvanceSwitchOver(FacilityInstance executor)
-    {
-        executor.SwitchOverRemaining--;
-        executor.Status = ExecutorStatus.SwitchingOver;
-
-        if (executor.SwitchOverRemaining > 0)
-        {
-            return;
-        }
-
-        var target = State.Tasks.Task(executor.SwitchTarget!.Value)!;
-        executor.Configured = target.Produce.Schematic;
-        executor.SwitchTarget = null;
-        Emit(EventCategory.Production, EventCode.SwitchOverCompleted, executor.Id.Value,
-            new Dictionary<string, long> { ["task"] = target.Id.Value });
-
-        // A target cancelled while the facility switched toward it finishes now, with the setup
-        // loaded: the switch-over completed, as D1 requires, and there is nothing left to run.
-        FinishIfCutShort(target);
-    }
-
     private bool CanStart(FacilityInstance executor, TaskInstance task, out PostponeReason reason)
     {
         var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
@@ -368,38 +143,14 @@ public sealed partial class SimulationEngine
 
         foreach (var input in schematic.Inputs)
         {
-            if (Spendable(task, storage, input.Item) < input.Quantity)
+            if (Available(storage, input.Item) < input.Quantity)
             {
-                reason = Available(storage, input.Item) >= input.Quantity
-                    ? PostponeReason.MaterialClaimed
-                    : PostponeReason.InsufficientInputMaterial;
+                reason = PostponeReason.InsufficientInputMaterial;
                 return false;
             }
         }
 
-        // A facility whose buffer is not in the world has nowhere to put anything, which is a
-        // content error rather than a shortage; it reports the blockage it actually has.
-        if (_storage.Find(storage) is not { } instance)
-        {
-            reason = PostponeReason.DestinationFull;
-            return false;
-        }
-
-        // Room is checked before anything is consumed. A facility that cannot place its output
-        // must not shred its input for nothing.
-        //
-        // The run rule of the co-input spec (Decision 2, rule 2): the task must be admitted, and
-        // the buffer's one sum, every item topped up to its floor, must still fit with the run's
-        // inputs withdrawn and its output pending. A run whose output stays inside its own floor
-        // asks for no room at all; one whose output item already sits in the buffer beyond its
-        // floor waits for that earlier output to leave. Without the floors a run's output, waiting
-        // in the buffer, could fill the room a co-input's kit needs, and the bulkhead cycle came
-        // back with the outputs in the blanks' place.
-        //
-        // An unadmitted task is not ready, so no run starts toward it and no switch-over begins
-        // toward it either (spec Calls 6). It reads DestinationFull: the buffer has no room for
-        // its kit, which is the reason a transfer row already gives for the same wait (spec D7).
-        if (!_budget.RunFits(instance, task, Admitted(storage)))
+        if (!_storage.RunFits(storage, schematic))
         {
             reason = PostponeReason.DestinationFull;
             return false;
@@ -417,7 +168,6 @@ public sealed partial class SimulationEngine
         foreach (var input in schematic.Inputs)
         {
             _storage.Withdraw(storage, input.Item, input.Quantity);
-            ConsumeHeld(task, storage, input.Item, input.Quantity);
         }
 
         executor.Current = task.Id;
@@ -429,7 +179,6 @@ public sealed partial class SimulationEngine
         task.PostponedAtTick = null;
         task.FirstStartedAtTick ??= State.Clock.Tick;
         task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null);
-        Progressed(task);
 
         var started = new Dictionary<string, long>
         {
@@ -451,27 +200,7 @@ public sealed partial class SimulationEngine
         var effort = Catalog.Schematics.Get(task.Produce.Schematic).EffortPerRun.Value;
         var charge = RunCharge(executor, task, out var work, out var targetTotal);
 
-        // A run already in progress at the start of the tick was granted or refused power before
-        // any facility stepped, by priority (GrantPowerToRunsInProgress). A run starting this tick
-        // draws on what those grants left, in visit order, exactly as every run once did.
-        long? reserve = null;
-        if (_powerGrants.Remove(task.Id, out var grant))
-        {
-            if (grant.Granted)
-            {
-                _reservedPower -= charge;
-            }
-            else
-            {
-                reserve = grant.Reserve;
-            }
-        }
-        else if (State.Vessel.Energy.DrawLastTick + _reservedPower + charge > State.Vessel.Energy.Capacity)
-        {
-            reserve = State.Vessel.Energy.Capacity - State.Vessel.Energy.DrawLastTick - _reservedPower;
-        }
-
-        if (reserve is { } left)
+        if (PowerRefused(task, charge) is { } left)
         {
             _starvedThisTick = true;
             Postpone(executor, task, PostponeReason.InsufficientEnergy, new Dictionary<string, long>
@@ -483,6 +212,46 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        Work(executor, task, charge, work, targetTotal);
+        executor.Status = ExecutorStatus.RunningTask;
+
+        if (task.WorkDoneThisRun >= effort)
+        {
+            TryDeposit(executor, task);
+        }
+    }
+
+    /// <summary>
+    /// The reserve left when a run is refused this tick's charge, or null when it is granted. A run
+    /// already in progress at the start of the tick was granted or refused power before any facility
+    /// stepped (<see cref="GrantPowerToRunsInProgress"/>). A run starting this tick draws on what those
+    /// grants left, in visit order. A standing order and a room's run both ask here, so power is one
+    /// rule for both.
+    /// </summary>
+    private long? PowerRefused(TaskInstance task, long charge)
+    {
+        if (_powerGrants.Remove(task.Id, out var grant))
+        {
+            if (grant.Granted)
+            {
+                _reservedPower -= charge;
+                return null;
+            }
+
+            return grant.Reserve;
+        }
+
+        if (State.Vessel.Energy.DrawLastTick + _reservedPower + charge > State.Vessel.Energy.Capacity)
+        {
+            return State.Vessel.Energy.Capacity - State.Vessel.Energy.DrawLastTick - _reservedPower;
+        }
+
+        return null;
+    }
+
+    /// <summary>One tick of granted work on a run: its charge drawn, its work done, and it running.</summary>
+    private void Work(FacilityInstance executor, TaskInstance task, long charge, long work, long targetTotal)
+    {
         State.Vessel.Energy.DrawLastTick += charge;
         executor.PowerDrawLastTick += charge;
         task.EnergyChargedThisRun = targetTotal;
@@ -490,12 +259,6 @@ public sealed partial class SimulationEngine
         task.State = TaskState.Running;
         task.LastReason = null;
         task.PostponedAtTick = null;
-        executor.Status = ExecutorStatus.RunningTask;
-
-        if (task.WorkDoneThisRun >= effort)
-        {
-            TryDeposit(executor, task);
-        }
     }
 
     /// <summary>
@@ -518,12 +281,11 @@ public sealed partial class SimulationEngine
         var storage = executor.LocalStorage;
 
         // The occupancy the buffer will read once this output and every cargo aboard has landed,
-        // each holding floored once (co-input plan, Calls 8). The run's output was counted as
-        // pending from its start, inside the floor the run rule kept for it, and cargo aboard
-        // booked its room beside it, so this always fits in play and RunAwaitingDeposit is a
-        // defensive path. Ignoring the cargo would let a deposit take room a booked head is about
-        // to land in; comparing a quantity with a floored room instead would refuse by a rounding
-        // unit exactly where the start check, flooring each holding once, said yes.
+        // each holding floored once (co-input plan, Calls 8). The start check asked the same, and a
+        // line loads only what will land beside it, so this fits in play and RunAwaitingDeposit is
+        // a defensive path. Ignoring the cargo would let a deposit take room a head is about to land
+        // in; comparing a quantity with a floored room instead would refuse by a rounding unit
+        // exactly where the start check, flooring each holding once, said yes.
         if (_storage.Find(storage) is null
             || !_storage.Fits(storage, new[] { schematic.Output }, countAboard: true))
         {
@@ -543,7 +305,6 @@ public sealed partial class SimulationEngine
         task.WorkDoneThisRun = 0;
         task.EnergyChargedThisRun = 0;
         task.CompletedRuns++;
-        Progressed(task);
         task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
 
         var done = new Dictionary<string, long>
@@ -569,7 +330,53 @@ public sealed partial class SimulationEngine
             Retire(executor.Queue, task.Id);
         }
 
-        AllocateArrival(task.Id, storage, schematic.Output.Item, schematic.Output.Quantity);
         return true;
+    }
+
+    private static EventCategory CategoryFor(PostponeReason reason) =>
+        reason == PostponeReason.InsufficientEnergy ? EventCategory.Power : EventCategory.Production;
+
+    private void Postpone(FacilityInstance executor, TaskInstance task, PostponeReason reason) =>
+        Postpone(executor, task, reason, SimEvent.NoData);
+
+    private void Postpone(
+        FacilityInstance executor,
+        TaskInstance task,
+        PostponeReason reason,
+        IReadOnlyDictionary<string, long> data)
+    {
+        executor.BlockReason = reason;
+        PostponeTask(executor.Id, task, reason, CategoryFor(reason), data);
+    }
+
+    /// <summary>
+    /// Records a postponement on the task alone. The executor's <c>BlockReason</c> is not touched:
+    /// a task passed over while its executor runs something else is a fact about that task, and
+    /// the executor is not blocked.
+    /// </summary>
+    private void PostponeTask(
+        ExecutorId executor,
+        TaskInstance task,
+        PostponeReason reason,
+        EventCategory category,
+        IReadOnlyDictionary<string, long>? data = null)
+    {
+        task.State = TaskState.Postponed;
+        task.LastReason = reason;
+        task.PostponedAtTick = State.Clock.Tick;
+
+        // Edge-triggered. A task blocked on the same thing for a thousand ticks made one decision,
+        // not a thousand, and emitting it every tick would bury everything else in the console. A
+        // room's haul or job says why it waits on its own row and on its room, and writes no event:
+        // the room programs journal a job started, a job finished and an order complete, and nothing
+        // per haul or run (room programs spec, Decision 11). A job is no haul, so it is excluded by its
+        // order: without that a room with no power, or a run it cannot put down, wrote a postpone
+        // event, which an order's job never did before Task 12 (fix round 1, item 7).
+        if (task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Postponed, reason)
+            && task.Purpose == HaulPurpose.None
+            && State.Orders.Owning(task.Id) is null)
+        {
+            Emit(category, PostponeReasons.EventCodeOf(reason), executor.Value, data ?? SimEvent.NoData);
+        }
     }
 }

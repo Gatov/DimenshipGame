@@ -15,8 +15,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   its shortcut.
 - All commands route through `ShellActions`; accelerators and buttons never bind handlers directly.
   Every handler is a required init-only property, built once in `ShellRoot.WireActions`, so one
-  left unwired is a compile error rather than a button that does nothing; `ShellContext`'s
-  `ComposeDraft` and `AdjustDraft` are required the same way. A refusal is worded by
+  left unwired is a compile error rather than a button that does nothing; `ShellContext.PlanOrder`
+  (the engine's `PlanOrder` through `SimulationDriver`) is required the same way. A refusal is worded by
   `Labels.Refusal` and nowhere else, beside `Labels.Issue`.
   Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
@@ -119,29 +119,42 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   health is NOMINAL, ATTENTION, BLOCKED, CRITICAL or the driver's fault. The attention summary
   counts blocked facilities and lines (U3) plus `WorldSnapshot.Alerts`, skipping an
   `ExecutorBlocked` alert the derived reading already covers, and each press opens the next item.
-  Before it, `Alerts` was read nowhere in the shell and `PlanWaiting` reached no screen. That spec
+  The UX review spec named above
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
   `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
   headings no longer use `StateWarn`. A new campaign starts paused, and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
 - **The inspector builds an unbuilt slot itself** (U4,
-  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`). It composes
-  the draft through `ShellContext.ComposeDraft`, renders `BuildQuote`, and commits through
-  `ShellActions.PlanApproved` on a second press (BUILD, then CONFIRM BUILD). Any other selection
-  disarms it. This reverses construction-interface Decision 3, which kept feasibility in
-  Operations. A built facility's QUEUE renders `FacilityQueue`. A `DetailRow` whose line names a
-  plan takes a press and opens Operations on it, reading the plan from the line it holds now. The
-  plan detail's controls gain MOVE, from `MoveOptions`, which issues K6d's `MoveWork`. Draft issues
-  are worded by `Labels.Issue` and nowhere else. **It also prepares a bare slot** (unfinished vessel
+  `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
+  `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
+  a second press (BUILD, then CONFIRM BUILD) plans again and places it through `ShellActions.Execute(new
+  PlaceOrder(plan))`; then VIEW ORDER opens Operations on `ConstructionProgress.ActiveOrder`. Any other
+  selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
+  `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
+  inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, CHANGE listing
+  `RoomReport.Choices`, the catalog's programs worded at the room's batch, the current one marked CURRENT with
+  no CHOOSE (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
+  `SimulationEngine.MostBatchRuns`), WAIT, TIME shares (named by `WaitText.Time`, so
+  the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and
+  LOCAL STORAGE under them. A facility that is no room (the extractor) shows its RUN and OUTPUT and
+  LOCAL STORAGE, and nothing else. **A storage** lists
+  HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside
+  the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
+  Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`, armed for that item and
+  amount (`SubjectGate`): a change of either, by the player or by a refresh clamping the amount to what is left,
+  disarms, and so does any change of selection or the EJECT being hidden; the stepper's top and unit are set again
+  on a change of item from the last hold delivered, since a paused game delivers no snapshot;
+  goods called and not loaded stay protected by the kernel, whose refusal the panel shows. The inspector's
+  column scrolls vertically, because a room's controls above its storage outgrow the window. **It also prepares a bare slot** (unfinished vessel
   spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
-  sends a command); a preparing slot then offers VIEW PLAN, or ORDER BULKHEADS for `SpacePreparation.Remainder`,
-  which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
+  sends a command); a preparing slot then offers VIEW ORDER (`SpacePreparation.Order`), or ORDER BULKHEADS for
+  `SpacePreparation.RemainderRequest`, which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
-  `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor's EMERGENCY SYNTHESIS button was
-  removed (`2026-12-16-kilogram-economy-design.md`, Decision 5): a player with no metal and no miner presses
+  `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
+  (`2026-12-16-kilogram-economy-design.md`, Decision 5): a player with no metal and no miner presses
   ASSEMBLE on a miner, and the planner plans it on hydrogen by itself. **The side zone is a fixed width**
   (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
@@ -151,7 +164,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
   `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
   line reading WORKING; the card and the inspector both read it.
-- **`ShellActions.OperationsRequested` is the inspector's VIEW PLAN and queue-row action**, carrying a
+- **`ShellActions.OperationsRequested` is the inspector's VIEW ORDER action**, carrying a
   `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
   same reason `CurrentSelection` is parked there, since the panel that will read it does not exist
   when the button is pressed. It is a separate command from `FocusRequested`, not a widening of it:

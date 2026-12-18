@@ -167,7 +167,9 @@ public static class PublisherDemo
     /// it was tuned the lead was submitted at tick 1543 and the two-bot trip was home at 1896, 353 ticks
     /// on (a second bot assembled, then the 130-tick crew trip). Since the kilogram economy the lead goes
     /// in at 1458 and the crew is home at 1796, 338 ticks on, so the reply (1898) lands 102 ticks after
-    /// it and the constant was kept. A presenter adds <see cref="PresenterTicks"/> (50)
+    /// it and the constant was kept. Since the demo places orders (room programs plan, Task 10) the lead
+    /// goes in at 1709 and the crew is home at 2030, 321 ticks on, so the reply (2149) lands 119 ticks
+    /// after it, and the constant was kept again. A presenter adds <see cref="PresenterTicks"/> (50)
     /// before ASSEMBLE, so 353 plus 50 plus 30 to spare, rounded up to ten, is 440, which is 88 seconds
     /// at the demo's ×5. A presenter who talks longer over the briefing gets her reply sooner against
     /// the trip, which the spec allows: the plate rises over the trip and the trip goes on. A content
@@ -261,6 +263,11 @@ public static class PublisherDemo
     /// snapshot, so the director missed that tick and the beat stood still until the whole bot
     /// reached the hold. A bot the finished order has let go stays where it is until the presenter
     /// moves it.
+    /// </para>
+    /// <para>
+    /// The demo places orders now (room programs plan, Task 10), and the rule reads them unchanged:
+    /// a bot's order is under way until the room's return has landed it in the hangar, which is when
+    /// the kernel counts it delivered and completes the order.
     /// </para>
     /// </summary>
     private static bool Assembled(WorldSnapshot snapshot, string bot) =>

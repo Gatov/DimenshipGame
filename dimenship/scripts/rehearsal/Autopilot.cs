@@ -282,8 +282,8 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Presses Space if the status bar reads PAUSED, as a presenter would on seeing the game stop
-    /// under them. The driver pauses on a plan's completion by design (it is the player's next turn),
-    /// and a plan finishing while a craft is away stops the trip's clock; an autopilot that only
+    /// under them. The driver pauses on an order's completion by design (it is the player's next turn),
+    /// and an order finishing while a craft is away stops the trip's clock; an autopilot that only
     /// watched would wait out its whole timeout on a game that was waiting on it. Looked up at most
     /// once a second of frame time, because it walks the whole tree.
     /// </summary>

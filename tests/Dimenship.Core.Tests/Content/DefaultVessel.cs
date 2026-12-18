@@ -116,7 +116,7 @@ internal static class DefaultVessel
     public static readonly SchematicId AssembleFrames = new("assemble_frames");
 
     /// <summary>
-    /// The first plan's one run. Its inputs are only Basic Metals, so Build Launch Pad 1 is a
+    /// The first order's one run. Its inputs are only Basic Metals, so Build Launch Pad 1 is a
     /// single factory run rather than a recursive expansion of the whole chain.
     /// </summary>
     public static readonly SchematicId AssembleDockUnit = new("assemble_dock_unit");

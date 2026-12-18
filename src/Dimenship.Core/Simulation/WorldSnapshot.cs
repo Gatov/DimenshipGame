@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -14,13 +15,14 @@ public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long N
 
 /// <summary>
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
-/// <paramref name="Held"/> is the part of it held for committed plans (K6b), and the difference is
-/// free.
+/// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what a
+/// room's call or an order's delivery has set aside and its line has not loaded yet (room programs
+/// spec, Decision 4; <see cref="StorageMath.SetAside"/>). Every reader asks the same question of it,
+/// how much could be taken now: an order plans from free stock and an eject takes only free stock,
+/// and a reading that left the set-aside part in would offer the player material the kernel then
+/// refuses. It counted what the old committed plans held there too, until the plans went (Task 12).
 /// </summary>
 public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held);
-
-/// <summary>Material one plan holds at one storage (K6b), in (plan, storage, item) order.</summary>
-public sealed record ClaimState(PlanId Plan, StorageId Storage, ItemId Item, long Held);
 
 /// <summary>
 /// One storage location's contents. Items are listed in world item order, including items the
@@ -70,8 +72,9 @@ public sealed record UtilizationReading(
     long Measured,
     long Working,
     long Idle,
-    long WaitingInput,
-    long WaitingOutput,
+    long WaitingForDelivery,
+    long MissingMaterial,
+    long StorageFull,
     long Throttled,
     long SwitchingOver,
     long Held);
@@ -128,6 +131,141 @@ public sealed record ExecutorState(
     /// space with nothing to pay, which is every slot of a vessel nobody called unfinished.
     /// </summary>
     public SpaceReading Space { get; init; } = SpaceReading.ReadySpace;
+
+    /// <summary>
+    /// What a room is running and why it is waiting (room programs spec, Decisions 2, 6 and 10), and
+    /// null for anything that is not a room: the extractor runs no program and a pad takes no order.
+    /// A property beside the positional list, as <see cref="Space"/> is.
+    /// </summary>
+    public RoomState? Room { get; init; }
+}
+
+/// <summary>
+/// Why a room is not working, read off the room and never worked out by a view (room programs spec,
+/// Decisions 2, 5 and 6): everything the kernel does to a room must be readable, and a room standing
+/// still always names one of these. Saved by name, so appended to and never inserted into.
+/// </summary>
+public enum RoomWait
+{
+    /// <summary>Working: a run in progress.</summary>
+    None,
+
+    /// <summary>No unfinished order lists a job for this room.</summary>
+    NoOrders,
+
+    /// <summary>Every order listing a job for this room is held.</summary>
+    OrdersHeld,
+
+    /// <summary>Its batch is called and the next kit is still on its line.</summary>
+    WaitingForDelivery,
+
+    /// <summary>Re-tooling for its first job's recipe, which the call started.</summary>
+    ChangingOver,
+
+    /// <summary>Storage cannot supply one whole kit of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
+    MissingMaterial,
+
+    /// <summary>
+    /// Goods in the room with no room at their home: they cannot go home now, and so stand in the way
+    /// of the output or of a kit that is free in storage.
+    /// </summary>
+    StorageFull,
+
+    /// <summary>A run in progress the vessel could not power this tick.</summary>
+    NoPower,
+
+    /// <summary>
+    /// A kit is ready in storage but finished goods still in the room are on their way out, and it
+    /// will fit once they are home. Appended last, because the save names a wait by its declared name
+    /// and the utilization reads it as waiting for delivery; without it a room making room in the
+    /// ordinary way read <see cref="StorageFull"/>, a fault the player would look for and not find.
+    /// </summary>
+    GoodsLeaving,
+}
+
+/// <summary>
+/// A room as the shell reads it (room programs spec, Decisions 2, 4, 6 and 10): its program and batch
+/// size, why it waits, what it is short of and whether anything is making that, and the job it is on.
+/// <paramref name="Job"/> is the batch's job while it has one, else its first job by rank, else null;
+/// <paramref name="Missing"/> is null unless <paramref name="Wait"/> is
+/// <see cref="RoomWait.MissingMaterial"/>.
+/// </summary>
+public sealed record RoomState(
+    ProgramId Program,
+    int Batch,
+    RoomWait Wait,
+    ItemAmount? Missing,
+    bool SomebodyIsMakingIt,
+    TaskId? Job)
+{
+    /// <summary>
+    /// Scrap a cancel left in the room, in milli-units, waiting to be put down before the room does
+    /// anything else (Decision 9). A property beside the positional list, defaulting to none: without
+    /// it a room clearing Scrap read only as goods leaving or storage full, and the player could not
+    /// tell that the cancel they pressed was why.
+    /// </summary>
+    public long PendingScrap { get; init; }
+
+    /// <summary>
+    /// The kits the room's batch has called for <see cref="Job"/>, and 0 with no batch. Beside the
+    /// positional list like <see cref="PendingScrap"/>. Without it a batch whose call had landed, in a
+    /// room still changing over, could not be told from a job not yet called for, and a construction
+    /// order read QUEUED again after PRODUCING (fix round 2, item 2).
+    /// </summary>
+    public int Kits { get; init; }
+
+    /// <summary>
+    /// The goods in the room that it will send home to the main storage at the end of this tick, which
+    /// no return carries yet (<c>StorageMath.SendingHome</c>): a kit or part of one its batch no longer
+    /// wants, after a hold or cancel let the batch go. Empty once the tick has sent them, when the return
+    /// carries them instead. Beside the positional list like <see cref="PendingScrap"/>. Without it a
+    /// room waiting for the item read ON THE WAY from the kernel's word and BEING MADE from the snapshot
+    /// (fix round 3). It is empty after every tick, which has just sent them, and the one shared empty
+    /// list then, so rooms compare equal as records; after a command it can hold goods, and a list
+    /// compares by reference, as <see cref="StorageState"/>'s items do.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> SendingHome { get; init; } = Array.Empty<ItemAmount>();
+}
+
+/// <summary>
+/// One job of an order as the shell reads it: its recipe, its room, its runs and the runs made.
+/// </summary>
+public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made);
+
+/// <summary>
+/// One order as the shell reads it (room programs spec, Decisions 1, 2 and 7). <paramref name="Place"/>
+/// is its place in the rank, 0 the top, and -1 once it is finished; <paramref name="Delivered"/> is what
+/// has arrived where it was sent, for an order whose goods leave storage. A job the registry has
+/// forgotten is left out of <paramref name="Jobs"/>, which only a finished order can have.
+/// </summary>
+public sealed record OrderReading(
+    OrderId Id,
+    ItemAmount Goal,
+    StorageId? Destination,
+    ExecutorId? AssemblyTarget,
+    int Place,
+    OrderState State,
+    bool Held,
+    long Delivered,
+    IReadOnlyList<JobState> Jobs)
+{
+    /// <summary>
+    /// For an order sending goods to a slot whose jobs are all made and whose goal has not all arrived:
+    /// whether its goods are moving, a delivery of it unfinished or free stock in the hold for it by the
+    /// call's own order (<c>SimulationEngine.DeliveryReadings</c>). False for every other order. Beside the
+    /// positional list like <see cref="RoomState.PendingScrap"/>. Without it the order list read
+    /// DELIVERING, and the slot IN TRANSIT, for ever when nothing was moving and nothing was coming
+    /// (final fix wave, item 1).
+    /// </summary>
+    public bool Delivering { get; init; }
+
+    /// <summary>
+    /// For the same order when it is not <see cref="Delivering"/>: whether some of its goods will reach
+    /// storage without the player, by the predicate a room waiting on material is read by
+    /// (<c>SimulationEngine.SomebodyMakes</c>, Decision 6). The kernel answers it so the words never
+    /// work out a second answer. False otherwise.
+    /// </summary>
+    public bool HelpComing { get; init; }
 }
 
 /// <summary>
@@ -202,10 +340,9 @@ public sealed record PowerSinkState(string Id, string Label, long PowerDraw);
 /// An immutable projection of one queued task — produce or transfer. Progress fields are a flat
 /// union for the same reason the live <c>TaskInstance</c> is: one shape the shell and a save can
 /// both read without a nested optional. The three lifecycle ticks are null until the moment they
-/// name has happened. <paramref name="Priority"/> and <paramref name="Held"/> are the effective
-/// ones: the plan's, for a task that has a plan. <paramref name="WaitingOnTask"/> and
-/// <paramref name="WaitingOnPlan"/> name who its <paramref name="LastReason"/> waits behind (K8),
-/// and are null when it is not postponed or its reason names no other party.
+/// name has happened. A task's priority, whether it was held, and which task or plan its last
+/// postponement waited behind (K8) were read here until the old plans went (room programs plan,
+/// Task 12): an order is ranked and held, not its tasks, and a room's wait names its own cause.
 /// </summary>
 public sealed record TaskInstanceState(
     TaskId Id,
@@ -219,27 +356,31 @@ public sealed record TaskInstanceState(
     long LoadedQuantity,
     long? EnqueuedAtTick,
     long? FirstStartedAtTick,
-    long? CompletedAtTick,
-    Priority Priority,
-    bool Held,
-    TaskId? WaitingOnTask,
-    PlanId? WaitingOnPlan);
+    long? CompletedAtTick)
+{
+    /// <summary>
+    /// Why the kernel made this haul (room programs spec, Decision 4), or <see cref="HaulPurpose.None"/>
+    /// for a job or a standing order the scenario seeded. A property beside the positional list, so a
+    /// view can tell a room's call or return, which the kernel makes and forgets by itself, from work the
+    /// player is waiting on, such as an unload they pressed.
+    /// </summary>
+    public HaulPurpose Purpose { get; init; }
 
-/// <summary>
-/// A committed plan as the shell sees it. What it could not supply is omitted on purpose: a stale
-/// shortage is worse than none, and <see cref="Dimenship.Core.Planning.ProductionPlan.Unplannable"/>
-/// only exists on the plan a composer is still previewing, not on one already committed.
-/// </summary>
-public sealed record CommittedPlanState(
-    PlanId Id,
-    ItemAmount Goal,
-    StorageId? Destination,
-    long CommittedAtTick,
-    IReadOnlyList<TaskId> SpawnedTasks,
-    int CompletedTasks,
-    PlanState State,
-    Priority Priority,
-    bool Held);
+    /// <summary>
+    /// The order a room's call or return, or a delivery, serves, or null. A property beside the positional
+    /// list, as <see cref="Purpose"/> is, so a projection can tell this order's call into a room from
+    /// another order's cut short and still on its way there (fix round 1, item 5).
+    /// </summary>
+    public OrderId? ForOrder { get; init; }
+
+    /// <summary>
+    /// A room's call cut short by a hold or a cancel whose cargo aboard will land in a room that no longer
+    /// wants it and go straight back to storage (<see cref="StorageMath.CallGoingHome"/>). The kernel
+    /// counts it as help coming; a view that could not see it would word that help as nobody making
+    /// the item. Defaulting to false, beside the positional list as <see cref="Purpose"/> is.
+    /// </summary>
+    public bool GoingHome { get; init; }
+}
 
 /// <summary>
 /// One item's material tied up in unfinished work: inputs a run has consumed and not yet turned
@@ -273,11 +414,9 @@ public sealed record WorldSnapshot(
     IReadOnlyList<TransportExecutorState> Transports,
     IReadOnlyList<PowerSinkState> Sinks,
     IReadOnlyList<TaskInstanceState> Tasks,
-    IReadOnlyList<CommittedPlanState> Plans,
     IReadOnlyList<SimEvent> RecentEvents,
     long TotalEventsEmitted,
     IReadOnlyList<ItemInProcess> InProcess,
-    IReadOnlyList<ClaimState> Claims,
     IReadOnlyList<AlertState> Alerts,
     IReadOnlyList<MissionState> Missions,
     bool StoryLocks,
@@ -289,6 +428,28 @@ public sealed record WorldSnapshot(
     /// everything else, rather than from a scenario a save may have moved past.
     /// </summary>
     public ItemId? PreparationMaterial { get; init; }
+
+    /// <summary>
+    /// Every order the book keeps, in placing order: the unfinished ones and the latest finished
+    /// (room programs spec, Decisions 1 and 2). A property beside the positional list, defaulting to
+    /// none, as <see cref="PreparationMaterial"/> is.
+    /// </summary>
+    public IReadOnlyList<OrderReading> Orders { get; init; } = Array.Empty<OrderReading>();
+
+    /// <summary>
+    /// The vessel's main storage, where every room calls from and sends home to (room programs spec,
+    /// Decision 4). Carried so a reading of where goods are going (on their way home, storage full)
+    /// names the storage the kernel means and not one a view guessed; null only on a snapshot built
+    /// by hand.
+    /// </summary>
+    public StorageId? Hold { get; init; }
+
+    /// <summary>
+    /// The item a cancelled factory run becomes (<see cref="ContentCatalog.Scrap"/>), or null on content
+    /// that marks none. Carried so a room's waiting Scrap (<see cref="RoomState.PendingScrap"/>), which is
+    /// an amount and no item, can be listed among the places an item is.
+    /// </summary>
+    public ItemId? Scrap { get; init; }
 }
 
 /// <summary>
@@ -326,7 +487,8 @@ public sealed record MissionState(
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is
-/// the other party, when there is one: the plan or task a waiting plan waits behind.
+/// the other party, when there is one. The one alert the kernel raised, a plan waiting behind
+/// another, went with the old plans (room programs plan, Task 12), so the ledger is empty in play.
 /// </summary>
 public sealed record AlertState(
     AlertId Id,

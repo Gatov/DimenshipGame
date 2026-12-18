@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Dimenship.Core.Content.Json;
@@ -57,11 +56,15 @@ public sealed record ItemDto
 
     public long? HoldCapacity { get; init; }
 
-    public bool? Workpiece { get; init; }
-
     public bool? Bot { get; init; }
 
     public string? Unit { get; init; }
+
+    /// <summary>Milli-kilograms a piece. Required on a counted item a factory consumes, refused on a weighed one.</summary>
+    public long? PieceWeight { get; init; }
+
+    /// <summary>Optional, false when absent: at most one item is Scrap.</summary>
+    public bool? Scrap { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -88,6 +91,9 @@ public sealed record SchematicDto
     public long? EnergyPerRun { get; init; }
 
     public string? RequiredFacilityType { get; init; }
+
+    /// <summary>Optional, false when absent: a recipe the planner never picks by itself.</summary>
+    public bool? ByRequestOnly { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -244,18 +250,46 @@ public sealed record ReactorsFile
     public string? Notes { get; init; }
 }
 
-/// <summary>
-/// The programs file, as far as this loader reads it: the envelope and nothing else. The program
-/// language — rules, conditions, operands, actions — belongs to the programming work, and a schema
-/// guessed at here would be one more thing for that work to disagree with. A non-empty array is
-/// reported rather than half-parsed.
-/// </summary>
+/// <summary>The room programs a room may run (room programs spec, Decision 10). The first is every room's starting program.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramsFile
 {
-    public IReadOnlyList<JsonElement>? Programs { get; init; }
+    public IReadOnlyList<ProgramDto>? Programs { get; init; }
 
     public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ProgramDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Body { get; init; }
+}
+
+/// <summary>
+/// One step, as authored: exactly one verb, <c>when</c> (with <c>do</c>), <c>if</c> (with
+/// <c>then</c> and <c>else</c>) or <c>get</c>. One record with every field rather than a
+/// polymorphic shape, so that a step naming two verbs, or a branch beside the wrong verb, reaches
+/// the link phase and is refused there by path, rather than one of the two being dropped by a
+/// discriminator that read only the first.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ProgramStepDto
+{
+    public string? When { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Do { get; init; }
+
+    public string? If { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Then { get; init; }
+
+    public IReadOnlyList<ProgramStepDto>? Else { get; init; }
+
+    public string? Get { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -358,23 +392,6 @@ public sealed record ScenarioRouteDto
     public long? LengthTicks { get; init; }
 
     public bool? BuiltAtStart { get; init; }
-
-    public string? Notes { get; init; }
-}
-
-/// <summary>
-/// A task the campaign starts with. An absent <c>runs</c> is a standing order — produce for as
-/// long as the inputs keep arriving. That is the meaning of the count being absent, so there is no
-/// default to fall back to and none is invented.
-/// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ScenarioTaskDto
-{
-    public string? Schematic { get; init; }
-
-    public int? Runs { get; init; }
-
-    public string? Executor { get; init; }
 
     public string? Notes { get; init; }
 }
@@ -502,8 +519,6 @@ public sealed record ScenarioFile
     public IReadOnlyList<string>? Sinks { get; init; }
 
     public IReadOnlyList<string>? UnlockedSchematics { get; init; }
-
-    public IReadOnlyList<ScenarioTaskDto>? InitialTasks { get; init; }
 
     public IReadOnlyList<ScenarioTransferDto>? InitialTransfers { get; init; }
 

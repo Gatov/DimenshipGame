@@ -1,7 +1,5 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
-using Dimenship.Core.Planning.Draft;
-using Dimenship.Core.Production;
+using Dimenship.Core.Orders;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -18,68 +16,13 @@ namespace Dimenship.Core.Simulation;
 /// time, and the parser belongs to whichever of the console or the program language lands first.
 /// </para>
 /// <para>
-/// There is no recovery command, by the project owner's decision (2026-10-11). Clearing unwanted
-/// intermediates is a program the player writes from the commands here (#79), not a kernel
-/// operation. Protecting a reserve is absent until a ticket builds it; so is pre-emptive setup,
-/// which D1 makes a command but nothing yet asks for.
+/// There is no recovery command, by the project owner's decision (2026-10-11), and no command
+/// repairs an order: it is cancelled and placed again (room programs spec, Decision 9). The plan
+/// commands, priorities, hand-queued tasks and stock claims went with the old rules (room programs
+/// plan, Task 12); demand is an order and nothing else.
 /// </para>
 /// </summary>
 public abstract record Command;
-
-/// <summary>
-/// Plans a goal against the live world through the draft path and commits it. A controller's way
-/// to add demand: it has no draft to edit.
-/// </summary>
-public sealed record OrderGoal(ItemAmount Goal, StorageId? Destination = null, ExecutorId? AssemblyTarget = null)
-    : Command;
-
-/// <summary>
-/// Commits a plan already approved. The composer's way to add demand, because a player's draft can
-/// carry edits that planning the goal again would lose.
-/// </summary>
-public sealed record CommitPlan(ProductionPlan Plan) : Command;
-
-/// <summary>Queues one task by hand, with no plan.</summary>
-public sealed record QueueTask(TaskScript Script, ExecutorId Executor) : Command;
-
-/// <summary>Sets a plan's priority, which every task it spawned reads live (K6a).</summary>
-public sealed record SetPlanPriority(PlanId Plan, Priority Priority) : Command;
-
-/// <summary>Sets a hand-queued task's priority. A plan's task is refused, naming the plan.</summary>
-public sealed record SetTaskPriority(TaskId Task, Priority Priority) : Command;
-
-/// <summary>Holds a plan: its unstarted work stops, and what is physically committed finishes (K6c).</summary>
-public sealed record HoldPlan(PlanId Plan) : Command;
-
-/// <summary>Releases a held plan, which is offered free stock at once.</summary>
-public sealed record ReleasePlan(PlanId Plan) : Command;
-
-/// <summary>Cancels a plan by cutting its work back to what has started; its holdings go back to allocation.</summary>
-public sealed record CancelPlan(PlanId Plan) : Command;
-
-/// <summary>Replans a plan for a new goal quantity under the same id, priority and held flag.</summary>
-public sealed record AmendPlan(PlanId Plan, long Quantity) : Command;
-
-/// <summary>Holds a task queued by hand.</summary>
-public sealed record HoldTask(TaskId Task) : Command;
-
-/// <summary>Releases a held task queued by hand.</summary>
-public sealed record ReleaseTask(TaskId Task) : Command;
-
-/// <summary>Cancels a task queued by hand, cutting it back to what has started.</summary>
-public sealed record CancelTask(TaskId Task) : Command;
-
-/// <summary>Gives up some of a plan's holding, which goes back through the allocation order (K6b).</summary>
-public sealed record RelinquishStock(PlanId Plan, StorageId Storage, ItemId Item, long Quantity) : Command;
-
-/// <summary>Moves held stock between plans, up to what the receiver is short (K6b).</summary>
-public sealed record ReassignStock(PlanId From, PlanId To, StorageId Storage, ItemId Item, long Quantity) : Command;
-
-/// <summary>
-/// Moves a plan's unstarted runs of one schematic to another facility, with their legs (K6d). Only
-/// runs whose material has not left its source move; the old tasks are cut and new ones appended.
-/// </summary>
-public sealed record MoveWork(PlanId Plan, SchematicId Schematic, ExecutorId To) : Command;
 
 /// <summary>
 /// Sends an expedition from a launch pad to a site: the site's bot leaves the pad's hangar now,
@@ -138,6 +81,76 @@ public sealed record RecordStoryFlag(string Flag) : Command;
 /// </summary>
 public sealed record PrepareSpace(ExecutorId Facility) : Command;
 
+/// <summary>
+/// Places an order the player approved (room programs spec, Decisions 1 to 3): its jobs are made, in
+/// the rooms the plan names and never moved after, and it joins the bottom of the rank. A storage
+/// order the plan covers in full has no jobs and is complete at once.
+/// <para>
+/// The plan is placed as it was planned and never planned again, because the player approved those
+/// jobs and those rooms. It may be a few ticks old, so it is checked against the world as it is now,
+/// and refused, changing nothing, for a refusal the plan already carries, a room that is not built or
+/// cannot run its job's recipe, a recipe no longer unlocked, or bots the hangar no longer has places
+/// for. A refused plan is planned again by the player, who reads why.
+/// </para>
+/// </summary>
+public sealed record PlaceOrder(OrderPlan Plan) : Command;
+
+/// <summary>
+/// Moves one unfinished order to <paramref name="Place"/> in the rank, 0 being the top, and keeps
+/// every other order in its order (Decision 2). Refused for an order that is not ranked (unknown or
+/// finished) and for a place outside the list.
+/// </summary>
+public sealed record RankOrder(OrderId Order, int Place) : Command;
+
+/// <summary>
+/// Sets the program a room runs and the number in its <c>batch(n)</c> (Decision 10). It takes
+/// effect at the room's next call; the batch in hand finishes as it was called. Refused for a
+/// facility that is not a factory or a reactor, a program the catalog lacks, and a batch outside 1
+/// to <see cref="SimulationEngine.MostBatchRuns"/>.
+/// </summary>
+public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program, int Batch) : Command;
+
+/// <summary>
+/// Holds an unfinished order (room programs spec, Decision 2): every room passes it over. A run in
+/// progress finishes, the rest of its batch goes back to storage, and nothing is lost (Decision 9).
+/// An order that no room has called for yet is held all the same, which is how a player passes over an
+/// order that waits for material (Decision 2). Refused for an order that is unknown, finished or
+/// already held.
+/// </summary>
+public sealed record HoldOrder(OrderId Order) : Command;
+
+/// <summary>
+/// Releases a held order: its rooms take it up at their next call, by its rank. Refused for an order
+/// that is unknown, finished or not held.
+/// </summary>
+public sealed record ReleaseOrder(OrderId Order) : Command;
+
+/// <summary>
+/// Cancels an unfinished order, which is how an order is changed: it is never edited (Decision 9).
+/// Materials not yet used go back to storage, finished goods go home (a bot to the hangar), and a
+/// factory's run being made stops and becomes Scrap weighing its inputs; a reactor's run finishes.
+/// Refused for an order that is unknown or already finished, a cancelled one included.
+/// </summary>
+public sealed record CancelOrder(OrderId Order) : Command;
+
+/// <summary>
+/// Throws <paramref name="Quantity"/> milli-units of an item out of the main storage for good (Decision
+/// 5): the way out of a full storage that always works, because it needs no room anywhere. Any item
+/// (the owner, 2026-12-17), but only storage's free stock, never what a room has called and its line
+/// has not loaded yet. Refused, changing nothing, for an unknown item, an amount that is not positive,
+/// and more than is free.
+/// </summary>
+public sealed record EjectStock(ItemId Item, long Quantity) : Command;
+
+/// <summary>
+/// Hauls everything in a Launch Pad's hold home to storage (room programs spec, Decision 7: UNLOAD
+/// stays the player's press). One haul per item, on the fastest built line home, each loading only
+/// what storage can take, so a full storage makes it wait and nothing is lost. Refused, changing
+/// nothing, for a facility that is not a pad, a pad not built, a hold with nothing in it, a pad with no
+/// built line home, and a pad whose hold is already being unloaded.
+/// </summary>
+public sealed record UnloadPad(ExecutorId Pad) : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {
@@ -145,24 +158,16 @@ public abstract record CommandResult(Command Command)
 }
 
 /// <summary>
-/// The command was applied. <paramref name="Plan"/> is the plan it committed or acted on, and
-/// <paramref name="Tasks"/> the tasks it queued, empty when it queued none.
+/// The command was applied. <paramref name="Tasks"/> are the jobs it made, empty when there are
+/// none, and <paramref name="Order"/> the order it placed or acted on.
 /// </summary>
-public sealed record CommandAccepted(Command Command, PlanId? Plan, IReadOnlyList<TaskId> Tasks)
+public sealed record CommandAccepted(Command Command, IReadOnlyList<TaskId> Tasks, OrderId? Order = null)
     : CommandResult(Command);
 
 /// <summary>
-/// What <c>SimulationEngine.Commit</c> made: the plan and its tasks, in queue order. The plan's id
-/// is returned rather than left for the caller to find, because the only way to find it was to
-/// assume the last plan in the registry is the one just committed, which holds only until
-/// something else records a plan in between.
-/// </summary>
-public sealed record Committed(PlanId Plan, IReadOnlyList<TaskId> Tasks);
-
-/// <summary>
 /// The command made no sense against this world, and changed nothing. <paramref name="Reason"/> is
-/// the kernel's sentence; <paramref name="Issues"/> are a refused draft's, empty otherwise. A
-/// refusal is an answer, not a fault: a controller acting on a world one tick stale is ordinary.
+/// the kernel's sentence. A refusal is an answer, not a fault: a controller acting on a world one
+/// tick stale is ordinary.
 /// </summary>
-public sealed record CommandRefused(Command Command, string Reason, IReadOnlyList<DraftIssue> Issues)
+public sealed record CommandRefused(Command Command, string Reason)
     : CommandResult(Command);

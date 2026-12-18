@@ -158,7 +158,7 @@ public static class GraphRouting
     /// <see cref="Route"/>, answered from memory when the layout is the same as the last one
     /// routed. The base graph is freed on every view change and routes again on every mount, and
     /// with the detour a route costs a few hundred milliseconds where it cost a few, so every
-    /// Ctrl+1, every VIEW PLAN round trip and every presenter jump stalled for it. Route is a pure
+    /// Ctrl+1, every VIEW ORDER round trip and every presenter jump stalled for it. Route is a pure
     /// function of the edges and the cards, so remembering it changes no answer.
     /// <para>
     /// Compared by value, edge by edge and card by card in the order given, never by reference: a
@@ -390,8 +390,8 @@ public static class GraphRouting
             // heading towards its end, so a fan never crosses itself at the card. Within a heading
             // they nest: the one reaching farthest across stands farthest from where they turn, so
             // every nearer turn happens inside it rather than across it. That, and not the far
-            // end's height alone, is what keeps Factory Alpha's line to the storage, which turns
-            // early, from cutting across the two treatment lines that run on past it.
+            // end's height alone, is what kept Factory Alpha's line to the storage, which turns
+            // early, from cutting across the two treatment lines that ran on past it.
             var sorted = groups[key]
                 .OrderBy(member => Math.Sign(member.Far - own))
                 .ThenBy(member => member.Far < own ? member.Reach : member.Far > own ? -member.Reach : 0)

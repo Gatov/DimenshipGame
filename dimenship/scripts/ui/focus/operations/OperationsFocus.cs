@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dimenship.Core.Planning;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -14,31 +12,26 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The Operations view: a plan list on the left, and on the right either a plan's detail or the
-/// composer that builds a new one.
+/// The Operations view (room programs spec, "What the player sees" and Decisions 2 and 3): the orders in
+/// rank order on the left, each with its jobs and how many each has made, and the composer that writes a
+/// new one on the right.
 /// <para>
-/// <b>This is not a concept mock.</b> Unlike <see cref="ProgramsFocus"/> and
-/// <see cref="LoadoutsFocus"/> it calls into the running kernel: the composer's live preview comes
-/// from <see cref="ShellContext.ComposeDraft"/> (bound to <see cref="SimulationDriver.Draft"/>), and
-/// APPROVE commits it through <see cref="ShellActions.PlanApproved"/> — the first player command
-/// this shell has ever issued into <see cref="SimulationEngine.Enqueue"/>. The composed plan is
-/// never held onto past that click: what happened lands on the next snapshot's <c>Plans</c> and
-/// <c>Tasks</c> lists, the same way every other reading in the shell arrives.
+/// <b>This is not a concept mock.</b> Unlike <see cref="ProgramsFocus"/> and <see cref="LoadoutsFocus"/>
+/// it calls into the running kernel: the composer plans through <see cref="ShellContext.PlanOrder"/>
+/// (bound to <see cref="SimulationDriver.PlanOrder"/>) and places, ranks, holds and cancels through
+/// <see cref="ShellActions.Execute"/>. Every rule is a model's or the kernel's: the composer's state is
+/// <see cref="OrderComposerModel"/>, the list is <see cref="OrderList"/>, the warnings are
+/// <see cref="WaitText.Warnings"/> and a refusal is the kernel's sentence. This view lays them out.
 /// </para>
 /// <para>
-/// The panel identifier stays <c>processes</c> although the view is titled Operations, for the same
-/// reason the programming view kept <c>doctrine</c>: the identifier is written into saved layout
-/// files, and renaming it would silently reset every player's layout to gain nothing.
+/// <b>What it deliberately does not offer.</b> An order placed keeps its jobs, their rooms and its
+/// quantity: there is no amend, no move, no priority and no line picker, not even disabled (the plan's
+/// addendum, item 8). Before approval the player chooses the quantity and each job's room, and nothing
+/// else; a room left alone is the one the planner picked.
 /// </para>
 /// <para>
-/// Build offers every scenario facility whose archetype names a construction unit, filtered per
-/// snapshot to whichever are still unbuilt — Reactor Beta, Factory Beta, Factory Gamma and both
-/// Launch Pads on a new campaign. Reactor Alpha and Factory Alpha name a unit too, because the
-/// unit belongs to the archetype and not the slot, and they never appear because they open built.
-/// It sits behind an <see cref="OptionButton"/> populated the same way Produce's already is.
-/// Built-ness is state, so the list shrinks as slots commission rather than being resolved once
-/// from content; see
-/// <c>docs/superpowers/specs/2026-09-13-vessel-construction-interface-design.md</c>, Decision 6.
+/// The panel identifier stays <c>processes</c> although the view is titled Operations, because the
+/// identifier is written into saved layout files.
 /// </para>
 /// </summary>
 public sealed partial class OperationsFocus : PanelBase
@@ -46,16 +39,32 @@ public sealed partial class OperationsFocus : PanelBase
     private ShellContext? _context;
     private WorldSnapshot? _lastSnapshot;
 
+    /// <summary>The composer's state and rules. Everything else here is a widget over it or over the snapshot.</summary>
+    private OrderComposerModel _model = null!;
+
+    // ---- The order list -------------------------------------------------------------------------
+    private ScrollContainer _orderScroll = null!;
+    private VBoxContainer _orderListBody = null!;
+    private Label _noOrders = null!;
+    private Label _listRefusal = null!;
+    private readonly Dictionary<OrderId, OrderCard> _cards = new();
     /// <summary>
-    /// The composer's state and rules (R5). Everything else on this view is a widget or a cache of
-    /// what the model and the snapshot already say.
+    /// The armed CANCEL, armed for an order and for whether cancelling it scraps a run
+    /// (<see cref="OrderList.CancelScrapsARun"/>): a run starting or finishing under an armed CANCEL changes
+    /// what the second press would cost, so it disarms (task 11 fix round 1, items 3 and 6).
     /// </summary>
-    private ComposerModel _model = null!;
+    private readonly SubjectGate<(OrderId, bool)> _cancelGate = new();
 
-    private VBoxContainer _planListBody = null!;
-    private Control _composerRoot = null!;
-    private Control _detailRoot = null!;
+    /// <summary>
+    /// The order the inspector's VIEW ORDER asked to see, outlined until the player presses another card
+    /// or touches the composer (fix round 1, item 1).
+    /// </summary>
+    private OrderId? _highlighted;
 
+    /// <summary>Scroll to the highlighted card once, when it is first drawn, and never again: every snapshot did.</summary>
+    private bool _scrollToHighlight;
+
+    // ---- The composer ---------------------------------------------------------------------------
     private Button _buildToggle = null!;
     private Button _produceToggle = null!;
     private Control _buildTargetRow = null!;
@@ -63,142 +72,27 @@ public sealed partial class OperationsFocus : PanelBase
     private Control _produceTargetRow = null!;
     private OptionButton _produceTarget = null!;
     private SpinBox _quantity = null!;
-    private Label _previewTarget = null!;
     private Control _capabilityRow = null!;
     private Label _capability = null!;
-    private VBoxContainer _materialsBody = null!;
-    private VBoxContainer _factoriesBody = null!;
-    private Label _energyDemand = null!;
-    private Control _standingRow = null!;
-    private Label _standingDraw = null!;
-    private VBoxContainer _deliveriesBody = null!;
-    private Label _estimate = null!;
-    private VBoxContainer _competitionBody = null!;
-    private PanelContainer _unplannableSection = null!;
-    private VBoxContainer _unplannableBody = null!;
+    private VBoxContainer _jobsBody = null!;
+    private VBoxContainer _usesBody = null!;
+    private VBoxContainer _warningsBody = null!;
+    private Label _refusal = null!;
     private Button _approve = null!;
     private Button _discard = null!;
 
-    private Label _detailTitle = null!;
-    private VBoxContainer _detailBody = null!;
+    /// <summary>The job rows, kept while the plan's recipes stay the same so an open room picker is not rebuilt under the cursor.</summary>
+    private readonly List<JobRow> _jobRows = new();
 
     public override PanelId Id => ShellRoot.ProcessesId;
 
     public override string Title => "Operations";
 
-    /// <summary>
-    /// Consumes and clears <see cref="ShellContext.PendingOperationsTarget"/> — the inspector's
-    /// construction button parks it there and this is its one reader, so a later return to this
-    /// view opens on the composer as before rather than replaying a stale request.
-    /// <para>
-    /// The direct <see cref="OptionButton.Select"/> call below (rather than only moving the model's
-    /// build index and trusting the next refresh) matters because <see cref="Zone"/> calls
-    /// <c>OnMount</c> before its own immediate re-delivery of the last snapshot, so
-    /// <see cref="_lastSnapshot"/> here may still be null or stale and the model's refresh may not
-    /// run before this method returns — without it the visible <see cref="OptionButton"/> would keep
-    /// showing whatever it last showed while the model silently disagreed. <see cref="OnDiscardPressed"/> already calls
-    /// <c>.Select()</c> directly for the same reason, and it does not raise <c>ItemSelected</c> in
-    /// this Godot version, so this does not double-fire <see cref="RefreshComposerPreview"/>.
-    /// </para>
-    /// </summary>
-    public override void OnMount(ShellContext context)
-    {
-        _context = context;
-        _model.Compose = context.ComposeDraft;
-        _model.Adjust = context.AdjustDraft;
-        _model.Approver = context.Actions.PlanApproved;
-
-        if (context.OperationsComposer is { } kept)
-        {
-            Restore(kept);
-        }
-
-        if (context.PendingOperationsTarget is not { } pending)
-        {
-            return;
-        }
-
-        context.PendingOperationsTarget = null;
-
-        if (pending.Plan is { } planId)
-        {
-            ShowDetail(planId);
-            return;
-        }
-
-        if (pending.BuildTarget is { } facilityId)
-        {
-            var found = _model.OpenBuild(facilityId);
-            ApplyModeChrome();
-            UpdateTargetVisibility();
-            if (found)
-            {
-                _buildTarget.Select(_model.BuildIndex);
-            }
-
-            ShowComposer();
-        }
-    }
-
-    /// <summary>
-    /// Parks the composer on <see cref="ShellContext.OperationsComposer"/> for the next mount
-    /// (UX-01). An open quantity edit is committed first, as leaving the step list commits it, so
-    /// the number the player typed is the number that comes back.
-    /// </summary>
-    public override void OnUnmount()
-    {
-        if (_context is null)
-        {
-            return;
-        }
-
-        _context.OperationsComposer = _model.ToState();
-    }
-
-    /// <summary>
-    /// Puts back what <see cref="OnUnmount"/> kept. Runs from <see cref="OnMount"/>, after
-    /// <see cref="_Ready"/> has built the controls and before the zone re-delivers its snapshot.
-    /// The model is restored first, then every control is set without its change signal
-    /// (<see cref="OptionButton.Select"/> raises none, and the spin box goes through
-    /// <c>SetValueNoSignal</c>), because each of those handlers recomposes from scratch and would
-    /// throw away the very draft being restored.
-    /// </summary>
-    private void Restore(OperationsComposerState kept)
-    {
-        _model.FromState(kept);
-        ApplyModeChrome();
-        UpdateTargetVisibility();
-
-        if (_model.VisibleBuildTargets.Count > 0)
-        {
-            _buildTarget.Select(_model.BuildIndex);
-        }
-
-        if (_model.ProduceTargets.Count > 0)
-        {
-            _produceTarget.Select(_model.ProduceIndex);
-        }
-
-        _quantity.SetValueNoSignal(_model.QuantityUnits);
-        _quantity.Suffix = ProduceQuantitySuffix();
-
-        if (_model.SelectedPlan is { } plan)
-        {
-            ShowDetail(plan);
-        }
-    }
-
     public override void _Ready()
     {
-        _model = new ComposerModel(
+        _model = new OrderComposerModel(
             ComposerTargets.Build(ShellContent.Catalog, ShellContent.DefaultVessel),
-            ComposerTargets.Produce(ShellContent.Catalog, ShellContent.DefaultVessel, Labels.Item));
-        _model.Adjusted += ExtendReplannedFlash;
-        _model.RevisionsCleared += () =>
-        {
-            _replannedFlashUntil.Clear();
-            HideAddMoveRow();
-        };
+            ComposerTargets.Produce(ShellContent.Catalog, ShellContent.DefaultVessel, Labels.Item, byRequest: true));
 
         var outer = new HSplitContainer
         {
@@ -207,162 +101,375 @@ public sealed partial class OperationsFocus : PanelBase
         };
         AddChild(outer);
 
-        outer.AddChild(BuildPlanList());
-
-        var right = new Control
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        outer.AddChild(right);
-
-        _composerRoot = BuildComposer();
-        _composerRoot.SetAnchorsPreset(LayoutPreset.FullRect);
-        right.AddChild(_composerRoot);
-
-        _detailRoot = BuildDetail();
-        _detailRoot.SetAnchorsPreset(LayoutPreset.FullRect);
-        _detailRoot.Visible = false;
-        right.AddChild(_detailRoot);
+        outer.AddChild(BuildOrderList());
+        outer.AddChild(BuildComposer());
 
         ApplyModeChrome();
         UpdateTargetVisibility();
     }
 
+    /// <summary>
+    /// Binds the model to the kernel, puts back the composer as it was left (UX-01), and consumes
+    /// <see cref="ShellContext.PendingOperationsTarget"/> (read once, then cleared). Controls are set
+    /// without their change signals, because each handler is a change of what is asked and would unlock
+    /// an order just placed.
+    /// </summary>
+    public override void OnMount(ShellContext context)
+    {
+        _context = context;
+        _model.Planner = context.PlanOrder;
+        _model.Placer = plan => context.Actions.Execute(new PlaceOrder(plan));
+
+        if (context.OperationsComposer is { } kept)
+        {
+            _model.FromState(kept);
+        }
+
+        if (context.PendingOperationsTarget is { } pending)
+        {
+            context.PendingOperationsTarget = null;
+            if (pending.Order is { } order)
+            {
+                _highlighted = order;
+                _scrollToHighlight = true;
+            }
+            else if (pending.BuildTarget is { } facility)
+            {
+                _model.OpenBuild(facility);
+            }
+        }
+
+        SyncControls();
+    }
+
+    /// <summary>Parks the composer for the next mount (UX-01).</summary>
+    public override void OnUnmount()
+    {
+        if (_context is not null)
+        {
+            _context.OperationsComposer = _model.ToState();
+        }
+    }
+
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
         _lastSnapshot = snapshot;
-
-        RefreshPlanList(snapshot);
-
-        if (_model.SelectedPlan is { } id && snapshot.Plans.Any(p => p.Id == id))
-        {
-            RefreshDetail(snapshot);
-            return;
-        }
-
-        if (_model.SelectedPlan is not null)
-        {
-            // The selected plan is gone — plans are not pruned today, so this is defensive rather
-            // than expected, but a detail view for a plan that no longer resolves to anything is
-            // worse than falling back to the composer.
-            _model.SelectedPlan = null;
-        }
-
-        ShowComposerChrome();
-        RefreshComposerPreview();
+        RefreshOrderList(snapshot);
+        RefreshComposer();
     }
 
-    // ---- Plan list -----------------------------------------------------------------------
+    // ---- The order list ---------------------------------------------------------------------------
 
-    private Control BuildPlanList()
+    private Control BuildOrderList()
     {
         var column = new VBoxContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(240, 0),
+            CustomMinimumSize = new Vector2(340, 0),
         };
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
-        var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        column.AddChild(header);
-
-        var title = new Label
-        {
-            Text = "PLANS",
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            ThemeTypeVariation = ShellTheme.Caption,
-        };
-        header.AddChild(title);
-
-        var newPlan = new Button { Text = "+ NEW", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(newPlan);
-        newPlan.Pressed += ShowComposer;
-        header.AddChild(newPlan);
-
+        column.AddChild(ShellTheme.Text("ORDERS", ShellTheme.Caption));
         column.AddChild(ShellTheme.Divider());
 
-        var scroll = new ScrollContainer
+        _listRefusal = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            ThemeTypeVariation = ShellTheme.Caption,
+            Visible = false,
+        };
+        _listRefusal.AddThemeColorOverride("font_color", ShellPalette.StateFault);
+        column.AddChild(_listRefusal);
+
+        _orderScroll = new ScrollContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
-        column.AddChild(scroll);
+        column.AddChild(_orderScroll);
 
-        _planListBody = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _planListBody.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        scroll.AddChild(_planListBody);
+        _orderListBody = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _orderListBody.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        _orderScroll.AddChild(_orderListBody);
+
+        _noOrders = ShellTheme.Text("NO ORDERS YET", ShellTheme.Note);
+        _orderListBody.AddChild(_noOrders);
 
         return column;
     }
 
-    private void RefreshPlanList(WorldSnapshot snapshot)
+    /// <summary>
+    /// Brings the cards in line with <see cref="OrderList.For"/>: one card per unfinished order, in rank
+    /// order, recycled by order id so a button under the cursor survives a tick. A card whose order
+    /// finished or was cancelled goes, and so does an armed CANCEL for it.
+    /// </summary>
+    private void RefreshOrderList(WorldSnapshot snapshot)
     {
-        Clear(_planListBody);
+        var rows = OrderList.For(snapshot, ShellContent.Catalog);
+        var live = rows.Select(r => r.Id).ToHashSet();
 
-        if (snapshot.Plans.Count == 0)
+        foreach (var gone in _cards.Keys.Where(id => !live.Contains(id)).ToList())
         {
-            var empty = ShellTheme.Text("NO PLANS YET", ShellTheme.Note);
-            _planListBody.AddChild(empty);
+            _cards[gone].Root.QueueFree();
+            _cards.Remove(gone);
+        }
+
+        // The armed CANCEL follows what its second press would do: gone with its order, and disarmed when
+        // the order's Scrap warning would change.
+        if (_cancelGate.ArmedFor(out var armed))
+        {
+            if (!live.Contains(armed.Item1))
+            {
+                _cancelGate.Disarm();
+            }
+            else
+            {
+                _cancelGate.See((armed.Item1, OrderList.CancelScrapsARun(snapshot, ShellContent.Catalog, armed.Item1)));
+            }
+        }
+
+        _noOrders.Visible = rows.Count == 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (!_cards.TryGetValue(row.Id, out var card))
+            {
+                card = NewCard(row.Id);
+                _cards[row.Id] = card;
+                _orderListBody.AddChild(card.Root);
+            }
+
+            _orderListBody.MoveChild(card.Root, i + 1);
+            Fill(card, row, last: i == rows.Count - 1, snapshot);
+        }
+
+        if (_scrollToHighlight && _highlighted is { } highlighted && _cards.ContainsKey(highlighted))
+        {
+            _scrollToHighlight = false;
+            _ = ScrollToHighlightNextFrame(highlighted);
+        }
+    }
+
+    /// <summary>
+    /// The one scroll to a highlighted order, a process frame after its card was made. A card added this
+    /// frame has no size or place until its containers sort, at the end of the frame, and
+    /// <c>EnsureControlVisible</c> on it then scrolled nowhere (task 11 fix round 2): a deferred call in the
+    /// same frame was too early, and nothing tried again. It scrolls once, only if the panel is still in the
+    /// tree (a view change frees it), the order is still highlighted and its card still stands.
+    /// </summary>
+    private async System.Threading.Tasks.Task ScrollToHighlightNextFrame(OrderId order)
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this) || !IsInsideTree() || _highlighted != order
+            || !_cards.TryGetValue(order, out var card) || !IsInstanceValid(card.Root))
+        {
             return;
         }
 
-        // Newest first: the plan a player just approved is the one they want to watch.
-        for (var i = snapshot.Plans.Count - 1; i >= 0; i--)
-        {
-            _planListBody.AddChild(PlanRow(snapshot.Plans[i]));
-        }
+        _orderScroll.EnsureControlVisible(card.Root);
     }
 
-    private Control PlanRow(CommittedPlanState plan)
+    private OrderCard NewCard(OrderId id)
     {
-        var (stateText, stateColor) = PlanStateReading(plan.State);
+        var root = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var body = new VBoxContainer();
+        body.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        root.AddChild(body);
 
-        // Priority and the held flag only while they still act: a finished plan's priority is
-        // history, and Normal is the default nobody chose.
-        if (plan.State == PlanState.Active)
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        body.AddChild(head);
+
+        var name = new Label
         {
-            if (plan.Priority != Priority.Normal)
-            {
-                stateText += $" · {plan.Priority.ToString().ToUpperInvariant()}";
-            }
-
-            if (plan.Held)
-            {
-                stateText += " · HELD";
-                stateColor = ShellPalette.StateWarn;
-            }
-        }
-
-        var button = new Button
-        {
-            Text = $"#{plan.Id} {Labels.Item(plan.Goal.Item)} — {stateText} " +
-                   $"({plan.CompletedTasks}/{plan.SpawnedTasks.Count})",
-            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             ClipText = true,
+            ThemeTypeVariation = ShellTheme.Strong,
         };
+        head.AddChild(name);
+
+        var progress = new Label { ThemeTypeVariation = ShellTheme.Value };
+        head.AddChild(progress);
+
+        var status = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            ThemeTypeVariation = ShellTheme.Caption,
+        };
+        body.AddChild(status);
+
+        var jobs = new VBoxContainer();
+        jobs.AddThemeConstantOverride("separation", 0);
+        body.AddChild(jobs);
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        body.AddChild(buttons);
+
+        var card = new OrderCard(id, root, name, progress, status, jobs,
+            CardButton("UP"), CardButton("DOWN"), CardButton("HOLD"), CardButton("CANCEL"));
+        buttons.AddChild(card.Up);
+        buttons.AddChild(card.Down);
+        buttons.AddChild(card.Hold);
+        buttons.AddChild(card.Cancel);
+
+        card.Up.Pressed += () => Rank(card, -1);
+        card.Down.Pressed += () => Rank(card, +1);
+        card.Hold.Pressed += () =>
+        {
+            CardPressed(card);
+            _cancelGate.Disarm();
+            Issue(card.Held ? new ReleaseOrder(card.Id) : new HoldOrder(card.Id));
+        };
+        card.Cancel.Pressed += () => PressCancel(card);
+        return card;
+    }
+
+    private static Button CardButton(string text)
+    {
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
         ShellTheme.ApplyGlass(button);
-        button.AddThemeColorOverride("font_color", stateColor);
-        button.AddThemeStyleboxOverride(
-            "normal", ShellTheme.Block(ShellPalette.BgGlass, highlighted: plan.Id == _model.SelectedPlan));
-
-        var id = plan.Id;
-        button.Pressed += () => ShowDetail(id);
-
         return button;
     }
 
-    private static (string Text, Color Color) PlanStateReading(PlanState state) => state switch
+    private void Fill(OrderCard card, OrderRow row, bool last, WorldSnapshot snapshot)
     {
-        PlanState.Active => ("ACTIVE", ShellPalette.StateOk),
-        PlanState.Complete => ("DONE", ShellPalette.TextDim),
-        PlanState.Abandoned => ("ABANDONED", ShellPalette.StateFault),
-        _ => ("UNKNOWN", ShellPalette.TextFaint),
-    };
+        card.Place = row.Place;
+        card.Held = row.Held;
+        card.Name.Text = row.Name;
+        card.Name.TooltipText = row.Name;
+        card.Progress.Text = $"{Labels.ShortQuantity(row.Goal.Item, row.Done)} / {Labels.ShortQuantity(row.Goal.Item, row.Goal.Quantity)}";
+        card.Status.Text = row.Status;
+        card.Status.AddThemeColorOverride("font_color", StatusColour(row));
+        card.Root.AddThemeStyleboxOverride("panel", ShellTheme.Block(ShellPalette.BgGlass, highlighted: row.Id == _highlighted));
 
-    // ---- Composer --------------------------------------------------------------------------
+        FillJobs(card.Jobs, row.Jobs);
+
+        var armed = _cancelGate.ArmedFor(out var subject) && subject.Item1 == row.Id;
+        card.Up.Visible = !armed;
+        card.Down.Visible = !armed;
+        card.Hold.Visible = !armed;
+        card.Up.Disabled = row.Place == 0;
+        card.Down.Disabled = last;
+        card.Hold.Text = row.Held ? "RELEASE" : "HOLD";
+        card.Cancel.Text = armed ? OrderList.ArmedCancel(snapshot, ShellContent.Catalog, row.Id) : "CANCEL";
+        card.Cancel.SizeFlagsHorizontal = armed ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
+        card.Cancel.AddThemeColorOverride("font_color", armed ? ShellPalette.StateFault : ShellPalette.TextPrimary);
+    }
+
+    /// <summary>
+    /// An order's jobs, one line each: what it makes and in which room, how many runs of how many, and
+    /// <c>← NOW</c> on the one a room is working. The labels are reused while the count holds.
+    /// </summary>
+    private static void FillJobs(VBoxContainer body, IReadOnlyList<OrderJobRow> jobs)
+    {
+        if (body.GetChildCount() != jobs.Count)
+        {
+            Clear(body);
+            foreach (var _ in jobs)
+            {
+                var line = new HBoxContainer();
+                line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+                line.AddChild(new Label
+                {
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                    ClipText = true,
+                    ThemeTypeVariation = ShellTheme.Caption,
+                });
+                line.AddChild(new Label { ThemeTypeVariation = ShellTheme.Value });
+                var now = ShellTheme.Text("← NOW", ShellTheme.Caption);
+                now.AddThemeColorOverride("font_color", ShellPalette.StateOk);
+                line.AddChild(now);
+                body.AddChild(line);
+            }
+        }
+
+        for (var i = 0; i < jobs.Count; i++)
+        {
+            var job = jobs[i];
+            var line = body.GetChild(i);
+            var what = line.GetChild<Label>(0);
+            what.Text = $"{Labels.Makes(job.Schematic)} · {job.RoomLabel.ToUpperInvariant()}";
+            what.TooltipText = $"{Labels.Recipe(job.Schematic)} · {job.RoomLabel.ToUpperInvariant()}";
+            line.GetChild<Label>(1).Text = $"{job.Made}/{job.Runs}";
+            line.GetChild<Label>(2).Visible = job.Now;
+        }
+    }
+
+    /// <summary>Held reads as routine and waiting as a warning (UX-04's colour vocabulary); making and delivering are working.</summary>
+    private static Color StatusColour(OrderRow row) =>
+        row.Held ? ShellPalette.TextPrimary
+        : row.Status.StartsWith("WAITING", StringComparison.Ordinal) ? ShellPalette.StateWarn
+        : ShellPalette.StateOk;
+
+    private void Rank(OrderCard card, int by)
+    {
+        CardPressed(card);
+        _cancelGate.Disarm();
+        Issue(new RankOrder(card.Id, card.Place + by));
+    }
+
+    /// <summary>
+    /// CANCEL arms on its first press, saying what the second will cost (<see cref="OrderList.ArmedCancel"/>),
+    /// and cancels on the second, only if that cost is still what it said. A press on another order's
+    /// CANCEL moves the arming there rather than cancelling either.
+    /// </summary>
+    private void PressCancel(OrderCard card)
+    {
+        CardPressed(card);
+        if (_lastSnapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        if (_cancelGate.Press((card.Id, OrderList.CancelScrapsARun(snapshot, ShellContent.Catalog, card.Id))))
+        {
+            Issue(new CancelOrder(card.Id));
+        }
+
+        RefreshOrderList(_lastSnapshot);
+    }
+
+    /// <summary>A press on a card other than the highlighted one lets the highlight go.</summary>
+    private void CardPressed(OrderCard card)
+    {
+        if (_highlighted is { } highlighted && highlighted != card.Id)
+        {
+            _highlighted = null;
+        }
+    }
+
+    /// <summary>
+    /// Any change in the composer: the highlight goes and an armed CANCEL disarms, because the player has
+    /// moved on from both. The list is redrawn when either changed.
+    /// </summary>
+    private void ComposerTouched()
+    {
+        var changed = _highlighted is not null | _cancelGate.Disarm();
+        _highlighted = null;
+        if (changed && _lastSnapshot is { } snapshot)
+        {
+            RefreshOrderList(snapshot);
+        }
+    }
+
+    /// <summary>Sends one command, and shows the kernel's refusal above the list until the next command.</summary>
+    private void Issue(Command command)
+    {
+        if (_context is null)
+        {
+            return;
+        }
+
+        var result = _context.Actions.Execute(command);
+        _listRefusal.Visible = result is CommandRefused;
+        _listRefusal.Text = result is CommandRefused refused ? Labels.Refusal(refused) : string.Empty;
+    }
+
+    // ---- The composer -----------------------------------------------------------------------------
 
     private Control BuildComposer()
     {
@@ -373,43 +480,27 @@ public sealed partial class OperationsFocus : PanelBase
         };
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
+        column.AddChild(ShellTheme.Text("NEW ORDER", ShellTheme.Caption));
         column.AddChild(ModeToggle());
 
-        var target = new VBoxContainer();
-        target.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _buildTargetRow = BuildTargetRow();
-        target.AddChild(_buildTargetRow);
+        column.AddChild(_buildTargetRow);
         _produceTargetRow = ProduceTargetRow();
-        target.AddChild(_produceTargetRow);
-        column.AddChild(target);
+        column.AddChild(_produceTargetRow);
 
-        column.AddChild(ShellTheme.Divider());
-
-        // Target and capability read every tick, same as ESTIMATE below — this is the composer's
-        // own selection restated as the first line of its own preview, not a second control.
-        var (targetRow, targetValue) = LiveRow("TARGET");
-        _previewTarget = targetValue;
-        column.AddChild(targetRow);
-
-        // A Purpose sentence runs long (see FacilityArchetype.Purpose) — a wrapping value, not a
-        // LiveRow's single-line ellipsis, is what keeps it readable rather than clipped.
-        var (capabilityRow, capabilityValue) = WrappedRow("CAPABILITY GAINED");
+        var (capabilityRow, capability) = WrappedRow("CAPABILITY GAINED");
         _capabilityRow = capabilityRow;
-        _capability = capabilityValue;
+        _capability = capability;
         column.AddChild(capabilityRow);
 
         column.AddChild(ShellTheme.Divider());
 
-        var stepsBox = BoxSection.Create("PLAN STEPS", out var stepsSectionBody);
-        stepsSectionBody.AddChild(BuildPlanEditorChrome());
-        column.AddChild(stepsBox);
-
-        // Summary readings sit below the editable row list — scrolled so a long materials list
-        // never pushes MODE/TARGET or APPROVE/DISCARD off the panel.
+        // Scrolled, so a long job list never pushes APPROVE off the panel at the smallest window.
         var scroll = new ScrollContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         column.AddChild(scroll);
 
@@ -417,48 +508,19 @@ public sealed partial class OperationsFocus : PanelBase
         sections.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         scroll.AddChild(sections);
 
-        var (coverageRow, coverageValue) = LiveRow("GOAL COVERAGE");
-        _coverage = coverageValue;
-        sections.AddChild(coverageRow);
+        sections.AddChild(BoxSection.Create("JOBS", out _jobsBody));
+        sections.AddChild(BoxSection.Create("FROM STORAGE", out _usesBody));
+        sections.AddChild(BoxSection.Create("WARNINGS", out _warningsBody));
 
-        _issuesSection = BoxSection.Create("ISSUES", out _issuesBody);
-        sections.AddChild(_issuesSection);
-
-        var materialsBox = BoxSection.Create("MATERIALS", out var materialsBody);
-        _materialsBody = materialsBody;
-        sections.AddChild(materialsBox);
-
-        var factoriesBox = BoxSection.Create("FACTORIES", out var factoriesBody);
-        _factoriesBody = factoriesBody;
-        sections.AddChild(factoriesBox);
-
-        var (energyRow, energyValue) = LiveRow("ENERGY DEMAND");
-        _energyDemand = energyValue;
-        sections.AddChild(energyRow);
-
-        var (standingRow, standingValue) = LiveRow("STANDING DRAW AFTER BUILT");
-        _standingRow = standingRow;
-        _standingDraw = standingValue;
-        sections.AddChild(standingRow);
-
-        var deliveriesBox = BoxSection.Create("DELIVERIES", out var deliveriesBody);
-        _deliveriesBody = deliveriesBody;
-        sections.AddChild(deliveriesBox);
-
-        var (estimateRow, estimateValue) = LiveRow("ESTIMATE (MINIMUM)");
-        _estimate = estimateValue;
-        sections.AddChild(estimateRow);
-
-        var competitionBox = BoxSection.Create("COMPETITION", out var competitionBody);
-        _competitionBody = competitionBody;
-        sections.AddChild(competitionBox);
-
-        _unplannableSection = BoxSection.Create("UNPLANNABLE", out var unplannableBody);
-        _unplannableBody = unplannableBody;
-        sections.AddChild(_unplannableSection);
+        _refusal = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            ThemeTypeVariation = ShellTheme.Caption,
+            Visible = false,
+        };
+        sections.AddChild(_refusal);
 
         column.AddChild(ApproveRow());
-
         return column;
     }
 
@@ -466,30 +528,21 @@ public sealed partial class OperationsFocus : PanelBase
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        row.AddChild(ShellTheme.Text("MODE:", ShellTheme.Caption));
 
-        var caption = ShellTheme.Text("MODE:", ShellTheme.Caption);
-        row.AddChild(caption);
-
-        _buildToggle = ModeButton("BUILD");
+        _buildToggle = CardButton("BUILD");
         _buildToggle.Pressed += () => SetMode(true);
         row.AddChild(_buildToggle);
 
-        _produceToggle = ModeButton("PRODUCE");
+        _produceToggle = CardButton("PRODUCE");
         _produceToggle.Pressed += () => SetMode(false);
         row.AddChild(_produceToggle);
-
         return row;
-    }
-
-    private static Button ModeButton(string text)
-    {
-        var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(button);
-        return button;
     }
 
     private void SetMode(bool build)
     {
+        ComposerTouched();
         if (!_model.SetMode(build))
         {
             return;
@@ -497,53 +550,40 @@ public sealed partial class OperationsFocus : PanelBase
 
         ApplyModeChrome();
         UpdateTargetVisibility();
-        RefreshComposerPreview(freshCompose: true);
+        RefreshComposer();
     }
 
-    /// <summary>Selection here is a border colour change, the same rule every tab and frame button
-    /// in the shell follows: growth would shift the row's neighbours.</summary>
+    /// <summary>Selection is a border colour, the rule every tab in the shell follows: growth would shift the row.</summary>
     private void ApplyModeChrome()
     {
-        _buildToggle.AddThemeStyleboxOverride(
-            "normal", ShellTheme.Block(ShellPalette.BgGlass, highlighted: _model.BuildMode));
-        _buildToggle.AddThemeColorOverride(
-            "font_color", _model.BuildMode ? ShellPalette.TextTitle : ShellPalette.TextDim);
-
-        _produceToggle.AddThemeStyleboxOverride(
-            "normal", ShellTheme.Block(ShellPalette.BgGlass, highlighted: !_model.BuildMode));
-        _produceToggle.AddThemeColorOverride(
-            "font_color", !_model.BuildMode ? ShellPalette.TextTitle : ShellPalette.TextDim);
+        _buildToggle.AddThemeStyleboxOverride("normal", ShellTheme.Block(ShellPalette.BgGlass, highlighted: _model.BuildMode));
+        _buildToggle.AddThemeColorOverride("font_color", _model.BuildMode ? ShellPalette.TextTitle : ShellPalette.TextDim);
+        _produceToggle.AddThemeStyleboxOverride("normal", ShellTheme.Block(ShellPalette.BgGlass, highlighted: !_model.BuildMode));
+        _produceToggle.AddThemeColorOverride("font_color", !_model.BuildMode ? ShellPalette.TextTitle : ShellPalette.TextDim);
     }
 
     private void UpdateTargetVisibility()
     {
         _buildTargetRow.Visible = _model.BuildMode;
         _produceTargetRow.Visible = !_model.BuildMode;
-
-        // Capability gained and the standing power cost only mean anything for a facility being
-        // built — Produce mode has no target archetype to read either from.
         _capabilityRow.Visible = _model.BuildMode;
-        _standingRow.Visible = _model.BuildMode;
     }
 
     private Control BuildTargetRow()
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        row.AddChild(ShellTheme.Text("SLOT:", ShellTheme.Caption));
 
-        var caption = ShellTheme.Text("TARGET:", ShellTheme.Caption);
-        row.AddChild(caption);
-
-        _buildTarget = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _buildTarget = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true };
         PopulateBuildOptions();
-
         _buildTarget.ItemSelected += index =>
         {
+            ComposerTouched();
             _model.SelectBuildTarget((int)index);
-            RefreshComposerPreview(freshCompose: true);
+            RefreshComposer();
         };
         row.AddChild(_buildTarget);
-
         return row;
     }
 
@@ -551,11 +591,9 @@ public sealed partial class OperationsFocus : PanelBase
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        row.AddChild(ShellTheme.Text("MAKE:", ShellTheme.Caption));
 
-        var targetCaption = ShellTheme.Text("TARGET:", ShellTheme.Caption);
-        row.AddChild(targetCaption);
-
-        _produceTarget = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _produceTarget = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true };
         foreach (var target in _model.ProduceTargets)
         {
             _produceTarget.AddItem(target.Label.ToUpperInvariant());
@@ -569,45 +607,35 @@ public sealed partial class OperationsFocus : PanelBase
 
         _produceTarget.ItemSelected += index =>
         {
+            ComposerTouched();
             _model.SelectProduceTarget((int)index);
-            _quantity.Suffix = ProduceQuantitySuffix();
-            RefreshComposerPreview(freshCompose: true);
+            _quantity.Suffix = QuantitySuffix();
+            RefreshComposer();
         };
         row.AddChild(_produceTarget);
 
-        var quantityCaption = ShellTheme.Text("QTY:", ShellTheme.Caption);
-        row.AddChild(quantityCaption);
-
+        row.AddChild(ShellTheme.Text("QTY:", ShellTheme.Caption));
         _quantity = new SpinBox
         {
             MinValue = 1,
             MaxValue = 1_000_000,
             Step = 1,
             Value = _model.QuantityUnits,
-            CustomMinimumSize = new Vector2(90, 0),
-            Suffix = ProduceQuantitySuffix(),
-
-            // Committed on focus loss as well as on Enter, matching the programming view's numeric
-            // slot: a quantity the player typed and clicked away from has been decided.
+            CustomMinimumSize = new Vector2(96, 0),
+            Suffix = QuantitySuffix(),
             UpdateOnTextChanged = false,
         };
         _quantity.ValueChanged += amount =>
         {
+            ComposerTouched();
             _model.SetQuantity((long)amount);
-            RefreshComposerPreview(freshCompose: true);
+            RefreshComposer();
         };
         row.AddChild(_quantity);
-
         return row;
     }
 
-    /// <summary>
-    /// The unit the composer's quantity box reads in: that of the produce target chosen now. The box
-    /// is whole units either way, so without it a count of bots and a mass of ore look alike. Set
-    /// again whenever the target changes or the model is restored, because the suffix follows the
-    /// item, not the box.
-    /// </summary>
-    private string ProduceQuantitySuffix() =>
+    private string QuantitySuffix() =>
         _model.SelectedProduceTarget is { } target ? Labels.UnitSuffix(target.Item) : string.Empty;
 
     private Control ApproveRow()
@@ -615,536 +643,225 @@ public sealed partial class OperationsFocus : PanelBase
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
-        var hint = new Label
+        row.AddChild(new Label
         {
-            Text = "APPROVING STARTS THIS ORDER — THE VESSEL QUEUES THE WORK AND DOES IT OVER TIME",
+            Text = "A NEW ORDER JOINS THE BOTTOM OF THE LIST",
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            ClipText = true,
             ThemeTypeVariation = ShellTheme.Caption,
-        };
-        row.AddChild(hint);
+        });
 
-        _discard = new Button { Text = "DISCARD", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(_discard);
+        _discard = CardButton("DISCARD");
         _discard.Pressed += OnDiscardPressed;
         row.AddChild(_discard);
 
         _approve = new Button { Text = "APPROVE", Disabled = true };
         _approve.Pressed += OnApprovePressed;
         row.AddChild(_approve);
-
         return row;
     }
 
     /// <summary>
-    /// Commits the previewed plan exactly once, through <see cref="ComposerModel.Approve"/>, which
-    /// refuses while the approve lock is set. That lock is defense in depth beside
-    /// <see cref="RenderPreview"/> disabling the button: a disabled Godot button does not deliver a
-    /// real click, but this handler no longer trusts that alone, because the snapshot-driven
-    /// refresh recomposes a fresh candidate on every tick after a commit.
+    /// Places the order through <see cref="OrderComposerModel.Approve"/>, which plans again first and,
+    /// when the world moved since the plan was shown, shows the new plan and places nothing on this press.
     /// </summary>
     private void OnApprovePressed()
     {
-        var result = _model.Approve();
-        if (result is PlanApprovalCommitted)
-        {
-            _approve.Disabled = true;
-        }
-        else if (result is PlanApprovalRefused)
-        {
-            RenderPreview(_model.Draft);
-        }
+        ComposerTouched();
+        _model.Approve();
+        Render();
     }
 
-    /// <summary>Resets the composer (<see cref="ComposerModel.Discard"/>), puts the pickers back
-    /// to their first entries, and recomposes. Setting the quantity's value fires its change
-    /// handler, as it always has; the composition that follows is the same either way.</summary>
+    /// <summary>Resets the composer and puts the pickers back to their first entries, without their signals.</summary>
     private void OnDiscardPressed()
     {
+        ComposerTouched();
         _model.Discard();
-
-        if (_model.VisibleBuildTargets.Count > 0)
-        {
-            _buildTarget.Select(0);
-        }
-
-        if (_model.ProduceTargets.Count > 0)
-        {
-            _produceTarget.Select(0);
-        }
-
-        _quantity.Value = _model.QuantityUnits;
-        _quantity.Suffix = ProduceQuantitySuffix();
-
-        RefreshComposerPreview();
+        SyncControls();
     }
 
-    /// <summary>
-    /// Brings the model up to date with the last snapshot and renders it. Every path that needs a
-    /// fresh preview (a snapshot, a mode, a target, a discard) comes through here, so every one of
-    /// them gets a fresh build list too; the picker is rebuilt only when that list changed.
-    /// </summary>
-    private void RefreshComposerPreview(bool freshCompose = false)
+    /// <summary>Sets every control to what the model holds, raising none of their change signals.</summary>
+    private void SyncControls()
     {
-        if (_model.Refresh(_lastSnapshot, freshCompose))
+        ApplyModeChrome();
+        UpdateTargetVisibility();
+        PopulateBuildOptions();
+        if (_model.ProduceTargets.Count > 0)
+        {
+            _produceTarget.Select(Math.Clamp(_model.ProduceIndex, 0, _model.ProduceTargets.Count - 1));
+        }
+
+        _quantity.SetValueNoSignal(_model.QuantityUnits);
+        _quantity.Suffix = QuantitySuffix();
+        RefreshComposer();
+    }
+
+    /// <summary>The model brought up to date with the last snapshot, then drawn; the slot picker is rebuilt only when its list changed.</summary>
+    private void RefreshComposer()
+    {
+        if (_model.Refresh(_lastSnapshot))
         {
             PopulateBuildOptions();
         }
 
-        RenderPreview(_model.Draft);
+        Render();
     }
 
-    /// <summary>
-    /// Renders the nine named readings Decision 1 of the vessel construction interface spec maps
-    /// out: target, capability gained, materials, factories, energy, deliveries, the estimate,
-    /// competition and unplannable. Every number here is read once off <paramref name="plan"/> or
-    /// the last snapshot and shown — nothing is re-derived, and in particular
-    /// <see cref="ProductionPlan.EstimatedTicks"/> is never re-summed.
-    /// </summary>
-    private void RenderPreview(PlanDraft? draft)
+    private void Render()
     {
-        Clear(_materialsBody);
-        Clear(_factoriesBody);
-        Clear(_deliveriesBody);
-        Clear(_competitionBody);
-        Clear(_unplannableBody);
+        _capability.Text = _model.SelectedBuildTarget?.Purpose ?? "—";
+        var plan = _model.Plan;
+        var snapshot = _lastSnapshot;
 
-        if (draft is null)
+        RenderJobs(plan, snapshot);
+
+        Clear(_usesBody);
+        Clear(_warningsBody);
+        if (plan is null || snapshot is null)
         {
-            _model.CommitQuantityEdit();
-            _previewTarget.Text = "—";
-            _capability.Text = "—";
-            _coverage.Text = "—";
-            _energyDemand.Text = "—";
-            _standingDraw.Text = "—";
-            _estimate.Text = "—";
-
-            Clear(_stepsBody);
-            Clear(_issuesBody);
-            _issuesSection.Visible = false;
-
-            var reason = ShellTheme.Text("NO TARGET TO PLAN", ShellTheme.Note);
-            _materialsBody.AddChild(reason);
-
-            _unplannableSection.Visible = false;
-            _approve.Text = "APPROVE";
+            _usesBody.AddChild(ShellTheme.Text("—", ShellTheme.Note));
+            _warningsBody.AddChild(ShellTheme.Text("—", ShellTheme.Note));
+            _refusal.Visible = false;
             _approve.Disabled = true;
-            UpdateEditorButtons();
             return;
         }
 
-        // While the player is mid-edit in a quantity spin, keep the step rows — clearing them
-        // would fire FocusExited under _applyingDraft and drop the typed value on the next tick.
-        var preserveSteps = _model.QuantityEditInProgress && StepListHasFocus();
-        if (!preserveSteps)
+        foreach (var use in plan.Uses)
         {
-            _model.CommitQuantityEdit();
-            draft = _model.Draft ?? draft;
-
-            _applyingDraft = true;
-            RenderPlanSteps(draft);
-            _applyingDraft = false;
+            _usesBody.AddChild(BoxSection.Row(Labels.Item(use.Item), Labels.Quantity(use.Item, use.Quantity)));
         }
 
-        _applyingDraft = true;
-        RenderCoverage(draft);
-        RenderIssueList(draft);
-        _applyingDraft = false;
-
-        var plan = draft.Flatten();
-
-        RenderTargetLine();
-        RenderEnergy(plan);
-
-        if (plan.Tasks.Count == 0)
+        if (plan.Uses.Count == 0)
         {
-            var nothing = ShellTheme.Text("NOTHING TO PLAN", ShellTheme.Note);
-            _materialsBody.AddChild(nothing);
-        }
-        else
-        {
-            RenderMaterialsAndDeliveries(plan);
-            RenderFactories(plan);
-            RenderCompetition(plan);
+            _usesBody.AddChild(ShellTheme.Text("NOTHING", ShellTheme.Note));
         }
 
-        // A documented lower bound, not a promise: ProductionPlan.EstimatedTicks ignores
-        // switch-over, queueing behind existing work, and energy contention. Read verbatim — the
-        // row label carries the "minimum" framing, not a second sum computed here.
-        _estimate.Text = $"{plan.EstimatedTicks} ticks (~{Units.FormatSimTime(plan.EstimatedTicks)})";
-
-        var structuralIssues = draft.Issues.Where(i => !draft.IsCommittable && i.Step is not null).ToList();
-        _unplannableSection.Visible = plan.Unplannable.Count > 0 || structuralIssues.Count > 0;
-        if (plan.Unplannable.Count > 0)
+        var warnings = WaitText.Warnings(plan, snapshot, ShellContent.Catalog);
+        foreach (var warning in warnings)
         {
-            var note = new Label
+            var line = new Label
             {
-                Text = "THE REST OF THIS PLAN STILL PROCEEDS WHILE THIS IS MISSING.",
+                Text = warning,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 ThemeTypeVariation = ShellTheme.Caption,
             };
-            _unplannableBody.AddChild(note);
-
-            foreach (var entry in plan.Unplannable)
-            {
-                _unplannableBody.AddChild(BoxSection.Row(
-                    Labels.Item(entry.Item),
-                    $"{Labels.Quantity(entry.Item, entry.Quantity)} — {Labels.Unplannable(entry.Reason)}",
-                    ShellPalette.StateWarn));
-            }
+            line.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
+            _warningsBody.AddChild(line);
         }
 
-        foreach (var issue in structuralIssues)
+        if (warnings.Count == 0)
         {
-            _unplannableBody.AddChild(BoxSection.Row(
-                Labels.Item(issue.Item),
-                Labels.Issue(issue.Kind),
-                ShellPalette.StateFault));
+            _warningsBody.AddChild(ShellTheme.Text("NONE", ShellTheme.Note));
         }
 
-        _approve.Text = ApproveButtonText(draft);
+        // The kernel's words, as it worded them (ruling R26): the planner's refusal, or the one placing met.
+        var refusal = plan.Refusal ?? _model.Refused;
+        _refusal.Visible = refusal is not null || _model.Replanned || _model.ApproveLocked;
+        _refusal.Text = refusal is not null ? $"REFUSED: {refusal}"
+            : _model.Replanned ? "THE VESSEL CHANGED SINCE THIS PLAN WAS SHOWN. THIS IS THE PLAN NOW: APPROVE AGAIN TO PLACE IT."
+            : _model.ApproveLocked ? "PLACED. CHANGE WHAT IS ASKED TO ORDER AGAIN."
+            : string.Empty;
+        _refusal.AddThemeColorOverride("font_color",
+            refusal is not null ? ShellPalette.StateFault : _model.Replanned ? ShellPalette.StateWarn : ShellPalette.TextDim);
 
-        // The approve lock forces this regardless of Tasks.Count: RefreshComposerPreview recomposes a
-        // fresh candidate plan on every subsequent snapshot tick, and without this the button would
-        // re-enable itself the instant that candidate has tasks again — the exact double-approve bug
-        // this lock exists to close. See OnApprovePressed.
-        _approve.Disabled = _model.ApproveLocked || plan.Tasks.Count == 0 || !draft.IsCommittable;
-        UpdateEditorButtons();
-    }
-
-    /// <summary>Reading 1: the composer's own selection, restated — <see cref="ComposerModel.SelectedBuildTarget"/>
-    /// in Build mode (an <see cref="ExecutorState.Label"/> already projected through
-    /// <see cref="Dimenship.Core.State.WorldState.NameOf"/> by the time it reaches
-    /// <see cref="BuildTarget.Label"/>), or the chosen produced item in Produce mode.</summary>
-    private void RenderTargetLine()
-    {
-        _previewTarget.Text = SelectedTargetLabel().ToUpperInvariant();
-
-        // Reading 2, Build mode only: the target archetype's Purpose, landed in Task 1 for this
-        // exact use. The row itself is hidden in Produce mode by UpdateTargetVisibility; the text
-        // is still kept tidy rather than left stale from whatever Build target was last selected.
-        // Shown in its authored sentence case, not upper-cased like every short label around it —
-        // Purpose is the one piece of actual prose in this view, and a full sentence in all caps
-        // reads as shouting rather than as a label.
-        _capability.Text = _model.BuildMode
-            ? (_model.SelectedBuildTarget?.Purpose ?? "—")
-            : "—";
-    }
-
-    private string SelectedTargetLabel() =>
-        (_model.BuildMode ? _model.SelectedBuildTarget?.Label : _model.SelectedProduceTarget?.Label) ?? "—";
-
-    /// <summary>Reading 5: energy demand is <c>EnergyPerRun × runs</c> summed over every
-    /// <see cref="Produce"/> task the plan proposes — never a number the planner itself carries,
-    /// since <see cref="ProductionPlan"/> has no energy field of its own. Shown on its own, not
-    /// against <see cref="EnergyState.Capacity"/> or <see cref="EnergyState.Reserve"/>: those are
-    /// documented on <see cref="EnergyState"/> itself as "the vessel's power position for one
-    /// tick", a rate, while this sum is the whole plan's one-time total — the two units do not
-    /// reconcile, and comparing them read a single Build run of <c>assemble_dock_unit</c>
-    /// (<c>energyPerRun: 4800</c>) against the vessel's <c>energyCapacity: 10000</c> as
-    /// "4.800 OF 10.000 CAPACITY", implying the run costs 48% of the vessel's power when it does
-    /// not. The standing draw half below (Build mode only) is the target archetype's
-    /// <see cref="Dimenship.Core.Content.FacilityArchetype.StandingPowerDraw"/> — an ongoing rate,
-    /// what the vessel pays every tick after commissioning — which is the number that actually
-    /// belongs beside a per-tick capacity, and stays compared against it exactly as before.</summary>
-    private void RenderEnergy(ProductionPlan plan)
-    {
-        var catalog = ShellContent.Catalog;
-        long demand = 0;
-        long runCount = 0;
-
-        foreach (var task in plan.Tasks)
-        {
-            if (task.Script.Action is Produce { Runs: { } runs } produce &&
-                catalog.Schematics.TryGet(produce.Schematic, out var schematic))
-            {
-                demand += schematic.EnergyPerRun.Value * runs;
-                runCount += runs;
-            }
-        }
-
-        _energyDemand.Text = $"{Units.Format(demand)} MW TOTAL ACROSS {runCount} RUN(S)";
-
-        _standingDraw.Text = _model.BuildMode && _model.SelectedBuildTarget is { } target
-            ? $"{Units.Format(target.StandingPowerDraw)} MW ONGOING, AFTER IT IS BUILT"
-            : "—";
+        _approve.Disabled = _model.ApproveLocked || plan.Refusal is not null;
     }
 
     /// <summary>
-    /// Readings 3 and 6 together, one pass over the plan's own <see cref="Transfer"/> tasks in
-    /// their plan order: every leg becomes a Deliveries row, and every leg whose item is not the
-    /// goal item also becomes a Materials row of required / available / to-produce —
-    /// <see cref="Transfer.Quantity"/>, <see cref="PlannedTask.AvailableAtSource"/>, and their
-    /// difference floored at zero. Nothing here is re-derived from a schematic; both numbers come
-    /// off the task the planner already built.
-    /// <para>
-    /// A <see cref="Transfer"/> whose item equals <see cref="ProductionPlan.Goal"/>'s is excluded
-    /// from Materials outright, by item alone — <b>not</b> by matching it to one identified "final"
-    /// leg. <c>ProductionPlanner.Require</c> emits a return-to-hold <c>Move</c> (ProductionPlanner.cs:155)
-    /// every time the goal item is itself produced, before the plan's own <c>MoveFinal</c> leg to
-    /// <see cref="ProductionPlan.Destination"/> ever runs — so the ordinary Build shape carries
-    /// <i>two</i> transfers of the goal item, not one, and Produce mode (which never sets a
-    /// <c>Destination</c> at all) carries the return-to-hold leg with no final leg to compare it
-    /// against. Matching by destination alone caught only the second and left the first sitting in
-    /// Materials, reporting the thing being built as one of its own inputs. Excluding by item can
-    /// never wrongly hide a genuine input: a schematic that consumed the goal item as one of its
-    /// own recursive inputs would be a cycle, and <c>ProductionPlanner</c>'s <c>visiting</c> set and
-    /// <c>MaxDepth</c> catch that as <see cref="Unplannable"/> before any such cross-item
-    /// <see cref="Transfer"/> could exist.
-    /// </para>
+    /// The plan's jobs, makers first, each with what it runs and a picker of the rooms that can run it,
+    /// set to the room the plan has it in: the planner's pick until the player makes their own. The rows
+    /// are kept while the recipes stay the same, so a picker the player has open is not rebuilt under them.
     /// </summary>
-    private void RenderMaterialsAndDeliveries(ProductionPlan plan)
+    private void RenderJobs(OrderPlan? plan, WorldSnapshot? snapshot)
     {
-        foreach (var task in plan.Tasks)
+        // A room picker whose list the player has open is not touched, not even re-selected, until it
+        // closes: a snapshot every tick moved the selection under the cursor (fix round 1, item 9).
+        if (_jobRows.Any(r => r.Picker.GetPopup().Visible))
         {
-            if (task.Script.Action is not Transfer transfer)
-            {
-                continue;
-            }
-
-            var quantity = transfer.Quantity ?? 0;
-
-            _deliveriesBody.AddChild(BoxSection.Row(
-                Labels.Item(transfer.Item),
-                $"{Labels.Quantity(transfer.Item, quantity)} · {StorageLabel(transfer.From)} → " +
-                $"{StorageLabel(transfer.To)} · {TransportLabel(task.Executor)}"));
-
-            if (transfer.Item == plan.Goal.Item)
-            {
-                // The goal item in transit toward wherever it's going — a return-to-hold leg or
-                // the plan's own final delivery, either way the thing being built, not a material
-                // the plan still needs. Deliveries above is where this belongs, not Materials.
-                continue;
-            }
-
-            var available = task.AvailableAtSource;
-            var toProduce = Math.Max(0, quantity - available);
-            _materialsBody.AddChild(BoxSection.Row(
-                Labels.Item(transfer.Item),
-                $"{Labels.Quantity(transfer.Item, quantity)} REQUIRED · {Labels.Quantity(transfer.Item, available)} AVAILABLE · " +
-                $"{Labels.Quantity(transfer.Item, toProduce)} TO PRODUCE"));
-        }
-    }
-
-    /// <summary>Reading 4: one row per <see cref="Produce"/> task, the factory running it and the
-    /// schematic and run count exactly as the planner set them on <see cref="PlannedTask"/>.</summary>
-    private void RenderFactories(ProductionPlan plan)
-    {
-        foreach (var task in plan.Tasks)
-        {
-            if (task.Script.Action is not Produce produce)
-            {
-                continue;
-            }
-
-            var runsText = produce.Runs is { } runs ? $"×{runs}" : "(STANDING)";
-            _factoriesBody.AddChild(BoxSection.Row(
-                FactoryLabel(task.Executor),
-                $"{produce.Schematic.Value.ToUpperInvariant()} {runsText}"));
-        }
-    }
-
-    /// <summary>
-    /// Reading 8: every distinct executor the plan itself names — a <see cref="Produce"/>'s
-    /// factory or a <see cref="Transfer"/>'s line, de-duplicated in plan order — against how many
-    /// entries already reference that same id in <see cref="WorldSnapshot.Tasks"/>. This is what is
-    /// already queued on the executor this draft plan would also use, independent of the draft
-    /// itself: the draft is never committed, so it never appears in <c>snapshot.Tasks</c> to double-count.
-    /// </summary>
-    private void RenderCompetition(ProductionPlan plan)
-    {
-        var snapshot = _lastSnapshot;
-        var seen = new HashSet<ExecutorId>();
-
-        foreach (var task in plan.Tasks)
-        {
-            if (!seen.Add(task.Executor))
-            {
-                continue;
-            }
-
-            // A Produce task's executor is always a facility; a Transfer task's executor is
-            // always a line — the two lists are never both searched for the same id.
-            var label = task.Script.Action is Produce
-                ? FactoryLabel(task.Executor)
-                : TransportLabel(task.Executor);
-            var queued = snapshot?.Tasks.Count(t => t.Executor == task.Executor) ?? 0;
-
-            _competitionBody.AddChild(BoxSection.Row(label, $"{queued} ALREADY QUEUED"));
-        }
-    }
-
-    private string StorageLabel(StorageId id) =>
-        (_lastSnapshot?.Storages.FirstOrDefault(s => s.Id == id)?.Label ?? id.Value).ToUpperInvariant();
-
-    private string FactoryLabel(ExecutorId id) =>
-        (_lastSnapshot?.Executors.FirstOrDefault(e => e.Id == id)?.Label ?? id.Value).ToUpperInvariant();
-
-    private string TransportLabel(ExecutorId id) =>
-        (_lastSnapshot?.Transports.FirstOrDefault(t => t.Id == id)?.Label ?? id.Value).ToUpperInvariant();
-
-    // ---- Detail ----------------------------------------------------------------------------
-
-    private Control BuildDetail()
-    {
-        var column = new VBoxContainer
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-
-        var back = new Button { Text = "← BACK TO COMPOSER", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(back);
-        back.Pressed += ShowComposer;
-        column.AddChild(back);
-
-        _detailTitle = new Label();
-        _detailTitle.ThemeTypeVariation = ShellTheme.Heading;
-        column.AddChild(_detailTitle);
-
-        column.AddChild(BuildPlanControls());
-        column.AddChild(ShellTheme.Divider());
-
-        _detailBody = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _detailBody.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        column.AddChild(_detailBody);
-
-        return column;
-    }
-
-    /// <summary>
-    /// Opens the composer on whatever draft it holds, edits and undo included (UX-01): BACK and
-    /// "+ NEW" both used to recompose from scratch, so reading a plan's detail cost the order being
-    /// written beside it. DISCARD is now the one control that throws a draft away. With no draft
-    /// there is nothing to resume, and this begins a fresh composition and reopens APPROVE, as it
-    /// always did. A goal that changed meanwhile still recomposes, through
-    /// <see cref="RefreshComposerPreview"/>'s own check.
-    /// </summary>
-    private void ShowComposer()
-    {
-        _model.ShowComposer();
-
-        ShowComposerChrome();
-        RefreshComposerPreview();
-
-        // A row lower in the list needs to lose its highlight the moment the composer is chosen
-        // without it — clicking "+ NEW" while a plan is selected, say.
-        if (_lastSnapshot is { } snapshot)
-        {
-            RefreshPlanList(snapshot);
-        }
-    }
-
-    private void ShowComposerChrome()
-    {
-        _composerRoot.Visible = true;
-        _detailRoot.Visible = false;
-    }
-
-    private void ShowDetail(PlanId id)
-    {
-        _model.SelectedPlan = id;
-        _composerRoot.Visible = false;
-        _detailRoot.Visible = true;
-
-        if (_lastSnapshot is { } snapshot)
-        {
-            RefreshPlanList(snapshot);
-            RefreshDetail(snapshot);
-        }
-    }
-
-    private void RefreshDetail(WorldSnapshot snapshot)
-    {
-        Clear(_detailBody);
-
-        var plan = snapshot.Plans.FirstOrDefault(p => p.Id == _model.SelectedPlan);
-        _controlsRoot.Visible = plan is not null;
-        if (plan is null)
-        {
-            _detailTitle.Text = "PLAN";
-            _detailBody.AddChild(BoxSection.Row("STATUS", "NO LONGER PRESENT", ShellPalette.StateFault));
             return;
         }
 
-        _detailTitle.Text = $"PLAN #{plan.Id} · {Labels.Item(plan.Goal.Item)}".ToUpperInvariant();
-        RefreshPlanControls(plan, snapshot);
-
-        _detailBody.AddChild(BoxSection.Row(
-            "GOAL", $"{Labels.Quantity(plan.Goal.Item, plan.Goal.Quantity)} {Labels.Item(plan.Goal.Item)}"));
-
-        if (plan.Destination is { } destination)
+        var jobs = plan?.Jobs ?? Array.Empty<PlannedJob>();
+        if (snapshot is null || !jobs.Select(j => j.Schematic).SequenceEqual(_jobRows.Select(r => r.Recipe))
+            || jobs.Any(j => !RoomOptions(j, snapshot).SequenceEqual(_jobRows.First(r => r.Recipe == j.Schematic).Rooms)))
         {
-            var label = snapshot.Storages.FirstOrDefault(s => s.Id == destination)?.Label
-                        ?? destination.Value;
-            _detailBody.AddChild(BoxSection.Row("DESTINATION", label.ToUpperInvariant()));
+            Clear(_jobsBody);
+            _jobRows.Clear();
+            if (snapshot is not null)
+            {
+                foreach (var job in jobs)
+                {
+                    _jobRows.Add(NewJobRow(job, snapshot));
+                }
+            }
         }
 
-        var (stateText, stateColor) = PlanStateReading(plan.State);
-        _detailBody.AddChild(BoxSection.Row(
-            "STATE", plan.Held && plan.State == PlanState.Active ? $"{stateText} · HELD" : stateText,
-            plan.Held && plan.State == PlanState.Active ? ShellPalette.StateWarn : stateColor));
-        _detailBody.AddChild(BoxSection.Row("COMMITTED", Units.FormatSimTime(plan.CommittedAtTick)));
-        _detailBody.AddChild(BoxSection.Row(
-            "TASKS", $"{plan.CompletedTasks} / {plan.SpawnedTasks.Count} COMPLETE"));
-
-        _detailBody.AddChild(ShellTheme.Divider());
-
-        // Resolved against the live task list rather than carried on the plan itself, which owns
-        // only the ids: a task's instruction and progress belong to the executor running it, and
-        // the plan's job is only to say which ids are its own. A task retired out of the bounded
-        // window is skipped — the TASKS row above already accounts for it.
-        foreach (var taskId in plan.SpawnedTasks)
+        if (jobs.Count == 0)
         {
-            var task = snapshot.Tasks.FirstOrDefault(t => t.Id == taskId);
-            if (task is null)
-            {
-                continue;
-            }
+            Clear(_jobsBody);
+            _jobsBody.AddChild(ShellTheme.Text(plan is null ? "—" : "NONE: STORAGE COVERS IT", ShellTheme.Note));
+            return;
+        }
 
-            var (taskText, taskColor) = TaskStateReading(task.State, task.LastReason);
-            _detailBody.AddChild(BoxSection.Row(Instruction(task.Action), taskText, taskColor));
-
-            // Who it waits behind, when its reason has another party (K8): the plan holding its
-            // stock or its room, or the task that outranked it. Read from the kernel's projection,
-            // so this detail and the replay report cannot word one cause two ways.
-            if (task.State == TaskState.Postponed && WaitCause.For(snapshot, ShellContent.Catalog, task.Id) is { } cause)
+        foreach (var (job, row) in jobs.Zip(_jobRows))
+        {
+            row.What.Text = $"{Labels.Recipe(job.Schematic)} ×{job.Runs}";
+            row.What.TooltipText = row.What.Text;
+            var at = row.Rooms.IndexOf(job.Room);
+            if (at >= 0 && row.Picker.Selected != at)
             {
-                var because = new Label
-                {
-                    Text = cause.Text,
-                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                    ThemeTypeVariation = ShellTheme.Caption,
-                };
-                _detailBody.AddChild(because);
+                row.Picker.Select(at);
             }
         }
     }
 
-    /// <summary>The plan detail's own root-cause reading for a stuck task — the same
-    /// <c>"WORD — REASON"</c> shape, through <see cref="Conditions.Describe"/>, that the node card
-    /// and the inspector's task rows use, so the schematic, the inspector and this detail cannot
-    /// name one condition three ways.</summary>
-    private static (string Text, Color Color) TaskStateReading(TaskState state, PostponeReason? reason) =>
-        state switch
+    private static List<ExecutorId> RoomOptions(PlannedJob job, WorldSnapshot snapshot) =>
+        ShellContent.Catalog.Schematics.TryGet(job.Schematic, out var recipe)
+            ? OrderComposerModel.RoomsFor(recipe, snapshot).Select(e => e.Id).ToList()
+            : new List<ExecutorId> { job.Room };
+
+    private JobRow NewJobRow(PlannedJob job, WorldSnapshot snapshot)
+    {
+        var line = new VBoxContainer();
+        line.AddThemeConstantOverride("separation", 0);
+        var what = new Label
         {
-            TaskState.Running => ("RUNNING", ShellPalette.StateOk),
-            TaskState.Complete => ("DONE", ShellPalette.TextDim),
-            TaskState.Postponed => ($"POSTPONED — {Conditions.Describe(reason)}", Conditions.Colour(reason)),
-            _ => ("QUEUED", ShellPalette.TextFaint),
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            ClipText = true,
+            ThemeTypeVariation = ShellTheme.Strong,
         };
+        line.AddChild(what);
 
-    // ---- The build picker ---------------------------------------------------------------------
+        var pick = new HBoxContainer();
+        pick.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        pick.AddChild(ShellTheme.Text("ROOM:", ShellTheme.Caption));
+        var picker = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, FocusMode = FocusModeEnum.None };
+        var rooms = RoomOptions(job, snapshot);
+        foreach (var room in rooms)
+        {
+            var label = snapshot.Executors.FirstOrDefault(e => e.Id == room)?.Label ?? room.Value;
+            picker.AddItem(label.ToUpperInvariant());
+        }
 
-    /// <summary>Rebuilds <see cref="_buildTarget"/>'s items from the model's visible build targets:
-    /// once from <see cref="BuildTargetRow"/>, and again only when a refresh reports the visible
-    /// set changed, never on every tick, which would reset a dropdown the player has open. Mirrors
-    /// <see cref="ProduceTargetRow"/>'s own empty-state handling.</summary>
+        var recipe = job.Schematic;
+        picker.ItemSelected += index =>
+        {
+            ComposerTouched();
+            _model.SetRoom(recipe, rooms[(int)index]);
+            RefreshComposer();
+        };
+        pick.AddChild(picker);
+        line.AddChild(pick);
+
+        _jobsBody.AddChild(line);
+        return new JobRow(recipe, rooms, what, picker);
+    }
+
+    /// <summary>Rebuilds the slot picker from the model's visible build targets, only when that list changed.</summary>
     private void PopulateBuildOptions()
     {
         _buildTarget.Clear();
-
         foreach (var target in _model.VisibleBuildTargets)
         {
             _buildTarget.AddItem(target.Label.ToUpperInvariant());
@@ -1161,62 +878,16 @@ public sealed partial class OperationsFocus : PanelBase
         _buildTarget.Select(Math.Clamp(_model.BuildIndex, 0, _model.VisibleBuildTargets.Count - 1));
     }
 
-    // ---- Shared rendering helpers -----------------------------------------------------------
+    // ---- Helpers ----------------------------------------------------------------------------------
 
-    private static string Instruction(TaskAction action) => action switch
-    {
-        Produce p => p.Runs is { } runs
-            ? $"RUN {p.Schematic} ×{runs}"
-            : $"RUN {p.Schematic} (STANDING)",
-        Transfer t => t.Quantity is { } quantity
-            ? $"HAUL {t.Item} {t.From} → {t.To} ({Labels.Quantity(t.Item, quantity)})"
-            : $"HAUL {t.Item} {t.From} → {t.To} (STANDING)",
-        _ => "?",
-    };
-
-    /// <summary>A dim uppercase label and a bright right-aligned value, kept live rather than
-    /// rebuilt: <see cref="BoxSection.Row"/> makes the same shape but hands back a
-    /// <see cref="Control"/> with no way to update the value later, which is exactly what an
-    /// estimate or a target reading that changes every tick needs.</summary>
-    private static (Control Row, Label Value) LiveRow(string label)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-
-        var name = ShellTheme.Text(label.ToUpperInvariant(), ShellTheme.Caption);
-        row.AddChild(name);
-
-        var value = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Right,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            ThemeTypeVariation = ShellTheme.Strong,
-        };
-        row.AddChild(value);
-
-        return (row, value);
-    }
-
-    /// <summary>A dim uppercase caption over a wrapping value line, for a reading that is a full
-    /// sentence (a facility's <see cref="Dimenship.Core.Content.FacilityArchetype.Purpose"/>) rather than a short
-    /// number — <see cref="LiveRow"/>'s single-line, ellipsis-trimmed value would clip it instead
-    /// of showing it.</summary>
+    /// <summary>A caption over a wrapping value, for a sentence such as a facility's purpose.</summary>
     private static (Control Row, Label Value) WrappedRow(string label)
     {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-
-        var name = ShellTheme.Text(label.ToUpperInvariant(), ShellTheme.Caption);
-        column.AddChild(name);
-
-        var value = new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Strong,
-        };
+        column.AddChild(ShellTheme.Text(label, ShellTheme.Caption));
+        var value = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, ThemeTypeVariation = ShellTheme.Strong };
         column.AddChild(value);
-
         return (column, value);
     }
 
@@ -1228,4 +899,26 @@ public sealed partial class OperationsFocus : PanelBase
             child.QueueFree();
         }
     }
+
+    /// <summary>One order's card in the list, kept across snapshots by its order's id.</summary>
+    private sealed class OrderCard(
+        OrderId id, PanelContainer root, Label name, Label progress, Label status, VBoxContainer jobs,
+        Button up, Button down, Button hold, Button cancel)
+    {
+        public OrderId Id { get; } = id;
+        public PanelContainer Root { get; } = root;
+        public Label Name { get; } = name;
+        public Label Progress { get; } = progress;
+        public Label Status { get; } = status;
+        public VBoxContainer Jobs { get; } = jobs;
+        public Button Up { get; } = up;
+        public Button Down { get; } = down;
+        public Button Hold { get; } = hold;
+        public Button Cancel { get; } = cancel;
+        public int Place { get; set; }
+        public bool Held { get; set; }
+    }
+
+    /// <summary>One job of the plan being written: its recipe, the rooms offered for it, and its two controls.</summary>
+    private sealed record JobRow(SchematicId Recipe, List<ExecutorId> Rooms, Label What, OptionButton Picker);
 }

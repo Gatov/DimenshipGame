@@ -31,4 +31,13 @@ public sealed record SchematicDefinition
 
     /// <summary>Which class of production facility executes this schematic.</summary>
     public required FacilityType RequiredFacilityType { get; init; }
+
+    /// <summary>
+    /// True for a recipe the player must ask for by name, which planning never picks by itself
+    /// (room programs spec, Decision 9). Recycling Scrap is one: it makes Basic Metals, and a planner
+    /// free to choose it would spend the player's Scrap on an order for metal without asking, or
+    /// plan on Scrap the vessel does not have. Defaults to false, so a recipe is choosable unless
+    /// content says otherwise.
+    /// </summary>
+    public bool ByRequestOnly { get; init; }
 }

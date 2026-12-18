@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -27,11 +28,19 @@ public sealed record BeatEntered(int Visit, string BeatId, SimulationEngine Engi
 /// flown, a bot is free in the hangar, and the kernel's own projections (<see cref="PadCargo"/>,
 /// <see cref="RecipeOrder"/>, <see cref="ConstructionProgress"/>) net orders already placed.
 /// </para>
+/// <para>
+/// <b>It places orders</b> (room programs plan, Task 10): BUILD, ASSEMBLE and UNLOAD are a
+/// <c>PlaceOrder</c> of the engine's plan for the same request and an <c>UnloadPad</c>, where they were
+/// an <c>OrderGoal</c> and a transfer per item. No beat's text, aim or trip changed. The rooms run the
+/// shipped default program, a batch of one, so the evidence bot's 28 runs of Technical Materials are
+/// called, made and sent home one at a time, and that beat takes 709 ticks where the plan's streamed legs
+/// took 406; the build is quicker (146 ticks, from 205) and the first bot a little slower (128, from
+/// 121), and the crew is home 49 ticks before the latest the reply allows, where it was 32.
+/// </para>
 /// </summary>
 public static class DemoPlaythrough
 {
     private static readonly ExecutorId Pad = new("dock_a");
-    private static readonly StorageId PadHold = new("dock_a_hold");
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
@@ -178,6 +187,19 @@ public static class DemoPlaythrough
             Settle();
         }
 
+        // ASSEMBLE, BUILD and the composer's APPROVE, as the room programs place them (Task 10): the
+        // request planned against storage as it stands, and the plan placed as a new order. A plan the
+        // planner refused is placed anyway, so the kernel's refusal names the beat and the tick.
+        void Order(OrderRequest request) => Press(new PlaceOrder(engine.PlanOrder(request)));
+
+        // UNLOAD: one press, which moves every item of the pad hold's free cargo home, and nothing
+        // while an unloading from it is still under way (PadCargo.UnloadCommand answers null then).
+        void Unload(WorldSnapshot snapshot)
+        {
+            if (PadCargo.UnloadCommand(snapshot, Pad) is { } unload)
+                Press(unload);
+        }
+
         int IndexOf(string id)
         {
             for (var i = 0; i < PublisherDemo.Beats.Count; i++)
@@ -238,17 +260,17 @@ public static class DemoPlaythrough
                 switch (director.Current.Id)
                 {
                     case "build_pad" when !snapshot.Executors.Any(e => e.Id == Pad && e.Built)
-                                          && ConstructionProgress.ActivePlan(snapshot, Pad) is null:
+                                          && ConstructionProgress.ActiveOrder(snapshot, Pad) is null:
                         var order = ConstructionOrder.For(catalog.Facility(slot.Archetype)!, slot.Id, slot.LocalStorage)!;
-                        Press(new OrderGoal(order.Goal, order.Destination));
+                        Order(order.Request);
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, ExtractionBot):
-                        Press(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Order);
+                        Order(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Request);
                         break;
 
                     case "evidence_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
-                        Press(RecipeOrder.For(catalog, scenario, EvidenceBot)!.Order);
+                        Order(RecipeOrder.For(catalog, scenario, EvidenceBot)!.Request);
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
@@ -257,8 +279,7 @@ public static class DemoPlaythrough
 
                     // The craft is home: the bot is back in the hangar, and what it brought goes to the hold.
                     case "rift" when snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered):
-                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold))
-                            Press(unload);
+                        Unload(snapshot);
                         break;
 
                     case "watch" when Undebriefed(DayBehind).Count == 0:
@@ -274,7 +295,7 @@ public static class DemoPlaythrough
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null
                                         && PublisherDemo.BotsAboard(snapshot, ExtractionBot) < 2_000:
                         if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
-                            Press(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Order);
+                            Order(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Request);
                         break;
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:
@@ -282,8 +303,7 @@ public static class DemoPlaythrough
                         break;
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is { Phase: MissionPhase.Delivered }:
-                        foreach (var unload in PadCargo.Unload(snapshot, scenario, PadHold))
-                            Press(unload);
+                        Unload(snapshot);
                         break;
                 }
             }

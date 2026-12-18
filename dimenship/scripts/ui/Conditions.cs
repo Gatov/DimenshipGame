@@ -17,7 +17,7 @@ public static class Conditions
     /// A reason in words (UX-09). These were the enum names in screaming snake case
     /// (<c>MISSING_INPUT</c>, <c>MATERIAL_CLAIMED</c>), which read as internal identifiers at the
     /// one moment a player is trying to understand why their factory stopped. The words are the
-    /// player's: a claim is stock held for another plan, a safety lock is an order on hold.
+    /// player's: a safety lock is an order on hold.
     /// </summary>
     public static string Describe(PostponeReason? reason) => reason switch
     {
@@ -27,13 +27,10 @@ public static class Conditions
         PostponeReason.InsufficientEnergy => "NOT ENOUGH POWER",
         PostponeReason.OutputRouteUnavailable => "NO LINE FOR ITS OUTPUT",
         PostponeReason.SafetyLock => "ORDER ON HOLD",
-        PostponeReason.Outranked => "HIGHER-PRIORITY WORK FIRST",
-        PostponeReason.MaterialClaimed => "INPUT HELD FOR ANOTHER PLAN",
         PostponeReason.PrerequisiteMissing => "PREREQUISITE MISSING",
         PostponeReason.RouteUnsafe => "ROUTE UNSAFE",
         PostponeReason.InsufficientFuel => "NOT ENOUGH FUEL",
         PostponeReason.ComputeDeferred => "WAITING FOR COMPUTE",
-        PostponeReason.ConditionNotMet => "START CONDITION NOT MET",
         _ => "UNKNOWN",
     };
 
@@ -51,8 +48,8 @@ public static class Conditions
             ? ShellPalette.TextPrimary
             : Category(reason) switch
             {
-                UtilizationCategory.WaitingOutput => ShellPalette.StateFault,
-                UtilizationCategory.WaitingInput or UtilizationCategory.Throttled => ShellPalette.StateWarn,
+                UtilizationCategory.StorageFull => ShellPalette.StateFault,
+                UtilizationCategory.MissingMaterial or UtilizationCategory.Throttled => ShellPalette.StateWarn,
                 _ => ShellPalette.TextPrimary,
             };
 
@@ -65,7 +62,7 @@ public static class Conditions
     /// </summary>
     public static string Verb(PostponeReason? reason) => Category(reason) switch
     {
-        UtilizationCategory.WaitingOutput => "BLOCKED",
+        UtilizationCategory.StorageFull => "BLOCKED",
         UtilizationCategory.Held => "HELD",
         _ => "WAITING",
     };
@@ -88,6 +85,8 @@ public static class Conditions
     /// </summary>
     public static string Explain(ExecutorCondition condition) => condition.Standing switch
     {
+        ExecutorStanding.Waiting when condition.Cause is { } cause =>
+            $"Waiting: {cause.ToLowerInvariant()}. Not a fault: it carries on by itself when that changes.",
         ExecutorStanding.ChangingOver =>
             "Changeover: re-tooling for a different schematic; the headline counts the ticks left. "
             + "Nothing is made meanwhile, and every switch between schematics costs this time again.",
@@ -97,7 +96,7 @@ public static class Conditions
         ExecutorStanding.Throttled =>
             "Throttled: the vessel has not enough power for it to run at full rate.",
         ExecutorStanding.Held =>
-            "Held: its order is on hold. Release the plan in Operations to carry on.",
+            "Held: its order is on hold. Release the order in Operations to carry on.",
         ExecutorStanding.Blocked =>
             "Blocked: it has finished output it cannot put down. Make room where the output goes.",
         _ => string.Empty,
@@ -114,11 +113,15 @@ public static class Conditions
             "Its construction unit is being made in a factory. The slot builds itself once the unit arrives.",
         ConstructionPhase.InTransit => "Its construction unit is on its way here.",
         ConstructionPhase.Blocked => Category(progress.BlockedReason)
-            is UtilizationCategory.WaitingOutput or UtilizationCategory.Held
+            is UtilizationCategory.StorageFull or UtilizationCategory.Held
             ? $"{Verb(progress.BlockedReason)}: {Describe(progress.BlockedReason).ToLowerInvariant()}."
             : $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "
               + "the unit is still being made or carried, and the slot builds itself when it arrives.",
         ConstructionPhase.Complete => "The unit has arrived; the slot is being commissioned.",
+        ConstructionPhase.Waiting =>
+            "No construction unit is in storage to send here now. The line says whether one is coming; "
+            + "when nobody is making one, the order waits until the player orders one.",
+        ConstructionPhase.Held => "Its order is held. Release it in Operations to build this slot.",
         _ => string.Empty,
     };
 
@@ -128,9 +131,19 @@ public static class Conditions
     /// it has asked for is not broken, and painting it the colour of one that is teaches the player
     /// to stop reading the colour.
     /// </summary>
+    /// <para>
+    /// A room on its program carries its wait in the player's words (<see cref="ExecutorCondition.Cause"/>,
+    /// which is the inspector's WAIT line word for word), and that is the reading here: no postponement
+    /// reason says a kit is on its line, and the nearest one told a room waiting for its delivery that it
+    /// was missing input (task 11 addendum, items 12 and 13).
+    /// </para>
     public static (string Text, Color Color, string Glyph) Standing(ExecutorCondition condition) =>
         condition.Standing switch
         {
+            ExecutorStanding.Waiting when condition.Cause is { } cause => (cause, ShellPalette.StateWarn, "queue"),
+            ExecutorStanding.Throttled when condition.Cause is { } cause => (cause, ShellPalette.StateWarn, "energy"),
+            ExecutorStanding.Held when condition.Cause is { } cause => (cause, ShellPalette.TextPrimary, "idle"),
+            ExecutorStanding.Blocked when condition.Cause is { } cause => (cause, ShellPalette.StateFault, "blocked"),
             ExecutorStanding.Working => ("Production", ShellPalette.StateOk, "active"),
             ExecutorStanding.ChangingOver =>
                 ($"Changeover · {condition.ChangeoverTicksRemaining}T", ShellPalette.StateWarn, "time"),
@@ -171,7 +184,7 @@ public static class Conditions
     /// </summary>
     public static string Setup(ExecutorCondition condition)
     {
-        var current = condition.Setup?.Value.ToUpperInvariant() ?? "UNCONFIGURED";
-        return condition.SwitchingTo is { } next ? $"{current} → {next.Value.ToUpperInvariant()}" : current;
+        var current = condition.Setup is { } setup ? Labels.Recipe(setup) : "UNCONFIGURED";
+        return condition.SwitchingTo is { } next ? $"{current} → {Labels.Recipe(next)}" : current;
     }
 }

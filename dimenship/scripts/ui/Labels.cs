@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
-using Dimenship.Core.Planning;
-using Dimenship.Core.Planning.Draft;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -117,61 +116,12 @@ public static class Labels
     };
 
     /// <summary>
-    /// A draft issue in the shell's words. One copy, shared by the composer, the plan controls and
-    /// the inspector's build quote (U4), so one issue is never named two ways.
-    /// <para>
-    /// Every kind has its own sentence, in the player's vocabulary (facility, line, storage) rather
-    /// than the kernel's (executor, endpoint) (UX-09). Four kinds once fell through to the enum's
-    /// own name, so a player short of a line read <c>NOEXECUTORORLINE</c>. The planning kinds share
-    /// their wording with <see cref="Unplannable"/>, since a committed plan reports the same
-    /// conditions after the fact. The fallback still names the kind, so a kind appended to the
-    /// kernel without a sentence here is visibly unworded rather than silently blank.
-    /// </para>
+    /// A command the kernel refused, in its own sentence. One copy, shared by every control that sends a
+    /// command, so one refusal is never worded two ways: the plan controls and the inspector each once
+    /// wrote their own, and they disagreed. It named the old planner's issues beside the sentence too,
+    /// until the plans and their drafts went (room programs plan, Task 12).
     /// </summary>
-    public static string Issue(DraftIssueKind kind) => kind switch
-    {
-        DraftIssueKind.IncompatibleExecutor => "THAT FACILITY CANNOT RUN THIS",
-        DraftIssueKind.NoSuchRoute => "NO LINE RUNS THAT ROUTE",
-        DraftIssueKind.UnknownEndpoint => "UNKNOWN STORAGE",
-        DraftIssueKind.NonPositiveQuantity => "QUANTITY MUST BE ABOVE ZERO",
-        DraftIssueKind.UnbuiltExecutor => "FACILITY NOT BUILT YET",
-        DraftIssueKind.NotCommandable => "PASSIVE SOURCE — IT CANNOT BE ORDERED",
-        DraftIssueKind.MaterialShortage => "NOT IN HOLD — ACQUIRE",
-        DraftIssueKind.GoalShortfall => "THIS ORDER FALLS SHORT OF ITS GOAL",
-        DraftIssueKind.LockedSchematic => Unplannable(UnplannableReason.LockedSchematic),
-        DraftIssueKind.NoExecutorOrLine => Unplannable(UnplannableReason.NoExecutorOrLine),
-        DraftIssueKind.CyclicSchematic => Unplannable(UnplannableReason.CyclicSchematic),
-        DraftIssueKind.WorkpieceNotAccepted => "WORKPIECE NOT ACCEPTED THERE",
-        DraftIssueKind.BotNotAccepted => "BOTS GO TO THE HANGAR",
-        DraftIssueKind.HangarFull => "HANGAR FULL",
-        _ => $"UNWORDED ISSUE ({kind.ToString().ToUpperInvariant()})",
-    };
-
-    /// <summary>
-    /// A command the kernel refused: its own reason, then the planner's issues when an amend or a
-    /// move could not be planned. One copy beside <see cref="Issue"/>, for the same reason: the plan
-    /// controls and the inspector each wrote their own, and they disagreed, one leading with the
-    /// kernel's reason and the other showing the issues alone.
-    /// </summary>
-    public static string Refusal(CommandRefused refused) => Refusal(refused.Reason, refused.Issues);
-
-    /// <summary>
-    /// A draft approval refused: there is no kernel sentence, only the draft's issues. The
-    /// inspector's BUILD shows this.
-    /// </summary>
-    public static string Refusal(PlanApprovalRefused refused) => Refusal(null, refused.Issues);
-
-    private static string Refusal(string? reason, IReadOnlyList<DraftIssue> issues)
-    {
-        var named = string.Join(", ", issues.Select(i => Issue(i.Kind)).Distinct());
-        return (reason, named.Length > 0) switch
-        {
-            (null, true) => $"REFUSED: {named}",
-            (null, false) => "REFUSED",
-            (_, true) => $"REFUSED: {reason} ({named})",
-            (_, false) => $"REFUSED: {reason}",
-        };
-    }
+    public static string Refusal(CommandRefused refused) => $"REFUSED: {refused.Reason}";
 
     /// <summary>
     /// A mission's phase in one word. One copy, shared by the pad's card and the pad's controls,
@@ -220,12 +170,36 @@ public static class Labels
     public static string Site(StratumId id) =>
         (ShellContent.Catalog.Stratum(id)?.Label ?? id.Value).ToUpperInvariant();
 
-    /// <summary>Why a committed plan could not supply something, in the same words a draft uses.</summary>
-    public static string Unplannable(UnplannableReason reason) => reason switch
+    /// <summary>
+    /// A recipe in the player's words, upper-cased: <c>BASIC METALS FROM MATTER MIX</c>. The kernel's own
+    /// rule (<see cref="RecipeWords"/>), which its refusals use too, so the composer's job rows and a
+    /// refusal naming the same recipe read alike. An id the catalog lacks falls back to the id.
+    /// </summary>
+    public static string Recipe(SchematicId id) =>
+        ShellContent.Catalog.Schematics.TryGet(id, out var schematic)
+            ? RecipeWords.Of(schematic, Item)
+            : id.Value.ToUpperInvariant();
+
+    /// <summary>
+    /// What a recipe makes, upper-cased and plural for a counted item (<c>COMPONENTS</c>) and the bare
+    /// label for a weighed one (<c>BASIC METALS</c>): the short name of a job in a list, as the spec's
+    /// order list and room inspector name a job by what it makes.
+    /// </summary>
+    public static string Makes(SchematicId id)
     {
-        UnplannableReason.LockedSchematic => "NO UNLOCKED SCHEMATIC MAKES THIS",
-        UnplannableReason.NoExecutorOrLine => "NO BUILT FACILITY OR LINE CAN MAKE OR MOVE THIS",
-        UnplannableReason.CyclicSchematic => "ITS SCHEMATIC NEEDS ITS OWN OUTPUT",
-        _ => $"UNWORDED REASON ({reason.ToString().ToUpperInvariant()})",
-    };
+        if (!ShellContent.Catalog.Schematics.TryGet(id, out var schematic))
+        {
+            return id.Value.ToUpperInvariant();
+        }
+
+        var output = schematic.Output.Item;
+        return ShellContent.Catalog.Item(output) is { Unit: ItemUnit.Kilogram } ? Item(output) : Plural(output).ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// A share of a room's time in the player's words (the room inspector's TIME, and the spec's
+    /// <c>WORKING 42%   WAITING FOR DELIVERY 58%</c>), worded by <see cref="WaitText.Time"/> beside the wait
+    /// line's words, so the two cannot name one wait two ways.
+    /// </summary>
+    public static string Time(UtilizationCategory category) => WaitText.Time(category);
 }

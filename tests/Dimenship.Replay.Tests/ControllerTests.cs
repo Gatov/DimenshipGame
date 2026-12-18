@@ -1,4 +1,6 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -43,7 +45,7 @@ public class ControllerTests
             }
             """);
 
-    /// <summary>Orders once at tick 0, and tries to hold a plan that does not exist.</summary>
+    /// <summary>Orders once at tick 0, and tries to hold an order that does not exist.</summary>
     private sealed class OrderOnce : IController
     {
         public string Name => "order once";
@@ -56,14 +58,14 @@ public class ControllerTests
             }
 
             context.Order(new ItemAmount(new ItemId("component"), 1000));
-            context.Execute(new HoldPlan(new PlanId(999)));
+            context.Execute(new HoldOrder(new OrderId(999)));
         }
     }
 
     /// <summary>
     /// Once Reactor Beta is built, orders Technical Materials, of which the hold has none, with their
-    /// separation assigned to the given facility. Unassigned, the stage goes to Reactor Beta, which
-    /// is set up for it, so separation on Reactor Alpha can only be the assignment's doing.
+    /// separation picked for the given room (<see cref="OrderRequest.Rooms"/>). Unpicked, the planner
+    /// gives the job to the first able room, so separation on the other can only be the pick's doing.
     /// </summary>
     private sealed class AssignOnce(string facility) : IController
     {
@@ -71,7 +73,7 @@ public class ControllerTests
 
         public bool Ordered { get; private set; }
 
-        public PlanId? Plan { get; private set; }
+        public OrderId? Order { get; private set; }
 
         public void Decide(ControllerContext context)
         {
@@ -81,14 +83,14 @@ public class ControllerTests
             }
 
             Ordered = true;
-            Plan = context.Order(
+            Order = context.Order(
                 new ItemAmount(new ItemId("technical_materials"), 400),
                 assign: new[] { new ScriptedAssignment(new SchematicId("separate_technical"), new ExecutorId(facility)) });
         }
     }
 
-    /// <summary>Reactor Beta built at High, on a stocked hold: its unit is 8,000 kg of metal and the
-    /// opening has 6,200.</summary>
+    /// <summary>Reactor Beta built on a stocked hold: its unit is 8,000 kg of metal and the opening
+    /// has 6,200.</summary>
     private static ReplayScript BuildReactorBeta() =>
         Script("""
             {
@@ -96,7 +98,7 @@ public class ControllerTests
               "endTick": 900,
               "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
               "demands": [ { "id": "build_reactor_b", "tick": 0, "item": "matter_reactor_construction_unit",
-                             "quantity": 1000, "assemble": "reactor_b", "priority": "High" } ]
+                             "quantity": 1000, "assemble": "reactor_b" } ]
             }
             """);
 
@@ -104,34 +106,79 @@ public class ControllerTests
         result.FacilityTime.Single(f => f.Facility == new ExecutorId(facility))
             .TicksByCategory[(int)UtilizationCategory.Working];
 
-    [Test]
-    public void AControllersOrder_CanAssignAStage_AndTheAssignmentCountsAsAnIntervention()
+    [TestCase("reactor_a", "reactor_b")]
+    [TestCase("reactor_b", "reactor_a")]
+    public void AControllersOrder_CanPickARoom_AndAPickThatMovesAJobCountsAsAnIntervention(string picked, string other)
     {
-        var assign = new AssignOnce("reactor_a");
-        var result = Run(BuildReactorBeta(), assign);
-        var unmoved = Run(BuildReactorBeta(), new AssignOnce("reactor_b"));
+        // Picking the room the planner would have chosen moves nothing and counts nothing; picking
+        // the other moves the job, and counts once. Which one the planner chooses is its business, so
+        // the test asks both ways round and finds which was the move.
+        var pick = new AssignOnce(picked);
+        var result = Run(BuildReactorBeta(), pick);
 
-        Assert.That(assign.Ordered, Is.True, "fixture: Reactor Beta was never built");
-        Assert.That(assign.Plan, Is.Not.Null);
-        Assert.That(Working(unmoved, "reactor_a"), Is.Zero, "fixture: Reactor Alpha separated without the assignment");
-        Assert.That(unmoved.Assignments, Is.Zero, "assigning a stage where it already is edits nothing");
-        Assert.That(Working(result, "reactor_a"), Is.GreaterThan(0), "the separation stayed on Reactor Beta");
-        Assert.That(result.Assignments, Is.EqualTo(1));
-        Assert.That(result.Interventions, Is.EqualTo(3), "the build, the order, and its one assignment");
+        Assert.That(pick.Ordered, Is.True, "fixture: Reactor Beta was never built");
+        Assert.That(pick.Order, Is.Not.Null);
+        Assert.That(Working(result, picked), Is.GreaterThan(0), "the separation was not where it was picked");
+        Assert.That(Working(result, other), Is.Zero, "the separation was split, or ran where it was not picked");
+        Assert.That(result.Interventions, Is.EqualTo(2 + result.Assignments), "the build, the order, and a move if it was one");
     }
 
     [Test]
-    public void AnAssignmentTheDraftCannotHonour_IsRefusedByApproval_AndCountsForNothing()
+    public void APickTheRoomsCannotHonour_IsRefusedByPlanning_AndCountsForNothing()
     {
-        // A factory cannot separate. The composer's picker would not offer it, and approval refuses
-        // the draft that names it, so the order changed nothing.
-        var assign = new AssignOnce("factory_a");
-        var result = Run(BuildReactorBeta(), assign);
+        // A factory cannot separate. The picker would not offer it, and planning refuses the order
+        // that names it, so the order changed nothing.
+        var pick = new AssignOnce("factory_a");
+        var result = Run(BuildReactorBeta(), pick);
 
-        Assert.That(assign.Ordered, Is.True, "fixture: Reactor Beta was never built");
-        Assert.That(assign.Plan, Is.Null);
-        Assert.That(result.ControllerOrders.Single().CommittedAtTick, Is.Null);
+        Assert.That(pick.Ordered, Is.True, "fixture: Reactor Beta was never built");
+        Assert.That(pick.Order, Is.Null);
+        Assert.That(result.ControllerOrders.Single().PlacedAtTick, Is.Null);
+        Assert.That(result.ControllerOrders.Single().Refusal, Is.Not.Empty);
         Assert.That((result.Interventions, result.Assignments), Is.EqualTo((1, 0)));
+    }
+
+    /// <summary>
+    /// Orders components at tick 0 and, from tick 1, reads the hold's free metal as a policy does,
+    /// beside the same number worked out from the hauls: present less what every unfinished call or
+    /// delivery out of the hold has still to load.
+    /// </summary>
+    private sealed class ReadsFreeMetal : IController
+    {
+        public string Name => "reads free metal";
+
+        public List<(long Read, long Expected, long SetAside)> Readings { get; } = new();
+
+        public void Decide(ControllerContext context)
+        {
+            var metal = new ItemId("basic_metals");
+            if (context.Now == 0)
+            {
+                context.Order(new ItemAmount(new ItemId("component"), 16_000));
+                return;
+            }
+
+            var snapshot = context.Snapshot;
+            var hold = snapshot.Hold!.Value;
+            var setAside = snapshot.Tasks
+                .Where(t => t.State != TaskState.Complete && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                    && t.Action is Transfer { Quantity: not null } transfer && transfer.From == hold && transfer.Item == metal)
+                .Sum(t => ((Transfer)t.Action).Quantity!.Value - t.LoadedQuantity);
+            var present = snapshot.Storages.Single(s => s.Id == hold).Items.Single(i => i.Id == metal).Amount;
+            Readings.Add((context.FreeInHold(metal), present - setAside, setAside));
+        }
+    }
+
+    [Test]
+    public void FreeInHold_SubtractsWhatRoomsHaveSetAside_Once()
+    {
+        // The snapshot's held stock counts what calls and deliveries have set aside (Task 10), and
+        // FreeInHold took it off a second time, so replenishment ordered for stock the hold had.
+        var reader = new ReadsFreeMetal();
+        Run(OneDemand("component", 1_000, 40), reader);
+
+        Assert.That(reader.Readings.Any(r => r.SetAside > 0), Is.True, "fixture: no call ever set metal aside");
+        Assert.That(reader.Readings.Select(r => r.Read), Is.EqualTo(reader.Readings.Select(r => r.Expected)));
     }
 
     [Test]
@@ -162,15 +209,15 @@ public class ControllerTests
     }
 
     [Test]
-    public void AControllersOrder_IsCommittedLikeADemand_AndARefusedCommandCountsForNothing()
+    public void AControllersOrder_IsPlacedLikeADemand_AndARefusedCommandCountsForNothing()
     {
         var result = Run(OneDemand("component", 1000, 400), new OrderOnce());
 
         var order = result.ControllerOrders.Single();
         Assert.That(order.Demand.Id, Is.EqualTo("component#1"));
-        Assert.That(order.CommittedAtTick, Is.EqualTo(0));
+        Assert.That(order.PlacedAtTick, Is.EqualTo(0));
         Assert.That(order.ReadyAtTick, Is.Not.Null, "the order should be made like any demand");
-        Assert.That(result.ControllerCommands.Single(), Is.EqualTo(new ControllerCommands("HoldPlan", 0, 1)));
+        Assert.That(result.ControllerCommands.Single(), Is.EqualTo(new ControllerCommands("HoldOrder", 0, 1)));
         Assert.That(result.Interventions, Is.EqualTo(2), "the scripted demand and the order; not the refusal");
         Assert.That(ReplayReport.Format(result), Does.Contain("- Policy: order once"));
     }
@@ -192,52 +239,36 @@ public class ControllerTests
             "the first order should still be in production at the last reading");
     }
 
-    [Test]
-    public void TheImprovedController_CountsWhatIsComing_AndHoldsItsRestockWhileDepartingWorkWantsTheFactory()
+    [TestCase("e1-a-sustained.json", "queue-order")]
+    [TestCase("e1-a-sustained.json", "replenishment")]
+    [TestCase("e1-b-urgent.json", "replenishment")]
+    [TestCase("e1-c-held-out.json", "queue-order")]
+    public void EveryScriptedDemandOfTheExperiment_IsDelivered(string file, string policy)
     {
-        var result = Run(
-            OneDemand("robot_frame", 250, 8 * SimpleReplenishment.ReadingTicks, "dock_a_hold"), new ImprovedController());
-
-        Assert.That(
-            result.ControllerOrders.Select(o => (o.Demand.Tick, o.Demand.Goal.Quantity)),
-            Is.EqualTo(new[] { (0L, ImprovedController.Campaign * 250) }),
-            "one campaign, and no reading after it orders what is already coming");
-        Assert.That(
-            result.ControllerCommands,
-            Is.EqualTo(new[]
-            {
-                new ControllerCommands("SetPlanPriority", 1, 0),
-                new ControllerCommands("HoldPlan", 1, 0),
-                new ControllerCommands("ReleasePlan", 1, 0),
-            }));
-        Assert.That(result.Demands.Single().ReadyAtTick, Is.Not.Null);
-        Assert.That(result.ControllerOrders.Single().ReadyAtTick, Is.Not.Null, "released, the restock finishes");
-    }
-
-    [Test]
-    public void InSituationB_TheImprovedController_ReadiesTheExpeditionFasterThanQueueOrder()
-    {
-        // E2's headline on its tuning set. The expedition's plan is raised, and the upgrade's work
-        // at the factory and reactor the expedition needs is held until the expedition is made.
-        var script = Shipped("e1-b-urgent.json");
-        long Expedition(ReplayResult r) => r.Demands.Single(d => d.Demand.Id == "expedition_bulkheads").Readiness!.Value;
-
-        var queue = Run(script);
-        var improved = Run(script, new ImprovedController());
-
-        Assert.That(Expedition(improved), Is.LessThan(Expedition(queue)));
-        Assert.That(improved.Demands.All(d => d.ReadyAtTick is not null), Is.True, "the upgrade must still finish");
-    }
-
-    [TestCase("e1-a-sustained.json")]
-    [TestCase("e1-b-urgent.json")]
-    [TestCase("e1-c-held-out.json", Ignore = "The improved controller's held restock keeps its kits' room, and the "
-        + "733-permille factory unit never fits beside it, so every repair behind it waits for good. C is held out "
-        + "and is not tuned; it belongs to the simpler room rules. See docs/reviews/2026-12-16-known-issues.md, issue 10.")]
-    public void UnderTheImprovedController_EveryScriptedDemandOfTheExperiment_IsDelivered(string file)
-    {
-        var result = Run(Shipped(file), new ImprovedController());
+        // The improved controller went with priority levels and the old plans (room programs plan,
+        // Task 9); its two comparisons measured contention a bulkhead's one factory run took away.
+        var result = Run(Shipped(file), Policies.Create(policy));
 
         Assert.That(result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id), Is.Empty);
+    }
+
+    [TestCase("e1-b-urgent.json", "queue-order", "upgrade_modules")]
+    [TestCase("e1-c-held-out.json", "replenishment", "robot_frame#2")]
+    public void ADoubleBookedOrder_WaitsForWhatNobodyIsMaking_UnderAPolicyThatNeverCancels(
+        string file, string policy, string blocked)
+    {
+        // Room programs spec, Decision 6: storage belongs to everyone, and the first room to call
+        // gets it. In B the expedition's bulkheads, ordered at tick 300, call the components the
+        // upgrade's own pressing has put in storage for its modules; in C the policy's first frame
+        // restock loses the components it counted on to another order the same way. The plan said so before it was placed, the room says nobody is
+        // making what it lacks, and the remedy is the player's: cancel and order again. Neither
+        // policy does, which is what these two runs measure. Every room behind the blocked job waits
+        // its turn, because a room never skips its first job.
+        var result = Run(Shipped(file), Policies.Create(policy));
+
+        Assert.That(
+            result.Unfinished.Where(u => u.Demand == blocked).Select(u => u.State),
+            Has.Some.Match("^MissingMaterial: component [0-9]+, nobody is making it$"),
+            ReplayReport.Format(result));
     }
 }

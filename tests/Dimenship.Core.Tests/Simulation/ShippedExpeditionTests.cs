@@ -39,7 +39,6 @@ public class ShippedExpeditionTests
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "and the yield to the pad's hold");
         Assert.That(engine.State.Clock.Tick, Is.LessThanOrEqualTo(Bound));
-        Assert.That(engine.ClaimInvariantViolations(), Is.Empty);
     }
 
     [Test]
@@ -129,7 +128,6 @@ public class ShippedExpeditionTests
             Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory), $"{schematic}");
             Assert.That(unlocked, Does.Contain(schematic), $"{schematic}");
             Assert.That(catalog.Item(bot)!.Bot, Is.True, $"{bot}: a bot lives in the hangar");
-            Assert.That(catalog.Item(bot)!.Workpiece, Is.False, $"{bot}: the two tiers are exclusive");
         }
     }
 }

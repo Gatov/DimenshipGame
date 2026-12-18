@@ -6,12 +6,12 @@ namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// What an instance's numbers are under the catalog, and which tasks it holds: archetypes, rates
-/// after upgrades, queues and effective priorities. Every one of these reads the archetype or the
+/// after upgrades and queues. Every one of these reads the archetype or the
 /// registry at the point of use rather than copying a number onto an instance, which is what lets
 /// an upgrade move a permille without touching a schematic or a run in flight.
 /// <para>
 /// A type of its own because the engine, <see cref="StorageMath"/>, <see cref="SnapshotBuilder"/>
-/// and <see cref="EngineWorldView"/> all read these, and the last three must not reach the engine
+/// and <see cref="EngineOrderWorld"/> all read these, and the last three must not reach the engine
 /// to do it: a collaborator handed the engine can read its per-tick scratch, which is the accident
 /// splitting them out exists to rule out. It holds the catalog and the state, and an index of the
 /// state's facilities by id rebuilt from it, and nothing else, so it cannot answer from anything a
@@ -108,15 +108,6 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// <summary>The task a facility or line has in hand: a facility's run, a line's transfer.</summary>
     public TaskInstance? CurrentOf(IExecutorInstance executor) =>
         executor.Current is { } id ? state.Tasks.Task(id) : null;
-
-    /// <summary>
-    /// A task's effective priority: its plan's when it has one, read live, and its own only when
-    /// it was queued by hand (D3, Decision 1).
-    /// </summary>
-    public Priority PriorityOf(TaskInstance task) => state.Plans.Owning(task.Id)?.Priority ?? task.Priority;
-
-    /// <summary>Whether a task's unstarted work is held: its plan's flag, or its own when it has none.</summary>
-    public bool IsHeld(TaskInstance task) => state.Plans.Owning(task.Id)?.Held ?? task.Held;
 
     /// <summary>The vessel's power sinks, in the vessel's order, resolved against the catalog.</summary>
     public IEnumerable<PowerSinkDefinition> Sinks()

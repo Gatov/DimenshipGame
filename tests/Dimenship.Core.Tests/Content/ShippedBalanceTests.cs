@@ -114,6 +114,23 @@ public class ShippedBalanceTests
         Assert.That(took, Is.InRange(75 * Units.TicksPerMinute, 90 * Units.TicksPerMinute));
     }
 
+    /// <summary>
+    /// A bulkhead lost its hardening (room programs spec, Decision 8): one factory run of metal and
+    /// components, still about 820 kg, so a slot's price in Rift trips did not move with it.
+    /// </summary>
+    [Test]
+    public void ABulkhead_IsOneFactoryRecipe_AndStillWeighsAbout820Kilograms()
+    {
+        var recipe = Shipped.Catalog.Schematics.Get(new("assemble_bulkheads"));
+        Assert.That(recipe.Inputs, Is.EqualTo(new[]
+        {
+            new ItemAmount(DefaultVessel.BasicMetals, 800_000), new ItemAmount(DefaultVessel.Component, 4_000),
+        }));
+        Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory));
+        Assert.That(recipe.EffortPerRun, Is.EqualTo(new WorkAmount(800)));
+        Assert.That(recipe.Inputs.Sum(i => Shipped.Catalog.Item(i.Item)!.WeightOf(i.Quantity)), Is.EqualTo(820_000));
+    }
+
     [Test]
     public void EverySchematic_FitsTheBufferOfEveryFacilityThatRunsIt()
     {
@@ -144,8 +161,8 @@ public class ShippedBalanceTests
 
     private static void Order(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Order;
-        var result = engine.Execute(order);
+        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Request;
+        var result = engine.Execute(new PlaceOrder(engine.PlanOrder(order)));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
@@ -175,10 +192,7 @@ public class ShippedBalanceTests
         var landed = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
         Assert.That(landed, Is.EqualTo(8_000_000), "a Rift trip brings 8,000 kg");
         var home = engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix) + landed;
-        foreach (var task in PadCargo.Unload(engine.Snapshot, Shipped.DefaultVessel, DefaultVessel.DockAHold))
-        {
-            Assert.That(engine.Execute(task), Is.InstanceOf<CommandAccepted>());
-        }
+        Assert.That(engine.Execute(PadCargo.UnloadCommand(engine.Snapshot, DefaultVessel.DockA)!), Is.InstanceOf<CommandAccepted>());
 
         ShippedPads.AdvanceUntil(engine, () => engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix) == home);
     }

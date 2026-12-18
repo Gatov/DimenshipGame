@@ -1,11 +1,12 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
 /// The order that builds one unbuilt slot: one whole construction unit, delivered into the slot's
-/// own buffer, with the slot as the draft's assembly target. The inspector's BUILD and the
+/// own buffer, with the slot as the order's assembly target. The inspector's BUILD and the
 /// Operations build composer both ask for it here, where each once assembled it by hand.
 /// <para>
 /// Both halves of the rule are load-bearing. Commissioning withdraws exactly
@@ -21,6 +22,13 @@ namespace Dimenship.Core.Presentation;
 /// </summary>
 public sealed record ConstructionOrder(ItemAmount Goal, StorageId Destination, ExecutorId Slot)
 {
+    /// <summary>
+    /// The same order as the room programs plan it (<see cref="SimulationEngine.PlanOrder"/>): the unit
+    /// into the slot's buffer, with the slot as its assembly target, so the kernel can refuse a unit the
+    /// slot does not need and the order list can say which slot it is for.
+    /// </summary>
+    public OrderRequest Request => new(Goal, Destination, Slot);
+
     /// <summary>
     /// The order for <paramref name="slot"/>, or null when its archetype names no construction
     /// unit, which is a facility that is never commissioned this way.
