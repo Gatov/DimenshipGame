@@ -7,7 +7,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - An edge's colour band reads a line's **intake** (`LoadedLastTick`), not what it delivered:
   intake is what working at a fraction of throughput means for a conveyor, and it is the reading
   that is right on the first tick of a haul. Beside each arrowhead, in that direction's own band
-  colour, `GraphCanvas` draws how full that direction's belt is — per side, with no merged figure,
+  colour, `GraphCanvas` draws how full that direction's belt is — on the screen's right of a vertical run, clear of the stroke and of the pips
+  (which ride the travel's right, so the left of a downward run), and over a level run — per side, with no merged figure,
   because the worse-of-two rule that suits the shared stroke would report a jam on the side that has none. An edge draws no band word along it: the stroke's colour says the band (the legend names the words, `GraphCode`), and the word was written over the fill reading on short routes.
 - **Cargo on a line draws where the kernel says it is** (`BeltLayer`, the first child of
   `GraphCanvas`, so it draws over the routes and under the cards). `TransportExecutorState.Parcels`

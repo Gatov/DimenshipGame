@@ -125,6 +125,11 @@ public sealed partial class GraphCanvas : Control
 
     private const float FillLabelSide = 11f;
 
+    /// <summary>Drops a reading's baseline so its text is centred on the point it is placed at, and the width a centred reading is laid out in.</summary>
+    private const float FillLabelBaseline = 4f;
+
+    private const float FillLabelLevelWidth = 40f;
+
     /// <summary>Segments per elbow arc. Eight matches the corner detail the styleboxes use.</summary>
     private const int ElbowSegments = 8;
 
@@ -390,16 +395,32 @@ public sealed partial class GraphCanvas : Control
             return;
         }
 
-        var side = new Vector2(-direction.Y, direction.X) * FillLabelSide;
-        var at = to - (direction * FillLabelBack) + side;
         var text = $"{Math.Max(1, permille / 10)}%";
+        var along = to - (direction * FillLabelBack);
 
+        if (Mathf.Abs(direction.Y) >= Mathf.Abs(direction.X))
+        {
+            // A vertical run: the reading stands on the screen's right of the line, left-aligned and
+            // clear of it, in both directions of travel. Beside the line on the travel's right, as it
+            // was, it landed on the belt's own pips on a downward run and was written across the stroke.
+            DrawString(
+                font,
+                new Vector2(along.X + FillLabelSide, along.Y + FillLabelBaseline),
+                text,
+                HorizontalAlignment.Left,
+                width: -1,
+                fontSize: ShellPalette.FontMicro,
+                modulate: color);
+            return;
+        }
+
+        // A level run has no right side to stand on, so the reading sits over the line, centred.
         DrawString(
             font,
-            at,
+            new Vector2(along.X - (FillLabelLevelWidth / 2f), along.Y - FillLabelSide + FillLabelBaseline),
             text,
-            HorizontalAlignment.Left,
-            width: -1,
+            HorizontalAlignment.Center,
+            width: FillLabelLevelWidth,
             fontSize: ShellPalette.FontMicro,
             modulate: color);
     }
