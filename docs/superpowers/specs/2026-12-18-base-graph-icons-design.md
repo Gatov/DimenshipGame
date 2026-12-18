@@ -1,6 +1,6 @@
 # The base graph reads in icons, the inspector teaches them
 
-Status: Draft, awaiting the owner's approval (short design, a small change)
+Status: Approved 2026-12-18 (short design, a small change)
 
 ## Goal
 
