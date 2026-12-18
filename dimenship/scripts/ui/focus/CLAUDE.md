@@ -130,7 +130,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   whole of the colour story — one alpha silhouette, no parallel ramp — and the two signals added
   beside it are deliberately not colours. `ExecutorCard` spends an unbuilt card's schematic line on
   the construction phase instead (`UNBUILT`, `QUEUED`, `PRODUCING`, `IN TRANSIT`,
-  `BLOCKED — {root cause}`, `COMMISSIONING`), read off `Presentation/ConstructionProgress.For` rather
+  `BLOCKED — {root cause}`, `COMMISSIONING`, and for `Waiting` the order list's own status, `WAITING: NONE IN
+  STORAGE · …`), read off `Presentation/ConstructionProgress.For` rather
   than re-derived, so the card, the inspector and the Operations detail cannot name one condition
   three ways. Before any order the card writes `DOUBLE-CLICK TO BUILD` there instead of
   `UNBUILT`, because its headline already reads Not built; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`

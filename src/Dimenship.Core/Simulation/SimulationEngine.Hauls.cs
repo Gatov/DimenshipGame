@@ -197,6 +197,90 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// What each order sending goods to a slot reads once its jobs are made and its goal has not all
+    /// arrived (final fix wave, item 1), keyed by order, for the snapshot (<see cref="OrderReading.Delivering"/>,
+    /// <see cref="OrderReading.HelpComing"/>). Delivering is a delivery of it unfinished, or free stock of
+    /// its goods standing in the hold for it by the call's own order (<see cref="ForecastCall"/>: what is
+    /// free once the rooms and deliveries ranked before it have taken theirs), which its next delivery
+    /// sends. Otherwise its goods are not in storage for it, and help coming is the rooms' own predicate
+    /// (<see cref="SomebodyMakes"/>), with no room passed over.
+    /// <para>
+    /// The order list read DELIVERING, and the slot IN TRANSIT, for every such order, so two slot orders
+    /// planned on one stock, a higher delivery taking it, or the goods ejected left one reading DELIVERING
+    /// for ever while <see cref="Deliver"/> quietly sent nothing. The kernel answers and the projection only
+    /// words it, so the words cannot work out a second answer. A reading only: nothing is repaired, and
+    /// the order still waits. A held order is passed over (it reads HELD), and so is a bot's, which goes to
+    /// its hangar as its room's return and never waits in storage. Computed when a snapshot is built, from
+    /// the state alone, so it is never saved and reads the same after a tick and after a command.
+    /// </para>
+    /// </summary>
+    private IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> DeliveryReadings()
+    {
+        var readings = new Dictionary<OrderId, (bool, bool)>();
+        List<Order>? unsent = null;
+        foreach (var order in State.Orders.Ranked)
+        {
+            if (!AwaitsDelivery(order))
+            {
+                continue;
+            }
+
+            if (State.Tasks.All.Any(t => !t.IsFinished && t.Purpose == HaulPurpose.Delivery && t.ForOrder == order.Id))
+            {
+                readings[order.Id] = (true, false);
+                continue;
+            }
+
+            (unsent ??= new List<Order>()).Add(order);
+        }
+
+        if (unsent is null)
+        {
+            return readings;
+        }
+
+        var forIt = new Dictionary<OrderId, long>();
+        ForecastCall(RoomList.Of(State), room: null, (order, spoken) =>
+        {
+            if (unsent.Contains(order))
+            {
+                forIt[order.Id] = FreeBeside(order.Goal.Item, spoken);
+            }
+        });
+
+        foreach (var order in unsent)
+        {
+            var inStorage = forIt.GetValueOrDefault(order.Id) > 0;
+            readings[order.Id] = (inStorage, !inStorage && SomebodyMakes(null, order.Goal.Item));
+        }
+
+        return readings;
+    }
+
+    /// <summary>
+    /// An order not held whose goods go to a slot, not a hangar, with every job's runs made and its goal
+    /// not all arrived: the orders <see cref="DeliveryReadings"/> reads.
+    /// </summary>
+    private bool AwaitsDelivery(Order order)
+    {
+        if (order.Held || order.Delivered >= order.Goal.Quantity
+            || _orders.HangarFor(order.Goal.Item) is not null || DeliversTo(order) is null)
+        {
+            return false;
+        }
+
+        foreach (var id in order.Jobs)
+        {
+            if (State.Tasks.Task(id) is { } job && job.CompletedRuns < (job.Produce.Runs ?? 0))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Unloads a Launch Pad's hold (<see cref="Simulation.UnloadPad"/>; Decision 7, the player's
     /// press): one <see cref="HaulPurpose.Unload"/> haul per item in it, the whole of what is there, on
     /// the fastest built line home to storage. Each loads only what storage can take

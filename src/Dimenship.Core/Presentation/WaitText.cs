@@ -157,6 +157,34 @@ public static class WaitText
         return warnings;
     }
 
+    /// <summary>
+    /// An order sending goods to a slot whose jobs are made and whose goods are not in storage for it
+    /// (final fix wave, item 1): <c>WAITING: NONE IN STORAGE · NOBODY IS MAKING THEM</c> (IT for a weighed
+    /// amount or one piece still to arrive), or with <c>ON THE WAY</c> or <c>BEING MADE</c> when the kernel
+    /// says help is coming (<see cref="OrderReading.HelpComing"/>), split as a room's wait is: ON THE WAY
+    /// when no room's job and no passive source makes it and goods already made are going home, BEING
+    /// MADE otherwise. It only words the kernel's answer; nothing is repaired, and the order still waits.
+    /// </summary>
+    public static string Undelivered(OrderReading order, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        const string none = "WAITING: NONE IN STORAGE";
+        var item = order.Goal.Item;
+        if (!order.HelpComing)
+        {
+            var left = order.Goal.Quantity - order.Delivered;
+            return $"{none} · NOBODY IS MAKING {(catalog.Item(item) is { } definition ? Pronoun(definition, left) : "IT")}";
+        }
+
+        var onTheWay = RoomsMaking(snapshot, catalog, item, except: null).Count == 0
+            && PassiveMakers(snapshot, catalog, item).Count == 0
+            && GoingHome(snapshot, catalog, item);
+        return onTheWay ? $"{none} · ON THE WAY" : $"{none} · BEING MADE";
+    }
+
     // ---- The missing-material reading -----------------------------------------------------------
 
     /// <summary>What the snapshot shows of the help a room waiting on an item can expect.</summary>
@@ -254,10 +282,11 @@ public static class WaitText
     /// <summary>
     /// The rooms other than <paramref name="except"/> with a job of an unfinished order not held that
     /// still has a run to make <paramref name="item"/>, in declaration order: the jobs the kernel counts
-    /// as help coming. A job in the waiting room itself sits behind the job that waits.
+    /// as help coming. A job in the waiting room itself sits behind the job that waits; an order waiting
+    /// on its delivery passes no room over (<paramref name="except"/> null).
     /// </summary>
     private static IReadOnlyList<ExecutorState> RoomsMaking(
-        WorldSnapshot snapshot, ContentCatalog catalog, ItemId item, ExecutorId except)
+        WorldSnapshot snapshot, ContentCatalog catalog, ItemId item, ExecutorId? except)
     {
         var rooms = new HashSet<ExecutorId>();
         foreach (var order in snapshot.Orders)

@@ -133,8 +133,13 @@ public class RoomReportTests
             Is.EqualTo(Math.Min(reading.Jobs[^1].Made * perRun, 32_000L)));
     }
 
+    /// <summary>
+    /// The unit made, it goes home to storage from its room first and is delivered from there (Decision 7):
+    /// until it is in storage nothing is delivering it, and the order says it is on its way (final fix
+    /// wave, item 1; this read DELIVERING from the tick the unit was made).
+    /// </summary>
     [Test]
-    public void AConstructionOrderWhoseUnitIsMade_IsDelivering_AndIsDoneByWhatArrived()
+    public void AConstructionOrderWhoseUnitIsMade_SaysItIsOnTheWay_ThenIsDelivering_AndIsDoneByWhatArrived()
     {
         var engine = Shipped.Engine();
         var slot = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA);
@@ -143,9 +148,11 @@ public class RoomReportTests
         var id = placed.Order!.Value;
 
         AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == id) is { State: OrderState.Active } o && o.Jobs.All(j => j.Made >= j.Runs));
+        Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == id).Status,
+            Is.EqualTo("WAITING: NONE IN STORAGE · ON THE WAY"));
 
+        AdvanceUntil(engine, s => OrderList.For(s, Shipped.Catalog).Single(r => r.Id == id).Status == "DELIVERING");
         var row = OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == id);
-        Assert.That(row.Status, Is.EqualTo("DELIVERING"));
         Assert.That(row.Done, Is.EqualTo(engine.Snapshot.Orders.Single(o => o.Id == id).Delivered).And.Zero,
             "a slot's order is done by what arrived, and the unit is made but not there");
     }

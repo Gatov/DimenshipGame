@@ -12,7 +12,9 @@ namespace Dimenship.Core.Presentation;
 /// <see cref="Unplanned"/> and <see cref="Complete"/> bookend an order's life; <see cref="Queued"/>,
 /// <see cref="ProducingUnit"/> and <see cref="InTransit"/> are progress inside it, in the order the
 /// GDD's Build plan actually runs (a run, then a delivery); <see cref="Blocked"/> is not a stage in
-/// that sequence but a report over it — see <see cref="ConstructionProgress"/>.
+/// that sequence but a report over it — see <see cref="ConstructionProgress"/>. <see cref="Waiting"/>
+/// stands where <see cref="InTransit"/> would when the unit is made and none is in storage for the slot,
+/// read in the order list's words. Members are appended, never inserted.
 /// </para>
 /// </summary>
 public enum ConstructionPhase
@@ -23,6 +25,14 @@ public enum ConstructionPhase
     InTransit,
     Blocked,
     Complete,
+
+    /// <summary>
+    /// Every job made, no delivery of the unit under way and none in storage for the slot: still going
+    /// home from its room, taken by another order's delivery, or ejected (final fix wave, item 1). The
+    /// order list words it with whether help is coming (<see cref="WaitText.Undelivered"/>), and the card
+    /// shows those words.
+    /// </summary>
+    Waiting,
 }
 
 /// <summary>
@@ -102,8 +112,11 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// until a job is begun (a run made, a kit called for one of its jobs, a batch called for one, or a room
     /// working on one), and never queued again once begun (ruling R32); blocked while a room on one of its jobs is stopped by something the player
     /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
-    /// closest to it; producing while its jobs are under way; and in transit once every job is
-    /// made and the unit is still on its way to the slot.
+    /// closest to it; producing while its jobs are under way; and once every job is made, in transit
+    /// while the unit is moving to the slot (<see cref="OrderReading.Delivering"/>, the order list's
+    /// DELIVERING), and waiting while none is in storage for it, as the order list's WAITING: NONE IN
+    /// STORAGE (final fix wave, item 1: it read in transit for ever when another delivery had taken the
+    /// unit or the player had ejected it).
     /// </summary>
     private static ConstructionProgress ForOrder(WorldSnapshot snapshot, ExecutorState slot, OrderReading order)
     {
@@ -141,7 +154,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
 
         if (order.Jobs.All(j => j.Made >= j.Runs))
         {
-            return Read(ConstructionPhase.InTransit);
+            return Read(order.Delivering ? ConstructionPhase.InTransit : ConstructionPhase.Waiting);
         }
 
         // Begun, and never unbegun (ruling R32): a run made, a room working or without power on a job, a

@@ -295,7 +295,7 @@ public sealed partial class SimulationEngine
     /// <inheritdoc cref="StorageMath.FillPermille"/>
     public long FillPermille(StorageId storage) => _storage.FillPermille(storage);
 
-    private WorldSnapshot BuildSnapshot() => _snapshots.Build(_lastDelta);
+    private WorldSnapshot BuildSnapshot() => _snapshots.Build(_lastDelta, DeliveryReadings());
 
     /// <summary>
     /// Whether the player may plan with a schematic: the world's unlock set, which changes during play

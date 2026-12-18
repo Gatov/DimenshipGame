@@ -215,13 +215,10 @@ public sealed partial class SimulationEngine
             }
         }
 
-        var spoken = new Dictionary<ItemId, long>();
-        InCallOrder(
+        ForecastCall(
             firsts,
-            (room, job, order) =>
+            (room, schematic, kits, spoken) =>
             {
-                var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
-                var kits = KitsToCall(room, job, schematic, spoken, out _);
                 if (kits == 0)
                 {
                     // Refused, the room calls nothing, and a changeover under way goes on through the
@@ -240,6 +237,32 @@ public sealed partial class SimulationEngine
                 // one under way (fix round 2, item 1: it read CHANGING OVER here and the tick then read
                 // WAITING FOR DELIVERY).
                 SetWait(room, SetUpWait(room, schematic));
+            },
+            delivery: null);
+    }
+
+    /// <summary>
+    /// The next call walked without making it: in the call's own order (<see cref="InCallOrder"/>), each
+    /// empty room with a first job is told the kits it would call (<see cref="KitsToCall"/>) beside the
+    /// stock the rooms and deliveries before it would take, and each order's delivery is told that stock
+    /// before its own share (<see cref="DeliveryToSend"/>) is counted. Nothing is called, set aside or
+    /// counted in the world. <see cref="ReadRooms"/> reads the rooms by it and
+    /// <see cref="DeliveryReadings"/> the deliveries (final fix wave, item 1), so the two readings walk one
+    /// tally and cannot each keep a copy that drifts from the other's or from the call's.
+    /// </summary>
+    private void ForecastCall(
+        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
+        Action<FacilityInstance, SchematicDefinition, int, IReadOnlyDictionary<ItemId, long>>? room,
+        Action<Order, IReadOnlyDictionary<ItemId, long>>? delivery)
+    {
+        var spoken = new Dictionary<ItemId, long>();
+        InCallOrder(
+            firsts,
+            (facility, job, order) =>
+            {
+                var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
+                var kits = KitsToCall(facility, job, schematic, spoken, out _);
+                room?.Invoke(facility, schematic, kits, spoken);
                 foreach (var input in schematic.Inputs)
                 {
                     spoken[input.Item] = spoken.GetValueOrDefault(input.Item) + (long)kits * input.Quantity;
@@ -247,6 +270,7 @@ public sealed partial class SimulationEngine
             },
             order =>
             {
+                delivery?.Invoke(order, spoken);
                 if (DeliveryToSend(order, spoken, out _, out _) is > 0 and var sent)
                 {
                     spoken[order.Goal.Item] = spoken.GetValueOrDefault(order.Goal.Item) + sent;
@@ -493,8 +517,14 @@ public sealed partial class SimulationEngine
     /// were counted, and a recycling told nobody is making the Scrap a cancel had left in a room on its
     /// way home. A reading only: no room calls, waits or hauls by it.
     /// </para>
+    /// <para>
+    /// An order whose goods for a slot are made and not in storage asks it too, with no waiting room
+    /// (<paramref name="waiting"/> null, so no job is passed over), and the snapshot carries its answer
+    /// (<see cref="OrderReading.HelpComing"/>; final fix wave, item 1), so the order list and the rooms
+    /// say whether help is coming by one predicate.
+    /// </para>
     /// </summary>
-    private bool SomebodyMakes(FacilityInstance waiting, ItemId item)
+    private bool SomebodyMakes(FacilityInstance? waiting, ItemId item)
     {
         if (_orders.IsMadePassively(item))
         {
@@ -511,7 +541,7 @@ public sealed partial class SimulationEngine
             foreach (var id in order.Jobs)
             {
                 if (State.Tasks.Task(id) is { IsFinished: false } job
-                    && job.ExecutorId != waiting.Id
+                    && job.ExecutorId != waiting?.Id
                     && RoomList.RunsLeft(job) > 0
                     && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
                 {

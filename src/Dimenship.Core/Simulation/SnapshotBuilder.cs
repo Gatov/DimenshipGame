@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -55,9 +56,13 @@ internal sealed class SnapshotBuilder
     /// The world as it stands, with <paramref name="lastDelta"/> as each item's change over the last
     /// tick. The delta is passed in rather than read because it is the one figure here that is not
     /// in the state: the engine measures it across a tick, and a builder that could read the
-    /// engine's fields to find it could read the rest of its scratch as well.
+    /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
+    /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
+    /// is the engine's own call forecast and help predicate over the state, which this builder cannot run.
     /// </summary>
-    public WorldSnapshot Build(IReadOnlyDictionary<ItemId, long> lastDelta)
+    public WorldSnapshot Build(
+        IReadOnlyDictionary<ItemId, long> lastDelta,
+        IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries)
     {
         // Built from the definition's ordering rather than dictionary ordering, so the lists
         // are stable across runs.
@@ -211,7 +216,7 @@ internal sealed class SnapshotBuilder
             _state.StoryFlags.ToList())
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
-            Orders = Orders(),
+            Orders = Orders(deliveries),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
         };
@@ -261,8 +266,11 @@ internal sealed class SnapshotBuilder
         };
     }
 
-    /// <summary>Every order the book keeps, in placing order, with its place in the rank and its jobs.</summary>
-    private IReadOnlyList<OrderReading> Orders()
+    /// <summary>
+    /// Every order the book keeps, in placing order, with its place in the rank, its jobs, and for one
+    /// sending goods to a slot whether they are moving and whether help is coming.
+    /// </summary>
+    private IReadOnlyList<OrderReading> Orders(IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries)
     {
         var readings = new List<OrderReading>(_state.Orders.All.Count);
         foreach (var order in _state.Orders.All)
@@ -277,9 +285,14 @@ internal sealed class SnapshotBuilder
             }
 
             var place = order.IsFinished ? -1 : IndexIn(_state.Orders.Ranked, order);
+            var delivery = deliveries.GetValueOrDefault(order.Id);
             readings.Add(new OrderReading(
                 order.Id, order.Goal, order.Destination, order.AssemblyTarget, place, order.State, order.Held,
-                order.Delivered, jobs));
+                order.Delivered, jobs)
+            {
+                Delivering = delivery.Delivering,
+                HelpComing = delivery.HelpComing,
+            });
         }
 
         return readings;

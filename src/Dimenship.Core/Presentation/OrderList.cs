@@ -130,7 +130,7 @@ public static class OrderList
             NameOf(snapshot, catalog, order.Id),
             order.Goal,
             Done(snapshot, catalog, order),
-            Status(snapshot, order, jobs),
+            Status(snapshot, catalog, order, jobs),
             order.Held,
             jobs);
     }
@@ -168,10 +168,19 @@ public static class OrderList
     /// What the order is doing: <c>HELD</c>; <c>WAITING: PREPARE THIS SPACE FIRST</c> when it goes to a
     /// slot whose space is bare, which nobody is preparing and no line reaches until someone does
     /// (random play's finding 6: the order sat ranked with nothing saying why); <c>MAKING</c> while a
-    /// room works on one of its jobs; <c>DELIVERING</c> once its jobs are made and its goods are still
-    /// going where it sends them; and <c>WAITING</c> otherwise, whose cause each room's own line names.
+    /// room works on one of its jobs; once its jobs are made and not all its goods have arrived where it
+    /// sends them, <c>DELIVERING</c> while they are moving (the kernel's <see cref="OrderReading.Delivering"/>:
+    /// a delivery of it under way, or free stock in the hold for it by the call's own order; a bot always,
+    /// which goes to its hangar as its room's return), and otherwise <see cref="WaitText.Undelivered"/>,
+    /// <c>WAITING: NONE IN STORAGE</c> and whether help is coming; and <c>WAITING</c> otherwise, whose cause
+    /// each room's own line names.
+    /// <para>
+    /// It read DELIVERING for every order whose jobs were made, so two slot orders planned on one stock, a
+    /// higher delivery taking it, or the goods ejected left an order reading DELIVERING for ever with
+    /// nothing moving and nothing coming (final fix wave, item 1).
+    /// </para>
     /// </summary>
-    private static string Status(WorldSnapshot snapshot, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
+    private static string Status(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
     {
         if (order.Held)
         {
@@ -191,7 +200,9 @@ public static class OrderList
         if (jobs.All(j => j.Made >= j.Runs) && order.Delivered < order.Goal.Quantity
             && (order.AssemblyTarget is not null || (order.Destination is { } to && to != snapshot.Hold)))
         {
-            return "DELIVERING";
+            return order.Delivering || catalog.Item(order.Goal.Item) is { Bot: true }
+                ? "DELIVERING"
+                : WaitText.Undelivered(order, snapshot, catalog);
         }
 
         return "WAITING";

@@ -131,7 +131,7 @@ public sealed partial class ExecutorCard : NodeCard
                 ? Preparing(space)
                 : progress.Phase == ConstructionPhase.Unplanned && _buildable
                     ? "DOUBLE-CLICK TO BUILD"
-                    : Phase(progress);
+                    : Phase(progress, snapshot);
         TooltipText = progress is null
             ? Conditions.Explain(condition)
             : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
@@ -202,8 +202,14 @@ public sealed partial class ExecutorCard : NodeCard
     /// print <c>UNBUILT</c> over a slot whose unit has already arrived, which is the one thing this
     /// line exists to stop being said.
     /// </para>
+    /// <para>
+    /// <see cref="ConstructionPhase.Waiting"/>, the unit made and none in storage for the slot, reads the
+    /// order list's own status for the order, word for word (<c>WAITING: NONE IN STORAGE · NOBODY IS
+    /// MAKING IT</c>), so the card and the list say one thing (final fix wave, item 1). It read IN
+    /// TRANSIT for ever when another order's delivery had taken the unit or the player had ejected it.
+    /// </para>
     /// </summary>
-    private static string Phase(ConstructionProgress progress) => progress.Phase switch
+    private static string Phase(ConstructionProgress progress, WorldSnapshot snapshot) => progress.Phase switch
     {
         ConstructionPhase.Unplanned => "UNBUILT",
         ConstructionPhase.Queued => "QUEUED",
@@ -212,6 +218,8 @@ public sealed partial class ExecutorCard : NodeCard
         ConstructionPhase.Blocked =>
             $"{Conditions.Verb(progress.BlockedReason)} — {Conditions.Describe(progress.BlockedReason)}",
         ConstructionPhase.Complete => "COMMISSIONING",
+        ConstructionPhase.Waiting =>
+            OrderList.For(snapshot, ShellContent.Catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
 
         // Every currently-declared ConstructionPhase member is named explicitly above; this is
         // defence against a value outside the enum's declared range only, so a future phase (the

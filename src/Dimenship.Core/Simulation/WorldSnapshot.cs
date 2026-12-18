@@ -247,7 +247,26 @@ public sealed record OrderReading(
     OrderState State,
     bool Held,
     long Delivered,
-    IReadOnlyList<JobState> Jobs);
+    IReadOnlyList<JobState> Jobs)
+{
+    /// <summary>
+    /// For an order sending goods to a slot whose jobs are all made and whose goal has not all arrived:
+    /// whether its goods are moving, a delivery of it unfinished or free stock in the hold for it by the
+    /// call's own order (<c>SimulationEngine.DeliveryReadings</c>). False for every other order. Beside the
+    /// positional list like <see cref="RoomState.PendingScrap"/>. Without it the order list read
+    /// DELIVERING, and the slot IN TRANSIT, for ever when nothing was moving and nothing was coming
+    /// (final fix wave, item 1).
+    /// </summary>
+    public bool Delivering { get; init; }
+
+    /// <summary>
+    /// For the same order when it is not <see cref="Delivering"/>: whether some of its goods will reach
+    /// storage without the player, by the predicate a room waiting on material is read by
+    /// (<c>SimulationEngine.SomebodyMakes</c>, Decision 6). The kernel answers it so the words never
+    /// work out a second answer. False otherwise.
+    /// </summary>
+    public bool HelpComing { get; init; }
+}
 
 /// <summary>
 /// One slot's space as the shell sees it, every amount in milli-units of the preparation material

@@ -118,6 +118,9 @@ public static class Conditions
             : $"Waiting: {Describe(progress.BlockedReason).ToLowerInvariant()}. Not a fault: "
               + "the unit is still being made or carried, and the slot builds itself when it arrives.",
         ConstructionPhase.Complete => "The unit has arrived; the slot is being commissioned.",
+        ConstructionPhase.Waiting =>
+            "No construction unit is in storage to send here now. The line says whether one is coming; "
+            + "when nobody is making one, the order waits until the player orders one.",
         _ => string.Empty,
     };
 
