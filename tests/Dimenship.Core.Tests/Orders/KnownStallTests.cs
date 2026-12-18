@@ -322,50 +322,16 @@ public class KnownStallTests
     }
 
     // ------------------------------------------------------------------------------------------------
-    // Random play's failing seeds. Each is a finding the measurements review reports
-    // (docs/reviews/2026-12-16-room-programs-first-measurements.md), finished by a remedy a player has;
-    // none was a kernel fault to fix. Each pins the remedy it needed, so a change of rule that makes
-    // the remedy unnecessary shows here first. A whole session each, so they run with the slow suite.
-    // Review fix round 1 changed what random play does (it ejects any good now and then, and keeps a
-    // re-order's recipe and rooms), which moved seeds 72, 24 and 911 off their findings; each test is
-    // pinned again on a seed of the final run that shows its finding, and names it.
+    // Random play's findings, reported in the measurements review
+    // (docs/reviews/2026-12-16-room-programs-first-measurements.md). Seeds 6, 150 (Stocked) and 171
+    // (Unfinished) were pinned here for findings 1, 2 and 7. Reactors that run on need changed every session,
+    // those three no longer reach their cases, and a seed that reaches nothing holds nothing, so they went
+    // with the reactor program (2026-12-18). What each finding left is:
+    // 1, two factories waiting on each other's Components: still possible, worded by WaitTextTests, and
+    //    still a remedy random play counts (cycle).
+    // 2, a full hold stopping the extractor a reactor waits on: still possible, and still a remedy (eject).
+    // 7, a hold full of made goods: anything in storage can be ejected since 2026-12-17.
     // ------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Finding 1, found on Stocked seed 72 (also seeds 6 and 59), pinned on seed 6 since fix round 1, which
-    /// cancels and orders again twice for it: two rooms wait on each other. Factory Alpha's first
-    /// job lacks Components that only a job behind Factory Gamma's first job makes, and Gamma's first job
-    /// lacks Components that only a job behind Alpha's makes. Both read <c>MissingMaterial</c> with
-    /// somebody making it, which by <c>SomebodyMakes</c>'s documented reading is true and by the vessel's
-    /// play is not: nothing would ever move again. Only a cancel of a waiting room's first order, ordered
-    /// again, finishes the session.
-    /// </summary>
-    [Test]
-    [Category("Slow")]
-    public void Seed6_TwoRoomsWaitOnEachOther_UntilTheirFirstOrderIsCancelledAndOrderedAgain()
-    {
-        var result = RandomPlayer.Play(PlayedVessel.Stocked, 6);
-
-        Assert.That(result.Fault, Is.Null, result.Fault);
-        Assert.That(result.Remedies.GetValueOrDefault("cycle"), Is.GreaterThan(0), "the rooms waited on each other");
-    }
-
-    /// <summary>
-    /// Finding 2, found on Stocked seed 24, pinned on seed 150 since fix round 1 (its finishing part ejects
-    /// 20 t of Matter Mix once). On seed 24: Matter Mix filled the hold to 999 permille, the extractor could not put
-    /// its 20 kg of hydrogen down, and Reactor Alpha's first job (a synthesis) waited 779 milli-units short
-    /// of a kit, reading <c>MissingMaterial</c> with somebody making it, while every room behind it waited
-    /// on the reactor. No room read <c>StorageFull</c>. Ejecting Matter Mix finishes it.
-    /// </summary>
-    [Test]
-    [Category("Slow")]
-    public void Seed150_AFullHoldStopsTheExtractor_WhileTheReactorReadsSomebodyIsMakingIt_UntilMatterMixIsEjected()
-    {
-        var result = RandomPlayer.Play(PlayedVessel.Stocked, 150);
-
-        Assert.That(result.Fault, Is.Null, result.Fault);
-        Assert.That(result.Remedies.GetValueOrDefault("eject"), Is.GreaterThan(0), "Matter Mix was ejected");
-    }
 
     // Finding 3 (Unfinished seed 1: an order too large for the hold's Matter Mix was planned whole on
     // hydrogen and would have taken 630,000 ticks) is resolved: a reactor chooses its source at each batch,
@@ -555,25 +521,6 @@ public class KnownStallTests
             Assert.That(engine.Available(FactoryABuffer, Module), Is.GreaterThan(0), "fixture: the module is still in the room");
             Assert.That(factory.Wait, Is.EqualTo(RoomWait.StorageFull), $"tick {tick}");
         }
-    }
-
-    /// <summary>
-    /// Finding 7, found on Unfinished seed 911 (which was also the room reading above): the hold filled with
-    /// made goods (components, modules, frames, construction units) until no mined material and no room's
-    /// goods could come in, and with the raw materials gone nothing could be ejected. Since the owner's
-    /// decision of 2026-12-17 anything in storage can be. Pinned on seed 171 since fix round 1: its
-    /// finishing part ejects a bulkhead and two dock units as well as raw materials, and every order
-    /// finishes. The room's reading is checked on every tick and never says <c>NoOrders</c> while its
-    /// goods cannot go home.
-    /// </summary>
-    [Test]
-    [Category("Slow")]
-    public void Unfinished171_AHoldFullOfMadeGoods_IsEmptiedByEjectingThem_AndEveryOrderFinishes()
-    {
-        var result = RandomPlayer.Play(PlayedVessel.Unfinished, 171);
-
-        Assert.That(result.Fault, Is.Null, result.Fault);
-        Assert.That(result.Remedies.GetValueOrDefault("eject"), Is.GreaterThan(0), "storage was full and the player ejected");
     }
 
     private static Order PlaceTo(SimulationEngine engine, ItemId item, long quantity, StorageId to)

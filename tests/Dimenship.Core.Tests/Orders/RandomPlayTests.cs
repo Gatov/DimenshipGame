@@ -226,6 +226,32 @@ public class RandomPlayChecksTests
         Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NoOrders"));
     }
 
+    /// <summary>The same for a reactor, whose cause is worked out from every order and not from a job of its own.</summary>
+    [Test]
+    public void TheRoomCheck_SaysSo_WhenAReactorReadsNothingNeeded_AndAnOrderNeedsMetal()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        Assert.That(RandomPlayer.CheckRooms(engine), Does.Not.Contain("NothingNeeded"), "fixture: the kernel does not say so");
+
+        OrderEngine.Room(engine, DefaultVessel.ReactorA).Wait = RoomWait.NothingNeeded;
+
+        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads NothingNeeded").And.Contain("80000 of basic_metals"));
+    }
+
+    /// <summary>And one that says it lacks its sources while storage has one of them.</summary>
+    [Test]
+    public void TheRoomCheck_SaysSo_WhenAReactorReadsMissing_AndOneOfItsSourcesIsFree()
+    {
+        var engine = OrderEngine.WithHold();
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        Assert.That(RandomPlayer.CheckRooms(engine), Is.Null, "fixture: neither Matter Mix nor hydrogen, and it says so");
+
+        engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock.Add(new StoredItem(DefaultVessel.Hydrogen, 100_000));
+
+        Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads MissingMaterial").And.Contain("hydrogen free"));
+    }
+
     /// <summary>
     /// Reactor Alpha's order is held while its first kit of Matter Mix is on the feed, so the cut call
     /// brings it back to storage by itself; everything else that was free is ejected, and Reactor Beta is
