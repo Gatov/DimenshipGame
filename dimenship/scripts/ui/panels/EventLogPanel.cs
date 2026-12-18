@@ -350,8 +350,6 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.ExpeditionCancelled => ("CANCL", ShellPalette.TextPrimary),
             EventCode.StoryFlagRecorded => ("STORY", ShellPalette.TextPrimary),
             EventCode.SpacePreparationStarted => ("PREP ", ShellPalette.TextPrimary),
-            EventCode.SwitchOverStarted => ("SWTCH", ShellPalette.TextPrimary),
-            EventCode.SwitchOverCompleted => ("SWTCH", ShellPalette.TextPrimary),
             EventCode.AlertCleared => ("CLEAR", ShellPalette.TextPrimary),
             EventCode.PowerCapReached => ("POWER", ShellPalette.StateWarn),
             EventCode.AlertRaised => ("ALERT", ShellPalette.StateWarn),

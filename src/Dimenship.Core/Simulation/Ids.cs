@@ -293,7 +293,18 @@ public enum EventCode
     /// <summary>Every requested run of a task is done.</summary>
     TaskCompleted,
 
+    /// <summary>
+    /// A changeover began. <b>No longer written</b> (Task 12 fix round 2, ruling R32): only the many-task
+    /// executor that changed over between queued recipes wrote it, and it went with the queues; a room's
+    /// changeover starts on its call (<c>SetUp</c>) and shows as its CHANGING OVER wait, and a facility
+    /// that is not a room never changes over. It stays because the enum is saved by name and appended to.
+    /// </summary>
     SwitchOverStarted,
+
+    /// <summary>
+    /// A changeover finished. <b>No longer written</b>, for the reason <see cref="SwitchOverStarted"/>
+    /// gives: a room's changeover ends in <c>StepRoom</c>, which writes no event.
+    /// </summary>
     SwitchOverCompleted,
 
     /// <summary>A transfer moved material for the first time.</summary>

@@ -267,8 +267,6 @@ public class ProductionExecutorTests
         engine.Advance(3);
 
         Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(3), "three runs in three ticks, no reconfiguration");
-        Assert.That(
-            engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.SwitchOverStarted), Is.False);
     }
 
     [Test]
