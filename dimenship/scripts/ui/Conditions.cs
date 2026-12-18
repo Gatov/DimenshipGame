@@ -137,27 +137,29 @@ public static class Conditions
     /// reason says a kit is on its line, and the nearest one told a room waiting for its delivery that it
     /// was missing input (task 11 addendum, items 12 and 13).
     /// </para>
-    public static (string Text, Color Color, string Glyph) Standing(ExecutorCondition condition) =>
-        condition.Standing switch
+    public static (string Text, Color Color, StageIcon Icon) Standing(ExecutorCondition condition)
+    {
+        var (text, color) = condition.Standing switch
         {
-            ExecutorStanding.Waiting when condition.Cause is { } cause => (cause, ShellPalette.StateWarn, "queue"),
-            ExecutorStanding.Throttled when condition.Cause is { } cause => (cause, ShellPalette.StateWarn, "energy"),
-            ExecutorStanding.Held when condition.Cause is { } cause => (cause, ShellPalette.TextPrimary, "idle"),
-            ExecutorStanding.Blocked when condition.Cause is { } cause => (cause, ShellPalette.StateFault, "blocked"),
-            ExecutorStanding.Working => ("Production", ShellPalette.StateOk, "active"),
+            ExecutorStanding.Waiting when condition.Cause is { } cause => (cause, ShellPalette.StateWarn),
+            ExecutorStanding.Throttled when condition.Cause is { } cause => (cause, ShellPalette.StateWarn),
+            ExecutorStanding.Held when condition.Cause is { } cause => (cause, ShellPalette.TextPrimary),
+            ExecutorStanding.Blocked when condition.Cause is { } cause => (cause, ShellPalette.StateFault),
+            ExecutorStanding.Working => ("Production", ShellPalette.StateOk),
             ExecutorStanding.ChangingOver =>
-                ($"Changeover · {condition.ChangeoverTicksRemaining}T", ShellPalette.StateWarn, "time"),
-            ExecutorStanding.Waiting =>
-                ($"Waiting — {Describe(condition.Reason)}", ShellPalette.StateWarn, "queue"),
-            ExecutorStanding.Throttled =>
-                ($"Throttled — {Describe(condition.Reason)}", ShellPalette.StateWarn, "energy"),
-            ExecutorStanding.Held =>
-                ($"Held — {Describe(condition.Reason)}", ShellPalette.TextPrimary, "idle"),
-            ExecutorStanding.Blocked =>
-                ($"Blocked — {Describe(condition.Reason)}", ShellPalette.StateFault, "blocked"),
-            ExecutorStanding.Unbuilt => ("Not built", ShellPalette.TextDim, "idle"),
-            _ => ("Idle", ShellPalette.TextDim, "idle"),
+                ($"Changeover · {condition.ChangeoverTicksRemaining}T", ShellPalette.StateWarn),
+            ExecutorStanding.Waiting => ($"Waiting — {Describe(condition.Reason)}", ShellPalette.StateWarn),
+            ExecutorStanding.Throttled => ($"Throttled — {Describe(condition.Reason)}", ShellPalette.StateWarn),
+            ExecutorStanding.Held => ($"Held — {Describe(condition.Reason)}", ShellPalette.TextPrimary),
+            ExecutorStanding.Blocked => ($"Blocked — {Describe(condition.Reason)}", ShellPalette.StateFault),
+            ExecutorStanding.Unbuilt => ("Not built", ShellPalette.TextDim),
+            _ => ("Idle", ShellPalette.TextDim),
         };
+
+        // The icon from the one table (StageIcons), not chosen here beside the words: the card and the
+        // inspector draw it too, and a second choice here is how a held facility once drew the idle glyph.
+        return (text, color, StageIcons.For(condition.Standing));
+    }
 
     /// <summary>
     /// <see cref="Standing(ExecutorCondition)"/>, except that a Launch Pad whose craft is under way
@@ -167,7 +169,7 @@ public static class Conditions
     /// unloading are the two phases the pad itself is busy in, so they name themselves; the rest is
     /// the craft away. The card and the inspector both read it, so they cannot word the pad apart.
     /// </summary>
-    public static (string Text, Color Color, string Glyph) Standing(ExecutorCondition condition, MissionState? underWay) =>
+    public static (string Text, Color Color, StageIcon Icon) Standing(ExecutorCondition condition, MissionState? underWay) =>
         underWay is null
             ? Standing(condition)
             : (underWay.Phase switch
@@ -175,7 +177,7 @@ public static class Conditions
                 MissionPhase.Preparing => "Preparing launch",
                 MissionPhase.Unloading => "Unloading",
                 _ => "Craft away",
-            }, ShellPalette.StateOk, "active");
+            }, ShellPalette.StateOk, new StageIcon("status", "active"));
 
     /// <summary>
     /// The setup line: what the facility is set up for, and while a changeover runs, what it is

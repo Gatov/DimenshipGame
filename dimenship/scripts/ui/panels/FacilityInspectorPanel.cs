@@ -416,8 +416,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var underWay = executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, executor.Id).UnderWay
             : null;
-        var (status, color, glyph) = Conditions.Standing(condition, underWay);
-        Row("STATUS", status, color, null, new IconRef("status", glyph));
+        // The icon from StageIcons with the room's own wait, so a room waiting for a delivery and one
+        // missing material, both Waiting by standing, each show the icon its card shows.
+        var (status, color, _) = Conditions.Standing(condition, underWay);
+        var stage = StageIcons.For(condition, underWay, executor.Room);
+        Row("STATUS", status, color, null, new IconRef(stage.Domain, stage.Name));
 
         // A pad runs no schematic and is never queued work, so a factory's SETUP, RUN and QUEUE would
         // read UNCONFIGURED, a dash and NOTHING QUEUED for ever. What a pad has is its hold, the
