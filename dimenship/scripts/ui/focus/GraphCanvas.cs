@@ -65,7 +65,6 @@ public sealed partial class GraphCanvas : Control
         FlowBand? BackBand,
         long ForwardFillPermille,
         long BackFillPermille,
-        string Code,
         bool Built,
         bool EndsBuilt,
         Belt ForwardBelt,
@@ -316,77 +315,17 @@ public sealed partial class GraphCanvas : Control
             }
 
             Arrow(corners[^2], corners[^1], Tint(edge.ForwardBand));
-            var forwardFill = FillLabel(font, corners[^2], corners[^1], edge.ForwardFillPermille, Tint(edge.ForwardBand));
-            Rect2? backFill = null;
+            FillLabel(font, corners[^2], corners[^1], edge.ForwardFillPermille, Tint(edge.ForwardBand));
             if (edge.BackBand is { } backBand)
             {
                 Arrow(corners[1], corners[0], Tint(backBand));
-                backFill = FillLabel(font, corners[1], corners[0], edge.BackFillPermille, Tint(backBand));
+                FillLabel(font, corners[1], corners[0], edge.BackFillPermille, Tint(backBand));
             }
 
-            // Colour never carries meaning alone. An edge has no card to put a status line on, so
-            // its band is written along it — except IDLE, which is written nowhere. Idle is the
-            // resting state of every line on a quiet vessel, so the word said nothing a dozen times
-            // over and made the wiring the most-labelled thing on screen. The colour still is not
-            // alone: no word, a fine stroke and the faintest band are three signals, and any line
-            // that takes something on gains its word on the same tick. The legend names it.
-            if (idle && !selected)
-            {
-                continue;
-            }
-
-            var mid = corners[corners.Length / 2];
-            DrawString(
-                font,
-                CodeAnchor(font, mid, edge.Code, forwardFill, backFill),
-                edge.Code,
-                HorizontalAlignment.Left,
-                width: -1,
-                fontSize: ShellPalette.FontMicro,
-                modulate: color);
+            // No band word along the edge: the stroke's colour already says the band (the legend
+            // names it), and the word was written over the fill reading on short routes.
         }
     }
-
-    /// <summary>
-    /// Where an edge's band word is written: up and to the right of its middle corner, unless that
-    /// would run into one of the edge's own fill readings, and then the first of up-left, down-right
-    /// and down-left that does not. On a long route the word and the readings are far apart and the
-    /// first place is always taken, so every such edge draws as it did. On a short one (the
-    /// extractor's line up into Resource Storage is a card's gap long) the middle is a few pixels
-    /// from the arrowhead, and the word and <c>100%</c> were written over each other, two readings
-    /// in one colour that could not be told apart. If every place collides the first is kept: an
-    /// overlap on one edge is better than a band with no word.
-    /// </summary>
-    private static Vector2 CodeAnchor(Font font, Vector2 mid, string code, Rect2? forwardFill, Rect2? backFill)
-    {
-        var size = font.GetStringSize(code, HorizontalAlignment.Left, -1, ShellPalette.FontMicro);
-        var ascent = font.GetAscent(ShellPalette.FontMicro);
-        float gap = ShellPalette.SpaceSm;
-
-        // Each is the baseline's left end. Below the line the baseline is a whole line of text down.
-        var places = new[]
-        {
-            mid + new Vector2(gap, -gap),
-            mid + new Vector2(-gap - size.X, -gap),
-            mid + new Vector2(gap, gap + ascent),
-            mid + new Vector2(-gap - size.X, gap + ascent),
-        };
-
-        foreach (var place in places)
-        {
-            var box = TextBox(place, size, ascent);
-            if (!(forwardFill?.Intersects(box) ?? false) && !(backFill?.Intersects(box) ?? false))
-            {
-                return place;
-            }
-        }
-
-        return places[0];
-    }
-
-    /// <summary>The box a line of text covers, given its baseline's left end, grown a pixel all round.</summary>
-    private static Rect2 TextBox(Vector2 baseline, Vector2 size, float ascent) =>
-        new Rect2(baseline.X, baseline.Y - ascent, size.X, size.Y).Grow(1f);
 
     /// <summary>
     /// The same polyline with a quarter-arc at every interior corner. Each corner is replaced by a
@@ -438,18 +377,17 @@ public sealed partial class GraphCanvas : Control
     /// nothing would say the line is empty at the exact moment it has started to back up.
     /// </para>
     /// </summary>
-    /// <returns>The box the reading covers, for the band word to keep clear of; null when nothing was written.</returns>
-    private Rect2? FillLabel(Font font, Vector2 from, Vector2 to, long permille, Color color)
+    private void FillLabel(Font font, Vector2 from, Vector2 to, long permille, Color color)
     {
         if (permille <= 0)
         {
-            return null;
+            return;
         }
 
         var direction = (to - from).Normalized();
         if (direction == Vector2.Zero)
         {
-            return null;
+            return;
         }
 
         var side = new Vector2(-direction.Y, direction.X) * FillLabelSide;
@@ -464,8 +402,6 @@ public sealed partial class GraphCanvas : Control
             width: -1,
             fontSize: ShellPalette.FontMicro,
             modulate: color);
-
-        return TextBox(at, font.GetStringSize(text, HorizontalAlignment.Left, -1, ShellPalette.FontMicro), font.GetAscent(ShellPalette.FontMicro));
     }
 
     private void Arrow(Vector2 from, Vector2 to, Color color)

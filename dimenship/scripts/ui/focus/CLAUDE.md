@@ -8,7 +8,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   intake is what working at a fraction of throughput means for a conveyor, and it is the reading
   that is right on the first tick of a haul. Beside each arrowhead, in that direction's own band
   colour, `GraphCanvas` draws how full that direction's belt is — per side, with no merged figure,
-  because the worse-of-two rule that suits the shared stroke would report a jam on the side that has none. The band word at an edge's middle keeps clear of those readings (`GraphCanvas.CodeAnchor`: up-right of the middle corner, else the first of up-left, down-right and down-left that touches neither), because on a route a card's gap long, the extractor's line into Resource Storage, the word and `100%` were written over each other.
+  because the worse-of-two rule that suits the shared stroke would report a jam on the side that has none. An edge draws no band word along it: the stroke's colour says the band (the legend names the words, `GraphCode`), and the word was written over the fill reading on short routes.
 - **Cargo on a line draws where the kernel says it is** (`BeltLayer`, the first child of
   `GraphCanvas`, so it draws over the routes and under the cards). `TransportExecutorState.Parcels`
   lists a belt's occupied slots, head first, beside the summed `Cargo`. Each parcel is a small
@@ -94,8 +94,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   recessed `BgSlot` (a built card's is a raised `BgCard`), so dimmed text reads against a flat
   surface and not through to the routes and nebula behind it.
 - **The graph's contrast order is cards, then slots, then wiring.** An idle route draws in
-  `FlowIdle` (its own quiet colour, aliasing nothing), at `IdleLineWidth`, with no `IDLE` word
-  unless selected; any load brings back the band colour, full width and the word. The graph pane
+  `FlowIdle` (its own quiet colour, aliasing nothing), at `IdleLineWidth`; any load
+  brings back the band colour and full width. The graph pane
   frosts with `BgGlassDeep` (`PanelBase(glass)`) so the nebula is a hint behind it, not a texture
   under the micro text. A palette alias must be declared **below** its source, or it initialises
   to transparent black. An
