@@ -188,7 +188,12 @@ public sealed partial class ShellRoot : Control
         _layout = _layoutIsOwn ? LayoutStore.Load(_registry.Descriptors, Defaults).State : Defaults;
         if (demo)
         {
-            _layout = _layout with { ActiveFocus = OverviewId };
+            // The console opens on the Missions panel and not on whatever the player's file last held:
+            // a trip is drawn only there (mission monitor spec, Decision 10), and a saved layout that
+            // chose the Event Log, which the registry keeps registered for exactly that, left a
+            // Campaign's launch with no card and no animation, though the rehearsal, which starts from
+            // Defaults, played it. Free play keeps the player's choice.
+            _layout = _layout with { ActiveFocus = OverviewId, ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
         }
 
         BuildTree();

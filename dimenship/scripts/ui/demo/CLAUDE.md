@@ -16,7 +16,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   switch, or by `--rehearse`, whose autopilot presses F8: the presenter kit (F5 to F8) exists only
   then, and **a presenter's Campaign neither reads nor saves `user://layout.json`**, as a rehearsal
   does not, and opens on `ShellRoot`'s Defaults. A player's Campaign reads and saves the player's
-  layout as Free play does, with its focus set to the base graph, which the first hint names, because
+  layout as Free play does, with its focus set to the base graph and its console to the Missions panel, open (a saved layout that
+  chose the Event Log left a launch with no card and no animation, since a trip is drawn only in Missions), which the first hint names, because
   a Campaign that read the file alone opened on whatever view was last showing (a playtest found
   Robotics). A player's Campaign cannot be saved and resumed mid-story yet: the director's memory is
   not in `WorldState`, and only the checkpoints carry it. A demo shell adds `DemoOverlay` (a `Control` over the shell, never a
