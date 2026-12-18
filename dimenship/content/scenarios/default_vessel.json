@@ -38,31 +38,31 @@
     },
     {
       "id": "reactor_a_buffer",
-      "archetype": "facility_buffer",
+      "archetype": "reactor_buffer",
       "nameOverride": "Reactor Alpha Buffer",
       "initial": []
     },
     {
       "id": "reactor_b_buffer",
-      "archetype": "facility_buffer",
+      "archetype": "reactor_buffer",
       "nameOverride": "Reactor Beta Buffer",
       "initial": []
     },
     {
       "id": "factory_a_buffer",
-      "archetype": "facility_buffer",
+      "archetype": "factory_buffer",
       "nameOverride": "Factory Alpha Buffer",
       "initial": []
     },
     {
       "id": "factory_b_buffer",
-      "archetype": "facility_buffer",
+      "archetype": "factory_buffer",
       "nameOverride": "Factory Beta Buffer",
       "initial": []
     },
     {
       "id": "factory_c_buffer",
-      "archetype": "facility_buffer",
+      "archetype": "factory_buffer",
       "nameOverride": "Factory Gamma Buffer",
       "initial": []
     },

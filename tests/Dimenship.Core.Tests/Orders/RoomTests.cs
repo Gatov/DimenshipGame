@@ -104,16 +104,16 @@ public class RoomTests
     [Test]
     public void ACallNeverExceedsWhatFits_WithOneRunsOutput()
     {
-        // Reactor Alpha's room holds 10,000 kg of Matter Mix: 39 kits, 9,750 kg, and room for one
-        // run's 50 kg of Basic Metals. A fortieth kit would fill it with no room for the output.
+        // Reactor Alpha's room holds 6,000 kg of Matter Mix: 23 kits, 5,750 kg, and room for one
+        // run's 50 kg of Basic Metals. A twenty-fourth kit would fill it with no room for the output.
         var engine = Shipped.StockedEngine();
         Program(engine, ReactorA, Basic, 99);
         Refine(engine, 50);
 
         engine.Advance(1);
 
-        Assert.That(Room(engine, ReactorA).Batch!.Kits, Is.EqualTo(39));
-        Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(39));
+        Assert.That(Room(engine, ReactorA).Batch!.Kits, Is.EqualTo(23));
+        Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(23));
     }
 
     [Test]
@@ -1024,7 +1024,7 @@ public class RoomTests
         }
 
         var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
-        Assert.That((Room(engine, FactoryA).Batch!.Kits, job.CompletedRuns, job.RunActive), Is.EqualTo((26, made, false)),
+        Assert.That((Room(engine, FactoryA).Batch!.Kits, job.CompletedRuns, job.RunActive), Is.EqualTo((21, made, false)),
             "fixture: the batch stopped midway, between runs");
         Assert.That(made, Is.InRange(3, 25), "fixture: midway");
         Assert.That(Hauls(engine, HaulPurpose.Call).Where(c => c.LoadedQuantity < c.Transfer.Quantity), Is.Not.Empty,

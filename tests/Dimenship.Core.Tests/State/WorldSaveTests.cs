@@ -887,7 +887,7 @@ public class WorldSaveTests
                     : f)
                 .ToList(),
             Storages = catalog.Storages
-                .Select(s => s.Id.Value == "facility_buffer" ? s with { CapacityPermille = 50 } : s)
+                .Select(s => s.Id.Value == "factory_buffer" ? s with { CapacityPermille = 50 } : s)
                 .ToList(),
         };
 

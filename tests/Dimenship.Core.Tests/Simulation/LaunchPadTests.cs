@@ -52,18 +52,18 @@ public class LaunchPadTests
     }
 
     /// <summary>
-    /// A whole unit is 1,000 milli-units and a facility buffer is 50 permille of a hold, so the
-    /// item's hold capacity is what decides how much of a buffer one unit is. This pins it at a third,
-    /// which leaves the factory making a unit room for its 10,000 kg of metal beside it.
+    /// A whole unit is 1,000 milli-units and a factory buffer is 40 permille of a hold, so the
+    /// item's hold capacity is what decides how much of a buffer one unit is. This pins it at just under
+    /// half (2,400 room), which leaves the factory making a unit room for its 10,000 kg of metal beside it.
     /// </summary>
     [Test]
-    public void AWholeConstructionUnit_IsAThirdOfAFacilityBuffer()
+    public void AWholeConstructionUnit_IsJustUnderHalfAFactoryBuffer()
     {
         var engine = Shipped.Engine();
 
         Assert.That(
             engine.Room(DefaultVessel.FactoryABuffer, DefaultVessel.MissionDockConstructionUnit),
-            Is.EqualTo(3_000));
+            Is.EqualTo(2_400));
     }
 
     /// <summary>

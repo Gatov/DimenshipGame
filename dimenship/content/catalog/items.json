@@ -71,7 +71,7 @@
       "holdCapacity": 60000,
       "bot": false,
       "unit": "count",
-      "notes": "One whole unit is 1000 milli-units. Commissioning consumes exactly one from a dock's local storage. Not a fitted module and not a socket — an ordinary stored item until upgrade sockets exist. 60000 is chosen so a whole unit is a third of a facility buffer: at 50 permille a buffer holds 3000, and the factory making a unit keeps room for one run's output beside the run's inputs. The tightest case is assemble_factory_unit, whose 10,000 kg of Basic Metals are 40% of the buffer beside the unit's 33%. A unit that filled the buffer would leave the factory making it no room for its metal."
+      "notes": "One whole unit is 1000 milli-units. Commissioning consumes exactly one from a dock's local storage. Not a fitted module and not a socket — an ordinary stored item until upgrade sockets exist. 60000 is chosen so a whole unit is a third of a facility buffer: at 50 permille a buffer holds 3000 (a Launch Pad's hold; a factory's is 40 permille, 2400, so a unit is 42% of it), and the factory making a unit keeps room for one run's output beside the run's inputs. The tightest case is assemble_factory_unit, whose 10,000 kg of Basic Metals are 40% of the buffer beside the unit's 33%. A unit that filled the buffer would leave the factory making it no room for its metal."
     },
     {
       "id": "matter_reactor_construction_unit",

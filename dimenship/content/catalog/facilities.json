@@ -21,7 +21,7 @@
       "workRatePerTick": 100,
       "standingPowerDraw": 150,
       "switchOverTicks": 60,
-      "bufferPermille": 50,
+      "bufferPermille": 30,
       "commandable": true,
       "constructionUnit": "matter_reactor_construction_unit",
       "purpose": "Separates recovered Matter Mix into the vessel's standard resources, and recycles Scrap back into Basic Metals.",
@@ -34,7 +34,7 @@
       "workRatePerTick": 100,
       "standingPowerDraw": 150,
       "switchOverTicks": 60,
-      "bufferPermille": 50,
+      "bufferPermille": 40,
       "commandable": true,
       "constructionUnit": "factory_construction_unit",
       "purpose": "Builds components, robot frames, modules and bulkheads, and the equipment and units other facilities need to be built or upgraded."
