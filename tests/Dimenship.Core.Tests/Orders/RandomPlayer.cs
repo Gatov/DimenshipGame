@@ -587,8 +587,10 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
     /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
-    /// unloading to storage not fully landed, a run of an order's job in hand or waiting to be put down, or
-    /// cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>).
+    /// unloading to storage not fully landed, a run of an order's job in hand or waiting to be put down,
+    /// cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>), or goods
+    /// in a room that it will send home at the end of the tick, before any return carries them
+    /// (<see cref="SendsHomeNow"/>, fix round 3).
     /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
     /// still read <see cref="SomebodyMakes"/> alone, as before.
     /// </summary>
@@ -600,7 +602,40 @@ internal sealed class RandomPlayer
                 || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && State.Orders.Owning(t.Id) is not null
                     && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
                 || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
-                    && WillSendHome(t))));
+                    && WillSendHome(t))))
+        || State.Vessel.Facilities.Any(f => f.Built && IsRoom(f) && SendsHomeNow(f, item));
+
+    /// <summary>
+    /// Whether a room holds some of an item, not already leaving, beyond what everything bound for it and
+    /// its batch's kits not started leave it needing, with a built line home to storage (fix round 3),
+    /// worked out here from the room: what it will send home at the end of the tick, which no return
+    /// carries yet when the rooms are read at the call or after a command.
+    /// </summary>
+    private bool SendsHomeNow(FacilityInstance room, ItemId item)
+    {
+        var buffer = room.LocalStorage;
+        var stored = State.Vessel.Storages.First(s => s.Id == buffer).Stock.FirstOrDefault(s => s.Item == item)?.Amount ?? 0;
+        var leaving = Hauls(HaulPurpose.Return).Where(h => h.Transfer.From == buffer && h.Transfer.Item == item)
+            .Sum(h => (h.Transfer.Quantity ?? 0) - h.LoadedQuantity);
+        var here = stored - leaving;
+        if (here <= 0 || HomeOf(item) != Hold || !State.Vessel.Transports.Any(l => l.Built && l.From == buffer && l.To == Hold))
+        {
+            return false;
+        }
+
+        var bound = State.Tasks.All
+            .Where(t => !t.IsFinished && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
+                && t.Transfer.To == buffer && t.Transfer.Item == item)
+            .Sum(t => (t.Transfer.Quantity ?? 0) - t.MovedQuantity);
+        var willTake = 0L;
+        if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
+        {
+            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            willTake = (batch.Kits - batch.Started) * perRun;
+        }
+
+        return here + bound > willTake;
+    }
 
     /// <summary>
     /// Whether a call's room will send some of its cargo home as it lands (Task 12, C; fix round 1,

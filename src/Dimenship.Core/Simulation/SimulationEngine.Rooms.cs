@@ -530,13 +530,23 @@ public sealed partial class SimulationEngine
     /// waiting to be put down, whatever its order (a cancelled order's last run is finished, and its
     /// goods go home); or cargo aboard a call that its room will send home as it lands, more than its
     /// batch still needs (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the
-    /// call short. Each is something the player need not do anything for.
+    /// call short; or goods in a room that it will send home at the end of this tick
+    /// (<see cref="StorageMath.SendingHome"/>), which no return carries yet. Each is something the
+    /// player need not do anything for.
     /// </summary>
     private bool OnItsWayToStorage(ItemId item)
     {
         if (item == Catalog.Scrap && State.Vessel.Facilities.Any(f => f.PendingScrap > 0))
         {
             return true;
+        }
+
+        foreach (var room in State.Vessel.Facilities)
+        {
+            if (room.Built && IsRoom(room) && _storage.SendingHome(room).Any(g => g.Item == item))
+            {
+                return true;
+            }
         }
 
         var hold = State.Vessel.Hold;
@@ -790,13 +800,7 @@ public sealed partial class SimulationEngine
 
             foreach (var stored in State.Vessel.Storages.First(s => s.Id == buffer).Stock.ToList())
             {
-                var here = stored.Amount - _storage.Leaving(buffer, stored.Item);
-                if (here <= 0)
-                {
-                    continue;
-                }
-
-                var send = Math.Min(here, here + _storage.OnItsWayIn(buffer, stored.Item) - _storage.StillNeeded(room, stored.Item));
+                var send = _storage.ToSendHome(room, stored.Item);
                 var home = _orders.HangarFor(stored.Item) ?? State.Vessel.Hold;
                 if (send > 0 && HaulLine(buffer, home) is { } line)
                 {

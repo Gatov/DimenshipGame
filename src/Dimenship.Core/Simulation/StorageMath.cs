@@ -536,6 +536,54 @@ internal sealed class StorageMath
     }
 
     /// <summary>
+    /// How much of an item in a room, present and not already leaving, the room will send home at the
+    /// end of this tick (<see cref="SimulationEngine"/>'s <c>SendHome</c>, which sends this and nothing
+    /// else): what is here, plus what is still to land, less what its batch still needs, never more
+    /// than what is here. Written once, so that the room's reading of goods about to go home
+    /// (<see cref="SendingHome"/>) and the sending cannot disagree.
+    /// </summary>
+    public long ToSendHome(FacilityInstance room, ItemId item)
+    {
+        var buffer = room.LocalStorage;
+        var here = Available(buffer, item) - Leaving(buffer, item);
+        return here <= 0 ? 0 : Math.Max(0, Math.Min(here, here + OnItsWayIn(buffer, item) - StillNeeded(room, item)));
+    }
+
+    /// <summary>
+    /// The goods a built room holds that it will send home to the main storage at the end of this tick
+    /// (<see cref="ToSendHome"/>, on a built line from its room to the hold; a bot goes to its hangar
+    /// instead and is left out), in the room's stock order. They are on their way to storage before any
+    /// return carries them: the rooms are read at the call, before <c>SendHome</c> makes the return, and
+    /// after a command, before the tick, and reading only returns told a room waiting for the item, for
+    /// that one tick, that nobody was making it (fix round 3: seven seeds of the 2,000-seed run, each a
+    /// hold or cancel that let a batch go with its kit, or part of it, already in the room). The engine
+    /// counts them as help coming and the snapshot carries them (<see cref="RoomState.SendingHome"/>), so
+    /// the room's words read ON THE WAY.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> SendingHome(FacilityInstance room)
+    {
+        if (!room.Built || !_storages.TryGetValue(room.LocalStorage, out var buffer)
+            || !_state.Vessel.Transports.Any(l => l.Built && l.From == room.LocalStorage && l.To == _state.Vessel.Hold))
+        {
+            return Array.Empty<ItemAmount>();
+        }
+
+        List<ItemAmount>? sending = null;
+        foreach (var stored in buffer.Stock)
+        {
+            if (!_acceptance.IsBot(stored.Item) && ToSendHome(room, stored.Item) is > 0 and var send)
+            {
+                (sending ??= new List<ItemAmount>()).Add(new ItemAmount(stored.Item, send));
+            }
+        }
+
+        // The one shared empty list when there is nothing, so two snapshots of rooms sending nothing
+        // home stay equal as records (a list compares by reference): after every tick there is nothing,
+        // since SendHome has just sent it.
+        return sending is null ? Array.Empty<ItemAmount>() : sending;
+    }
+
+    /// <summary>
     /// How much of an item already aboard a line into a room the room will send home as it lands:
     /// <c>SendHome</c>'s own formula looking ahead. It sends now what it holds beyond what is still to
     /// land and what its batch still needs, so what lands later goes home as far as it is more than the

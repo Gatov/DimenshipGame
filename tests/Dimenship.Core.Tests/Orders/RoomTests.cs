@@ -403,6 +403,87 @@ public class RoomTests
         Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
+    /// <summary>
+    /// Fix round 3 (the seven seeds of the 2,000-seed run on 198231e): goods in a room that its batch no
+    /// longer wants, after a hold or cancel let the batch go, go home at the end of the next tick
+    /// (<c>SendHome</c>). Every room is read before that, at the call, and the goods, neither aboard nor
+    /// yet leaving, were not counted, so a room waiting for the item was told for one tick that nobody
+    /// was making what was about to go home. Here, as in seed 836, Factory Alpha's components for its
+    /// first modules order have landed and the Technical Materials are still aboard when that order is
+    /// held; its next job, the second order's, wants components storage no longer has.
+    /// </summary>
+    [Test]
+    public void GoodsInARoomThatNoLongerWantsThem_AreHelpComing_BeforeTheyAreSentHome()
+    {
+        var engine = WithHold(new ItemAmount(Component, 32_000), new ItemAmount(TechnicalMaterials, 2_000));
+        engine.State.Vessel.Facilities.Single(f => f.Id == FactoryA).Configured = AssembleModules;
+        var first = Order(engine, Module, 4_000, AssembleModules, FactoryA);
+        Order(engine, Module, 4_000, AssembleModules, FactoryA);
+        for (var tick = 0; tick < 20 && engine.Available(FactoryABuffer, Component) == 0; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That(
+            (Room(engine, FactoryA).Batch?.Started, engine.Available(FactoryABuffer, Component), engine.Available(FactoryABuffer, TechnicalMaterials)),
+            Is.EqualTo(((int?)0, 16_000L, 0L)), "fixture: the components have landed, and the run waits for the Technical Materials");
+        Assert.That(engine.Execute(new EjectStock(Component, engine.Free(ResourceStorage, Component))), Is.TypeOf<CommandAccepted>());
+
+        Assert.That(engine.Execute(new HoldOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+
+        var alpha = Room(engine, FactoryA);
+        Assert.That((alpha.Batch, alpha.Wait, alpha.Missing?.Item, alpha.SomebodyIsMakingIt),
+            Is.EqualTo(((Batch?)null, RoomWait.MissingMaterial, (ItemId?)Component, true)), "after the hold, while paused");
+        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, FactoryA), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == Component), Is.Empty,
+            "fixture: nothing is sent home until the tick");
+
+        engine.Advance(1);
+
+        Assert.That((alpha.Wait, alpha.Missing?.Item, alpha.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, true)),
+            "at the next tick's call, before the components are sent home");
+        Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == Component).Sum(h => h.Transfer.Quantity), Is.EqualTo(16_000),
+            "fixture: the components were sent home at the end of that tick");
+        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, FactoryA), Does.EndWith("ON THE WAY"));
+    }
+
+    /// <summary>
+    /// Fix round 3's neighbour, as in seeds 1667, 872 and 1582: a cancel, another kind of room, and
+    /// another room waiting. Reactor Alpha's kit of Matter Mix has landed while it changes over, and its
+    /// order is cancelled, which lets the batch go with nothing in hand; the kit goes home at the end of
+    /// the next tick, and Reactor Beta, short of Matter Mix, must hear that some is coming meanwhile.
+    /// </summary>
+    [Test]
+    public void AKitLeftInAnotherRoomByACancel_IsHelpComing_BeforeItIsSentHome()
+    {
+        var engine = WithReactorBeta(new ItemAmount(MatterMix, Kit));
+        Room(engine, ReactorA).Configured = SeparateTechnical;
+        var first = Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+        for (var tick = 0; tick < 30 && engine.Available(ReactorABuffer, MatterMix) < Kit; tick++)
+        {
+            engine.Advance(1);
+        }
+
+        Assert.That((Room(engine, ReactorA).SwitchOverRemaining > 0, engine.Available(ReactorABuffer, MatterMix)), Is.EqualTo((true, Kit)),
+            "fixture: the kit has landed while Alpha changes over");
+        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorB);
+        var beta = Room(engine, ReactorB);
+        Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, false)),
+            "fixture: while Alpha's batch wants its kit, nothing is coming for Beta");
+
+        Assert.That(engine.Execute(new CancelOrder(first.Id)), Is.TypeOf<CommandAccepted>());
+
+        Assert.That((Room(engine, ReactorA).Batch, beta.SomebodyIsMakingIt), Is.EqualTo(((Batch?)null, true)), "after the cancel, while paused");
+        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"));
+
+        engine.Advance(1);
+
+        Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)),
+            "at the next tick's call, before the kit is sent home");
+        Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == MatterMix).Sum(h => h.Transfer.Quantity), Is.EqualTo(Kit),
+            "fixture: the kit was sent home at the end of that tick");
+    }
+
     [Test]
     public void ALastRunWaitingToBePutDown_OfACancelledOrder_IsHelpComing()
     {

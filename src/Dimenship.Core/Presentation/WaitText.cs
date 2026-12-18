@@ -293,14 +293,21 @@ public static class WaitText
     /// <summary>
     /// Whether some of the item is made and going home to the main storage: Scrap a cancel left in a room,
     /// which goes home as an ordinary return once put down, a room's return or a pad's unloading into
-    /// the main storage not yet fully landed, or cargo aboard a call cut short that goes back to storage
-    /// as it lands (<see cref="TaskInstanceState.GoingHome"/>, Task 12, C). A standing transfer the
+    /// the main storage not yet fully landed, cargo aboard a call cut short that goes back to storage
+    /// as it lands (<see cref="TaskInstanceState.GoingHome"/>, Task 12, C), or goods in a room that it
+    /// sends home at the end of this tick and no return carries yet (<see cref="RoomState.SendingHome"/>,
+    /// fix round 3). A standing transfer the
     /// scenario seeded is not counted: nothing says its goods were made for anyone, and the kernel does
     /// not count it either.
     /// </summary>
     private static bool GoingHome(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
         if (item == catalog.Scrap && snapshot.Executors.Any(e => e.Room is { PendingScrap: > 0 }))
+        {
+            return true;
+        }
+
+        if (snapshot.Executors.Any(e => e.Room is { } room && room.SendingHome.Any(g => g.Item == item)))
         {
             return true;
         }

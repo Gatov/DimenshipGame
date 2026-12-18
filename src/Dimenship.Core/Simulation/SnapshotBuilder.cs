@@ -257,6 +257,7 @@ internal sealed class SnapshotBuilder
         {
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,
+            SendingHome = _storage.SendingHome(facility),
         };
     }
 

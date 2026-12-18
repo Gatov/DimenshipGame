@@ -213,6 +213,18 @@ public sealed record RoomState(
     /// order read QUEUED again after PRODUCING (fix round 2, item 2).
     /// </summary>
     public int Kits { get; init; }
+
+    /// <summary>
+    /// The goods in the room that it will send home to the main storage at the end of this tick, which
+    /// no return carries yet (<c>StorageMath.SendingHome</c>): a kit or part of one its batch no longer
+    /// wants, after a hold or cancel let the batch go. Empty once the tick has sent them, when the return
+    /// carries them instead. Beside the positional list like <see cref="PendingScrap"/>. Without it a
+    /// room waiting for the item read ON THE WAY from the kernel's word and BEING MADE from the snapshot
+    /// (fix round 3). It is empty after every tick, which has just sent them, and the one shared empty
+    /// list then, so rooms compare equal as records; after a command it can hold goods, and a list
+    /// compares by reference, as <see cref="StorageState"/>'s items do.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> SendingHome { get; init; } = Array.Empty<ItemAmount>();
 }
 
 /// <summary>
