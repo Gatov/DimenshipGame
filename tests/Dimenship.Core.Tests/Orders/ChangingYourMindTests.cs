@@ -60,7 +60,7 @@ public class ChangingYourMindTests
     public void Holding_FinishesTheRun_AndSendsTheRestOfTheBatchBack_LosingNothing()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 5);
+        Program(engine, ReactorA, BasicReactor, 5);
         var order = Refine(engine, 5);
         var job = Job(engine, order);
         var mix = InHold(engine, MatterMix);
@@ -475,7 +475,7 @@ public class ChangingYourMindTests
             case "mid-batch":
             {
                 var engine = Shipped.StockedEngine();
-                Program(engine, ReactorA, Basic, 3);
+                Program(engine, ReactorA, BasicReactor, 3);
                 Refine(engine, 3);
                 Until(engine, () => Room(engine, ReactorA) is { Batch: not null, Wait: RoomWait.WaitingForDelivery }, "a batch waits for its kits");
                 return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
@@ -511,13 +511,13 @@ public class ChangingYourMindTests
                 Assert.That(Room(engine, FactoryA).Wait, Is.EqualTo(RoomWait.StorageFull), "fixture: goods cannot go home");
 
                 // A command that loads nothing from storage, so it stays full through the tick.
-                return (engine, new SetRoomProgram(ReactorA, Basic, 2));
+                return (engine, new SetRoomProgram(ReactorA, BasicReactor, 2));
             }
 
             case "order held":
             {
                 var engine = Shipped.StockedEngine();
-                Program(engine, ReactorA, Basic, 3);
+                Program(engine, ReactorA, BasicReactor, 3);
                 var order = Refine(engine, 3);
                 Until(engine, () => Room(engine, ReactorA) is { Batch: not null, Wait: RoomWait.WaitingForDelivery }, "a batch waits for its kits");
                 return (engine, new HoldOrder(order.Id));
@@ -544,7 +544,7 @@ public class ChangingYourMindTests
                 // Two kits, and Alpha's batch of two calls both: Beta reads what it lacks only if the
                 // reading counts a call by its kits, as the call sets them aside.
                 var engine = WithReactorBeta(new ItemAmount(MatterMix, 2 * Kit));
-                Program(engine, ReactorA, Basic, 2);
+                Program(engine, ReactorA, BasicReactor, 2);
                 Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
                 return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorB));
             }
@@ -594,7 +594,7 @@ public class ChangingYourMindTests
     public void AReactorsRun_FinishesAfterACancel()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 3);
+        Program(engine, ReactorA, BasicReactor, 3);
         var order = Refine(engine, 3);
         var job = Job(engine, order);
         var mix = InHold(engine, MatterMix);

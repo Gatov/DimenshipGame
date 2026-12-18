@@ -228,9 +228,9 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Sets the program a room runs and its batch size (<see cref="Simulation.SetRoomProgram"/>). Only a
-    /// factory or a reactor runs a program; built or not, because setting one up before the room is
-    /// finished schedules nothing. It reaches the room at its next call (Decision 9).
+    /// Sets the program a facility runs and its batch size (<see cref="Simulation.SetRoomProgram"/>): one
+    /// written for its kind and no other (reactor program spec, Decision 8). Built or not, because setting
+    /// one up before the room is finished schedules nothing. It reaches a room at its next call (Decision 9).
     /// </summary>
     public void SetRoomProgram(ExecutorId room, ProgramId program, int batch)
     {
@@ -239,14 +239,20 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No facility '{room}'.");
         }
 
-        if (!EngineOrderWorld.IsRoom(Archetype(facility)))
+        if (facility.Program is null)
         {
-            throw new ArgumentException($"'{room}' is not a room: only a factory or a reactor runs a program.");
+            throw new ArgumentException($"'{room}' runs no program.");
         }
 
-        if (Catalog.Program(program) is null)
+        if (Catalog.Program(program) is not { } chosen)
         {
             throw new ArgumentException($"There is no program '{program}'.");
+        }
+
+        if (chosen.For != Archetype(facility).Type)
+        {
+            throw new ArgumentException(
+                $"{chosen.Label} is for {ProgramText.Kind(chosen.For)}, not for {WorldState.NameOf(Catalog, facility)}.");
         }
 
         if (batch is < 1 or > MostBatchRuns)

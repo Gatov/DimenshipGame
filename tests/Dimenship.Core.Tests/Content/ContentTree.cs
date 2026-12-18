@@ -160,11 +160,14 @@ internal static class ContentTree
             .Write(Programs, """
                 {
                   "programs": [
-                    { "id": "basic", "label": "Basic", "body": [
+                    { "id": "basic", "label": "Basic", "for": "factory", "body": [
                       { "when": "room_is_empty", "do": [ { "get": "batch" } ] } ] },
-                    { "id": "full_load", "label": "Full Load", "body": [
+                    { "id": "full_load", "label": "Full Load", "for": "factory", "body": [
                       { "when": "room_is_empty", "do": [
-                        { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] }
+                        { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] },
+                    { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [
+                      { "when": "room_is_empty", "do": [ { "make": "recipe", "recipe": "smelt", "amount": "fill" } ] } ] },
+                    { "id": "empty", "label": "Empty", "for": "mission_dock", "body": [] }
                   ]
                 }
                 """)

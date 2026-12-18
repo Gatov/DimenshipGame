@@ -192,7 +192,7 @@ public static class Replay
         }
 
         var engine = SimulationEngine.NewGame(catalog, scenario);
-        SetRooms(engine, script);
+        SetRooms(engine, script, catalog);
         var run = new Accumulators(engine, catalog, script.BuildOrder);
         var context = new ControllerContext(run, catalog, scenario, script.BuildOrder);
 
@@ -261,10 +261,10 @@ public static class Replay
     /// <summary>
     /// The script's <see cref="ReplayScript.Program"/> and <see cref="ReplayScript.Batch"/>, set on
     /// every room in declaration order before the first demand, built or not, so a slot built later
-    /// runs them too. Either left out keeps each room's own. The parser has already checked both, so a
+    /// runs them too: the program on the rooms of the kind it is for, the batch on all of them. Either left out keeps each room's own. The parser has already checked both, so a
     /// refusal here is the harness's bug, and reporting it as a refusal would hide it.
     /// </summary>
-    private static void SetRooms(SimulationEngine engine, ReplayScript script)
+    private static void SetRooms(SimulationEngine engine, ReplayScript script, ContentCatalog catalog)
     {
         if (script.Program is null && script.Batch is null)
         {
@@ -278,7 +278,8 @@ public static class Replay
                 continue;
             }
 
-            var set = new SetRoomProgram(executor.Id, script.Program ?? room.Program, script.Batch ?? room.Batch);
+            var program = script.Program is { } chosen && catalog.Program(chosen)!.For == executor.Type ? chosen : room.Program;
+            var set = new SetRoomProgram(executor.Id, program, script.Batch ?? room.Batch);
             if (engine.Execute(set) is CommandRefused refused)
             {
                 throw new InvalidOperationException($"The script's room setting was refused: {refused.Reason}");

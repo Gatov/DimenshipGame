@@ -95,8 +95,13 @@ public sealed record MakeOrderedStockStep(int? Runs) : ProgramStep;
 /// A program a room runs to decide what material to call (room programs spec, Decision 10). It is
 /// <b>content</b>: shipped in <c>catalog/programs.json</c>, loaded once into
 /// <see cref="Content.ContentCatalog.Programs"/>, and named by a room's state through its id alone,
-/// so a program reworded in content reaches every save already in progress. The first program in
-/// the file is the one every room starts on.
+/// so a program reworded in content reaches every save already in progress.
+/// <para>
+/// <paramref name="For"/> is the kind of facility it is written for (reactor program spec, Decision 8): the
+/// first program of a kind is the one that kind starts on, and a facility is only ever given one of its own
+/// kind, because a factory asked what is needed and a reactor asked to get a job's kits have no answer. A
+/// launch pad's has no instructions yet: it is there so the place a program goes is, before any word is.
+/// </para>
 /// <para>
 /// Programs were once required to be absent until the language existed; this is that language,
 /// kept as small as the design: <c>when</c>, <c>if</c> / <c>else</c>, <c>get</c>, <c>make</c> and the
@@ -104,7 +109,7 @@ public sealed record MakeOrderedStockStep(int? Runs) : ProgramStep;
 /// (room programs plan, Task 12): nothing queued by hand is left for it to gate.
 /// </para>
 /// </summary>
-public sealed record RoomProgram(ProgramId Id, string Label, IReadOnlyList<ProgramStep> Body);
+public sealed record RoomProgram(ProgramId Id, string Label, FacilityType For, IReadOnlyList<ProgramStep> Body);
 
 /// <summary>
 /// A room's readings, as a program asks for them. An interface rather than the engine's state, so

@@ -69,12 +69,6 @@ public static class ScenarioSeeder
             vessel.Storages.Add(storage);
         }
 
-        // Every room starts on the first program with a batch of one (room programs spec, Decision 10).
-        // The loader refuses a catalog with no program, so only a hand-built one can reach the throw.
-        var firstProgram = catalog.Programs.Count > 0
-            ? catalog.Programs[0].Id
-            : throw new InvalidOperationException("The catalog has no room program for a room to start on.");
-
         foreach (var authored in scenario.Facilities)
         {
             var bare = unfinished?.Slots.FirstOrDefault(slot => slot.Facility == authored.Id);
@@ -96,7 +90,7 @@ public static class ScenarioSeeder
                 Built = authored.BuiltAtStart,
                 Configured = authored.InitialSchematic,
                 Utilization = UtilizationWindow.Empty(),
-                Program = firstProgram,
+                Program = FirstProgram(catalog, authored),
             });
         }
 
@@ -235,5 +229,23 @@ public static class ScenarioSeeder
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The program a facility opens a campaign on: the first of its kind (reactor program spec, Decision 8),
+    /// and none for one no program may touch. The loader refuses a catalog with no program for a kind it
+    /// needs one for, so only a hand-built catalog can reach the throw.
+    /// </summary>
+    private static ProgramId? FirstProgram(ContentCatalog catalog, ScenarioFacility authored)
+    {
+        if (catalog.Facility(authored.Archetype) is not { Commandable: true } archetype)
+        {
+            return null;
+        }
+
+        return catalog.FirstProgramFor(archetype.Type)?.Id
+            ?? (archetype.Type == FacilityType.Extractor
+                ? null
+                : throw new InvalidOperationException($"The catalog has no program for '{authored.Id}' to start on."));
     }
 }

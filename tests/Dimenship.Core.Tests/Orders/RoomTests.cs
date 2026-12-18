@@ -53,7 +53,7 @@ public class RoomTests
     public void ABatch_IsWholeKits_AndStopsAtWhatTheJobNeeds()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 10);
+        Program(engine, ReactorA, BasicReactor, 10);
         var order = Refine(engine, 3);
 
         engine.Advance(1);
@@ -72,7 +72,7 @@ public class RoomTests
     {
         // 625 kg of Matter Mix is two and a half kits.
         var engine = WithHold(new ItemAmount(MatterMix, 625_000));
-        Program(engine, ReactorA, Basic, 5);
+        Program(engine, ReactorA, BasicReactor, 5);
         Refine(engine, 5);
 
         engine.Advance(1);
@@ -85,7 +85,7 @@ public class RoomTests
     public void KitsTravelOneAfterAnother_SoTheFirstRunStartsBeforeTheBatchIsIn()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 3);
+        Program(engine, ReactorA, BasicReactor, 3);
         var order = Refine(engine, 3);
         var job = Job(engine, order);
 
@@ -107,7 +107,7 @@ public class RoomTests
         // Reactor Alpha's room holds 6,000 kg of Matter Mix: 23 kits, 5,750 kg, and room for one
         // run's 50 kg of Basic Metals. A twenty-fourth kit would fill it with no room for the output.
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 99);
+        Program(engine, ReactorA, BasicReactor, 99);
         Refine(engine, 50);
 
         engine.Advance(1);
@@ -708,7 +708,7 @@ public class RoomTests
     public void ARerank_TakesEffectAfterTheBatchInHand()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 2);
+        Program(engine, ReactorA, BasicReactor, 2);
         var first = Refine(engine, 4);
         var second = Refine(engine, 2);
         engine.Advance(1);
@@ -739,7 +739,7 @@ public class RoomTests
         var inHand = reactor.Batch!;
         Assert.That(inHand.Kits, Is.EqualTo(1));
 
-        Program(engine, ReactorA, Basic, 3);
+        Program(engine, ReactorA, BasicReactor, 3);
 
         Assert.That(reactor.Batch, Is.SameAs(inHand));
         while (reactor.Batch == inHand && engine.State.Clock.Tick < 100)
@@ -920,7 +920,7 @@ public class RoomTests
     public void ARoomWaitingForDeliveryOrForGoodsLeaving_NamesNoPostponeReason_AndOneMissingMaterialStillDoes()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, Basic, 3);
+        Program(engine, ReactorA, BasicReactor, 3);
         Refine(engine, 3);
         engine.Advance(1);
         AssertReason(engine, ReactorA, RoomWait.WaitingForDelivery, null);

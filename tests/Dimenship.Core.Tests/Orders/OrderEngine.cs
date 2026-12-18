@@ -19,6 +19,7 @@ internal static class OrderEngine
     public static readonly SchematicId AssembleBulkheads = new("assemble_bulkheads");
     public static readonly ProgramId Basic = new("basic");
     public static readonly ProgramId FullLoad = new("full_load");
+    public static readonly ProgramId BasicReactor = new("basic_reactor");
 
     /// <summary>
     /// Plans and places an order for <paramref name="quantity"/> milli-units of <paramref name="item"/>,

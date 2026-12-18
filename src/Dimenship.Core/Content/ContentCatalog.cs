@@ -129,6 +129,24 @@ public sealed record ContentCatalog(
         return null;
     }
 
+    /// <summary>
+    /// The program a kind of facility starts on: the first in file order written for it (reactor program
+    /// spec, Decision 8), or null for a kind no program is for, which is the extractor's. The loader refuses
+    /// content whose commandable factory, reactor or pad has none.
+    /// </summary>
+    public RoomProgram? FirstProgramFor(FacilityType type)
+    {
+        foreach (var program in Programs)
+        {
+            if (program.For == type)
+            {
+                return program;
+            }
+        }
+
+        return null;
+    }
+
     public ItemDefinition? Item(ItemId id)
     {
         foreach (var item in Items)

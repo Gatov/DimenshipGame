@@ -261,26 +261,48 @@ public class OrderCommandTests
     }
 
     [Test]
-    public void EveryRoomStartsOnTheFirstProgram_WithABatchOfOne()
+    public void EveryFacility_StartsOnTheFirstProgramOfItsKind_WithABatchOfOne()
     {
         var engine = Shipped.Engine();
-        Assert.That(engine.Catalog.Programs[0].Id, Is.EqualTo(Basic), "fixture: Basic is the first program");
 
         Assert.That(
-            engine.State.Vessel.Facilities.Select(f => (f.Program, f.BatchRuns, f.Batch, f.PendingScrap)),
-            Is.All.EqualTo((Basic, 1, (Batch?)null, 0L)));
-
-        Assert.That(engine.Execute(new SetRoomProgram(ReactorA, FullLoad, 10)), Is.TypeOf<CommandAccepted>());
-        var reactor = engine.State.Vessel.Facilities.Single(f => f.Id == ReactorA);
-        Assert.That((reactor.Program, reactor.BatchRuns), Is.EqualTo((FullLoad, 10)));
-
+            engine.State.Vessel.Facilities.Select(f => (f.Id, Program: f.Program?.Value)),
+            Is.EquivalentTo(engine.Snapshot.Executors.Select(e => (e.Id, Program: e.Type switch
+            {
+                FacilityType.Factory => "basic",
+                FacilityType.MatterReactor => "basic_reactor",
+                FacilityType.MissionDock => "empty",
+                _ => null,
+            }))));
         Assert.That(
-            ((CommandRefused)engine.Execute(new SetRoomProgram(DockA, FullLoad, 2))).Reason,
-            Is.EqualTo("'dock_a' is not a room: only a factory or a reactor runs a program."));
+            engine.State.Vessel.Facilities.Select(f => (f.BatchRuns, f.Batch, f.PendingScrap)),
+            Is.All.EqualTo((1, (Batch?)null, 0L)));
         Assert.That(
-            ((CommandRefused)engine.Execute(new SetRoomProgram(ReactorA, new ProgramId("skip"), 2))).Reason,
-            Is.EqualTo("There is no program 'skip'."));
-        Assert.That((reactor.Program, reactor.BatchRuns), Is.EqualTo((FullLoad, 10)));
+            engine.Snapshot.Executors.Select(e => e.Program),
+            Is.EqualTo(engine.State.Vessel.Facilities.Select(f => f.Program)), "the snapshot says the same");
+    }
+
+    [Test]
+    public void AFacility_TakesAProgramOfItsOwnKindOnly()
+    {
+        var engine = Shipped.Engine();
+        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == FactoryA);
+
+        Assert.That(engine.Execute(new SetRoomProgram(FactoryA, FullLoad, 10)), Is.TypeOf<CommandAccepted>());
+        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo(((ProgramId?)FullLoad, 10)));
+        Assert.That(engine.Execute(new SetRoomProgram(DockA, new ProgramId("empty"), 1)), Is.TypeOf<CommandAccepted>());
+
+        var before = engine.Snapshot;
+        string Refusal(ExecutorId facility, string program) =>
+            ((CommandRefused)engine.Execute(new SetRoomProgram(facility, new ProgramId(program), 2))).Reason;
+
+        Assert.That(Refusal(ReactorA, "full_load"), Is.EqualTo("Full Load is for a factory, not for Matter Reactor Alpha."));
+        Assert.That(Refusal(FactoryA, "basic_reactor"), Is.EqualTo("Basic Reactor is for a reactor, not for Factory Alpha."));
+        Assert.That(Refusal(FactoryA, "empty"), Is.EqualTo("Empty is for a launch pad, not for Factory Alpha."));
+        Assert.That(Refusal(Extractor01, "basic"), Is.EqualTo("'extractor_01' runs no program."));
+        Assert.That(Refusal(FactoryA, "skip"), Is.EqualTo("There is no program 'skip'."));
+        Assert.That(engine.Snapshot, Is.SameAs(before), "a refusal changes nothing");
+        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo(((ProgramId?)FullLoad, 10)));
     }
 
     /// <summary>
@@ -392,7 +414,7 @@ public class OrderCommandTests
         Assert.That(result, Is.TypeOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"A batch is 1 to 99 runs, not {batch}."));
         var factory = engine.State.Vessel.Facilities.Single(f => f.Id == FactoryA);
-        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo((Basic, 1)));
+        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo(((ProgramId?)Basic, 1)));
         Assert.That(engine.Snapshot, Is.SameAs(snapshot));
     }
 }

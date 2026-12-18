@@ -102,7 +102,7 @@ public class ReplayTests
             """));
 
         Assert.That(result.Interventions, Is.EqualTo(1), "the demand alone");
-        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load, batch 5"));
+        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, batch 5"));
     }
 
     [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 0, "demands": [] }""", "batch: a batch is 1 to 99 runs, not 0.")]

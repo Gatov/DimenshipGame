@@ -250,7 +250,7 @@ public sealed record ReactorsFile
     public string? Notes { get; init; }
 }
 
-/// <summary>The room programs a room may run (room programs spec, Decision 10). The first is every room's starting program.</summary>
+/// <summary>The programs a facility may run (room programs spec, Decision 10). The first for a kind is the one that kind starts on.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramsFile
 {
@@ -265,6 +265,9 @@ public sealed record ProgramDto
     public string? Id { get; init; }
 
     public string? Label { get; init; }
+
+    /// <summary>The kind of facility the program is for, by the name <c>facilities.json</c> gives a type.</summary>
+    public string? For { get; init; }
 
     public IReadOnlyList<ProgramStepDto>? Body { get; init; }
 }

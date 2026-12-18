@@ -36,7 +36,7 @@ public static class ReplayReport
         {
             // Only a script that sets the rooms has the line, so a report on the vessel's own reads
             // without it.
-            Line(text, $"- Every room: program {result.Program?.ToString() ?? "its own"}, batch {(result.Batch is { } b ? N(b) : "its own")}");
+            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}, batch {(result.Batch is { } b ? N(b) : "its own")}");
         }
 
         Line(text, $"- Interventions (commands applied): {N(result.Interventions)}");

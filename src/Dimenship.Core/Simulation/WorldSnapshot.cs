@@ -133,6 +133,13 @@ public sealed record ExecutorState(
     public SpaceReading Space { get; init; } = SpaceReading.ReadySpace;
 
     /// <summary>
+    /// The program this facility is on (reactor program spec, Decision 8), a pad's included, and null for one
+    /// no program may touch. Beside <see cref="Room"/> and not only in it, because a pad has a program and
+    /// is no room.
+    /// </summary>
+    public ProgramId? Program { get; init; }
+
+    /// <summary>
     /// What a room is running and why it is waiting (room programs spec, Decisions 2, 6 and 10), and
     /// null for anything that is not a room: the extractor runs no program and a pad takes no order.
     /// A property beside the positional list, as <see cref="Space"/> is.

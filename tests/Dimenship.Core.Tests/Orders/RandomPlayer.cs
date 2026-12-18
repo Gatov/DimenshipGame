@@ -865,7 +865,8 @@ internal sealed class RandomPlayer
             case 8:
                 var rooms = State.Vessel.Facilities.Where(IsRoom).ToList();
                 var room = rooms[_random.Next(rooms.Count)];
-                var program = Catalog.Programs[_random.Next(Catalog.Programs.Count)].Id;
+                var programs = Catalog.Programs.Where(p => p.For == Catalog.Facility(room.Archetype)!.Type).ToList();
+                var program = programs[_random.Next(programs.Count)].Id;
                 var batch = _random.Next(4) == 0 ? _random.Next(1, SimulationEngine.MostBatchRuns + 1) : _random.Next(1, 11);
                 Do(new SetRoomProgram(room.Id, program, batch), out fault);
                 break;

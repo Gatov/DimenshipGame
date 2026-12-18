@@ -160,10 +160,8 @@ public class KnownStallTests
         foreach (var batch in new[] { 1, 5 })
         {
             var engine = Shipped.StockedEngine();
-            foreach (var room in new[] { ReactorA, FactoryA })
-            {
-                Program(engine, room, Basic, batch);
-            }
+            Program(engine, ReactorA, BasicReactor, batch);
+            Program(engine, FactoryA, Basic, batch);
 
             var order = Place(engine, new ItemId(item), pieces * 1_000L);
             var ledger = new MaterialLedger(engine);

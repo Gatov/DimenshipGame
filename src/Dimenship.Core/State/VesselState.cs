@@ -385,10 +385,11 @@ public sealed class FacilityInstance : IExecutorInstance
     /// <summary>
     /// The room program this facility runs (room programs spec, Decision 10), by id: the player's
     /// choice, so state, and an id, so an edit to the program's text reaches a campaign under way.
-    /// Every facility starts on the catalog's first program. Only a room (a factory or a reactor) runs
-    /// one; a pad or the extractor carries the first program unread, so every facility saves one shape.
+    /// Every commandable facility starts on the first program of its kind (reactor program spec, Decision 8)
+    /// and is only ever given one of its kind. A pad's has no instructions yet. Null is a facility no program
+    /// may touch, the extractor, which carried a factory's program unread until programs had kinds.
     /// </summary>
-    public required ProgramId Program { get; set; }
+    public required ProgramId? Program { get; set; }
 
     /// <summary>
     /// The number in <c>batch(n)</c>, 1 to 99, the room's own and not the program's (Decision 10). A

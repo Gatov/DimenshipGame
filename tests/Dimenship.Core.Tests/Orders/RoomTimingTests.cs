@@ -8,55 +8,42 @@ using static Dimenship.Core.Tests.Orders.OrderEngine;
 namespace Dimenship.Core.Tests.Orders;
 
 /// <summary>
-/// What the room programs should feel like, in numbers (room programs spec, "What it should feel
-/// like" and item 5 of "How we know it works"): refining 1,000 kg of Basic Metals, twenty runs, at
-/// Reactor Alpha on the stocked vessel. Each assertion carries what was measured, so a miss reports
-/// the number to take to the owner rather than a bare failure; no price, speed or timing is tuned to
-/// make one pass.
+/// What a factory's two programs are for, in numbers (room programs spec, "What it should feel like"): the
+/// player trades a room held longer for time not spent waiting. The spec's own figures, half the time
+/// working on Basic and 60% of Basic's time on Full Load, were a reactor's, and a reactor runs neither
+/// program any more (reactor program spec, Decision 8).
 /// </summary>
 public class RoomTimingTests
 {
-    private const long Metals = 1_000_000;
+    private const long Parts = 320_000;
 
     [Test]
-    public void OnBasic_AReactorWorksAboutHalfItsTime()
+    public void FullLoad_FinishesSoonerThanBasic_ByWaitingLess()
     {
-        var (ticks, working) = Refine(Basic);
+        var (basic, basicWorking) = Press(Basic);
+        var (fullLoad, working) = Press(FullLoad);
 
-        var share = working * 1000 / ticks;
-        TestContext.Out.WriteLine($"Basic, batch 1: worked {working} of {ticks} ticks, {share} permille");
-        Assert.That(share, Is.InRange(400, 550),
-            $"measured: Reactor Alpha worked {working} of {ticks} ticks, {share} permille, on Basic with a batch of 1");
+        TestContext.Out.WriteLine($"Full Load {fullLoad} ticks ({working} working), Basic {basic} ({basicWorking} working)");
+        Assert.That(working, Is.EqualTo(basicWorking), "the same runs either way");
+        Assert.That(fullLoad, Is.LessThan(basic));
     }
 
-    [Test]
-    public void FullLoad_TakesAtMost60PercentOfBasicsTime()
-    {
-        var (basic, _) = Refine(Basic);
-        var (fullLoad, working) = Refine(FullLoad);
-
-        var ratio = fullLoad * 1000 / basic;
-        TestContext.Out.WriteLine($"Full Load {fullLoad} ticks ({working} working), Basic {basic} ticks: {ratio} permille");
-        Assert.That(ratio, Is.LessThanOrEqualTo(600),
-            $"measured: Full Load took {fullLoad} ticks ({working} working), Basic {basic}: {ratio} permille");
-    }
-
-    /// <summary>Refines 1,000 kg of Basic Metals on Reactor Alpha under a program, batch 1, and answers the ticks it took and those it worked.</summary>
-    private static (long Ticks, long Working) Refine(ProgramId program)
+    /// <summary>Presses 320 Components at Factory Alpha under a program, batch 1, and answers the ticks it took and those it worked.</summary>
+    private static (long Ticks, long Working) Press(ProgramId program)
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, program, 1);
-        var order = Order(engine, BasicMetals, Metals, SeparateBasic, ReactorA);
-        Assert.That(order.Jobs, Has.Count.EqualTo(1), "fixture: one refining job of twenty runs");
+        Program(engine, FactoryA, program, 1);
+        var order = Order(engine, Component, Parts, PressComponents, FactoryA);
+        Assert.That(order.Jobs, Has.Count.EqualTo(1), "fixture: one pressing job of twenty runs");
 
-        var reactor = Room(engine, ReactorA);
+        var factory = Room(engine, FactoryA);
         long ticks = 0, working = 0;
         while (order.State != OrderState.Complete)
         {
             Assert.That(ticks, Is.LessThan(5_000), "the order did not complete");
             engine.Advance(1);
             ticks++;
-            if (reactor.Wait == RoomWait.None)
+            if (factory.Wait == RoomWait.None)
             {
                 working++;
             }

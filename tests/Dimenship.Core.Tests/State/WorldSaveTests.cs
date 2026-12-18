@@ -632,6 +632,24 @@ public class WorldSaveTests
         return (first, second, third, haul);
     }
 
+    // A program of another kind, or none where one is run, is a room that would do nothing or run words it
+    // has no answer for; the extractor's none is the one a save may leave out.
+    [TestCase("reactor_a", "full_load", "program 'full_load' is for a factory")]
+    [TestCase("reactor_a", null, "runs no program")]
+    [TestCase("dock_a", "basic", "program 'basic' is for a factory")]
+    [TestCase("extractor_01", "basic", "program 'basic' is for a factory")]
+    public void AProgramOfAnotherKind_IsDrift(string facility, string? program, string message)
+    {
+        var engine = Shipped.Engine();
+        var index = engine.State.Vessel.Facilities.FindIndex(f => f.Id.Value == facility);
+        engine.State.Vessel.Facilities[index].Program = program is null ? null : new ProgramId(program);
+
+        var result = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => e.Path), Is.EqualTo(new[] { $"vessel.facilities[{index}].program" }));
+        Assert.That(result.Errors[0].Message, Does.Contain(message));
+    }
+
     [Test]
     public void OrdersRanksProgramsBatchesAndHauls_SurviveASave()
     {
@@ -661,7 +679,7 @@ public class WorldSaveTests
         Assert.That(book.Owning(first.Jobs.Single())!.Id, Is.EqualTo(first.Id));
 
         var factory = loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
-        Assert.That((factory.Program, factory.BatchRuns, factory.PendingScrap), Is.EqualTo((FullLoad, 5, 820_000L)));
+        Assert.That((factory.Program, factory.BatchRuns, factory.PendingScrap), Is.EqualTo(((ProgramId?)FullLoad, 5, 820_000L)));
         Assert.That((factory.Batch!.Job, factory.Batch.Kits, factory.Batch.Started), Is.EqualTo((first.Jobs.Single(), 3, 1)));
 
         var reloadedHaul = loaded.Tasks.Task(haul.Id)!;

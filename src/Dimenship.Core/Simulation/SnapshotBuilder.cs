@@ -122,6 +122,7 @@ internal sealed class SnapshotBuilder
                 _resolve.SwitchOverTicks(executor))
             {
                 Hangar = executor.Hangar,
+                Program = executor.Program,
                 Space = SpaceOf(executor),
                 Room = RoomOf(executor, firsts),
             });
@@ -258,7 +259,8 @@ internal sealed class SnapshotBuilder
         var job = facility.Batch?.Job
             ?? (firsts.TryGetValue(facility.Id, out var first) ? first.Job?.Id : null);
         return new RoomState(
-            facility.Program, facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
+            facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
+            facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
         {
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,

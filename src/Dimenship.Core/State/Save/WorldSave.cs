@@ -214,7 +214,7 @@ public static class WorldSave
                 BlockReason = f.BlockReason?.ToString(),
                 PowerDrawLastTick = f.PowerDrawLastTick,
                 Utilization = Capture(f.Utilization),
-                Program = f.Program.Value,
+                Program = f.Program?.Value,
                 BatchRuns = f.BatchRuns,
                 Batch = f.Batch is { } batch
                     ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
@@ -567,6 +567,30 @@ public static class WorldSave
         }
     }
 
+    /// <summary>What is wrong with the program a facility was saved on, or null when it is one of its own kind.</summary>
+    private static string? ProgramDrift(ContentCatalog catalog, FacilityInstance facility)
+    {
+        if (catalog.Facility(facility.Archetype) is not { } archetype)
+        {
+            return null;
+        }
+
+        if (facility.Program is not { } id)
+        {
+            return archetype.Commandable && catalog.FirstProgramFor(archetype.Type) is not null
+                ? $"'{facility.Id}' runs no program."
+                : null;
+        }
+
+        return catalog.Program(id) switch
+        {
+            null => $"no program '{id}' in the catalog loaded.",
+            { } program when !archetype.Commandable || program.For != archetype.Type =>
+                $"program '{id}' is for {Programs.ProgramText.Kind(program.For)}, and '{facility.Id}' is not one.",
+            _ => null,
+        };
+    }
+
     /// <summary>The executor whose queue holds a task, or null when none does.</summary>
     private static ExecutorId? Queued(WorldState state, TaskId task) =>
         state.Vessel.Facilities.FirstOrDefault(f => f.Queue.Contains(task))?.Id
@@ -843,7 +867,7 @@ public static class WorldSave
                 BlockReason = read.OptionalEnum<PostponeReason>(f.BlockReason, $"{at}.blockReason"),
                 PowerDrawLastTick = read.Value(f.PowerDrawLastTick, $"{at}.powerDrawLastTick"),
                 Utilization = Restore(f.Utilization, $"{at}.utilization", read),
-                Program = new ProgramId(read.Text(f.Program, $"{at}.program")),
+                Program = f.Program is { } program ? new ProgramId(program) : null,
                 BatchRuns = read.Value(f.BatchRuns, $"{at}.batchRuns"),
                 Batch = f.Batch is { } batch
                     ? new Batch
@@ -1640,13 +1664,12 @@ public static class WorldSave
                     $"no schematic '{configured}' in the catalog loaded."));
             }
 
-            // A program the catalog lost is listed, never swapped for the first one: the room would
-            // then call and send home by rules the player never chose.
-            if (catalog.Program(facility.Program) is null)
+            // A program the catalog lost, or one of another kind, is listed, never swapped for the kind's
+            // first: the room would then call and send home by rules the player never chose. None at all
+            // is right only for a facility no program may touch.
+            if (ProgramDrift(catalog, facility) is { } drift)
             {
-                errors.Add(new SaveError(
-                    $"vessel.facilities[{i}].program",
-                    $"no program '{facility.Program}' in the catalog loaded."));
+                errors.Add(new SaveError($"vessel.facilities[{i}].program", drift));
             }
 
             // Waiting scrap is put down by the room's own step, as the catalog's Scrap item, and by

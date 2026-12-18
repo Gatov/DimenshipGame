@@ -25,10 +25,24 @@ public static class ProgramText
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(catalog);
+        if (program.Body.Count == 0)
+        {
+            return new[] { "(no instructions)" };
+        }
+
         var lines = new List<string>();
         Write(program.Body, batch, catalog, string.Empty, lines);
         return lines;
     }
+
+    /// <summary>The kind of facility a program is for, in the player's words: <c>a factory</c>.</summary>
+    public static string Kind(FacilityType type) => type switch
+    {
+        FacilityType.Factory => "a factory",
+        FacilityType.MatterReactor => "a reactor",
+        FacilityType.MissionDock => "a launch pad",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No program is for this kind of facility."),
+    };
 
     /// <summary>
     /// What the program's words promise beyond what they say, one line per word it uses (reactor program

@@ -46,7 +46,8 @@ public class RoomReportTests
 
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
-        Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(Shipped.Catalog.Programs.Select(p => p.Id)));
+        Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(new[] { OrderEngine.Basic, OrderEngine.FullLoad }),
+            "a factory is offered a factory's programs and no other kind's");
         foreach (var choice in report.Choices)
         {
             Assert.That(choice.Lines, Is.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(choice.Id)!, 4, Shipped.Catalog)), choice.Id.Value);

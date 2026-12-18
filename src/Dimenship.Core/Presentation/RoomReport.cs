@@ -46,8 +46,8 @@ public sealed record RoomReport(
     IReadOnlyList<RoomJobRow> Jobs)
 {
     /// <summary>
-    /// The catalog's programs in declaration order, each worded at the room's batch, the room's own
-    /// marked current. CHANGE once printed every program at batch 1 beside a room set to 4, so the text
+    /// The programs for the room's kind in declaration order, each worded at the room's batch, the room's
+    /// own marked current. CHANGE once printed every program at batch 1 beside a room set to 4, so the text
     /// the player chose by was not the text the room would run (task 11 fix round 1, item 7). A property
     /// beside the positional list, so a report built by hand needs none.
     /// </summary>
@@ -75,6 +75,7 @@ public sealed record RoomReport(
             JobsOf(snapshot, room, state))
         {
             Choices = catalog.Programs
+                .Where(p => p.For == executor.Type)
                 .Select(p => new ProgramChoice(p.Id, p.Label, ProgramText.Lines(p, state.Batch, catalog), p.Id == state.Program))
                 .ToList(),
         };

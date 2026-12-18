@@ -254,7 +254,7 @@ public sealed record FacilityDto
 
     public UtilizationDto? Utilization { get; init; }
 
-    /// <summary>The room program, by id (version 7). Required on every facility, a room or not.</summary>
+    /// <summary>The facility's program, by id; absent on one no program may touch, and on no other.</summary>
     public string? Program { get; init; }
 
     /// <summary>The number in the program's <c>batch(n)</c> (version 7).</summary>

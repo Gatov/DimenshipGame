@@ -246,17 +246,17 @@ internal sealed class WorldBuilder
             Programs);
 
     /// <summary>
-    /// The two shipped room programs, Basic first, built step for step as <c>programs.json</c> authors
-    /// them: every room starts on the first, so a built world needs them as a loaded one does.
+    /// The shipped programs, built step for step as <c>programs.json</c> authors them: every facility
+    /// starts on the first of its kind, so a built world needs them as a loaded one does.
     /// <c>RoomProgramTests.TheTestBuilder_CarriesTheShippedPrograms_StepForStep</c> holds them to the file.
     /// </summary>
     private static readonly IReadOnlyList<RoomProgram> Programs = new[]
     {
-        new RoomProgram(new ProgramId("basic"), "Basic", new ProgramStep[]
+        new RoomProgram(new ProgramId("basic"), "Basic", FacilityType.Factory, new ProgramStep[]
         {
             new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[] { new GetBatchStep() }),
         }),
-        new RoomProgram(new ProgramId("full_load"), "Full Load", new ProgramStep[]
+        new RoomProgram(new ProgramId("full_load"), "Full Load", FacilityType.Factory, new ProgramStep[]
         {
             new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[]
             {
@@ -266,6 +266,11 @@ internal sealed class WorldBuilder
                     new ProgramStep[] { new GetBatchStep() }),
             }),
         }),
+        new RoomProgram(new ProgramId("basic_reactor"), "Basic Reactor", FacilityType.MatterReactor, new ProgramStep[]
+        {
+            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[] { new GetBatchStep() }),
+        }),
+        new RoomProgram(new ProgramId("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramStep>()),
     };
 
     public Scenario Scenario() =>

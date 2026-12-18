@@ -33,7 +33,7 @@ public class RoomProgramTests
     /// The reactor's starting program as the design writes it (reactor program spec, Decision 3), by hand:
     /// its text and its decisions are the language's to get right before any file or room uses it.
     /// </summary>
-    internal static readonly RoomProgram BasicReactor = new(new("basic_reactor"), "Basic Reactor", new ProgramStep[]
+    internal static readonly RoomProgram BasicReactor = new(new("basic_reactor"), "Basic Reactor", FacilityType.MatterReactor, new ProgramStep[]
     {
         new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[]
         {
@@ -168,9 +168,18 @@ public class RoomProgramTests
             ProgramRunner.KitsToCall(Shipped.Catalog.Program(new(id))!, batch, new Room(empty, needed, fit)),
             Is.EqualTo(called));
 
+    [TestCase(FacilityType.Factory, "basic")]
+    [TestCase(FacilityType.MatterReactor, "basic_reactor")]
+    [TestCase(FacilityType.MissionDock, "empty")]
+    [TestCase(FacilityType.Extractor, null)]
+    public void TheFirstProgramOfAKind_IsWhatThatKindStartsOn(FacilityType kind, string? program) =>
+        Assert.That(Shipped.Catalog.FirstProgramFor(kind)?.Id.Value, Is.EqualTo(program));
+
     [Test]
-    public void TheFirstProgram_IsBasic_BecauseEveryRoomStartsOnIt() =>
-        Assert.That(Shipped.Catalog.Programs[0].Id, Is.EqualTo(new ProgramId("basic")));
+    public void AProgramWithNoInstructions_SaysSo() =>
+        Assert.That(
+            ProgramText.Lines(Shipped.Catalog.Program(new("empty"))!, 1, Shipped.Catalog),
+            Is.EqualTo(new[] { "(no instructions)" }));
 
     [Test]
     public void AnUnknownProgram_IsNotFound() =>
@@ -182,7 +191,7 @@ public class RoomProgramTests
         var built = new WorldBuilder().Catalog().Programs;
         var shipped = Shipped.Catalog.Programs;
 
-        Assert.That(built.Select(p => p.Id), Is.EqualTo(shipped.Select(p => p.Id)));
+        Assert.That(built.Select(p => (p.Id, p.For)), Is.EqualTo(shipped.Select(p => (p.Id, p.For))));
         for (var i = 0; i < shipped.Count; i++)
         {
             Assert.That(ProgramText.Lines(built[i], 3, Shipped.Catalog), Is.EqualTo(ProgramText.Lines(shipped[i], 3, Shipped.Catalog)), shipped[i].Id.Value);

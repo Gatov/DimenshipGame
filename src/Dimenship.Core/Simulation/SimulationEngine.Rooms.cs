@@ -148,7 +148,7 @@ public sealed partial class SimulationEngine
         // silence. A save naming a program the catalog lacks is refused at load and SetRoomProgram refuses
         // one, so reaching this is a state built wrong, and the call stops rather than run a program the
         // player never chose.
-        var program = Catalog.Program(room.Program)
+        var program = (room.Program is { } chosen ? Catalog.Program(chosen) : null)
             ?? throw new InvalidOperationException(
                 $"Room '{room.Id}' runs program '{room.Program}', which the catalog does not hold.");
 

@@ -303,7 +303,7 @@ public sealed class JsonContentSource : IContentSource
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        var programList = LinkPrograms(programs, paths["programs.json"], known, schematicList, errors);
+        var programList = LinkPrograms(programs, paths["programs.json"], known, schematicList, facilityList, errors);
 
         return new ContentCatalog(
             version,
@@ -322,22 +322,53 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// The room programs (room programs spec, Decision 10), in file order. At least one is required,
-    /// because the first is every room's starting program and a room with none would call nothing
-    /// and wait for good. Every word is checked against the language, so a misspelled reading or an
-    /// unknown <c>get</c> is a collected error naming its path, never a step a room silently skips.
+    /// What a program's steps are checked against: the kind it is for, which decides its words, and the items
+    /// and recipes there are. One value rather than four arguments down every branch of the tree.
+    /// </summary>
+    private sealed record ProgramScope(
+        FacilityType Kind, HashSet<ItemId> Items, IReadOnlyDictionary<SchematicId, FacilityType> Recipes,
+        string Path, List<ContentError> Errors)
+    {
+        public void Refuse(string at, string message) => Errors.Add(new ContentError(Path, at, message));
+
+        /// <summary>A field that is there and has no meaning where it stands, reported rather than ignored.</summary>
+        public void Stray(object? field, bool stray, string at, string message)
+        {
+            if (field is not null && stray)
+            {
+                Refuse(at, message);
+            }
+        }
+    }
+
+    /// <summary>The kinds of facility a program may be for, by the names <see cref="FacilityTypes"/> has.</summary>
+    private static readonly IReadOnlyDictionary<string, FacilityType> ProgramKinds =
+        FacilityTypes.Where(t => t.Value != FacilityType.Extractor).ToDictionary(t => t.Key, t => t.Value);
+
+    /// <summary>
+    /// The programs (room programs spec, Decision 10; reactor program spec, Decision 8), in file order. Each
+    /// says which kind of facility it is for, and the first of a kind is what that kind starts on, so every
+    /// kind of commandable facility needs one: a factory or reactor with none would call nothing and wait for
+    /// good. Every word is checked against the language of its kind, so a misspelled reading, an unknown
+    /// <c>get</c> or a factory asked what is needed is a collected error naming its path, never a step a room
+    /// silently skips.
     /// </summary>
     private static IReadOnlyList<RoomProgram> LinkPrograms(
         ProgramsFile file, string path, HashSet<ItemId> items, IReadOnlyList<SchematicDefinition> schematics,
-        List<ContentError> errors)
+        IReadOnlyList<FacilityArchetype> facilities, List<ContentError> errors)
     {
-        var recipes = schematics.Select(s => s.Id).ToHashSet();
+        var recipes = new Dictionary<SchematicId, FacilityType>();
+        foreach (var schematic in schematics)
+        {
+            recipes[schematic.Id] = schematic.RequiredFacilityType;
+        }
+
         var result = new List<RoomProgram>();
         var seen = new HashSet<string>();
         if (file.Programs is not { Count: > 0 })
         {
             errors.Add(new ContentError(
-                path, "programs", "declares no program; the first is every room's starting program."));
+                path, "programs", "declares no program; the first for a kind of facility is what that kind starts on."));
             return result;
         }
 
@@ -348,17 +379,52 @@ public sealed class JsonContentSource : IContentSource
             var before = errors.Count;
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
-            var body = Steps(dto.Body, path, $"{at}.body", items, recipes, errors);
+            if (Named(ProgramKinds, "kind of facility a program can be for", dto.For, path, $"{at}.for", errors) is not { } kind)
+            {
+                continue;
+            }
+
+            var scope = new ProgramScope(kind, items, recipes, path, errors);
+            var body = kind == FacilityType.MissionDock ? NoSteps(dto.Body, $"{at}.body", scope) : Steps(dto.Body, $"{at}.body", scope);
 
             if (errors.Count > before || id is null || label is null || body is null)
             {
                 continue;
             }
 
-            result.Add(new RoomProgram(new ProgramId(id), label, body));
+            result.Add(new RoomProgram(new ProgramId(id), label, kind, body));
+        }
+
+        // Read off what the file says and not off what linked, so a kind whose one program was refused is
+        // told about the program and not also that it has none.
+        foreach (var (name, kind) in ProgramKinds)
+        {
+            if (facilities.FirstOrDefault(f => f.Commandable && f.Type == kind) is { } facility
+                && file.Programs.All(p => p.For != name))
+            {
+                errors.Add(new ContentError(
+                    path, "programs", $"has no program for {name}, and {facility.Label} needs one to start on."));
+            }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// A launch pad's body: present and empty. No word means anything to a pad yet, so any step is refused
+    /// rather than carried as text that does nothing, and leaving the body out is refused because an author
+    /// who forgot it and one who meant it would otherwise read the same.
+    /// </summary>
+    private static IReadOnlyList<ProgramStep>? NoSteps(
+        IReadOnlyList<ProgramStepDto>? steps, string at, ProgramScope scope)
+    {
+        if (steps is { Count: 0 })
+        {
+            return Array.Empty<ProgramStep>();
+        }
+
+        scope.Refuse(at, steps is null ? "is required." : "has to be empty: no word means anything to a launch pad yet.");
+        return null;
     }
 
     /// <summary>
@@ -366,12 +432,11 @@ public sealed class JsonContentSource : IContentSource
     /// program that reads as doing something and does nothing. Null when any step is refused.
     /// </summary>
     private static IReadOnlyList<ProgramStep>? Steps(
-        IReadOnlyList<ProgramStepDto>? steps, string path, string at,
-        HashSet<ItemId> items, HashSet<SchematicId> recipes, List<ContentError> errors)
+        IReadOnlyList<ProgramStepDto>? steps, string at, ProgramScope scope)
     {
         if (steps is not { Count: > 0 })
         {
-            errors.Add(new ContentError(path, at, "needs at least one step."));
+            scope.Refuse(at, "needs at least one step.");
             return null;
         }
 
@@ -379,7 +444,7 @@ public sealed class JsonContentSource : IContentSource
         var valid = true;
         for (var i = 0; i < steps.Count; i++)
         {
-            if (Step(steps[i], path, $"{at}[{i}]", items, recipes, errors) is { } step)
+            if (Step(steps[i], $"{at}[{i}]", scope) is { } step)
             {
                 result.Add(step);
             }
@@ -398,8 +463,7 @@ public sealed class JsonContentSource : IContentSource
     /// show one and the player could not tell the other was dropped.
     /// </summary>
     private static ProgramStep? Step(
-        ProgramStepDto dto, string path, string at,
-        HashSet<ItemId> items, HashSet<SchematicId> recipes, List<ContentError> errors)
+        ProgramStepDto dto, string at, ProgramScope scope)
     {
         var verbs = new[] { ("when", dto.When), ("if", dto.If), ("get", dto.Get), ("make", dto.Make) }
             .Where(v => v.Item2 is not null)
@@ -407,33 +471,33 @@ public sealed class JsonContentSource : IContentSource
             .ToList();
         if (verbs.Count != 1)
         {
-            errors.Add(new ContentError(
-                path, at,
+            scope.Refuse(
+                at,
                 verbs.Count == 0
                     ? "names no verb; a step is one of when, if, get or make."
-                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of when, if, get or make."));
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of when, if, get or make.");
             return null;
         }
 
-        var before = errors.Count;
+        var before = scope.Errors.Count;
         var verb = verbs[0];
         var tests = verb is "when" or "if";
-        Stray(dto.Do, verb != "when", path, $"{at}.do", "only a when has do.", errors);
-        Stray(dto.Then, verb != "if", path, $"{at}.then", "only an if has then.", errors);
-        Stray(dto.Else, verb != "if", path, $"{at}.else", "only an if has else.", errors);
-        Stray(dto.Item, !tests, path, $"{at}.item", "only a when or an if names an item.", errors);
-        Stray(dto.AtLeast, !tests, path, $"{at}.atLeast", "only a when or an if of stock has atLeast.", errors);
-        Stray(dto.Recipe, verb != "make", path, $"{at}.recipe", "only a make has recipe.", errors);
-        Stray(dto.Amount, verb != "make", path, $"{at}.amount", "only a make has amount.", errors);
-        Stray(dto.Runs, verb != "make", path, $"{at}.runs", "only a make has runs.", errors);
+        scope.Stray(dto.Do, verb != "when", $"{at}.do", "only a when has do.");
+        scope.Stray(dto.Then, verb != "if", $"{at}.then", "only an if has then.");
+        scope.Stray(dto.Else, verb != "if", $"{at}.else", "only an if has else.");
+        scope.Stray(dto.Item, !tests, $"{at}.item", "only a when or an if names an item.");
+        scope.Stray(dto.AtLeast, !tests, $"{at}.atLeast", "only a when or an if of stock has atLeast.");
+        scope.Stray(dto.Recipe, verb != "make", $"{at}.recipe", "only a make has recipe.");
+        scope.Stray(dto.Amount, verb != "make", $"{at}.amount", "only a make has amount.");
+        scope.Stray(dto.Runs, verb != "make", $"{at}.runs", "only a make has runs.");
 
         ProgramStep? step = null;
         switch (verb)
         {
             case "when":
             {
-                var condition = Condition(dto, dto.When, path, at, "when", items, errors);
-                var todo = Steps(dto.Do, path, $"{at}.do", items, recipes, errors);
+                var condition = Condition(dto, dto.When, at, "when", scope);
+                var todo = Steps(dto.Do, $"{at}.do", scope);
                 if (condition is not null && todo is not null)
                 {
                     step = new WhenStep(condition, todo);
@@ -444,13 +508,13 @@ public sealed class JsonContentSource : IContentSource
 
             case "if":
             {
-                var condition = Condition(dto, dto.If, path, at, "if", items, errors);
-                var then = Steps(dto.Then, path, $"{at}.then", items, recipes, errors);
+                var condition = Condition(dto, dto.If, at, "if", scope);
+                var then = Steps(dto.Then, $"{at}.then", scope);
 
                 // Left out, there is no else. Present and empty, it reads as a choice that does nothing.
                 var otherwise = dto.Else is null
                     ? Array.Empty<ProgramStep>()
-                    : Steps(dto.Else, path, $"{at}.else", items, recipes, errors);
+                    : Steps(dto.Else, $"{at}.else", scope);
                 if (condition is not null && then is not null && otherwise is not null)
                 {
                     step = new IfStep(condition, then, otherwise);
@@ -460,11 +524,13 @@ public sealed class JsonContentSource : IContentSource
             }
 
             case "make":
-                step = MakeOf(dto, path, at, recipes, errors);
+                // A factory makes its orders' jobs, so a make there would be work no order asked for.
+                scope.Stray(dto.Make, scope.Kind != FacilityType.MatterReactor, $"{at}.make", "only a reactor's program has make.");
+                step = MakeOf(dto, at, scope);
                 break;
 
             default:
-                step = Named(ProgramGets, "thing a room can get", dto.Get, path, $"{at}.get", errors) switch
+                step = Named(ProgramGets, "thing a room can get", dto.Get, scope.Path, $"{at}.get", scope.Errors) switch
                 {
                     ProgramGet.Batch => new GetBatchStep(),
                     ProgramGet.TotalNeeded => new GetTotalNeededStep(),
@@ -473,7 +539,7 @@ public sealed class JsonContentSource : IContentSource
                 break;
         }
 
-        return errors.Count > before ? null : step;
+        return scope.Errors.Count > before ? null : step;
     }
 
     /// <summary>
@@ -481,25 +547,31 @@ public sealed class JsonContentSource : IContentSource
     /// beside a word that reads none would look like part of the condition and change nothing.
     /// </summary>
     private static ProgramCondition? Condition(
-        ProgramStepDto dto, string? word, string path, string at, string verb, HashSet<ItemId> items,
-        List<ContentError> errors)
+        ProgramStepDto dto, string? word, string at, string verb, ProgramScope scope)
     {
-        if (Named(ProgramTests, "reading", word, path, $"{at}.{verb}", errors) is not { } test)
+        if (Named(ProgramTests, "reading", word, scope.Path, $"{at}.{verb}", scope.Errors) is not { } test)
         {
             return null;
         }
 
+        // The words of a kind: what every order needs and what storage holds are a reactor's to read, and
+        // what is left of a job is a factory's, since a reactor working from need has no job.
+        var speaker = test is ProgramTest.Need or ProgramTest.Stock or ProgramTest.StockIsOrdered ? FacilityType.MatterReactor
+            : test is ProgramTest.TotalNeededFitsRoom ? FacilityType.Factory
+            : scope.Kind;
+        scope.Stray(word, speaker != scope.Kind, $"{at}.{verb}", $"{word} is a word for {ProgramText.Kind(speaker)}.");
+
         var namesItem = test is ProgramTest.Need or ProgramTest.Stock;
-        Stray(dto.Item, !namesItem, path, $"{at}.item", $"{word} names no item.", errors);
-        Stray(dto.AtLeast, test != ProgramTest.Stock, path, $"{at}.atLeast", "only stock has atLeast.", errors);
+        scope.Stray(dto.Item, !namesItem, $"{at}.item", $"{word} names no item.");
+        scope.Stray(dto.AtLeast, test != ProgramTest.Stock, $"{at}.atLeast", "only stock has atLeast.");
 
         ItemId? item = null;
-        if (namesItem && Required(dto.Item, path, $"{at}.item", errors) is { } name)
+        if (namesItem && Required(dto.Item, scope.Path, $"{at}.item", scope.Errors) is { } name)
         {
             item = new ItemId(name);
-            if (!items.Contains(item.Value))
+            if (!scope.Items.Contains(item.Value))
             {
-                errors.Add(new ContentError(path, $"{at}.item", $"names no item '{name}'."));
+                scope.Refuse($"{at}.item", $"names no item '{name}'.");
                 item = null;
             }
         }
@@ -509,7 +581,7 @@ public sealed class JsonContentSource : IContentSource
             case ProgramTest.Need:
                 return item is { } needed ? new ItemNeeded(needed) : null;
             case ProgramTest.Stock:
-                var atLeast = Positive(dto.AtLeast, path, $"{at}.atLeast", errors);
+                var atLeast = Positive(dto.AtLeast, scope.Path, $"{at}.atLeast", scope.Errors);
                 return item is { } held && atLeast is { } quantity ? new StockAtLeast(held, quantity) : null;
             default:
                 return new ReadingHolds(test switch
@@ -523,43 +595,35 @@ public sealed class JsonContentSource : IContentSource
 
     /// <summary>A <c>make</c>: a recipe or the ordered stock, and how much at a time, always said and never defaulted.</summary>
     private static ProgramStep? MakeOf(
-        ProgramStepDto dto, string path, string at, HashSet<SchematicId> recipes, List<ContentError> errors)
+        ProgramStepDto dto, string at, ProgramScope scope)
     {
-        var before = errors.Count;
-        var make = Named(ProgramMakes, "thing a reactor can make", dto.Make, path, $"{at}.make", errors);
-        var amount = Named(ProgramAmounts, "amount", dto.Amount, path, $"{at}.amount", errors);
-        var runs = amount == ProgramAmount.Batch ? Count(dto.Runs, path, $"{at}.runs", errors) : null;
-        Stray(dto.Runs, amount == ProgramAmount.Fill, path, $"{at}.runs", "fill has no runs.", errors);
-        Stray(
-            dto.Recipe, make == ProgramMake.OrderedStock, path, $"{at}.recipe",
-            "ordered stock is made by the order's own recipe.", errors);
+        var before = scope.Errors.Count;
+        var make = Named(ProgramMakes, "thing a reactor can make", dto.Make, scope.Path, $"{at}.make", scope.Errors);
+        var amount = Named(ProgramAmounts, "amount", dto.Amount, scope.Path, $"{at}.amount", scope.Errors);
+        var runs = amount == ProgramAmount.Batch ? Count(dto.Runs, scope.Path, $"{at}.runs", scope.Errors) : null;
+        scope.Stray(dto.Runs, amount == ProgramAmount.Fill, $"{at}.runs", "fill has no runs.");
+        scope.Stray(dto.Recipe, make == ProgramMake.OrderedStock, $"{at}.recipe", "ordered stock is made by the order's own recipe.");
 
         SchematicId? recipe = null;
-        if (make == ProgramMake.Recipe && Required(dto.Recipe, path, $"{at}.recipe", errors) is { } name)
+        if (make == ProgramMake.Recipe && Required(dto.Recipe, scope.Path, $"{at}.recipe", scope.Errors) is { } name)
         {
             recipe = new SchematicId(name);
-            if (!recipes.Contains(recipe.Value))
+            if (!scope.Recipes.TryGetValue(recipe.Value, out var runsIn))
             {
-                errors.Add(new ContentError(path, $"{at}.recipe", $"names no schematic '{name}'."));
+                scope.Refuse($"{at}.recipe", $"names no schematic '{name}'.");
+            }
+            else if (runsIn != scope.Kind)
+            {
+                scope.Refuse($"{at}.recipe", $"'{name}' does not run in {ProgramText.Kind(scope.Kind)}.");
             }
         }
 
-        if (errors.Count > before)
+        if (scope.Errors.Count > before)
         {
             return null;
         }
 
         return recipe is { } made ? new MakeStep(made, runs) : new MakeOrderedStockStep(runs);
-    }
-
-    /// <summary>A field that is there and has no meaning where it stands, reported rather than ignored.</summary>
-    private static void Stray(
-        object? field, bool stray, string path, string at, string message, List<ContentError> errors)
-    {
-        if (field is not null && stray)
-        {
-            errors.Add(new ContentError(path, at, message));
-        }
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
