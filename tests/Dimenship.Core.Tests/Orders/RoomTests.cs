@@ -910,6 +910,63 @@ public class RoomTests
         RunUntilComplete(engine, order.Id, 1_000);
     }
 
+    /// <summary>
+    /// Final fix wave, item 3: a room waiting for its kit to come in, or for its goods to go home, is short
+    /// of nothing, so it names no postpone reason. Both read InsufficientInputMaterial, which was saved and
+    /// on the snapshot, so any reader of the executor's reason was told the room lacked input it had
+    /// called and was receiving. A room missing material still names it.
+    /// </summary>
+    [Test]
+    public void ARoomWaitingForDeliveryOrForGoodsLeaving_NamesNoPostponeReason_AndOneMissingMaterialStillDoes()
+    {
+        var engine = Shipped.StockedEngine();
+        Program(engine, ReactorA, Basic, 3);
+        Refine(engine, 3);
+        engine.Advance(1);
+        AssertReason(engine, ReactorA, RoomWait.WaitingForDelivery, null);
+
+        var factory = Shipped.StockedEngine();
+        var order = Order(factory, FactoryConstructionUnit, 2_000, AssembleFactoryUnit);
+        var job = Job(factory, order);
+        while (job.CompletedRuns == 0 && factory.State.Clock.Tick < 1_000)
+        {
+            factory.Advance(1);
+        }
+
+        factory.Advance(1);
+        AssertReason(factory, FactoryA, RoomWait.GoodsLeaving, null);
+
+        var (shortOfMetal, _) = PressShortOfMetal();
+        shortOfMetal.Advance(1);
+        AssertReason(shortOfMetal, FactoryA, RoomWait.MissingMaterial, PostponeReason.InsufficientInputMaterial);
+
+        static void AssertReason(SimulationEngine engine, ExecutorId id, RoomWait wait, PostponeReason? reason)
+        {
+            var executor = engine.Snapshot.Executors.Single(e => e.Id == id);
+            Assert.That((executor.Room!.Wait, executor.Status, executor.BlockReason),
+                Is.EqualTo((wait, ExecutorStatus.AllQueuedTasksBlocked, reason)), $"{wait}: the snapshot");
+            Assert.That(Room(engine, id).BlockReason, Is.EqualTo(reason), $"{wait}: the state a save writes");
+        }
+    }
+
+    /// <summary>
+    /// Final fix wave, item 5: a room whose program the catalog does not hold ran the catalog's first
+    /// program instead, in silence. A save naming one is refused at load (CheckDrift) and SetRoomProgram
+    /// refuses one, so only a state built by hand reaches the call; it now stops there, naming the room
+    /// and the program, rather than calling kits by a program the player never chose.
+    /// </summary>
+    [Test]
+    public void ARoomWhoseProgramTheCatalogDoesNotHold_StopsTheCall_NamingTheRoomAndTheProgram_NeverRunsAnother()
+    {
+        var engine = Shipped.StockedEngine();
+        Refine(engine, 3);
+        Room(engine, ReactorA).Program = new ProgramId("no_such_program");
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => engine.Advance(1));
+
+        Assert.That(thrown!.Message, Does.Contain(ReactorA.ToString()).And.Contain("no_such_program"));
+    }
+
     [Test]
     public void AMakerBehindTheWaitingJobInItsOwnRoom_IsNotSomebodyMakingIt()
     {

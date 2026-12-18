@@ -428,7 +428,9 @@ public static class WorldSave
     /// Restores the orders, and reports every way the book and the tasks could disagree rather than
     /// mending one: a job that names no production task with a run count, one in a queue, or another
     /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
-    /// order in that room has; and a haul naming an order or job that is gone. Any of them, loaded,
+    /// order in that room has, or holding more kits than its job has runs left; a haul naming an order or
+    /// job that is gone, or riding no line. (A job in no room that can run it needs the catalog, and is
+    /// checked with the drift.) Any of them, loaded,
     /// would have a room call kits for work nobody ordered or an order wait on a job that cannot run.
     /// </summary>
     private static void Restore(OrdersDto dto, WorldState state, SaveFields read, List<SaveError> errors)
@@ -514,17 +516,45 @@ public static class WorldSave
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
         {
             var facility = state.Vessel.Facilities[i];
-            if (facility.Batch is { } batch
-                && (state.Orders.Owning(batch.Job) is null || state.Tasks.Task(batch.Job)?.ExecutorId != facility.Id))
+            if (facility.Batch is not { } batch)
+            {
+                continue;
+            }
+
+            if (state.Orders.Owning(batch.Job) is null || state.Tasks.Task(batch.Job) is not { } job || job.ExecutorId != facility.Id)
             {
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].batch.job", $"job {batch.Job} is no order's job in '{facility.Id}'."));
+                continue;
+            }
+
+            // The kits a room still holds for its job, unstarted or in the run in hand, are at most the
+            // job's runs left (final fix wave, item 6): a call never takes more than the runs left, and each
+            // finished run takes one from both. More would be material called for runs nobody ordered.
+            // Kits alone are not the measure: they never shrink as runs finish, so a batch of three for a job
+            // of three would read as too many once one run was done.
+            var inHand = facility.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit) ? 1 : 0;
+            var runsLeft = RoomList.RunsLeft(job);
+            if (batch.Kits - batch.Started + inHand > runsLeft)
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].batch.kits",
+                    $"holds {batch.Kits - batch.Started + inHand} kits for job {batch.Job} unstarted or in hand, and the job has {runsLeft} left to run."));
             }
         }
 
         for (var i = 0; i < state.Tasks.All.Count; i++)
         {
             var task = state.Tasks.All[i];
+
+            // A haul rides a line (Decision 5): a haul on a facility or on nothing would never move, and
+            // its cargo, set aside for a call or a delivery, would be held for ever (final fix wave, item 6).
+            if (task.Purpose != HaulPurpose.None && state.Vessel.Transports.All(t => t.Id != task.ExecutorId))
+            {
+                errors.Add(new SaveError(
+                    $"tasks.tasks[{i}].executor", $"is '{task.ExecutorId}', and a {task.Purpose} haul rides a line."));
+            }
+
             if (task.ForOrder is { } forOrder && state.Orders.Find(forOrder) is null)
             {
                 errors.Add(new SaveError($"tasks.tasks[{i}].forOrder", $"names no order {forOrder}."));
@@ -1678,6 +1708,28 @@ public static class WorldSave
             if (order.AssemblyTarget is { } target && state.Vessel.Facilities.All(f => f.Id != target))
             {
                 errors.Add(new SaveError($"orders.orders[{i}].assemblyTarget", $"names no facility '{target}' aboard."));
+            }
+
+            // A job runs in its room for good (Decision 2), so a job in a facility that is no room, or in a
+            // room of the wrong kind for its recipe, would be called for, set stock aside and never run: the
+            // order would wait for ever on work the placing of an order refuses (final fix wave, item 6).
+            foreach (var job in order.Jobs)
+            {
+                if (state.Tasks.Task(job) is not { Script.Action: Produce produce } task
+                    || !catalog.Schematics.TryGet(produce.Schematic, out var schematic))
+                {
+                    continue;
+                }
+
+                if (state.Vessel.Facilities.FirstOrDefault(f => f.Id == task.ExecutorId) is not { } room
+                    || catalog.Facility(room.Archetype) is not { } kind
+                    || !EngineOrderWorld.IsRoom(kind)
+                    || kind.Type != schematic.RequiredFacilityType)
+                {
+                    errors.Add(new SaveError(
+                        $"orders.orders[{i}].jobs",
+                        $"job {job} runs '{produce.Schematic}' in '{task.ExecutorId}', which is no room that can run it."));
+                }
             }
         }
 

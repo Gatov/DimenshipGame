@@ -591,11 +591,13 @@ public class WorldSaveTests
     /// Four orders, ranked third first, the second held, part delivered and bound for a slot, the
     /// fourth complete at once; Factory Alpha on Full Load with a batch of five, three kits called and
     /// one run started, 820 kg of scrap waiting, and a call haul half loaded. The batch, the scrap and
-    /// the haul are written in by hand: nothing makes one until rooms run their programs.
+    /// the haul are written in by hand. The presses are five runs each (80 components), so the batch's
+    /// kits are within the job's runs left, which a load now checks (final fix wave, item 6); at one run
+    /// they were not, and nothing said so.
     /// </summary>
     private static (Order First, Order Second, Order Third, TaskInstance Haul) WithOrders(SimulationEngine engine)
     {
-        var press = new OrderRequest(new ItemAmount(DefaultVessel.Component, 16_000), Recipe: DefaultVessel.PressComponents);
+        var press = new OrderRequest(new ItemAmount(DefaultVessel.Component, 80_000), Recipe: DefaultVessel.PressComponents);
         Order Place(OrderRequest request) => engine.PlaceOrder(engine.PlanOrder(request));
 
         var first = Place(press);
@@ -717,6 +719,10 @@ public class WorldSaveTests
     [TestCase("a standing order with an end", "vessel.facilities[extractor].queue")]
     [TestCase("a standing order of another recipe", "vessel.facilities[extractor].queue")]
     [TestCase("a changeover on the extractor", "vessel.facilities[extractor].switchOverRemaining")]
+    [TestCase("a haul on a facility", "tasks.tasks[haul].executor")]
+    [TestCase("a job on a pad", "orders.orders[2].jobs")]
+    [TestCase("a job in a room of the wrong kind", "orders.orders[2].jobs")]
+    [TestCase("kits beyond the runs left", "vessel.facilities[factory_a].batch.kits")]
     public void AStateNoPlayCouldLeave_IsReportedByPath(string edit, string path)
     {
         // Each one, loaded, would be a room or an order the rules cannot reach: a batch of 100 runs,
@@ -727,10 +733,13 @@ public class WorldSaveTests
         // it down, so it would sit there for good, outside every ledger the player reads. A room reads no
         // queue, so a task in one is work no tick reaches (ruling R30); a facility that is not a room
         // holds at most its standing order, one production of its own recipe with no end, and never
-        // changes over (ruling R31), so any other queue or a changeover under way is the same.
+        // changes over (ruling R31), so any other queue or a changeover under way is the same. A haul
+        // rides a line, a job runs in a room that can run its recipe, and a batch holds no more kits than
+        // its job has runs left (final fix wave, item 6): a haul on a facility never moves, a job on a pad
+        // or in a reactor never runs a press, and kits beyond the runs left are material nobody ordered.
         var catalog = Shipped.Catalog;
         var engine = Shipped.Engine();
-        var (first, _, _, _) = WithOrders(engine);
+        var (first, _, third, haul) = WithOrders(engine);
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
         var state = tree["state"]!;
         var facilities = state["vessel"]!["facilities"]!.AsArray();
@@ -742,6 +751,8 @@ public class WorldSaveTests
         var tasks = state["tasks"]!["tasks"]!.AsArray();
         var job = first.Jobs.Single().Value;
         var jobAt = tasks.Select((t, i) => (t, i)).Single(p => (long)p.t!["id"]! == job).i;
+        var haulAt = tasks.Select((t, i) => (t, i)).Single(p => (long)p.t!["id"]! == haul.Id.Value).i;
+        var thirdJob = tasks.Single(t => (long)t!["id"]! == third.Jobs.Single().Value)!;
         var extractor = facilities[extractorAt]!;
         var standing = (long)extractor["queue"]!.AsArray().Single()!;
         var standingAction = tasks.Single(t => (long)t!["id"]! == standing)!["action"]!;
@@ -776,6 +787,10 @@ public class WorldSaveTests
             case "a standing order with an end": standingAction["runs"] = 5; break;
             case "a standing order of another recipe": standingAction["schematic"] = DefaultVessel.PressComponents.Value; break;
             case "a changeover on the extractor": extractor["switchOverRemaining"] = 10; break;
+            case "a haul on a facility": tasks[haulAt]!["executor"] = DefaultVessel.FactoryA.Value; break;
+            case "a job on a pad": thirdJob["executor"] = DefaultVessel.DockA.Value; break;
+            case "a job in a room of the wrong kind": thirdJob["executor"] = DefaultVessel.ReactorA.Value; break;
+            case "kits beyond the runs left": factory["batch"]!["kits"] = 7; break;
             default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
         }
 
@@ -785,7 +800,8 @@ public class WorldSaveTests
             .Replace("[factory_a]", $"[{factoryAt}]")
             .Replace("[dock_a]", $"[{dockAt}]")
             .Replace("[extractor]", $"[{extractorAt}]")
-            .Replace("[job]", $"[{jobAt}]");
+            .Replace("[job]", $"[{jobAt}]")
+            .Replace("[haul]", $"[{haulAt}]");
         Assert.That(result.Succeeded, Is.False, edit);
         Assert.That(result.Errors.Select(e => e.Path), Has.Member(expected), string.Join("\n", result.Errors));
     }

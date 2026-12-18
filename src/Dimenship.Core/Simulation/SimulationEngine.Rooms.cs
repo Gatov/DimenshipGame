@@ -144,7 +144,13 @@ public sealed partial class SimulationEngine
     {
         var runsLeft = RoomList.RunsLeft(job);
         var readings = new RoomReadings(_storage, room, schematic, runsLeft);
-        var program = Catalog.Program(room.Program) ?? Catalog.Programs[0];
+        // Never another program in its place (final fix wave, item 5): the catalog's first one ran here in
+        // silence. A save naming a program the catalog lacks is refused at load and SetRoomProgram refuses
+        // one, so reaching this is a state built wrong, and the call stops rather than run a program the
+        // player never chose.
+        var program = Catalog.Program(room.Program)
+            ?? throw new InvalidOperationException(
+                $"Room '{room.Id}' runs program '{room.Program}', which the catalog does not hold.");
 
         long kits = Math.Min(ProgramRunner.KitsToCall(program, room.BatchRuns, readings), runsLeft);
         foreach (var input in schematic.Inputs)
@@ -899,9 +905,14 @@ public sealed partial class SimulationEngine
     /// Says why a room is not working, or that it is, and the status and reason the shell's executor
     /// readings take from it: the card and the status bar read <see cref="ExecutorStatus"/> and
     /// <see cref="FacilityInstance.BlockReason"/> through <c>ExecutorCondition</c>, so each wait is given
-    /// the reading closest to it. Waiting for delivery reads as waiting on input, and so do goods
-    /// leaving: the room waits for its kit to come in, and the reading for a full destination would
-    /// name the fault the goods-leaving wait exists to deny.
+    /// the reading closest to it. Waiting for delivery and goods leaving name no postpone reason: the room
+    /// is short of nothing, its kit is coming in or its goods are going home, and the reading for a full
+    /// destination would name the fault the goods-leaving wait exists to deny. Both read
+    /// InsufficientInputMaterial, saved and on the snapshot, which told any reader of the executor's reason
+    /// that the room lacked input it had called (final fix wave, item 3). Only material missing names it.
+    /// A room's status stays AllQueuedTasksBlocked with no reason, which nothing reads by its reason: the
+    /// card reads the room's wait (<c>ExecutorCondition</c>) and utilization counts it by its wait
+    /// (<see cref="UtilizationWindow.CategoryOf(RoomWait)"/>).
     /// </summary>
     private static void SetWait(FacilityInstance room, RoomWait wait, ItemAmount? missing = null, bool somebodyIsMakingIt = false)
     {
@@ -914,8 +925,8 @@ public sealed partial class SimulationEngine
             RoomWait.NoOrders => (ExecutorStatus.NoTasksQueued, null),
             RoomWait.ChangingOver => (ExecutorStatus.SwitchingOver, null),
             RoomWait.OrdersHeld => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
-            RoomWait.WaitingForDelivery or RoomWait.MissingMaterial or RoomWait.GoodsLeaving
-                => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientInputMaterial),
+            RoomWait.WaitingForDelivery or RoomWait.GoodsLeaving => (ExecutorStatus.AllQueuedTasksBlocked, null),
+            RoomWait.MissingMaterial => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientInputMaterial),
             RoomWait.StorageFull => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.DestinationFull),
             RoomWait.NoPower => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientEnergy),
             _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, "A room wait with no reading."),

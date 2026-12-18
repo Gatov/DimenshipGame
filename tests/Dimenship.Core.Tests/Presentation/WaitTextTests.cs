@@ -377,10 +377,11 @@ public class WaitTextTests
     }
 
     [Test]
-    public void APlanShortOfAnItemALockedRecipeMakes_SaysNobodyIsMakingIt_NotThatNothingAboardDoes()
+    public void APlanShortOfAnItemARecipeMakes_SaysNobodyIsMakingIt_NotThatNothingAboardDoes()
     {
-        // The same test as the room's: a recipe in the catalog makes it, so it can be made aboard once
-        // the recipe is opened; nothing is making it for this plan.
+        // The same test as the room's: a recipe in the catalog makes components (pressing), so they can be
+        // made aboard; nothing is making them for this plan. The name once said the recipe was locked,
+        // which the fixture never made it (final fix wave, item 7).
         var plan = Plan(new ItemAmount(DefaultVessel.Module, 1_000), shortages: new[] { new Shortage(DefaultVessel.Component, 2_000) });
 
         Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog),

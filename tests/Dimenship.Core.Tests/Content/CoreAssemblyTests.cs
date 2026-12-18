@@ -28,11 +28,14 @@ public class CoreAssemblyTests
     }
 
     [Test]
-    public void TheKernel_ContainsNoFloatOrDouble()
+    public void TheKernel_ContainsNoFloatDoubleOrDecimal()
     {
         // Ratios are permille integers, and every quantity is in milli-units. A float in the
         // kernel is a determinism bug waiting for a platform difference: two machines replaying
         // the same tick have to reach the same number, and floating point does not promise that.
+        // Decimal is held out too (integers only, decimal included): it is deterministic, but a
+        // fractional quantity in the kernel is a second number system beside milli-units, rounded
+        // where the integers are exact, and the guard let one through until the final fix wave.
         var offenders = new List<string>();
 
         foreach (var type in Core.GetTypes())
@@ -98,6 +101,6 @@ public class CoreAssemblyTests
             bare = bare.GetElementType()!;
         }
 
-        return bare == typeof(float) || bare == typeof(double);
+        return bare == typeof(float) || bare == typeof(double) || bare == typeof(decimal);
     }
 }
