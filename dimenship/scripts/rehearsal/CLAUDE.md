@@ -35,7 +35,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   timeout for a craft that never left. The site `OptionButton`'s `PickSite`, LOAD and the retry of LAUNCH
   after F8 are gone, because nothing waits now. A move answers its own reason when it fails, never a
   caller's guess. One workaround remains, and it prints a `rehearsal:` line when it acts, so a regression
-  shows on the console and is not absorbed: it presses Space when the clock reads PAUSED. It reads a demo overlay that has freed itself as the demo finishing
+  shows on the console and is not absorbed: it presses Space when the clock reads PAUSED (since a Campaign's clock no longer pauses on an order's completion, `SimulationDriver.KeepsRunning`, that now happens only after a jump or the presenter's own pause). It reads a demo overlay that has freed itself as the demo finishing
   only when the last beat was on screen, and one gone earlier stops the run (`the demo overlay closed
   in rift`), and it honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
   because the settings applier overwrites the window size at startup. `tools/rehearse.sh OUT_DIR

@@ -42,6 +42,17 @@ public sealed partial class SimulationDriver : Node
     /// </summary>
     private long _lastCheckedEventTotal;
 
+    /// <summary>
+    /// Set for a presenter's or player's Campaign: the game itself never stops the clock. A finished
+    /// order drops the speed to ×1 instead of pausing, because a presenter who has to press Space
+    /// after every completion is switching the clock back on in front of an audience, and the
+    /// audience watches the switching. The player's own PAUSE, a fault, a jump (which lands paused)
+    /// and the campaign intro's pause are not the game's doing and are unchanged. Off in Free play,
+    /// where a completion is the player's next turn and pausing on it is the rule
+    /// (<see cref="CheckOrderCompleted"/>).
+    /// </summary>
+    public bool KeepsRunning { get; set; }
+
     public WorldSnapshot Snapshot => _engine.Snapshot;
 
     public int Speed => Speeds[_speedIndex];
@@ -282,7 +293,17 @@ public sealed partial class SimulationDriver : Node
         {
             if (events[i].Code == EventCode.OrderCompleted)
             {
-                PauseForCompletion();
+                if (KeepsRunning)
+                {
+                    // Reset, not pause: ×1 whether it was ×5, ×30 or already ×1. The fraction of a
+                    // tick is kept, because nothing stopped.
+                    SetIndex(1);
+                }
+                else
+                {
+                    PauseForCompletion();
+                }
+
                 return;
             }
         }

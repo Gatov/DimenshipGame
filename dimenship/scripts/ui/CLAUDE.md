@@ -122,7 +122,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   The UX review spec named above
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
   `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
-  headings no longer use `StateWarn`. A new campaign starts paused, and a concept view's
+  headings no longer use `StateWarn`. A new Free play starts paused; **a Campaign (the demo shell) starts at ×1 and never stops itself**
+  (`SimulationDriver.KeepsRunning`: a finished order resets the speed to ×1 where Free play pauses, so a presenter
+  never restarts the clock in front of an audience; a jump still lands paused, and the player's own PAUSE is unchanged),
+  and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
 - **The inspector builds an unbuilt slot itself** (U4,
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
