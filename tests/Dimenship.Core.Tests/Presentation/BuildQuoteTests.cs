@@ -94,11 +94,34 @@ public class BuildQuoteTests
     {
         // Ordinary intermediates travel producer, hold, consumer. The intermediate's call out of the
         // hold is the order moving its own output, not a cost, and quoting it charged the build twice.
+        var quote = Quote(SmeltsItsMetal(FacilityType.Factory), SlotStorage, Slot, Unit);
+
+        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(new ItemId("ore_raw"), 2000) }));
+        Assert.That(quote.MadeAt, Is.EqualTo(Factory));
+        Assert.That(quote.Raws, Is.Empty, "no reactor makes any of it");
+    }
+
+    [Test]
+    public void AUnitWhoseInputAReactorMakes_IsQuotedWithItsRaws_AsThePlanLists()
+    {
+        var quote = Quote(SmeltsItsMetal(FacilityType.MatterReactor), SlotStorage, Slot, Unit);
+
+        Assert.That(quote.Raws, Is.EqualTo(new[]
+        {
+            new RawNeed(Metal, 400, 0, RawSource.Reactors),
+            new RawNeed(new ItemId("ore_raw"), 2000, 2000, RawSource.InStorage),
+        }));
+        Assert.That((quote.FromHold, quote.MadeAt), Is.EqualTo((Array.Empty<ItemAmount>(), (ExecutorId?)Factory)), "the order takes nothing by itself");
+    }
+
+    /// <summary>The unit's metal smelted aboard from ore in the hold, in a room of <paramref name="kind"/>.</summary>
+    private static SimulationEngine SmeltsItsMetal(FacilityType kind)
+    {
         var ore = new ItemId("ore_raw");
         var smelt = new SchematicId("smelt_metal");
         var refinery = new ExecutorId("refinery");
         var refineryStorage = new StorageId("refinery_storage");
-        var engine = new WorldBuilder()
+        return new WorldBuilder()
             .Item(Unit)
             .Item(Metal)
             .Item(ore)
@@ -106,11 +129,11 @@ public class BuildQuoteTests
             .Storage(FactoryStorage)
             .Storage(SlotStorage)
             .Storage(refineryStorage)
-            .Schematic(smelt, new ItemAmount(Metal, 400), FacilityType.MatterReactor, effort: 800,
+            .Schematic(smelt, new ItemAmount(Metal, 400), kind, effort: 800,
                 inputs: new ItemAmount(ore, 2000))
             .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory, effort: 1600,
                 inputs: new ItemAmount(Metal, 400))
-            .Producer(refinery, FacilityType.MatterReactor, null, storage: refineryStorage)
+            .Producer(refinery, kind, null, storage: refineryStorage)
             .Producer(Factory, FacilityType.Factory, null, storage: FactoryStorage)
             .Producer(Slot, FacilityType.MissionDock, null,
                 storage: SlotStorage, builtAtStart: false, constructionUnit: Unit)
@@ -120,11 +143,6 @@ public class BuildQuoteTests
             .Transport(new ExecutorId("return"), FactoryStorage, Hold, throughputPerTick: 50)
             .Transport(new ExecutorId("deliver"), Hold, SlotStorage, throughputPerTick: 50)
             .Engine();
-
-        var quote = Quote(engine, SlotStorage, Slot, Unit);
-
-        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(ore, 2000) }));
-        Assert.That(quote.MadeAt, Is.EqualTo(Factory));
     }
 
     [Test]

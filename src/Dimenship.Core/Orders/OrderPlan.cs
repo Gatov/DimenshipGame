@@ -64,6 +64,33 @@ public sealed record Shortage(ItemId Item, long Quantity);
 public sealed record StockUse(ItemId Item, long Quantity, IReadOnlyList<OrderId> AlsoCountedOnBy);
 
 /// <summary>
+/// Where a raw material an order takes has to come from (reactor program spec, Decision 1), so the plan says
+/// before it is approved whether to mine.
+/// </summary>
+public enum RawSource
+{
+    /// <summary>Storage has all of it free.</summary>
+    InStorage,
+
+    /// <summary>The reactors have to make the rest.</summary>
+    Reactors,
+
+    /// <summary>Storage lacks some, and either a miner brings it or the reactors do without it, slowly, from what the vessel gathers by itself.</summary>
+    MineOrWait,
+
+    /// <summary>Storage lacks some, and something that needs it can be made from nothing else.</summary>
+    MineOnly,
+}
+
+/// <summary>
+/// One raw material of an order (reactor program spec, Decision 1): what its factory jobs take of something a
+/// reactor makes, or what making what is missing takes of a mined one, in whole runs.
+/// <paramref name="InStorage"/> is how much of <paramref name="Needed"/> storage has free, never more than
+/// it. Other orders' needs are not counted, because the reactors count every order together and make more.
+/// </summary>
+public sealed record RawNeed(ItemId Item, long Needed, long InStorage, RawSource Source);
+
+/// <summary>
 /// A request planned against storage as it stands: the jobs that make it, makers first, what only
 /// mining can bring, what it takes from storage, whether it would overfill storage, and when it is
 /// expected done (Decisions 1, 3, 5 and 6).
@@ -81,4 +108,11 @@ public sealed record OrderPlan(
     IReadOnlyList<StockUse> Uses,
     bool WillOverfillStorage,
     long EstimatedTicks,
-    string? Refusal);
+    string? Refusal)
+{
+    /// <summary>
+    /// What the order takes that reactors make, in the order it was first needed, then what making the
+    /// missing part of it takes. Empty for an order of something a reactor makes, which lists its own job.
+    /// </summary>
+    public IReadOnlyList<RawNeed> Raws { get; init; } = Array.Empty<RawNeed>();
+}

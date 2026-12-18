@@ -60,7 +60,6 @@ public class ChangingYourMindTests
     public void Holding_FinishesTheRun_AndSendsTheRestOfTheBatchBack_LosingNothing()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 5);
         var order = Refine(engine, 5);
         var job = Job(engine, order);
         var mix = InHold(engine, MatterMix);
@@ -105,7 +104,7 @@ public class ChangingYourMindTests
         engine.Advance(1);
 
         Assert.That(Room(engine, ReactorA).Batch!.Job, Is.EqualTo(job.Id));
-        Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(1));
+        Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(3), "a stock order is called in batches of up to ten");
         RunUntilComplete(engine, order.Id, 300);
         Assert.That(job.CompletedRuns, Is.EqualTo(3));
     }
@@ -255,7 +254,7 @@ public class ChangingYourMindTests
     {
         var engine = WithHold(new ItemAmount(MatterMix, Kit));
         engine.Advance(3);
-        Assert.That((Room(engine, ReactorA).Wait, Room(engine, FactoryA).Wait), Is.EqualTo((RoomWait.NoOrders, RoomWait.NoOrders)),
+        Assert.That((Room(engine, ReactorA).Wait, Room(engine, FactoryA).Wait), Is.EqualTo((RoomWait.NothingNeeded, RoomWait.NoOrders)),
             "fixture: no room has a job");
         var tick = engine.State.Clock.Tick;
         var time = engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Utilization;
@@ -303,23 +302,24 @@ public class ChangingYourMindTests
 
     /// <summary>
     /// The same when it is a higher order's delivery that takes the stock: the call phase sends an order's
-    /// delivery right after its own rooms have called, before any lower order's rooms.
+    /// delivery right after its own rooms have called, before any lower order's rooms. Reactors have called
+    /// before either, so the room below is a factory, wanting the Components the delivery takes.
     /// </summary>
     [Test]
     public void AHigherOrdersDelivery_TakesTheLastKit_WhilePaused_AndTheRoomBelowReadsWhatItLacks()
     {
-        var engine = WithHold(new ItemAmount(MatterMix, Kit));
-        var sent = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, Kit), FactoryABuffer));
+        var engine = WithHold(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 1_000));
+        var sent = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 16_000), ReactorBBuffer));
         Assert.That((sent.Refusal, sent.Jobs.Count), Is.EqualTo(((string?)null, 0)), "fixture: a delivery of what the hold has");
         Accept(engine, new PlaceOrder(sent));
-        Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
-        var alpha = Reading(engine, ReactorA);
+        Order(engine, Module, 4_000, AssembleModules, FactoryA);
+        var alpha = Reading(engine, FactoryA);
 
-        Assert.That((alpha.Wait, alpha.Missing?.Item), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix)));
+        Assert.That((alpha.Wait, alpha.Missing?.Item), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component)));
 
         engine.Advance(1);
 
-        Assert.That(Reading(engine, ReactorA), Is.EqualTo(alpha), "the tick reads it alike");
+        Assert.That(Reading(engine, FactoryA), Is.EqualTo(alpha), "the tick reads it alike");
         Assert.That(OrderEngine.Hauls(engine, HaulPurpose.Delivery), Has.Count.EqualTo(1), "fixture: the delivery took the kit");
     }
 
@@ -355,7 +355,7 @@ public class ChangingYourMindTests
     {
         "rooms empty", "mid-changeover", "mid-batch", "waiting for material", "storage full", "order held",
         "order cancelled", "two rooms contending", "a batch takes the last kits", "a delivery takes the last kit",
-        "changeover abandoned",
+        "changeover abandoned", "two reactors on one need", "two reactors and one kit for a need",
     };
 
     /// <summary>
@@ -475,7 +475,6 @@ public class ChangingYourMindTests
             case "mid-batch":
             {
                 var engine = Shipped.StockedEngine();
-                Program(engine, ReactorA, BasicReactor, 3);
                 Refine(engine, 3);
                 Until(engine, () => Room(engine, ReactorA) is { Batch: not null, Wait: RoomWait.WaitingForDelivery }, "a batch waits for its kits");
                 return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
@@ -517,7 +516,6 @@ public class ChangingYourMindTests
             case "order held":
             {
                 var engine = Shipped.StockedEngine();
-                Program(engine, ReactorA, BasicReactor, 3);
                 var order = Refine(engine, 3);
                 Until(engine, () => Room(engine, ReactorA) is { Batch: not null, Wait: RoomWait.WaitingForDelivery }, "a batch waits for its kits");
                 return (engine, new HoldOrder(order.Id));
@@ -541,19 +539,18 @@ public class ChangingYourMindTests
 
             case "a batch takes the last kits":
             {
-                // Two kits, and Alpha's batch of two calls both: Beta reads what it lacks only if the
+                // Two kits, and Alpha's batch calls both: Beta reads what it lacks only if the
                 // reading counts a call by its kits, as the call sets them aside.
                 var engine = WithReactorBeta(new ItemAmount(MatterMix, 2 * Kit));
-                Program(engine, ReactorA, BasicReactor, 2);
                 Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
                 return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorB));
             }
 
             case "a delivery takes the last kit":
             {
-                var engine = WithHold(new ItemAmount(MatterMix, Kit));
-                Accept(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, Kit), FactoryABuffer))));
-                return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorA));
+                var engine = WithHold(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 1_000));
+                Accept(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 16_000), ReactorBBuffer))));
+                return (engine, Placing(engine, Module, 4_000, AssembleModules, FactoryA));
             }
 
             case "changeover abandoned":
@@ -563,6 +560,22 @@ public class ChangingYourMindTests
                 engine.Advance(1);
                 Accept(engine, new HoldOrder(technical.Id));
                 return (engine, Placing(engine, BasicMetals, 50_000, SeparateBasic, ReactorA));
+            }
+
+            case "two reactors on one need":
+            {
+                // One press wants 80 kg of metal: Alpha's two runs cover it, and Beta reads that nothing is
+                // needed only if the reading counts what Alpha will make, as its batch will be counted.
+                var engine = WithReactorBeta(new ItemAmount(MatterMix, 10 * Kit));
+                return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
+            }
+
+            case "two reactors and one kit for a need":
+            {
+                // The same need with one kit: Alpha calls it, and Beta reads what it lacks only if the
+                // reading takes Alpha's kit out of storage, as the call sets it aside.
+                var engine = WithReactorBeta(new ItemAmount(MatterMix, Kit));
+                return (engine, Placing(engine, Component, 16_000, PressComponents, FactoryA));
             }
 
             default:
@@ -594,7 +607,6 @@ public class ChangingYourMindTests
     public void AReactorsRun_FinishesAfterACancel()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 3);
         var order = Refine(engine, 3);
         var job = Job(engine, order);
         var mix = InHold(engine, MatterMix);
@@ -754,7 +766,7 @@ public class ChangingYourMindTests
         var engine = Shipped.StockedEngine();
         var held = Refine(engine, 2);
         var running = Refine(engine, 1);
-        var done = Order(engine, BasicMetals, 1_000);
+        var done = Order(engine, MatterMix, 1_000);
         Assert.That(done.State, Is.EqualTo(OrderState.Complete), "fixture: storage covers it at once");
         Accept(engine, new HoldOrder(held.Id));
         engine.Advance(3);

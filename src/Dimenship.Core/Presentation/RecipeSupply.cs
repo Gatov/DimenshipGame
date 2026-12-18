@@ -10,7 +10,7 @@ public enum InputSource
     /// <summary>Storage's free stock covers it; the plan makes none.</summary>
     Held,
 
-    /// <summary>A job makes it, and nothing that making needs is short.</summary>
+    /// <summary>A job makes it, or a reactor will because the order needs it, and nothing that making needs is short.</summary>
     Made,
 
     /// <summary>
@@ -22,7 +22,8 @@ public enum InputSource
 
 /// <summary>
 /// One input of a recipe, for one run, and where the plan gets it. <see cref="MadeFrom"/> names the
-/// inputs of the recipe the plan chose to make it with, in that recipe's order, while
+/// inputs of the recipe it is made with, in that recipe's order: the plan's job's, or for what a reactor
+/// makes, the recipe storage can pay for now, else the one fed by what the vessel gathers by itself. While
 /// <see cref="Source"/> is <see cref="InputSource.Made"/>, and is empty otherwise.
 /// </summary>
 public sealed record InputSupply(ItemAmount Input, InputSource Source, IReadOnlyList<ItemId> MadeFrom);
@@ -44,6 +45,10 @@ public sealed record InputSupply(ItemAmount Input, InputSource Source, IReadOnly
 /// a shortage names it or anything the jobs beneath it consume. A passively made input is neither job
 /// nor shortage in an order plan, so it reads held; an input made from it reads made from it. It read
 /// the old plans' draft the same way until the draft went with the plans (Task 12).
+/// </para>
+/// <para>
+/// What a reactor makes has no job in the plan either, and is read off <see cref="OrderPlan.Raws"/>: held
+/// when storage has it all, short when only mining can bring what making it takes, and made otherwise.
 /// </para>
 /// </summary>
 public static class RecipeSupply
@@ -77,7 +82,7 @@ public static class RecipeSupply
             {
                 foreach (var input in frontier.Pop().Inputs)
                 {
-                    if (missing.Contains(input.Item))
+                    if (missing.Contains(input.Item) || OfReactors(plan, input.Item, schematics) is { Source: InputSource.Short })
                     {
                         return true;
                     }
@@ -95,7 +100,11 @@ public static class RecipeSupply
         var supply = new List<InputSupply>(recipe.Inputs.Count);
         foreach (var input in recipe.Inputs)
         {
-            if (MakerOf(input.Item) is not { } maker)
+            if (OfReactors(plan, input.Item, schematics) is { } reactors)
+            {
+                supply.Add(new InputSupply(input, reactors.Source, reactors.MadeFrom));
+            }
+            else if (MakerOf(input.Item) is not { } maker)
             {
                 supply.Add(new InputSupply(
                     input, missing.Contains(input.Item) ? InputSource.Short : InputSource.Held, Array.Empty<ItemId>()));
@@ -112,4 +121,49 @@ public static class RecipeSupply
 
         return supply;
     }
+
+    /// <summary>Where the plan gets something a reactor makes, or null when it lists no need of it.</summary>
+    private static (InputSource Source, IReadOnlyList<ItemId> MadeFrom)? OfReactors(
+        OrderPlan plan, ItemId item, SchematicCatalog schematics)
+    {
+        if (plan.Raws.FirstOrDefault(r => r.Item == item) is not { Source: var source }
+            || source is not (RawSource.InStorage or RawSource.Reactors))
+        {
+            return null;
+        }
+
+        if (source == RawSource.InStorage)
+        {
+            return (InputSource.Held, Array.Empty<ItemId>());
+        }
+
+        foreach (var recipe in ReactorRecipes(item, schematics))
+        {
+            foreach (var needed in recipe.Inputs)
+            {
+                switch (plan.Raws.FirstOrDefault(r => r.Item == needed.Item)?.Source)
+                {
+                    case RawSource.InStorage:
+                        return (InputSource.Made, recipe.Inputs.Select(i => i.Item).ToList());
+                    case RawSource.MineOnly:
+                        return (InputSource.Short, Array.Empty<ItemId>());
+                }
+            }
+        }
+
+        return (InputSource.Made, GatheredInputs(item, schematics));
+    }
+
+    /// <summary>
+    /// What a reactor can make the item from with nothing mined: the inputs of its first recipe fed only by
+    /// what the vessel gathers by itself, or none when it has no such recipe.
+    /// </summary>
+    internal static IReadOnlyList<ItemId> GatheredInputs(ItemId item, SchematicCatalog schematics) =>
+        ReactorRecipes(item, schematics)
+            .Where(r => r.Inputs.All(i => schematics.ForOutput(i.Item).Any(s => s.RequiredFacilityType == FacilityType.Extractor)))
+            .Select(r => (IReadOnlyList<ItemId>)r.Inputs.Select(i => i.Item).ToList())
+            .FirstOrDefault() ?? Array.Empty<ItemId>();
+
+    private static IEnumerable<SchematicDefinition> ReactorRecipes(ItemId item, SchematicCatalog schematics) =>
+        schematics.ForOutput(item).Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly);
 }

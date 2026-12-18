@@ -530,6 +530,8 @@ public sealed class JsonContentSource : IContentSource
                 break;
 
             default:
+                // A reactor works from what every order needs, so it has no job whose kits it could get.
+                scope.Stray(dto.Get, scope.Kind == FacilityType.MatterReactor, $"{at}.get", "only a factory's program has get.");
                 step = Named(ProgramGets, "thing a room can get", dto.Get, scope.Path, $"{at}.get", scope.Errors) switch
                 {
                     ProgramGet.Batch => new GetBatchStep(),

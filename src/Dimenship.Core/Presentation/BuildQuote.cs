@@ -36,6 +36,12 @@ public sealed record BuildQuote(
     /// <summary>The order plan's warnings in the player's words.</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// What the build takes that reactors make, and what making it takes (<see cref="OrderPlan.Raws"/>): no
+    /// part of <see cref="FromHold"/> beyond what storage has, because the order does not make the rest.
+    /// </summary>
+    public IReadOnlyList<RawNeed> Raws { get; init; } = Array.Empty<RawNeed>();
+
     /// <summary>Why the order plan cannot be placed, in the kernel's words, or null.</summary>
     public string? Refusal { get; init; }
 
@@ -68,6 +74,7 @@ public sealed record BuildQuote(
             plan.EstimatedTicks)
         {
             Notes = WaitText.Warnings(plan, snapshot, catalog),
+            Raws = plan.Raws,
             Refusal = plan.Refusal,
         };
     }

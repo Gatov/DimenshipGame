@@ -94,6 +94,14 @@ internal static class OrderEngine
         return new SimulationEngine(Shipped.Catalog, state);
     }
 
+    /// <summary>The same, with Factory Beta built, so two rooms can want one kit by their orders' rank.</summary>
+    public static SimulationEngine WithFactoryBeta(params ItemAmount[] stock)
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(stock));
+        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
+        return new SimulationEngine(Shipped.Catalog, state);
+    }
+
     public static long InHold(SimulationEngine engine, ItemId item) =>
         engine.Available(engine.State.Vessel.Hold, item);
 }

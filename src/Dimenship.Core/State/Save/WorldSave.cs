@@ -48,15 +48,15 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 7 carries the room programs: the orders and their rank, each
-    /// room's program, batch size, batch and scrap waiting, and what each kernel haul is for (room
-    /// programs spec). <b>Every older save is refused, and nothing upgrades one</b> (the owner,
-    /// 2026-12-16): a version 6 world is plans, claims and queues, and no order, batch or rank could be
-    /// made from them without guessing, while no released build wrote a player save and the demo's
-    /// checkpoints are re-recorded by a tool. The upgraders that read versions 1 to 5 went with it. A
-    /// newer save is refused too.
+    /// The format's version. Version 8 is the world in which reactors run on need (reactor program spec): a
+    /// reactor's batch may be for a job no order owns. Version 7 carried the room programs: the orders and
+    /// their rank, each room's program, batch size, batch and scrap waiting, and what each kernel haul is
+    /// for. <b>Every older save is refused, and nothing upgrades one</b> (the owner, 2026-12-16 and
+    /// 2026-12-18): a version 7 world's orders carry reactor jobs, which would be made as stock beside what
+    /// the reactors now make for the same orders, while no released build wrote a player save and the
+    /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(
@@ -428,8 +428,9 @@ public static class WorldSave
     /// Restores the orders, and reports every way the book and the tasks could disagree rather than
     /// mending one: a job that names no production task with a run count, one in a queue, or another
     /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
-    /// order in that room has, or holding more kits than its job has runs left; a haul naming an order or
-    /// job that is gone, or riding no line. (A job in no room that can run it needs the catalog, and is
+    /// order in that room has and that is not the batch's own (<see cref="IsForBatchAlone"/>), or holding more
+    /// kits than its job has runs left; a haul naming an order or job that is gone, or riding no line; a
+    /// production nothing names, which no tick would ever run or forget. (A job in no room that can run it needs the catalog, and is
     /// checked with the drift.) Any of them, loaded,
     /// would have a room call kits for work nobody ordered or an order wait on a job that cannot run.
     /// </summary>
@@ -513,6 +514,7 @@ public static class WorldSave
 
         state.Orders.Restore(orders, ranked);
 
+        var batchJobs = state.Vessel.Facilities.Where(f => f.Batch is not null).Select(f => f.Batch!.Job).ToHashSet();
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
         {
             var facility = state.Vessel.Facilities[i];
@@ -521,7 +523,8 @@ public static class WorldSave
                 continue;
             }
 
-            if (state.Orders.Owning(batch.Job) is null || state.Tasks.Task(batch.Job) is not { } job || job.ExecutorId != facility.Id)
+            if (state.Tasks.Task(batch.Job) is not { } job || job.ExecutorId != facility.Id
+                || (state.Orders.Owning(batch.Job) is null && !IsForBatchAlone(state, job, batch)))
             {
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].batch.job", $"job {batch.Job} is no order's job in '{facility.Id}'."));
@@ -560,12 +563,29 @@ public static class WorldSave
                 errors.Add(new SaveError($"tasks.tasks[{i}].forOrder", $"names no order {forOrder}."));
             }
 
-            if (task.ForJob is { } forJob && state.Orders.Owning(forJob) is null)
+            if (task.ForJob is { } forJob && state.Orders.Owning(forJob) is null && !batchJobs.Contains(forJob))
             {
                 errors.Add(new SaveError($"tasks.tasks[{i}].forJob", $"names no order's job {forJob}."));
             }
+
+            if (task.Script.Action is Produce && state.Orders.Owning(task.Id) is null && !batchJobs.Contains(task.Id)
+                && !state.Tasks.Retired.Contains(task.Id) && Queued(state, task.Id) is null)
+            {
+                errors.Add(new SaveError(
+                    $"tasks.tasks[{i}]", $"job {task.Id} is no order's, no batch's and in no queue, so nothing would ever run it."));
+            }
         }
     }
+
+    /// <summary>
+    /// Whether a job is one a reactor made for this batch alone (reactor program spec, Decision 2): a
+    /// production of exactly the kits called, in no queue and not finished with. One of other runs could
+    /// never end with its batch, and would be forgotten with runs still to make. That its room is a reactor
+    /// needs the catalog, and is checked with the drift.
+    /// </summary>
+    private static bool IsForBatchAlone(WorldState state, TaskInstance job, Batch batch) =>
+        job.Script.Action is Produce { Runs: { } runs } && runs == batch.Kits
+        && !state.Tasks.Retired.Contains(job.Id) && Queued(state, job.Id) is null;
 
     /// <summary>What is wrong with the program a facility was saved on, or null when it is one of its own kind.</summary>
     private static string? ProgramDrift(ContentCatalog catalog, FacilityInstance facility)
@@ -1753,6 +1773,22 @@ public static class WorldSave
                         $"orders.orders[{i}].jobs",
                         $"job {job} runs '{produce.Schematic}' in '{task.ExecutorId}', which is no room that can run it."));
                 }
+            }
+        }
+
+        // A batch for no order's job is a reactor's for what is needed. A factory works for orders alone.
+        for (var i = 0; i < state.Vessel.Facilities.Count; i++)
+        {
+            var facility = state.Vessel.Facilities[i];
+            if (facility.Batch is { } batch && state.Orders.Owning(batch.Job) is null
+                && state.Tasks.Task(batch.Job) is { Script.Action: Produce produce }
+                && catalog.Schematics.TryGet(produce.Schematic, out var made)
+                && catalog.Facility(facility.Archetype) is { } kind
+                && (kind.Type != FacilityType.MatterReactor || made.RequiredFacilityType != kind.Type))
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].batch.job",
+                    $"job {batch.Job} runs '{produce.Schematic}' in '{facility.Id}' for no order, which only a reactor that can run it does."));
             }
         }
 

@@ -110,11 +110,10 @@ public class RecipeOrderTests
     [Test]
     public void Progress_CountsTheOrdersFinishedSteps_AndIsNullBeforeAndAfter()
     {
-        // After Pad 1 the hold has too little metal for a miner, so its order refines some first: two
-        // jobs, the metal and the bot.
+        // A robot frame is three factory jobs: its components, its modules and itself. What the reactor
+        // makes for them is no step of the order's.
         var engine = Shipped.Engine();
-        ShippedPads.Build(engine, DefaultVessel.DockA);
-        var bot = DefaultVessel.ExtractionBot;
+        var bot = new ItemId("robot_frame");
 
         Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "before any order");
 
@@ -124,7 +123,7 @@ public class RecipeOrderTests
         Assert.That(progress, Is.Not.Null);
         var first = progress!.Value;
         Assert.That(first.Done, Is.EqualTo(0));
-        Assert.That(first.Total, Is.GreaterThan(1), "an order is several jobs: the metal refined, then the bot");
+        Assert.That(first.Total, Is.GreaterThan(1), "an order is several jobs: the components, the modules, then the frame");
 
         var seen = new List<int> { first.Done };
         for (var i = 0; i < 3_000 && RecipeOrder.UnderWay(engine.Snapshot, bot); i++)

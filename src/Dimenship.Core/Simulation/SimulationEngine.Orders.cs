@@ -71,6 +71,11 @@ public sealed partial class SimulationEngine
             ?? (request.AssemblyTarget is { } slot ? _facilitiesById[slot].LocalStorage : null);
         if (sentTo is { } to && to != State.Vessel.Hold && _orders.HangarFor(request.Goal.Item) is null)
         {
+            if (_needs.ReactorGoods.Contains(request.Goal.Item))
+            {
+                throw new ArgumentException(OrderPlanner.ToStorageOnly(_orders.LabelOf(request.Goal.Item)));
+            }
+
             RequireDeliverable(request.Goal, to);
         }
 

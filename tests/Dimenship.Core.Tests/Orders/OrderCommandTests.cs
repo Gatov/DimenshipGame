@@ -38,7 +38,7 @@ public class OrderCommandTests
         // Moved from the old RecipeChoiceTests.ACommittedOrder_NeverChangesItsRecipe (Task 12): the
         // recipe is chosen when the order is planned, and placing records it; nothing replans it later.
         var engine = Shipped.Engine();
-        var goal = new ItemAmount(BasicMetals, engine.Available(ResourceStorage, BasicMetals) + 50_000);
+        var goal = new ItemAmount(BasicMetals, 50_000);
         var placed = Place(engine, new OrderRequest(goal));
         Assert.That(Recipes(engine, placed), Is.EqualTo(new[] { SeparateBasic }), "fixture: Matter Mix pays for it");
 
@@ -231,10 +231,11 @@ public class OrderCommandTests
     [Test]
     public void AnOrderStorageAlreadyCovers_IsCompleteAtOnce()
     {
-        // The shipped hold opens with 6,200 kg of Basic Metals.
-        var engine = Shipped.Engine();
+        // Components, which a factory makes. What a reactor makes is a stock order, made in full whatever
+        // storage holds (ReactorTests.AStockOrder_MakesItsFullAmount_WhateverStorageHolds).
+        var engine = OrderEngine.WithHold(new ItemAmount(Component, 2_000));
 
-        var order = Place(engine, new OrderRequest(new ItemAmount(BasicMetals, 1_000_000)));
+        var order = Place(engine, new OrderRequest(new ItemAmount(Component, 1_000)));
 
         Assert.That(order.Jobs, Is.Empty);
         Assert.That(order.State, Is.EqualTo(OrderState.Complete));
@@ -353,7 +354,7 @@ public class OrderCommandTests
 
     /// <summary>
     /// Stock outside the main storage is not supply: Basic Metals put by hand in Factory Alpha's room
-    /// are not counted, and a press still has its metal made.
+    /// are not counted, and a press still needs all its metal from the reactors.
     /// </summary>
     [Test]
     public void StockInARoom_IsNotSupply()
@@ -363,7 +364,8 @@ public class OrderCommandTests
 
         var plan = engine.PlanOrder(Press());
 
-        Assert.That(plan.Jobs.Select(j => (j.Schematic, j.Runs)), Is.EqualTo(new[] { (SeparateBasic, 2), (PressComponents, 1) }));
+        Assert.That(plan.Jobs.Select(j => (j.Schematic, j.Runs)), Is.EqualTo(new[] { (PressComponents, 1) }));
+        Assert.That(plan.Raws.Single(r => r.Item == BasicMetals), Is.EqualTo(new RawNeed(BasicMetals, 80_000, 0, RawSource.Reactors)));
         Assert.That(plan.Uses.Select(u => u.Item), Does.Not.Contain(BasicMetals));
     }
 

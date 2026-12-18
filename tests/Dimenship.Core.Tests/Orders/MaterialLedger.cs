@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -26,7 +27,7 @@ internal sealed class MaterialLedger
 {
     private readonly SimulationEngine _engine;
     private Dictionary<ItemId, long> _weighed = new();
-    private Dictionary<TaskId, int> _runs = new();
+    private Dictionary<TaskId, (Produce Job, int Made)> _runs = new();
     private HashSet<MissionId> _away = new();
     private HashSet<ExecutorId> _built = new();
     private Dictionary<ExecutorId, long> _fitted = new();
@@ -135,7 +136,7 @@ internal sealed class MaterialLedger
     public void Rebase()
     {
         _weighed = Weigh(_engine);
-        _runs = _engine.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => t.CompletedRuns);
+        _runs = _engine.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => (t.Produce, t.CompletedRuns));
         _away = _engine.State.Missions.Missions.Where(m => m.IsUnderWay).Select(m => m.Id).ToHashSet();
         _built = _engine.State.Vessel.Facilities.Where(f => f.Built).Select(f => f.Id).ToHashSet();
         _fitted = _engine.State.Vessel.Facilities.ToDictionary(f => f.Id, f => f.Space.Fitted);
@@ -189,15 +190,20 @@ internal sealed class MaterialLedger
 
         void Add(ItemId item, long quantity) => expected[item] = expected.GetValueOrDefault(item) + quantity;
 
-        foreach (var task in _engine.State.Tasks.All.Where(t => t.IsProduce))
+        // A reactor's job for a need is forgotten in the tick its last run is made, so one that is gone made
+        // every run it had left.
+        var gone = _runs.Where(r => r.Value.Job.Runs is not null && _engine.State.Tasks.Task(r.Key) is null)
+            .Select(r => (r.Value.Job, Made: r.Value.Job.Runs!.Value - r.Value.Made));
+        var worked = _engine.State.Tasks.All.Where(t => t.IsProduce)
+            .Select(t => (Job: t.Produce, Made: t.CompletedRuns - _runs.GetValueOrDefault(t.Id).Made));
+        foreach (var (job, made) in worked.Concat(gone))
         {
-            var made = task.CompletedRuns - _runs.GetValueOrDefault(task.Id);
             if (made == 0)
             {
                 continue;
             }
 
-            var schematic = _engine.Catalog.Schematics.Get(task.Produce.Schematic);
+            var schematic = _engine.Catalog.Schematics.Get(job.Schematic);
             Add(schematic.Output.Item, made * schematic.Output.Quantity);
             foreach (var input in schematic.Inputs)
             {

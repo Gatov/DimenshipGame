@@ -106,9 +106,9 @@ public class ConstructionProgressTests
     /// <summary>
     /// Fix round 2, item 2 (ruling R32): a construction order's phase does not go back to QUEUED once a
     /// kit for it has landed, with no hold, release or loss of its goods between. Reactor Beta's
-    /// unit needs Basic Metals that storage does not hold, so the order's first job is refining them in
-    /// Reactor Alpha, which is set up for Technical Materials and changes over first; its first kit lands
-    /// well before the 60-tick changeover ends. With the call landed and forgotten and the room still
+    /// unit is made in Factory Alpha, which is set up for something else and changes over first; its kit
+    /// is tonnes of metal and lands after the 60 ticks a changeover takes, so the changeover is made longer
+    /// by hand. With the call landed and forgotten and the room still
     /// changing over, the order read QUEUED again after PRODUCING. A room holding a batch for one of the
     /// order's jobs has begun it.
     /// </summary>
@@ -117,8 +117,9 @@ public class ConstructionProgressTests
     {
         var engine = SimulationEngine.NewGame(
             Shipped.Catalog,
-            Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(DefaultVessel.MatterMix, 40_000_000) }));
-        engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.ReactorA).Configured = DefaultVessel.SeparateTechnical;
+            Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(DefaultVessel.BasicMetals, 20_000_000) }));
+        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
+        factory.Configured = DefaultVessel.PressComponents;
         var order = Build(engine, DefaultVessel.ReactorB);
         var rank = new Dictionary<ConstructionPhase, int>
         {
@@ -127,9 +128,15 @@ public class ConstructionProgressTests
         };
         var highest = ConstructionProgress.For(engine.Snapshot, DefaultVessel.ReactorB).Phase;
         var landedMidChangeover = false;
-        for (var tick = 0; tick < 120; tick++)
+        for (var tick = 0; tick < 600; tick++)
         {
             engine.Advance(1);
+            if (tick == 0)
+            {
+                Assert.That(factory.SwitchOverRemaining, Is.GreaterThan(0), "fixture: the factory is changing over");
+                factory.SwitchOverRemaining = 400;
+            }
+
             var phase = ConstructionProgress.For(engine.Snapshot, DefaultVessel.ReactorB).Phase;
             landedMidChangeover |= engine.State.Vessel.Facilities.Any(f => f.Batch is { } batch
                 && engine.State.Orders.Find(order)!.Jobs.Contains(batch.Job)
@@ -146,7 +153,7 @@ public class ConstructionProgressTests
         }
 
         Assert.That(landedMidChangeover, Is.True, "fixture: a kit landed while its room was still changing over");
-        Assert.That(highest, Is.EqualTo(ConstructionPhase.ProducingUnit), "fixture: the unit is being made");
+        Assert.That(highest, Is.EqualTo(ConstructionPhase.Complete), "fixture: the unit was made, sent and built");
     }
 
     /// <summary>

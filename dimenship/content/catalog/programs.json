@@ -7,7 +7,17 @@
       { "when": "room_is_empty", "do": [
         { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] },
     { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [
-      { "when": "room_is_empty", "do": [ { "get": "batch" } ] } ] },
+      { "when": "room_is_empty", "do": [
+        { "if": "need", "item": "basic_metals", "then": [
+          { "if": "stock", "item": "matter_mix", "atLeast": 250000, "then": [
+            { "make": "recipe", "recipe": "separate_basic", "amount": "fill" } ], "else": [
+            { "if": "stock", "item": "hydrogen", "atLeast": 100000, "then": [
+              { "make": "recipe", "recipe": "synthesize_basic", "amount": "batch", "runs": 10 } ] } ] } ], "else": [
+          { "if": "need", "item": "technical_materials", "then": [
+            { "if": "stock", "item": "matter_mix", "atLeast": 250000, "then": [
+              { "make": "recipe", "recipe": "separate_technical", "amount": "fill" } ] } ], "else": [
+            { "if": "stock_is_ordered", "then": [
+              { "make": "ordered_stock", "amount": "batch", "runs": 10 } ] } ] } ] } ] } ] },
     { "id": "empty", "label": "Empty", "for": "mission_dock", "body": [] }
   ]
 }

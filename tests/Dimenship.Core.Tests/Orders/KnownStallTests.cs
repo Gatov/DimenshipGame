@@ -147,7 +147,7 @@ public class KnownStallTests
     }
 
     /// <summary>
-    /// Large orders on Free play's stocked vessel (spec item 3), every room on Basic at batch 1 and at
+    /// Large orders on Free play's stocked vessel (spec item 3), the factory on Basic at batch 1 and at
     /// batch 5. Each prints the ticks it took for the measurements document.
     /// </summary>
     [TestCase("bulkhead", 4)]
@@ -160,7 +160,6 @@ public class KnownStallTests
         foreach (var batch in new[] { 1, 5 })
         {
             var engine = Shipped.StockedEngine();
-            Program(engine, ReactorA, BasicReactor, batch);
             Program(engine, FactoryA, Basic, batch);
 
             var order = Place(engine, new ItemId(item), pieces * 1_000L);
@@ -368,22 +367,9 @@ public class KnownStallTests
         Assert.That(result.Remedies.GetValueOrDefault("eject"), Is.GreaterThan(0), "Matter Mix was ejected");
     }
 
-    /// <summary>
-    /// Finding 3, Unfinished seed 1 (also Stocked seeds 2 and 4): seven Launch Pad units ordered on a vessel
-    /// that cannot mine plan 2,095 syntheses, 210 t of hydrogen the extractor makes at a third of a
-    /// kilogram a tick: some 630,000 ticks. Mined Matter Mix does not help: the 210 t of it the same order
-    /// needs by separation is more than the hold takes, so a new plan of the whole order chooses hydrogen
-    /// again. Ordering it again in parts each the hold can pay for finishes it.
-    /// </summary>
-    [Test]
-    [Category("Slow")]
-    public void Unfinished1_AnOrderTooLargeForTheHoldsMatterMix_PlansOnHydrogen_UntilOrderedAgainInParts()
-    {
-        var result = RandomPlayer.Play(PlayedVessel.Unfinished, 1);
-
-        Assert.That(result.Fault, Is.Null, result.Fault);
-        Assert.That(result.Remedies.GetValueOrDefault("reorder in parts"), Is.GreaterThan(0), "an order was split");
-    }
+    // Finding 3 (Unfinished seed 1: an order too large for the hold's Matter Mix was planned whole on
+    // hydrogen and would have taken 630,000 ticks) is resolved: a reactor chooses its source at each batch,
+    // by what storage holds then, so mining helps an order already placed (reactor program spec).
 
     // Finding 4 (Unfinished seeds 4, 35, 45 and 52: three units filled a preparing slot's buffer, so no
     // bulkhead could arrive) is resolved: the owner decided on 2026-12-17 that a slot is never sent a unit
@@ -410,8 +396,8 @@ public class KnownStallTests
         new MaterialLedger(engine).Advance(10_000);
 
         Assert.That(order.IsFinished, Is.False, "nothing makes Scrap");
-        Assert.That(engine.State.Vessel.Facilities.Where(f => f.Built && (f.Id == ReactorA || f.Id == FactoryA)).Select(f => f.Wait),
-            Is.All.EqualTo(RoomWait.NoOrders), "no room names the wait");
+        Assert.That((Room(engine, ReactorA).Wait, Room(engine, FactoryA).Wait), Is.EqualTo((RoomWait.NothingNeeded, RoomWait.NoOrders)),
+            "no room names the wait");
     }
 
     /// <summary>
@@ -432,8 +418,8 @@ public class KnownStallTests
         var order = PlaceTo(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer);
         ledger.Advance(5_000);
         Assert.That((order.IsFinished, order.Delivered), Is.EqualTo((false, 0L)), "nothing is delivered to a bare slot");
-        Assert.That(new[] { ReactorA, FactoryA }.Select(id => engine.State.Vessel.Facilities.Single(f => f.Id == id).Wait),
-            Is.All.EqualTo(RoomWait.NoOrders), "no room names the wait");
+        Assert.That((Room(engine, ReactorA).Wait, Room(engine, FactoryA).Wait), Is.EqualTo((RoomWait.NothingNeeded, RoomWait.NoOrders)),
+            "no room names the wait");
 
         Accept(engine, new PrepareSpace(ReactorB));
         ledger.AdvanceUntil(() => order.IsFinished, 2_000, "the unit is delivered once the space is prepared");

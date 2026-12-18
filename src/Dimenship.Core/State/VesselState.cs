@@ -195,7 +195,7 @@ public sealed class UtilizationWindow
     public static UtilizationCategory CategoryOf(RoomWait wait) => wait switch
     {
         RoomWait.None => UtilizationCategory.Working,
-        RoomWait.NoOrders => UtilizationCategory.Idle,
+        RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked => UtilizationCategory.Idle,
         RoomWait.OrdersHeld => UtilizationCategory.Held,
         RoomWait.WaitingForDelivery => UtilizationCategory.WaitingForDelivery,
         RoomWait.ChangingOver => UtilizationCategory.SwitchingOver,

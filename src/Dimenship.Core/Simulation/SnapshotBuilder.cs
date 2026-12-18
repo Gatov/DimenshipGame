@@ -60,11 +60,13 @@ internal sealed class SnapshotBuilder
     /// in the state: the engine measures it across a tick, and a builder that could read the
     /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
     /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
-    /// is the engine's own call forecast and help predicate over the state, which this builder cannot run.
+    /// is the engine's own call forecast and help predicate over the state, which this builder cannot run. So
+    /// is <paramref name="reactors"/>: what each empty reactor's program comes to, forecast in the call's order.
     /// </summary>
     public WorldSnapshot Build(
         IReadOnlyDictionary<ItemId, long> lastDelta,
-        IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries)
+        IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries,
+        IReadOnlyDictionary<ExecutorId, ReactorDecision> reactors)
     {
         // Built from the definition's ordering rather than dictionary ordering, so the lists
         // are stable across runs.
@@ -126,7 +128,7 @@ internal sealed class SnapshotBuilder
                 Hangar = executor.Hangar,
                 Program = executor.Program,
                 Space = SpaceOf(executor),
-                Room = RoomOf(executor, firsts),
+                Room = RoomOf(executor, firsts, reactors.GetValueOrDefault(executor.Id)),
             });
         }
 
@@ -250,17 +252,21 @@ internal sealed class SnapshotBuilder
 
     /// <summary>
     /// A room's program, batch size and wait, as the tick left them, and the job it is on: its batch's
-    /// while it has one, else its first job by rank. Null for anything that is not a room.
+    /// while it has one, else its first job by rank, which for a reactor is a stock order's and only once its
+    /// program has come to it: before that it works for every order, and a job shown would say it did not.
+    /// Null for anything that is not a room.
     /// </summary>
-    private RoomState? RoomOf(FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts)
+    private RoomState? RoomOf(
+        FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, ReactorDecision? decision)
     {
         if (!EngineOrderWorld.IsRoom(_resolve.Archetype(facility)))
         {
             return null;
         }
 
+        var reactor = _resolve.Archetype(facility).Type == FacilityType.MatterReactor;
         var job = facility.Batch?.Job
-            ?? (firsts.TryGetValue(facility.Id, out var first) ? first.Job?.Id : null);
+            ?? (reactor ? decision?.StockJob?.Id : firsts.GetValueOrDefault(facility.Id).Job?.Id);
         return new RoomState(
             facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
             facility.BatchRuns, facility.Wait, facility.Missing, facility.SomebodyIsMakingIt, job)
@@ -268,6 +274,10 @@ internal sealed class SnapshotBuilder
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,
             SendingHome = _storage.SendingHome(facility),
+            Recipe = (job is { } on ? _state.Tasks.Task(on)?.Produce.Schematic : null) ?? decision?.Recipe?.Id,
+            AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Recipe: null, Unmet: { Count: > 0 } unmet }
+                ? unmet.Select(u => u.Item).ToList()
+                : Array.Empty<ItemId>(),
         };
     }
 

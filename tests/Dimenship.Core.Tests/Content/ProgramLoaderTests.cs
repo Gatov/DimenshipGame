@@ -142,6 +142,8 @@ public class ProgramLoaderTests
     [TestCase("factory", "{ \"if\": \"stock\", \"item\": \"ore\", \"atLeast\": 5, \"then\": [ { \"get\": \"batch\" } ] }", "body[0].if")]
     [TestCase("factory", "{ \"when\": \"stock_is_ordered\", \"do\": [ { \"get\": \"batch\" } ] }", "body[0].when")]
     [TestCase("matter_reactor", "{ \"if\": \"total_needed_fits_room\", \"then\": [ MAKE ] }", "body[0].if")]
+    [TestCase("matter_reactor", "{ \"get\": \"batch\" }", "body[0].get")]
+    [TestCase("matter_reactor", "{ \"when\": \"room_is_empty\", \"do\": [ { \"get\": \"total_needed\" } ] }", "body[0].do[0].get")]
     [TestCase("mission_dock", "{ \"get\": \"batch\" }", "body")]
     [TestCase("mission_dock", "{ \"when\": \"room_is_empty\", \"do\": [ { \"get\": \"batch\" } ] }", "body")]
     public void AWordOfAnotherKindOfFacility_IsRefused(string kind, string step, string at) =>

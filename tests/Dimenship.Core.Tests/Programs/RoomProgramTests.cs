@@ -186,6 +186,13 @@ public class RoomProgramTests
         Assert.That(Shipped.Catalog.Program(new("hoard_everything")), Is.Null);
 
     [Test]
+    public void TheShippedReactorProgram_IsTheDesigns_StepForStep() =>
+        Assert.That(
+            ProgramText.Lines(Shipped.Catalog.Program(BasicReactor.Id)!, 1, Shipped.Catalog),
+            Is.EqualTo(ProgramText.Lines(BasicReactor, 1, Shipped.Catalog)));
+
+    /// <summary>All but the reactor's, whose steps name the shipped items and a built world has its own.</summary>
+    [Test]
     public void TheTestBuilder_CarriesTheShippedPrograms_StepForStep()
     {
         var built = new WorldBuilder().Catalog().Programs;
@@ -194,6 +201,11 @@ public class RoomProgramTests
         Assert.That(built.Select(p => (p.Id, p.For)), Is.EqualTo(shipped.Select(p => (p.Id, p.For))));
         for (var i = 0; i < shipped.Count; i++)
         {
+            if (shipped[i].For == FacilityType.MatterReactor)
+            {
+                continue;
+            }
+
             Assert.That(ProgramText.Lines(built[i], 3, Shipped.Catalog), Is.EqualTo(ProgramText.Lines(shipped[i], 3, Shipped.Catalog)), shipped[i].Id.Value);
         }
     }

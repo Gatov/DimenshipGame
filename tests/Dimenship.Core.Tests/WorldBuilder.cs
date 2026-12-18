@@ -243,14 +243,16 @@ internal sealed class WorldBuilder
             _sinks,
             Array.Empty<ReactorArchetype>(),
             _strata,
-            Programs);
+            Programs());
 
     /// <summary>
     /// The shipped programs, built step for step as <c>programs.json</c> authors them: every facility
-    /// starts on the first of its kind, so a built world needs them as a loaded one does.
+    /// starts on the first of its kind, so a built world needs them as a loaded one does. The reactor's
+    /// names items, and a built world has its own, so it is the same program over them: for each item a
+    /// reactor makes, in declaration order, what is needed of it by its first recipe, then ordered stock.
     /// <c>RoomProgramTests.TheTestBuilder_CarriesTheShippedPrograms_StepForStep</c> holds them to the file.
     /// </summary>
-    private static readonly IReadOnlyList<RoomProgram> Programs = new[]
+    private IReadOnlyList<RoomProgram> Programs() => new[]
     {
         new RoomProgram(new ProgramId("basic"), "Basic", FacilityType.Factory, new ProgramStep[]
         {
@@ -268,7 +270,21 @@ internal sealed class WorldBuilder
         }),
         new RoomProgram(new ProgramId("basic_reactor"), "Basic Reactor", FacilityType.MatterReactor, new ProgramStep[]
         {
-            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[] { new GetBatchStep() }),
+            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new[]
+            {
+                _schematics.Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly)
+                    .DistinctBy(s => s.Output.Item)
+                    .Reverse()
+                    .Aggregate(
+                        (ProgramStep)new IfStep(
+                            new ReadingHolds(ProgramReading.StockIsOrdered),
+                            new ProgramStep[] { new MakeOrderedStockStep(10) },
+                            Array.Empty<ProgramStep>()),
+                        (after, made) => new IfStep(
+                            new ItemNeeded(made.Output.Item),
+                            new ProgramStep[] { new MakeStep(made.Id, null) },
+                            new[] { after })),
+            }),
         }),
         new RoomProgram(new ProgramId("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramStep>()),
     };

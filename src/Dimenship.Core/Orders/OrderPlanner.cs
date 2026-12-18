@@ -27,6 +27,13 @@ namespace Dimenship.Core.Orders;
 /// a recipe means), but its inputs' is.
 /// </para>
 /// <para>
+/// <b>What a reactor makes is not planned</b> (reactor program spec, Decision 1). An item whose first recipe
+/// runs in a reactor nets storage like any other and becomes a <see cref="RawNeed"/>, and the walk goes no
+/// deeper: the reactors work from what every order needs together, so a job for it here would make it
+/// twice. Only an order <b>for</b> such an item has a reactor job, one, for the whole quantity whatever
+/// storage holds (Decision 5 there).
+/// </para>
+/// <para>
 /// <b>A recipe is chosen as the kilogram economy decided</b> (its Decision 5): among the item's
 /// unlocked recipes in declaration order, never one that is <see cref="SchematicDefinition.ByRequestOnly"/>,
 /// the first whose inputs storage can pay for in full, beyond what this order already counts on;
@@ -45,6 +52,12 @@ public static class OrderPlanner
 {
     /// <summary>What a bot order is refused with when the hangar is full (Decision 7).</summary>
     public const string NoHangarPlace = "The hangar has no place for another bot.";
+
+    /// <summary>
+    /// What an order for something a reactor makes is refused with when it sends it anywhere but storage
+    /// (reactor program spec, Decision 5): what reactors make belongs to every order, and no slot takes it.
+    /// </summary>
+    public static string ToStorageOnly(string item) => $"{item} can be ordered to storage only.";
 
     public static OrderPlan Plan(IOrderWorld world, OrderRequest request)
     {
@@ -68,6 +81,10 @@ public static class OrderPlanner
         /// <summary>What the order makes, in visit order: users before makers.</summary>
         private readonly List<(SchematicDefinition Schematic, int Runs)> _made = new();
 
+        /// <summary>What reactors will have to make of what is missing, by each item's first recipe, so storage's fill can count it.</summary>
+        private readonly List<(SchematicDefinition Schematic, long Runs)> _byReactors = new();
+
+        private readonly List<RawNeed> _raws = new();
         private readonly List<Shortage> _shortages = new();
         private readonly List<StockUse> _uses = new();
         private string? _refusal;
@@ -108,12 +125,19 @@ public static class OrderPlanner
                 requested = schematic;
             }
 
+            if (MadeInAReactor(requested ?? Candidates(goal.Item).FirstOrDefault()) && GoalLeavesStorage)
+            {
+                return Refused(ToStorageOnly(_world.LabelOf(goal.Item)));
+            }
+
             AddNeed(goal.Item, goal.Quantity);
             while (_refusal is null && NextItem() is { } item)
             {
                 _visited.Add(item);
                 Visit(item, item == goal.Item ? requested : null);
             }
+
+            AddSources();
 
             var jobs = PlaceJobs();
             if (_refusal is null && BotsMade() > _world.HangarPlacesLeft)
@@ -127,8 +151,14 @@ public static class OrderPlanner
                 estimate = Math.Max(estimate, job.EstimatedTicks);
             }
 
-            return new OrderPlan(_request, jobs, _shortages, _uses, WillOverfill(), estimate, _refusal);
+            return new OrderPlan(_request, jobs, _shortages, _uses, WillOverfill(), estimate, _refusal) { Raws = _raws };
         }
+
+        private static bool MadeInAReactor(SchematicDefinition? schematic) =>
+            schematic?.RequiredFacilityType == FacilityType.MatterReactor;
+
+        private bool GoalLeavesStorage =>
+            (_request.Destination is { } destination && destination != _world.Storage) || _request.AssemblyTarget is not null;
 
         private OrderPlan Refused(string refusal) =>
             new(_request, Array.Empty<PlannedJob>(), Array.Empty<Shortage>(), Array.Empty<StockUse>(),
@@ -217,10 +247,22 @@ public static class OrderPlanner
             var need = _need[item];
             long deficit;
             SchematicDefinition schematic;
+            var first = requested is null ? Candidates(item).FirstOrDefault() : null;
+            if (MadeInAReactor(first) && item != _request.Goal.Item)
+            {
+                VisitReactorGood(item, need, first!);
+                return;
+            }
+
             if (requested is not null)
             {
                 deficit = need;
                 schematic = requested;
+            }
+            else if (MadeInAReactor(first))
+            {
+                deficit = need;
+                schematic = ChooseRecipe(Candidates(item), deficit);
             }
             else
             {
@@ -264,6 +306,58 @@ public static class OrderPlanner
                 }
 
                 AddNeed(input.Item, input.Quantity * runs);
+            }
+        }
+
+        /// <summary>
+        /// Something a reactor makes: what storage has free is used, and the rest is the reactors' to make.
+        /// No other order is named as counting on the same stock, because the reactors see both and make
+        /// more, where a factory part two orders count on is made by nobody.
+        /// </summary>
+        private void VisitReactorGood(ItemId item, long need, SchematicDefinition first)
+        {
+            var inStorage = Math.Min(Math.Max(0, _world.Free(item)), need);
+            if (inStorage > 0)
+            {
+                _uses.Add(new StockUse(item, inStorage, Array.Empty<OrderId>()));
+            }
+
+            _raws.Add(new RawNeed(item, need, inStorage, inStorage == need ? RawSource.InStorage : RawSource.Reactors));
+            if (inStorage < need)
+            {
+                _byReactors.Add((first, RunsFor(need - inStorage, first)));
+            }
+        }
+
+        /// <summary>
+        /// What the reactors' share takes in its turn, one raw material per input, summed over everything
+        /// missing: it is what says whether to mine. Mining is the only way while any missing item that takes
+        /// it has no recipe fed only by what the vessel gathers by itself; else waiting is another.
+        /// </summary>
+        private void AddSources()
+        {
+            foreach (var item in _byReactors.SelectMany(m => m.Schematic.Inputs).Select(i => i.Item).Distinct())
+            {
+                if (_world.IsMadePassively(item))
+                {
+                    continue;
+                }
+
+                var needed = 0L;
+                var mineOnly = false;
+                foreach (var (schematic, runs) in _byReactors)
+                {
+                    foreach (var input in schematic.Inputs.Where(i => i.Item == item))
+                    {
+                        needed += runs * input.Quantity;
+                        mineOnly |= !Candidates(schematic.Output.Item)
+                            .Any(c => c.Inputs.All(i => _world.IsMadePassively(i.Item)));
+                    }
+                }
+
+                var inStorage = Math.Min(Left(item), needed);
+                _raws.Add(new RawNeed(item, needed, inStorage,
+                    inStorage == needed ? RawSource.InStorage : mineOnly ? RawSource.MineOnly : RawSource.MineOrWait));
             }
         }
 
@@ -521,14 +615,12 @@ public static class OrderPlanner
         {
             var change = new Dictionary<ItemId, long>();
             var goal = _request.Goal;
-            var leaves = (_request.Destination is { } destination && destination != _world.Storage)
-                || _request.AssemblyTarget is not null;
-            if (leaves && _world.HangarFor(goal.Item) is null)
+            if (GoalLeavesStorage && _world.HangarFor(goal.Item) is null)
             {
                 change[goal.Item] = -goal.Quantity;
             }
 
-            foreach (var (schematic, runs) in _made)
+            foreach (var (schematic, runs) in _made.Select(m => (m.Schematic, (long)m.Runs)).Concat(_byReactors))
             {
                 foreach (var input in schematic.Inputs)
                 {
@@ -544,7 +636,7 @@ public static class OrderPlanner
 
             var takenOut = new List<ItemAmount>();
             var putIn = new List<ItemAmount>();
-            foreach (var item in _items)
+            foreach (var item in _items.Concat(_raws.Select(r => r.Item)).Distinct())
             {
                 var net = change.GetValueOrDefault(item);
                 if (net < 0)

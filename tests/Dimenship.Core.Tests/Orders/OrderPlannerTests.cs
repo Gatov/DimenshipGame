@@ -6,9 +6,10 @@ using static Dimenship.Core.Tests.Content.DefaultVessel;
 namespace Dimenship.Core.Tests.Orders;
 
 /// <summary>
-/// Planning an order (room programs spec, Decisions 1, 3, 6, 7 and 9): a request becomes one job per
-/// recipe, makers first, read from storage as it stands, each job in the room expected to finish it
-/// soonest. Every test plans over <see cref="FakeOrderWorld"/> with the shipped recipes, so the numbers
+/// Planning an order (room programs spec, Decisions 1, 3, 6, 7 and 9; reactor program spec, Decisions 1 and
+/// 5): a request becomes one factory job per recipe, makers first, read from storage as it stands, each in
+/// the room expected to finish it soonest, with what reactors make listed as raw materials; an order for
+/// something a reactor makes is one job in a reactor. Every test plans over <see cref="FakeOrderWorld"/> with the shipped recipes, so the numbers
 /// are the shipped economy's: a bulkhead is 800 kg of Basic Metals and four Components, a press run
 /// turns 80 kg of metal into 16 Components, and a separation turns 250 kg of Matter Mix into 50 kg of metal.
 /// </summary>
@@ -31,28 +32,26 @@ public class OrderPlannerTests
     [Test]
     public void ABulkheadOrder_ListsOneJobPerRecipe_MakersFirst()
     {
-        // Empty storage but Matter Mix. 4 bulkheads = 3,200 kg metal + 16 components (one run, 80 kg)
-        // = 3,280 kg = 66 runs.
+        // Empty storage but Matter Mix. 4 bulkheads take 16 components, one press run.
         var plan = OrderPlanner.Plan(World().With(MatterMix, 100_000_000), new(new(Bulkhead, 4_000)));
 
         Assert.That(JobsOf(plan), Is.EqualTo(new[]
-            { ("separate_basic", 66), ("press_components", 1), ("assemble_bulkheads", 4) }));
-        Assert.That(plan.Jobs.Select(j => j.Room), Is.EqualTo(new[] { ReactorA, FactoryA, FactoryA }));
+            { ("press_components", 1), ("assemble_bulkheads", 4) }));
+        Assert.That(plan.Jobs.Select(j => j.Room), Is.EqualTo(new[] { FactoryA, FactoryA }));
         Assert.That(plan.Shortages, Is.Empty);
-        Assert.That(plan.Uses.Select(u => (u.Item, u.Quantity)), Is.EqualTo(new[] { (MatterMix, 16_500_000L) }));
+        Assert.That(plan.Uses, Is.Empty);
         Assert.That(plan.Refusal, Is.Null);
     }
 
     [Test]
     public void WhatStorageHas_IsNotMadeAgain()
     {
-        // 16 components held: no press job, and 3,200 kg of metal is 64 refining runs.
+        // 16 components held: no press job.
         var plan = OrderPlanner.Plan(
             World().With(MatterMix, 100_000_000).With(Component, 16_000), new(new(Bulkhead, 4_000)));
 
-        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("separate_basic", 64), ("assemble_bulkheads", 4) }));
-        Assert.That(plan.Uses.Select(u => (u.Item, u.Quantity)), Is.EqualTo(new[]
-            { (Component, 16_000L), (MatterMix, 16_000_000L) }));
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("assemble_bulkheads", 4) }));
+        Assert.That(plan.Uses.Select(u => (u.Item, u.Quantity)), Is.EqualTo(new[] { (Component, 16_000L) }));
     }
 
     [Test]
@@ -70,22 +69,21 @@ public class OrderPlannerTests
     [Test]
     public void WhatOnlyMiningBrings_IsAShortage_AndThePlanStands()
     {
-        var plan = OrderPlanner.Plan(World(), new(new(Bulkhead, 4_000)));
+        var plan = OrderPlanner.Plan(World(), new(new(BasicMetals, 3_280_000)));
 
         Assert.That(plan.Shortages, Is.EqualTo(new[] { new Shortage(MatterMix, 16_500_000) }));
-        Assert.That(JobsOf(plan), Is.EqualTo(new[]
-            { ("separate_basic", 66), ("press_components", 1), ("assemble_bulkheads", 4) }));
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("separate_basic", 66) }));
         Assert.That(plan.Refusal, Is.Null);
     }
 
     [Test]
-    public void AVesselThatCannotMine_PlansOnHydrogen()
+    public void AVesselThatCannotMine_StocksMetalFromHydrogen()
     {
-        // No miner aboard and nothing in storage: a miner's 300 kg of metal is 15 synthesis runs of
-        // 20 kg, on 1,500 kg of hydrogen the extractor gathers by itself, so nothing is short.
-        var plan = OrderPlanner.Plan(World().CannotMine(), new(new(ExtractionBot, 1_000)));
+        // No miner aboard and nothing in storage: 300 kg of metal is 15 synthesis runs of 20 kg, on
+        // 1,500 kg of hydrogen the extractor gathers by itself, so nothing is short.
+        var plan = OrderPlanner.Plan(World().CannotMine(), new(new(BasicMetals, 300_000)));
 
-        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("synthesize_basic", 15), ("assemble_extraction_bot", 1) }));
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("synthesize_basic", 15) }));
         Assert.That(plan.Shortages, Is.Empty);
         Assert.That(plan.Refusal, Is.Null);
     }
@@ -205,19 +203,15 @@ public class OrderPlannerTests
     [Test]
     public void ThisOrdersOwnEarlierJobs_CountAsListed()
     {
-        // An evidence bot needs 65 kg of metal (2 separations) and 35 kg of Technical Materials (28).
-        // The 28 are listed first and go to Reactor Alpha; the 2 then find Alpha busy and go to Beta.
+        // Four bulkheads and the press run for their Components. The press run is listed first and goes to
+        // Factory Alpha; the bulkheads then find Alpha busy and go to Beta.
         var plan = OrderPlanner.Plan(
-            new FakeOrderWorld().With(MatterMix, 100_000_000)
-                .Reactor(ReactorA)
-                .Reactor(ReactorB)
-                .Factory(FactoryA, hangarLine: 500),
-            new(new(EvidenceBot, 1_000)));
+            new FakeOrderWorld().With(BasicMetals, 10_000_000).Factory(FactoryA).Factory(FactoryB),
+            new(new(Bulkhead, 4_000)));
 
-        Assert.That(JobsOf(plan), Is.EqualTo(new[]
-            { ("separate_technical", 28), ("separate_basic", 2), ("assemble_evidence_bot", 1) }));
-        Assert.That(RoomOf(plan, SeparateTechnical), Is.EqualTo(ReactorA));
-        Assert.That(RoomOf(plan, SeparateBasic), Is.EqualTo(ReactorB));
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("press_components", 1), ("assemble_bulkheads", 4) }));
+        Assert.That(RoomOf(plan, PressComponents), Is.EqualTo(FactoryA));
+        Assert.That(RoomOf(plan, AssembleBulkheads), Is.EqualTo(FactoryB));
     }
 
     [Test]
@@ -380,7 +374,7 @@ public class OrderPlannerTests
 
         Assert.That(plan.Refusal, Is.Null);
         Assert.That(plan.Shortages, Is.EqualTo(new[] { new Shortage(Component, 4_000) }));
-        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("separate_basic", 16), ("assemble_bulkheads", 1) }));
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("assemble_bulkheads", 1) }));
     }
 
     /// <summary>
@@ -455,6 +449,89 @@ public class OrderPlannerTests
 
         Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("metal_from_gas", 1), ("make_gear", 1) }));
         Assert.That(plan.Shortages, Is.Empty);
+    }
+
+    /// <summary>
+    /// What reactors make is listed and not planned (reactor program spec, Decision 1). Ten bulkheads take
+    /// 8,000 kg of metal and three press runs at 80 kg; 6,240 kg is missing, 125 separations at 250 kg.
+    /// </summary>
+    [Test]
+    public void TenBulkheads_PlanFactoryJobsOnly()
+    {
+        var plan = OrderPlanner.Plan(
+            World().With(BasicMetals, 2_000_000).With(MatterMix, 12_000_000), new(new(Bulkhead, 10_000)));
+
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("press_components", 3), ("assemble_bulkheads", 10) }));
+        Assert.That(plan.Raws, Is.EqualTo(new[]
+        {
+            new RawNeed(BasicMetals, 8_240_000, 2_000_000, RawSource.Reactors),
+            new RawNeed(MatterMix, 31_250_000, 12_000_000, RawSource.MineOrWait),
+        }));
+        Assert.That(plan.Shortages, Is.Empty);
+        Assert.That(plan.Refusal, Is.Null);
+    }
+
+    [Test]
+    public void TechnicalMaterials_WithTooLittleMatterMix_AreMiningOnly()
+    {
+        // An evidence bot: 65 kg of metal, 2 separations, and 35 kg of Technical Materials, 28.
+        var plan = OrderPlanner.Plan(World().With(MatterMix, 5_000_000), new(new(EvidenceBot, 1_000)));
+
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("assemble_evidence_bot", 1) }));
+        Assert.That(plan.Raws, Is.EquivalentTo(new[]
+        {
+            new RawNeed(BasicMetals, 65_000, 0, RawSource.Reactors),
+            new RawNeed(TechnicalMaterials, 35_000, 0, RawSource.Reactors),
+            new RawNeed(MatterMix, 7_500_000, 5_000_000, RawSource.MineOnly),
+        }));
+        Assert.That(plan.Shortages, Is.Empty);
+    }
+
+    [Test]
+    public void EnoughInStorage_NeedsNoReactor()
+    {
+        var plan = OrderPlanner.Plan(
+            World().With(BasicMetals, 5_000_000).With(Component, 16_000), new(new(Bulkhead, 4_000)));
+
+        Assert.That(plan.Raws, Is.EqualTo(new[] { new RawNeed(BasicMetals, 3_200_000, 3_200_000, RawSource.InStorage) }));
+        Assert.That(plan.Uses.Single(u => u.Item == BasicMetals).Quantity, Is.EqualTo(3_200_000));
+    }
+
+    /// <summary>Need counts every order together, so metal two orders count on is made again; parts are not.</summary>
+    [Test]
+    public void AnotherOrdersCountOnMetal_IsNotNamed_ButOnComponentsItIs()
+    {
+        var other = new OrderId(1);
+        var plan = OrderPlanner.Plan(
+            World().With(BasicMetals, 3_200_000).With(Component, 16_000)
+                .Counting(BasicMetals, other, 3_200_000).Counting(Component, other, 2_000),
+            new(new(Bulkhead, 4_000)));
+
+        Assert.That(plan.Uses.Single(u => u.Item == BasicMetals).AlsoCountedOnBy, Is.Empty);
+        Assert.That(plan.Uses.Single(u => u.Item == Component).AlsoCountedOnBy, Is.EqualTo(new[] { other }));
+    }
+
+    [Test]
+    public void AStockOrder_MakesTheWholeQuantity_WhateverStorageHolds()
+    {
+        var plan = OrderPlanner.Plan(
+            World().With(BasicMetals, 2_000_000).With(MatterMix, 20_000_000), new(new(BasicMetals, 1_000_000)));
+
+        Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("separate_basic", 20) }));
+        Assert.That(RoomOf(plan, SeparateBasic), Is.EqualTo(ReactorA));
+        Assert.That(plan.Uses.Select(u => (u.Item, u.Quantity)), Is.EqualTo(new[] { (MatterMix, 5_000_000L) }));
+        Assert.That(plan.Raws, Is.Empty);
+    }
+
+    [Test]
+    public void AReactorGood_ToASlot_IsRefused()
+    {
+        var world = World().With(MatterMix, 20_000_000);
+        var toASlot = OrderPlanner.Plan(world, new(new(BasicMetals, 1_000_000), FactoryBBuffer, FactoryB));
+        var toStorage = OrderPlanner.Plan(world, new(new(BasicMetals, 1_000_000), FakeOrderWorld.Hold));
+
+        Assert.That(toASlot.Refusal, Is.EqualTo("Basic Metals can be ordered to storage only."));
+        Assert.That(toStorage.Refusal, Is.Null);
     }
 
     private static SchematicDefinition Made(string id, ItemAmount output, params ItemAmount[] inputs) => new()

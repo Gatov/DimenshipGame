@@ -330,8 +330,8 @@ public sealed class OrderComposerModel
     }
 
     /// <summary>
-    /// Whether two plans read the same to the player: the same jobs (recipe, runs, room), shortages, stock
-    /// used and who else counts on it, overfill warning and refusal. The estimate is left out: it moves
+    /// Whether two plans read the same to the player: the same jobs (recipe, runs, room), shortages, raw
+    /// materials and where they come from, stock used and who else counts on it, overfill warning and refusal. The estimate is left out: it moves
     /// with every tick a room works, and the composer does not show it.
     /// </summary>
     private static bool ReadsTheSame(OrderPlan shown, OrderPlan fresh) =>
@@ -339,6 +339,7 @@ public sealed class OrderComposerModel
         && shown.WillOverfillStorage == fresh.WillOverfillStorage
         && shown.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)).SequenceEqual(fresh.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)))
         && shown.Shortages.SequenceEqual(fresh.Shortages)
+        && shown.Raws.SequenceEqual(fresh.Raws)
         && shown.Uses.Count == fresh.Uses.Count
         && shown.Uses.Zip(fresh.Uses).All(pair =>
             pair.First.Item == pair.Second.Item && pair.First.Quantity == pair.Second.Quantity

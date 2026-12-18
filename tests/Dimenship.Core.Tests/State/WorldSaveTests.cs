@@ -604,7 +604,7 @@ public class WorldSaveTests
         var second = Place(new OrderRequest(
             new ItemAmount(new ItemId("bulkhead"), 2_000), DefaultVessel.FactoryBBuffer, DefaultVessel.FactoryB));
         var third = Place(press);
-        Assert.That(Place(new OrderRequest(new ItemAmount(DefaultVessel.BasicMetals, 1_000))).State, Is.EqualTo(OrderState.Complete));
+        Assert.That(Place(new OrderRequest(new ItemAmount(DefaultVessel.MatterMix, 1_000))).State, Is.EqualTo(OrderState.Complete));
 
         engine.RankOrder(third.Id, 0);
         second.Held = true;
@@ -1216,7 +1216,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(7));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(8));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1228,7 +1228,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 7 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 8 only."));
     }
 
     [TestCase(1)]
@@ -1247,7 +1247,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 7 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 8 only."),
             }));
     }
 

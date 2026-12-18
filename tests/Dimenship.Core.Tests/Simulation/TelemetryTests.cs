@@ -174,11 +174,11 @@ public class TelemetryTests
         var finished = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobFinished);
         // Pinned exactly, as the test it replaced pinned them (fix round 2, item 4): placed on tick 3;
         // both kits called on tick 4 and carried over the one-tick feed, landing on tick 5, where the
-        // first run starts; the second run, of one tick (effort 100 at work rate 100), ends on tick 7.
+        // first run is made in one tick (effort 100 at work rate 100) and the second on tick 6.
         Assert.That(
             (job.EnqueuedAtTick, job.FirstStartedAtTick, job.CompletedAtTick),
-            Is.EqualTo(((long?)3, (long?)5, (long?)7)));
-        Assert.That((started.Tick, finished.Tick), Is.EqualTo((5L, 7L)), "the job's events carry the same ticks");
+            Is.EqualTo(((long?)3, (long?)5, (long?)6)));
+        Assert.That((started.Tick, finished.Tick), Is.EqualTo((5L, 6L)), "the job's events carry the same ticks");
     }
 
     [Test]

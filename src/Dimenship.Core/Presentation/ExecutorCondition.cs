@@ -123,7 +123,7 @@ public sealed record ExecutorCondition(
             return room.Wait switch
             {
                 RoomWait.None => (ExecutorStanding.Working, null),
-                RoomWait.NoOrders => (ExecutorStanding.Idle, null),
+                RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked => (ExecutorStanding.Idle, null),
                 RoomWait.ChangingOver => (ExecutorStanding.ChangingOver, null),
                 RoomWait.OrdersHeld => (ExecutorStanding.Held, PostponeReason.SafetyLock),
                 RoomWait.StorageFull => (ExecutorStanding.Blocked, PostponeReason.DestinationFull),

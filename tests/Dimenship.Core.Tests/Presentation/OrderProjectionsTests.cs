@@ -280,11 +280,11 @@ public class OrderProjectionsTests
     {
         // Fix round 1, item 10: a delivery out of the hold sets stock aside as a call does.
         var engine = Shipped.Engine();
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.BasicMetals, 2_000_000), DefaultVessel.DockAHold));
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.MatterMix, 1_000_000), DefaultVessel.DockAHold));
         Assert.That(plan.Refusal, Is.Null, "fixture: the delivery is refused");
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
         var snapshot = AdvanceUntil(engine, s => s.Tasks.Any(t => t.Purpose == HaulPurpose.Delivery && t.State != TaskState.Complete)
-            && Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held > 0);
+            && Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.MatterMix).Held > 0);
 
         var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
 
@@ -297,10 +297,10 @@ public class OrderProjectionsTests
     public void ADeliveryToAStorageNoFacilityOwns_IsNamedByTheStoragesLabel_NeverItsId()
     {
         var engine = Shipped.Engine();
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.BasicMetals, 2_000_000), DefaultVessel.DockAHold));
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.MatterMix, 1_000_000), DefaultVessel.DockAHold));
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
         var real = AdvanceUntil(engine, s => s.Tasks.Any(t => t.Purpose == HaulPurpose.Delivery && t.State != TaskState.Complete)
-            && Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held > 0);
+            && Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.MatterMix).Held > 0);
         // No shipped storage a delivery can reach is a storage alone; the pad is taken off the snapshot so
         // its hold is one.
         var snapshot = real with { Executors = real.Executors.Where(e => e.Id != DefaultVessel.DockA).ToList() };

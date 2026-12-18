@@ -188,7 +188,8 @@ public class OrderComposerModelTests
 
         Assert.That(model.Approve(), Is.Null, "the plan changed under the press");
         Assert.That(model.Replanned, Is.True);
-        Assert.That(model.Plan!.Jobs, Has.Count.GreaterThan(1), "the new plan is shown: the metal is made first");
+        Assert.That(model.Plan!.Raws.Single(r => r.Item == BasicMetals).Source, Is.EqualTo(RawSource.Reactors),
+            "the new plan is shown: the reactors have to make the metal first");
         Assert.That(vessel.Engine.Snapshot.Orders, Is.Empty);
 
         Assert.That(model.Approve(), Is.InstanceOf<CommandAccepted>(), "the second press places what was shown");

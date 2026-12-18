@@ -137,7 +137,7 @@ public class DeliveryTests
         // waits in storage until then; the extractor's buffer has no line from storage at all.
         var engine = Unfinished(new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(BasicMetals, 1_000_000));
         var unit = Send(engine, MatterReactorConstructionUnit, 1_000, ReactorBBuffer, ReactorB);
-        Assert.That(Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 1_000), ExtractorBuffer)))),
+        Assert.That(Refused(engine, new PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, 1_000), ExtractorBuffer)))),
             Is.EqualTo("No line from storage reaches Extractor Buffer, so nothing could be delivered there."));
         var ledger = new MaterialLedger(engine);
 

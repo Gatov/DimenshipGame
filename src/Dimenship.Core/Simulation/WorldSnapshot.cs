@@ -188,6 +188,19 @@ public enum RoomWait
     /// ordinary way read <see cref="StorageFull"/>, a fault the player would look for and not find.
     /// </summary>
     GoodsLeaving,
+
+    /// <summary>
+    /// A reactor with nothing to make: no order needs anything its program makes, and none of its stock
+    /// orders is waiting (reactor program spec, Decision 6). Never <see cref="NoOrders"/>, because a reactor
+    /// does not work for orders and a player told it had none would look for a way to give it one.
+    /// </summary>
+    NothingNeeded,
+
+    /// <summary>
+    /// A reactor whose program came to a recipe the campaign has not unlocked (<see cref="RoomState.Recipe"/>).
+    /// The lines after it are not tried, so it stands until the recipe is opened or its program changed.
+    /// </summary>
+    RecipeLocked,
 }
 
 /// <summary>
@@ -232,6 +245,19 @@ public sealed record RoomState(
     /// compares by reference, as <see cref="StorageState"/>'s items do.
     /// </summary>
     public IReadOnlyList<ItemAmount> SendingHome { get; init; } = Array.Empty<ItemAmount>();
+
+    /// <summary>
+    /// The recipe of <see cref="Job"/>, or with none, the one a reactor's program has come to and cannot
+    /// call now. A reactor's job for a need is no order's and is in no list a view has, so without it the
+    /// screen could say a reactor works and not what it makes.
+    /// </summary>
+    public SchematicId? Recipe { get; init; }
+
+    /// <summary>
+    /// While a reactor waits for material because its program found none of the sources it looked for, each of
+    /// them in the order it looked, <see cref="Missing"/>'s first: any one would do. Empty otherwise.
+    /// </summary>
+    public IReadOnlyList<ItemId> AnyOf { get; init; } = Array.Empty<ItemId>();
 }
 
 /// <summary>

@@ -29,15 +29,17 @@ public class RoomTests
     public void ARoomCallsOnlyWhenItIsEmpty()
     {
         var engine = Shipped.StockedEngine();
-        var order = Refine(engine, 3);
+        var order = Refine(engine, 15);
         var reactor = Room(engine, ReactorA);
         var seen = new HashSet<TaskId>();
         var calls = 0;
+        var batches = 0;
 
-        for (var tick = 0; tick < 200 && order.State == OrderState.Active; tick++)
+        for (var tick = 0; tick < 1_000 && order.State == OrderState.Active; tick++)
         {
             var wasEmpty = reactor.Batch is null && reactor.PendingScrap == 0;
             engine.Advance(1);
+            batches += wasEmpty && reactor.Batch is not null ? 1 : 0;
             foreach (var call in engine.State.Tasks.All.Where(t => t.Purpose == HaulPurpose.Call && seen.Add(t.Id)))
             {
                 calls++;
@@ -46,14 +48,13 @@ public class RoomTests
         }
 
         Assert.That(order.State, Is.EqualTo(OrderState.Complete));
-        Assert.That(calls, Is.EqualTo(3), "Basic with a batch of one calls one kit at a time");
+        Assert.That((batches, calls), Is.EqualTo((2, 15)), "a stock order is called in batches of ten: ten kits, then five");
     }
 
     [Test]
     public void ABatch_IsWholeKits_AndStopsAtWhatTheJobNeeds()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 10);
         var order = Refine(engine, 3);
 
         engine.Advance(1);
@@ -72,7 +73,6 @@ public class RoomTests
     {
         // 625 kg of Matter Mix is two and a half kits.
         var engine = WithHold(new ItemAmount(MatterMix, 625_000));
-        Program(engine, ReactorA, BasicReactor, 5);
         Refine(engine, 5);
 
         engine.Advance(1);
@@ -85,7 +85,6 @@ public class RoomTests
     public void KitsTravelOneAfterAnother_SoTheFirstRunStartsBeforeTheBatchIsIn()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 3);
         var order = Refine(engine, 3);
         var job = Job(engine, order);
 
@@ -106,9 +105,9 @@ public class RoomTests
     {
         // Reactor Alpha's room holds 6,000 kg of Matter Mix: 23 kits, 5,750 kg, and room for one
         // run's 50 kg of Basic Metals. A twenty-fourth kit would fill it with no room for the output.
-        var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 99);
-        Refine(engine, 50);
+        // Thirty-two presses need 2,560 kg of metal, 52 runs, and its program fills the room.
+        var engine = WithHold(new ItemAmount(MatterMix, 60 * Kit));
+        Order(engine, Component, 32 * 16_000, PressComponents, FactoryA);
 
         engine.Advance(1);
 
@@ -139,23 +138,25 @@ public class RoomTests
     [Test]
     public void TwoRoomsCallingTheLastKit_TheHigherOrderGetsAllOfIt_AndTheOtherNamesWhatIsMissing()
     {
-        // Reactor Beta's order is ranked first, though Reactor Alpha is declared first.
-        var engine = WithReactorBeta(new ItemAmount(MatterMix, Kit));
-        var first = Refine(engine, 1, ReactorB);
-        var second = Refine(engine, 1, ReactorA);
+        // Factory Beta's order is ranked first, though Factory Alpha is declared first. Reactors do not
+        // go by the rank: they call first, in declaration order (ReactorTests).
+        var engine = WithFactoryBeta(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 2_000));
+        var first = Order(engine, Module, 4_000, AssembleModules, FactoryB);
+        var second = Order(engine, Module, 4_000, AssembleModules, FactoryA);
 
         engine.Advance(1);
 
-        Assert.That(Room(engine, ReactorB).Batch, Is.Not.Null);
-        Assert.That(Room(engine, ReactorB).Batch!.Job, Is.EqualTo(first.Jobs.Single()));
-        Assert.That(Room(engine, ReactorA).Batch, Is.Null);
-        Assert.That(Hauls(engine, HaulPurpose.Call).Select(c => (c.Transfer.To, c.Transfer.Quantity)),
-            Is.EqualTo(new[] { (ReactorBBuffer, (long?)Kit) }), "one room gets the whole kit, the other none of it");
+        Assert.That(Room(engine, FactoryB).Batch, Is.Not.Null);
+        Assert.That(Room(engine, FactoryB).Batch!.Job, Is.EqualTo(first.Jobs.Single()));
+        Assert.That(Room(engine, FactoryA).Batch, Is.Null);
+        Assert.That(Hauls(engine, HaulPurpose.Call).Select(c => (c.Transfer.Item, c.Transfer.To, c.Transfer.Quantity)),
+            Is.EqualTo(new[] { (Component, FactoryBBuffer, (long?)16_000), (TechnicalMaterials, FactoryBBuffer, (long?)1_000) }),
+            "one room gets the whole kit, the other none of it");
 
-        var alpha = engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Room!;
+        var alpha = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
         Assert.That(
             (alpha.Wait, alpha.Missing, alpha.SomebodyIsMakingIt, alpha.Job),
-            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, Kit), false, (TaskId?)second.Jobs.Single())));
+            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 16_000), false, (TaskId?)second.Jobs.Single())));
     }
 
     [TestCase(10, 10, "first")]
@@ -225,19 +226,39 @@ public class RoomTests
     [Test]
     public void ARoomWaitingOnWhatAJobMakes_SaysSomebodyIsMakingIt()
     {
-        // No metal in storage: the order refines it on Reactor Alpha first, and Factory Alpha's press
-        // job waits for it, told that it is coming.
-        var engine = WithHold(new ItemAmount(MatterMix, 1_000_000));
-        var order = Order(engine, Component, 16_000, PressComponents);
-        Assert.That(order.Jobs.Select(j => engine.State.Tasks.Task(j)!.ExecutorId), Is.EqualTo(new[] { ReactorA, FactoryA }),
-            "fixture: the order refines its own metal");
+        // No Components in storage: the order presses them in Factory Beta first, and Factory Alpha's
+        // module job waits for them, told that they are coming.
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 80_000), new ItemAmount(TechnicalMaterials, 1_000));
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Module, 4_000), Rooms: new Dictionary<SchematicId, ExecutorId>
+        {
+            [PressComponents] = FactoryB, [AssembleModules] = FactoryA,
+        }));
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
+        var order = engine.State.Orders.All.Single();
+        Assert.That(order.Jobs.Select(j => engine.State.Tasks.Task(j)!.ExecutorId), Is.EqualTo(new[] { FactoryB, FactoryA }),
+            "fixture: the order presses its own components");
 
         engine.Advance(1);
 
         var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
         Assert.That(
             (room.Wait, room.Missing, room.SomebodyIsMakingIt, room.Job),
-            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(BasicMetals, 80_000), true, (TaskId?)order.Jobs[1])));
+            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 16_000), true, (TaskId?)order.Jobs[1])));
+    }
+
+    [Test]
+    public void ARoomWaitingOnWhatAReactorMakes_SaysSomebodyIsMakingIt()
+    {
+        // No metal in storage: Reactor Alpha makes it because the press needs it, for no job of the order's.
+        var engine = WithHold(new ItemAmount(MatterMix, 1_000_000));
+        var order = Order(engine, Component, 16_000, PressComponents);
+
+        engine.Advance(1);
+
+        var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
+        Assert.That(
+            (room.Wait, room.Missing, room.SomebodyIsMakingIt, room.Job),
+            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(BasicMetals, 80_000), true, (TaskId?)order.Jobs.Single())));
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -247,15 +268,19 @@ public class RoomTests
     // ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Reactor Alpha refines 50 kg of metal while storage's 80 kg, which the press planned on, is ejected,
-    /// so the press waits on metal and no job makes more once the refining is done.
+    /// Reactor Alpha refines 50 kg of metal for a stock order while storage's 80 kg, which the press planned
+    /// on, is ejected, so the press waits on metal. The recipes for metal are then locked by hand: a reactor
+    /// that can make it is help coming by itself, and these tests are about the goods already made.
     /// </summary>
     private static (SimulationEngine Engine, Order Refine) PressShortOfMetal()
     {
         var engine = WithHold(new ItemAmount(MatterMix, Kit), new ItemAmount(BasicMetals, 80_000));
         var refine = Refine(engine, 1, ReactorA);
-        var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
-        Assert.That(press.Jobs, Has.Count.EqualTo(1), "fixture: the press plans on the metal in storage");
+        engine.Advance(1);
+        Assert.That(Room(engine, ReactorA).Batch?.Job, Is.EqualTo(refine.Jobs.Single()), "fixture: the stock order is in hand");
+        engine.State.Progress.UnlockedSchematics.Remove(SeparateBasic);
+        engine.State.Progress.UnlockedSchematics.Remove(SynthesizeBasic);
+        Order(engine, Component, 16_000, PressComponents, FactoryA);
         Assert.That(engine.Execute(new EjectStock(BasicMetals, 80_000)), Is.TypeOf<CommandAccepted>());
         return (engine, refine);
     }
@@ -615,18 +640,18 @@ public class RoomTests
     [Test]
     public void ADeliveryToASlot_IsNotHelpComing()
     {
-        var engine = WithHold(new ItemAmount(BasicMetals, 80_000));
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 80_000), ReactorBBuffer));
-        Assert.That(plan.Refusal, Is.Null, "fixture: the metal can be sent to Reactor Beta's slot");
+        var engine = WithHold(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 1_000));
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 16_000), ReactorBBuffer));
+        Assert.That(plan.Refusal, Is.Null, "fixture: the components can be sent to Reactor Beta's slot");
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
-        var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
-        Assert.That(press.Jobs, Has.Count.EqualTo(1), "fixture: the press plans on the metal in storage");
+        var modules = Order(engine, Module, 4_000, AssembleModules, FactoryA);
+        Assert.That(modules.Jobs, Has.Count.EqualTo(1), "fixture: the modules plan on the components in storage");
 
         engine.Advance(1);
 
         Assert.That(Hauls(engine, HaulPurpose.Delivery).Select(h => (h.Transfer.Item, h.Transfer.To)),
-            Is.EqualTo(new[] { (BasicMetals, ReactorBBuffer) }), "fixture: the metal is being delivered to the slot");
-        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)BasicMetals, false)));
+            Is.EqualTo(new[] { (Component, ReactorBBuffer) }), "fixture: the components are being delivered to the slot");
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, false)));
     }
 
     /// <summary>Launch Pad 1 built with a kit of Matter Mix in its hold, storage empty, and a refining ordered.</summary>
@@ -708,22 +733,22 @@ public class RoomTests
     public void ARerank_TakesEffectAfterTheBatchInHand()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 2);
-        var first = Refine(engine, 4);
-        var second = Refine(engine, 2);
+        Program(engine, FactoryA, Basic, 2);
+        var first = Order(engine, Component, 4 * 16_000, PressComponents, FactoryA);
+        var second = Order(engine, Component, 2 * 16_000, PressComponents, FactoryA);
         engine.Advance(1);
-        var reactor = Room(engine, ReactorA);
-        Assert.That(reactor.Batch!.Job, Is.EqualTo(first.Jobs.Single()));
+        var factory = Room(engine, FactoryA);
+        Assert.That(factory.Batch!.Job, Is.EqualTo(first.Jobs.Single()));
 
         Assert.That(engine.Execute(new RankOrder(second.Id, 0)), Is.TypeOf<CommandAccepted>());
 
-        while (reactor.Batch?.Job != second.Jobs.Single() && engine.State.Clock.Tick < 300)
+        while (factory.Batch?.Job != second.Jobs.Single() && engine.State.Clock.Tick < 300)
         {
-            Assert.That(reactor.Batch is null || reactor.Batch.Job == first.Jobs.Single(), "the batch in hand changed job");
+            Assert.That(factory.Batch is null || factory.Batch.Job == first.Jobs.Single(), "the batch in hand changed job");
             engine.Advance(1);
         }
 
-        Assert.That(reactor.Batch!.Job, Is.EqualTo(second.Jobs.Single()));
+        Assert.That(factory.Batch!.Job, Is.EqualTo(second.Jobs.Single()));
         Assert.That(Job(engine, first).CompletedRuns, Is.EqualTo(2), "the batch in hand finished first, and only it");
         Assert.That(RunUntilComplete(engine, first.Id, 500), Is.GreaterThan(0));
         Assert.That(second.State, Is.EqualTo(OrderState.Complete));
@@ -733,27 +758,27 @@ public class RoomTests
     public void ChangingTheProgramMidBatch_WaitsForTheNextCall()
     {
         var engine = Shipped.StockedEngine();
-        var order = Refine(engine, 6);
+        var order = Order(engine, Component, 6 * 16_000, PressComponents, FactoryA);
         engine.Advance(1);
-        var reactor = Room(engine, ReactorA);
-        var inHand = reactor.Batch!;
+        var factory = Room(engine, FactoryA);
+        var inHand = factory.Batch!;
         Assert.That(inHand.Kits, Is.EqualTo(1));
 
-        Program(engine, ReactorA, BasicReactor, 3);
+        Program(engine, FactoryA, Basic, 3);
 
-        Assert.That(reactor.Batch, Is.SameAs(inHand));
-        while (reactor.Batch == inHand && engine.State.Clock.Tick < 100)
+        Assert.That(factory.Batch, Is.SameAs(inHand));
+        while (factory.Batch == inHand && engine.State.Clock.Tick < 100)
         {
             Assert.That(inHand.Kits, Is.EqualTo(1), "the batch in hand is not resized");
             engine.Advance(1);
         }
 
-        while (reactor.Batch is null && engine.State.Clock.Tick < 100)
+        while (factory.Batch is null && engine.State.Clock.Tick < 100)
         {
             engine.Advance(1);
         }
 
-        Assert.That(reactor.Batch!.Kits, Is.EqualTo(3), "the next call takes the new batch size");
+        Assert.That(factory.Batch!.Kits, Is.EqualTo(3), "the next call takes the new batch size");
         Assert.That(Job(engine, order).CompletedRuns, Is.EqualTo(1));
     }
 
@@ -920,7 +945,6 @@ public class RoomTests
     public void ARoomWaitingForDeliveryOrForGoodsLeaving_NamesNoPostponeReason_AndOneMissingMaterialStillDoes()
     {
         var engine = Shipped.StockedEngine();
-        Program(engine, ReactorA, BasicReactor, 3);
         Refine(engine, 3);
         engine.Advance(1);
         AssertReason(engine, ReactorA, RoomWait.WaitingForDelivery, null);
@@ -1081,7 +1105,7 @@ public class RoomTests
 
         for (var i = 0; i < OrderBook.FinishedCapacity + 5; i++)
         {
-            var other = Order(engine, BasicMetals, 1_000);
+            var other = Order(engine, MatterMix, 1_000);
             Assert.That(other.State, Is.EqualTo(OrderState.Complete), "fixture: storage covers it at once");
         }
 
@@ -1093,7 +1117,7 @@ public class RoomTests
         engine.Advance(60);
         Assert.That(engine.State.Tasks.All.Where(t => t.ForOrder == named.Id), Is.Empty, "fixture: its hauls have landed");
         Assert.That(Room(engine, ReactorA).Batch, Is.Null, "fixture: and its batch is done");
-        Order(engine, BasicMetals, 1_000);
+        Order(engine, MatterMix, 1_000);
         Assert.That(engine.State.Orders.Find(named.Id), Is.Null);
         Assert.That(engine.State.Orders.All.Count(o => o.IsFinished), Is.EqualTo(OrderBook.FinishedCapacity));
     }

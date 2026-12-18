@@ -95,11 +95,12 @@ public class ShippedScenarioTests
     }
 
     [Test]
-    public void TheUnfinishedVessel_WithNoMetalAndNoMiner_AMinerOrder_PlansOnHydrogen()
+    public void TheUnfinishedVessel_WithNoMetalAndNoMiner_AMinerOrder_IsMadeOnHydrogen()
     {
         // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5, which replaced
         // the reactor's EMERGENCY SYNTHESIS: a player who spent the opening metals on something else
-        // presses ASSEMBLE on a miner once, and the order plans on hydrogen and finishes by itself.
+        // presses ASSEMBLE on a miner once, and it finishes by itself. The order names no source since the
+        // reactor program: its plan says to mine or wait, and the reactor turns to hydrogen.
         var catalog = Shipped.Catalog;
         var engine = SimulationEngine.NewGame(catalog, Shipped.Unfinished);
         // The opening metal is spent: ejected here, since an order only counts on free stock and two
@@ -111,20 +112,21 @@ public class ShippedScenarioTests
 
         var miner = engine.PlanOrder(RecipeOrder.For(catalog, Shipped.Unfinished, DefaultVessel.ExtractionBot)!.Request);
 
-        Assert.That(
-            miner.Jobs.Select(j => j.Schematic),
-            Has.Member(DefaultVessel.SynthesizeBasic).And.No.Member(new SchematicId("separate_basic")),
-            "no Matter Mix and no miner: the metals are synthesized from hydrogen");
+        Assert.That(miner.Jobs.Select(j => j.Schematic), Is.EqualTo(new[] { new SchematicId("assemble_extraction_bot") }));
+        Assert.That(miner.Raws.Single(r => r.Item == DefaultVessel.MatterMix).Source, Is.EqualTo(RawSource.MineOrWait));
         Assert.That(miner.Refusal, Is.Null);
 
         Accept(engine, new PlaceOrder(miner));
         var bound = Units.TicksPerHour * 3;
+        var made = new HashSet<SchematicId>();
         for (var tick = 0L; tick < bound && !MinerInTheHangar(engine); tick++)
         {
             engine.Advance(1);
+            made.UnionWith(engine.State.Tasks.All.Where(t => t.ExecutorId == DefaultVessel.ReactorA && t.IsProduce).Select(t => t.Produce.Schematic));
         }
 
         Assert.That(MinerInTheHangar(engine), Is.True, $"no miner reached the hangar within {bound} ticks");
+        Assert.That(made, Is.EqualTo(new[] { DefaultVessel.SynthesizeBasic }), "no Matter Mix and no miner: the metal is synthesized from hydrogen");
     }
 
     private static bool MinerInTheHangar(SimulationEngine engine) =>

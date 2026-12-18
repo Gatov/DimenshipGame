@@ -11,13 +11,14 @@ namespace Dimenship.Core.Tests.Presentation;
 /// <summary>
 /// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
 /// (<see cref="RecipeSupply"/>). The Loadouts cost box once compared the recipe's inputs with the
-/// raw hold and read SHORT on three demo screens whose order then succeeded, because the planner made
-/// the missing metal from rock or hydrogen.
+/// raw hold and read SHORT on three demo screens whose order then succeeded, because the missing metal
+/// was made from rock or hydrogen.
 /// <para>
 /// The vessel makes a probe from 100 metal and 10 wire. Metal is made two ways, as the shipped Basic
 /// Metals are: <c>separate</c>, declared first, takes 250 rock for 50, and <c>synthesize</c> takes
-/// 100 gas for 20, gas being a passive extractor's output. Wire is made by a schematic only an
-/// argument unlocks, and otherwise only the hold has it.
+/// 100 gas for 20, gas being a passive extractor's output. Both are a reactor's, so a plan lists what the
+/// probe needs of it and no job. Wire is a factory's, made by a schematic only an argument unlocks, and
+/// otherwise only the hold has it.
 /// </para>
 /// </summary>
 public class RecipeSupplyTests
@@ -30,6 +31,7 @@ public class RecipeSupplyTests
     private static readonly ItemId Miner = new("miner");
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly StorageId ReactorBuffer = new("reactor_buffer");
+    private static readonly StorageId FactoryBuffer = new("factory_buffer");
     private static readonly StorageId ExtractorBuffer = new("extractor_buffer");
     private static readonly StorageId Hangar = new("hangar");
     private static readonly StorageId PadHold = new("pad_hold");
@@ -40,7 +42,7 @@ public class RecipeSupplyTests
     private static readonly SchematicId MakeProbe = new("make_probe");
 
     private static SimulationEngine Vessel(
-        long metal = 0, long wire = 0, long rock = 0, bool miner = false, bool wireUnlocked = false)
+        long metal = 0, long wire = 0, long rock = 0, bool miner = false, bool wireUnlocked = false, bool gasMetal = true)
     {
         var hold = new List<ItemAmount>();
         foreach (var (item, amount) in new[] { (Metal, metal), (Wire, wire), (Rock, rock) })
@@ -60,22 +62,26 @@ public class RecipeSupplyTests
             .Item(Miner, bot: true)
             .Storage(Hold, StorageArchetype.FullHold, hold.ToArray())
             .Storage(ReactorBuffer)
+            .Storage(FactoryBuffer)
             .Storage(ExtractorBuffer)
             .Storage(Hangar, StorageArchetype.FullHold, miner ? new[] { new ItemAmount(Miner, 1_000) } : Array.Empty<ItemAmount>())
             .Storage(PadHold)
             .Schematic(Extract, new ItemAmount(Gas, 10), FacilityType.Extractor)
             .Schematic(Separate, new ItemAmount(Metal, 50), FacilityType.MatterReactor, inputs: new ItemAmount(Rock, 250))
-            .Schematic(Synthesize, new ItemAmount(Metal, 20), FacilityType.MatterReactor, inputs: new ItemAmount(Gas, 100))
-            .Schematic(DrawWire, new ItemAmount(Wire, 10), FacilityType.MatterReactor, unlocked: wireUnlocked,
+            .Schematic(Synthesize, new ItemAmount(Metal, 20), FacilityType.MatterReactor, unlocked: gasMetal, inputs: new ItemAmount(Gas, 100))
+            .Schematic(DrawWire, new ItemAmount(Wire, 10), FacilityType.Factory, unlocked: wireUnlocked,
                 inputs: new ItemAmount(Metal, 10))
-            .Schematic(MakeProbe, new ItemAmount(Probe, 1), FacilityType.MatterReactor,
+            .Schematic(MakeProbe, new ItemAmount(Probe, 1), FacilityType.Factory,
                 inputs: new[] { new ItemAmount(Metal, 100), new ItemAmount(Wire, 10) })
             .Producer(new ExecutorId("extractor"), FacilityType.Extractor, Extract, storage: ExtractorBuffer, commandable: false)
             .Producer(new ExecutorId("reactor"), FacilityType.MatterReactor, null, storage: ReactorBuffer)
+            .Producer(new ExecutorId("factory"), FacilityType.Factory, null, storage: FactoryBuffer)
             .Producer(new ExecutorId("pad"), FacilityType.MissionDock, null, storage: PadHold, craftHold: 1_000, hangar: Hangar)
             .Transport(new ExecutorId("extractor_out"), ExtractorBuffer, Hold, throughputPerTick: 1_000)
             .Transport(new ExecutorId("reactor_feed"), Hold, ReactorBuffer, throughputPerTick: 1_000)
             .Transport(new ExecutorId("reactor_return"), ReactorBuffer, Hold, throughputPerTick: 1_000)
+            .Transport(new ExecutorId("factory_feed"), Hold, FactoryBuffer, throughputPerTick: 1_000)
+            .Transport(new ExecutorId("factory_return"), FactoryBuffer, Hold, throughputPerTick: 1_000)
             .Stratum(new StratumId("rift"), MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) },
                 new[] { new ItemAmount(Rock, 1_000) }, transitTicks: 10, workTicks: 10)
             .Engine();
@@ -115,7 +121,7 @@ public class RecipeSupplyTests
     }
 
     [Test]
-    public void AnInputTheDraftMakes_IsMade_FromTheInputsOfTheRecipeItChose()
+    public void AnInputAReactorMakes_IsMade_FromItsBestSource_WhenTheHoldCoversIt()
     {
         var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, rock: 500));
 
@@ -124,13 +130,13 @@ public class RecipeSupplyTests
     }
 
     [Test]
-    public void AnInputMadeOnAPassiveSource_IsMade_FromWhatThatSourceGives()
+    public void AnInputAReactorMakes_WithNothingToMine_IsMade_FromWhatThePassiveSourceGives()
     {
         var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Made));
         Assert.That(Line(supply, Metal).MadeFrom, Is.EqualTo(new[] { Gas }),
-            "no rock and no miner: the planner plans on the extractor's gas, which arrives by itself");
+            "no rock: the reactor turns to the extractor's gas, which arrives by itself");
     }
 
     [Test]
@@ -145,11 +151,20 @@ public class RecipeSupplyTests
     [Test]
     public void AnInputWhoseMakingIsShortOfARawMaterial_IsShort()
     {
-        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true));
+        var supply = SupplyOfAProbe(Vessel(metal: 0, wire: 10, miner: true, gasMetal: false));
 
         Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Short),
-            "a miner aboard: separation is planned on rock the hold lacks, and the plan says so");
+            "only rock makes it, and the hold lacks the rock");
         Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Held), "the other input is not tarred with it");
+    }
+
+    [Test]
+    public void AnInputAFactoryMakes_OfSomethingAReactorCannot_IsShort()
+    {
+        var supply = SupplyOfAProbe(Vessel(metal: 100, wire: 0, wireUnlocked: true, gasMetal: false));
+
+        Assert.That(Line(supply, Metal).Source, Is.EqualTo(InputSource.Short), "fixture: ten more metal than the hold has");
+        Assert.That(Line(supply, Wire).Source, Is.EqualTo(InputSource.Short), "the wire is drawn from that metal");
     }
 
     [Test]

@@ -15,6 +15,8 @@ namespace Dimenship.Core.Tests.Simulation;
 /// </summary>
 public class SnapshotBuilderTests
 {
+    private static readonly IReadOnlyDictionary<ExecutorId, ReactorDecision> NoReactors = new Dictionary<ExecutorId, ReactorDecision>();
+
     private static readonly IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> NoDeliveries =
         new Dictionary<OrderId, (bool, bool)>();
 
@@ -39,9 +41,9 @@ public class SnapshotBuilderTests
         var world = Collaborators.Over(Vessel());
         var builder = world.Snapshots();
 
-        var before = builder.Build(new Dictionary<ItemId, long> { [Ore] = 7 }, NoDeliveries);
+        var before = builder.Build(new Dictionary<ItemId, long> { [Ore] = 7 }, NoDeliveries, NoReactors);
         world.Storage.Deposit(Annex, Ore, 50);
-        var after = builder.Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries);
+        var after = builder.Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoReactors);
 
         Assert.That(before.Resources.Single().Amount, Is.EqualTo(100));
         Assert.That(before.Resources.Single().NetRatePerTick, Is.EqualTo(7));
@@ -52,7 +54,7 @@ public class SnapshotBuilderTests
     [Test]
     public void AnItemsCapacity_IsSummedOverEveryStorage_ThroughEachStoragesArchetype()
     {
-        var snapshot = Collaborators.Over(Vessel()).Snapshots().Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries);
+        var snapshot = Collaborators.Over(Vessel()).Snapshots().Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoReactors);
 
         Assert.That(snapshot.Resources.Single().Capacity, Is.EqualTo(1_500));
     }
