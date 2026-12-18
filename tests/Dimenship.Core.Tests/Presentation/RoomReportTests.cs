@@ -49,12 +49,12 @@ public class RoomReportTests
         Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(Shipped.Catalog.Programs.Select(p => p.Id)));
         foreach (var choice in report.Choices)
         {
-            Assert.That(choice.Lines, Is.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(choice.Id)!, 4)), choice.Id.Value);
+            Assert.That(choice.Lines, Is.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(choice.Id)!, 4, Shipped.Catalog)), choice.Id.Value);
         }
 
         Assert.That(report.Choices.Single(c => c.Current).Id, Is.EqualTo(OrderEngine.FullLoad));
         Assert.That(report.Choices.Single(c => c.Id == OrderEngine.Basic).Lines,
-            Is.Not.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(OrderEngine.Basic)!, 1)),
+            Is.Not.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(OrderEngine.Basic)!, 1, Shipped.Catalog)),
             "fixture: the batch shows in the program's text");
     }
 

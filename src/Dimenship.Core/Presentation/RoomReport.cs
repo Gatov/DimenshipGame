@@ -68,14 +68,14 @@ public sealed record RoomReport(
         var program = catalog.Program(state.Program);
         return new RoomReport(
             program?.Label ?? state.Program.Value,
-            program is null ? Array.Empty<string>() : ProgramText.Lines(program, state.Batch),
+            program is null ? Array.Empty<string>() : ProgramText.Lines(program, state.Batch, catalog),
             state.Batch,
             WaitText.For(snapshot, catalog, room),
             Shares(executor.Utilization),
             JobsOf(snapshot, room, state))
         {
             Choices = catalog.Programs
-                .Select(p => new ProgramChoice(p.Id, p.Label, ProgramText.Lines(p, state.Batch), p.Id == state.Program))
+                .Select(p => new ProgramChoice(p.Id, p.Label, ProgramText.Lines(p, state.Batch, catalog), p.Id == state.Program))
                 .ToList(),
         };
     }

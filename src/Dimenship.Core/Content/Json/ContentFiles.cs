@@ -271,7 +271,9 @@ public sealed record ProgramDto
 
 /// <summary>
 /// One step, as authored: exactly one verb, <c>when</c> (with <c>do</c>), <c>if</c> (with
-/// <c>then</c> and <c>else</c>) or <c>get</c>. One record with every field rather than a
+/// <c>then</c> and an optional <c>else</c>), <c>get</c> or <c>make</c>. A <c>when</c> or <c>if</c> of
+/// <c>need</c> or <c>stock</c> names its <c>item</c>, and <c>stock</c> its <c>atLeast</c>; a <c>make</c> says
+/// its <c>amount</c>, with <c>runs</c> for a batch, and of a recipe its <c>recipe</c>. One record with every field rather than a
 /// polymorphic shape, so that a step naming two verbs, or a branch beside the wrong verb, reaches
 /// the link phase and is refused there by path, rather than one of the two being dropped by a
 /// discriminator that read only the first.
@@ -290,6 +292,18 @@ public sealed record ProgramStepDto
     public IReadOnlyList<ProgramStepDto>? Else { get; init; }
 
     public string? Get { get; init; }
+
+    public string? Item { get; init; }
+
+    public long? AtLeast { get; init; }
+
+    public string? Make { get; init; }
+
+    public string? Recipe { get; init; }
+
+    public string? Amount { get; init; }
+
+    public long? Runs { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

@@ -254,14 +254,14 @@ internal sealed class WorldBuilder
     {
         new RoomProgram(new ProgramId("basic"), "Basic", new ProgramStep[]
         {
-            new WhenStep(ProgramReading.RoomIsEmpty, new ProgramStep[] { new GetBatchStep() }),
+            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[] { new GetBatchStep() }),
         }),
         new RoomProgram(new ProgramId("full_load"), "Full Load", new ProgramStep[]
         {
-            new WhenStep(ProgramReading.RoomIsEmpty, new ProgramStep[]
+            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[]
             {
                 new IfStep(
-                    ProgramReading.TotalNeededFitsRoom,
+                    new ReadingHolds(ProgramReading.TotalNeededFitsRoom),
                     new ProgramStep[] { new GetTotalNeededStep() },
                     new ProgramStep[] { new GetBatchStep() }),
             }),

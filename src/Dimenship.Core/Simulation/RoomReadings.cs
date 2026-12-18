@@ -62,6 +62,22 @@ internal sealed class RoomReadings(
         return storages.Fits(buffer, amounts, countAboard: true);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// These three are a reactor's words, which a factory's program may not use: the loader refuses them
+    /// there, so reaching one is a fault in the kernel and is thrown rather than answered with a guess.
+    /// </remarks>
+    public long Needed(ItemId item) => throw NotAFactorysWord("need");
+
+    /// <inheritdoc />
+    public long Stock(ItemId item) => throw NotAFactorysWord("a reading of stock");
+
+    /// <inheritdoc />
+    public bool StockIsOrdered => throw NotAFactorysWord("stock is ordered");
+
+    private static InvalidOperationException NotAFactorysWord(string word) =>
+        new($"A room working its jobs was asked for {word}, which only a reactor answers.");
+
     /// <summary>
     /// The most kits, up to <paramref name="most"/>, that fit (<see cref="Fits"/>): a search over a
     /// sum that only grows with the kits, so the answer is exact without trying every count.

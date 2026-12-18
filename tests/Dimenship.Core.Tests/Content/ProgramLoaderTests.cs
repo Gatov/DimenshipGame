@@ -68,10 +68,64 @@ public class ProgramLoaderTests
         AssertRefusedAt(WithBody("""{ "when": "room_is_empty", "do": [] }"""), "programs[0].body[0].do");
 
     [Test]
-    public void AnIfWithoutItsElse_IsRefused() =>
+    public void AnIfWithoutAnElse_Loads()
+    {
+        var result = WithBody("""{ "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ] }""");
+
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(((IfStep)result.Catalog!.Programs[0].Body[0]).Else, Is.Empty);
+    }
+
+    [Test]
+    public void AnElseWithNothingInIt_IsRefused() =>
         AssertRefusedAt(
-            WithBody("""{ "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ] }"""),
+            WithBody("""{ "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [] }"""),
             "programs[0].body[0].else");
+
+    [Test]
+    public void TheReactorsWords_LoadAsTheyAreWritten()
+    {
+        var result = WithBody("""
+            { "if": "need", "item": "alloy", "then": [
+                { "if": "stock", "item": "ore", "atLeast": 250000,
+                  "then": [ { "make": "recipe", "recipe": "smelt", "amount": "fill" } ],
+                  "else": [ { "make": "recipe", "recipe": "smelt", "amount": "batch", "runs": 10 } ] } ],
+              "else": [
+                { "if": "stock_is_ordered", "then": [
+                  { "make": "ordered_stock", "amount": "batch", "runs": 10 } ] } ] }
+            """);
+
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(ProgramText.Lines(result.Catalog!.Programs[0], 1, result.Catalog), Is.EqualTo(new[]
+        {
+            "if need Alloy",
+            "  if Ore >= 250 kg",
+            "    make Alloy from Ore, fill",
+            "  else",
+            "    make Alloy from Ore, batch(10)",
+            "else if stock is ordered",
+            "  make ordered stock, batch(10)",
+        }));
+    }
+
+    private const string Make = """{ "make": "recipe", "recipe": "smelt", "amount": "fill" }""";
+
+    [TestCase("{ \"if\": \"need\", \"item\": \"gold\", \"then\": [ MAKE ] }", "item")]
+    [TestCase("{ \"if\": \"need\", \"then\": [ MAKE ] }", "item")]
+    [TestCase("{ \"if\": \"need\", \"item\": \"ore\", \"atLeast\": 5, \"then\": [ MAKE ] }", "atLeast")]
+    [TestCase("{ \"if\": \"stock\", \"item\": \"ore\", \"atLeast\": 0, \"then\": [ MAKE ] }", "atLeast")]
+    [TestCase("{ \"if\": \"stock\", \"item\": \"ore\", \"then\": [ MAKE ] }", "atLeast")]
+    [TestCase("{ \"if\": \"stock_is_ordered\", \"item\": \"ore\", \"then\": [ MAKE ] }", "item")]
+    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"brew\", \"amount\": \"fill\" }", "recipe")]
+    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\" }", "amount")]
+    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"batch\" }", "runs")]
+    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"batch\", \"runs\": 0 }", "runs")]
+    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"fill\", \"runs\": 3 }", "runs")]
+    [TestCase("{ \"make\": \"ordered_stock\", \"recipe\": \"smelt\", \"amount\": \"fill\" }", "recipe")]
+    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"fill\", \"then\": [ MAKE ] }", "then")]
+    [TestCase("{ \"get\": \"batch\", \"amount\": \"fill\" }", "amount")]
+    public void AWordLeftOut_WrongOrMisplaced_IsRefusedByPath(string step, string field) =>
+        AssertRefusedAt(WithBody(step.Replace("MAKE", Make)), $"programs[0].body[0].{field}");
 
     [Test]
     public void ABranchOnAVerbThatHasNone_IsRefused() =>
