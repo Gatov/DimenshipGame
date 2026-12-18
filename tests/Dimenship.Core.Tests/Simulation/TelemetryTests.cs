@@ -172,11 +172,13 @@ public class TelemetryTests
         var job = engine.Snapshot.Tasks.Single(t => t.Id == order.Jobs.Single());
         var started = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobStarted);
         var finished = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobFinished);
-        Assert.That(job.EnqueuedAtTick, Is.EqualTo(3));
-        Assert.That(job.FirstStartedAtTick, Is.EqualTo(started.Tick));
-        Assert.That(job.FirstStartedAtTick, Is.GreaterThan(3), "a kit is called and carried first");
-        Assert.That(job.CompletedAtTick, Is.EqualTo(finished.Tick));
-        Assert.That(job.CompletedAtTick, Is.GreaterThan(job.FirstStartedAtTick!.Value), "two runs");
+        // Pinned exactly, as the test it replaced pinned them (fix round 2, item 4): placed on tick 3;
+        // both kits called on tick 4 and carried over the one-tick feed, landing on tick 5, where the
+        // first run starts; the second run, of one tick (effort 100 at work rate 100), ends on tick 7.
+        Assert.That(
+            (job.EnqueuedAtTick, job.FirstStartedAtTick, job.CompletedAtTick),
+            Is.EqualTo(((long?)3, (long?)5, (long?)7)));
+        Assert.That((started.Tick, finished.Tick), Is.EqualTo((5L, 7L)), "the job's events carry the same ticks");
     }
 
     [Test]
