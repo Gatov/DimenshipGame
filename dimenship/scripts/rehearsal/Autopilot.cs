@@ -61,10 +61,9 @@ public partial class Autopilot : Node
     private DemoOverlay? _overlay;
 
     /// <summary>
-    /// The beat whose moves have been run in the current visit, null before any. A beat's moves run
-    /// once per visit: a panel coming up on the same beat and being acknowledged would otherwise
-    /// send the presenter through the beat's moves again. It is cleared when a different beat is
-    /// seen, so the second visit to a beat (the debrief is visited twice) acts afresh.
+    /// The beat whose moves have been run, null before any. A beat's moves run once: a panel coming
+    /// up on the same beat and being acknowledged would otherwise send the presenter through the
+    /// beat's moves again.
     /// </summary>
     private string? _actedBeat;
     private long _clockMs;
@@ -159,9 +158,7 @@ public partial class Autopilot : Node
     /// nothing is known for the beat and the run stops there with that said, which is a different
     /// answer from an empty list (nothing to press, wait for the game), and is how a beat added to
     /// the demo without a rehearsal for it shows up as a report and not as a silent wait. The
-    /// plates and the debriefs are acknowledged by the loop and never reach here; the program beat
-    /// has nothing to press because acknowledging its briefing opens Programs on Corridor Watch,
-    /// which is its objective.
+    /// plates are acknowledged by the loop and never reach here.
     /// <para>
     /// Every move looks its control up afresh after waiting for it, and none holds a node, because
     /// the shell frees a view's panels on each switch.
@@ -194,25 +191,8 @@ public partial class Autopilot : Node
                     FastForward(),
                 ];
 
-            case "program":
-                return [];
-
             case "watch":
                 return Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND");
-
-            case "fix":
-                return
-                [
-                    Press("open Programs", "Programs"),
-                    Press("add a rule", "+ ADD NEW RULE"),
-                    // The fix: CONTACT at its defaults (nearest hostile less than 25 m) on the rule
-                    // just added, the last EVERY TICK, and HOLD POSITION into its body, the one empty one.
-                    DropOnto("drop CONTACT on the new rule's EVERY TICK", "CONDITIONS", "Contact Distance",
-                        () => Hands.Last<Dimenship.Ui.BlockView>("EVERY TICK"), "the rule refused the condition"),
-                    DropOnto("drop HOLD POSITION in the new rule's body", "ACTIONS", "Hold Position",
-                        () => Hands.Last<Dimenship.Ui.BlockDropStrip>("EMPTY"), "the body refused the block"),
-                    .. Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND"),
-                ];
 
             // While Mara checks: the hint's suggestions, as a presenter takes them, then the wait for
             // her reply, fast-forwarded. A crew of two at the Rift is the demo's one look at bays.
@@ -400,19 +380,6 @@ public partial class Autopilot : Node
         return (string?)null;
     });
 
-    /// <summary>
-    /// A move that drops a palette entry from <paramref name="tab"/> onto what
-    /// <paramref name="target"/> finds, then lets a presenter's beat pass, and fails naming
-    /// <paramref name="refusal"/> when either is missing or the drop is refused.
-    /// </summary>
-    private PresenterMove DropOnto(string step, string tab, string entry, Func<Control?> target, string refusal) =>
-        new(step, async () =>
-        {
-            var dropped = await Hands.Drop(tab, entry, target);
-            await Hands.Pause(_pace.ActionMs);
-            return dropped ? null : $"not on screen, or {refusal}";
-        });
-
     /// <summary>Waits for a button to be on screen and enabled, then clicks it, then lets a presenter's beat pass.</summary>
     private PresenterMove Press(string step, string prefix) => ClickWhen(step, () => Hands.Button(prefix));
 
@@ -573,16 +540,14 @@ public partial class Autopilot : Node
     /// </summary>
     private async Task<bool> Acknowledge(DemoGlance glance)
     {
-        var readMs = glance.Plate
-            ? _pace.ReadPlateMs
-            : glance.BeatId == "debrief" ? _pace.ReadDebriefMs : _pace.ReadBriefingMs;
+        var readMs = glance.Plate ? _pace.ReadPlateMs : _pace.ReadBriefingMs;
 
         await Hands.Pause(readMs);
         await Hands.Key(Key.Enter);
         return await WaitForChange(glance, $"wait for {glance.BeatId} to move on");
     }
 
-    /// <summary>Runs a beat's moves once per visit, then waits for the game to move on.</summary>
+    /// <summary>Runs a beat's moves once, then waits for the game to move on.</summary>
     private async Task<bool> ActOn(DemoGlance glance)
     {
         if (_actedBeat != glance.BeatId)

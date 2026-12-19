@@ -29,7 +29,6 @@ internal static class Missions
         try
         {
             DemoPlaythrough.Run(vessel.Engine, Vessel.Catalog, Vessel.Scenario, director,
-                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (d, _) =>
                 {
                     if (d.Current.Id == "rift" && d.Stage == DirectorStage.Tracking)

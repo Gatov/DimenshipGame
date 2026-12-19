@@ -103,7 +103,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         _context = context;
         _pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
 
-        _feed = new MissionFeedView(context.TripProgram) { Visible = false };
+        _feed = new MissionFeedView() { Visible = false };
         _main.AddChild(_feed);
 
         _log = new EventLogPanel(embedded: true);
@@ -226,7 +226,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
                 continue;
             }
 
-            card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS", _context.TripProgram);
+            card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS");
             card.Pressed += OnCardPressed;
             _cards.Add(card);
             _gallery.AddChild(card);

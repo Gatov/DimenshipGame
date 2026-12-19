@@ -22,8 +22,8 @@ public sealed record DemoGlance(string BeatId, bool Finished, bool Briefing, boo
 /// zero reading time would report a demo no one can present, so the pace is a stated, named
 /// assumption that is printed at the head of every report beside the numbers it shaped.
 /// </summary>
-public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int ReadDebriefMs, int ActionMs)
+public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int ActionMs)
 {
     /// <summary>A presenter who knows the demo and reads each panel once, without hurrying.</summary>
-    public static readonly PresenterPace Calm = new(6_000, 5_000, 10_000, 800);
+    public static readonly PresenterPace Calm = new(6_000, 5_000, 800);
 }

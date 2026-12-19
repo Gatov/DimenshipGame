@@ -1,26 +1,15 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
 
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// What the director shows an objective or a jump: the snapshot, the mission program as it stands
-/// in the Programs view, whether that view is on screen, and the director's own record of which
-/// watch trips it has judged. The program and the open flag are shell state the kernel does not
-/// have, which is why an objective can no longer be a function of the snapshot alone: "program the
-/// bot" is a thing the player does in a view, and the world cannot see it until the craft is sent.
+/// What the director shows an objective: the snapshot, and the one thing the kernel cannot say,
+/// when the lead went to Mara. It once carried the program on screen and the trips a debrief had
+/// judged too. An evidence mission is uploaded with the bot now, so nothing the player does outside
+/// the vessel decides a beat.
 /// </summary>
-/// <param name="Debriefed">The trips the director has already judged, so a fix is judged on the next trip and never on a stale one.</param>
-/// <param name="LastDebrief">The latest judgement, or null before the first.</param>
 /// <param name="LeadSubmittedAt">The tick the lead went to Mara (<see cref="Beat.SubmitsLead"/>), or null before it did. Her reply is timed from it.</param>
-public sealed record DemoState(
-    WorldSnapshot Snapshot,
-    MissionProgram Program,
-    bool ProgramOpen,
-    IReadOnlySet<MissionId> Debriefed,
-    DebriefRecord? LastDebrief,
-    long? LeadSubmittedAt = null);
+public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = null);
 
 /// <summary>
 /// One thing the player is asked to do, and the reading that says it is done. The predicate takes
@@ -39,27 +28,10 @@ public sealed record DemoState(
 public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false);
 
 /// <summary>
-/// What the debrief judges: the site whose trips it watches, and the stand-in that resolves a
-/// program into an outcome. The resolver is handed in rather than named here so the director
-/// stays the durable part (D5) and only the demo knows there is a corridor.
-/// </summary>
-public sealed record DebriefSource(StratumId Site, Func<MissionProgram, MissionOutcome> Resolve);
-
-/// <summary>
-/// One judged trip. <paramref name="Attempt"/> counts debriefs from 1 and
-/// <paramref name="Failures"/> the ones so far (this one included) that were not recorded; the
-/// fix hint is offered from the second failure, so a presenter who gets it right first or second
-/// time is never nagged.
-/// </summary>
-public sealed record DebriefRecord(MissionId Mission, MissionOutcome Outcome, int Attempt, int Failures);
-
-/// <summary>
 /// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do. A
-/// <see cref="Directive"/> asks something of the vessel and is tracked until its objectives are
-/// done. A <see cref="Debrief"/> is read like a plate, but the director first judges the latest
-/// watch trip as it is entered. Members are appended, never inserted.
+/// <see cref="Directive"/> asks something of the vessel and is tracked until its objectives are done.
 /// </summary>
-public enum BeatKind { Plate, Directive, Debrief }
+public enum BeatKind { Plate, Directive }
 
 /// <summary>
 /// One step of a guided sequence: what the screen says and what it asks. Everything the player
@@ -68,20 +40,16 @@ public enum BeatKind { Plate, Directive, Debrief }
 /// saying so by being null rather than empty.
 /// <para>
 /// <see cref="Art"/> names the line art a plate or briefing draws, as paths relative to
-/// <c>res://assets/</c>, in the order they are drawn, and is empty for a beat that shows none (the
-/// debrief). A plate pairs art <c>i</c> with sentence <c>i</c> of <see cref="Body"/>, so the intro's
+/// <c>res://assets/</c>, in the order they are drawn. A plate pairs art <c>i</c> with sentence <c>i</c> of <see cref="Body"/>, so the intro's
 /// four sentences have four drawings. The director never reads a path, so a redrawn plate cannot
 /// change how the sequence runs; a path that names no file is caught by a test, not by a plate that
 /// draws an empty frame in front of an audience.
 /// </para>
 /// <para>
-/// <see cref="Next"/> names the beat to go to after this one (null, or a null result, means the
-/// following beat), which is what lets the demo loop through a fix without a second director.
-/// <see cref="OpensProgram"/> is a program key the overlay opens in the Programs view on
-/// acknowledge; the director does nothing with it. <see cref="RecordsFlag"/> is a story flag recorded
-/// through the kernel's <c>RecordStoryFlag</c> on the acknowledge that closes the beat's briefing or
-/// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with it
-/// either. Only the lawyer's plate carries one: Campaign has the story's locks on, and her request is
+/// <see cref="RecordsFlag"/> is a story flag recorded through the kernel's <c>RecordStoryFlag</c> on
+/// the acknowledge that closes the beat's briefing or
+/// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with
+/// it. Only the lawyer's plate carries one: Campaign has the story's locks on, and her request is
 /// what opens the Native Strata a day behind.
 /// </para>
 /// <para>
@@ -101,8 +69,6 @@ public sealed record Beat(
     IReadOnlyList<Objective> Objectives,
     string? Hint,
     IReadOnlyList<string> Art,
-    Func<DemoState, string?>? Next = null,
-    string? OpensProgram = null,
     string? RecordsFlag = null,
     string? CloseText = null,
     bool SubmitsLead = false)

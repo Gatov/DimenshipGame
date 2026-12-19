@@ -107,7 +107,7 @@ public sealed partial class BriefingPanel : PanelContainer
     private readonly VBoxContainer _body;
     private readonly ObjectiveChecklist _checklist;
 
-    /// <summary>The OBJECTIVES heading and the checklist under it, shown only for a beat that has any: the debrief has none.</summary>
+    /// <summary>The OBJECTIVES heading and the checklist under it, shown only for a beat that has any.</summary>
     private readonly VBoxContainer _objectives;
     private readonly Label _hint;
     private readonly Button _hintButton;
@@ -233,7 +233,7 @@ public sealed partial class BriefingPanel : PanelContainer
     /// Sizes the glass for a centre view of <paramref name="frame"/>: 16:9, as wide as the view less
     /// its inset allows, up to <see cref="MaxWidth"/>, and no taller than the view less its inset
     /// and the emitter's reach. A beat whose orders need more height than that grows the glass
-    /// taller rather than clip them. A beat with no drawing to show (the debrief, or art that
+    /// taller rather than clip them. A beat with no drawing to show (art that
     /// failed) keeps the width and takes only its text's height: a 16:9 pane with four lines of
     /// trace in it read as an empty screen. The overlay reads the size back to place it, and
     /// places it again when a bind or a failed drawing changes the content.
@@ -333,53 +333,8 @@ public sealed partial class BriefingPanel : PanelContainer
     }
 
     /// <summary>
-    /// Lays the panel out as the debrief of the latest watch trip: the kicker counts the attempt,
-    /// the title is the outcome's headline, and the body is the rule trace, one line per rule that
-    /// fired. A trace line is a reading and draws in the fixed-width face, so rule numbers line up;
-    /// the last line is the conclusion and is a sentence, so it draws as one. With no
-    /// <paramref name="record"/> (a beat entered before any trip was judged) there is nothing to
-    /// report, and the panel says only that it is a debrief rather than inventing an outcome. The
-    /// beat's own hint is what HINT reveals, and the overlay decides when it is on offer.
-    /// </summary>
-    public void BindDebrief(Beat beat, DebriefRecord? record)
-    {
-        _hint.Text = beat.Hint ?? "";
-
-        ClearBody();
-
-        if (record is null)
-        {
-            _kicker.Text = "DEBRIEF";
-            _title.Text = "Debrief";
-        }
-        else
-        {
-            _kicker.Text = $"DEBRIEF \u00b7 ATTEMPT {record.Attempt}";
-            _title.Text = record.Outcome.Headline;
-
-            var trace = record.Outcome.Trace;
-            for (var i = 0; i < trace.Count; i++)
-            {
-                var conclusion = i == trace.Count - 1;
-                var line = AddBodyLine(trace[i], conclusion ? ShellTheme.Plate : ShellTheme.Value);
-
-                // A trace line is a reading at the briefing's size: one variation per label, so the
-                // size is an override, as the clock's is.
-                if (!conclusion)
-                {
-                    line.AddThemeFontSizeOverride("font_size", ShellPalette.FontBriefing);
-                }
-            }
-        }
-
-        BindArt(beat.Art);
-        _checklist.Bind(beat);
-        _objectives.Visible = beat.Objectives.Count > 0;
-    }
-
-    /// <summary>
     /// Binds the frame to the beat's first drawing, at a trace of nothing, or hides it when the beat
-    /// names none (the debrief). A briefing has one frame, and every briefing beat names one drawing
+    /// names none. A briefing has one frame, and every briefing beat names one drawing
     /// for it; a plate is where several are drawn in sequence. The frame moves to where the
     /// drawing's shape puts it: across the glass under the title for a wide one, beside the orders
     /// otherwise. A drawing outside the traceable subset has no canvas read here and stays beside
@@ -433,8 +388,8 @@ public sealed partial class BriefingPanel : PanelContainer
         DemoOverlay.SetShown(_artFrame, HasArt);
 
         // Fitted again, because the glass's height depends on whether there is a drawing, and the
-        // 16:9 minimum would otherwise hide the change from the overlay: a debrief after a directive
-        // kept the directive's height. A changed minimum is what tells the overlay to place it again.
+        // 16:9 minimum would otherwise hide the change from the overlay: a beat with no drawing
+        // kept the height of the one before it. A changed minimum is what tells the overlay to place it again.
         if (_fitted is { } frame)
         {
             Fit(frame);

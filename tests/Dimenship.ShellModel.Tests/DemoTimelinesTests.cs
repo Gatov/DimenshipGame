@@ -38,9 +38,9 @@ public class DemoTimelinesTests
 
     /// <summary>The fix with its second rule, the one that brings the recording home, replaced or removed.</summary>
     private static MissionProgram FixWithRuleTwo(MissionRule? rule) => new(
-        new[] { DemoPlaythrough.AuthoredFix.Rules[0] }
+        new[] { CorridorWatch.Uploaded.Rules[0] }
             .Concat(rule is null ? Array.Empty<MissionRule>() : new[] { rule })
-            .Append(DemoPlaythrough.AuthoredFix.Rules[2])
+            .Append(CorridorWatch.Uploaded.Rules[2])
             .ToList());
 
     /// <summary>The fix with no rule to bring the recording home: it stalls holding it.</summary>
@@ -87,7 +87,7 @@ public class DemoTimelinesTests
     private static IEnumerable<(string Name, MissionProgram Program)> Programs()
     {
         yield return ("preset", CorridorWatch.Preset);
-        yield return ("fix", DemoPlaythrough.AuthoredFix);
+        yield return ("fix", CorridorWatch.Uploaded);
         yield return ("empty", new MissionProgram(Array.Empty<MissionRule>()));
         yield return ("never reaches the corner", new MissionProgram(new[] { Rule(null, Toward(Nearest(ContactClass.Cover))) }));
         yield return ("returns empty", new MissionProgram(new[]
@@ -126,7 +126,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheFixesTrip_WaitsThePatrolOut_ThenRecordings()
     {
-        var bot = Of(DemoPlaythrough.AuthoredFix).Bot;
+        var bot = Of(CorridorWatch.Uploaded).Bot;
 
         Assert.That(bot, Is.EqualTo(new[]
         {
@@ -142,7 +142,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheFixesWait_EndsWhereTheHoldLetGo_WithTheDroneOutOfSightOfTheCorner()
     {
-        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var timeline = Of(CorridorWatch.Uploaded);
         var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
 
         // The hold lets go with the drone at 61 m, 25 m from the corner, on its way home from 52 to
@@ -640,11 +640,11 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheDayBehindWithNoProgram_IsThePresetsTrip()
+    public void TheDayBehindWithNoProgram_IsTheUploadedMissionsTrip()
     {
         var none = DemoTimelines.For(new StratumId("native_day_behind"), null, DayBehindWork)!;
 
-        Assert.That(none.Bot, Is.EqualTo(Of(CorridorWatch.Preset).Bot));
+        Assert.That(none.Bot, Is.EqualTo(Of(CorridorWatch.Uploaded).Bot));
     }
 
     // The cleaner: the witness the recording names, walking the corridor once (demo design, Decision 8).
@@ -655,7 +655,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheCleanerWalksPastTheCorner_WhileTheFixedProgramRecords()
     {
-        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var timeline = Of(CorridorWatch.Uploaded);
         var record = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Record);
         var walk = timeline.Cleaner!.Single();
 
@@ -668,7 +668,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheBot_IsCamouflaged_OnlyWhileItHoldsAtCover_EasingInAndOut()
     {
-        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var timeline = Of(CorridorWatch.Uploaded);
         var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
         var middle = (wait.Start + wait.End) / 2;
 
@@ -697,13 +697,13 @@ public class DemoTimelinesTests
     [Test]
     public void TheCleanersWalk_IsTheSameForEveryProgram()
     {
-        Assert.That(Of(CorridorWatch.Preset).Cleaner, Is.EqualTo(Of(DemoPlaythrough.AuthoredFix).Cleaner));
+        Assert.That(Of(CorridorWatch.Preset).Cleaner, Is.EqualTo(Of(CorridorWatch.Uploaded).Cleaner));
     }
 
     [Test]
     public void TheCleaner_StandsOnlyWhileSheWalks()
     {
-        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var timeline = Of(CorridorWatch.Uploaded);
         var walk = timeline.Cleaner!.Single();
 
         Assert.That(Working(timeline, walk.Start - 1).Cleaner, Is.Null);
@@ -748,7 +748,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheFixedTrip_LooksAtThePatrol_AsTheBotStartsToWait_AndNotWhileItRecords()
     {
-        var timeline = Of(DemoPlaythrough.AuthoredFix);
+        var timeline = Of(CorridorWatch.Uploaded);
         var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
         var record = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Record);
 

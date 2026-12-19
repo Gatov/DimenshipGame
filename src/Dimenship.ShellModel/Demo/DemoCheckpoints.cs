@@ -29,8 +29,8 @@ public static class DemoCheckpoints
     public static string DemoFile(string stem) => stem + ".demo.json";
 
     /// <summary>
-    /// Play the demo from a new game with the preset program, then the authored fix, and record a
-    /// checkpoint at every beat entered, the starting beat included. The save writes platform
+    /// Play the demo from a new game and record a checkpoint at every beat entered, the starting beat
+    /// included. The save writes platform
     /// newlines, so they are normalised here: the files in a checkout are LF, and a recording made
     /// on Windows must still compare equal to them.
     /// </summary>
@@ -39,10 +39,9 @@ public static class DemoCheckpoints
         var recorded = new List<RecordedCheckpoint>();
         DemoPlaythrough.Run(
             SimulationEngine.NewGame(catalog, scenario), catalog, scenario, PublisherDemo.CreateDirector(),
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             entered =>
             {
-                var checkpoint = new DemoCheckpoint(entered.BeatId, entered.Director.Remember(), entered.Program);
+                var checkpoint = new DemoCheckpoint(entered.BeatId, entered.Director.Remember());
                 recorded.Add(new RecordedCheckpoint(
                     checkpoint.Stem,
                     WorldSave.Write(catalog, entered.Engine.State).Replace("\r\n", "\n") + "\n",

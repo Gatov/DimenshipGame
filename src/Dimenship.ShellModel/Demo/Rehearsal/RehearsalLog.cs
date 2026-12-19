@@ -66,8 +66,7 @@ public sealed class RehearsalLog
     }
 
     /// <summary>
-    /// How long each briefing panel took to reveal, in the order shown and debriefs included, since a
-    /// debrief is a briefing on the same glass. A plate is not a briefing and is not counted. A reveal
+    /// How long each briefing panel took to reveal, in the order shown. A plate is not a briefing and is not counted. A reveal
     /// the log stopped in the middle of is left out: a length nobody saw end is no measurement.
     /// </summary>
     public IReadOnlyList<long> BriefingRevealMs => _reveals;

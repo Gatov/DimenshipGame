@@ -14,33 +14,37 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class DemoPlaythroughTests
 {
-    private static IReadOnlyList<string> PlayFresh(
-        MissionProgram program, MissionProgram fix, List<(int Visit, string Id)> entered, out DemoDirector director)
-    {
-        var engine = new Vessel(Vessel.Campaign).Engine;
-        var played = PublisherDemo.CreateDirector();
-        director = played;
-        return DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, played, program, fix,
-            e => entered.Add((e.Visit, e.BeatId)));
-    }
-
     [Test]
-    public void ThePlaythrough_FromANewGame_EntersFourteenBeats_InThePresentersOrder()
+    public void ThePlaythrough_FromANewGame_EntersEveryBeatOnce_InThePresentersOrder()
     {
-        var entered = new List<(int Visit, string Id)>();
+        var entered = new List<(int Index, string Id)>();
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var director = PublisherDemo.CreateDirector();
 
-        var transitions = PlayFresh(CorridorWatch.Preset, DemoPlaythrough.AuthoredFix, entered, out var director);
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
+            e => entered.Add((e.Index, e.BeatId)));
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
-        Assert.That(entered.Select(e => e.Id), Is.EqualTo(new[]
-        {
-            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "program", "watch",
-            "debrief", "fix", "debrief", "lead", "prepare", "reply",
-        }));
-        Assert.That(entered.Select(e => e.Visit), Is.EqualTo(Enumerable.Range(0, 14)));
-        Assert.That(transitions, Has.Count.EqualTo(14));
+        Assert.That(entered, Is.EqualTo(PublisherDemo.Beats.Select((b, i) => (i, b.Id))));
+        Assert.That(transitions, Has.Count.EqualTo(PublisherDemo.Beats.Count));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
         Assert.That(transitions[^1], Does.EndWith("reply -> finished"));
+    }
+
+    /// <summary>
+    /// The evidence mission is uploaded and always succeeds: one trip to the corridor, home, and the
+    /// recording is next. A second trip would mean some beat still waits on a fix nobody can make.
+    /// </summary>
+    [Test]
+    public void ThePlaythrough_FliesOneCorridorTrip_AndGoesStraightToTheLead()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+
+        Assert.That(engine.Snapshot.Missions.Where(m => m.Site.Value == "native_day_behind").Select(m => m.Phase),
+            Is.EqualTo(new[] { MissionPhase.Delivered }));
+        Assert.That(transitions, Has.One.EndsWith("watch -> lead"));
     }
 
     /// <summary>
@@ -58,7 +62,6 @@ public class DemoPlaythroughTests
         long? home = null;
 
         var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             beforeObserve: (_, state) =>
             {
                 home ??= state.Snapshot.Missions.Any(m => m.Site.Value == "shallow_rift" && m.Phase == MissionPhase.Delivered
@@ -84,8 +87,7 @@ public class DemoPlaythroughTests
         var engine = new Vessel(Vessel.Campaign).Engine;
         var director = PublisherDemo.CreateDirector();
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix, takeSuggestions: false);
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, takeSuggestions: false);
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
         Assert.That(transitions, Does.Contain($"tick {director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks}: prepare -> reply"));
@@ -102,7 +104,6 @@ public class DemoPlaythroughTests
         var locked = new Dictionary<string, bool>();
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             e =>
             {
                 var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, new ExecutorId("dock_a"));
@@ -124,54 +125,12 @@ public class DemoPlaythroughTests
         var engine = new Vessel().Engine;
         var director = PublisherDemo.CreateDirector();
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix);
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director);
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished));
         Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag }));
     }
 
-    [Test]
-    public void ThePlaythrough_WithTheFixFromTheStart_GoesStraightToTheEvidence()
-    {
-        var entered = new List<(int Visit, string Id)>();
-
-        var transitions = PlayFresh(DemoPlaythrough.AuthoredFix, DemoPlaythrough.AuthoredFix, entered, out var director);
-
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
-        Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
-        Assert.That(entered.Select(e => e.Id), Does.Not.Contain("fix"));
-        Assert.That(transitions, Has.None.Contain("fix"));
-        Assert.That(transitions.Select(t => t[(t.IndexOf(": ", StringComparison.Ordinal) + 2)..]),
-            Does.Contain("debrief -> lead"));
-    }
-
-    [Test]
-    public void TheProgramOnScreen_IsThePresetAtTheFixBeat_AndTheFixOnceThePresenterHasMadeIt()
-    {
-        var seen = new List<(string Id, bool IsFix)>();
-        var engine = new Vessel(Vessel.Campaign).Engine;
-
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
-            e => seen.Add((e.BeatId, ReferenceEquals(e.Program, DemoPlaythrough.AuthoredFix))));
-
-        Assert.That(seen.Where(s => s.Id == "fix").Select(s => s.IsFix), Is.EqualTo(new[] { false }));
-        Assert.That(seen.Where(s => s.Id == "debrief").Select(s => s.IsFix), Is.EqualTo(new[] { false, true }));
-    }
-
-    [Test]
-    public void TheAuthoredFix_HoldsWhileAHostileIsNear_AndThePresetReadsNoHostile()
-    {
-        var added = DemoPlaythrough.AuthoredFix.Rules[^1];
-
-        Assert.That(added.When!.Kind, Is.EqualTo(MissionConditionKind.ContactDistance));
-        Assert.That(added.When.Subject, Is.EqualTo(new MissionSubject(MissionSelector.Nearest, ContactClass.Hostile)));
-        Assert.That(added.Then.OfType<MissionAction>().Select(a => a.Kind), Is.EqualTo(new[] { MissionActionKind.HoldPosition }));
-        Assert.That(CorridorWatch.Preset.Rules.Any(r => r.When?.Subject?.Class == ContactClass.Hostile), Is.False);
-        Assert.That(CorridorWatch.Resolve(DemoPlaythrough.AuthoredFix).Kind, Is.EqualTo(OutcomeKind.Recorded));
-        Assert.That(CorridorWatch.Resolve(CorridorWatch.Preset).Kind, Is.EqualTo(OutcomeKind.Spotted));
-    }
     /// <summary>
     /// A bot beat ends only once its ASSEMBLE order has finished. Ending it while the order was still
     /// carrying the bot to the hold opened the next beat on a bot that was not yet free stock, so the
@@ -185,16 +144,15 @@ public class DemoPlaythroughTests
         var open = new List<(string Beat, bool Extraction, bool Evidence)>();
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
             e =>
             {
-                if (e.BeatId is "rift" or "program")
+                if (e.BeatId is "rift" or "watch")
                     open.Add((e.BeatId,
                         RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("extraction_bot")),
                         RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("evidence_bot"))));
             });
 
-        Assert.That(open, Is.EqualTo(new[] { ("rift", false, false), ("program", false, false) }));
+        Assert.That(open, Is.EqualTo(new[] { ("rift", false, false), ("watch", false, false) }));
     }
 
     /// <summary>
@@ -207,8 +165,7 @@ public class DemoPlaythroughTests
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
-            CorridorWatch.Preset, DemoPlaythrough.AuthoredFix);
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
 
         long Made(string bot) =>
             engine.Snapshot.Storages.Sum(s => s.Items.Where(i => i.Id.Value == bot).Sum(i => i.Amount))

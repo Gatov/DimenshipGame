@@ -55,9 +55,9 @@ public class CorridorWatchTests
     }
 
     [Test]
-    public void TheAuthoredFix_HoldsAt24Metres_LetsGoAt25_Records_AndGoesHome()
+    public void TheUploadedMission_HoldsAt24Metres_LetsGoAt25_Records_AndGoesHome()
     {
-        var outcome = CorridorWatch.Resolve(DemoPlaythrough.AuthoredFix);
+        var outcome = CorridorWatch.Resolve(CorridorWatch.Uploaded);
 
         Assert.That(outcome.Kind, Is.EqualTo(OutcomeKind.Recorded));
         Assert.That(outcome.Headline, Is.EqualTo("Recording made"));
@@ -75,11 +75,10 @@ public class CorridorWatchTests
     }
 
     [Test]
-    public void TheAuthoredFix_IsThePresetWithOneRuleAdded_AtTheCanvassDefaults()
+    public void TheUploadedMission_IsThePresetWithOneRuleAdded()
     {
-        Assert.That(DemoPlaythrough.AuthoredFix.Rules.Count, Is.EqualTo(CorridorWatch.Preset.Rules.Count + 1));
-        Assert.That(DemoPlaythrough.AuthoredFix.Rules[^1], Is.EqualTo(CorridorWatch.HoldWhileHostileNear));
-        Assert.That(CorridorWatch.HoldWhileHostileNear.Priority, Is.Zero, "a rule the canvas adds starts at priority 0");
+        Assert.That(CorridorWatch.Uploaded.Rules.Count, Is.EqualTo(CorridorWatch.Preset.Rules.Count + 1));
+        Assert.That(CorridorWatch.Uploaded.Rules[^1], Is.EqualTo(CorridorWatch.HoldWhileHostileNear));
     }
 
     [TestCase(30, OutcomeKind.Recorded)]
@@ -352,7 +351,7 @@ public class CorridorWatchTests
     [Test]
     public void Resolve_IsAPureFunction()
     {
-        foreach (var program in new[] { CorridorWatch.Preset, DemoPlaythrough.AuthoredFix })
+        foreach (var program in new[] { CorridorWatch.Preset, CorridorWatch.Uploaded })
         {
             var first = CorridorWatch.Resolve(program);
             var second = CorridorWatch.Resolve(program);
@@ -387,9 +386,9 @@ public class CorridorWatchTests
     }
 
     [Test]
-    public void TheFixesWalk_Holds_Records_AndGoesHome_EachStepNamingItsRule()
+    public void TheUploadedMission_WaitsTheDroneOut_Records_AndGoesHome()
     {
-        var walk = CorridorWatch.Walk(DemoPlaythrough.AuthoredFix);
+        var walk = CorridorWatch.Walk(CorridorWatch.Uploaded);
 
         Assert.That(walk.Steps, Is.EqualTo(new[]
         {

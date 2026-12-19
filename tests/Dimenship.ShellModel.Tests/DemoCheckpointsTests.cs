@@ -26,12 +26,12 @@ public class DemoCheckpointsTests
         new(() => DemoCheckpoints.Record(Vessel.Catalog, Vessel.Campaign));
 
     [Test]
-    public void Recording_GivesOneCheckpointPerBeatEntered_NamedByVisitAndBeat()
+    public void Recording_GivesOneCheckpointPerBeat_NamedByIndexAndBeat()
     {
         Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
         {
             "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-lawyer", "05-evidence_bot",
-            "06-program", "07-watch", "08-debrief", "09-fix", "10-debrief", "11-lead", "12-prepare", "13-reply",
+            "06-watch", "07-lead", "08-prepare", "09-reply",
         }));
     }
 
@@ -46,9 +46,9 @@ public class DemoCheckpointsTests
     {
         var submitted = Recorded().ToDictionary(c => c.Stem, c => DemoCheckpointFile.Read(c.Demo).Checkpoint!.Director.LeadSubmittedAt);
 
-        Assert.That(submitted["12-prepare"], Is.Not.Null);
-        Assert.That(submitted["13-reply"], Is.EqualTo(submitted["12-prepare"]));
-        Assert.That(submitted.Where(s => s.Key is not ("12-prepare" or "13-reply")).Select(s => s.Value), Is.All.Null);
+        Assert.That(submitted["08-prepare"], Is.Not.Null);
+        Assert.That(submitted["09-reply"], Is.EqualTo(submitted["08-prepare"]));
+        Assert.That(submitted.Where(s => s.Key is not ("08-prepare" or "09-reply")).Select(s => s.Value), Is.All.Null);
     }
 
     [Test]
@@ -76,19 +76,9 @@ public class DemoCheckpointsTests
             director.Restore(checkpoint.Director);
             var engine = new SimulationEngine(Vessel.Catalog, load.State!);
 
-            var debriefs = new List<OutcomeKind>();
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, checkpoint.Program,
-                DemoPlaythrough.AuthoredFix,
-                e =>
-                {
-                    if (e.BeatId == "debrief")
-                        debriefs.Add(e.Director.LastDebrief!.Outcome.Kind);
-                });
+            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director);
 
             Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"{recorded.Stem} stuck on {director.Current.Id}");
-            Assert.That(director.LastDebrief!.Outcome.Kind, Is.EqualTo(OutcomeKind.Recorded), recorded.Stem);
-            if (checkpoint.Director.Visit < 8)
-                Assert.That(debriefs[0], Is.EqualTo(OutcomeKind.Spotted), $"{recorded.Stem} first debrief");
         }
     }
 

@@ -121,10 +121,10 @@ public sealed partial class DemoOverlay : Control
     /// height in, so it covers nothing (see <see cref="PlaceTracker"/>).
     /// </param>
     /// <param name="director">
-    /// Built by the caller, because the demo's director carries the debrief's resolver
-    /// (<see cref="PublisherDemo.CreateDirector"/>) and the overlay is not the place that knows which.
+    /// Built by the caller (<see cref="PublisherDemo.CreateDirector"/>), because a presenter's jump hands
+    /// the overlay one it has already put back on a beat.
     /// </param>
-    /// <param name="ports">The shell's Programs mock, as far as the director watches or opens it.</param>
+    /// <param name="ports">What the overlay may read or change outside itself.</param>
     public DemoOverlay(ShellActions actions, DemoDirector director, Control frame, Control trackerSlot, DemoPorts ports)
     {
         _actions = actions;
@@ -137,8 +137,7 @@ public sealed partial class DemoOverlay : Control
 
     /// <summary>
     /// What the rehearsal's autopilot may see of the overlay: the beat on screen and which glass is
-    /// up. A debrief is a view of the briefing panel, so it reads as a briefing. Read by nothing
-    /// else, and it allocates only when read, so a game that is not being rehearsed pays nothing
+    /// up. Read by nothing else, and it allocates only when read, so a game that is not being rehearsed pays nothing
     /// for it. It is a read and never a handle: the autopilot acts through input, as a presenter
     /// does, and not through anything this overlay exposes.
     /// </summary>
@@ -234,17 +233,9 @@ public sealed partial class DemoOverlay : Control
         }
 
         _snapshot = snapshot;
-        Observe(snapshot);
+        _director.Observe(snapshot);
         Present();
     }
-
-    /// <summary>
-    /// The program is read afresh on every observation and never held: the director captures the
-    /// one a trip launched with, and a program converted once and kept would judge a fix the player
-    /// made after the craft left.
-    /// </summary>
-    private void Observe(WorldSnapshot snapshot) =>
-        _director.Observe(snapshot, _ports.Program(), _ports.ProgramOpen());
 
     /// <summary>
     /// Whether a panel or a plate is up, which is to say whether this overlay is what holds the
@@ -524,12 +515,7 @@ public sealed partial class DemoOverlay : Control
     /// </summary>
     private void OnAcknowledge()
     {
-        // A beat that sends the presenter to a program does so on the press that closes its
-        // briefing, and only a briefing that the director takes: after tracking began, the same
-        // beat's key would reopen the program on every stray press.
-        var opens = _director.Stage == DirectorStage.Briefing ? _director.Current.OpensProgram : null;
-
-        // The same press records the beat's story flag, before the director moves on, so the lawyer's
+        // The press records the beat's story flag, before the director moves on, so the lawyer's
         // request has opened the day-behind site by the time the next directive names it. Asked of the beat
         // against the latest snapshot, which is what the playthrough asks, so neither records twice.
         if (_director.Stage == DirectorStage.Briefing && _snapshot is not null
@@ -540,14 +526,9 @@ public sealed partial class DemoOverlay : Control
 
         _director.Acknowledge();
 
-        if (opens is not null)
-        {
-            _ports.OpenProgram(opens);
-        }
-
         if (_snapshot is not null)
         {
-            Observe(_snapshot);
+            _director.Observe(_snapshot);
         }
 
         Present();
@@ -638,9 +619,6 @@ public sealed partial class DemoOverlay : Control
 
         switch (view)
         {
-            case View.Briefing when beat.Kind == BeatKind.Debrief:
-                _panel.BindDebrief(beat, _director.LastDebrief);
-                break;
             case View.Briefing:
                 _panel.Bind(beat);
                 break;
@@ -675,11 +653,7 @@ public sealed partial class DemoOverlay : Control
         switch (_view)
         {
             case View.Briefing:
-                // A debrief offers its hint only once the trip has failed twice: the first
-                // failure is the demo's point, and a clean recording needs none.
-                var hasHint = beat.Hint is not null
-                              && (beat.Kind != BeatKind.Debrief || _director.DebriefHintAvailable);
-                _panel.Refresh(_director.Ticks, _director.HintShown, hasHint, _snapshot?.Tick);
+                _panel.Refresh(_director.Ticks, _director.HintShown, beat.Hint is not null, _snapshot?.Tick);
                 break;
             case View.Tracker:
                 _tracker.Refresh(_director.Ticks);

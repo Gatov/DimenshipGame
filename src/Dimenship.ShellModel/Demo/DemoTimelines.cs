@@ -5,19 +5,18 @@ namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// The demo's mission scenes as timelines: the Rift's space miners flying their sorties, and the corridor's
-/// bot laid out from the walk the debrief judges under one authored patrol.
+/// bot laid out from the walk of its mission under one authored patrol.
 /// </summary>
 /// <remarks>
 /// The corridor's bot is built from <see cref="CorridorWatch.Walk"/> and from nothing else, so
-/// what is drawn is what the bot did and never contradicts the debrief: an alarm exists exactly
+/// what is drawn is what the bot did and never contradicts the outcome: an alarm exists exactly
 /// when the walk was spotted, a recording exactly when the walk recorded, and the bot ends every trip
 /// at the landing. The trip reads as a homecoming with the recording only when the night was recorded: a
 /// bot that recorded and stalled stands idle where it stopped and is recalled at the end of
 /// the work, rather than walked home straight after the recording as a recorded one is. A walk whose
 /// own move records to the landing keeps that move, because it is what the bot did, and
-/// the debrief's trace says why that is still no recording. The patrol is the same list for every
-/// program (publisher demo spec D2), which is what makes the second run replay the first with only
-/// the program different. What happens here is authored and confined to the far side of the
+/// the outcome's trace says why that is still no recording. The patrol is the same list for every
+/// program, so a test of two programs compares what the bots did and nothing else. What happens here is authored and confined to the far side of the
 /// launch (D6); none of it is read by the kernel.
 /// </remarks>
 public static class DemoTimelines
@@ -30,12 +29,10 @@ public static class DemoTimelines
 
     /// <summary>
     /// The permille of the work span at which the cleaner comes out of Varn's lab and leaves by the
-    /// stairwell. Her walk spans the fixed program's recording (from 714, when the drone is 25 m off
+    /// stairwell. Her walk spans the uploaded mission's recording (from 714, when the drone is 25 m off
     /// and the hold lets go, to 809) with 40 to spare either side, and she passes the corner at about
     /// 765, so the corner sees her pass while it records. Like the patrol, she is
-    /// the same for every program (publisher demo D2: the second run is the same world), so on the
-    /// spotted trip she comes out after the bot has fled, and the recording that names her is the
-    /// fixed one.
+    /// the same for every program and never waits on a bot.
     /// </summary>
     public const int CleanerEnters = 670, CleanerLeaves = 850;
 
@@ -94,7 +91,8 @@ public static class DemoTimelines
 
     /// <summary>
     /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor with
-    /// no program is the preset's trip, so a scene shown before any launch has something to show.
+    /// no program is the uploaded mission's trip (<see cref="CorridorWatch.Uploaded"/>), which is what every
+    /// screen draws; only a test hands in another.
     /// </summary>
     /// <paramref name="work"/> is the trip's work as the snapshot carries it on the mission, which
     /// is how many sorties the Rift's miner flies.
@@ -103,7 +101,7 @@ public static class DemoTimelines
         if (site == RiftSite)
             return Rift(work);
         if (site == DayBehindSite)
-            return DayBehind(CorridorWatch.Walk(program ?? CorridorWatch.Preset));
+            return DayBehind(CorridorWatch.Walk(program ?? CorridorWatch.Uploaded));
         return null;
     }
 
@@ -226,7 +224,7 @@ public static class DemoTimelines
     /// <see cref="MinimumLength"/>. The whole layout was once scaled to the span instead, which
     /// dragged the wait, the recording and the alarm off the patrol, which is not scaled: a long
     /// recorded trip recorded in front of the patrol, and a short spotted one alarmed before it
-    /// had arrived. Only the steps before and after the anchor move, so it stays where the debrief
+    /// had arrived. Only the steps before and after the anchor move, so it stays where the outcome
     /// says it was.
     /// <para>
     /// A bot that is not at the landing when its program ends is recalled, because the kernel
@@ -234,9 +232,9 @@ public static class DemoTimelines
     /// <see cref="ReturnLength"/> of the span, and the walk is laid out to end at least
     /// <see cref="StandLength"/> before it, so the bot stands idle where it stopped and the stall is
     /// seen. Laid straight after the walk, a bot that stalled holding the recording walked it home
-    /// exactly as a recorded one does, and the animation told the debrief's "Nothing recorded" the other
+    /// exactly as a recorded one does, and the animation told the outcome's "Nothing recorded" the other
     /// way. A walk whose own move reaches the landing is not recalled and keeps that move: moving to
-    /// the landing is not returning to the craft, and the debrief's trace says so.
+    /// the landing is not returning to the craft, and the outcome's trace says so.
     /// </para>
     /// <para>
     /// A span that cannot give every step a permille (several hundred steps, which no canvas

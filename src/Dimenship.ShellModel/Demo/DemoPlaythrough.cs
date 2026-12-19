@@ -12,9 +12,8 @@ namespace Dimenship.ShellModel.Demo;
 /// callback of <see cref="DemoPlaythrough.Run"/> while the director stands on the beat's briefing,
 /// so a recorder taking a checkpoint here keeps exactly the moment a presenter resets to.
 /// </summary>
-/// <param name="Visit">The director's <see cref="DemoDirector.Visit"/> on this beat.</param>
-/// <param name="Program">The program on screen as the beat opens.</param>
-public sealed record BeatEntered(int Visit, string BeatId, SimulationEngine Engine, DemoDirector Director, MissionProgram Program);
+/// <param name="Index">The beat's place in the demo.</param>
+public sealed record BeatEntered(int Index, string BeatId, SimulationEngine Engine, DemoDirector Director);
 
 /// <summary>
 /// The presenter's path through the publisher demo, played by commands the shell can issue and
@@ -53,34 +52,14 @@ public static class DemoPlaythrough
     public const long TickLimit = 2 * Units.TicksPerHour;
 
     /// <summary>
-    /// The preset with one rule added at the bottom, <see cref="CorridorWatch.HoldWhileHostileNear"/>:
-    /// hold position while the nearest hostile is within 25 m. The fix the demo's debrief points at,
-    /// and the one the presenter and the autopilot make (a new rule, a CONTACT block on its
-    /// <c>EVERY TICK</c>, HOLD POSITION in its body, every slot at its default).
-    /// </summary>
-    public static MissionProgram AuthoredFix { get; } =
-        new(CorridorWatch.Preset.Rules.Append(CorridorWatch.HoldWhileHostileNear).ToList());
-
-    /// <summary>
     /// Play the demo from whatever state the engine and director are in until the director
     /// finishes or <see cref="TickLimit"/> ticks have passed, and return one line per beat
     /// change, <c>tick {t}: {from} -> {to}</c>, with <c>finished</c> after the last beat.
     /// <para>
     /// It does not assume a fresh director: it plays the beats from where the director stands, so
     /// a director put back by <see cref="DemoDirector.Restore"/> over a loaded engine carries on.
-    /// It observes before it acknowledges, as the shell does, because a restored director that has
-    /// observed nothing refuses to leave a beat that chooses its successor.
-    /// </para>
-    /// <para>
-    /// <paramref name="program"/> is the program on screen as the run starts, and stays on screen
-    /// until the director first stands on the <c>fix</c> beat, then <paramref name="fix"/> does.
-    /// <paramref name="entered"/> fires for a beat before that switch, so the callback at the fix
-    /// beat still sees the program the player has yet to correct, and the debrief after it sees the
-    /// fixed one. A run resumed past the fix is handed the fixed program as
-    /// <paramref name="program"/>, which is what its checkpoint holds. The Programs view
-    /// counts as open once the director is at or past the <c>program</c> beat, which is sticky in
-    /// the way the shell's is, and is found by id in <see cref="PublisherDemo.Beats"/> so a
-    /// reordered list moves it.
+    /// It observes before it acknowledges, as the shell does, because the acknowledge that sends the
+    /// lead to Mara reads its tick from the last observation.
     /// </para>
     /// <para>
     /// <paramref name="entered"/> is called once for the beat the run starts on and once for each
@@ -102,8 +81,6 @@ public static class DemoPlaythrough
         ContentCatalog catalog,
         Scenario scenario,
         DemoDirector director,
-        MissionProgram program,
-        MissionProgram fix,
         Action<BeatEntered>? entered = null,
         Action<DemoDirector, DemoState>? beforeObserve = null,
         bool takeSuggestions = true)
@@ -111,44 +88,22 @@ public static class DemoPlaythrough
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
         var slot = scenario.Facilities.Single(f => f.Id == Pad);
-        var programIndex = IndexOf("program");
 
         var transitions = new List<string>();
-        var shown = program;
-        var fixMade = false;
         var endTick = engine.Snapshot.Tick + TickLimit;
 
-        bool ProgramOpen() => director.Index >= programIndex;
-
-        // Every trip at or before the latest judged one is retired, as the director retires them.
-        bool Retired(MissionState mission) =>
-            director.LastDebrief is { } last && mission.Id.Value <= last.Mission.Value;
-
-        IReadOnlyList<MissionState> Undebriefed(StratumId site) => engine.Snapshot.Missions
-            .Where(m => m.Site == site && !Retired(m))
-            .ToList();
-
-        DemoState StateNow() => new(engine.Snapshot, shown, ProgramOpen(),
-            engine.Snapshot.Missions.Where(m => m.Site == DayBehind && Retired(m)).Select(m => m.Id).ToHashSet(),
-            director.LastDebrief, director.LeadSubmittedAt);
-
-        void Enter()
-        {
-            entered?.Invoke(new BeatEntered(director.Visit, director.Current.Id, engine, director, shown));
-            fixMade |= director.Current.Id == "fix";
-            shown = fixMade ? fix : program;
-        }
+        void Enter() => entered?.Invoke(new BeatEntered(director.Index, director.Current.Id, engine, director));
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)
         {
-            var before = (director.Visit, director.Stage, director.Current.Id);
+            var before = (director.Index, director.Stage, director.Current.Id);
             call();
             var tick = engine.Snapshot.Tick;
 
             if (director.Stage == DirectorStage.Finished && before.Stage != DirectorStage.Finished)
                 transitions.Add($"tick {tick}: {before.Id} -> finished");
-            else if (director.Visit != before.Visit)
+            else if (director.Index != before.Index)
             {
                 transitions.Add($"tick {tick}: {before.Id} -> {director.Current.Id}");
                 Enter();
@@ -160,10 +115,10 @@ public static class DemoPlaythrough
             bool moved;
             do
             {
-                var before = (director.Visit, director.Stage);
-                beforeObserve?.Invoke(director, StateNow());
+                var before = (director.Index, director.Stage);
+                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt));
 
-                Step(() => director.Observe(engine.Snapshot, shown, ProgramOpen()));
+                Step(() => director.Observe(engine.Snapshot));
                 if (director.Stage == DirectorStage.Briefing)
                 {
                     // The acknowledge records the beat's story flag first, as the overlay's does, so
@@ -174,7 +129,7 @@ public static class DemoPlaythrough
                     Step(director.Acknowledge);
                 }
 
-                moved = (director.Visit, director.Stage) != before;
+                moved = (director.Index, director.Stage) != before;
             }
             while (moved && director.Stage != DirectorStage.Finished);
         }
@@ -200,18 +155,7 @@ public static class DemoPlaythrough
                 Press(unload);
         }
 
-        int IndexOf(string id)
-        {
-            for (var i = 0; i < PublisherDemo.Beats.Count; i++)
-            {
-                if (PublisherDemo.Beats[i].Id == id)
-                    return i;
-            }
-
-            throw new InvalidOperationException($"The demo has no beat '{id}'.");
-        }
-
-        // Launching the pad, shared by the rift, the corridor and the fix, the way the presenter
+        // Launching the pad, shared by the rift and the corridor, the way the presenter
         // does it: LAUNCH opens the holoscreen, which is a composer built afresh, refreshed against
         // the snapshot, told the mission type and the site, and CONFIRM LAUNCH issues its command.
         // The playthrough issues the screen's command and never one of its own, so a composer that
@@ -282,12 +226,7 @@ public static class DemoPlaythrough
                         Unload(snapshot);
                         break;
 
-                    case "watch" when Undebriefed(DayBehind).Count == 0:
-                        Launch(corridor);
-                        break;
-
-                    // The bot came home to the hangar: the fix relaunches it.
-                    case "fix" when Undebriefed(DayBehind).Count == 0:
+                    case "watch" when !snapshot.Missions.Any(m => m.Site == DayBehind):
                         Launch(corridor);
                         break;
 

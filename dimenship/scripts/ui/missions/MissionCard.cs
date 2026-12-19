@@ -45,8 +45,6 @@ public sealed partial class MissionCard : PanelContainer
     /// <summary>The most a count reads before it stops counting: at speed a vessel emits thousands.</summary>
     private const long CountCap = 999;
 
-    private readonly Func<MissionId, MissionProgram> _program;
-
     /// <summary>
     /// The square the card's frame leaves, which the still is laid out in. The scene is not a child of
     /// the card itself, because the card would size it and the crop for the new size would then lay it
@@ -74,10 +72,9 @@ public sealed partial class MissionCard : PanelContainer
     private bool _hasScene;
     private int _side;
 
-    public MissionCard(FeedKey key, string title, Func<MissionId, MissionProgram> program)
+    public MissionCard(FeedKey key, string title)
     {
         Key = key;
-        _program = program;
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.PointingHand;
@@ -247,7 +244,7 @@ public sealed partial class MissionCard : PanelContainer
 
     private void Bind(MissionState mission, StratumDefinition? site)
     {
-        var timeline = site is null ? null : DemoTimelines.For(site.Id, _program(mission.Id), mission.Work);
+        var timeline = site is null ? null : DemoTimelines.For(site.Id, program: null, mission.Work);
         _hasScene = _scene is not null && site is not null && timeline is not null;
 
         if (_hasScene)

@@ -30,19 +30,10 @@ public class DemoArtTests
     }
 
     [Test]
-    public void EveryPlateAndDirective_HasArt_AndTheDebriefHasNone()
+    public void EveryBeat_HasArt()
     {
         foreach (var beat in PublisherDemo.Beats)
-        {
-            if (beat.Kind == BeatKind.Debrief)
-            {
-                Assert.That(beat.Art, Is.Empty, $"{beat.Id} is a debrief and shows no art");
-            }
-            else
-            {
-                Assert.That(beat.Art, Is.Not.Empty, $"{beat.Id} names its art");
-            }
-        }
+            Assert.That(beat.Art, Is.Not.Empty, $"{beat.Id} names its art");
     }
 
     [Test]
@@ -64,9 +55,7 @@ public class DemoArtTests
         Assert.That(Art("rift"), Is.EqualTo(new[] { "missions/scenes/shallow_rift.svg" }));
         Assert.That(Art("lawyer"), Is.EqualTo(new[] { "demo/lawyer.svg" }));
         Assert.That(Art("evidence_bot"), Is.EqualTo(new[] { "loadouts/frames/surveyor_frame.svg" }));
-        Assert.That(Art("program"), Is.EqualTo(new[] { "demo/program_card.svg" }));
         Assert.That(Art("watch"), Is.EqualTo(new[] { "missions/scenes/native_day_behind.svg" }));
-        Assert.That(Art("fix"), Is.EqualTo(new[] { "demo/program_card.svg" }));
         Assert.That(Art("lead"), Is.EqualTo(new[] { "demo/corridor.svg" }));
         Assert.That(Art("prepare"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
         Assert.That(Art("reply"), Is.EqualTo(new[] { "demo/lawyer.svg" }));

@@ -9,13 +9,13 @@ namespace Dimenship.ShellModel.Demo;
 /// </summary>
 public enum PresenterCommand
 {
-    /// <summary>Reload the checkpoint of the director's current visit.</summary>
+    /// <summary>Reload the checkpoint of the beat on screen.</summary>
     Reset,
 
-    /// <summary>Reload the checkpoint of the visit before the current one.</summary>
+    /// <summary>Reload the checkpoint of the beat before it.</summary>
     Previous,
 
-    /// <summary>Reload the checkpoint of the visit after the current one.</summary>
+    /// <summary>Reload the checkpoint of the beat after it.</summary>
     Next,
 
     /// <summary>Advance time through the wait in progress and stop where it ends.</summary>

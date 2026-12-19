@@ -1,51 +1,8 @@
 {
-  "version": 3,
+  "version": 4,
   "beat": "intro",
   "director": {
-    "visit": 0,
     "index": 0,
-    "captured": [],
-    "debriefed": [],
-    "attempts": 0,
-    "failures": 0,
-    "lastDebrief": null,
     "leadSubmittedAt": null
-  },
-  "program": {
-    "rules": [
-      {
-        "when": null,
-        "then": [
-          {
-            "action": {
-              "kind": "Target",
-              "subject": {
-                "selector": "Nearest",
-                "class": "Objective"
-              }
-            }
-          }
-        ],
-        "priority": 10
-      },
-      {
-        "when": {
-          "kind": "SelfHolds",
-          "subject": null,
-          "comparison": "GreaterOrEqual",
-          "value": 1,
-          "cargo": "recording"
-        },
-        "then": [
-          {
-            "action": {
-              "kind": "ReturnToCraft",
-              "subject": null
-            }
-          }
-        ],
-        "priority": 50
-      }
-    ]
   }
 }

@@ -80,17 +80,6 @@ public sealed class ShellContext
     public required Func<int> MsPerTick { get; init; }
 
     /// <summary>
-    /// The program a trip is drawn by, for the Missions panel's feed and cards, which bind a trip's
-    /// timeline (<see cref="DemoTimelines.For"/>) whenever it is featured or carded anew. In a demo
-    /// shell it is the program the trip launched with (<see cref="DemoDirector.TripProgram"/>), the
-    /// one the debrief judges, so a presenter who edits Corridor Watch mid-flight and then
-    /// features the trip again does not see a walk the debrief contradicts. In a campaign there is no
-    /// director and nothing judges a trip, so it is <see cref="WatchProgram"/>. Required, so the
-    /// panel never binds a trip by a program nobody chose.
-    /// </summary>
-    public required Func<MissionId, MissionProgram> TripProgram { get; init; }
-
-    /// <summary>
     /// The Mission Monitor's rules and memory (<see cref="MissionMonitorModel"/>): which feed is
     /// featured, whether the player chose it, and which landed missions have been seen. Parked here
     /// because <see cref="Zone.Show"/> frees the panel on every switch, and a monitor that forgot
@@ -188,20 +177,6 @@ public sealed class ShellContext
     public ExecutorId? PendingProgramTarget { get; set; }
 
     /// <summary>
-    /// The key of the bot's program <see cref="ProgramsFocus.OnMount"/> should open, consumed by it:
-    /// read once, then cleared, for the reason <see cref="PendingOperationsTarget"/> is. The view that
-    /// reads it does not exist yet when whatever asks for it runs.
-    /// </summary>
-    public string? PendingProgramKey { get; set; }
-
-    /// <summary>
-    /// The key of the bot's program while the Programs view shows it, and null while it shows a facility's. It is
-    /// what the demo director reads to know whether Corridor Watch is open, and what a jump of the presenter's sets
-    /// for the view to open on.
-    /// </summary>
-    public string? SelectedProgramKey { get; set; }
-
-    /// <summary>
     /// Whether the shell shows its developer's readings: the event log's every event in the kernel's
     /// own terms (<c>RUN FACTORY_A task=0.005</c>), the status bar's tick and stratum, and the
     /// schematic id beside an unbuilt slot's requirement. False is the <b>info</b> level and the
@@ -215,17 +190,4 @@ public sealed class ShellContext
     /// </para>
     /// </summary>
     public bool Verbose { get; set; }
-
-    /// <summary>
-    /// The program the evidence bot flies to the corridor, as the Programs view has it: Corridor
-    /// Watch's draft converted afresh (<see cref="MissionDraftBridge.ToMission"/>), else the
-    /// preset while the view has never been opened. What the demo's director captures as a trip
-    /// launches, and what <see cref="TripProgram"/> falls back to for a trip nobody captured. Converted on
-    /// each call and never cached: a cached record would be the same object after the player edited
-    /// the draft.
-    /// </summary>
-    public MissionProgram WatchProgram() =>
-        Programs?.FirstOrDefault(one => one.Key == CorridorWatch.Key) is { } draft
-            ? MissionDraftBridge.ToMission(draft)
-            : CorridorWatch.Preset;
 }

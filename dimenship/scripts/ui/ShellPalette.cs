@@ -367,7 +367,7 @@ public static class ShellPalette
     public const int FontPlate = 20;
 
     /// <summary>
-    /// A briefing's hint, objectives and debrief trace on the projector glass: between body and
+    /// A briefing's hint and objectives on the projector glass: between body and
     /// <see cref="FontPlate"/>, because they sit beside the body at plate size and at body size they
     /// read as footnotes to it, which a hint the presenter has just asked for is not.
     /// </summary>

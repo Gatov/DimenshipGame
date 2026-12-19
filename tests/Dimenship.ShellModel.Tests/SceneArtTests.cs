@@ -58,7 +58,7 @@ public class SceneArtTests
             ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
             ("shallow_rift", "rift, two bots", DemoTimelines.Rift(WorkAt("shallow_rift", bots: 2))),
             ("native_day_behind", "preset", DemoTimelines.For(corridor, CorridorWatch.Preset, WorkAt("native_day_behind"))!),
-            ("native_day_behind", "fix", DemoTimelines.For(corridor, DemoPlaythrough.AuthoredFix, WorkAt("native_day_behind"))!),
+            ("native_day_behind", "fix", DemoTimelines.For(corridor, CorridorWatch.Uploaded, WorkAt("native_day_behind"))!),
         };
 
         foreach (var (scene, trip, timeline) in cases)

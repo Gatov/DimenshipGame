@@ -16,11 +16,8 @@ namespace Dimenship.Ui;
 /// The kit reads the checkpoint directory once, at construction, through <see cref="DirAccess"/>
 /// and <see cref="FileAccess"/>: an export packs <c>res://</c> into an archive that
 /// <c>System.IO</c> cannot see, which is the reason the content loader goes the same way.
-/// Checkpoints are indexed by the visit number in their stem, because the debrief beat is visited
-/// twice (once before the fix, once after) and two files carry its id. A jump is chosen by
-/// <see cref="CheckpointChoice"/> from the beat on screen and whether the night has been
-/// recorded, and not from the director's visit count: that count equals a stem's number only on
-/// the scripted path, and a second failure or an early fix moves it off.
+/// Checkpoints are indexed by the beat number in their stem, and a jump is chosen by
+/// <see cref="CheckpointChoice"/> from the beat on screen.
 /// </para>
 /// <para>
 /// A jump reads both files and checks them before it changes anything, and collects every error it
@@ -40,9 +37,8 @@ public sealed class PresenterKit
 
     private readonly SimulationDriver _driver;
     private readonly Func<DemoDirector> _director;
-    private readonly DemoPorts _ports;
     private readonly Func<bool> _holdsInput;
-    private readonly Action<WorldState, MissionProgram, DirectorMemory> _restart;
+    private readonly Action<WorldState, DirectorMemory> _restart;
     private readonly List<CheckpointEntry> _entries = new();
 
     /// <param name="driver">The driver whose world is replaced and whose time is advanced.</param>
@@ -50,21 +46,18 @@ public sealed class PresenterKit
     /// The director now in use, read per press: a jump replaces it, and the kit must never hold the
     /// one a previous jump retired.
     /// </param>
-    /// <param name="ports">The Programs mock as far as the director reads it, for fast-forward.</param>
     /// <param name="holdsInput">Whether a briefing or plate is up, which makes fast-forward a no-op.</param>
     /// <param name="restart">
-    /// Puts a checked world, program and director memory in play: the shell's whole restart.
+    /// Puts a checked world and director memory in play: the shell's whole restart.
     /// </param>
     public PresenterKit(
         SimulationDriver driver,
         Func<DemoDirector> director,
-        DemoPorts ports,
         Func<bool> holdsInput,
-        Action<WorldState, MissionProgram, DirectorMemory> restart)
+        Action<WorldState, DirectorMemory> restart)
     {
         _driver = driver;
         _director = director;
-        _ports = ports;
         _holdsInput = holdsInput;
         _restart = restart;
         Index();
@@ -101,20 +94,16 @@ public sealed class PresenterKit
             return;
         }
 
-        // Read once: nothing can edit the program or change the view inside this one loop, and the
-        // program port converts the whole draft on every call.
         var director = _director();
-        var program = _ports.Program();
-        var open = _ports.ProgramOpen();
         FastForward.Run(
             () => _driver.Snapshot,
             () => _driver.AdvanceTicks(1),
-            snapshot => director.WouldTick(snapshot, program, open),
+            snapshot => director.WouldTick(snapshot),
             storyPending: director.ReplyPending);
     }
 
     /// <summary>
-    /// Reads the checkpoint directory into visit order. Static, with the warnings handed back as
+    /// Reads the checkpoint directory into the demo's order. Static, with the warnings handed back as
     /// text, so the jump keys and <see cref="VerifyAll"/> index the directory by one rule and a
     /// build cannot pass the verify switch on a file the keys would then skip.
     /// </summary>
@@ -131,15 +120,15 @@ public sealed class PresenterKit
 
             var stem = file[..^DemoSuffix.Length];
             var dash = stem.IndexOf('-');
-            if (dash <= 0 || !int.TryParse(stem[..dash], out var visit))
+            if (dash <= 0 || !int.TryParse(stem[..dash], out var index))
             {
-                warnings.Add($"'{file}' does not start with a visit number, and is ignored.");
+                warnings.Add($"'{file}' does not start with a beat number, and is ignored.");
                 continue;
             }
 
-            if (!stems.TryAdd(visit, stem))
+            if (!stems.TryAdd(index, stem))
             {
-                warnings.Add($"visit {visit} has two checkpoints ('{stems[visit]}' and '{stem}'); the first is kept.");
+                warnings.Add($"beat {index} has two checkpoints ('{stems[index]}' and '{stem}'); the first is kept.");
             }
         }
 
@@ -149,7 +138,7 @@ public sealed class PresenterKit
     private void Index()
     {
         var warnings = new List<string>();
-        foreach (var (visit, stem) in ReadStems(warnings))
+        foreach (var (index, stem) in ReadStems(warnings))
         {
             var errors = new List<string>();
             var demo = ReadFile(Directory + DemoCheckpoints.DemoFile(stem), errors);
@@ -158,7 +147,7 @@ public sealed class PresenterKit
             {
                 // An entry's stem is derived, so one whose file says otherwise would point a jump
                 // at files that are not there. Load refuses it too; this says so up front.
-                var entry = new CheckpointEntry(visit, checkpoint.BeatId, CheckpointChoice.Recorded(checkpoint.Director));
+                var entry = new CheckpointEntry(index, checkpoint.BeatId);
                 if (entry.Stem == stem)
                 {
                     _entries.Add(entry);
@@ -223,20 +212,18 @@ public sealed class PresenterKit
 
     /// <summary>
     /// Resolves the checkpoint for the beat on screen, steps from it by <paramref name="delta"/> (0
-    /// is a reset), and puts it in play. The recorded flag is read from the live director's memory
-    /// by the rule that reads it from a file's, so the two cannot disagree.
+    /// is a reset), and puts it in play.
     /// </summary>
     private void Jump(int delta)
     {
         var director = _director();
-        var recorded = CheckpointChoice.Recorded(director.Remember());
-        var here = CheckpointChoice.For(_entries, director.Current.Id, recorded, director.Visit);
+        var here = CheckpointChoice.For(_entries, director.Current.Id);
         var target = here is null || delta == 0 ? here : CheckpointChoice.Step(_entries, here, delta);
         if (target is null)
         {
             GD.PushWarning(
                 $"Presenter kit: there is no checkpoint {(delta == 0 ? "for" : delta < 0 ? "before" : "after")} " +
-                $"the beat '{director.Current.Id}' (visit {director.Visit}).");
+                $"the beat '{director.Current.Id}'.");
             return;
         }
 
@@ -249,7 +236,7 @@ public sealed class PresenterKit
             return;
         }
 
-        _restart(loaded.Value.World, loaded.Value.Checkpoint.Program, loaded.Value.Checkpoint.Director);
+        _restart(loaded.Value.World, loaded.Value.Checkpoint.Director);
     }
 
     /// <summary>
@@ -302,31 +289,4 @@ public sealed class PresenterKit
 
     private static void Refuse(string stem, IReadOnlyList<string> errors) =>
         GD.PushError($"Presenter kit: checkpoint {stem} refused, and nothing was changed:\n  " + string.Join("\n  ", errors));
-
-    /// <summary>
-    /// Lands a checkpoint's program in the Programs mock's Corridor Watch entry. The library is
-    /// built through the view's own factory if it has not been yet, and the entry replaced, which
-    /// also drops an edit the presenter had made, so a jump back to before the fix opens the preset
-    /// and a jump to the fix beat opens the fix. Building it early for the preset changes nothing
-    /// the view or the director can see: the factory's own entry is the same builder over the same
-    /// preset.
-    /// </summary>
-    public static void PlaceProgram(ShellContext context, MissionProgram program)
-    {
-        var library = context.Programs ??= ProgramLibrary.Create();
-        var entry = ProgramLibrary.CorridorWatchProgram(program);
-
-        // A jump drops what was picked in Programs, and the view would then open on the first facility, where the
-        // presenter expects the program the jump just placed.
-        context.SelectedProgramKey = CorridorWatch.Key;
-        var index = library.FindIndex(one => one.Key == CorridorWatch.Key);
-        if (index >= 0)
-        {
-            library[index] = entry;
-        }
-        else
-        {
-            library.Insert(0, entry);
-        }
-    }
 }

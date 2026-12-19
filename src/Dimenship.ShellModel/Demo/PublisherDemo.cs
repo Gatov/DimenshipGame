@@ -7,15 +7,14 @@ using Dimenship.ShellModel.Story;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The publisher demo's eleven beats (publisher demo spec, section 1): the one demo-specific part
+/// The publisher demo's beats (<c>2026-12-19-demo-wins-mara-over-design.md</c>, Decision 1): the one demo-specific part
 /// of the director (D5), which owns no story of its own. The shell runs it only from the DEMO
 /// entry (D10), never in a new campaign, so a player who starts a real game is not walked through
 /// a script.
 /// <para>
-/// Almost every objective reads the snapshot, so it ticks from what the vessel did and not from a
-/// button the player presses to say so. Two read the director's own observations instead, because
-/// the snapshot cannot say them: <c>ProgramOpen</c> (the Programs view was on screen) and
-/// <c>Debriefed</c> (a delivered trip was judged by the program it launched with). The ids it names are carried here as strings, as
+/// Every objective reads the snapshot, so it ticks from what the vessel did and not from a button
+/// the player presses to say so; Mara's reply alone also needs the tick the lead went to her. The
+/// ids it names are carried here as strings, as
 /// <c>PowerCard</c>'s sink is, because this project names no content tree: a rename in content
 /// fails the play-through test, which is where it should fail.
 /// </para>
@@ -27,14 +26,13 @@ namespace Dimenship.ShellModel.Demo;
 /// Introduction plays when its first mining trip is home, so one sentence serves both.
 /// </para>
 /// <para>
-/// The path is a loop. <c>watch</c> sends the evidence bot out, <c>debrief</c> judges the trip by
-/// the program it launched with, and a trip that was not recorded goes on to <c>fix</c>, which
-/// sends the bot again and returns to <c>debrief</c>. Only a recording reaches <c>lead</c>, so a
-/// presenter whose first program is already right is never walked through a fix they did not need.
-/// The beat list has no way to fail a presenter out of the demo: the loop ends when the program does.
+/// The path is a straight line. <c>watch</c> sends the evidence bot out with its uploaded mission, the
+/// mission always succeeds, and its recording is the <c>lead</c>. The demo once asked for a program
+/// there, let it fail and had the presenter fix it; evidence missions are pre-coded now, so the
+/// demo's high point is the recording and what it does for the case.
 /// </para>
 /// <para>
-/// After it the demo waits on Mara (demo design, Decisions 5 to 7). <c>lead</c> is the recording, and
+/// After it the demo waits on Mara. <c>lead</c> is the recording, and
 /// its button, SUBMIT TO MARA, is a confirmation and never a choice: a lead is never a guess. The
 /// director remembers the tick it was pressed, and <c>prepare</c> asks the player to build up while
 /// she checks, with three suggested objectives it does not wait for and one it does, her reply,
@@ -96,49 +94,23 @@ public static class PublisherDemo
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
-        Directive(5, "program", "Program it",
-            new[]
-            {
-                "The evidence bot runs Corridor Watch: it targets the nearest objective, the lab door, and its Evidence Collector walks it into reach and records what passes. Holding a recording, it comes home.",
-                "Read it through before the bot goes.",
-            },
-            new[] { new Objective("Corridor Watch is open in Programs", d => d.ProgramOpen) },
-            "Programs, then Evidence Bot in the list on the left.",
-            "demo/program_card.svg",
-            opensProgram: CorridorWatch.Key),
-
-        Directive(6, "watch", "Watch the night again",
+        Directive(5, "watch", "Watch the night again",
             "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home.",
             new[]
             {
                 new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
-                new Objective("Launched to the Native Strata · a day behind", d => Undebriefed(d).Any()),
-                new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
+                new Objective("Launched to the Native Strata · a day behind", d => CorridorTrips(d.Snapshot).Any()),
+                new Objective("The craft is home", d => CorridorTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and NATIVE STRATA \u00b7 A DAY BEHIND, then CONFIRM LAUNCH.",
             "missions/scenes/native_day_behind.svg"),
-
-        new Beat("debrief", BeatKind.Debrief, "", "Debrief", Array.Empty<string>(), Array.Empty<Objective>(),
-            "+ ADD NEW RULE. Drop CONTACT on its EVERY TICK (nearest hostile distance less than 25 m) and HOLD POSITION under its THEN.", Array.Empty<string>(),
-            Next: d => d.LastDebrief?.Outcome.Kind == OutcomeKind.Recorded ? "lead" : "fix"),
-
-        Directive(7, "fix", "Fix the program",
-            "The debrief says who saw the bot, from how far, and what the bot was doing. Change the program so the bot reacts in time, then send the bot again.",
-            new[]
-            {
-                new Objective("Relaunched to the corridor", d => Undebriefed(d).Any()),
-                new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
-            },
-            "Programs, Evidence Bot. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH.",
-            "demo/program_card.svg",
-            next: _ => "debrief"),
 
         Plate("lead", new[]
         {
             "In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked the corridor at 02:14, alone. Mara can ask her what she saw.",
         }, "demo/corridor.svg") with { CloseText = "SUBMIT TO MARA", SubmitsLead = true },
 
-        Directive(8, "prepare", "While Mara checks",
+        Directive(6, "prepare", "While Mara checks",
             "Mara is putting the lead to the cleaner, at home. When she answers she will need something new, and nothing says what yet. Build up while you wait: mine, and assemble bots.",
             new[]
             {
@@ -183,7 +155,7 @@ public static class PublisherDemo
     /// The ticks a presenter spends between SUBMIT TO MARA and the fast-forwarded ASSEMBLE, which the
     /// playthrough does not: the wait's briefing rising and being read, then Robotics, the bot,
     /// ASSEMBLE and CONFIRM ASSEMBLE. The overlay does not pause the clock, which is still at the demo's
-    /// ×5 from the fix trip, so at <c>PresenterPace.Calm</c> (a 6 s read and four presses of 0.8 s,
+    /// ×5 from the corridor trip, so at <c>PresenterPace.Calm</c> (a 6 s read and four presses of 0.8 s,
     /// about 10 s in all) it is 50 ticks. The final review found the first tuning had left it out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
     /// </summary>
@@ -208,29 +180,15 @@ public static class PublisherDemo
     private static Beat Plate(string id, ScenarioIntro plate) =>
         Plate(id, plate.Body.Select(p => p.Text).ToArray(), plate.Body.Select(p => StoryArt.PathOf(p.Art!)).ToArray());
 
-    private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint,
-        string art, Func<DemoState, string?>? next = null) =>
-        Directive(number, id, title, new[] { body }, objectives, hint, art, next);
+    private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint, string art) =>
+        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, new[] { body }, objectives, hint, new[] { art });
 
-    private static Beat Directive(int number, string id, string title, string[] body, IReadOnlyList<Objective> objectives, string hint,
-        string art, Func<DemoState, string?>? next = null, string? opensProgram = null) =>
-        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, body, objectives, hint, new[] { art }, next, opensProgram);
+    /// <summary>A director for the demo: the one place the shell, the playthrough and the recorder get theirs, so none of them can walk another list.</summary>
+    public static DemoDirector CreateDirector() => new(Beats);
 
-    /// <summary>
-    /// A director for the demo: these beats, judging trips to the Native Strata · a day behind by the
-    /// stand-in resolver. The one place the two are put together, so the shell and the test that
-    /// plays the demo through cannot build a director that judges differently.
-    /// </summary>
-    public static DemoDirector CreateDirector() =>
-        new(Beats, new DebriefSource(new StratumId(NativeDayBehind), CorridorWatch.Resolve));
-
-    /// <summary>
-    /// The watch trips the director has not yet judged. "Undebriefed" is what lets the fix beat
-    /// ask for a new launch: the first trip is still on the ledger and still delivered, and without
-    /// the filter it would tick every objective of the beat the instant it opened.
-    /// </summary>
-    private static IEnumerable<MissionState> Undebriefed(DemoState d) =>
-        d.Snapshot.Missions.Where(m => m.Site.Value == NativeDayBehind && !d.Debriefed.Contains(m.Id));
+    /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>
+    private static IEnumerable<MissionState> CorridorTrips(WorldSnapshot snapshot) =>
+        snapshot.Missions.Where(m => m.Site.Value == NativeDayBehind);
 
     private static bool Built(WorldSnapshot snapshot, string executor) =>
         snapshot.Executors.Any(e => e.Id.Value == executor && e.Built);

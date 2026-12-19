@@ -12,7 +12,6 @@ public class FastForwardTests
 {
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
-    private static readonly MissionProgram NoProgram = new(Array.Empty<MissionRule>());
 
     private sealed class Reached : Exception;
 
@@ -33,7 +32,6 @@ public class FastForwardTests
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
-                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (_, state) =>
                 {
                     if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Preparing))
@@ -67,7 +65,7 @@ public class FastForwardTests
     /// <summary>The presenter's F8, as <c>PresenterKit</c> binds it: stop where the director would tick.</summary>
     private static long PressF8(SimulationEngine engine, DemoDirector director) =>
         FastForward.Run(() => engine.Snapshot, () => engine.Advance(1),
-            snapshot => director.WouldTick(snapshot, CorridorWatch.Preset, programOpen: false));
+            snapshot => director.WouldTick(snapshot));
 
     /// <summary>
     /// LOAD, F8, LAUNCH on the rift beat: the launch is taken at the first press, and no plan
@@ -97,7 +95,6 @@ public class FastForwardTests
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
-                CorridorWatch.Preset, DemoPlaythrough.AuthoredFix,
                 beforeObserve: (_, state) =>
                 {
                     if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered))
@@ -144,14 +141,14 @@ public class FastForwardTests
     public void AfterUnloadToHold_F8_StopsWhereTheRiftBeatsLastObjectiveTicks()
     {
         var (engine, director) = WithTheRiftCraftHome();
-        director.Observe(engine.Snapshot, CorridorWatch.Preset, false);
+        director.Observe(engine.Snapshot);
         engine.Execute(PadCargo.UnloadCommand(engine.Snapshot, new ExecutorId("dock_a"))!);
 
         var ticks = PressF8(engine, director);
 
         Assert.That(ticks, Is.GreaterThan(0));
-        Assert.That(director.WouldTick(engine.Snapshot, CorridorWatch.Preset, false), Is.True);
-        Assert.That(director.Observe(engine.Snapshot, CorridorWatch.Preset, false), Is.True);
+        Assert.That(director.WouldTick(engine.Snapshot), Is.True);
+        Assert.That(director.Observe(engine.Snapshot), Is.True);
         Assert.That(director.Current.Id, Is.Not.EqualTo("rift"));
     }
 
@@ -274,7 +271,7 @@ public class FastForwardTests
     }
 
     [Test]
-    public void WouldTick_NeitherLatchesNorCaptures()
+    public void WouldTick_LatchesNothing()
     {
         var engine = WithARiftLaunched();
         var director = new DemoDirector(new[]
@@ -282,16 +279,14 @@ public class FastForwardTests
             new Beat("watch", BeatKind.Directive, "K", "Watch", new[] { "a" },
                 new[] { new Objective("launched", s => s.Snapshot.Missions.Any(m => m.Site == Rift)) }, null, Array.Empty<string>()),
             new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
-        }, new DebriefSource(Rift, _ => throw new InvalidOperationException("no beat judges")));
+        });
         director.Acknowledge();
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Tracking));
 
-        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, programOpen: false), Is.True);
+        Assert.That(director.WouldTick(engine.Snapshot), Is.True);
 
         Assert.That(director.Ticks, Is.All.False);
-        Assert.That(director.Remember().Captured, Is.Empty);
-        Assert.That(director.Observe(engine.Snapshot, NoProgram, false), Is.True);
-        Assert.That(director.Remember().Captured, Has.Count.EqualTo(1));
+        Assert.That(director.Observe(engine.Snapshot), Is.True);
     }
 
     [Test]
@@ -306,13 +301,13 @@ public class FastForwardTests
             new Beat("end", BeatKind.Plate, "K", "End", new[] { "b" }, Array.Empty<Objective>(), null, Array.Empty<string>()),
         });
 
-        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.False, "briefing");
+        Assert.That(director.WouldTick(engine.Snapshot), Is.False, "briefing");
 
         director.Acknowledge();
-        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.True);
+        Assert.That(director.WouldTick(engine.Snapshot), Is.True);
 
         open = false;
-        Assert.That(director.WouldTick(engine.Snapshot, NoProgram, false), Is.False, "nothing holds");
+        Assert.That(director.WouldTick(engine.Snapshot), Is.False, "nothing holds");
     }
 
     [Test]

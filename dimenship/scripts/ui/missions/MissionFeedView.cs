@@ -66,8 +66,6 @@ public sealed partial class MissionFeedView : Control
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
     private readonly record struct Shown(MissionPhase Phase, int? Sortie, bool Alarm, bool Recording, long Remaining, long Bar);
 
-    private readonly Func<MissionId, MissionProgram> _program;
-
     private readonly MissionScene _scene;
     private readonly Label _problem;
 
@@ -120,9 +118,8 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The bound trip's timeline, which <see cref="PacedSortie"/> reads for a sortie's steps.</summary>
     private MissionTimeline? _timeline;
 
-    public MissionFeedView(Func<MissionId, MissionProgram> program)
+    public MissionFeedView()
     {
-        _program = program;
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += Relayout;
@@ -272,7 +269,7 @@ public sealed partial class MissionFeedView : Control
         Set(_ticker, "");
         _lastEvent = null;
 
-        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, _program(mission.Id), mission.Work);
+        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, program: null, mission.Work);
         _timeline = timeline;
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds

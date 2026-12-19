@@ -119,7 +119,7 @@ public sealed partial class ShellRoot : Control
 
     /// <summary>
     /// The demo's director, kept beside the overlay and outliving it: the overlay frees itself after
-    /// the last beat, and Previous has to find the visit it finished on.
+    /// the last beat, and Previous has to find the beat it finished on.
     /// </summary>
     private DemoDirector? _director;
 
@@ -168,7 +168,6 @@ public sealed partial class ShellRoot : Control
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
-            TripProgram = TripProgram,
         };
 
         RegisterPanels();
@@ -218,7 +217,6 @@ public sealed partial class ShellRoot : Control
                 _presenter = new PresenterKit(
                     _driver,
                     () => _director,
-                    ports,
                     () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
                     RestartDemo);
             }
@@ -248,7 +246,7 @@ public sealed partial class ShellRoot : Control
     /// <summary>
     /// Puts a checked checkpoint in play (the presenter kit's jump). The director is restored first,
     /// so a memory it refuses leaves the world untouched. Then, in this order: the world is replaced
-    /// and its snapshot delivered to the zones, the program is landed, Base Graph is shown, the
+    /// and its snapshot delivered to the zones, Base Graph is shown, the
     /// parked session state is cleared, the old overlay is freed and a new one is built over the
     /// restored director.
     /// <para>
@@ -259,7 +257,7 @@ public sealed partial class ShellRoot : Control
     /// snapshot this restart made is already the one it last saw.
     /// </para>
     /// </summary>
-    private void RestartDemo(WorldState state, MissionProgram program, DirectorMemory memory)
+    private void RestartDemo(WorldState state, DirectorMemory memory)
     {
         // A launch screen was planning a trip in the world the jump is leaving, from a hangar that
         // world had: it closes first, so it never launches into the restored one.
@@ -283,7 +281,6 @@ public sealed partial class ShellRoot : Control
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
 
-        PresenterKit.PlaceProgram(_context, program);
         _actions.FocusRequested(OverviewId);
         ClearParkedSession();
 
@@ -314,7 +311,6 @@ public sealed partial class ShellRoot : Control
     {
         _context.OperationsComposer = null;
         _context.PendingOperationsTarget = null;
-        _context.PendingProgramKey = null;
         _context.PendingProgramTarget = null;
         _context.ProgramScreen = null;
         _context.MissionMonitor = null;
@@ -328,18 +324,9 @@ public sealed partial class ShellRoot : Control
 
     /// <summary>
     /// The demo's reads of and writes to the shell, built once per overlay and closed over this
-    /// shell. "Open" is the active focus view being Programs, which this shell already tracks as
-    /// <c>_layout.ActiveFocus</c>, and the program being Corridor Watch, which the view writes on
-    /// every selection: a program selected and then left behind another view is not on screen.
+    /// shell.
     /// </summary>
     private DemoPorts BuildDemoPorts() => new(
-        Program: _context.WatchProgram,
-        ProgramOpen: () => _layout.ActiveFocus == DoctrineId && _context.SelectedProgramKey == CorridorWatch.Key,
-        OpenProgram: key =>
-        {
-            _context.PendingProgramKey = key;
-            _actions.FocusRequested(DoctrineId);
-        },
         RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
         TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
         RaiseConsole: RaiseConsole,
@@ -464,20 +451,6 @@ public sealed partial class ShellRoot : Control
     /// last beat is not suddenly paced.
     /// </summary>
     private int MsPerTick() => _director is not null ? 0 : 1000 / _driver.RunningSpeed;
-
-    /// <summary>
-    /// The program the Missions panel draws <paramref name="mission"/> by: the one it launched with
-    /// (<see cref="DemoDirector.ProgramOf"/>), so a presenter who edits Corridor Watch mid-flight
-    /// and features the trip again still sees the walk the debrief judges. Reads the field and not a
-    /// director captured once, because a presenter jump replaces the director (with the captured
-    /// trips its checkpoint restored), and a closure over the old one would answer for a world that
-    /// is gone. The program on screen answers without a director (a campaign), and for a trip the
-    /// director has not captured: the frame the console is handed the launch before the director
-    /// sees it, when it is the program about to be captured, or a trip to a site whose timeline reads
-    /// no program.
-    /// </summary>
-    private MissionProgram TripProgram(MissionId mission) =>
-        _director?.ProgramOf(mission) ?? _context.WatchProgram();
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 

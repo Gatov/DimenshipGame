@@ -63,18 +63,10 @@ public sealed partial class ProgramsFocus : PanelBase
     {
         _context = context;
         var programs = context.Programs ??= ProgramLibrary.Create();
-        var kept = context.ProgramScreen is not null;
         _screen = context.ProgramScreen ??= new ProgramScreen(ShellContent.Catalog, context.Actions.Execute);
 
-        var wanted = context.PendingProgramKey ?? (kept ? null : context.SelectedProgramKey);
-        context.PendingProgramKey = null;
         _wanted = context.PendingProgramTarget;
         context.PendingProgramTarget = null;
-        if (_wanted is null && wanted == CorridorWatch.Key)
-        {
-            _screen.PickBot();
-        }
-
         _list = new TargetList
         {
             BotProgram = programs[0].Name,
@@ -84,7 +76,6 @@ public sealed partial class ProgramsFocus : PanelBase
             NewShown = () => Press(_screen.New),
         };
         _split.AddChild(_list);
-        NameTheProgram();
     }
 
     /// <summary>
@@ -171,7 +162,6 @@ public sealed partial class ProgramsFocus : PanelBase
     private void Redraw(WorldSnapshot snapshot, bool afresh)
     {
         _drawn = snapshot;
-        NameTheProgram();
         _list.Refresh(_screen, snapshot);
         if (_screen.OnBot)
         {
@@ -207,7 +197,4 @@ public sealed partial class ProgramsFocus : PanelBase
             editor = null;
         }
     }
-
-    /// <summary>Says whether Corridor Watch is the program on screen, which the demo's director reads.</summary>
-    private void NameTheProgram() => _context.SelectedProgramKey = _screen.OnBot ? CorridorWatch.Key : null;
 }

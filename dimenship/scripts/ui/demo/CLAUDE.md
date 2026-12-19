@@ -29,25 +29,22 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
   every close passes them. The four story plates' sentences (intro,
   lawyer, lead, Mara's reply) are the story's, from `docs/Story v0.1.md`; the
-  directives, hints, trace lines and outcome headlines are authored copy. **The demo ends by waiting on
+  directives and hints are authored copy. **The demo ends by waiting on
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
   confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
-  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file, version 2). DIRECTIVE 8
+  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 6
   (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
   checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
   one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (440: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
   F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
-  `storyPending`), and the demo ends on her reply's plate. The debrief is a view of the overlay's briefing panel, bound to the
-  director's `DebriefRecord`, and the program beat opens Programs on Corridor Watch through
-  `DemoPorts`, whose first three delegates (program, whether it is open, open it) keep the overlay
-  from knowing how the shell is laid out; `Program` is converted afresh on each call, never cached,
-  because a cached one would be the same object after the player edited the draft. **A demo trip
+  `storyPending`), and the demo ends on her reply's plate. **A demo trip
   plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
   spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
   renderings of one trip would drift and the meeting would show a view the game does not have.
-  What stays the demo's is the staging, through four more ports. On the snapshot delivery that
+  What stays the demo's is the staging, through four of `DemoPorts`' delegates, which keep the overlay
+  from knowing how the shell is laid out. On the snapshot delivery that
   first picks a new mission id (`TripOnScreen.Pick` over `DemoTimelines.Sites`, while tracking) the
   overlay calls **`FeatureTrip`** with the trip's pad, which features that pad's feed on the mounted
   Missions panel as selecting the pad does (`MissionMonitorPanel.Feature`), so the demo never relies
@@ -65,23 +62,18 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   **`TripFeatured`** is `MissionMonitorPanel.FeaturedTrip` on the mounted console panel (false
   while the console is collapsed or shows another panel), and it is what `DemoGlance.TripShown`
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
-  **The tracker stands at the foot of the side column, under the inspector, in a slot that holds exactly its height** (`DemoOverlay.PlaceTracker` sets the slot's minimum while the tracker shows and zero otherwise; `ShellRoot._trackerSlot`), beside the raised console and not under it, so "The craft is home" ticks in sight and the tracker covers nothing. It stood in the centre view's top-right corner, which is empty on the base graph but is Robotics' header and the first blocks of the Programs palette, the ones the fix is dragged from. With the inspector collapsed there is no slot on screen and it falls back to that corner. The base graph fits again as the console rises and falls, while the
+  **The tracker stands at the foot of the side column, under the inspector, in a slot that holds exactly its height** (`DemoOverlay.PlaceTracker` sets the slot's minimum while the tracker shows and zero otherwise; `ShellRoot._trackerSlot`), beside the raised console and not under it, so "The craft is home" ticks in sight and the tracker covers nothing. It stood in the centre view's top-right corner, which is empty on the base graph but is Robotics' header and the first blocks of the Programs palette. With the inspector collapsed there is no slot on screen and it falls back to that corner. The base graph fits again as the console rises and falls, while the
   camera is still the fit (`ShellContext.GraphFitted`), so the Launch Pads stay in view through the
   trip; a camera the presenter moved is kept, and the pad's inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
-  bot's corridor moves are **derived from the same walk the debrief judges** (`CorridorWatch.Walk`);
-  only the patrol, the cleaner and the Rift's work are authored. **The feed and the cards draw a trip by
-  `ShellContext.TripProgram`**: in a demo shell `DemoDirector.ProgramOf`, the program the trip
-  launched with, read off the current director so a jump's restored one answers; in a
-  campaign, or for a trip not yet captured (the frame the console is handed the launch before the
-  director sees it), the program on screen. So a presenter who edits Corridor Watch mid-flight and
-  features the trip again still sees the walk the debrief judges. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
+  bot's corridor moves are **derived from one walk** (`CorridorWatch.Walk` of the uploaded mission);
+  only the patrol, the cleaner and the Rift's work are authored. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (600 ms)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
   craft, bot and patrol stay hidden until it is whole. A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
-  presets, ASSEMBLE, the Mission domain and Corridor Watch are mock content and live in every
+  presets, ASSEMBLE and the uploaded mission live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LAUNCH, CANCEL, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign. There is no LOAD and no SITE picker: LAUNCH opens the holoscreen (`ShellActions.LaunchRequested`,
@@ -107,8 +99,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   off the drawing's traced canvas): the frame takes the glass's full width under the title's rule,
   as tall as the drawing at that width, and the orders stand beneath it, so the rift and corridor
   beats' 16:3 mission scenes are not a sliver in the left half; the glass is 16:9 either way, and
-  every other drawing stays beside its orders. A beat with no drawing to show (the debrief) keeps the width and takes its text's height,
-  because a 16:9 pane holding four lines of trace read as an empty screen. The campaign intro is 16:9
+  every other drawing stays beside its orders. A beat whose drawing will not load keeps the width and takes its text's height. The campaign intro is 16:9
   too, its drawings beside its sentences (`PlateFrame`'s `beside`), where the demo's opaque plate keeps
   them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
   lit glass in corner brackets. It replaced a frosted strip at two fifths of the window's width along
@@ -195,19 +186,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Campaign (`--presenter` or `--rehearse`) and nothing outside one: **F5** resets the current beat, **F6** goes to the previous beat, **F7** to
   the next and **F8** fast-forwards. They are dispatched before `ShellActions.Suspended` is read,
   because a briefing is up exactly when the presenter needs them, and ignored while settings is
-  open. F5 to F7 jump to a checkpoint (`{visit:00}-{beatId}.world.json` and `.demo.json` under
-  `res://demo/checkpoints/`, named by visit because the debrief is visited twice); F8 lands on
-  none. **A jump is resolved by beat, not by visit**: `CheckpointChoice` picks the checkpoint for
-  the beat on screen and whether the recording has been made, because the director's visit count
-  equals a stem's number only on the scripted path (spotted once, fixed once), and a second
-  failure or an early fix moves it off. F6 and F7 step from the checkpoint F5 would have chosen,
-  and a beat with no checkpoint in that state is a logged warning that changes nothing.
+  open. F5 to F7 jump to a checkpoint (`{index:00}-{beatId}.world.json` and `.demo.json` under
+  `res://demo/checkpoints/`); F8 lands on none. `CheckpointChoice` picks the checkpoint of
+  the beat on screen, F6 and F7 step from it, and a beat with no checkpoint is a logged warning that
+  changes nothing.
   `PresenterKit` reads and checks both files before anything moves and hands the whole checked pair
   to `ShellRoot`'s restart; a refusal is a logged error and changes nothing. A jump **rebuilds the
   driver's engine, the director and the overlay**, never edits them, and **lands paused on the base
-  graph**. It also **replaces the Corridor Watch draft in Programs with the checkpoint's
-  program, which discards the player's edits to it**: a jump back to before the fix opens the
-  preset, and a jump to the fix beat opens the fix.
+  graph**.
   Fast-forward runs the wait to its end and no further: it stops when a craft under way is
   Delivered or Cancelled, when an order under way (active, not held) stops being under way while no craft
   is away, when work with an end that no order owns finishes (the same rule, behind the same "no craft

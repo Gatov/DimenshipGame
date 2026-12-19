@@ -31,29 +31,20 @@ press never acts on a sentence the player did not read. `StoryArt.PathOf` turns 
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats. `DemoState` is the snapshot
-plus what only the shell knows: the `MissionProgram` as the Programs view has it, whether that view
-is open, the trips already judged, and the tick the lead went to Mara (`LeadSubmittedAt`). An objective is therefore no longer a function of the
-snapshot alone, because "program the bot" is done in a view and the world cannot see it until the
-craft is sent. A beat's `Next` names the beat to go to after it (null, or a null result, means the
-following one), which is how the demo loops through a fix without a second director, and
-`OpensProgram` is a key the overlay opens in Programs on acknowledge, which the director never
-reads. A `BeatKind.Debrief` beat judges the latest delivered, unjudged trip to the corridor as it is
-entered, through a `DebriefSource` (the site, and the resolver handed in so the director stays
-the durable part). **A trip is judged by the program it launched with**: `Observe` captures the
-program on the first call that sees the mission, the next snapshot after the press that launched
-it, and capturing at landing would credit a mid-flight fix to a trip that never flew it.
-`DebriefHintAvailable` offers the fix hint only from the second failure, so a presenter who gets
-it right in one or two trips is never nagged. `MissionProgram` is a neutral record of a mission
-program (rules of conditions and actions or branches, with an `Other` kind for any block with no
-meaning at a site), and `CorridorWatch.Resolve` reads it and never a Programs mock draft. It
-is a stand-in the real program runtime replaces, said so in its doc comment: a pure function of
+then Finished), and `PublisherDemo.Beats` is the demo's ten beats (`2026-12-19-demo-wins-mara-over-design.md`),
+a straight line: each is entered once, so a beat's index is all a checkpoint needs to name it. `DemoState` is
+the snapshot and the tick the lead went to Mara (`LeadSubmittedAt`), which the kernel cannot say. **Every
+evidence trip flies the uploaded mission**, `CorridorWatch.Uploaded`: the bot hides while the drone passes,
+records the cleaner and comes home, every time, in a demo, a campaign and Free play alike. No screen asks for a
+program for that bot, and the demo's program, debrief and fix beats went with it. `MissionProgram` is a neutral
+record of a mission program (rules of conditions and actions or branches, with an `Other` kind for any block with
+no meaning at a site), and `CorridorWatch.Resolve` reads it. Both are stand-ins that issue #95 replaces with one
+authored trip; until then the animation is laid out from them, and their tests run programs the player never
+sees. It is a pure function of
 the program with no clock and no random source, answering Recorded, Spotted or Stalled with a rule
 trace. It speaks the **general vocabulary** (`2026-12-15-general-mission-vocabulary-design.md`):
 conditions read a subject (a selector over a class) or the bot's cargo against a comparison and a
-number, verbs are TARGET, MOVE TOWARD, HOLD POSITION and RETURN TO CRAFT, and **every control the
-mock shows is read here** (a lever that did nothing is the fault `MissionRule.Priority`'s doc comment
-names). To honour them it holds a little authored truth and no site simulation: the corridor in whole
+number, and verbs are TARGET, MOVE TOWARD, HOLD POSITION and RETURN TO CRAFT. To honour them it holds a little authored truth and no site simulation: the corridor in whole
 metres (landing 0, alcove 10 and corner 36 as COVER, lab door 58 as OBJECTIVE, the drone's watch 52 and
 dock 80), the sensor's 30 m, the drone's 20 m sight and the recorder's 25 m reach. It reads the rules
 at moments: quiet ones, one per metre of the drone's one **sweep** (which finds the bot at the first
@@ -62,8 +53,8 @@ after it, when the cleaner gives the recorder something to record. Verbs claim t
 movement channel by priority, list order breaking a tie; with movement free the Evidence Collector
 works the target (walks into reach, then records an objective). The drone sees a bot within 20 m
 that is not hidden (at cover and still). A walk ends when a quiet moment changes nothing, and takes
-at most `MaxMoves` (12) moves. `DemoCheckpointFile` is version 3 for this shape. `CorridorWatch.Walk` is that walk
-with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the debrief and the
+at most `MaxMoves` (12) moves. `CorridorWatch.Walk` is that walk
+with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the outcome and the
 animation read one walk. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
@@ -74,27 +65,26 @@ under way until the bot reaches the hangar, a beat that opened sooner let the ne
 by the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
 objective F8 could stop on and the director then miss. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
-`res://assets/` and in drawing order, and empty for the debrief; a plate pairs art `i` with sentence
+`res://assets/` and in drawing order; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
 path. The intro, lawyer, lead and reply plates carry the story's sentences, copied from
 `docs/Story v0.1.md`, which is where a change to them starts (the lawyer's is `StoryPlates.Lawyer`, one copy that the demo's lawyer beat and the campaign's plate both draw, below); no placeholder ships, and
-`EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies, hints,
-trace lines and outcome headlines are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
+`EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies and hints are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
-Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the director's visit, index,
-captured trips, judged trips and counts, which `DemoDirector.Remember` / `Restore` hand across),
-`DemoCheckpoint` and `DemoCheckpointFile` (a checkpoint's demo half: beat, memory and program, in a
+Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the beat's index and the tick
+the lead went to Mara, which `DemoDirector.Remember` / `Restore` hand across),
+`DemoCheckpoint` and `DemoCheckpointFile` (a checkpoint's demo half: beat and memory, version 4, in a
 version-checked JSON file read the way a save is), `DemoPlaythrough` (plays the demo through on a
 real engine by the commands the shell issues, deriving each move from the snapshot), `DemoCheckpoints`
 (records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
 to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
-checkpoint a jump lands on, by beat and whether the recording is made, never by visit alone).
+checkpoint a jump lands on: the beat on screen names it).
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
-spec's eight beat-time rows summing to 9:45, under `RehearsalLimits.Spec`: under ten minutes, no still
+spec's nine beat-time rows summing to 8:30, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
@@ -110,12 +100,12 @@ out from `CorridorWatch.Walk` beside one authored patrol that is the same for ev
 (D2). **The corridor has a third walker, the cleaner** (`MissionTimeline.Cleaner`, a defaulted list,
 and `StagePose.Cleaner`, which joins the hand-written equality): one walk from Varn's lab door
 (`cleaner_in`) to the stairwell (`cleaner_out`) over `DemoTimelines.CleanerEnters` to `CleanerLeaves`
-(670 to 850 permille), spanning the fixed program's recording with 40 to spare either side, the same
+(670 to 850 permille), spanning the uploaded mission's recording with 40 to spare either side, the same
 for every program, and standing only while she walks (`CleanerAt` is null outside it); the stage draws
 her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`: heavy corner brackets with a pulsing lamp and the word REC, closed on the cleaner and walking with her while she is in the corridor, and standing east of the bot when nobody is; a bot under 40 pixels, a card's, keeps the brackets and lamp alone). `StagePose.Recording` is that step, which the feed's header words `RECORDING`, and **`StagePose.PatrolInFocus` is the camera's glance at the patrol**: true for the first half (`PatrolGlancePermille`, 500) of a step in which the bot waits the patrol out or is caught by it, so the feed shows what the bot is waiting for and then comes back to the bot. Before it the patrol's watch stood at the feed's right edge or past it, and the alarm rang over a drone nobody could see. The bot's alarm, when it has one, sounds while the patrol is at its watch, and otherwise its first
 hold ends **where the resolver let it go, on the patrol's way home** (`WalkStep.DroneReleasedAt`, the drone's
 metres as the hold released during the sweep, mapped onto the patrol's move from `PatrolLeaves` 650 to
-`PatrolHome` 850: the fix's < 25 m rule lets go at 61 m, so 714), never before the patrol leaves. It once ended
+`PatrolHome` 850: the uploaded mission's < 25 m rule lets go at 61 m, so 714), never before the patrol leaves. It once ended
 as the patrol turned to go, 16 m from the corner and inside its 20 m sight, and the fixed trip's recording
 read as the same risk the first trip was caught taking. **A bot holding still at a place the timeline's
 `Cover` names is drawn camouflaged** (`MissionTimeline.HiddenPermille`: a `Wait` at cover, easing in and out
@@ -125,7 +115,7 @@ anchor moved (a walk's natural move length is 11 permille per metre walked, read
 each `WalkStep` carries, so the preset's walk into
 reach still reaches the corner at 396), because the patrol
 is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
-so a stall holding the recording never reads as a homecoming. `DemoDirector.ProgramOf` answers the program a trip launched with, as the debrief judges it.
+so a stall holding the recording never reads as a homecoming.
 The Rift's trip is the kernel's sorties (`SiteWork`, below) and nothing authored per sortie:
 `DemoTimelines.Rift(work)` lays each **round** in the kernel's own slot (`SiteWork.RoundStart`), so the
 pad card, the header and the drone never name two rounds, and **a crew has a lane per bot that flies**

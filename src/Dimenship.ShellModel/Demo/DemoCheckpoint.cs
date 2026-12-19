@@ -1,10 +1,8 @@
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// The shell's half of a demo checkpoint: which beat it was taken at, what the director had learned
-/// by then, and the program on the Programs screen. The kernel's save answers for the world and
-/// nothing else, and a restored demo that took only the world would put the player back at the
-/// right moment with the wrong judgement of every trip already flown.
+/// The shell's half of a demo checkpoint: which beat it was taken at and what the director had
+/// learned by then. The kernel's save answers for the world and nothing else.
 /// <para>
 /// <see cref="BeatId"/> sits beside <see cref="DirectorMemory.Index"/> on purpose. The index is
 /// what the director restores by, and the id is what a person reading the file can check: if the
@@ -15,17 +13,16 @@ namespace Dimenship.ShellModel.Demo;
 /// </summary>
 /// <param name="BeatId">The id of the beat the checkpoint was taken at.</param>
 /// <param name="Director">Where the director stood and what it had seen.</param>
-/// <param name="Program">The program in the Programs screen, which the director never holds and the player may have edited.</param>
-public sealed record DemoCheckpoint(string BeatId, DirectorMemory Director, MissionProgram Program)
+public sealed record DemoCheckpoint(string BeatId, DirectorMemory Director)
 {
     /// <summary>
-    /// The file name without its kind: the visit, which is unique per entry where the beat repeats
-    /// in a loop, then the beat. A checkpoint's world file and demo file share it.
+    /// The file name without its kind: the beat's index, so a folder listing reads in the demo's
+    /// order, then the beat. A checkpoint's world file and demo file share it.
     /// </summary>
-    public string Stem => StemOf(Director.Visit, BeatId);
+    public string Stem => StemOf(Director.Index, BeatId);
 
-    /// <summary>The stem a checkpoint taken on <paramref name="visit"/> at <paramref name="beatId"/> is filed under, written here and nowhere else.</summary>
-    public static string StemOf(int visit, string beatId) => $"{visit:00}-{beatId}";
+    /// <summary>The stem a checkpoint taken at <paramref name="beatId"/>, beat number <paramref name="index"/>, is filed under, written here and nowhere else.</summary>
+    public static string StemOf(int index, string beatId) => $"{index:00}-{beatId}";
 
     /// <summary>
     /// Whether this checkpoint still names the beat the list has at its index. Returns an error per

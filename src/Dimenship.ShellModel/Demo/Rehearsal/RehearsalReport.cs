@@ -21,7 +21,7 @@ public sealed record RehearsalLimits(long TotalMs, long StillMs, int LateBriefin
 /// <summary>
 /// One of the demo spec's D1 beat-time targets: a numbered, named stretch of the demo, the director's
 /// beats it is made of, and the time it is meant to take. A stretch can span several beats (the
-/// failed trip, its debrief, the fix and the second trip are one target of three minutes), so a
+/// corridor trip and the recording it brings are one target), so a
 /// target names beat ids and sums them rather than being one beat's own number.
 /// </summary>
 public sealed record RehearsalTarget(int Number, string Name, IReadOnlyList<string> BeatIds, long TargetMs);
@@ -30,14 +30,11 @@ public sealed record RehearsalTarget(int Number, string Name, IReadOnlyList<stri
 public static class RehearsalTargets
 {
     /// <summary>
-    /// The ten rows, summing to the publisher demo spec's 9:45. The demo that watches the night again
-    /// (<c>docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md</c>, Decision 9)
-    /// added the wait for Mara and her reply and rebalanced the rest from the last rehearsal's actual
-    /// times to keep the total; its numbers are Claude's. Its first rehearsal ran the fail-and-fix stretch
-    /// in 2:34 against the spec's 2:15 and the wait in 0:42 against 1:30, so 30 s moved from the wait to
-    /// the stretch (2:45 and 1:00), the total unchanged. The debrief is part of the fix's stretch and
-    /// has no row of its own, because a row of its own would count its time twice; every beat is in
-    /// exactly one row (<c>D1_CountsEveryBeatOnce</c>).
+    /// The nine rows, summing to the 8:30 of the demo that wins Mara over
+    /// (<c>docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md</c>, Decision 8). The times are
+    /// estimates until a rehearsal replaces them. A short beat that belongs to its neighbour shares its
+    /// row, because a row of its own would hold a target too small to judge; every beat is in exactly
+    /// one row (<c>D1_CountsEveryBeatOnce</c>).
     /// </summary>
     public static IReadOnlyList<RehearsalTarget> D1 { get; } = new[]
     {
@@ -45,12 +42,11 @@ public static class RehearsalTargets
         new RehearsalTarget(1, "Build the first Launch Pad", new[] { "build_pad" }, 60_000),
         new RehearsalTarget(2, "Assemble the extraction bot", new[] { "extraction_bot" }, 45_000),
         new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 60_000),
-        new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 30_000),
+        new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 45_000),
         new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 45_000),
-        new RehearsalTarget(6, "Program it", new[] { "program" }, 45_000),
-        new RehearsalTarget(7, "Fail, debrief, fix, succeed", new[] { "watch", "debrief", "fix", "lead" }, 165_000),
-        new RehearsalTarget(8, "While Mara checks", new[] { "prepare" }, 60_000),
-        new RehearsalTarget(9, "Mara's reply", new[] { "reply" }, 30_000),
+        new RehearsalTarget(6, "Watch the night again", new[] { "watch", "lead" }, 105_000),
+        new RehearsalTarget(7, "While Mara checks", new[] { "prepare" }, 60_000),
+        new RehearsalTarget(8, "Mara's reply", new[] { "reply" }, 45_000),
     };
 }
 
@@ -159,7 +155,7 @@ public sealed record RehearsalReport(
             : Findings.Count > 0 ? $"FINDINGS ({Number(Findings.Count)})" : "CLEAN";
         sb.Append("Result: ").Append(result).Append("\n\n");
 
-        sb.Append($"Window: {resolution} · Presenter pace: briefing {Seconds(pace.ReadBriefingMs)} s, plate {Seconds(pace.ReadPlateMs)} s, debrief {Seconds(pace.ReadDebriefMs)} s\n\n");
+        sb.Append($"Window: {resolution} · Presenter pace: briefing {Seconds(pace.ReadBriefingMs)} s, plate {Seconds(pace.ReadPlateMs)} s\n\n");
 
         sb.Append("| # | Beat | Target | Run | Waiting |\n");
         sb.Append("| --- | --- | --- | --- | --- |\n");

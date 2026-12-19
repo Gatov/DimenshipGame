@@ -62,7 +62,7 @@ public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule, int 
 
 /// <summary>
 /// A walk's outcome and the steps behind it. The steps are what the animation plays and the outcome
-/// is what the debrief reads, both from one walk, so the two can never disagree.
+/// is what it came to, both from one walk, so the two can never disagree.
 /// </summary>
 /// <remarks>
 /// It holds a list, so two walks compare by reference under <c>==</c>; compare
@@ -195,9 +195,9 @@ public static class CorridorWatch
     public static IReadOnlyList<(string Id, string Label)> Cargo { get; } = new[] { (Recording, "Recording") };
 
     /// <summary>
-    /// The program the player starts from: target the objective, and come home holding a recording.
-    /// The Evidence Collector walks the bot into reach and records, and nothing reacts to a hostile,
-    /// which is the whole point of the demo.
+    /// A program that reads no hostile: target the objective, and come home holding a recording. The
+    /// Evidence Collector walks the bot into reach and records, and the drone sees it do so. Kept as
+    /// the case <see cref="Uploaded"/> is measured against; no trip flies it.
     /// </summary>
     public static MissionProgram Preset { get; } = new(new[]
     {
@@ -209,12 +209,21 @@ public static class CorridorWatch
     });
 
     /// <summary>
-    /// The card the demo's debrief points at: hold position while the nearest hostile is within
-    /// 25 m. It holds before the drone, which sees 20 m, can see the bot in the pillar's shadow.
+    /// Hold position while the nearest hostile is within 25 m. It holds before the drone, which sees
+    /// 20 m, can see the bot in the pillar's shadow.
     /// </summary>
     public static MissionRule HoldWhileHostileNear { get; } = new(
         new MissionCondition(MissionConditionKind.ContactDistance, Subject(ContactClass.Hostile), Comparison.LessThan, 25),
         new MissionStatement[] { new MissionAction(MissionActionKind.HoldPosition) });
+
+    /// <summary>
+    /// The mission every evidence bot is sent with: <see cref="Preset"/> and
+    /// <see cref="HoldWhileHostileNear"/>. The bot hides while the Security Drone passes, records the
+    /// cleaner and comes home, every time (<c>2026-12-19-demo-wins-mara-over-design.md</c>, Decision 6).
+    /// Evidence missions are pre-coded, so nothing offers the player another; issue #95 replaces this
+    /// and the walk behind it with one authored trip.
+    /// </summary>
+    public static MissionProgram Uploaded { get; } = new(Preset.Rules.Append(HoldWhileHostileNear).ToList());
 
     private static MissionSubject Subject(ContactClass of) => new(MissionSelector.Nearest, of);
 
