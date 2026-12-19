@@ -36,6 +36,9 @@ public sealed partial class ProgramsFocus : PanelBase
     private WorldSnapshot? _drawn;
     private FacilityType? _type;
 
+    /// <summary>The facility to open on, until the first snapshot: the screen can pick only what it has seen.</summary>
+    private ExecutorId? _wanted;
+
     public override PanelId Id => ShellRoot.DoctrineId;
 
     public override string Title => "Programs";
@@ -65,7 +68,9 @@ public sealed partial class ProgramsFocus : PanelBase
 
         var wanted = context.PendingProgramKey ?? (kept ? null : context.SelectedProgramKey);
         context.PendingProgramKey = null;
-        if (wanted == CorridorWatch.Key)
+        _wanted = context.PendingProgramTarget;
+        context.PendingProgramTarget = null;
+        if (_wanted is null && wanted == CorridorWatch.Key)
         {
             _screen.PickBot();
         }
@@ -90,6 +95,12 @@ public sealed partial class ProgramsFocus : PanelBase
     {
         var same = _drawn is { } drawn && Same(drawn, snapshot);
         _screen.See(snapshot);
+        if (_wanted is { } wanted)
+        {
+            _wanted = null;
+            _screen.Pick(wanted);
+        }
+
         if (same)
         {
             _drawn = snapshot;

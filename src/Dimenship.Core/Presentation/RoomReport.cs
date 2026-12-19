@@ -21,12 +21,6 @@ public sealed record RoomJobNow(ItemId Product, int Made, int Batches, OrderId? 
 public sealed record RoomJobRow(OrderId Order, int Place, SchematicId Schematic, int Made, int Runs, bool Now, bool Held);
 
 /// <summary>
-/// A program the room could be given, as CHANGE lists it: its name, the text it would run at the room's
-/// batch, and whether it is the one the room is on.
-/// </summary>
-public sealed record ProgramChoice(ProgramId Id, string Label, IReadOnlyList<string> Lines, bool Current);
-
-/// <summary>
 /// One thing still needed that this kind of facility makes, as its inspector lists it (reactor program spec,
 /// Decisions 2 and 6; facility programs spec, Decision 5): how much storage lacks, how much of that is being made
 /// or on its way, and how many orders and how many facilities wait for it.
@@ -64,12 +58,6 @@ public sealed record RoomReport(
     IReadOnlyList<(UtilizationCategory Category, int Percent)> Time,
     IReadOnlyList<RoomJobRow> Ordered)
 {
-    /// <summary>
-    /// The programs for the room's kind, the shipped ones and then the player's, the room's
-    /// own marked current. A property beside the positional list, so a report built by hand needs none.
-    /// </summary>
-    public IReadOnlyList<ProgramChoice> Choices { get; init; } = Array.Empty<ProgramChoice>();
-
     /// <summary>The job it is on or waits to load for, or null when its program has come to none.</summary>
     public RoomJobNow? Job { get; init; }
 
@@ -101,10 +89,6 @@ public sealed record RoomReport(
             Shares(executor.Utilization),
             ordered)
         {
-            Choices = snapshot.Programs
-                .Where(p => p.For == executor.Type)
-                .Select(p => new ProgramChoice(p.Id, p.Label, Lines(p, catalog), p.Id == state.Program))
-                .ToList(),
             Needs = NeedsOf(snapshot, catalog, executor.Type),
             Job = job,
             CurrentLine = program is null || job is null ? null

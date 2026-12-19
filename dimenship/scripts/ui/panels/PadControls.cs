@@ -48,7 +48,7 @@ public sealed partial class PadControls : VBoxContainer
     private readonly Button _launch;
     private readonly Button _cancel;
     private readonly Button _unload;
-    private readonly Label _program;
+    private readonly ProgramButton _program;
     private readonly VBoxContainer _programText;
     private readonly Label _feedback;
 
@@ -81,7 +81,9 @@ public sealed partial class PadControls : VBoxContainer
         _last = Reading(_lastRow);
         _lastRow.Visible = false;
 
-        _program = Reading(Row("PROGRAM"));
+        _program = new ProgramButton();
+        _program.Pressed += () => _context.Actions.ProgramRequested.Invoke(_dock);
+        AddChild(_program);
         _programText = RoomControls.Listing();
         AddChild(_programText);
 
@@ -147,12 +149,14 @@ public sealed partial class PadControls : VBoxContainer
             _last.Text = $"{Labels.Site(last.Site)} · {Labels.Phase(last.Phase)}";
         }
 
-        // The pad's program is empty and nothing runs it yet (reactor program spec, Decision 8). It is shown
-        // so that the place a program goes is there before the tutorial asks for one, and says who does its
-        // work today. There is no CHANGE: a pad's kind has one program.
-        var program = snapshot.Executors.FirstOrDefault(e => e.Id == dock)?.Program is { } runs
-            ? snapshot.Program(runs) : null;
-        _program.Text = (program?.Label ?? "NONE").ToUpperInvariant();
+        // A pad with no rules says who does the work instead: an empty listing would read as one not loaded.
+        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == dock);
+        var program = executor?.Program is { } runs ? snapshot.Program(runs) : null;
+        if (executor is not null)
+        {
+            _program.Refresh(snapshot, executor);
+        }
+
         RoomControls.Fill(_programText,
             program is null or { Rules.Count: 0 } ? new[] { "(no rules: you press UNLOAD)" }
                 : RuleText.Lines(program, ShellContent.Catalog).Select(line => line.Text).ToList(),

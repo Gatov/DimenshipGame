@@ -94,6 +94,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   each reading inside it separately. **Never to a card's frame**: the slot's fill is an opaque,
   recessed `BgSlot` (a built card's is a raised `BgCard`), so dimmed text reads against a flat
   surface and not through to the routes and nebula behind it.
+- **A built facility's card ends on a `ProgramButton`** (`PROGRAM: F.A`), the extractor's excepted since it runs none. It
+  takes its own press, so it neither selects nor opens the card. It is one text row tall and the card's rows stand
+  `SpaceXs` apart, because the five rows then need exactly the 128 a cell has: one more row, or a taller one, makes the
+  frame outgrow its cell and stand on the ends of the lines that meet it.
 - **The graph's contrast order is cards, then slots, then wiring.** An idle route draws in
   `FlowIdle` (its own quiet colour, aliasing nothing), at `IdleLineWidth`; any load
   brings back the band colour and full width. The graph pane

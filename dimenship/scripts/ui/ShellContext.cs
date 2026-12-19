@@ -182,6 +182,12 @@ public sealed class ShellContext
     public List<ProgramDraft>? Programs { get; set; }
 
     /// <summary>
+    /// The facility <see cref="ProgramsFocus"/> should open on, parked by <see cref="ShellActions.ProgramRequested"/>
+    /// and consumed (read once, then cleared) for the reason <see cref="PendingOperationsTarget"/> is.
+    /// </summary>
+    public ExecutorId? PendingProgramTarget { get; set; }
+
+    /// <summary>
     /// The key of the bot's program <see cref="ProgramsFocus.OnMount"/> should open, consumed by it:
     /// read once, then cleared, for the reason <see cref="PendingOperationsTarget"/> is. The view that
     /// reads it does not exist yet when whatever asks for it runs.

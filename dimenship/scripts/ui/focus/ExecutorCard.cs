@@ -37,6 +37,7 @@ public sealed partial class ExecutorCard : NodeCard
     private Label _queue = null!;
     private CardMeter _run = null!;
     private CardGauge _hold = null!;
+    private ProgramButton _program = null!;
 
     public ExecutorCard(
         ExecutorId id, string label, FacilityType type, string badge, StorageId buffer)
@@ -56,8 +57,15 @@ public sealed partial class ExecutorCard : NodeCard
                      ShellContent.Catalog.Facility(archetypeId)?.ConstructionUnit is not null;
     }
 
+    /// <summary>Raised by the card's <c>PROGRAM</c> button, which opens the program this facility runs.</summary>
+    public event System.Action<ExecutorId>? ProgramPressed;
+
     protected override void BuildBody(VBoxContainer column)
     {
+        // Closer together than another card's rows: the program's button is a fifth row in a cell that had room for
+        // four, and a card that outgrew its cell would stand on the ends of the lines that meet it.
+        column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+
         // One of the two shows at a time: the recipe in icons while the facility is set up for one,
         // the words (with an icon where one says something) for everything else.
         _detail = Row(column, "status", ShellPalette.TextDim);
@@ -65,6 +73,9 @@ public sealed partial class ExecutorCard : NodeCard
         column.AddChild(_recipe);
         _queue = Row(column, ShellPalette.TextFaint, reading: true);
         _run = Meter(column, ShellPalette.StateOk);
+        _program = new ProgramButton(compact: true);
+        _program.Pressed += () => ProgramPressed?.Invoke(_id);
+        column.AddChild(_program);
 
         // Accent, the colour a storage card fills its own meter with: the two report the same
         // thing, and a buffer that read in a different colour would look like a different quantity.
@@ -88,6 +99,7 @@ public sealed partial class ExecutorCard : NodeCard
         // Built on every delivery, so a plain read here is what re-chromes the card the tick
         // commissioning sets it, with no second path duplicating what the snapshot already says.
         SetBuilt(executor.Built);
+        _program.Refresh(snapshot, executor);
 
         // A bare slot is a plate with nothing written on it (NodeCard.SetBare), so there is nothing
         // to read for it. Its space moves on only to Preparing, which shows the card again.

@@ -304,10 +304,9 @@ public sealed partial class BaseGraphFocus : PanelBase
                 (cell, badge) = Stray(executor.Id.Value, ref strayColumn, strayRow);
             }
 
-            Place(
-                new ExecutorCard(executor.Id, executor.Label, executor.Type, badge, executor.LocalStorage),
-                cell,
-                used);
+            var card = new ExecutorCard(executor.Id, executor.Label, executor.Type, badge, executor.LocalStorage);
+            card.ProgramPressed += id => _context?.Actions.ProgramRequested.Invoke(id);
+            Place(card, cell, used);
         }
 
         foreach (var storage in snapshot.Storages)

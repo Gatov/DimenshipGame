@@ -67,6 +67,12 @@ public sealed class ShellActions
     public required Action<PendingOperationsTarget> OperationsRequested { get; init; }
 
     /// <summary>
+    /// A facility's <c>PROGRAM</c> button was pressed, on its card or in its inspector: open Programs on that facility
+    /// and the program it runs, with whatever edits to it were not applied.
+    /// </summary>
+    public required Action<ExecutorId> ProgramRequested { get; init; }
+
+    /// <summary>
     /// A presenter key (F5 to F8) was pressed. Required like every handler, and bound to nothing in
     /// a shell that is not the demo, where the keys do nothing.
     /// </summary>

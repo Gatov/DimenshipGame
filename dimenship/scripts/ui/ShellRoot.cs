@@ -315,6 +315,7 @@ public sealed partial class ShellRoot : Control
         _context.OperationsComposer = null;
         _context.PendingOperationsTarget = null;
         _context.PendingProgramKey = null;
+        _context.PendingProgramTarget = null;
         _context.ProgramScreen = null;
         _context.MissionMonitor = null;
         if (_console.CurrentId is { } console)
@@ -627,6 +628,11 @@ public sealed partial class ShellRoot : Control
         {
             _context.PendingOperationsTarget = target;
             _actions.FocusRequested(ProcessesId);
+        },
+        ProgramRequested = facility =>
+        {
+            _context.PendingProgramTarget = facility;
+            _actions.FocusRequested(DoctrineId);
         },
         // Buttons stay focusable so Tab traversal works, which means a focused Button consumes
         // Space before _UnhandledInput sees it. Escape drops focus and hands the accelerators back.

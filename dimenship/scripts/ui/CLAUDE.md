@@ -134,9 +134,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   PlaceOrder(plan))`; then VIEW ORDER opens Operations on `ConstructionProgress.ActiveOrder`. Any other
   selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
-  inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, the line that set the
-  job marked `← LAST CHOICE`, CHANGE listing `RoomReport.Choices`, the current one marked CURRENT with no CHOOSE
-  (CHOOSE sends `SetRoomProgram`; CHANGE is shown only when the kind has another program), JOB (`COMPONENTS 2 / 5`,
+  inspector read one sentence), then `RoomControls` over `RoomReport`: a `ProgramButton` (`PROGRAM: F.A`, on the
+  facility's card too; it parks the facility on `ShellContext.PendingProgramTarget` through
+  `ShellActions.ProgramRequested` and opens Programs on it, the one place a program is chosen), the program's text with
+  the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), WAIT, TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), ORDERED WORK with the current one marked (a

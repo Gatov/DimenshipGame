@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -11,26 +10,19 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// A room's program, job, wait, time and ordered work in the inspector (room programs spec, "What the player
-/// sees"; facility programs spec, Decisions 2, 9 and 10): the program's name and the text it runs with the line
-/// that set the job marked, CHANGE listing the programs for its kind each with its own text (the current one
-/// marked CURRENT), the job it is on whoever it is for, the wait in words, the time shares, what is needed that
-/// its kind makes, and the work orders have for it. CHANGE is shown only where there is another program to change to.
+/// sees"; facility programs spec, Decisions 2, 9 and 10): a button naming its program, which opens it in Programs, and
+/// the text it runs with the line that set the job marked, the job it is on whoever it is for, the wait in words, the
+/// time shares, what is needed that its kind makes, and the work orders have for it. A program is chosen and changed on
+/// the Programs screen and nowhere else: a second list of programs here was a second place to look for the same thing.
 /// <para>
-/// Every reading is <see cref="RoomReport"/>'s, and every change is one <see cref="SetRoomProgram"/>
-/// through <see cref="ShellActions.Execute"/>, whose refusal is shown as the kernel worded it. Built
-/// once, when the inspector mounts, and refreshed per snapshot, as <see cref="PadControls"/> is: a batch
-/// stepper rebuilt every tick would drop the value being typed into it, and the program list would close
-/// under the cursor.
+/// Every reading is <see cref="RoomReport"/>'s. Built once, when the inspector mounts, and refreshed per snapshot, as
+/// <see cref="PadControls"/> is, so a button is never taken from under the cursor.
 /// </para>
 /// </summary>
 public sealed partial class RoomControls : VBoxContainer
 {
-    private readonly ShellContext _context;
-
-    private readonly Label _program;
-    private readonly Button _change;
+    private readonly ProgramButton _program;
     private readonly VBoxContainer _programText;
-    private readonly VBoxContainer _choices;
     private readonly Label _job;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
@@ -39,34 +31,19 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly VBoxContainer _needs;
     private readonly Label _jobsHead;
     private readonly VBoxContainer _jobs;
-    private readonly Label _feedback;
 
     private ExecutorId _room;
-    private ProgramId _current;
-    private List<ProgramId> _choiceIds = new();
 
     public RoomControls(ShellContext context)
     {
-        _context = context;
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
-        var programRow = Row("PROGRAM");
-        _program = Reading(programRow);
-        _change = new Button { Text = "CHANGE", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(_change);
-        _change.Pressed += () =>
-        {
-            _choices!.Visible = !_choices.Visible;
-            _change.Text = _choices.Visible ? "CLOSE" : "CHANGE";
-        };
-        programRow.AddChild(_change);
+        _program = new ProgramButton();
+        _program.Pressed += () => context.Actions.ProgramRequested.Invoke(_room);
+        AddChild(_program);
 
         _programText = Listing();
         AddChild(_programText);
-
-        _choices = new VBoxContainer { Visible = false };
-        _choices.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        AddChild(_choices);
 
         var jobRow = Row("JOB");
         _job = Reading(jobRow);
@@ -97,46 +74,22 @@ public sealed partial class RoomControls : VBoxContainer
         _jobs = new VBoxContainer();
         _jobs.AddThemeConstantOverride("separation", 0);
         AddChild(_jobs);
-
-        _feedback = new Label
-        {
-            Visible = false,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Prose,
-        };
-        _feedback.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        _feedback.AddThemeColorOverride("font_color", ShellPalette.StateFault);
-        AddChild(_feedback);
     }
 
     /// <summary>Brings every reading in line with <paramref name="report"/> for <paramref name="room"/>; no node is freed unless a list changed length.</summary>
     public void Refresh(WorldSnapshot snapshot, ExecutorId room, RoomReport report)
     {
-        if (room != _room)
-        {
-            _feedback.Visible = false;
-            _choices.Visible = false;
-            _change.Text = "CHANGE";
-        }
-
         _room = room;
         var executor = snapshot.Executors.First(e => e.Id == room);
-        _current = executor.Room!.Program;
-
-        _program.Text = report.Program.ToUpperInvariant();
+        _program.Refresh(snapshot, executor);
         Fill(_programText, report.ProgramLines, report.CurrentLine);
-
-        // One program is nothing to change to: a list holding only the current one taught nothing.
-        _change.Visible = report.Choices.Count > 1;
-        _choices.Visible &= _change.Visible;
-        FillChoices(report.Choices);
 
         _job.Text = report.Job is { } job ? JobText(job) : "NONE";
 
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
         _wait.AddThemeColorOverride("font_color", waitColor);
-        var wait = StageIcons.For(executor.Room.Wait);
+        var wait = StageIcons.For(executor.Room!.Wait);
         _waitIcon.SetIcon(wait.Domain, wait.Name);
         _waitIcon.SetTint(waitColor);
 
@@ -192,64 +145,6 @@ public sealed partial class RoomControls : VBoxContainer
         {
             yield return (null, string.Empty, $"BEHIND {Labels.Item(first)}", false);
         }
-    }
-
-    /// <summary>
-    /// The programs CHANGE offers, as <see cref="RoomReport.Choices"/> words them,
-    /// the room's own marked CURRENT with no CHOOSE, since choosing it again would change nothing (task 11
-    /// fix round 1, item 7). The rows are built once and refreshed, so the list does not close under the cursor.
-    /// </summary>
-    private void FillChoices(IReadOnlyList<ProgramChoice> choices)
-    {
-        if (_choices.GetChildCount() != choices.Count)
-        {
-            foreach (var child in _choices.GetChildren())
-            {
-                _choices.RemoveChild(child);
-                child.QueueFree();
-            }
-
-            for (var i = 0; i < choices.Count; i++)
-            {
-                _choices.AddChild(Choice(i));
-            }
-        }
-
-        _choiceIds = choices.Select(c => c.Id).ToList();
-        for (var i = 0; i < choices.Count; i++)
-        {
-            var box = _choices.GetChild(i);
-            var head = box.GetChild(0);
-            head.GetChild<Label>(0).Text = choices[i].Label.ToUpperInvariant();
-            head.GetChild<Label>(1).Visible = choices[i].Current;
-            head.GetChild<Button>(2).Visible = !choices[i].Current;
-            Fill(box.GetChild<VBoxContainer>(1), choices[i].Lines, null);
-        }
-    }
-
-    /// <summary>One row of the CHANGE list: a name, CURRENT or CHOOSE, and the program's text.</summary>
-    private Control Choice(int index)
-    {
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 0);
-        var head = new HBoxContainer();
-        head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        head.AddChild(new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = ShellTheme.Strong });
-        var current = ShellTheme.Text("CURRENT", ShellTheme.Caption);
-        current.AddThemeColorOverride("font_color", ShellPalette.Accent);
-        head.AddChild(current);
-        var choose = new Button { Text = "CHOOSE", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(choose);
-        choose.Pressed += () =>
-        {
-            _choices.Visible = false;
-            _change.Text = "CHANGE";
-            Issue(new SetRoomProgram(_room, _choiceIds[index]));
-        };
-        head.AddChild(choose);
-        box.AddChild(head);
-        box.AddChild(Listing());
-        return box;
     }
 
     /// <summary>An empty program text, filled by <see cref="Fill"/>; a pad's is the same (<see cref="PadControls"/>).</summary>
@@ -357,13 +252,6 @@ public sealed partial class RoomControls : VBoxContainer
             value.Text = lines[i].Value;
             value.AddThemeColorOverride("font_color", lines[i].Now ? ShellPalette.StateOk : ShellPalette.TextPrimary);
         }
-    }
-
-    private void Issue(Command command)
-    {
-        var refused = _context.Actions.Execute(command) as CommandRefused;
-        _feedback.Text = refused is null ? string.Empty : Labels.Refusal(refused);
-        _feedback.Visible = refused is not null;
     }
 
     private HBoxContainer Row(string name)

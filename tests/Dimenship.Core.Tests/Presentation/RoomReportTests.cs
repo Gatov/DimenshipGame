@@ -42,21 +42,6 @@ public class RoomReportTests
         RuleText.Lines(Shipped.Catalog.Program(program)!, Shipped.Catalog).Select(l => l.Text).ToList();
 
     [Test]
-    public void TheProgramsOnOffer_AreThoseOfTheKind_ThePlayersToo_AndTheCurrentOneIsMarked()
-    {
-        var engine = Shipped.Engine();
-        var written = OrderEngine.OrderedBatch(engine, DefaultVessel.FactoryA, 4);
-
-        var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
-
-        Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(new[] { OrderEngine.Basic, OrderEngine.FullLoad, written }),
-            "a factory is offered a factory's programs and no other kind's");
-        Assert.That(report.Choices.Single(c => c.Current).Id, Is.EqualTo(written));
-        Assert.That(report.Choices[1].Lines, Is.EqualTo(Lines(OrderEngine.FullLoad)));
-        Assert.That(report.Choices[2].Lines, Does.Contain("    job = next ordered work, 4"));
-    }
-
-    [Test]
     public void AHeldOrdersJob_IsListedAndMarked()
     {
         var engine = Shipped.Engine();
