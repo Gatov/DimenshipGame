@@ -180,7 +180,7 @@ public class PublisherDemoTests
         }));
         Assert.That(Beat("program").Objectives.Single().Text, Is.EqualTo("Corridor Watch is open in Programs"));
         Assert.That(Beat("program").OpensProgram, Is.EqualTo(CorridorWatch.Key));
-        Assert.That(Beat("program").Hint, Is.EqualTo("Programs, then Corridor Watch in the list."));
+        Assert.That(Beat("program").Hint, Is.EqualTo("Programs, then Evidence Bot in the list on the left."));
 
         Assert.That(Beat("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
@@ -204,7 +204,7 @@ public class PublisherDemoTests
             "The debrief says who saw the bot, from how far, and what the bot was doing. Change the program so the bot reacts in time, then send the bot again.",
         }));
         Assert.That(fix.Objectives.Select(o => o.Text), Is.EqualTo(new[] { "Relaunched to the corridor", "The craft is home" }));
-        Assert.That(fix.Hint, Is.EqualTo("Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH."));
+        Assert.That(fix.Hint, Is.EqualTo("Programs, Evidence Bot. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH."));
         Assert.That(fix.Next!(StateOf(null!, null)), Is.EqualTo("debrief"));
     }
 

@@ -103,7 +103,7 @@ public static class PublisherDemo
                 "Read it through before the bot goes.",
             },
             new[] { new Objective("Corridor Watch is open in Programs", d => d.ProgramOpen) },
-            "Programs, then Corridor Watch in the list.",
+            "Programs, then Evidence Bot in the list on the left.",
             "demo/program_card.svg",
             opensProgram: CorridorWatch.Key),
 
@@ -129,7 +129,7 @@ public static class PublisherDemo
                 new Objective("Relaunched to the corridor", d => Undebriefed(d).Any()),
                 new Objective("The craft is home", d => Undebriefed(d).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Programs, Corridor Watch. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH.",
+            "Programs, Evidence Bot. Then LAUNCH on Launch Pad 1: INVESTIGATION, NATIVE STRATA \u00b7 A DAY BEHIND, CONFIRM LAUNCH.",
             "demo/program_card.svg",
             next: _ => "debrief"),
 

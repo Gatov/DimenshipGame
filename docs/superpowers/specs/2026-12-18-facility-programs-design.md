@@ -1,7 +1,7 @@
 # A Program Belongs to Its Facility, and the Player Can Write It — Design
 
 Date: 2026-12-18
-Status: Approved by the owner, 2026-12-18. Not built.
+Status: Approved by the owner, 2026-12-18. Built for facilities (stage 1), 2026-12-19; the final review is still to run.
 Follows: `2026-12-18-reactor-program-design.md` ("the reactor spec") and `2026-12-16-room-programs-design.md`
 ("the room programs spec"). This document replaces the words of both, and is the first spec's project 2,
 "Writing programs". Anything it does not mention stays as those documents have it.
@@ -304,3 +304,14 @@ The long runs (2,000-seed random play, the full first-choice set, an export and 
 - How the card's button stays easy to press when the graph is zoomed out.
 - The least and greatest value of each number, and how many rules and lines one program may hold.
 - Exact layout, wording and colours, within the existing style.
+
+## What came out differently
+
+- **+ ADD RULE** is one button per kind of rule, `+ ADD JOB RULE` and `+ ADD LOAD RULE`, or `+ ADD UNLOAD RULE` for a pad.
+- An `ELSE IF` has **MOVE UP**, which changes places with the choice above it. Swapping a reactor's two materials had no
+  single gesture without it.
+- Undo still works after APPLY.
+- The Evidence Bot has Corridor Watch and no + NEW PROGRAM, since nothing would read a second one.
+- The card's button is one text row tall, because a full-size one made the card outgrow its cell. The inspector's is
+  full size, and stands in place of the PROGRAM row.
+- The demo's evidence bot beat takes 422 ticks where it took 413.

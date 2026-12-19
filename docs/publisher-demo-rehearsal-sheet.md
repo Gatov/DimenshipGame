@@ -45,7 +45,7 @@ The **Beat** number is this sheet's and the rehearsal report's. **On screen** is
 | 5 Assemble the evidence bot | DIRECTIVE 4 | 0:45 | Enter, Robotics, Evidence Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE. The wait is about 142 seconds at ×5 without F8, most of it the reactor refining 7,500 kg of rock and changing over twice, so press F8 unless you are talking over it |
 | 6 Program it | DIRECTIVE 5 | 0:45 | Enter. Programs opens on Corridor Watch. Read it through | Nothing to wait for |
 | 7 Fail, debrief, fix, succeed | DIRECTIVE 6, then DEBRIEF · ATTEMPT 1 | 2:45 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen INVESTIGATION, NATIVE STRATA · A DAY BEHIND, CONFIRM LAUNCH. The camera looks to the drone as it spots the bot, and the header reads ALARM. Enter on the debrief | During the trip only to skip it |
-| 7, the fix | DIRECTIVE 7 | | Enter, Programs. Press + ADD NEW RULE at the foot of the canvas. CONDITIONS tab: drag CONTACT onto the new rule's EVERY TICK (its defaults already read nearest hostile distance less than 25 m). ACTIONS tab: drag HOLD POSITION into the new rule's empty body | |
+| 7, the fix | DIRECTIVE 7 | | Enter, Programs (Evidence Bot picked on the left). Press + ADD NEW RULE at the foot of the canvas. CONDITIONS tab: drag CONTACT onto the new rule's EVERY TICK (its defaults already read nearest hostile distance less than 25 m). ACTIONS tab: drag HOLD POSITION into the new rule's empty body | |
 | 7, again | DIRECTIVE 7, then DEBRIEF · ATTEMPT 2 | | Base Graph, Launch Pad 1, LAUNCH again: INVESTIGATION, NATIVE STRATA · A DAY BEHIND, CONFIRM LAUNCH (the bot is back in the hangar). The bot holds still in the pillar's shadow while the drone passes, then the header reads RECORDING and the REC frame closes on the cleaner as she walks past. Enter on the debrief | During the trip only to skip it |
 | 7, the lead | Plate, the corridor | | The recording's plate. Its button reads SUBMIT TO MARA: press Enter. There is no choice to make, and that is the point: a lead is never a guess | Nothing to wait for |
 | 8 While Mara checks | DIRECTIVE 8 | 1:00 | Enter. The checklist's faint lines are suggestions; only "Mara's reply arrives" holds the beat. Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick Extraction Bot, CONFIRM LAUNCH. When home, UNLOAD TO HOLD | After ASSEMBLE, and after UNLOAD until her reply comes. During the trip only to skip it |
@@ -61,7 +61,7 @@ A draft, to put into your own words. It is here because the autopilot leaves abo
 
 **While the pad builds and the first bot is assembled (beats 1 and 2).** "Nothing here is scripted. BUILD placed an order; the factory is making the pad's unit from metal in the hold, and a line is carrying it across. The whole vessel runs like that: reactors, factories, storage, the lines between them. I supervise it; I do not place each piece."
 
-**The first Rift trip (42 s).** "This is the loop the whole game stands on. I make a machine, I send it somewhere I cannot go, and what it brings back pays for the next machine. I cannot steer it once it leaves. The four sorties you are watching are the simulation's, not an animation played over it: the trip is as long as the work takes." Then the honest line, once, early: "Two views say PREVIEW. Robotics and Programs are where the game is going, and they are further behind than the vessel. The art and the music are placeholders."
+**The first Rift trip (42 s).** "This is the loop the whole game stands on. I make a machine, I send it somewhere I cannot go, and what it brings back pays for the next machine. I cannot steer it once it leaves. The four sorties you are watching are the simulation's, not an animation played over it: the trip is as long as the work takes." Then the honest line, once, early: "Robotics and the bot's program say PREVIEW. They are where the game is going, and they are further behind than the vessel. The art and the music are placeholders."
 
 **The lawyer (beat 4).** Let her sentence stand. Then: "That is the clock. A minute at home is a day here, so dawn at home is months for me. Long enough to build, send and fail."
 
@@ -75,7 +75,7 @@ A draft, to put into your own words. It is here because the autopilot leaves abo
 
 **Mara's reply.** Let it play. End on her last sentence, not on yours.
 
-If you are asked what does not run yet: programs are written in the Programs view and the corridor's outcome is worked out from the program by a stand-in, a pure function of what you wrote, which is why the same program always gives the same trip. The runtime that executes programs for every bot is the next thing built.
+If you are asked what does not run yet: the programs of factories, reactors and launch pads run, and the player writes them in the Programs view. The bot's does not yet: the corridor's outcome is worked out from the program by a stand-in, a pure function of what you wrote, which is why the same program always gives the same trip. Programs the bots run are the next thing built.
 
 ## If something goes wrong
 

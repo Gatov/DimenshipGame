@@ -43,7 +43,7 @@ scripts/ShellContent.cs      Loads the catalog once per process out of res://con
 scripts/GodotContentFileSystem.cs   The one place in the repo that must name a Godot type to read content
 scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, ShellActions, panels
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
-scripts/ui/focus/programs/   The programming view (a concept mock — see below)
+scripts/ui/focus/programs/   The programming view: the facilities' programs, and the Evidence Bot's preview
 scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
                              (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's drawings and sentences, which the
@@ -88,7 +88,7 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 | `tools/Dimenship.Replay/CLAUDE.md` | The replay harness: scripts, commands, controllers, `assign`. |
 | `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector. |
 | `dimenship/scripts/ui/focus/CLAUDE.md` | The base graph: edge bands, belt cargo, camera, routing, unbuilt slots, hangar clamps and the selection halo. |
-| `dimenship/scripts/ui/focus/{programs,loadouts,operations}/CLAUDE.md` | The two concept mocks (Programs, Loadouts) and Operations. |
+| `dimenship/scripts/ui/focus/{programs,loadouts,operations}/CLAUDE.md` | Programs (the facilities' own, and the Evidence Bot's preview), the Loadouts concept mock, and Operations. |
 | `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings, traceable SVG subset and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
 | `dimenship/scripts/rehearsal/CLAUDE.md` | The `--rehearse` autopilot. |
 
