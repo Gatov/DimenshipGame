@@ -57,26 +57,30 @@ public static class PublisherDemo
     {
         Plate("intro", new[]
         {
-            "I was tuning the Dimenship when my AI cut in: Elias Varn was dead \u2014 a rival's engineer, once a friend \u2014 and every record said I killed him.",
+            "I was still building the Dimenship when my AI cut in: Elias Varn was dead \u2014 a rival's engineer, once a friend \u2014 and every record said I killed him.",
             "Enforcement was already on its way. It gave me four minutes.",
-            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.",
+            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum where time runs slow, and every day at home lasts a month.",
             "Here I can think. I can plan. I can't go back \u2014 but my machines can.",
         }, "demo/intro_1.svg", "demo/intro_2.svg", "demo/intro_3.svg", "demo/intro_4.svg"),
 
         Directive(1, "build_pad", "Build the first Launch Pad",
-            "Nothing leaves this vessel without a pad to leave from. Build the first Launch Pad.",
+            new[]
+            {
+                "The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they weigh nothing, and the machinery aboard can finish the work.",
+                "First the essentials: a Launch Pad, because nothing leaves without one.",
+            },
             new[] { new Objective("Launch Pad 1 is built", d => Built(d.Snapshot, Dock)) },
             "Select the dark Launch Pad 1 slot on the base graph and press BUILD in the inspector.",
             "demo/launch_pad.svg"),
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
-            "A mining trip needs a bot to do the mining. Have the factory make an extraction bot.",
+            new[] { "A mining trip needs a bot to do the mining. Have the factory make an extraction bot." },
             new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, ExtractionBot)) },
             "Open Robotics, select Extraction Bot and press ASSEMBLE.",
             "loadouts/frames/hauler_frame.svg"),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
-            "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.",
+            new[] { "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold." },
             new[]
             {
                 new Objective("The bot is in the hangar", d => Stock(d.Snapshot, Hangar, ExtractionBot) >= 1_000),
@@ -90,13 +94,17 @@ public static class PublisherDemo
         Chat("lawyer", StoryChats.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
-            "Watching that night again needs a bot that can watch unseen. Have the factory make an evidence bot.",
+            new[]
+            {
+                "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
+                "Have the factory make an evidence bot.",
+            },
             new[] { new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)) },
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
         Directive(5, "watch", "Watch the night again",
-            "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home.",
+            new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home." },
             new[]
             {
                 new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
@@ -114,7 +122,7 @@ public static class PublisherDemo
         Chat("answer", StoryChats.Answer),
 
         Directive(6, "prepare", "While Mara checks",
-            "Mara is putting the lead to the cleaner, at home. When she answers she will need something new, and nothing says what yet. Build up while you wait: mine, and assemble bots.",
+            new[] { "Mara is putting the lead to the cleaner, at home. When she answers she will need something new, and nothing says what yet. Build up while you wait: mine, and assemble bots." },
             new[]
             {
                 new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot), Suggested: true),
@@ -176,8 +184,8 @@ public static class PublisherDemo
     private static Beat Chat(string id, StoryChat chat) =>
         new(id, BeatKind.Chat, "", "", Array.Empty<string>(), Array.Empty<Objective>(), null, new[] { StoryArt.PathOf(chat.Art) }, Chat: chat);
 
-    private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint, string art) =>
-        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, new[] { body }, objectives, hint, new[] { art });
+    private static Beat Directive(int number, string id, string title, IReadOnlyList<string> body, IReadOnlyList<Objective> objectives, string hint, string art) =>
+        new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, body, objectives, hint, new[] { art });
 
     /// <summary>A director for the demo: the one place the shell, the playthrough and the recorder get theirs, so none of them can walk another list.</summary>
     public static DemoDirector CreateDirector() => new(Beats);

@@ -14,7 +14,7 @@ Read the setting, the look and the three surfaces for the intent. Read the techn
 
 The player is a researcher framed for a murder he did not commit, hiding aboard his own dimensional vessel, the Dimenship. He cannot go home and cannot act in person. He works by building robots, programming them, sending them into parallel worlds called **strata**, and reading what they bring back.
 
-**The opening.** Dozens of rival companies are racing to build a working dimensional vessel; he is tuning his. A rival's engineer, once his friend, is found dead, and every record says he did it. His ship's AI warns him that enforcement arrives in four minutes. He **shifts**: the world folds around the ring, and he is in the void of a distant stratum where a minute at home lasts a day.
+**The opening.** Dozens of rival companies are racing to build a working dimensional vessel; he is still building his. A rival's engineer, once his friend, is found dead, and every record says he did it. His ship's AI warns him that enforcement arrives in four minutes. He **shifts**: the world folds around the ring, and he is in the void of a distant stratum where a day at home lasts a month.
 
 **The vessel.** A ring: a plated outer ring with light slots around its inner band, spokes to a hub, a core unit to one side and a prow to the other, the core burning at the centre. It never flies and never lands. It shifts into a stratum's void and stays there; whatever reaches a surface is a machine it sends.
 
@@ -154,7 +154,7 @@ About 90 drawings ship in the build, all under `dimenship/assets/` in the reposi
 
 | Folder | Files | What they are |
 | --- | --- | --- |
-| `demo/` | `intro_1` to `intro_4`, `lawyer`, `corridor`, `launch_pad`, `program_card` | The story plates: the control room alarm, enforcement drones at the hangar, the shift, the ring in the void, Mara with her tablet, the evidence clip, the launch pad, a robot program. |
+| `demo/` | `intro_1` to `intro_4`, `lawyer`, `corridor`, `launch_pad` | The story plates: the control room alarm, enforcement drones at the hangar, the shift, the ring in the void, Mara with her tablet, the evidence clip, the launch pad. |
 | `missions/scenes/` | `shallow_rift`, `native_day_behind` (+ JSON) | Mission sites: the asteroid belt, and the corridor outside the victim's lab. |
 | `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `bot`, `patrol`, `cleaner` | The actors on a mission scene. |
 | `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, split and shattered. |

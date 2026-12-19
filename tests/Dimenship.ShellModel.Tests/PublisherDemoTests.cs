@@ -35,6 +35,37 @@ public class PublisherDemoTests
     }
 
     [Test]
+    public void TheOpening_SaysWhyTheShipIsUnfinished_AndWhatComesFirst()
+    {
+        Assert.That(PublisherDemo.Beats.Single(b => b.Id == "build_pad").Body, Is.EqualTo(new[]
+        {
+            "The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they weigh nothing, and the machinery aboard can finish the work.",
+            "First the essentials: a Launch Pad, because nothing leaves without one.",
+        }));
+        Assert.That(PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Body, Is.EqualTo(new[]
+        {
+            "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
+            "Have the factory make an evidence bot.",
+        }));
+    }
+
+    /// <summary>
+    /// The story's words start in <c>docs/Story v0.1.md</c> and are copied here, and a copy drifts: whoever edits one
+    /// of the two sees this name the sentence the other does not have.
+    /// </summary>
+    [Test]
+    public void EveryStorySentence_IsInTheStoryDocument()
+    {
+        var document = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"));
+        var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        var told = PublisherDemo.Beats.Where(b => b.Kind == BeatKind.Plate).SelectMany(b => b.Body)
+            .Concat(PublisherDemo.Beats.Where(b => b.Chat is not null).SelectMany(b => b.Chat!.Lines).Select(l => l.Words));
+
+        Assert.That(told.Where(words => !story.Contains(words)), Is.Empty);
+    }
+
+    [Test]
     public void TheDemoEnds_OnMarasReply()
     {
         var beats = PublisherDemo.Beats;

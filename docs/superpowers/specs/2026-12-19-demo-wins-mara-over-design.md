@@ -2,7 +2,7 @@
 
 Date: 2026-12-19
 
-Status: Approved by the owner, 2026-12-19. Not built.
+Status: Approved by the owner and built, 2026-12-19. The beat times in Decision 8 are estimates until a rehearsal.
 
 ## Goal
 

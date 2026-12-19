@@ -4,8 +4,8 @@ The one place the story is written down. It records what the owner has settled, 
 the demo shows, and carries a full draft of the story for the owner to change.
 
 **Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship, its craft and
-the shift. Drafted by Claude for the owner to change: the demo's words (section 2) and the whole
-story (section 3).
+the shift; and since 2026-12-19 why the ship is unfinished, how fast time runs, and how Mara is won over.
+Drafted by Claude for the owner to change: the demo's words (section 2) and the whole story (section 3).
 
 **Where the story was before this document** (each one still says what it says; this document
 does not replace them):
@@ -62,35 +62,58 @@ does not replace them):
 - **What can be lost.** The craft always comes back. The machines it carried may not, and when a
   trip fails the cargo already aboard is lost with them.
 
-The demo's intro shows the opening and the shift, and nothing later.
+### Why it is unfinished, and how fast time runs (the owner, 2026-12-19)
+
+- **Gravity.** The vessel was not finished at home because building it there was very complex work under high gravity.
+  Each part of the hull took **weeks** (not years). In the void the parts weigh nothing, and the **machinery already
+  aboard** can finish the work; he does not build it by hand.
+- **What comes first** is the very essential functionality of the base.
+- **The time rate is 1:30.** A day at home is a month in the refuge stratum. That is the normal rate, and a difficulty may
+  change it later (1:60 is easier, 1:15 harder). No code reads it: it lives in the words only.
+
+### How Mara is won over (the owner, 2026-12-19)
+
+- **She starts in doubt.** When they first talk, he insists that it was not him. She has the records against him, and a clip
+  of him with a cleaner in the corridor, and she asks: *"Why should I trust you?"*
+- **The recording is his answer.** It is not evidence. It shows the cleaner alone in that corridor, and that is something
+  Mara can ask the cleaner about.
+- **The cleaner is the proof.** She will be a witness for the defense, and Mara takes the case.
+- **The first hearing is in one day**, which is a month on the ship. That time is worth using well: the longer he waits, the
+  further behind that night falls, and strata that far back are harder to reach.
+
+The demo shows the opening, the shift and how Mara is won over, and nothing later.
 
 ---
 
 ## 2. The demo's words
 
-These are the seven sentences the demo shows. The plate shows drawing *i* with sentence *i*.
+These are the sentences and the messages the demo shows. The intro shows drawing *i* with sentence *i*. A beat's number here
+is the presenter's sheet's and the rehearsal report's.
 
-The sentences are copied into `PublisherDemo.cs` (`Beats`), and a change starts here and is
-copied there. The intro's four are copied a second time, with their drawings, into
-`dimenship/content/scenarios/introduction.json`, whose campaign intro tells the same opening;
-`IntroductionStoryTests` fails until the two copies agree. `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` fails the build if a
-placeholder comes back. The checkpoints do not hold the text, so a change to it needs no
-re-recording.
+The words are copied into `PublisherDemo.cs` (`Beats`) and `StoryChats.cs`, and a change starts here and is copied there.
+`EveryStorySentence_IsInTheStoryDocument` fails until the two agree, and `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips`
+fails the build if a placeholder comes back. The checkpoints do not hold the text, so a change to it needs no re-recording.
 
-The words are Claude's, written on 2026-12-12 at the owner's request from the opening above. The
-owner may rewrite any of them. **Claude's inventions** in them, each the owner's to change:
-the victim's name (Elias Varn) and that he was once a friend; the lawyer's name (Mara Quell);
-the four minutes; the time rate (a minute at home lasts a day in the refuge stratum); the case
-closing "at dawn, home time"; and Mara's next request, to find who sent the courier.
+The words are Claude's, written at the owner's request from section 1; "Why should I trust you?" is the owner's. The owner
+may rewrite any of them. **Claude's inventions** in them, each the owner's to change: the victim's name (Elias Varn) and that
+he was once a friend; the lawyer's name (Mara Quell); the cleaner's name (Ruta Lind); the four minutes; the case closing at
+dawn; and the home times on the messages.
 
 ### Beat 0 — the intro (four sentences, four drawings, about 0:45)
 
 | # | Drawing (`dimenship/assets/demo/`) | Sentence |
 |---|---|---|
-| 1 | `intro_1.svg`: the researcher at the console in the Dimenship's control room, leaning to the keys under the alarm lamp, the AI's countdown 3:59 hanging over the screen where its warning shows | *I was tuning the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him.* |
+| 1 | `intro_1.svg`: the researcher at the console in the Dimenship's control room, leaning to the keys under the alarm lamp, the AI's countdown 3:59 hanging over the screen where its warning shows | *I was still building the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him.* |
 | 2 | `intro_2.svg`: the sensor array and the enforcement threat: the hangar dome and the dish sweeping the sky, fighters and pods coming in on dashed tracks, a reticle on the last | *Enforcement was already on its way. It gave me four minutes.* |
-| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts; once the sentence is read, the vessel folds edge-on and fades under a contracting ripple, and the blueprint stays round the place it stood | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.* |
+| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts; once the sentence is read, the vessel folds edge-on and fades under a contracting ripple, and the blueprint stays round the place it stood | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every day at home lasts a month.* |
 | 4 | `intro_4.svg`: the shift into the void: the ring riding a plane of the world as a sheet of it folds away below, and a craft dropping in a cone of light onto a rock of the stratum | *Here I can think. I can plan. I can't go back — but my machines can.* |
+
+### Beat 1 — Build the first Launch Pad (the briefing)
+
+*The Dimenship left unfinished. At home, gravity made every hull section a crane job, and each one took weeks. Out here they
+weigh nothing, and the machinery aboard can finish the work.*
+
+*First the essentials: a Launch Pad, because nothing leaves without one.*
 
 ### Beat 4 — the lawyer (a chat that plays by itself)
 
@@ -109,9 +132,16 @@ the reference leaves the face blank. It stands beside all three chats.
 
 She does not believe him yet, and the last line is the owner's. The clip she names is where to look: the evidence mission is
 the answer he thinks of. The times are home time, on the evening after the murder, so that 02:14 of the night before is still
-to come in a stratum a day behind.
+to come in a stratum a day behind. At 1:30, a dawn eight hours off at home is ten days in the refuge stratum.
 
-### Beat 8 — the lead (one sentence; the button reads SUBMIT TO MARA)
+### Beat 5 — Assemble the evidence bot (the briefing: his idea)
+
+*She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
+could be in that corridor at 02:14 and film who really walks it.*
+
+*Have the factory make an evidence bot.*
+
+### Beat 6 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
 *In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked
 the corridor at 02:14, alone. Mara can ask her what she saw.* Drawing: `corridor.svg`, the
@@ -122,7 +152,7 @@ The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choi
 player never sends a guess, and the press confirms what the mission made certain (the owner,
 2026-12-14).
 
-### Beat 9 — Mara's answer (a chat, straight after SUBMIT TO MARA)
+### Beat 6 — Mara's first answer (a chat, straight after SUBMIT TO MARA)
 
 | Who | Home time | Words |
 |---|---|---|
@@ -132,7 +162,7 @@ player never sends a guess, and the press confirms what the mission made certain
 A directive then asks the player to build up while she checks (more bots, a crew at the Rift); her reply comes on her own
 clock, whatever the player has done.
 
-### Beat 11 — Mara's reply (a chat; the demo ends on it)
+### Beat 8 — Mara's reply (a chat; the demo ends on it)
 
 | Who | Home time | Words |
 |---|---|---|
@@ -161,7 +191,7 @@ placeholders in spirit even where they read as final.
   right question.
 - **The strata** are other layers of reality, reached only by shifting. Most are void, with
   fragments of matter hanging in it, and time runs at different rates in different strata. The
-  **refuge stratum** runs a day to each minute at home.
+  **refuge stratum** runs a month to each day at home.
 - **The race.** The Concordance has promised a charter, sole rights to the strata, to the first
   company whose vessel shifts and returns reliably. Dozens are trying. Contract disputes in the
   race are settled by the Arbiter, like everything else.
@@ -187,9 +217,10 @@ placeholders in spirit even where they read as final.
 - **Elias Varn**, the victim: an engineer at **Halcyon Shift**, the largest company in the race,
   and once Ilan's colleague and friend. Two days before he died he sent Ilan a message Ilan never
   answered: *"Someone is writing the race's verdicts. Call me."*
-- **Mara Quell**, Ilan's lawyer, and the one person at home who believes him. Her messages reach
-  him stretched thin across the strata. She can file anything with the Arbiter; she cannot make
-  it look.
+- **Mara Quell**, the lawyer Ilan turns to. She does not believe him at first: the records say he did it, and everyone says
+  he did not. The cleaner's own memory of that corridor wins her over, and she takes the case. Her messages reach him
+  stretched thin across the strata. She can file anything with the Arbiter; she cannot make it look.
+- **Ruta Lind**, the night cleaner in the CCTV clip, and the first witness for the defense.
 - **Oren Hask**, Halcyon Shift's director. He wants the charter.
 - **Ines Marlow**, a records custodian at the Concordance's registry, with write access to the
   working records the Arbiter reads. She is Hask's instrument, and later his liability.
@@ -219,8 +250,8 @@ patents the day the forged transfer says they changed hands.
 1. **Refuge.** Ilan survives in the slow stratum and builds the Dimenship up from an emergency
    footing into a working vessel. The first evidence runs watch the murder night in strata a day
    or two behind home, and find the cleaner in the CCTV clip walking the corridor alone. Mara asks
-   her. One exhibit falls, the Arbiter's confidence drops below its threshold, and the case does
-   not close at dawn: it is adjourned to a second hearing. *The player learns: production,
+   her, and she will say so in court. Mara takes the case, and it does not close at dawn: it goes to a first
+   hearing in one day, which is a month on the ship. At that hearing the clip falls, and the next one is set. *The player learns: production,
    launches, programs, failure as telemetry, and that a lead needs more than one stratum.*
 2. **The pattern.** Varn's message leads to the three companies ruled out before Ilan. Their
    rulings are on the docket, and the nights their records were forged can be watched in lagging
@@ -237,7 +268,7 @@ patents the day the forged transfer says they changed hands.
    backdoored navigation module, which the player must find and pull out of his own vessel.
    *Hazardous missions, refit, the vessel as evidence.*
 4. **Return.** The Final Reconstruction Packet (GDD §9): the witness chain, the questions, and the
-   backdoor. It has to be ready before the last hearing, which in the refuge stratum is years
+   backdoor. It has to be ready before the last hearing, which in the refuge stratum is months
    away. Ilan shifts home and gives himself up, because the questions are his to ask. At the
    hearing each witness is asked one prepared question, each answer contradicts one exhibit, and
    the frame comes apart in order. The Arbiter, its confidence gone, reverses itself without
@@ -247,10 +278,25 @@ patents the day the forged transfer says they changed hands.
 ### 3.5 The ending
 
 He left at night with four minutes. He comes home days later by the home calendar, in time for the
-last hearing, and years older than anyone who saw him go. The Dimenship works, the charter is his if
+last hearing, and months older than anyone who saw him go. The Dimenship works, the charter is his if
 he wants it, and the Arbiter still judges whatever records it is given. Whether he takes the
 charter, or spends it on making the Arbiter hear people and not only records, is the last choice
 and the owner's to write.
+
+### 3.6 Later: the month before the first hearing (the owner, 2026-12-19; not to be built yet)
+
+**Nothing here is built, planned or given a ticket until the demo as section 2 tells it, and the new evidence bot and its
+mission (#95), are done.** It extends the demo past Mara's reply.
+
+1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs.
+2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
+   Lyra.
+3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches
+   its news and internet for ships that were lost. **Scavenging** then sends scavenger and battle bots to what Recon found.
+
+Questions for that design: where the hologram stands and whether she speaks; what upgrading her costs; what Recon brings
+back and how sure it is; how far a fight is simulated; and whether Recon is a new kind of mission in the GDD, which has
+Mining, Scavenging and Investigation.
 
 ---
 
@@ -266,8 +312,8 @@ these are the ones that would change the most if the owner answers differently:
 3. **The villains**: whether Hask and Marlow, a rival director and an insider, are the frame, or
    whether the Arbiter itself, or Ilan's own company, should be.
 4. **The Arbiter's place**: an honest machine fed false records (this draft), or something worse.
-5. **The time rate** (a minute at home to a day in the refuge stratum): it sets how long the
-   campaign is allowed to take in the story, and could set the game's own clock.
+5. **The time rate**: settled 2026-12-19 at 1:30, a day at home to a month in the refuge stratum (section 1). Open: whether
+   a difficulty setting changes it.
 6. **The ending's last choice.**
 7. **The evidence model** (2026-12-14): lagging strata, and leads the lawyer verifies with
    witnesses at home, are the owner's direction, written up in
@@ -326,3 +372,9 @@ these are the ones that would change the most if the owner answers differently:
   the craft always returns, and its crew and loaded cargo can be lost. Section 4 gains the two
   questions this opens, why Ilan cannot ride a craft home and whether its return is his lead in the
   race. No sentence the demo shows changes.
+- 2026-12-19: the demo is told again, to the owner's direction. Section 1 gains why the ship is unfinished (gravity, weeks, the
+  machinery aboard), the time rate of 1:30, and how Mara is won over: she starts in doubt, the recording gives her someone to
+  ask, the cleaner becomes a witness, and the first hearing is in a day. Section 2's lawyer and reply become chats, with a new
+  one between them, and the opening and two briefings say more. The courier is gone, because nothing before the reply named
+  one. Section 3 follows: Mara no longer believes him from the start, act 1 ends at a first hearing and not an adjournment,
+  he comes home months older and not years, and section 3.6 holds what comes after the demo.

@@ -1,6 +1,6 @@
 # The Demo Wins Mara Over: Implementation Plan
 
-Status: Draft.
+Status: Built, 2026-12-19. The Windows export and the rehearsal wait for the owner's word.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

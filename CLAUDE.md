@@ -69,7 +69,7 @@ assets/missions/scenes/      A site's scene line art + its JSON sidecar of named
 assets/missions/glyphs/      The craft (hull and drive), miner, bot, patrol and cleaner glyphs the mission animation stands on a scene
 assets/missions/rocks/       The pebbles a scene's rock actors are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer, the evidence,
-                             the corridor (the lead's recording), the launch pad and the program card, each with a Keep File sidecar
+                             the corridor (the lead's recording) and the launch pad, each with a Keep File sidecar
 ```
 
 ## Where the detailed notes live
@@ -218,7 +218,7 @@ tools/replay-diff.sh --base-content --ignore-hash master
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
-# and ask it whether its checkpoints load (fourteen `ok` lines, exit 0).
+# and ask it whether its checkpoints load (eleven `ok` lines, exit 0).
 dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints
 GODOT=<console exe> tools/export-demo.sh && build/windows/Dimenship.console.exe --headless -- --verify-checkpoints
 

@@ -18,6 +18,8 @@
     <None Include="..\..\dimenship\demo\checkpoints\*.json" LinkBase="checkpoints" CopyToOutputDirectory="PreserveNewest" />
     <!-- The shipped mission scene sidecars, so every place a timeline walks is held to its scene. -->
     <None Include="..\..\dimenship\assets\missions\scenes\*.json" LinkBase="scenes" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The story document, so the words the demo shows are held to the one place they are written. -->
+    <None Include="..\..\docs\Story v0.1.md" Link="story.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- Every line-art SVG, beside the binary, so a test reads the files the game draws. The icons are filled glyphs, not line art, and are never traced. -->
