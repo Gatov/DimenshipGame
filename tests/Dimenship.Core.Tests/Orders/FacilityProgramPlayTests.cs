@@ -38,7 +38,7 @@ public class FacilityProgramPlayTests
             : (null, null);
 
     /// <summary>Beta keeps bulkheads in storage: <c>if storage has Bulkheads &lt; below / job = Bulkheads, 2</c>.</summary>
-    private static void BetaStocksBulkheads(SimulationEngine engine, long below) =>
+    internal static void BetaStocksBulkheads(SimulationEngine engine, long below) =>
         Run(engine, FactoryB, "Stock bulkheads",
             SpecPrograms.Job(SpecPrograms.If(NoJob, new RuleStep[]
             {

@@ -6,6 +6,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -30,7 +31,7 @@ public class RoomReportTests
         Assert.That(report.ProgramLines, Is.EqualTo(Lines(OrderEngine.Basic)));
         Assert.That(report.ProgramLines[report.CurrentLine!.Value].Trim(), Is.EqualTo("job = next ordered work, 1"));
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
-        Assert.That(report.Jobs.Select(j => (j.Order, j.Place, j.Schematic, j.Made, j.Runs, j.Now, j.Held)), Is.EqualTo(new[]
+        Assert.That(report.Ordered.Select(j => (j.Order, j.Place, j.Schematic, j.Made, j.Runs, j.Now, j.Held)), Is.EqualTo(new[]
         {
             (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
             (second.Id, 1, DefaultVessel.PressComponents, 0, 1, false, false),
@@ -66,7 +67,7 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
         Assert.That(report.Wait, Is.EqualTo("ORDERS HELD"));
-        Assert.That(report.Jobs.Single().Held, Is.True);
+        Assert.That(report.Ordered.Single().Held, Is.True);
     }
 
     [Test]
@@ -186,12 +187,12 @@ public class RoomReportTests
 
         Assert.That(report.Needs, Is.EqualTo(new[]
         {
-            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 2, null),
-            new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, DefaultVessel.BasicMetals),
+            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 2, 0, null),
+            new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, 0, DefaultVessel.BasicMetals),
         }));
         Assert.That(report.CurrentLine, Is.EqualTo(3));
         Assert.That(report.ProgramLines[3].Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
-        Assert.That(report.Jobs, Is.Empty, "no order's job is the reactor's");
+        Assert.That(report.Ordered, Is.Empty, "no order's job is the reactor's");
     }
 
     [Test]
@@ -205,17 +206,73 @@ public class RoomReportTests
 
         Assert.That(report.CurrentLine, Is.Not.Null);
         Assert.That(report.ProgramLines[report.CurrentLine!.Value].Trim(), Is.EqualTo("job = next ordered work, 10"));
-        Assert.That(report.Jobs, Has.Count.EqualTo(1));
+        Assert.That(report.Ordered, Has.Count.EqualTo(1));
+    }
+
+    /// <summary>A factory is shown what factories make and some facility waits for, and none of the reactors' needs.</summary>
+    [Test]
+    public void AFactory_ShowsWhatFacilitiesNeedOfIt()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.Component, 1_000));
+        FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
+        engine.Advance(1);
+
+        var alpha = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+        var reactor = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
+
+        Assert.That(alpha.Needs, Is.EqualTo(new[] { new RoomNeedRow(DefaultVessel.Component, 7_000, 0, 0, 1, null) }));
+        Assert.That(reactor.Needs.Select(n => (n.Item, n.Orders, n.Facilities)), Does.Contain((DefaultVessel.BasicMetals, 0, 2)),
+            "Beta's bulkheads, and the Components Alpha would press for them");
+    }
+
+    /// <summary>A job a program chose is no order's, and was shown by no list: only the facility's JOB row can say it.</summary>
+    [Test]
+    public void AJobAProgramChose_IsShownWithWhatIsMadeOfIt_AndTheLineThatSetIt()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 2_000_000));
+        OrderEngine.Run(engine, DefaultVessel.FactoryA, "Press",
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.Batches(5)) })),
+            SpecPrograms.LoadWhatJobNeeds);
+        RoomReport Report() => RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+
+        AdvanceUntil(engine, _ => Report().Job is { Made: 2 });
+
+        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 2, 5, null, Waiting: false)));
+        Assert.That(Report().ProgramLines[Report().CurrentLine!.Value].Trim(), Is.EqualTo("job = Components, 5"));
+        Assert.That(Report().Ordered, Is.Empty);
     }
 
     [Test]
-    public void AFactory_ShowsNoNeeds()
+    public void AJobThatCannotLoad_IsShownWaiting_WithTheLineThatSetIt()
     {
-        var engine = WaitTextTests.TechnicalMaterialsBehindMetal();
+        var engine = OrderEngine.WithFactoryBeta();
+        FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 48_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        OrderEngine.OrderedBatch(engine, DefaultVessel.FactoryA, 2);
 
-        var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+        var alpha = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+        var beta = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryB)!;
 
-        Assert.That(report.Needs, Is.Empty);
+        Assert.That(beta.Job, Is.EqualTo(new RoomJobNow(new ItemId("bulkhead"), 0, 2, null, Waiting: true)));
+        Assert.That(beta.ProgramLines[beta.CurrentLine!.Value].Trim(), Is.EqualTo("job = Bulkheads, 2"));
+        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 2, order.Id, Waiting: true)), "two of the order's three runs, as its line says");
+    }
+
+    /// <summary>With neither Matter Mix nor hydrogen a reactor's job has no recipe yet, so how many batches it is cannot be said.</summary>
+    [Test]
+    public void AJobWhoseSourceIsNotFound_SaysNoNumberOfBatches()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.Component, 4_000));
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000);
+
+        Assert.That(RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!.Job,
+            Is.EqualTo(new RoomJobNow(DefaultVessel.BasicMetals, 0, 0, null, Waiting: true)));
+    }
+
+    [Test]
+    public void AFacilityWithNothingToDo_HasNoJob()
+    {
+        Assert.That(RoomReport.For(Shipped.Engine().Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!.Job, Is.Null);
     }
 
     [Test]

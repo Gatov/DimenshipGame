@@ -169,19 +169,11 @@ public sealed partial class ExecutorCard : NodeCard
                 ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : Conditions.Explain(progress);
 
-        // A room on its program has jobs, not queued tasks: its jobs are in no queue (the room programs
-        // spec, Decision 2), so a count of queued tasks read 0 over a room working through four orders.
-        // A reactor's jobs are stock orders alone, so it counts those and none is no reading: 0 JOBS over a
-        // reactor making what four orders need would say the opposite of what it is doing.
+        // A room takes ordered work by its program and from no queue, so a count of queued tasks read 0 over a
+        // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
+        // orders need, or a factory on a job its own program chose, would say the opposite of what it does.
         var tasks = executor.Room is not null && RoomReport.For(snapshot, ShellContent.Catalog, _id) is { } room
-            ? (executor.Type, room.Jobs.Count) switch
-            {
-                (FacilityType.MatterReactor, 0) => string.Empty,
-                (FacilityType.MatterReactor, 1) => "1 STOCK ORDER",
-                (FacilityType.MatterReactor, var stock) => $"{stock} STOCK ORDERS",
-                (_, 1) => "1 JOB",
-                (_, var jobs) => $"{jobs} JOBS",
-            }
+            ? room.Ordered.Count > 0 ? $"{room.Ordered.Count} ORDERED" : string.Empty
             : Standing(executor);
         var lead = tasks.Length > 0 ? $"{tasks} · " : string.Empty;
 

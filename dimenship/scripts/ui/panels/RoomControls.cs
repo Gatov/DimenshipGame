@@ -10,13 +10,11 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// A room's program, batch, wait, time and jobs in the inspector (room programs spec, "What the player
-/// sees" and Decisions 2, 10 and 11): the program's name and the text it runs, CHANGE listing the
-/// catalog's programs each with its own text at the room's batch (the current one marked CURRENT), a batch stepper from 1 to 99, the wait in words, the time
-/// shares, and the jobs in the order the room works them with the current one marked. A reactor shows what
-/// every order needs made above its jobs, which are stock orders only, and the line of its program its batch
-/// came from (reactor program spec, Decisions 3 and 6). BATCH is shown only where the program calls the
-/// room's batch, and CHANGE only where there is another program to change to.
+/// A room's program, job, wait, time and ordered work in the inspector (room programs spec, "What the player
+/// sees"; facility programs spec, Decisions 2, 9 and 10): the program's name and the text it runs with the line
+/// that set the job marked, CHANGE listing the programs for its kind each with its own text (the current one
+/// marked CURRENT), the job it is on whoever it is for, the wait in words, the time shares, what is needed that
+/// its kind makes, and the work orders have for it. CHANGE is shown only where there is another program to change to.
 /// <para>
 /// Every reading is <see cref="RoomReport"/>'s, and every change is one <see cref="SetRoomProgram"/>
 /// through <see cref="ShellActions.Execute"/>, whose refusal is shown as the kernel worded it. Built
@@ -33,6 +31,7 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly Button _change;
     private readonly VBoxContainer _programText;
     private readonly VBoxContainer _choices;
+    private readonly Label _job;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
     private readonly VBoxContainer _time;
@@ -69,6 +68,10 @@ public sealed partial class RoomControls : VBoxContainer
         _choices.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(_choices);
 
+        var jobRow = Row("JOB");
+        _job = Reading(jobRow);
+        _job.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+
         // The wait's icon before its name, as the inspector's STATUS row carries its icon: the card
         // shows this icon alone, and this row is where its words stand beside it.
         var waitRow = Row("WAIT");
@@ -89,7 +92,7 @@ public sealed partial class RoomControls : VBoxContainer
         _needs.AddThemeConstantOverride("separation", 0);
         AddChild(_needs);
 
-        _jobsHead = ShellTheme.Text("JOBS", ShellTheme.Caption);
+        _jobsHead = ShellTheme.Text("ORDERED WORK", ShellTheme.Caption);
         AddChild(_jobsHead);
         _jobs = new VBoxContainer();
         _jobs.AddThemeConstantOverride("separation", 0);
@@ -128,6 +131,8 @@ public sealed partial class RoomControls : VBoxContainer
         _choices.Visible &= _change.Visible;
         FillChoices(report.Choices);
 
+        _job.Text = report.Job is { } job ? JobText(job) : "NONE";
+
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
         _wait.AddThemeColorOverride("font_color", waitColor);
@@ -138,36 +143,47 @@ public sealed partial class RoomControls : VBoxContainer
         Lines(_time, report.Time.Count == 0 ? new[] { ((StageIcon?)null, "NOT MEASURED YET", string.Empty, false) }
             : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
+        // A reactor always shows its needs, since they are what its program asks first; a factory's are rare, and
+        // a standing NOTHING beside its ordered work would read as if that were all it looks at.
         var reactor = executor.Type == FacilityType.MatterReactor;
-        _needsHead.Visible = _needs.Visible = reactor;
-        if (reactor)
-        {
-            Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }
-                : report.Needs.SelectMany(Need).ToArray());
-        }
+        _needsHead.Visible = _needs.Visible = reactor || report.Needs.Count > 0;
+        Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }
+            : report.Needs.SelectMany(Need).ToArray());
 
-        // A reactor's jobs are the stock ordered in it. What it makes for a need is no order's, so an empty
-        // list here beside a reactor at work would read as a fault; the needs above say what it is on. Each is
-        // named by its whole recipe, since its source is the player's choice and the order's name only repeats the metal.
-        _jobsHead.Text = reactor ? "STOCK ORDERED HERE" : "JOBS";
-        _jobsHead.Visible = _jobs.Visible = !reactor || report.Jobs.Count > 0;
-        Lines(_jobs, report.Jobs.Count == 0 ? new[] { ((StageIcon?)null, "NO JOBS", string.Empty, false) }
-            : report.Jobs.Select(j => (
+        // An empty list beside a facility at work on a job of its own would read as a fault; the JOB row says what
+        // it is on. A reactor's is named by its whole recipe, since its source is the player's choice and the
+        // order's name only repeats the metal.
+        _jobsHead.Visible = _jobs.Visible = report.Ordered.Count > 0;
+        Lines(_jobs, report.Ordered.Select(j => (
                 Output(j.Schematic),
                 $"{j.Place + 1}  {(reactor ? Labels.Recipe(j.Schematic) : $"{Labels.Makes(j.Schematic)} · {OrderList.NameOf(snapshot, ShellContent.Catalog, j.Order)}")}{(j.Held ? " · HELD" : string.Empty)}",
                 $"{j.Made}/{j.Runs}{(j.Now ? "  ← NOW" : string.Empty)}",
                 j.Now)).ToArray());
     }
 
+    /// <summary>A job as its row reads it: <c>COMPONENTS 2 / 5</c>, or the product alone while its source is not chosen.</summary>
+    private static string JobText(RoomJobNow job) =>
+        $"{Labels.Plural(job.Product).ToUpperInvariant()}{(job.Batches > 0 ? $" {job.Made} / {job.Batches}" : string.Empty)}";
+
     /// <summary>
-    /// One need as two lines: how much for how many orders, then what of it is coming or what is made first.
+    /// One need as two lines: how much for how many orders and facilities, then what of it is coming or what is made first.
     /// Two because the inspector is 320 wide, and one line of it all would cut the item's name to nothing.
     /// </summary>
     private static IEnumerable<(StageIcon? Icon, string Name, string Value, bool Now)> Need(RoomNeedRow need)
     {
         var icon = new StageIcon("item", need.Item.Value);
-        var orders = need.Orders == 1 ? "1 ORDER" : $"{need.Orders} ORDERS";
-        yield return (icon, Labels.Item(need.Item), need.Needed > 0 ? $"{Labels.ShortQuantity(need.Item, need.Needed)} · {orders}" : "NOTHING MORE", false);
+        var waiting = new List<string>();
+        if (need.Orders > 0)
+        {
+            waiting.Add(need.Orders == 1 ? "1 ORDER" : $"{need.Orders} ORDERS");
+        }
+
+        if (need.Facilities > 0)
+        {
+            waiting.Add(need.Facilities == 1 ? "1 FACILITY" : $"{need.Facilities} FACILITIES");
+        }
+
+        yield return (icon, Labels.Item(need.Item), need.Needed > 0 ? $"{Labels.ShortQuantity(need.Item, need.Needed)} · {string.Join(", ", waiting)}" : "NOTHING MORE", false);
         if (need.Coming > 0)
         {
             yield return (null, string.Empty, $"{Labels.ShortQuantity(need.Item, need.Coming)} BEING MADE", true);

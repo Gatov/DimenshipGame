@@ -32,7 +32,10 @@ public class WaitTextTests
     [TestCase(RoomWait.StorageFull, "STORAGE FULL")]
     [TestCase(RoomWait.ChangingOver, "CHANGING OVER")]
     [TestCase(RoomWait.OrdersHeld, "ORDERS HELD")]
-    [TestCase(RoomWait.NoOrders, "NO ORDERS")]
+    [TestCase(RoomWait.NoOrders, "NOTHING TO DO")]
+    [TestCase(RoomWait.NothingNeeded, "NOTHING NEEDED")]
+    [TestCase(RoomWait.NoLoadRule, "NO RULE LOADS THIS JOB")]
+    [TestCase(RoomWait.SourceNotNamed, "NAME A SOURCE TO LOAD")]
     [TestCase(RoomWait.NoPower, "NO POWER")]
     [TestCase(RoomWait.GoodsLeaving, "FINISHED GOODS ARE LEAVING")]
     [TestCase(RoomWait.None, "WORKING")]
@@ -493,6 +496,40 @@ public class WaitTextTests
 
         Assert.That(said, Is.SubsetOf(new[] { "BEING MADE", "ON THE WAY" }));
         Assert.That(said, Does.Contain("BEING MADE"));
+    }
+
+    // ---- A factory waiting for a job its own program chose (facility programs spec, Decision 10) ----
+
+    [Test]
+    public void AFactoryShortOfParts_NoProgramHasALineFor_SaysNobodyIsMakingThem()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg));
+        OrderEngine.Run(engine, DefaultVessel.FactoryA, "Nothing");
+        FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
+
+        Assert.That(After1(engine, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · NOBODY IS MAKING THEM"));
+    }
+
+    [Test]
+    public void AFactoryShortOfParts_AnotherFactoryIsPressing_SaysTheyAreBeingMade()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg));
+        FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
+
+        Assert.That(After1(engine, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · BEING MADE"));
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryA).Batch, Is.Not.Null, "fixture: Factory Alpha has called for them");
+    }
+
+    [Test]
+    public void AFactoryShortOfParts_ABusyFactoryWillMake_NamesThatFactory()
+    {
+        var engine = OrderEngine.WithFactoryBeta(
+            new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
+        OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000, new SchematicId("assemble_evidence_bot"), DefaultVessel.FactoryA);
+        engine.Advance(1);
+        FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
+
+        Assert.That(After1(engine, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · FACTORY ALPHA WILL MAKE THEM"));
     }
 
     // ---- A plan's raw materials -------------------------------------------------------------------

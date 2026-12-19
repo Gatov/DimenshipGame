@@ -30,6 +30,12 @@ namespace Dimenship.Core.Presentation;
 public static class WaitText
 {
     /// <summary>
+    /// A factory whose program came to no job. Not that it has no orders: since a program can choose a job by
+    /// itself, a factory with none is as often one whose program asks for nothing now.
+    /// </summary>
+    private const string NothingToDo = "NOTHING TO DO";
+
+    /// <summary>
     /// A room's wait from its own reading alone: what the kernel named, and nothing worked out from the
     /// rest of the vessel. <see cref="For(WorldSnapshot, ContentCatalog, ExecutorId)"/> is the fuller
     /// reading a screen shows; this is what it falls back to.
@@ -50,7 +56,7 @@ public static class WaitText
         return room.Wait switch
         {
             RoomWait.None => "WORKING",
-            RoomWait.NoOrders => "NO ORDERS",
+            RoomWait.NoOrders => NothingToDo,
             RoomWait.OrdersHeld => "ORDERS HELD",
             RoomWait.WaitingForDelivery => "WAITING FOR DELIVERY",
             RoomWait.ChangingOver => "CHANGING OVER",
@@ -59,6 +65,8 @@ public static class WaitText
             RoomWait.NoPower => "NO POWER",
             RoomWait.GoodsLeaving => "FINISHED GOODS ARE LEAVING",
             RoomWait.NothingNeeded => "NOTHING NEEDED",
+            RoomWait.NoLoadRule => "NO RULE LOADS THIS JOB",
+            RoomWait.SourceNotNamed => "NAME A SOURCE TO LOAD",
             RoomWait.RecipeLocked => room.Recipe is { } recipe && catalog.Schematics.TryGet(recipe, out var locked)
                 ? $"{RecipeWords.Of(locked, item => catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant()} IS NOT UNLOCKED YET"
                 : "ITS RECIPE IS NOT UNLOCKED YET",
@@ -89,7 +97,7 @@ public static class WaitText
     /// <summary>
     /// A room's wait as a screen shows it: <see cref="For(RoomState, ContentCatalog)"/>, sharpened by what
     /// the snapshot shows of the rest of the vessel when the room lacks material. Throws for an executor
-    /// the snapshot does not have; answers the plain reading's <c>NO ORDERS</c> for one that is not a room.
+    /// the snapshot does not have; answers the plain reading's <c>NOTHING TO DO</c> for one that is not a room.
     /// </summary>
     public static string For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
     {
@@ -99,7 +107,7 @@ public static class WaitText
             ?? throw new KeyNotFoundException($"No executor '{room}' in this snapshot.");
         if (executor.Room is not { } state)
         {
-            return "NO ORDERS";
+            return NothingToDo;
         }
 
         if (state is not { Wait: RoomWait.MissingMaterial, Missing: { } missing })
@@ -110,6 +118,13 @@ public static class WaitText
         if (state.AnyOf.Count > 1)
         {
             return AnyOf(state, catalog, HelpForAnyOf(snapshot, catalog, state));
+        }
+
+        // The kernel names it only while none is being made or coming, so nothing else here could say more.
+        if (state.AnsweredBy is { } answering && catalog.Item(missing.Item) is { } part
+            && snapshot.Executors.FirstOrDefault(e => e.Id == answering) is { } maker)
+        {
+            return $"NEEDS {Amount(part, missing.Quantity)} · {maker.Label.ToUpperInvariant()} WILL MAKE {Pronoun(part, missing.Quantity)}";
         }
 
         return !state.SomebodyIsMakingIt && Lacking(snapshot, catalog, missing.Item) is { } lacking && catalog.Item(missing.Item) is { } item
@@ -336,9 +351,14 @@ public static class WaitText
                 && ProgramPath.All(program.Rules).Any(s => s.Step is SetJob job && job.Product == item))
             .ToList();
 
-    /// <summary>Whether a reactor has a batch called for the item, whoever it is for.</summary>
-    private static bool IsMaking(ExecutorState reactor, ContentCatalog catalog, ItemId item) =>
-        Making(reactor, catalog) == item;
+    /// <summary>
+    /// Whether a room has a batch of the item that counts as help whoever waits, as the kernel counts it: a
+    /// reactor's, or a factory's that its own program chose. A factory's batch for an order is that order's.
+    /// </summary>
+    private static bool IsMaking(WorldSnapshot snapshot, ExecutorState room, ContentCatalog catalog, ItemId item) =>
+        Making(room, catalog) == item
+        || (room is { Type: FacilityType.Factory, Room: { Kits: > 0, Job: { } job, Product: { } product } } && product == item
+            && !snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == job)));
 
     /// <summary>What a reactor's batch makes, or null for one with no batch and for anything else.</summary>
     internal static ItemId? Making(ExecutorState executor, ContentCatalog catalog) =>
@@ -376,7 +396,7 @@ public static class WaitText
     private static HelpReading? ReactorHelp(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
         var reactors = ReactorsFor(snapshot, item);
-        if (reactors.Count == 0 || reactors.Any(r => IsMaking(r, catalog, item)))
+        if (reactors.Count == 0 || reactors.Any(r => IsMaking(snapshot, r, catalog, item)))
         {
             return null;
         }
@@ -450,7 +470,7 @@ public static class WaitText
 
     /// <summary>
     /// The rooms other than <paramref name="except"/> with a job of an unfinished order not held that
-    /// still has a run to make <paramref name="item"/>, and the reactors with a batch of it for a need, in
+    /// still has a run to make <paramref name="item"/>, and those with a batch of it their own program chose, in
     /// declaration order: the work under way the kernel counts as help coming. A job in the waiting room itself sits behind the job that waits; an order waiting
     /// on its delivery passes no room over (<paramref name="except"/> null).
     /// </summary>
@@ -476,7 +496,7 @@ public static class WaitText
         }
 
         return snapshot.Executors
-            .Where(e => rooms.Contains(e.Id) || (e.Id != except && IsMaking(e, catalog, item)))
+            .Where(e => rooms.Contains(e.Id) || (e.Id != except && IsMaking(snapshot, e, catalog, item)))
             .ToList();
     }
 
@@ -521,13 +541,13 @@ public static class WaitText
     /// <summary>
     /// The kernel's <c>OnItsWayToStorage</c> read off the snapshot: goods going home
     /// (<see cref="GoingHome"/>), or a run of the item in hand or waiting to be put down that is a job of
-    /// an order, whatever that order's state, or a reactor's batch for a need. Help in hand: a room waiting on
+    /// an order, whatever that order's state, or a batch a room's own program chose. Help in hand: a room waiting on
     /// it is not stuck. Any other run is not counted, as the kernel does not count it: read as help, it hid a
     /// loop the kernel says nobody will break.
     /// </summary>
     private static bool InHand(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
         GoingHome(snapshot, catalog, item)
-        || snapshot.Executors.Any(e => IsMaking(e, catalog, item) || e.RunOutput is { } output && output.Item == item
+        || snapshot.Executors.Any(e => IsMaking(snapshot, e, catalog, item) || e.RunOutput is { } output && output.Item == item
             && e.CurrentTask is { } task && snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == task)));
 
     private static bool HoldIsFull(WorldSnapshot snapshot) =>

@@ -511,7 +511,7 @@ public sealed partial class OperationsFocus : PanelBase
         sections.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         scroll.AddChild(sections);
 
-        sections.AddChild(BoxSection.Create("JOBS", out _jobsBody));
+        sections.AddChild(BoxSection.Create("ORDERED WORK", out _jobsBody));
         _rawsBox = BoxSection.Create("RAW MATERIALS", out _rawsBody);
         sections.AddChild(_rawsBox);
         _usesBox = BoxSection.Create("FROM STORAGE", out _usesBody);
