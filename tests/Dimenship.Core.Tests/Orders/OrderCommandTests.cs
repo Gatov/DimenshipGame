@@ -276,8 +276,8 @@ public class OrderCommandTests
                 _ => null,
             }))));
         Assert.That(
-            engine.State.Vessel.Facilities.Select(f => (f.BatchRuns, f.Batch, f.PendingScrap)),
-            Is.All.EqualTo((1, (Batch?)null, 0L)));
+            engine.State.Vessel.Facilities.Select(f => (f.Waiting, f.Batch, f.PendingScrap)),
+            Is.All.EqualTo(((WaitingJob?)null, (Batch?)null, 0L)));
         Assert.That(
             engine.Snapshot.Executors.Select(e => e.Program),
             Is.EqualTo(engine.State.Vessel.Facilities.Select(f => f.Program)), "the snapshot says the same");
@@ -289,13 +289,13 @@ public class OrderCommandTests
         var engine = Shipped.Engine();
         var factory = engine.State.Vessel.Facilities.Single(f => f.Id == FactoryA);
 
-        Assert.That(engine.Execute(new SetRoomProgram(FactoryA, FullLoad, 10)), Is.TypeOf<CommandAccepted>());
-        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo(((ProgramId?)FullLoad, 10)));
-        Assert.That(engine.Execute(new SetRoomProgram(DockA, new ProgramId("empty"), 1)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(new SetRoomProgram(FactoryA, FullLoad)), Is.TypeOf<CommandAccepted>());
+        Assert.That(factory.Program, Is.EqualTo(FullLoad));
+        Assert.That(engine.Execute(new SetRoomProgram(DockA, new ProgramId("empty"))), Is.TypeOf<CommandAccepted>());
 
         var before = engine.Snapshot;
         string Refusal(ExecutorId facility, string program) =>
-            ((CommandRefused)engine.Execute(new SetRoomProgram(facility, new ProgramId(program), 2))).Reason;
+            ((CommandRefused)engine.Execute(new SetRoomProgram(facility, new ProgramId(program)))).Reason;
 
         Assert.That(Refusal(ReactorA, "full_load"), Is.EqualTo("Full Load is for a factory, not for Matter Reactor Alpha."));
         Assert.That(Refusal(FactoryA, "basic_reactor"), Is.EqualTo("Basic Reactor is for a reactor, not for Factory Alpha."));
@@ -303,7 +303,7 @@ public class OrderCommandTests
         Assert.That(Refusal(Extractor01, "basic"), Is.EqualTo("'extractor_01' runs no program."));
         Assert.That(Refusal(FactoryA, "skip"), Is.EqualTo("There is no program 'skip'."));
         Assert.That(engine.Snapshot, Is.SameAs(before), "a refusal changes nothing");
-        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo(((ProgramId?)FullLoad, 10)));
+        Assert.That(factory.Program, Is.EqualTo(FullLoad));
     }
 
     /// <summary>
@@ -402,21 +402,5 @@ public class OrderCommandTests
         Assert.That(result, Is.TypeOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo("Component from Basic Metals is not unlocked."));
         Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
-    }
-
-    [TestCase(0)]
-    [TestCase(100)]
-    public void ABatchOutsideOneTo99_IsRefused(int batch)
-    {
-        var engine = Shipped.Engine();
-        var snapshot = engine.Snapshot;
-
-        var result = engine.Execute(new SetRoomProgram(FactoryA, FullLoad, batch));
-
-        Assert.That(result, Is.TypeOf<CommandRefused>());
-        Assert.That(((CommandRefused)result).Reason, Is.EqualTo($"A batch is 1 to 99 runs, not {batch}."));
-        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == FactoryA);
-        Assert.That((factory.Program, factory.BatchRuns), Is.EqualTo(((ProgramId?)Basic, 1)));
-        Assert.That(engine.Snapshot, Is.SameAs(snapshot));
     }
 }

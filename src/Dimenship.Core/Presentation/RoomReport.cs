@@ -32,13 +32,13 @@ public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orde
 
 /// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
-/// and 11): the program's name and the text it runs, printed from the program's own tree with the
-/// room's batch size; the batch size; why it waits, in words; how its recent time went; and its jobs in
+/// and 11): the program's name and the text it runs, printed from the program's own tree;
+/// why it waits, in words; how its recent time went; and its jobs in
 /// the order it will work them, the current one marked.
 /// <para>
 /// Projected from the snapshot and thrown away, as every inspector reading is, so the inspector and
 /// any other screen cannot read one room two ways. Every part of it is the kernel's own answer worded:
-/// the program text is <see cref="ProgramText.Lines"/>, the wait is <see cref="WaitText"/>, the time is
+/// the program text is <see cref="RuleText.Lines"/>, the wait is <see cref="WaitText"/>, the time is
 /// the room's utilization window, and the job list is the rank the room reads (Decision 2). A view that
 /// worked out which job comes next for itself would one day show a room on a job it is not on.
 /// </para>
@@ -52,30 +52,18 @@ public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orde
 public sealed record RoomReport(
     string Program,
     IReadOnlyList<string> ProgramLines,
-    int Batch,
     string Wait,
     IReadOnlyList<(UtilizationCategory Category, int Percent)> Time,
     IReadOnlyList<RoomJobRow> Jobs)
 {
     /// <summary>
-    /// The programs for the room's kind in declaration order, each worded at the room's batch, the room's
-    /// own marked current. CHANGE once printed every program at batch 1 beside a room set to 4, so the text
-    /// the player chose by was not the text the room would run (task 11 fix round 1, item 7). A property
-    /// beside the positional list, so a report built by hand needs none.
+    /// The programs for the room's kind, the shipped ones and then the player's, the room's
+    /// own marked current. A property beside the positional list, so a report built by hand needs none.
     /// </summary>
     public IReadOnlyList<ProgramChoice> Choices { get; init; } = Array.Empty<ProgramChoice>();
 
     /// <summary>What every order together needs made, the same for every reactor since they share it; empty for a factory.</summary>
     public IReadOnlyList<RoomNeedRow> Needs { get; init; } = Array.Empty<RoomNeedRow>();
-
-    /// <summary>What the program's words promise beyond what they say (<see cref="ProgramText.Notes"/>).</summary>
-    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
-
-    /// <summary>
-    /// Whether the program calls the room's own batch (<see cref="ProgramText.UsesRoomBatch"/>). Where it does
-    /// not, the batch setting is not shown: a control that changes nothing teaches the player to distrust the rest.
-    /// </summary>
-    public bool UsesBatch { get; init; }
 
     /// <summary>The index in <see cref="ProgramLines"/> of the <c>make</c> a reactor's batch is for, or null with no batch.</summary>
     public int? CurrentLine { get; init; }
@@ -92,28 +80,28 @@ public sealed record RoomReport(
             return null;
         }
 
-        var program = catalog.Program(state.Program);
+        var program = snapshot.Program(state.Program);
         return new RoomReport(
             program?.Label ?? state.Program.Value,
-            program is null ? Array.Empty<string>() : ProgramText.Lines(program, state.Batch, catalog),
-            state.Batch,
+            program is null ? Array.Empty<string>() : Lines(program, catalog),
             WaitText.For(snapshot, catalog, room),
             Shares(executor.Utilization),
             JobsOf(snapshot, room, state))
         {
-            Choices = catalog.Programs
+            Choices = snapshot.Programs
                 .Where(p => p.For == executor.Type)
-                .Select(p => new ProgramChoice(p.Id, p.Label, ProgramText.Lines(p, state.Batch, catalog), p.Id == state.Program))
+                .Select(p => new ProgramChoice(p.Id, p.Label, Lines(p, catalog), p.Id == state.Program))
                 .ToList(),
-            Notes = program is null ? Array.Empty<string>() : ProgramText.Notes(program),
-            UsesBatch = program is not null && ProgramText.UsesRoomBatch(program),
             Needs = executor.Type == FacilityType.MatterReactor ? NeedsOf(snapshot, catalog) : Array.Empty<RoomNeedRow>(),
-            CurrentLine = program is not null && executor.Type == FacilityType.MatterReactor && state is { Kits: > 0, Recipe: { } recipe }
-                ? ProgramText.LineOfMake(program, catalog,
-                    snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == state.Job)) ? null : recipe)
+            CurrentLine = program is not null && state is { Kits: > 0, Product: { } product }
+                ? RuleText.LineOfJob(program, catalog,
+                    snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == state.Job)) ? null : product)
                 : null,
         };
     }
+
+    private static IReadOnlyList<string> Lines(FacilityProgram program, ContentCatalog catalog) =>
+        RuleText.Lines(program, catalog).Select(line => line.Text).ToList();
 
     /// <summary>
     /// What every order needs the reactors to make (<see cref="WorldSnapshot.Needs"/>), and for one none of

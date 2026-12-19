@@ -7,9 +7,6 @@ namespace Dimenship.Core.Simulation;
 
 public sealed partial class SimulationEngine
 {
-    /// <summary>The largest number a room's <c>batch(n)</c> takes (room programs spec, Decision 10).</summary>
-    public const int MostBatchRuns = 99;
-
     /// <summary>
     /// Plans a request against the world as it stands (<see cref="OrderPlanner.Plan"/> over
     /// <see cref="EngineOrderWorld"/>). Changes nothing: the plan is what the player reads and approves,
@@ -233,11 +230,11 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Sets the program a facility runs and its batch size (<see cref="Simulation.SetRoomProgram"/>): one
+    /// Sets the program a facility runs (<see cref="Simulation.SetRoomProgram"/>): one
     /// written for its kind and no other (reactor program spec, Decision 8). Built or not, because setting
     /// one up before the room is finished schedules nothing. It reaches a room at its next call (Decision 9).
     /// </summary>
-    public void SetRoomProgram(ExecutorId room, ProgramId program, int batch)
+    public void SetRoomProgram(ExecutorId room, ProgramId program)
     {
         if (!_facilitiesById.TryGetValue(room, out var facility))
         {
@@ -249,7 +246,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{room}' runs no program.");
         }
 
-        if (Catalog.Program(program) is not { } chosen)
+        if (State.ProgramOf(Catalog, program) is not { } chosen)
         {
             throw new ArgumentException($"There is no program '{program}'.");
         }
@@ -257,16 +254,10 @@ public sealed partial class SimulationEngine
         if (chosen.For != Archetype(facility).Type)
         {
             throw new ArgumentException(
-                $"{chosen.Label} is for {ProgramText.Kind(chosen.For)}, not for {WorldState.NameOf(Catalog, facility)}.");
-        }
-
-        if (batch is < 1 or > MostBatchRuns)
-        {
-            throw new ArgumentException($"A batch is 1 to {MostBatchRuns} runs, not {batch}.");
+                $"{chosen.Label} is for {RuleText.Kind(chosen.For)}, not for {WorldState.NameOf(Catalog, facility)}.");
         }
 
         facility.Program = program;
-        facility.BatchRuns = batch;
         Snapshot = AfterCommand();
     }
 

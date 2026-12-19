@@ -103,12 +103,11 @@ public sealed record PlaceOrder(OrderPlan Plan) : Command;
 public sealed record RankOrder(OrderId Order, int Place) : Command;
 
 /// <summary>
-/// Sets the program a room runs and the number in its <c>batch(n)</c> (Decision 10). It takes
-/// effect at the room's next call; the batch in hand finishes as it was called. Refused for a
-/// facility that is not a factory or a reactor, a program the catalog lacks, and a batch outside 1
-/// to <see cref="SimulationEngine.MostBatchRuns"/>.
+/// Sets the program a facility runs (facility programs spec, Decisions 7 and 8). It takes effect when the
+/// facility next has no job; the one in hand finishes as it was set. Refused for a facility that runs no
+/// program, a program there is none of, and one written for another type.
 /// </summary>
-public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program, int Batch) : Command;
+public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program) : Command;
 
 /// <summary>
 /// Holds an unfinished order (room programs spec, Decision 2): every room passes it over. A run in

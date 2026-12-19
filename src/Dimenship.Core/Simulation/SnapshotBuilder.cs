@@ -61,12 +61,12 @@ internal sealed class SnapshotBuilder
     /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
     /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
     /// is the engine's own call forecast and help predicate over the state, which this builder cannot run. So
-    /// is <paramref name="reactors"/>: what each empty reactor's program comes to, forecast in the call's order.
+    /// is <paramref name="rooms"/>: what each empty room's program comes to, forecast in the call's order.
     /// </summary>
     public WorldSnapshot Build(
         IReadOnlyDictionary<ItemId, long> lastDelta,
         IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries,
-        IReadOnlyDictionary<ExecutorId, ReactorDecision> reactors)
+        IReadOnlyDictionary<ExecutorId, RoomReading> rooms)
     {
         // Built from the definition's ordering rather than dictionary ordering, so the lists
         // are stable across runs.
@@ -128,7 +128,7 @@ internal sealed class SnapshotBuilder
                 Hangar = executor.Hangar,
                 Program = executor.Program,
                 Space = SpaceOf(executor),
-                Room = RoomOf(executor, firsts, reactors.GetValueOrDefault(executor.Id)),
+                Room = RoomOf(executor, firsts, rooms.GetValueOrDefault(executor.Id)),
             });
         }
 
@@ -222,6 +222,8 @@ internal sealed class SnapshotBuilder
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Orders = Orders(deliveries),
+            Programs = _state.Programs.Written.Count == 0
+                ? _catalog.Programs : _catalog.Programs.Concat(_state.Programs.Written).ToList(),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
             Needs = _needs.All(),
@@ -260,31 +262,38 @@ internal sealed class SnapshotBuilder
     /// and hydrogen the extractor lands later in it ends the wait they were given. The sources it named are
     /// read from storage as it stands now, so the two together said <c>NEEDS 250 kg MATTER MIX · BEING
     /// MADE</c>, of rock nothing aboard makes, for as long as a game paused there. It reads what its call will
-    /// leave it instead, as a room does after a command (<see cref="ReactorDecision.OnceCalled"/>).
+    /// leave it instead, as a room does after a command (<see cref="RoomReading.OnceCalled"/>).
     /// </para>
     /// </summary>
     private RoomState? RoomOf(
-        FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, ReactorDecision? decision)
+        FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, RoomReading? reading)
     {
         if (!EngineOrderWorld.IsRoom(_resolve.Archetype(facility)))
         {
             return null;
         }
 
+        var decision = reading?.Decision;
         var reactor = _resolve.Archetype(facility).Type == FacilityType.MatterReactor;
         var job = facility.Batch?.Job
-            ?? (reactor ? decision?.StockJob?.Id : firsts.GetValueOrDefault(facility.Id).Job?.Id);
-        var found = reactor && facility.Wait == RoomWait.MissingMaterial ? decision?.OnceCalled : null;
+            ?? (decision is null ? firsts.GetValueOrDefault(facility.Id).Job?.Id : decision.Ordered?.Id);
+        var recipe = (job is { } on ? _state.Tasks.Task(on)?.Produce.Schematic : null) ?? decision?.Recipe?.Id;
+        var inHand = _resolve.CurrentOf(facility) is { RunActive: true } or { RunAwaitingDeposit: true } ? 1 : 0;
+        var found = reactor && facility.Wait == RoomWait.MissingMaterial ? reading?.OnceCalled : null;
         return new RoomState(
             facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
-            facility.BatchRuns, found ?? facility.Wait, found is null ? facility.Missing : null,
+            found ?? facility.Wait, found is null ? facility.Missing : null,
             found is null && facility.SomebodyIsMakingIt, job)
         {
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,
+            Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
             SendingHome = _storage.SendingHome(facility),
-            Recipe = (job is { } on ? _state.Tasks.Task(on)?.Produce.Schematic : null) ?? decision?.Recipe?.Id,
-            AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Recipe: null, Unmet: { Count: > 0 } unmet }
+            Recipe = recipe,
+            Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
+            Waiting = facility.Waiting,
+            AnsweredBy = reading?.AnsweredBy,
+            AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()
                 : Array.Empty<ItemId>(),
         };

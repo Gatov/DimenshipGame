@@ -33,8 +33,6 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly Button _change;
     private readonly VBoxContainer _programText;
     private readonly VBoxContainer _choices;
-    private readonly HBoxContainer _batchRow;
-    private readonly SpinBox _batch;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
     private readonly VBoxContainer _time;
@@ -47,7 +45,6 @@ public sealed partial class RoomControls : VBoxContainer
     private ExecutorId _room;
     private ProgramId _current;
     private List<ProgramId> _choiceIds = new();
-    private bool _syncing;
 
     public RoomControls(ShellContext context)
     {
@@ -71,25 +68,6 @@ public sealed partial class RoomControls : VBoxContainer
         _choices = new VBoxContainer { Visible = false };
         _choices.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(_choices);
-
-        _batchRow = Row("BATCH");
-        _batchRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        _batch = new SpinBox
-        {
-            MinValue = 1,
-            MaxValue = SimulationEngine.MostBatchRuns,
-            Step = 1,
-            CustomMinimumSize = new Vector2(110, 0),
-            UpdateOnTextChanged = false,
-        };
-        _batch.ValueChanged += value =>
-        {
-            if (!_syncing)
-            {
-                Issue(new SetRoomProgram(_room, _current, (int)value));
-            }
-        };
-        _batchRow.AddChild(_batch);
 
         // The wait's icon before its name, as the inspector's STATUS row carries its icon: the card
         // shows this icon alone, and this row is where its words stand beside it.
@@ -142,22 +120,13 @@ public sealed partial class RoomControls : VBoxContainer
         var executor = snapshot.Executors.First(e => e.Id == room);
         _current = executor.Room!.Program;
 
-        _program.Text = report.Program.ToUpperInvariant() + (report.UsesBatch ? $" · BATCH {report.Batch}" : string.Empty);
+        _program.Text = report.Program.ToUpperInvariant();
         Fill(_programText, report.ProgramLines, report.CurrentLine);
-        _programText.TooltipText = string.Join("\n", report.Notes);
-        _batchRow.Visible = report.UsesBatch;
 
         // One program is nothing to change to: a list holding only the current one taught nothing.
         _change.Visible = report.Choices.Count > 1;
         _choices.Visible &= _change.Visible;
         FillChoices(report.Choices);
-
-        if (!_batch.GetLineEdit().HasFocus() && (int)_batch.Value != report.Batch)
-        {
-            _syncing = true;
-            _batch.SetValueNoSignal(report.Batch);
-            _syncing = false;
-        }
 
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
@@ -210,7 +179,7 @@ public sealed partial class RoomControls : VBoxContainer
     }
 
     /// <summary>
-    /// The programs CHANGE offers, as <see cref="RoomReport.Choices"/> words them: each at the room's batch,
+    /// The programs CHANGE offers, as <see cref="RoomReport.Choices"/> words them,
     /// the room's own marked CURRENT with no CHOOSE, since choosing it again would change nothing (task 11
     /// fix round 1, item 7). The rows are built once and refreshed, so the list does not close under the cursor.
     /// </summary>
@@ -259,7 +228,7 @@ public sealed partial class RoomControls : VBoxContainer
         {
             _choices.Visible = false;
             _change.Text = "CHANGE";
-            Issue(new SetRoomProgram(_room, _choiceIds[index], (int)_batch.Value));
+            Issue(new SetRoomProgram(_room, _choiceIds[index]));
         };
         head.AddChild(choose);
         box.AddChild(head);

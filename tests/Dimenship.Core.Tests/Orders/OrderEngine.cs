@@ -1,9 +1,11 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -42,11 +44,52 @@ internal static class OrderEngine
         return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
     }
 
-    /// <summary>Sets a room's program and batch through the command, asserting it is accepted.</summary>
-    public static void Program(SimulationEngine engine, ExecutorId room, ProgramId program, int batch)
+    /// <summary>
+    /// Sets a room's program through the command, asserting it is accepted. With Basic and a batch other than
+    /// its own one, the room runs a written copy of Basic with that number (<see cref="OrderedBatch"/>).
+    /// </summary>
+    public static void Program(SimulationEngine engine, ExecutorId room, ProgramId program, int batch = 1)
     {
-        var result = engine.Execute(new SetRoomProgram(room, program, batch));
+        if (program == Basic && batch != 1)
+        {
+            OrderedBatch(engine, room, batch);
+            return;
+        }
+
+        var result = engine.Execute(new SetRoomProgram(room, program));
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+    }
+
+    /// <summary>Writes a copy of Basic whose ordered work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
+    public static ProgramId OrderedBatch(SimulationEngine engine, ExecutorId room, int batches)
+    {
+        var rules = SpecPrograms.FactoryRules(SpecPrograms.Batches(batches));
+        return Run(engine, room, $"Basic by {batches} {room}", rules);
+    }
+
+    /// <summary>Writes a program of the room's kind and runs it there, answering its id.</summary>
+    public static ProgramId Run(SimulationEngine engine, ExecutorId room, string name, params ProgramRule[] rules)
+    {
+        var type = Shipped.Catalog.Facility(Room(engine, room).Archetype)!.Type;
+        var program = new FacilityProgram(engine.State.Programs.MintWritten(), name, type, rules);
+        engine.State.Programs.Write(program);
+        Program(engine, room, program.Id);
+        return program.Id;
+    }
+
+    /// <summary>Puts stock into the main hold as if it had always been there.</summary>
+    public static void Deposit(SimulationEngine engine, ItemId item, long quantity)
+    {
+        var stock = engine.State.Vessel.Storages.Single(s => s.Id == engine.State.Vessel.Hold).Stock;
+        var at = stock.FindIndex(s => s.Item == item);
+        if (at < 0)
+        {
+            stock.Add(new StoredItem(item, quantity));
+        }
+        else
+        {
+            stock[at] = stock[at] with { Amount = stock[at].Amount + quantity };
+        }
     }
 
     /// <summary>

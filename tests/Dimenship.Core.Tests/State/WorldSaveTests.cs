@@ -609,7 +609,7 @@ public class WorldSaveTests
         engine.RankOrder(third.Id, 0);
         second.Held = true;
         second.Delivered = 1_000;
-        engine.SetRoomProgram(DefaultVessel.FactoryA, FullLoad, 5);
+        engine.SetRoomProgram(DefaultVessel.FactoryA, FullLoad);
 
         var job = first.Jobs.Single();
         var factory = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
@@ -679,7 +679,7 @@ public class WorldSaveTests
         Assert.That(book.Owning(first.Jobs.Single())!.Id, Is.EqualTo(first.Id));
 
         var factory = loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
-        Assert.That((factory.Program, factory.BatchRuns, factory.PendingScrap), Is.EqualTo(((ProgramId?)FullLoad, 5, 820_000L)));
+        Assert.That((factory.Program, factory.PendingScrap), Is.EqualTo(((ProgramId?)FullLoad, 820_000L)));
         Assert.That((factory.Batch!.Job, factory.Batch.Kits, factory.Batch.Started), Is.EqualTo((first.Jobs.Single(), 3, 1)));
 
         var reloadedHaul = loaded.Tasks.Task(haul.Id)!;
@@ -714,8 +714,9 @@ public class WorldSaveTests
             string.Join("\n", result.Errors));
     }
 
-    [TestCase("batchRuns 0", "vessel.facilities[factory_a].batchRuns")]
-    [TestCase("batchRuns 100", "vessel.facilities[factory_a].batchRuns")]
+    [TestCase("waiting 0", "vessel.facilities[factory_b].waiting.batches")]
+    [TestCase("waiting 100", "vessel.facilities[factory_b].waiting.batches")]
+    [TestCase("waiting beside a batch", "vessel.facilities[factory_a].waiting")]
     [TestCase("kits -1", "vessel.facilities[factory_a].batch.kits")]
     [TestCase("started -1", "vessel.facilities[factory_a].batch.started")]
     [TestCase("started 4", "vessel.facilities[factory_a].batch.started")]
@@ -743,7 +744,7 @@ public class WorldSaveTests
     [TestCase("kits beyond the runs left", "vessel.facilities[factory_a].batch.kits")]
     public void AStateNoPlayCouldLeave_IsReportedByPath(string edit, string path)
     {
-        // Each one, loaded, would be a room or an order the rules cannot reach: a batch of 100 runs,
+        // Each one, loaded, would be a room or an order the rules cannot reach: a job of 100 batches waiting,
         // more runs started than called, scrap below nothing, an order for nothing or delivered past
         // its goal, a job in a queue, a job that is a haul, or a wait that names the wrong cause or
         // misses material it does not name (every room runs its program now, and a room that misses
@@ -763,7 +764,10 @@ public class WorldSaveTests
         var facilities = state["vessel"]!["facilities"]!.AsArray();
         int At(ExecutorId id) => facilities.Select((f, i) => (f, i)).Single(p => (string)p.f!["id"]! == id.Value).i;
         var factoryAt = At(DefaultVessel.FactoryA);
+        var betaAt = At(DefaultVessel.FactoryB);
         var dockAt = At(DefaultVessel.DockA);
+        System.Text.Json.Nodes.JsonObject Waiting(int batches) =>
+            new() { ["recipe"] = DefaultVessel.PressComponents.Value, ["batches"] = batches };
         var extractorAt = At(DefaultVessel.Extractor01);
         var factory = facilities[factoryAt]!;
         var tasks = state["tasks"]!["tasks"]!.AsArray();
@@ -777,8 +781,9 @@ public class WorldSaveTests
 
         switch (edit)
         {
-            case "batchRuns 0": factory["batchRuns"] = 0; break;
-            case "batchRuns 100": factory["batchRuns"] = 100; break;
+            case "waiting 0": facilities[betaAt]!["waiting"] = Waiting(0); break;
+            case "waiting 100": facilities[betaAt]!["waiting"] = Waiting(100); break;
+            case "waiting beside a batch": factory["waiting"] = Waiting(1); break;
             case "kits -1": factory["batch"]!["kits"] = -1; break;
             case "started -1": factory["batch"]!["started"] = -1; break;
             case "started 4": factory["batch"]!["started"] = 4; break;
@@ -816,6 +821,7 @@ public class WorldSaveTests
 
         var expected = path
             .Replace("[factory_a]", $"[{factoryAt}]")
+            .Replace("[factory_b]", $"[{betaAt}]")
             .Replace("[dock_a]", $"[{dockAt}]")
             .Replace("[extractor]", $"[{extractorAt}]")
             .Replace("[job]", $"[{jobAt}]")
@@ -1216,7 +1222,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(8));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(9));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1228,7 +1234,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 8 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 9 only."));
     }
 
     [TestCase(1)]
@@ -1247,7 +1253,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 8 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 9 only."),
             }));
     }
 

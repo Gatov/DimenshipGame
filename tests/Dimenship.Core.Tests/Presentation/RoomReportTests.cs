@@ -27,8 +27,8 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
         Assert.That(report.Program, Is.EqualTo("Basic"));
-        Assert.That(report.ProgramLines, Is.EqualTo(new[] { "when room is empty", "  get batch(1)" }));
-        Assert.That(report.Batch, Is.EqualTo(1));
+        Assert.That(report.ProgramLines, Is.EqualTo(Lines(OrderEngine.Basic)));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Trim(), Is.EqualTo("job = next ordered work, 1"));
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
         Assert.That(report.Jobs.Select(j => (j.Order, j.Place, j.Schematic, j.Made, j.Runs, j.Now, j.Held)), Is.EqualTo(new[]
         {
@@ -37,27 +37,22 @@ public class RoomReportTests
         }));
     }
 
+    private static IReadOnlyList<string> Lines(ProgramId program) =>
+        RuleText.Lines(Shipped.Catalog.Program(program)!, Shipped.Catalog).Select(l => l.Text).ToList();
+
     [Test]
-    public void TheProgramsOnOffer_AreWordedAtTheRoomsBatch_AndTheCurrentOneIsMarked()
+    public void TheProgramsOnOffer_AreThoseOfTheKind_ThePlayersToo_AndTheCurrentOneIsMarked()
     {
-        // Fix round 1, item 7: CHANGE listed every program at batch 1 beside a room set to 4, so the
-        // text the player chose by was not the text the room would run.
         var engine = Shipped.Engine();
-        OrderEngine.Program(engine, DefaultVessel.FactoryA, OrderEngine.FullLoad, 4);
+        var written = OrderEngine.OrderedBatch(engine, DefaultVessel.FactoryA, 4);
 
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
-        Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(new[] { OrderEngine.Basic, OrderEngine.FullLoad }),
+        Assert.That(report.Choices.Select(c => c.Id), Is.EqualTo(new[] { OrderEngine.Basic, OrderEngine.FullLoad, written }),
             "a factory is offered a factory's programs and no other kind's");
-        foreach (var choice in report.Choices)
-        {
-            Assert.That(choice.Lines, Is.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(choice.Id)!, 4, Shipped.Catalog)), choice.Id.Value);
-        }
-
-        Assert.That(report.Choices.Single(c => c.Current).Id, Is.EqualTo(OrderEngine.FullLoad));
-        Assert.That(report.Choices.Single(c => c.Id == OrderEngine.Basic).Lines,
-            Is.Not.EqualTo(ProgramText.Lines(Shipped.Catalog.Program(OrderEngine.Basic)!, 1, Shipped.Catalog)),
-            "fixture: the batch shows in the program's text");
+        Assert.That(report.Choices.Single(c => c.Current).Id, Is.EqualTo(written));
+        Assert.That(report.Choices[1].Lines, Is.EqualTo(Lines(OrderEngine.FullLoad)));
+        Assert.That(report.Choices[2].Lines, Does.Contain("    job = next ordered work, 4"));
     }
 
     [Test]
@@ -191,13 +186,11 @@ public class RoomReportTests
 
         Assert.That(report.Needs, Is.EqualTo(new[]
         {
-            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 800_000, 2, null),
+            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 2, null),
             new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, DefaultVessel.BasicMetals),
         }));
         Assert.That(report.CurrentLine, Is.EqualTo(3));
-        Assert.That(report.ProgramLines[3], Does.Contain("make Basic Metals from Matter Mix"));
-        Assert.That(report.UsesBatch, Is.False);
-        Assert.That(report.Notes, Is.EqualTo(ProgramText.Notes(Shipped.Catalog.Program(OrderEngine.BasicReactor)!)));
+        Assert.That(report.ProgramLines[3].Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
         Assert.That(report.Jobs, Is.Empty, "no order's job is the reactor's");
     }
 
@@ -211,18 +204,18 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
 
         Assert.That(report.CurrentLine, Is.Not.Null);
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Trim(), Is.EqualTo("make ordered stock, batch(10)"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Trim(), Is.EqualTo("job = next ordered work, 10"));
         Assert.That(report.Jobs, Has.Count.EqualTo(1));
     }
 
     [Test]
-    public void AFactory_ShowsNoNeeds_AndItsProgramUsesTheRoomsBatch()
+    public void AFactory_ShowsNoNeeds()
     {
         var engine = WaitTextTests.TechnicalMaterialsBehindMetal();
 
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
-        Assert.That((report.Needs.Count, report.UsesBatch, report.CurrentLine, report.Notes.Count), Is.EqualTo((0, true, (int?)null, 0)));
+        Assert.That(report.Needs, Is.Empty);
     }
 
     [Test]

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Dimenship.Core.Content.Json;
 
 namespace Dimenship.Core.State.Save;
 
@@ -63,6 +64,9 @@ public sealed record WorldStateDto
     public JournalDto? Journal { get; init; }
 
     public long? NextProgramInstanceId { get; init; }
+
+    /// <summary>The programs the player wrote, in the order written (version 9). Required, and empty when there are none.</summary>
+    public IReadOnlyList<WrittenProgramDto>? Programs { get; init; }
 
     public RobotsDto? Robots { get; init; }
 
@@ -257,11 +261,11 @@ public sealed record FacilityDto
     /// <summary>The facility's program, by id; absent on one no program may touch, and on no other.</summary>
     public string? Program { get; init; }
 
-    /// <summary>The number in the program's <c>batch(n)</c> (version 7).</summary>
-    public int? BatchRuns { get; init; }
-
     /// <summary>What the room has called and is making. Null when it has called nothing, which is a value and not a gap.</summary>
     public BatchDto? Batch { get; init; }
+
+    /// <summary>The job its program chose and could not load for (version 9). Null when there is none, which is a value and not a gap.</summary>
+    public WaitingJobDto? Waiting { get; init; }
 
     /// <summary>Scrap waiting to be put down, in milli-units (version 7).</summary>
     public long? PendingScrap { get; init; }
@@ -274,6 +278,31 @@ public sealed record FacilityDto
 
     /// <summary>Whether anything will make what the room lacks (version 7).</summary>
     public bool? SomebodyIsMakingIt { get; init; }
+}
+
+/// <summary>A job a room's program chose and could not load for: the recipe and its batches (version 9).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record WaitingJobDto
+{
+    public string? Recipe { get; init; }
+
+    public int? Batches { get; init; }
+}
+
+/// <summary>
+/// One program the player wrote (version 9). Its rules are in the one form the shipped file has
+/// (<see cref="ProgramJson"/>); its type is an enum's name, as every enum in a save is.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record WrittenProgramDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public string? For { get; init; }
+
+    public IReadOnlyList<RuleDto>? Rules { get; init; }
 }
 
 /// <summary>A room's batch: the job, the kits called, and the runs started from them (version 7).</summary>

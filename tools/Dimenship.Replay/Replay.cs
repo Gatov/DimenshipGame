@@ -264,7 +264,7 @@ public static class Replay
             }
 
             var program = script.Program is { } chosen && catalog.Program(chosen)!.For == executor.Type ? chosen : room.Program;
-            var set = new SetRoomProgram(executor.Id, program, script.Batch ?? room.Batch);
+            var set = new SetRoomProgram(executor.Id, program);
             if (engine.Execute(set) is CommandRefused refused)
             {
                 throw new InvalidOperationException($"The script's room setting was refused: {refused.Reason}");
@@ -474,7 +474,7 @@ public static class Replay
                 ScriptedCommandKind.Rank => new RankOrder(order, scripted.Place!.Value),
                 ScriptedCommandKind.Eject => new EjectStock(scripted.Item!.Value, scripted.Quantity!.Value),
                 ScriptedCommandKind.Program => new SetRoomProgram(
-                    scripted.Facility!.Value, scripted.Program!.Value, scripted.Batch!.Value),
+                    scripted.Facility!.Value, scripted.Program!.Value),
                 _ => throw new InvalidOperationException($"Unknown command kind {scripted.Kind}."),
             };
 

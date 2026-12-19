@@ -33,7 +33,7 @@ public sealed partial class SimulationEngine
     private readonly StorageMath _storage;
     private readonly EngineOrderWorld _orders;
     private readonly Needs _needs;
-    private readonly ReactorCall _reactors;
+    private readonly RoomCall _calls;
     private readonly SnapshotBuilder _snapshots;
 
     private bool _starvedThisTick;
@@ -79,7 +79,7 @@ public sealed partial class SimulationEngine
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
         _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance);
         _needs = new Needs(catalog, state, _storage);
-        _reactors = new ReactorCall(catalog, state, _storage, _needs);
+        _calls = new RoomCall(catalog, state, _storage, _orders, _needs);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs);
 
         Snapshot = BuildSnapshot();
@@ -299,7 +299,7 @@ public sealed partial class SimulationEngine
     /// <inheritdoc cref="StorageMath.FillPermille"/>
     public long FillPermille(StorageId storage) => _storage.FillPermille(storage);
 
-    private WorldSnapshot BuildSnapshot() => _snapshots.Build(_lastDelta, DeliveryReadings(), ReactorReadings());
+    private WorldSnapshot BuildSnapshot() => _snapshots.Build(_lastDelta, DeliveryReadings(), RoomReadings());
 
     /// <summary>
     /// Whether the player may plan with a schematic: the world's unlock set, which changes during play

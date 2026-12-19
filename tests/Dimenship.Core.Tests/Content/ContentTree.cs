@@ -160,19 +160,23 @@ internal static class ContentTree
             .Write(Programs, """
                 {
                   "programs": [
-                    { "id": "basic", "label": "Basic", "for": "factory", "body": [
-                      { "when": "room_is_empty", "do": [ { "get": "batch" } ] } ] },
-                    { "id": "full_load", "label": "Full Load", "for": "factory", "body": [
-                      { "when": "room_is_empty", "do": [
-                        { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] },
-                    { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [
-                      { "when": "room_is_empty", "do": [
-                        { "if": "need", "item": "alloy", "then": [
-                          { "if": "stock", "item": "ore", "atLeast": 400, "then": [
-                            { "make": "recipe", "recipe": "smelt", "amount": "fill" } ] } ], "else": [
-                          { "if": "stock_is_ordered", "then": [
-                            { "make": "ordered_stock", "amount": "batch", "runs": 10 } ] } ] } ] } ] },
-                    { "id": "empty", "label": "Empty", "for": "mission_dock", "body": [] }
+                    { "id": "basic", "label": "Basic", "for": "factory", "rules": [
+                      { "rule": "job", "body": [
+                        { "if": "no_job", "then": [ { "job": "ordered_work", "size": "batches", "batches": 1 } ] } ] },
+                      { "rule": "load", "body": [
+                        { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
+                    { "id": "full_load", "label": "Full Load", "for": "factory", "rules": [
+                      { "rule": "job", "body": [
+                        { "if": "no_job", "then": [ { "job": "ordered_work", "size": "all" } ] } ] },
+                      { "rule": "load", "body": [
+                        { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
+                    { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [
+                      { "rule": "job", "body": [
+                        { "if": "no_job", "then": [
+                          { "if": "ordered_work", "then": [ { "job": "ordered_work", "size": "batches", "batches": 10 } ] } ] } ] },
+                      { "rule": "load", "body": [
+                        { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
+                    { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] }
                   ]
                 }
                 """)

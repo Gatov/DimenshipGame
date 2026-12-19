@@ -41,6 +41,26 @@ public static class ProgramCheck
     /// <summary>How deep an <c>if</c> may stand in another. A chain of <c>else if</c> is one level, as it is written.</summary>
     public const int MostDepth = 8;
 
+    /// <summary>The longest name, which is what a button on a facility's card has room for.</summary>
+    public const int LongestName = 24;
+
+    /// <summary>
+    /// What is wrong with a name for a program, or null. <paramref name="taken"/> are the names of the others for the
+    /// same type of facility, the shipped ones too; letter case does not tell two apart, because the screens write
+    /// every name in capitals.
+    /// </summary>
+    public static string? NameFault(string? name, IEnumerable<string> taken)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > LongestName || name != name.Trim())
+        {
+            return $"A program's name is 1 to {LongestName} characters.";
+        }
+
+        return taken.Any(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase))
+            ? $"There is already a program named {name}."
+            : null;
+    }
+
     /// <summary>Everything wrong with the rules, in the order the program is written; empty for one that can run.</summary>
     public static IReadOnlyList<ProgramFault> Faults(
         FacilityType type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)

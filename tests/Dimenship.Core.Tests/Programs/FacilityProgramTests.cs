@@ -83,7 +83,8 @@ internal static class SpecPrograms
     /// <summary>The LOAD rule of Basic, which any factory program can use as it stands.</summary>
     public static ProgramRule LoadWhatJobNeeds => Load(If(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[] { new LoadJob(null) }));
 
-    private static ProgramRule[] FactoryRules(JobSize ordered) => new[]
+    /// <summary>Basic's rules with another size for ordered work.</summary>
+    public static ProgramRule[] FactoryRules(JobSize ordered) => new[]
     {
         Job(If(new FactHolds(Fact.HasNoJob),
             new[]
@@ -433,4 +434,52 @@ public class FacilityProgramTests
         Assert.That(ProgramCheck.Products(FacilityType.MatterReactor, items, recipes), Is.EqualTo(new[] { DefaultVessel.BasicMetals, DefaultVessel.TechnicalMaterials }));
         Assert.That(ProgramCheck.Products(FacilityType.Factory, items, recipes), Does.Contain(SpecPrograms.Bulkhead).And.Not.Contain(DefaultVessel.ExtractionBot));
     }
+
+    [Test]
+    public void TheShippedPrograms_AreTheDesigns() => Assert.Multiple(() =>
+    {
+        var design = new[] { SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty };
+        var shipped = Shipped.Catalog.Programs;
+
+        Assert.That(shipped.Select(p => (p.Id, p.Label, p.For)), Is.EqualTo(design.Select(p => (p.Id, p.Label, p.For))));
+        foreach (var (program, meant) in shipped.Zip(design))
+        {
+            Assert.That(Text(program), Is.EqualTo(Text(meant)), meant.Id.Value);
+        }
+    });
+
+    /// <summary>All but the reactor's, whose steps name the shipped items and a built world has its own.</summary>
+    [Test]
+    public void TheTestBuilder_CarriesTheShippedPrograms()
+    {
+        var built = new WorldBuilder().Catalog().Programs;
+        var shipped = Shipped.Catalog.Programs;
+
+        Assert.That(built.Select(p => (p.Id, p.For)), Is.EqualTo(shipped.Select(p => (p.Id, p.For))));
+        Assert.That(
+            built.Where(p => p.For != FacilityType.MatterReactor).Select(Text),
+            Is.EqualTo(shipped.Where(p => p.For != FacilityType.MatterReactor).Select(Text)));
+    }
+
+    [TestCase(FacilityType.Factory, "basic")]
+    [TestCase(FacilityType.MatterReactor, "basic_reactor")]
+    [TestCase(FacilityType.MissionDock, "empty")]
+    [TestCase(FacilityType.Extractor, null)]
+    public void TheFirstProgramOfAKind_IsWhatThatKindStartsOn(FacilityType kind, string? program) =>
+        Assert.That(Shipped.Catalog.FirstProgramFor(kind)?.Id.Value, Is.EqualTo(program));
+
+    [Test]
+    public void AnUnknownProgram_IsNotFound() =>
+        Assert.That(Shipped.Catalog.Program(new("hoard_everything")), Is.Null);
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase(" Metal")]
+    [TestCase("A name of twenty-five let.")]
+    [TestCase("basic")]
+    public void AName_IsShort_Trimmed_AndNobodyElses(string name) =>
+        Assert.That(ProgramCheck.NameFault(name, new[] { "Basic" }), Is.Not.Null);
+
+    [Test]
+    public void AGoodName_HasNoFault() => Assert.That(ProgramCheck.NameFault("Basic v2", new[] { "Basic" }), Is.Null);
 }

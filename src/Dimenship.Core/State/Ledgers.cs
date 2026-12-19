@@ -1,4 +1,5 @@
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.State;
@@ -339,14 +340,41 @@ public sealed class JournalLedger
 }
 
 /// <summary>
-/// Installed programs, and the counter that mints their ids. Declared, not filled: the program
-/// language and the authored-content tier are separate work, and this is the seat they take.
+/// The programs the player wrote (facility programs spec, Decision 8), and the counter that mints ids here. They
+/// are state and not content: an edit changes what every facility running one does, in this campaign alone.
+/// Installed copies with parameters of their own (<see cref="ProgramInstanceId"/>) are declared, not filled.
 /// </summary>
 public sealed class ProgramLedger
 {
+    private readonly List<FacilityProgram> _written = new();
+
     public long NextInstanceId { get; set; }
 
+    /// <summary>The player's programs, in the order written.</summary>
+    public IReadOnlyList<FacilityProgram> Written => _written;
+
     public ProgramInstanceId Mint() => new(++NextInstanceId);
+
+    /// <summary>
+    /// An id for a program about to be written. From the one counter, so a deleted program's id is never given
+    /// to another, which a facility or a screen still naming the old one would then be shown.
+    /// </summary>
+    public ProgramId MintWritten() =>
+        new(ProgramId.WrittenPrefix + (++NextInstanceId).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>Keeps a program, in the place of the one with its id or after the last.</summary>
+    internal void Write(FacilityProgram program)
+    {
+        var at = _written.FindIndex(p => p.Id == program.Id);
+        if (at < 0)
+        {
+            _written.Add(program);
+        }
+        else
+        {
+            _written[at] = program;
+        }
+    }
 }
 
 /// <summary>

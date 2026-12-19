@@ -195,7 +195,8 @@ public sealed class UtilizationWindow
     public static UtilizationCategory CategoryOf(RoomWait wait) => wait switch
     {
         RoomWait.None => UtilizationCategory.Working,
-        RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked => UtilizationCategory.Idle,
+        RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
+            or RoomWait.SourceNotNamed => UtilizationCategory.Idle,
         RoomWait.OrdersHeld => UtilizationCategory.Held,
         RoomWait.WaitingForDelivery => UtilizationCategory.WaitingForDelivery,
         RoomWait.ChangingOver => UtilizationCategory.SwitchingOver,
@@ -391,12 +392,6 @@ public sealed class FacilityInstance : IExecutorInstance
     /// </summary>
     public required ProgramId? Program { get; set; }
 
-    /// <summary>
-    /// The number in <c>batch(n)</c>, 1 to 99, the room's own and not the program's (Decision 10). A
-    /// change takes effect at the room's next call: the batch in hand finishes as it was called.
-    /// </summary>
-    public int BatchRuns { get; set; } = 1;
-
     /// <summary>What the room has called and is making, or null when it has called nothing (Decision 4).</summary>
     public Batch? Batch { get; set; }
 
@@ -419,7 +414,8 @@ public sealed class FacilityInstance : IExecutorInstance
 
     /// <summary>
     /// The first input the room's first job is short of, at what one kit still lacks, while
-    /// <see cref="Wait"/> is <see cref="RoomWait.MissingMaterial"/>; null otherwise.
+    /// <see cref="Wait"/> is <see cref="RoomWait.MissingMaterial"/>; null otherwise. For a job its own
+    /// program chose, at what all of it still lacks.
     /// </summary>
     public ItemAmount? Missing { get; set; }
 

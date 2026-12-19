@@ -510,7 +510,7 @@ public class ChangingYourMindTests
                 Assert.That(Room(engine, FactoryA).Wait, Is.EqualTo(RoomWait.StorageFull), "fixture: goods cannot go home");
 
                 // A command that loads nothing from storage, so it stays full through the tick.
-                return (engine, new SetRoomProgram(ReactorA, BasicReactor, 2));
+                return (engine, new SetRoomProgram(ReactorA, BasicReactor));
             }
 
             case "order held":

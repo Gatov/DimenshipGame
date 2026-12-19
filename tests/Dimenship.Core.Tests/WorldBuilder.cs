@@ -1,8 +1,10 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Programs;
 
 namespace Dimenship.Core.Tests;
 
@@ -246,48 +248,47 @@ internal sealed class WorldBuilder
             Programs());
 
     /// <summary>
-    /// The shipped programs, built step for step as <c>programs.json</c> authors them: every facility
-    /// starts on the first of its kind, so a built world needs them as a loaded one does. The reactor's
-    /// names items, and a built world has its own, so it is the same program over them: for each item a
-    /// reactor makes, in declaration order, what is needed of it by its first recipe, then ordered stock.
-    /// <c>RoomProgramTests.TheTestBuilder_CarriesTheShippedPrograms_StepForStep</c> holds them to the file.
+    /// The shipped programs: every facility starts on the first of its kind, so a built world needs them as a
+    /// loaded one does. The factory's and the pad's are the design's own (<see cref="SpecPrograms"/>). The
+    /// reactor's names items, and a built world has its own, so it is the same program over them: for each item a
+    /// reactor makes, in declaration order, what is needed of it, then ordered work, loaded from the first of its
+    /// recipes' inputs that storage covers.
+    /// <c>FacilityProgramTests.TheTestBuilder_CarriesTheShippedPrograms</c> holds them to the file.
     /// </summary>
-    private IReadOnlyList<RoomProgram> Programs() => new[]
+    private IReadOnlyList<FacilityProgram> Programs()
     {
-        new RoomProgram(new ProgramId("basic"), "Basic", FacilityType.Factory, new ProgramStep[]
+        var recipes = _schematics.Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly).ToList();
+        var job = recipes.Select(r => r.Output.Item).Distinct().Reverse().Aggregate(
+            SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) }),
+            (after, item) => SpecPrograms.If(
+                SpecPrograms.Needed(item), new RuleStep[] { new SetJob(item, SpecPrograms.UpToNeed(10)) }, new RuleStep[] { after }));
+        Branch? source = null;
+        foreach (var item in recipes.Where(r => r.Inputs.Count > 0).Select(r => r.Inputs[0].Item).Distinct().Reverse())
         {
-            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[] { new GetBatchStep() }),
-        }),
-        new RoomProgram(new ProgramId("full_load"), "Full Load", FacilityType.Factory, new ProgramStep[]
+            source = SpecPrograms.If(
+                new StockCovers(item, 1), new RuleStep[] { new LoadJob(item) }, source is null ? null : new RuleStep[] { source });
+        }
+
+        return new[]
         {
-            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new ProgramStep[]
+            SpecPrograms.Basic,
+            SpecPrograms.FullLoad,
+            SpecPrograms.BasicReactor with
             {
-                new IfStep(
-                    new ReadingHolds(ProgramReading.TotalNeededFitsRoom),
-                    new ProgramStep[] { new GetTotalNeededStep() },
-                    new ProgramStep[] { new GetBatchStep() }),
-            }),
-        }),
-        new RoomProgram(new ProgramId("basic_reactor"), "Basic Reactor", FacilityType.MatterReactor, new ProgramStep[]
-        {
-            new WhenStep(new ReadingHolds(ProgramReading.RoomIsEmpty), new[]
-            {
-                _schematics.Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly)
-                    .DistinctBy(s => s.Output.Item)
-                    .Reverse()
-                    .Aggregate(
-                        (ProgramStep)new IfStep(
-                            new ReadingHolds(ProgramReading.StockIsOrdered),
-                            new ProgramStep[] { new MakeOrderedStockStep(10) },
-                            Array.Empty<ProgramStep>()),
-                        (after, made) => new IfStep(
-                            new ItemNeeded(made.Output.Item),
-                            new ProgramStep[] { new MakeStep(made.Id, null) },
-                            new[] { after })),
-            }),
-        }),
-        new RoomProgram(new ProgramId("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramStep>()),
-    };
+                Rules = new[]
+                {
+                    SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { job })),
+                    SpecPrograms.Load(SpecPrograms.If(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[]
+                    {
+                        SpecPrograms.If(
+                            new FactHolds(Fact.JobIsOrderedWork), new RuleStep[] { new LoadJob(null) },
+                            source is null ? null : new RuleStep[] { source }),
+                    })),
+                },
+            },
+            SpecPrograms.Empty,
+        };
+    }
 
     public Scenario Scenario() =>
         new(

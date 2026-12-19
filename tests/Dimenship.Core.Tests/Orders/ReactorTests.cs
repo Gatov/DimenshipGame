@@ -29,20 +29,6 @@ public class ReactorTests
         return (read.Wait, read.Missing, read.SomebodyIsMakingIt);
     }
 
-    private static void Deposit(SimulationEngine engine, ItemId item, long quantity)
-    {
-        var stock = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage).Stock;
-        var at = stock.FindIndex(s => s.Item == item);
-        if (at < 0)
-        {
-            stock.Add(new StoredItem(item, quantity));
-        }
-        else
-        {
-            stock[at] = stock[at] with { Amount = stock[at].Amount + quantity };
-        }
-    }
-
     private static SchematicId? BatchRecipe(SimulationEngine engine, ExecutorId reactor) =>
         Room(engine, reactor).Batch is { } batch ? engine.State.Tasks.Task(batch.Job)!.Produce.Schematic : null;
 
@@ -90,7 +76,7 @@ public class ReactorTests
 
         var ledger = new MaterialLedger(engine);
         ledger.Advance(1);
-        Assert.That((Alpha(engine).Batch?.Kits, Room(engine, ReactorB).Batch?.Kits), Is.EqualTo(((int?)23, (int?)9)), "1,600 kg is 32 runs");
+        Assert.That((Alpha(engine).Batch?.Kits, Room(engine, ReactorB).Batch?.Kits), Is.EqualTo(((int?)10, (int?)10)), "1,600 kg is 32 runs, ten at a time");
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 2_000, "the order completes");
         ledger.Advance(300);
@@ -111,7 +97,7 @@ public class ReactorTests
     }
 
     [Test]
-    public void WithNoMatterMix_HydrogenIsUsedTenRunsAtATime_UntilAMinerLands()
+    public void AReactor_TurnsToHydrogen_ForOneJob_AndGoesBack()
     {
         var engine = WithHold(new ItemAmount(Hydrogen, 5_000 * Kg), new ItemAmount(Component, 4_000));
         var order = Order(engine, Bulkhead, 1_000);
@@ -121,7 +107,7 @@ public class ReactorTests
         Deposit(engine, MatterMix, 10_000 * Kg);
         var called = Called(engine, () => order.State == OrderState.Complete, 2_000, "the order completes");
 
-        Assert.That(called, Is.EqualTo(new[] { ("synthesize_basic", 10), ("separate_basic", 12) }), "200 kg of 800 came from hydrogen");
+        Assert.That(called, Is.EqualTo(new[] { ("synthesize_basic", 10), ("separate_basic", 10), ("separate_basic", 2) }), "200 kg of 800 came from hydrogen");
     }
 
     [TestCase(250_000, "separate_basic", 1)]
@@ -145,7 +131,7 @@ public class ReactorTests
 
         var called = Called(engine, () => order.State == OrderState.Complete, 3_000, "the bot is in its hangar");
 
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 2), ("separate_technical", 23), ("separate_technical", 5) }));
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 2), ("separate_technical", 10), ("separate_technical", 10), ("separate_technical", 8) }));
     }
 
     [Test]
@@ -171,7 +157,7 @@ public class ReactorTests
 
         var called = Called(engine, () => stock.State == OrderState.Complete, 2_000, "the stock order completes");
 
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 16), ("separate_basic", 2) }), "800 kg for the bulkhead, then the stock");
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 10), ("separate_basic", 6), ("separate_basic", 2) }), "800 kg for the bulkhead, then the stock");
         Assert.That(Room(engine, FactoryA).Batch?.Job, Is.EqualTo(factory.Id), "the factory had its metal before the stock was made");
     }
 
@@ -200,9 +186,9 @@ public class ReactorTests
         Assert.That(engine.State.Orders.Owning(job), Is.Null);
 
         Assert.That(engine.Execute(new CancelOrder(order.Id)), Is.TypeOf<CommandAccepted>());
-        Assert.That(Alpha(engine).Batch?.Kits, Is.EqualTo(16), "the batch goes on");
+        Assert.That(Alpha(engine).Batch?.Kits, Is.EqualTo(10), "the batch goes on");
         ledger.AdvanceUntil(() => Alpha(engine).Batch is null, 500, "the batch is finished");
-        ledger.AdvanceUntil(() => InHold(engine, BasicMetals) == 800 * Kg, 200, "and its metal reaches storage");
+        ledger.AdvanceUntil(() => InHold(engine, BasicMetals) == 500 * Kg, 200, "and its metal reaches storage");
 
         Assert.That(engine.State.Tasks.Task(job), Is.Null, "the job is forgotten with its batch");
         Assert.That(engine.State.Tasks.All.Where(t => t.ForJob == job), Is.Empty);

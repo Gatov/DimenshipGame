@@ -24,7 +24,7 @@ public class WaitTextTests
     private static readonly ItemId Bulkhead = new("bulkhead");
 
     private static RoomState Room(RoomWait wait, ItemAmount? missing = null, bool somebody = false, long scrap = 0) =>
-        new(Basic, 1, wait, missing, somebody, null) { PendingScrap = scrap };
+        new(Basic, wait, missing, somebody, null) { PendingScrap = scrap };
 
     private static string Plain(RoomState room) => WaitText.For(room, Shipped.Catalog);
 
@@ -624,11 +624,12 @@ public class WaitTextTests
     internal static JobState Job(long id, SchematicId schematic, ExecutorId room, int runs = 2, int made = 0) =>
         new(new TaskId(id), schematic, room, runs, made);
 
+    /// <summary>The snapshot with these rooms' readings, each on the program it ran: a reactor's lines are what its readers look for.</summary>
     internal static WorldSnapshot WithRooms(WorldSnapshot snapshot, params (ExecutorId Id, RoomState Room)[] rooms) =>
         snapshot with
         {
             Executors = snapshot.Executors
-                .Select(e => rooms.FirstOrDefault(r => r.Id == e.Id) is { Room: { } room } ? e with { Room = room } : e)
+                .Select(e => rooms.FirstOrDefault(r => r.Id == e.Id) is { Room: { } room } ? e with { Room = room with { Program = e.Room!.Program } } : e)
                 .ToList(),
         };
 

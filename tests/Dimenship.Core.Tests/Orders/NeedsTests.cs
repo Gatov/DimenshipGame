@@ -17,6 +17,13 @@ public class NeedsTests
 {
     private static Needs Over(SimulationEngine engine) => Collaborators.Over(engine.Catalog, engine.State).Needs;
 
+    private static CallTally Promised(ItemId item, long quantity)
+    {
+        var tally = new CallTally();
+        CallTally.Add(tally.Promised, item, quantity);
+        return tally;
+    }
+
     private static long StillToMake(SimulationEngine engine) => Over(engine).StillToMake(BasicMetals, null);
 
     [Test]
@@ -32,7 +39,7 @@ public class NeedsTests
 
         Order(engine, Bulkhead, 2_000);
         Assert.That(StillToMake(engine), Is.EqualTo(2_860_000));
-        Assert.That(Over(engine).StillToMake(BasicMetals, null, promised: 2_860_000), Is.Zero, "what another reactor has promised");
+        Assert.That(Over(engine).StillToMake(BasicMetals, null, Promised(BasicMetals, 2_860_000)), Is.Zero, "what another reactor has promised");
         Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_860_000, 0, 2, 0) }));
     }
 

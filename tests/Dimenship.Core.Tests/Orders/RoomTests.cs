@@ -2,10 +2,12 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -105,8 +107,10 @@ public class RoomTests
     {
         // Reactor Alpha's room holds 6,000 kg of Matter Mix: 23 kits, 5,750 kg, and room for one
         // run's 50 kg of Basic Metals. A twenty-fourth kit would fill it with no room for the output.
-        // Thirty-two presses need 2,560 kg of metal, 52 runs, and its program fills the room.
+        // Thirty-two presses need 2,560 kg of metal, 52 runs, and its program asks for as many as there are.
         var engine = WithHold(new ItemAmount(MatterMix, 60 * Kit));
+        Run(engine, ReactorA, "All that is needed",
+            SpecPrograms.Job(new SetJob(BasicMetals, SpecPrograms.UpToNeed(99))), SpecPrograms.Load(new LoadJob(MatterMix)));
         Order(engine, Component, 32 * 16_000, PressComponents, FactoryA);
 
         engine.Advance(1);

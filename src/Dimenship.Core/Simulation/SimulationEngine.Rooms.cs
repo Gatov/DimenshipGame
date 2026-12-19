@@ -39,251 +39,186 @@ public sealed partial class SimulationEngine
     private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
     /// <summary>
-    /// The call (Decisions 2, 4, 6 and 7). The reactors are asked first (<see cref="CallReactor"/>), so what
-    /// a factory says it waits for this tick reads what they are doing now. Every empty factory finds its
-    /// first job; for each order by rank,
-    /// each such room in declaration order whose first job is that order's runs its program, so of two
-    /// rooms wanting the last kit the higher-ranked order's gets all of it, and then the order's
-    /// delivery sends what is free on to its slot (<see cref="Deliver"/>), so a delivery and a room
-    /// wanting the same stock are ranked by their orders too. A room with no job says whether it has
-    /// none or only held ones, unless goods leaving it cannot go home for want of room there: then it
-    /// says storage is full, as the spec has every room do when storage fills. Its order cannot complete
-    /// until those goods land, so <c>NoOrders</c> there hid a wait and its cause (random play, Unfinished
-    /// seed 911).
+    /// The call (facility programs spec, Decisions 1 to 5): every empty room runs its program, in
+    /// <see cref="InCallOrder"/>, and each order's delivery sends what is free on to its slot
+    /// (<see cref="Deliver"/>) after its factories have called, so a delivery and a room wanting the same stock
+    /// are ranked by their orders.
     /// </summary>
     private void CallBatches()
     {
         var firsts = RoomList.Of(State);
-        foreach (var reactor in State.Vessel.Facilities)
-        {
-            if (ReadyForNeed(reactor))
-            {
-                CallReactor(reactor, firsts);
-            }
-        }
-
-        foreach (var room in State.Vessel.Facilities)
-        {
-            if (room.Built && IsRoom(room) && !IsReactor(room) && IsEmpty(room)
-                && (!firsts.TryGetValue(room.Id, out var first) || first.Job is null))
-            {
-                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
-                    : firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
-            }
-        }
-
-        InCallOrder(firsts, Call, Deliver);
+        InCallOrder(firsts, room => Call(room, firsts.GetValueOrDefault(room.Id)), Deliver);
     }
 
     /// <summary>
-    /// The call's order, written once (fix round 2, item 1): for each order by rank, each empty built room
-    /// in declaration order whose first job is that order's, then the order's delivery. <see cref="CallBatches"/>
-    /// calls and delivers in it, and <see cref="ReadRooms"/> reads in it, so the reading cannot walk the
-    /// rooms in an order the call does not. Reactors are passed over: they work from need and not from the
-    /// rank, and have been asked already.
+    /// The call's order, written once (fix round 2, item 1). Reactors first, because no factory makes anything a
+    /// reactor loads and what a factory says it waits for then reads what they are doing now; then factories.
+    /// Within each, those with ordered work by their orders' rank, so of two wanting the last kit the
+    /// higher-ranked order's gets all of it, and then the rest; equals go in declaration order. Each room sees
+    /// what the ones before it took and started, so two reactors never both make the same metal.
+    /// <para>
+    /// <see cref="CallBatches"/> calls and delivers in it, and <see cref="ReadRooms"/> reads in it, so the reading
+    /// cannot walk the rooms in an order the call does not.
+    /// </para>
     /// </summary>
     private void InCallOrder(
-        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
-        Action<FacilityInstance, TaskInstance, Order> room,
-        Action<Order> delivery)
+        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts, Action<FacilityInstance> room, Action<Order> delivery)
     {
-        foreach (var order in State.Orders.Ranked)
+        foreach (var reactors in new[] { true, false })
         {
-            foreach (var facility in State.Vessel.Facilities)
+            foreach (var order in State.Orders.Ranked)
             {
-                if (facility.Built && IsRoom(facility) && !IsReactor(facility) && IsEmpty(facility)
-                    && firsts.TryGetValue(facility.Id, out var first) && first.Order == order)
+                Ask(reactors, order);
+                if (!reactors)
                 {
-                    room(facility, first.Job!, order);
+                    delivery(order);
                 }
             }
 
-            delivery(order);
-        }
-    }
-
-    /// <summary>
-    /// One room runs its program for its first job. The kits it asks for are cut to the runs the job
-    /// has left, then to the whole kits free in storage, then to the most that fit beside what is in
-    /// the room with one run's output (Decision 5, rule 1), and are always whole. A call changes nothing
-    /// unless at least one kit survives; otherwise the room says why. A called batch is one haul per
-    /// input per kit, in kit order, on the fastest built line from storage; its stock is set aside at
-    /// once, so a room calling after it this tick reads it as gone. A room set up for another recipe
-    /// starts its changeover here, the tick of the call, so the kits travel while it re-tools.
-    /// </summary>
-    private void Call(FacilityInstance room, TaskInstance job, Order order)
-    {
-        var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
-        var called = KitsToCall(room, job, schematic, null, out var line);
-        if (called == 0)
-        {
-            Refused(room, schematic);
-            return;
+            Ask(reactors, null);
         }
 
-        CallKits(room, job, schematic, called, line!, order.Id);
-    }
-
-    /// <summary>
-    /// Calls a batch: one haul per input per kit, in kit order, and the room set up for it. A batch of no
-    /// order's (<see cref="CallReactor"/>) names none on its hauls.
-    /// </summary>
-    private void CallKits(
-        FacilityInstance room, TaskInstance job, SchematicDefinition schematic, int kits, TransportInstance line, OrderId? order)
-    {
-        room.Batch = new Batch { Job = job.Id, Kits = kits };
-        for (var kit = 0; kit < kits; kit++)
+        void Ask(bool reactors, Order? order)
         {
-            foreach (var input in schematic.Inputs)
+            foreach (var facility in State.Vessel.Facilities)
             {
-                Haul(line, HaulPurpose.Call, input, State.Vessel.Hold, room.LocalStorage, job.Id, order);
+                if (facility.Built && IsRoom(facility) && IsReactor(facility) == reactors && IsEmpty(facility)
+                    && firsts.GetValueOrDefault(facility.Id).Order == order)
+                {
+                    room(facility);
+                }
             }
         }
-
-        SetUp(room, job, schematic);
     }
 
-    /// <summary>A matter reactor the player commands: the rooms that run on need (reactor program spec).</summary>
-    private bool IsReactor(FacilityInstance facility) =>
-        IsRoom(facility) && Archetype(facility).Type == FacilityType.MatterReactor;
-
-    /// <summary>A reactor whose program is run at this call: built and empty.</summary>
-    private bool ReadyForNeed(FacilityInstance facility) => facility.Built && IsReactor(facility) && IsEmpty(facility);
-
     /// <summary>
-    /// One empty reactor runs its program and calls what it comes to (reactor program spec, Decisions 2 to
-    /// 5), in declaration order, so the second of two sees what the first has just called and they never
-    /// both make the same metal.
+    /// One empty room runs its program and calls what it comes to. A called batch is one haul per
+    /// input per kit, in kit order, on the fastest built line from storage; its stock is set aside at
+    /// once, so a room calling after it this tick reads it as gone. A room set up for another recipe
+    /// starts its changeover here, the tick of the call, so the kits travel while it re-tools. With nothing
+    /// to call the room says why, and keeps the job it chose for the others to read (<see cref="WaitingJob"/>).
     /// <para>
-    /// What it makes for a need is <b>no order's</b>: a job is minted for the batch alone, in the registry
+    /// A job its program chose is <b>no order's</b>: one is minted for the batch alone, in the registry
     /// and in no queue, its hauls name no order, and it is forgotten when the batch is let go
-    /// (<see cref="SendHome"/>). Giving it to the order that needed it most would tie the metal to an order
-    /// again, and a cancel of that order would scrap what three others wait for. A stock order's job is its
-    /// own order's, and holding or cancelling it works as for a factory's.
+    /// (<see cref="SendHome"/>). Giving it to the order that needed it most would tie the goods to an order
+    /// again, and a cancel of that order would scrap what three others wait for.
     /// </para>
     /// </summary>
-    private void CallReactor(FacilityInstance reactor, IReadOnlyDictionary<ExecutorId, RoomList.First> firsts)
+    private void Call(FacilityInstance room, RoomList.First first)
     {
-        var decision = Decide(reactor, firsts, null, null);
-        if (decision.Kits == 0)
+        room.Waiting = null;
+        var decision = _calls.Decide(room, first.Job, null);
+        if (decision.Refusal != CallRefusal.None)
         {
-            CannotMake(reactor, decision, firsts, null);
+            room.Waiting = decision.Waiting;
+            SayWhy(room, decision, first.OnlyHeld, null);
             return;
         }
 
-        var job = decision.StockJob;
+        var recipe = decision.Recipe!;
+        var job = decision.Ordered;
         if (job is null)
         {
             job = new TaskInstance
             {
                 Id = State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(decision.Recipe!.Id, decision.Kits)),
-                ExecutorId = reactor.Id,
+                Script = new TaskScript(new Produce(recipe.Id, decision.Batches)),
+                ExecutorId = room.Id,
                 EnqueuedAtTick = State.Clock.Tick,
             };
             State.Tasks.Add(job);
         }
 
-        CallKits(
-            reactor, job, decision.Recipe!, decision.Kits, HaulLine(State.Vessel.Hold, reactor.LocalStorage)!,
-            State.Orders.Owning(job.Id)?.Id);
-    }
-
-    /// <summary>
-    /// What a reactor's program comes to now (<see cref="ReactorCall.Decide"/>), for its first stock order's
-    /// job, and no kits when no built line reaches it. The call, the forecast and the snapshot all ask here.
-    /// </summary>
-    private ReactorDecision Decide(
-        FacilityInstance reactor, IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
-        IReadOnlyDictionary<ItemId, long>? spoken, IReadOnlyDictionary<ItemId, long>? promised)
-    {
-        var decision = _reactors.Decide(reactor, firsts.GetValueOrDefault(reactor.Id).Job, spoken, promised);
-        return decision.Kits > 0 && HaulLine(State.Vessel.Hold, reactor.LocalStorage) is null
-            ? decision with { Kits = 0 }
-            : decision;
-    }
-
-    /// <summary>
-    /// Why a reactor called nothing (reactor program spec, Decision 6). A recipe it chose is locked, or
-    /// cannot be called as a factory's kit cannot (<see cref="Refused"/>). With none chosen it lacks the
-    /// first thing its program looked for, and help is coming when any of them is, because any one would do.
-    /// With nothing looked for, nothing is needed, and it says so unless goods in it cannot go home or its
-    /// only stock orders are held.
-    /// </summary>
-    private void CannotMake(
-        FacilityInstance reactor, ReactorDecision decision, IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
-        IReadOnlyDictionary<ItemId, long>? spoken)
-    {
-        if (decision.Recipe is { } recipe)
+        var line = HaulLine(State.Vessel.Hold, room.LocalStorage)!;
+        var order = State.Orders.Owning(job.Id)?.Id;
+        room.Batch = new Batch { Job = job.Id, Kits = decision.Batches };
+        for (var kit = 0; kit < decision.Batches; kit++)
         {
-            if (IsUnlocked(recipe.Id))
+            foreach (var input in recipe.Inputs)
             {
-                Refused(reactor, recipe, spoken);
-            }
-            else
-            {
-                SetWait(reactor, RoomWait.RecipeLocked);
+                Haul(line, HaulPurpose.Call, input, State.Vessel.Hold, room.LocalStorage, job.Id, order);
             }
         }
-        else if (decision.Unmet.Count > 0)
-        {
-            var first = decision.Unmet[0];
-            SetWait(reactor, RoomWait.MissingMaterial,
-                new ItemAmount(first.Item, first.Quantity - FreeBeside(first.Item, spoken)),
-                decision.Unmet.Any(u => SomebodyMakes(reactor, u.Item)));
-        }
-        else
-        {
-            SetWait(reactor, GoodsCannotGoHome(reactor) ? RoomWait.StorageFull
-                : firsts.GetValueOrDefault(reactor.Id).OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NothingNeeded);
-        }
+
+        SetUp(room, job, recipe);
     }
 
+    /// <summary>A matter reactor the player commands.</summary>
+    private bool IsReactor(FacilityInstance facility) =>
+        IsRoom(facility) && Archetype(facility).Type == FacilityType.MatterReactor;
+
     /// <summary>
-    /// Every empty reactor asked what it would call, in declaration order, changing nothing:
-    /// <paramref name="spoken"/> grows by what each would take from storage, as the call's hauls would set it
-    /// aside, and a second tally by what each would make, as its batch would count toward need. Each is told
-    /// to <paramref name="reactor"/> before its own share is added.
+    /// Why a room called nothing (facility programs spec, Decision 10). One that looked for several sources and
+    /// found none lacks the first, and help is coming when any of them is, because any one would do. One with
+    /// nothing to do says so unless goods in it cannot go home, which an order may be waiting on (random play,
+    /// Unfinished seed 911), or its only ordered work is held.
     /// </summary>
-    private void ForecastReactors(
-        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts, Dictionary<ItemId, long> spoken,
-        Action<FacilityInstance, ReactorDecision>? reactor)
+    private void SayWhy(FacilityInstance room, RoomDecision decision, bool onlyHeld, IReadOnlyDictionary<ItemId, long>? spoken)
     {
-        var promised = new Dictionary<ItemId, long>();
-        foreach (var facility in State.Vessel.Facilities)
+        switch (decision.Refusal)
         {
-            if (!ReadyForNeed(facility))
-            {
-                continue;
-            }
-
-            var decision = Decide(facility, firsts, spoken, promised);
-            reactor?.Invoke(facility, decision);
-            if (decision is { Kits: > 0 and var kits, Recipe: { } recipe })
-            {
-                foreach (var input in recipe.Inputs)
-                {
-                    spoken[input.Item] = spoken.GetValueOrDefault(input.Item) + (long)kits * input.Quantity;
-                }
-
-                var made = recipe.Output;
-                promised[made.Item] = promised.GetValueOrDefault(made.Item) + (long)kits * made.Quantity;
-            }
+            case CallRefusal.NothingToDo:
+                SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
+                    : onlyHeld ? RoomWait.OrdersHeld
+                    : IsReactor(room) ? RoomWait.NothingNeeded : RoomWait.NoOrders);
+                return;
+            case CallRefusal.Locked:
+                SetWait(room, RoomWait.RecipeLocked);
+                return;
+            case CallRefusal.NoLoadRule:
+                SetWait(room, RoomWait.NoLoadRule);
+                return;
+            case CallRefusal.SourceNotNamed:
+                SetWait(room, RoomWait.SourceNotNamed);
+                return;
+            case CallRefusal.CannotCall when decision.Unmet.Count > 0:
+                var first = decision.Unmet[0];
+                SetWait(room, RoomWait.MissingMaterial,
+                    new ItemAmount(first.Item, first.Quantity - FreeBeside(first.Item, spoken)),
+                    decision.Unmet.Any(u => SomebodyMakes(room, u.Item)));
+                return;
+            case CallRefusal.CannotCall:
+                Refused(room, decision.Recipe!, decision.Waiting?.Batches ?? 1, spoken);
+                return;
+            default:
+                throw new InvalidOperationException($"Room '{room.Id}' called nothing and gives no reason ({decision.Refusal}).");
         }
     }
 
     /// <summary>
-    /// What each empty reactor would call as the world stands, for the snapshot: the recipe its program came
-    /// to, what it looked for and did not find, and what it will read once it has called.
+    /// What each empty room would call as the world stands, for the snapshot: what its program came
+    /// to, what it looked for and did not find, and what it will read once it has called. Beside it, for any room
+    /// short of something, the factory that will get to it (<see cref="WhoWillMakeIt"/>).
     /// </summary>
-    private IReadOnlyDictionary<ExecutorId, ReactorDecision> ReactorReadings()
+    private IReadOnlyDictionary<ExecutorId, RoomReading> RoomReadings()
     {
-        var readings = new Dictionary<ExecutorId, ReactorDecision>();
-        ForecastReactors(RoomList.Of(State), new Dictionary<ItemId, long>(), (reactor, decision) =>
-            readings[reactor.Id] = decision.Kits > 0
-                ? decision with { OnceCalled = SetUpWait(reactor, decision.Recipe!) }
-                : decision);
+        var readings = new Dictionary<ExecutorId, RoomReading>();
+        ForecastCall(
+            RoomList.Of(State),
+            (room, decision, _) => readings[room.Id] = new RoomReading(
+                decision,
+                decision.Refusal == CallRefusal.None ? SetUpWait(room, decision.Recipe!) : null,
+                WhoWillMakeIt(room)),
+            delivery: null);
         return readings;
+    }
+
+    /// <summary>
+    /// The factory that will make what a room waits for and has not begun: the first other built one whose
+    /// program has a line for it, while it is on something else. Null when some of it is already being made or on
+    /// its way, when that factory is free and so takes it up at the next call, and for ordered work, whose parts
+    /// are no need and which no line answers (Decision 5).
+    /// </summary>
+    private ExecutorId? WhoWillMakeIt(FacilityInstance room)
+    {
+        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Waiting: not null, Missing: { } missing }
+            || IsBeingMadeForANeed(missing.Item) || OnItsWayToStorage(missing.Item))
+        {
+            return null;
+        }
+
+        var answering = State.Vessel.Facilities.FirstOrDefault(f => !IsReactor(f) && WouldMake(f, room, missing.Item));
+        return answering is { Batch: not null } ? answering.Id : null;
     }
 
     /// <summary>
@@ -295,50 +230,17 @@ public sealed partial class SimulationEngine
         _orders.Free(item) - (spoken is not null && spoken.TryGetValue(item, out var taken) ? taken : 0);
 
     /// <summary>
-    /// How many whole kits a room would call for its job now, changing nothing: the program's kits cut
-    /// to the runs the job has left, then to the whole kits free in storage, then to the most that fit
-    /// beside what is in the room with one run's output; none when no built line reaches the room.
-    /// <see cref="Call"/> calls them, and <see cref="ReadRooms"/> reads a room that has yet to call, with
-    /// <paramref name="spoken"/> the stock the rooms and deliveries before it in the call's order would take
-    /// (null in the call itself, where each call has already set its stock aside).
-    /// </summary>
-    private int KitsToCall(
-        FacilityInstance room, TaskInstance job, SchematicDefinition schematic, IReadOnlyDictionary<ItemId, long>? spoken,
-        out TransportInstance? line)
-    {
-        var runsLeft = RoomList.RunsLeft(job);
-        var readings = new RoomReadings(_storage, room, schematic, runsLeft);
-        // Never another program in its place (final fix wave, item 5): the catalog's first one ran here in
-        // silence. A save naming a program the catalog lacks is refused at load and SetRoomProgram refuses
-        // one, so reaching this is a state built wrong, and the call stops rather than run a program the
-        // player never chose.
-        var program = (room.Program is { } chosen ? Catalog.Program(chosen) : null)
-            ?? throw new InvalidOperationException(
-                $"Room '{room.Id}' runs program '{room.Program}', which the catalog does not hold.");
-
-        long kits = Math.Min(ProgramRunner.KitsToCall(program, room.BatchRuns, readings), runsLeft);
-        foreach (var input in schematic.Inputs)
-        {
-            kits = Math.Min(kits, FreeBeside(input.Item, spoken) / input.Quantity);
-        }
-
-        line = HaulLine(State.Vessel.Hold, room.LocalStorage);
-        return kits > 0 && line is not null ? readings.MostThatFit((int)kits) : 0;
-    }
-
-    /// <summary>
     /// Reads every room as it stands, after an accepted command and before its snapshot (Task 12, D),
     /// changing nothing but the readings. Only a tick set a reading before, so a cancel pressed while
     /// the game was paused left a room reading WORKING beside no jobs and the Scrap of the run it had
     /// just lost, and an order placed then left NO ORDERS beside the job, until time ran again. Each room
     /// reads as its own step would leave it: Scrap waiting; a run in hand keeps its reading (working, or
     /// no power, which only a tick's grant can change); a batch waits for its kit or on a full storage, or
-    /// changes over; a room with no job, or only held ones, says so.
+    /// changes over.
     /// <para>
-    /// A room with a job it has yet to call for is read in the call's own order, walked by the same code
-    /// (<see cref="InCallOrder"/>: orders by rank, each order's rooms in declaration order, then that
-    /// order's delivery), with a tally of the free stock the rooms and deliveries before it would take, by
-    /// the call's own arithmetic (<see cref="KitsToCall"/>, <see cref="DeliveryToSend"/>). So of two rooms
+    /// An empty room is read in the call's own order, walked by the same code
+    /// (<see cref="InCallOrder"/>), with a tally of the free stock the rooms and deliveries before it would take, by
+    /// the call's own arithmetic (<see cref="RoomCall.Decide"/>, <see cref="DeliveryToSend"/>). So of two rooms
     /// wanting the last kit the lower reads what it lacks now, as the next tick's call will leave it (fix
     /// round 1, item 1); one the call would serve reads what <see cref="SetUp"/> will leave it, waiting
     /// for its kit or changing over. Nothing is called, set aside or counted. The tally's sum (kits times
@@ -346,6 +248,11 @@ public sealed partial class SimulationEngine
     /// shared code, so <c>ChangingYourMindTests.ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn</c>
     /// is what fails if the two drift: in each of its worlds the reading a command leaves must be the
     /// next tick's wherever the tick did not move the room on.
+    /// </para>
+    /// <para>
+    /// The walk is made twice. The first drops or takes up each room's waiting job, as the changed program or
+    /// order has it; the second reads the rooms by those, as the next tick will. Read in one walk, a room asked
+    /// early answered a job that the same command had just taken off a later one.
     /// </para>
     /// <para>
     /// No time share is counted: utilization is recorded once a tick, after the room's step, which sets
@@ -356,6 +263,7 @@ public sealed partial class SimulationEngine
     private void ReadRooms()
     {
         var firsts = RoomList.Of(State);
+        ForecastCall(firsts, (room, decision, _) => room.Waiting = decision.Waiting, delivery: null);
         foreach (var room in State.Vessel.Facilities)
         {
             if (!room.Built || !IsRoom(room))
@@ -377,90 +285,62 @@ public sealed partial class SimulationEngine
                 SetWait(room, room.SwitchOverRemaining > 0 ? RoomWait.ChangingOver
                     : CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);
             }
-            else if (!IsReactor(room) && (!firsts.TryGetValue(room.Id, out var first) || first.Job is null))
-            {
-                SetWait(room, room.SwitchOverRemaining > 0 ? RoomWait.ChangingOver
-                    : GoodsCannotGoHome(room) ? RoomWait.StorageFull
-                    : firsts.TryGetValue(room.Id, out var held) && held.OnlyHeld ? RoomWait.OrdersHeld : RoomWait.NoOrders);
-            }
         }
 
         ForecastCall(
             firsts,
-            (reactor, decision, spoken) =>
+            (room, decision, spoken) =>
             {
-                if (decision.Kits > 0)
-                {
-                    SetWait(reactor, SetUpWait(reactor, decision.Recipe!));
-                    return;
-                }
-
-                CannotMake(reactor, decision, firsts, spoken);
-                if (reactor.SwitchOverRemaining > 0)
-                {
-                    SetWait(reactor, RoomWait.ChangingOver);
-                }
-            },
-            (room, schematic, kits, spoken) =>
-            {
-                if (kits == 0)
-                {
-                    // Refused, the room calls nothing, and a changeover under way goes on through the
-                    // tick, which reads it (StepRoom).
-                    Refused(room, schematic, spoken);
-                    if (room.SwitchOverRemaining > 0)
-                    {
-                        SetWait(room, RoomWait.ChangingOver);
-                    }
-
-                    return;
-                }
-
                 // Called, the room reads what SetUp will leave: a changeover taken over or started, or
                 // none, when the call goes back to the recipe the room is still set up for, which abandons
                 // one under way (fix round 2, item 1: it read CHANGING OVER here and the tick then read
                 // WAITING FOR DELIVERY).
-                SetWait(room, SetUpWait(room, schematic));
+                if (decision.Refusal == CallRefusal.None)
+                {
+                    SetWait(room, SetUpWait(room, decision.Recipe!));
+                    return;
+                }
+
+                // Refused, the room calls nothing, and a changeover under way goes on through the
+                // tick, which reads it (StepRoom).
+                SayWhy(room, decision, firsts.GetValueOrDefault(room.Id).OnlyHeld, spoken);
+                if (room.SwitchOverRemaining > 0)
+                {
+                    SetWait(room, RoomWait.ChangingOver);
+                }
             },
             delivery: null);
     }
 
     /// <summary>
-    /// The next call walked without making it: the reactors first (<see cref="ForecastReactors"/>), then in
-    /// the call's own order (<see cref="InCallOrder"/>), each
-    /// empty room with a first job is told the kits it would call (<see cref="KitsToCall"/>) beside the
-    /// stock the rooms and deliveries before it would take, and each order's delivery is told that stock
+    /// The next call walked without making it, in the call's own order (<see cref="InCallOrder"/>): each
+    /// empty room is told what it would call beside what the rooms and deliveries before it would take and make
+    /// (<see cref="CallTally"/>), and each order's delivery is told the stock taken
     /// before its own share (<see cref="DeliveryToSend"/>) is counted. Nothing is called, set aside or
-    /// counted in the world. <see cref="ReadRooms"/> reads the rooms by it and
-    /// <see cref="DeliveryReadings"/> the deliveries (final fix wave, item 1), so the two readings walk one
+    /// counted in the world. <see cref="ReadRooms"/> and <see cref="RoomReadings"/> read the rooms by it and
+    /// <see cref="DeliveryReadings"/> the deliveries (final fix wave, item 1), so the readings walk one
     /// tally and cannot each keep a copy that drifts from the other's or from the call's.
     /// </summary>
     private void ForecastCall(
         IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
-        Action<FacilityInstance, ReactorDecision, IReadOnlyDictionary<ItemId, long>>? reactor,
-        Action<FacilityInstance, SchematicDefinition, int, IReadOnlyDictionary<ItemId, long>>? room,
+        Action<FacilityInstance, RoomDecision, IReadOnlyDictionary<ItemId, long>>? room,
         Action<Order, IReadOnlyDictionary<ItemId, long>>? delivery)
     {
-        var spoken = new Dictionary<ItemId, long>();
-        ForecastReactors(firsts, spoken, (asked, decision) => reactor?.Invoke(asked, decision, spoken));
+        var tally = new CallTally();
         InCallOrder(
             firsts,
-            (facility, job, order) =>
+            facility =>
             {
-                var schematic = Catalog.Schematics.Get(job.Produce.Schematic);
-                var kits = KitsToCall(facility, job, schematic, spoken, out _);
-                room?.Invoke(facility, schematic, kits, spoken);
-                foreach (var input in schematic.Inputs)
-                {
-                    spoken[input.Item] = spoken.GetValueOrDefault(input.Item) + (long)kits * input.Quantity;
-                }
+                var decision = _calls.Decide(facility, firsts.GetValueOrDefault(facility.Id).Job, tally);
+                room?.Invoke(facility, decision, tally.Spoken);
+                _needs.Forecast(tally, facility, decision);
             },
             order =>
             {
-                delivery?.Invoke(order, spoken);
-                if (DeliveryToSend(order, spoken, out _, out _) is > 0 and var sent)
+                delivery?.Invoke(order, tally.Spoken);
+                if (DeliveryToSend(order, tally.Spoken, out _, out _) is > 0 and var sent)
                 {
-                    spoken[order.Goal.Item] = spoken.GetValueOrDefault(order.Goal.Item) + sent;
+                    CallTally.Add(tally.Spoken, order.Goal.Item, sent);
                 }
             });
     }
@@ -613,7 +493,9 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Why a room called nothing. Missing material names the first input storage's free stock cannot
-    /// make one kit of, at what the kit still lacks, and says whether anything will bring it. Every
+    /// make one kit of, at what <paramref name="batches"/> of them still lack, and says whether anything will
+    /// bring it: one kit for ordered work, and for a job the program chose all it was chosen for, since that is
+    /// what it asks of the others. Every
     /// input free and still nothing called means the kit does not fit beside what is in the room, which
     /// is goods that must leave first: storage full when one of them cannot go home now for want of room
     /// there (<see cref="GoodsCannotGoHome"/>), and goods leaving otherwise, because a room making room
@@ -621,7 +503,7 @@ public sealed partial class SimulationEngine
     /// and not find one. A room with no built line from storage, which content gives no planned room,
     /// reads as missing its first input, since none of it can arrive.
     /// </summary>
-    private void Refused(FacilityInstance room, SchematicDefinition schematic, IReadOnlyDictionary<ItemId, long>? spoken = null)
+    private void Refused(FacilityInstance room, SchematicDefinition schematic, int batches, IReadOnlyDictionary<ItemId, long>? spoken)
     {
         var line = HaulLine(State.Vessel.Hold, room.LocalStorage);
         foreach (var input in schematic.Inputs)
@@ -629,7 +511,7 @@ public sealed partial class SimulationEngine
             var free = FreeBeside(input.Item, spoken);
             if (line is null || free < input.Quantity)
             {
-                var lacks = line is null ? input.Quantity : input.Quantity - free;
+                var lacks = (long)batches * input.Quantity - (line is null ? 0 : free);
                 SetWait(room, RoomWait.MissingMaterial, new ItemAmount(input.Item, lacks), SomebodyMakes(room, input.Item));
                 return;
             }
@@ -688,8 +570,8 @@ public sealed partial class SimulationEngine
     /// Whether help is coming for an item a room lacks (Decision 6: the room "says whether help is
     /// coming"), which is whether some of it will reach storage without the player: a built passive
     /// source set up for it (the extractor's hydrogen); an unfinished order not held with a job left that
-    /// makes it; a reactor whose program makes it and that is not itself stuck (<see cref="IsStuck"/>), which
-    /// comes to it once what its program puts first is made; or some of it already made and on its way to
+    /// makes it; a room's batch of it that is no order's; a room whose program has a line for it and that is not
+    /// itself stuck (<see cref="WouldMake"/>), which comes to it once what its program puts first is made; or some of it already made and on its way to
     /// storage (<see cref="OnItsWayToStorage"/>).
     /// Any amount counts, as any job with a run left does: when what lands is not enough, the reading
     /// turns false by itself. A held order's jobs are passed over, so it is making nothing until it is
@@ -739,24 +621,35 @@ public sealed partial class SimulationEngine
             }
         }
 
-        foreach (var reactor in State.Vessel.Facilities)
-        {
-            if (reactor.Built && IsReactor(reactor) && reactor != waiting && !IsStuck(reactor) && _reactors.CanMake(reactor, item))
-            {
-                return true;
-            }
-        }
-
-        return OnItsWayToStorage(item);
+        return IsBeingMadeForANeed(item)
+            || (waiting is not null && State.Vessel.Facilities.Any(f => WouldMake(f, waiting, item)))
+            || OnItsWayToStorage(item);
     }
 
+    /// <summary>Whether a room has a batch of the item that no order owns, its kits still travelling or not.</summary>
+    private bool IsBeingMadeForANeed(ItemId item) => State.Vessel.Facilities.Any(f =>
+        f.Batch is { } batch && State.Orders.Owning(batch.Job) is null
+        && State.Tasks.Task(batch.Job) is { } job && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item);
+
     /// <summary>
-    /// A reactor nothing will get moving without the player: it lacks material nobody brings, or its
-    /// program has come to a recipe the campaign has not unlocked. The lines after the one it stopped at are
-    /// not tried, so it is no help to a factory waiting for what they would make either.
+    /// Whether another room's program will come to an item <paramref name="waiting"/> lacks: it has a line for it
+    /// and nothing stops it. A factory part counts only for a job the waiting room's own program chose, because an
+    /// order's parts are no need and that line would never answer them (facility programs spec, Decision 5):
+    /// saying it would is a promise nothing keeps.
     /// </summary>
-    private static bool IsStuck(FacilityInstance reactor) =>
-        reactor.Wait == RoomWait.RecipeLocked || (reactor.Wait == RoomWait.MissingMaterial && !reactor.SomebodyIsMakingIt);
+    private bool WouldMake(FacilityInstance room, FacilityInstance waiting, ItemId item) =>
+        room.Built && IsRoom(room) && room != waiting && !IsStuck(room)
+        && (IsReactor(room) || waiting.Waiting is not null)
+        && _calls.Answers(room, item);
+
+    /// <summary>
+    /// A room nothing will get moving without the player: it lacks material nobody brings, its
+    /// program has come to a recipe the campaign has not unlocked, or no rule loads its job. The lines after the
+    /// one it stopped at are not tried, so it is no help to another room waiting for what they would make either.
+    /// </summary>
+    private static bool IsStuck(FacilityInstance room) =>
+        room.Wait is RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed
+        || (room.Wait == RoomWait.MissingMaterial && !room.SomebodyIsMakingIt);
 
     /// <summary>
     /// Whether some of an item is already made and will reach the main storage by itself: Scrap a cancel
@@ -910,7 +803,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Starts a run of a room's job from the kit in the room, and works it this tick. The first run of
-    /// an order's job is the one event a job's start writes; a reactor's batch for a need writes none, here
+    /// an order's job is the one event a job's start writes; a batch no order owns writes none, here
     /// or when it is made, because it is no job the player gave anyone and one would come every few minutes.
     /// </summary>
     private void StartRun(FacilityInstance room, TaskInstance job, Batch batch)
@@ -1027,7 +920,7 @@ public sealed partial class SimulationEngine
     /// everything else to storage, each on the fastest built line, carrying the batch's job and order
     /// so a bot's arrival counts as its order's delivery.
     /// <para>
-    /// A reactor's batch for a need is no order's, and its job is forgotten here, as the batch is let go:
+    /// A batch the room's own program chose is no order's, and its job is forgotten here, as the batch is let go:
     /// nothing else names it, and a registry that kept one for every load of metal would grow without end.
     /// Its returns name no job, because they are still on their way when it goes.
     /// </para>
@@ -1137,7 +1030,8 @@ public sealed partial class SimulationEngine
         (room.Status, room.BlockReason) = wait switch
         {
             RoomWait.None => (ExecutorStatus.RunningTask, (PostponeReason?)null),
-            RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked => (ExecutorStatus.NoTasksQueued, null),
+            RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
+                or RoomWait.SourceNotNamed => (ExecutorStatus.NoTasksQueued, null),
             RoomWait.ChangingOver => (ExecutorStatus.SwitchingOver, null),
             RoomWait.OrdersHeld => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
             RoomWait.WaitingForDelivery or RoomWait.GoodsLeaving => (ExecutorStatus.AllQueuedTasksBlocked, null),

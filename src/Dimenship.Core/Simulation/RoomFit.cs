@@ -1,44 +1,25 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
-using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// One room's readings as its program asks for them (<see cref="IRoomReadings"/>; room programs spec,
-/// Decision 4), answered for one call: whether the room is empty, the kits its job still needs, and
-/// whether a number of kits fits.
-/// <para>
-/// <see cref="Fits"/> is also the kernel's own ceiling on a call (Decision 5, rule 1), which the engine
-/// applies whatever the program asked for, so the program's reading and the rule that no call is ever
-/// larger than fits are one sum and cannot disagree about what the room holds.
-/// </para>
+/// How many batches of a recipe fit in a room (room programs spec, Decision 5, rule 1): the kernel's own
+/// ceiling on a call, applied whatever the program asked for, since a room filled past one batch's output
+/// could never put its first run down.
 /// </summary>
-internal sealed class RoomReadings(
-    StorageMath storages,
-    FacilityInstance room,
-    SchematicDefinition schematic,
-    int runsLeft)
-    : IRoomReadings
+internal static class RoomFit
 {
-    /// <inheritdoc />
-    /// <remarks>No batch and no scrap waiting to be put down. Finished goods still leaving do not count (Decision 4).</remarks>
-    public bool RoomIsEmpty => room.Batch is null && room.PendingScrap == 0;
-
-    /// <inheritdoc />
-    public int TotalNeeded => runsLeft;
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// <paramref name="kits"/> kits of the job's inputs and one run's output, beside what is in the
-    /// room, what is aboard its lines and what hauls into it have still to load, measured as the
+    /// <summary>
+    /// Whether <paramref name="kits"/> kits of the recipe's inputs and one run's output fit beside what is in
+    /// the room, what is aboard its lines and what hauls into it have still to load, measured as the
     /// occupancy will read once all of it is there (<see cref="StorageMath.Fits"/> with cargo aboard).
     /// A kit count whose inputs alone pass an item's capacity is refused before it is multiplied out,
-    /// because <c>total_needed</c> can be any job's runs, and the product would overflow the sum long
+    /// because ordered work can be any number of runs, and the product would overflow the sum long
     /// before it reached a room's real size.
-    /// </remarks>
-    public bool Fits(int kits)
+    /// </summary>
+    public static bool Fits(StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int kits)
     {
         if (kits <= 0)
         {
@@ -62,33 +43,17 @@ internal sealed class RoomReadings(
         return storages.Fits(buffer, amounts, countAboard: true);
     }
 
-    /// <inheritdoc />
-    /// <remarks>
-    /// These three are a reactor's words, which a factory's program may not use: the loader refuses them
-    /// there, so reaching one is a fault in the kernel and is thrown rather than answered with a guess.
-    /// </remarks>
-    public long Needed(ItemId item) => throw NotAFactorysWord("need");
-
-    /// <inheritdoc />
-    public long Stock(ItemId item) => throw NotAFactorysWord("a reading of stock");
-
-    /// <inheritdoc />
-    public bool StockIsOrdered => throw NotAFactorysWord("stock is ordered");
-
-    private static InvalidOperationException NotAFactorysWord(string word) =>
-        new($"A room working its jobs was asked for {word}, which only a reactor answers.");
-
     /// <summary>
     /// The most kits, up to <paramref name="most"/>, that fit (<see cref="Fits"/>): a search over a
     /// sum that only grows with the kits, so the answer is exact without trying every count.
     /// </summary>
-    public int MostThatFit(int most)
+    public static int MostThatFit(StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int most)
     {
         int low = 0, high = Math.Max(0, most);
         while (low < high)
         {
             var middle = low + (high - low + 1) / 2;
-            if (Fits(middle))
+            if (Fits(storages, room, schematic, middle))
             {
                 low = middle;
             }

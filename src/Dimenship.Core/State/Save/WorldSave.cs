@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dimenship.Core.Content;
+using Dimenship.Core.Content.Json;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -48,15 +49,16 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 8 is the world in which reactors run on need (reactor program spec): a
-    /// reactor's batch may be for a job no order owns. Version 7 carried the room programs: the orders and
+    /// The format's version. Version 9 is the world in which every facility runs rules (facility programs spec): the
+    /// player's programs, a room's waiting job, and no batch size of the room's own. Version 8 was the one in which
+    /// reactors run on need: a reactor's batch may be for a job no order owns. Version 7 carried the room programs: the orders and
     /// their rank, each room's program, batch size, batch and scrap waiting, and what each kernel haul is
     /// for. <b>Every older save is refused, and nothing upgrades one</b> (the owner, 2026-12-16 and
     /// 2026-12-18): a version 7 world's orders carry reactor jobs, which would be made as stock beside what
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(
@@ -215,10 +217,10 @@ public static class WorldSave
                 PowerDrawLastTick = f.PowerDrawLastTick,
                 Utilization = Capture(f.Utilization),
                 Program = f.Program?.Value,
-                BatchRuns = f.BatchRuns,
                 Batch = f.Batch is { } batch
                     ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
                     : null,
+                Waiting = f.Waiting is { } waiting ? new WaitingJobDto { Recipe = waiting.Recipe.Value, Batches = waiting.Batches } : null,
                 PendingScrap = f.PendingScrap,
                 Wait = f.Wait.ToString(),
                 Missing = f.Missing is { } missing
@@ -398,6 +400,13 @@ public static class WorldSave
             }).ToList(),
         },
         NextProgramInstanceId = state.Programs.NextInstanceId,
+        Programs = state.Programs.Written.Select(p => new WrittenProgramDto
+        {
+            Id = p.Id.Value,
+            Label = p.Label,
+            For = p.For.ToString(),
+            Rules = ProgramJson.Write(p.Rules),
+        }).ToList(),
 
         // Written even when empty, and sorted here rather than left to the set's comparer, as
         // progress.flags is, so two saves of one world are byte-identical whatever the set was
@@ -578,17 +587,54 @@ public static class WorldSave
     }
 
     /// <summary>
-    /// Whether a job is one a reactor made for this batch alone (reactor program spec, Decision 2): a
+    /// Whether a job is one a room's program made for this batch alone: a
     /// production of exactly the kits called, in no queue and not finished with. One of other runs could
-    /// never end with its batch, and would be forgotten with runs still to make. That its room is a reactor
+    /// never end with its batch, and would be forgotten with runs still to make. That its room can run it
     /// needs the catalog, and is checked with the drift.
     /// </summary>
     private static bool IsForBatchAlone(WorldState state, TaskInstance job, Batch batch) =>
         job.Script.Action is Produce { Runs: { } runs } && runs == batch.Kits
         && !state.Tasks.Retired.Contains(job.Id) && Queued(state, job.Id) is null;
 
+    /// <summary>
+    /// The player's programs, in the order written. An id that is not the player's, or is one the counter has still
+    /// to give, would be answered for by the catalog's program or given to the next one written as well, so each is
+    /// reported. Whether the rules can run needs the catalog, and is checked with the drift.
+    /// </summary>
+    private static void RestorePrograms(
+        IReadOnlyList<WrittenProgramDto>? saved, WorldState state, SaveFields read, List<SaveError> errors)
+    {
+        var programs = read.List(saved, "programs");
+        for (var i = 0; i < programs.Count; i++)
+        {
+            var at = $"programs[{i}]";
+            var id = new ProgramId(read.Text(programs[i].Id, $"{at}.id"));
+            var label = read.Text(programs[i].Label, $"{at}.label");
+            var type = read.Enum<FacilityType>(programs[i].For, $"{at}.for");
+            var rules = ProgramJson.Read(programs[i].Rules, (where, message) => errors.Add(new SaveError($"{at}.{where}", message)));
+            if (programs[i].Id is not null
+                && (!id.IsWritten
+                    || !long.TryParse(id.Value[ProgramId.WrittenPrefix.Length..], System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out var number)
+                    || number < 1 || number > state.Programs.NextInstanceId
+                    || state.Programs.Written.Any(p => p.Id == id)))
+            {
+                errors.Add(new SaveError($"{at}.id", $"is '{id}', which is no id of its own this campaign gave a program."));
+                continue;
+            }
+
+            if (programs[i].Label is not null
+                && Programs.ProgramCheck.NameFault(label, state.Programs.Written.Where(p => p.For == type).Select(p => p.Label)) is { } fault)
+            {
+                errors.Add(new SaveError($"{at}.label", fault));
+            }
+
+            state.Programs.Write(new Programs.FacilityProgram(id, label, type, rules ?? Array.Empty<Programs.ProgramRule>()));
+        }
+    }
+
     /// <summary>What is wrong with the program a facility was saved on, or null when it is one of its own kind.</summary>
-    private static string? ProgramDrift(ContentCatalog catalog, FacilityInstance facility)
+    private static string? ProgramDrift(ContentCatalog catalog, WorldState state, FacilityInstance facility)
     {
         if (catalog.Facility(facility.Archetype) is not { } archetype)
         {
@@ -602,11 +648,12 @@ public static class WorldSave
                 : null;
         }
 
-        return catalog.Program(id) switch
+        return state.ProgramOf(catalog, id) switch
         {
+            null when id.IsWritten => $"no program '{id}' in this save.",
             null => $"no program '{id}' in the catalog loaded.",
             { } program when !archetype.Commandable || program.For != archetype.Type =>
-                $"program '{id}' is for {Programs.ProgramText.Kind(program.For)}, and '{facility.Id}' is not one.",
+                $"program '{id}' is for {Programs.RuleText.Kind(program.For)}, and '{facility.Id}' is not one.",
             _ => null,
         };
     }
@@ -618,7 +665,7 @@ public static class WorldSave
 
     /// <summary>
     /// Reports a room no play could leave (room programs spec, Decisions 2, 4 and 9), by path, rather
-    /// than loading it: a batch size outside 1 to <see cref="SimulationEngine.MostBatchRuns"/>, a batch
+    /// than loading it: a waiting job of no batches or beside a batch, a batch
     /// with kits or runs started below nothing or more runs started than kits called, scrap below
     /// nothing, a <c>missing</c> named beside a wait that is not missing material, missing material with
     /// nothing named, and <c>somebodyIsMakingIt</c> with nothing missing named. Each would have a room
@@ -628,10 +675,18 @@ public static class WorldSave
     /// </summary>
     private static void CheckRoom(FacilityInstance facility, FacilityDto saved, string at, List<SaveError> errors)
     {
-        if (saved.BatchRuns is not null && facility.BatchRuns is < 1 or > SimulationEngine.MostBatchRuns)
+        if (facility.Waiting is { } waiting)
         {
-            errors.Add(new SaveError(
-                $"{at}.batchRuns", $"is {facility.BatchRuns}; a batch is 1 to {SimulationEngine.MostBatchRuns} runs."));
+            if (saved.Waiting?.Batches is not null && waiting.Batches is < 1 or > Programs.ProgramCheck.MostBatches)
+            {
+                errors.Add(new SaveError(
+                    $"{at}.waiting.batches", $"is {waiting.Batches}; a job is 1 to {Programs.ProgramCheck.MostBatches} batches."));
+            }
+
+            if (facility.Batch is not null)
+            {
+                errors.Add(new SaveError($"{at}.waiting", "stands beside a batch; a room waits to load only while it has loaded nothing."));
+            }
         }
 
         if (facility.Batch is { } batch && saved.Batch is { } savedBatch)
@@ -888,7 +943,6 @@ public static class WorldSave
                 PowerDrawLastTick = read.Value(f.PowerDrawLastTick, $"{at}.powerDrawLastTick"),
                 Utilization = Restore(f.Utilization, $"{at}.utilization", read),
                 Program = f.Program is { } program ? new ProgramId(program) : null,
-                BatchRuns = read.Value(f.BatchRuns, $"{at}.batchRuns"),
                 Batch = f.Batch is { } batch
                     ? new Batch
                     {
@@ -896,6 +950,11 @@ public static class WorldSave
                         Kits = read.Value(batch.Kits, $"{at}.batch.kits"),
                         Started = read.Value(batch.Started, $"{at}.batch.started"),
                     }
+                    : null,
+                Waiting = f.Waiting is { } waiting
+                    ? new WaitingJob(
+                        new SchematicId(read.Text(waiting.Recipe, $"{at}.waiting.recipe")),
+                        read.Value(waiting.Batches, $"{at}.waiting.batches"))
                     : null,
                 PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),
                 Wait = read.Enum<RoomWait>(f.Wait, $"{at}.wait"),
@@ -1124,6 +1183,8 @@ public static class WorldSave
             StoryFlags = StoryFlags(dto.StoryFlags, read, errors),
             Case = new CaseLedger(),
         };
+
+        RestorePrograms(dto.Programs, state, read, errors);
 
         if (progress is not null)
         {
@@ -1687,9 +1748,17 @@ public static class WorldSave
             // A program the catalog lost, or one of another kind, is listed, never swapped for the kind's
             // first: the room would then call and send home by rules the player never chose. None at all
             // is right only for a facility no program may touch.
-            if (ProgramDrift(catalog, facility) is { } drift)
+            if (ProgramDrift(catalog, state, facility) is { } drift)
             {
                 errors.Add(new SaveError($"vessel.facilities[{i}].program", drift));
+            }
+
+            if (facility.Waiting is { } waiting
+                && (catalog.Facility(facility.Archetype) is not { } waits || !EngineOrderWorld.IsRoom(waits)
+                    || !catalog.Schematics.TryGet(waiting.Recipe, out var wanted) || wanted.RequiredFacilityType != waits.Type))
+            {
+                errors.Add(new SaveError(
+                    $"vessel.facilities[{i}].waiting", $"'{facility.Id}' waits to run '{waiting.Recipe}', which it cannot."));
             }
 
             // Waiting scrap is put down by the room's own step, as the catalog's Scrap item, and by
@@ -1776,7 +1845,14 @@ public static class WorldSave
             }
         }
 
-        // A batch for no order's job is a reactor's for what is needed. A factory works for orders alone.
+        for (var i = 0; i < state.Programs.Written.Count; i++)
+        {
+            var written = state.Programs.Written[i];
+            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All)
+                .Select(f => new SaveError($"programs[{i}].{f.Path}", f.Message)));
+        }
+
+        // A batch for no order's job is one the room's program chose, by a recipe the room can run.
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
         {
             var facility = state.Vessel.Facilities[i];
@@ -1784,11 +1860,11 @@ public static class WorldSave
                 && state.Tasks.Task(batch.Job) is { Script.Action: Produce produce }
                 && catalog.Schematics.TryGet(produce.Schematic, out var made)
                 && catalog.Facility(facility.Archetype) is { } kind
-                && (kind.Type != FacilityType.MatterReactor || made.RequiredFacilityType != kind.Type))
+                && (!EngineOrderWorld.IsRoom(kind) || made.RequiredFacilityType != kind.Type))
             {
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].batch.job",
-                    $"job {batch.Job} runs '{produce.Schematic}' in '{facility.Id}' for no order, which only a reactor that can run it does."));
+                    $"job {batch.Job} runs '{produce.Schematic}' in '{facility.Id}' for no order, which only a room that can run it does."));
             }
         }
 

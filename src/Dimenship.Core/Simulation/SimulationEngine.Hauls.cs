@@ -240,7 +240,7 @@ public sealed partial class SimulationEngine
         }
 
         var forIt = new Dictionary<OrderId, long>();
-        ForecastCall(RoomList.Of(State), reactor: null, room: null, (order, spoken) =>
+        ForecastCall(RoomList.Of(State), room: null, (order, spoken) =>
         {
             if (unsent.Contains(order))
             {

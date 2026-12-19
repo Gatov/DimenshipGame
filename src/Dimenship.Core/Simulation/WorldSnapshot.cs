@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -197,22 +198,33 @@ public enum RoomWait
     NothingNeeded,
 
     /// <summary>
-    /// A reactor whose program came to a recipe the campaign has not unlocked (<see cref="RoomState.Recipe"/>).
+    /// A room whose program came to a recipe the campaign has not unlocked (<see cref="RoomState.Recipe"/>).
     /// The lines after it are not tried, so it stands until the recipe is opened or its program changed.
     /// </summary>
     RecipeLocked,
+
+    /// <summary>
+    /// A room whose program chose a job and reached no LOAD rule that loads for it (facility programs spec,
+    /// Decision 10). Said apart from missing material, because no stock landing would ever end it.
+    /// </summary>
+    NoLoadRule,
+
+    /// <summary>
+    /// A room told to load what its job needs, for a product made from several things: a LOAD rule has to name one
+    /// (Decision 4). The kernel picks none, or the source would be chosen by something the player cannot read.
+    /// </summary>
+    SourceNotNamed,
 }
 
 /// <summary>
-/// A room as the shell reads it (room programs spec, Decisions 2, 4, 6 and 10): its program and batch
-/// size, why it waits, what it is short of and whether anything is making that, and the job it is on.
-/// <paramref name="Job"/> is the batch's job while it has one, else its first job by rank, else null;
+/// A room as the shell reads it (room programs spec, Decisions 2, 4, 6 and 10): its program,
+/// why it waits, what it is short of and whether anything is making that, and the job it is on.
+/// <paramref name="Job"/> is the batch's job while it has one, else the ordered work its program has come to;
 /// <paramref name="Missing"/> is null unless <paramref name="Wait"/> is
 /// <see cref="RoomWait.MissingMaterial"/>.
 /// </summary>
 public sealed record RoomState(
     ProgramId Program,
-    int Batch,
     RoomWait Wait,
     ItemAmount? Missing,
     bool SomebodyIsMakingIt,
@@ -258,6 +270,21 @@ public sealed record RoomState(
     /// them in the order it looked, <see cref="Missing"/>'s first: any one would do. Empty otherwise.
     /// </summary>
     public IReadOnlyList<ItemId> AnyOf { get; init; } = Array.Empty<ItemId>();
+
+    /// <summary>What the room's job makes: its batch's, or the job its program has come to; null with neither.</summary>
+    public ItemId? Product { get; init; }
+
+    /// <summary>The runs of its batch finished, of <see cref="Kits"/>.</summary>
+    public int Made { get; init; }
+
+    /// <summary>The job its program chose, no order's, and could not load for (<see cref="WaitingJob"/>).</summary>
+    public WaitingJob? Waiting { get; init; }
+
+    /// <summary>
+    /// The factory whose program will make what this room lacks once it is done with something else, or null:
+    /// nobody will, or it is being made already.
+    /// </summary>
+    public ExecutorId? AnsweredBy { get; init; }
 }
 
 /// <summary>
@@ -468,6 +495,16 @@ public sealed record WorldSnapshot(
     /// none, as <see cref="PreparationMaterial"/> is.
     /// </summary>
     public IReadOnlyList<OrderReading> Orders { get; init; } = Array.Empty<OrderReading>();
+
+    /// <summary>
+    /// Every program there is, the shipped ones in file order and then the player's in the order written. Carried
+    /// because the player's are state: a screen that asked the catalog would show a facility on one of them
+    /// running nothing.
+    /// </summary>
+    public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
+
+    /// <summary>The program with this id, or null.</summary>
+    public FacilityProgram? Program(ProgramId id) => Programs.FirstOrDefault(p => p.Id == id);
 
     /// <summary>
     /// The vessel's main storage, where every room calls from and sends home to (room programs spec,

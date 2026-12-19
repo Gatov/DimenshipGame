@@ -78,7 +78,7 @@ public sealed partial class SimulationEngine
                 return new CommandAccepted(command, Array.Empty<TaskId>(), rank.Order);
 
             case SetRoomProgram set:
-                SetRoomProgram(set.Room, set.Program, set.Batch);
+                SetRoomProgram(set.Room, set.Program);
                 return Done();
 
             case HoldOrder hold:

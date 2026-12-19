@@ -151,10 +151,11 @@ public sealed partial class PadControls : VBoxContainer
         // so that the place a program goes is there before the tutorial asks for one, and says who does its
         // work today. There is no CHANGE: a pad's kind has one program.
         var program = snapshot.Executors.FirstOrDefault(e => e.Id == dock)?.Program is { } runs
-            ? ShellContent.Catalog.Program(runs) : null;
+            ? snapshot.Program(runs) : null;
         _program.Text = (program?.Label ?? "NONE").ToUpperInvariant();
         RoomControls.Fill(_programText,
-            program is null or { Body.Count: 0 } ? new[] { "(no instructions: you press UNLOAD)" } : ProgramText.Lines(program, 1, ShellContent.Catalog),
+            program is null or { Rules.Count: 0 } ? new[] { "(no rules: you press UNLOAD)" }
+                : RuleText.Lines(program, ShellContent.Catalog).Select(line => line.Text).ToList(),
             null);
 
         var idle = _underWay is null;

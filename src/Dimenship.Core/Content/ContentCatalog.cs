@@ -18,7 +18,7 @@ namespace Dimenship.Core.Content;
 /// is what <see cref="SchematicCatalog"/> was, and is how the unlock set came to live in it.
 /// </para>
 /// <para>
-/// <see cref="Programs"/> are the room programs <c>catalog/programs.json</c> ships, in file order
+/// <see cref="Programs"/> are the programs <c>catalog/programs.json</c> ships, in file order
 /// (room programs spec, Decision 10). The first is every room's starting program, so the loader
 /// refuses a file with none: a room with nothing to run would call no material, and wait for good.
 /// </para>
@@ -33,7 +33,7 @@ public sealed record ContentCatalog(
     IReadOnlyList<PowerSinkDefinition> Sinks,
     IReadOnlyList<ReactorArchetype> Reactors,
     IReadOnlyList<StratumDefinition> Strata,
-    IReadOnlyList<RoomProgram> Programs)
+    IReadOnlyList<FacilityProgram> Programs)
 {
     /// <summary>
     /// The pattern every catalog id matches. The colon in the authored tier's <c>user:</c> prefix
@@ -116,7 +116,7 @@ public sealed record ContentCatalog(
         return null;
     }
 
-    public RoomProgram? Program(ProgramId id)
+    public FacilityProgram? Program(ProgramId id)
     {
         foreach (var program in Programs)
         {
@@ -134,7 +134,7 @@ public sealed record ContentCatalog(
     /// spec, Decision 8), or null for a kind no program is for, which is the extractor's. The loader refuses
     /// content whose commandable factory, reactor or pad has none.
     /// </summary>
-    public RoomProgram? FirstProgramFor(FacilityType type)
+    public FacilityProgram? FirstProgramFor(FacilityType type)
     {
         foreach (var program in Programs)
         {

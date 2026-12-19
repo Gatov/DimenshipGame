@@ -5,29 +5,30 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
-/// <c>programs.json</c> read as the small tree a room runs (room programs spec, Decision 10). Each
-/// test takes the valid tree and breaks one thing in it, and the error must name the path, because
-/// an author who wrote a word the language does not have has to be told where.
+/// <c>programs.json</c> read as the rules a facility runs (facility programs spec, Decisions 1 and 8). Each test
+/// takes the valid tree and breaks one thing in it, and the error must name the path, because an author who
+/// wrote a word the language does not have has to be told where. Every word of the written form is
+/// <c>ProgramJsonTests</c>' and every rule of what may be said <c>FacilityProgramTests</c>'; what is here is that
+/// the loader asks both, and what only a file of programs can get wrong.
 /// </summary>
 public class ProgramLoaderTests
 {
+    private const string Job = """{ "job": "product", "item": "alloy", "size": "up_to_need", "batches": 5 }""";
+
+    private const string Reactors = $$"""{ "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [ { "rule": "job", "body": [ {{Job}} ] } ] }""";
+
     private static IReadOnlyList<string> Messages(ContentLoadResult result) =>
         result.Errors.Select(e => e.ToString()).ToList();
 
+    private static ContentLoadResult With(params string[] programs) =>
+        ContentTree.Valid().Write(ContentTree.Programs, $$"""{ "programs": [ {{string.Join(", ", programs)}} ] }""").Load();
+
     /// <summary>
-    /// The tree with one program of the given body first, and after it the program the tree's one
-    /// commandable facility, a reactor, starts on: without it every body here would be refused for a
-    /// reason that is not the body's.
+    /// One program of the given rules first, and after it the program the tree's one commandable facility, a
+    /// reactor, starts on: without it every program here would be refused for a reason that is not its own.
     /// </summary>
-    private static ContentLoadResult WithBody(string body, string kind = "factory") =>
-        ContentTree.Valid()
-            .Write(ContentTree.Programs, $$"""
-                { "programs": [
-                  { "id": "basic", "label": "Basic", "for": "{{kind}}", "body": [ {{body}} ] },
-                  { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [ {{Make}} ] }
-                ] }
-                """)
-            .Load();
+    private static ContentLoadResult WithRules(string rules, string kind = "matter_reactor") =>
+        With($$"""{ "id": "tried", "label": "Tried", "for": "{{kind}}", "rules": [ {{rules}} ] }""", Reactors);
 
     private static void AssertRefusedAt(ContentLoadResult result, string path)
     {
@@ -45,206 +46,82 @@ public class ProgramLoaderTests
         Assert.That(Messages(result), Is.Empty);
         Assert.That(result.Catalog!.Programs.Select(p => p.Id.Value), Is.EqualTo(new[] { "basic", "full_load", "basic_reactor", "empty" }));
         Assert.That(result.Catalog.Programs[1].Label, Is.EqualTo("Full Load"));
-        Assert.That(result.Catalog.Programs[1].Body, Has.Count.EqualTo(1));
-        Assert.That(result.Catalog.Programs[1].Body[0], Is.InstanceOf<WhenStep>());
-    }
-
-    [Test]
-    public void AnUnknownWord_IsRefused() =>
-        AssertRefusedAt(
-            WithBody("""{ "when": "room_is_empty", "do": [ { "get": "everything" } ] }"""),
-            "programs[0].body[0].do[0].get");
-
-    [Test]
-    public void AnUnknownReading_IsRefused() =>
-        AssertRefusedAt(
-            WithBody("""{ "when": "room_is_tidy", "do": [ { "get": "batch" } ] }"""),
-            "programs[0].body[0].when");
-
-    [Test]
-    public void AStepWithTwoVerbs_IsRefused() =>
-        AssertRefusedAt(
-            WithBody("""{ "when": "room_is_empty", "do": [ { "get": "batch", "if": "total_needed_fits_room" } ] }"""),
-            "programs[0].body[0].do[0]");
-
-    [Test]
-    public void AStepWithNoVerb_IsRefused() =>
-        AssertRefusedAt(WithBody("""{ "do": [ { "get": "batch" } ] }"""), "programs[0].body[0]");
-
-    [Test]
-    public void AWhenWithNothingToDo_IsRefused() =>
-        AssertRefusedAt(WithBody("""{ "when": "room_is_empty", "do": [] }"""), "programs[0].body[0].do");
-
-    [Test]
-    public void AnIfWithoutAnElse_Loads()
-    {
-        var result = WithBody("""{ "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ] }""");
-
-        Assert.That(Messages(result), Is.Empty);
-        Assert.That(((IfStep)result.Catalog!.Programs[0].Body[0]).Else, Is.Empty);
-    }
-
-    [Test]
-    public void AnElseWithNothingInIt_IsRefused() =>
-        AssertRefusedAt(
-            WithBody("""{ "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [] }"""),
-            "programs[0].body[0].else");
-
-    [Test]
-    public void TheReactorsWords_LoadAsTheyAreWritten()
-    {
-        var result = WithBody("""
-            { "if": "need", "item": "alloy", "then": [
-                { "if": "stock", "item": "ore", "atLeast": 250000,
-                  "then": [ { "make": "recipe", "recipe": "smelt", "amount": "fill" } ],
-                  "else": [ { "make": "recipe", "recipe": "smelt", "amount": "batch", "runs": 10 } ] } ],
-              "else": [
-                { "if": "stock_is_ordered", "then": [
-                  { "make": "ordered_stock", "amount": "batch", "runs": 10 } ] } ] }
-            """, "matter_reactor");
-
-        Assert.That(Messages(result), Is.Empty);
-        Assert.That(ProgramText.Lines(result.Catalog!.Programs[0], 1, result.Catalog), Is.EqualTo(new[]
+        Assert.That(RuleText.Lines(result.Catalog.Programs[2], result.Catalog).Select(l => l.Text), Is.EqualTo(new[]
         {
-            "if need Alloy",
-            "  if Ore >= 250 kg",
-            "    make Alloy from Ore, fill",
-            "  else",
-            "    make Alloy from Ore, batch(10)",
-            "else if stock is ordered",
-            "  make ordered stock, batch(10)",
+            "RULE 1: JOB",
+            "if this has no job",
+            "  if this has ordered work",
+            "    job = next ordered work, 10",
+            "RULE 2: LOAD",
+            "if job needs material",
+            "  load what job needs",
         }));
     }
 
-    private const string Make = """{ "make": "recipe", "recipe": "smelt", "amount": "fill" }""";
+    // A word that cannot be read, a value that cannot run, and a word of another kind of facility or rule.
+    [TestCase("""{ "rule": "job", "body": [ { "job": "everything" } ] }""", "matter_reactor", "rules[0].body[0].job")]
+    [TestCase("""{ "rule": "job", "body": [ { "if": "no_job", "then": [ JOB, { } ] } ] }""", "matter_reactor", "rules[0].body[0].then[1]")]
+    [TestCase("""{ "rule": "job", "body": [ { "if": "no_job", "then": [] } ] }""", "matter_reactor", "rules[0].body[0].then")]
+    [TestCase("""{ "rule": "job", "body": [ { "job": "product", "item": "gold", "size": "up_to_need", "batches": 5 } ] }""", "matter_reactor", "rules[0].body[0].item")]
+    [TestCase("""{ "rule": "job", "body": [ { "job": "product", "item": "alloy", "size": "batches", "batches": 100 } ] }""", "matter_reactor", "rules[0].body[0].batches")]
+    [TestCase("""{ "rule": "job", "body": [ JOB ] }""", "factory", "rules[0].body[0].item")]
+    [TestCase("""{ "rule": "job", "body": [ JOB ] }""", "mission_dock", "rules[0].rule")]
+    [TestCase("""{ "rule": "unload", "body": [ { "unload": "this" } ] }""", "factory", "rules[0].rule")]
+    [TestCase("""{ "rule": "load", "body": [ JOB ] }""", "matter_reactor", "rules[0].body[0]")]
+    public void WhatCannotBeReadOrRun_IsRefusedByPath(string rule, string kind, string at) =>
+        AssertRefusedAt(WithRules(rule.Replace("JOB", Job), kind), $"programs[0].{at}");
 
-    [TestCase("{ \"if\": \"need\", \"item\": \"gold\", \"then\": [ MAKE ] }", "item")]
-    [TestCase("{ \"if\": \"need\", \"then\": [ MAKE ] }", "item")]
-    [TestCase("{ \"if\": \"need\", \"item\": \"ore\", \"atLeast\": 5, \"then\": [ MAKE ] }", "atLeast")]
-    [TestCase("{ \"if\": \"stock\", \"item\": \"ore\", \"atLeast\": 0, \"then\": [ MAKE ] }", "atLeast")]
-    [TestCase("{ \"if\": \"stock\", \"item\": \"ore\", \"then\": [ MAKE ] }", "atLeast")]
-    [TestCase("{ \"if\": \"stock_is_ordered\", \"item\": \"ore\", \"then\": [ MAKE ] }", "item")]
-    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"brew\", \"amount\": \"fill\" }", "recipe")]
-    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\" }", "amount")]
-    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"batch\" }", "runs")]
-    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"batch\", \"runs\": 0 }", "runs")]
-    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"fill\", \"runs\": 3 }", "runs")]
-    [TestCase("{ \"make\": \"ordered_stock\", \"recipe\": \"smelt\", \"amount\": \"fill\" }", "recipe")]
-    [TestCase("{ \"make\": \"recipe\", \"recipe\": \"smelt\", \"amount\": \"fill\", \"then\": [ MAKE ] }", "then")]
-    [TestCase("{ \"get\": \"batch\", \"amount\": \"fill\" }", "amount")]
-    public void AWordLeftOut_WrongOrMisplaced_IsRefusedByPath(string step, string field) =>
-        AssertRefusedAt(WithBody(step.Replace("MAKE", Make), "matter_reactor"), $"programs[0].body[0].{field}");
-
-    // A word of another kind's, refused where it stands: a factory has no need to read, and nobody has yet
-    // written a word a pad understands.
-    [TestCase("factory", "MAKE", "body[0].make")]
-    [TestCase("factory", "{ \"if\": \"need\", \"item\": \"ore\", \"then\": [ { \"get\": \"batch\" } ] }", "body[0].if")]
-    [TestCase("factory", "{ \"if\": \"stock\", \"item\": \"ore\", \"atLeast\": 5, \"then\": [ { \"get\": \"batch\" } ] }", "body[0].if")]
-    [TestCase("factory", "{ \"when\": \"stock_is_ordered\", \"do\": [ { \"get\": \"batch\" } ] }", "body[0].when")]
-    [TestCase("matter_reactor", "{ \"if\": \"total_needed_fits_room\", \"then\": [ MAKE ] }", "body[0].if")]
-    [TestCase("matter_reactor", "{ \"get\": \"batch\" }", "body[0].get")]
-    [TestCase("matter_reactor", "{ \"when\": \"room_is_empty\", \"do\": [ { \"get\": \"total_needed\" } ] }", "body[0].do[0].get")]
-    [TestCase("mission_dock", "{ \"get\": \"batch\" }", "body")]
-    [TestCase("mission_dock", "{ \"when\": \"room_is_empty\", \"do\": [ { \"get\": \"batch\" } ] }", "body")]
-    public void AWordOfAnotherKindOfFacility_IsRefused(string kind, string step, string at) =>
-        AssertRefusedAt(WithBody(step.Replace("MAKE", Make), kind), $"programs[0].{at}");
+    [Test]
+    public void AProgramOfAnyKind_MayHaveNoRules_ButMustSaySo()
+    {
+        Assert.That(WithRules(string.Empty, "factory").Catalog!.Programs[0].Rules, Is.Empty);
+        AssertRefusedAt(With("""{ "id": "empty", "label": "Empty", "for": "mission_dock" }""", Reactors), "programs[0].rules");
+    }
 
     [TestCase("extractor")]
     [TestCase("kitchen")]
     public void AProgramForAFacilityThatRunsNone_IsRefused(string kind) =>
-        AssertRefusedAt(WithBody("""{ "get": "batch" }""", kind), "programs[0].for");
+        AssertRefusedAt(WithRules(string.Empty, kind), "programs[0].for");
 
     [Test]
     public void AProgramThatSaysNotWhatItIsFor_IsRefused() =>
-        AssertRefusedAt(
-            ContentTree.Valid()
-                .Write(ContentTree.Programs, $$"""
-                    { "programs": [
-                      { "id": "basic", "label": "Basic", "body": [ { "get": "batch" } ] },
-                      { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [ {{Make}} ] } ] }
-                    """)
-                .Load(),
-            "programs[0].for");
+        AssertRefusedAt(With("""{ "id": "basic", "label": "Basic", "rules": [] }""", Reactors), "programs[0].for");
 
     [Test]
     public void AKindOfFacilityWithNoProgramToStartOn_IsRefused()
     {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Programs, """
-                { "programs": [ { "id": "basic", "label": "Basic", "for": "factory", "body": [ { "get": "batch" } ] } ] }
-                """)
-            .Load();
+        var result = With("""{ "id": "basic", "label": "Basic", "for": "factory", "rules": [] }""");
 
         AssertRefusedAt(result, "programs");
         Assert.That(string.Join("\n", Messages(result)), Does.Contain("Refinery"));
     }
 
     [Test]
-    public void AMakeOfARecipeItsFacilityCannotRun_IsRefused()
+    public void AProductItsFacilityCannotMake_IsRefused()
     {
         var tree = ContentTree.Valid();
         tree.Write(ContentTree.Schematics, tree.ReadAllText(ContentTree.Schematics)
-            .Replace("\"requiredFacilityType\": \"matter_reactor\"", "\"requiredFacilityType\": \"factory\""));
+            .Replace("\"requiredFacilityType\": \"matter_reactor\"", "\"requiredFacilityType\": \"factory\""))
+            .Write(ContentTree.Programs, $$"""{ "programs": [ {{Reactors}} ] }""");
 
         Assert.That(
-            tree.Load().Errors.Any(e => e.File == ContentTree.Programs && e.Path.EndsWith(".recipe", StringComparison.Ordinal)),
+            tree.Load().Errors.Any(e => e.File == ContentTree.Programs && e.Path.EndsWith(".item", StringComparison.Ordinal)),
             Is.True);
     }
 
     [Test]
-    public void ABranchOnAVerbThatHasNone_IsRefused() =>
-        AssertRefusedAt(
-            WithBody("""{ "get": "batch", "then": [ { "get": "batch" } ] }"""),
-            "programs[0].body[0].then");
-
-    [Test]
     public void AnUnknownField_IsRefused_WhenTheFileIsParsed()
     {
-        var result = WithBody("""{ "unless": "room_is_empty", "do": [ { "get": "batch" } ] }""");
+        var result = WithRules("""{ "rule": "job", "unless": "no_job", "body": [] }""");
 
         Assert.That(result.Succeeded, Is.False);
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Programs), Is.True, string.Join("\n", Messages(result)));
     }
 
     [Test]
-    public void TwoProgramsWithOneId_AreRefused()
-    {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Programs, """
-                { "programs": [
-                  { "id": "basic", "label": "Basic", "for": "matter_reactor", "body": [ { "get": "batch" } ] },
-                  { "id": "basic", "label": "Basic Again", "for": "factory", "body": [ { "get": "batch" } ] }
-                ] }
-                """)
-            .Load();
-
-        AssertRefusedAt(result, "programs[1].id");
-    }
+    public void TwoProgramsWithOneId_AreRefused() =>
+        AssertRefusedAt(With(Reactors, Reactors.Replace("Basic Reactor", "Basic Again")), "programs[1].id");
 
     [Test]
-    public void NoPrograms_IsRefused() =>
-        AssertRefusedAt(ContentTree.Valid().Write(ContentTree.Programs, """{ "programs": [] }""").Load(), "programs");
-
-    [Test]
-    public void APadsProgram_MayHaveNoInstructions_ButMustSaySo()
-    {
-        Assert.That(ContentTree.Valid().Load().Catalog!.Program(new("empty"))!.Body, Is.Empty);
-        AssertRefusedAt(
-            ContentTree.Valid()
-                .Write(ContentTree.Programs, $$"""
-                    { "programs": [
-                      { "id": "empty", "label": "Empty", "for": "mission_dock" },
-                      { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [ {{Make}} ] } ] }
-                    """)
-                .Load(),
-            "programs[0].body");
-    }
-
-    [Test]
-    public void AProgramWithNoBody_IsRefused() =>
-        AssertRefusedAt(
-            ContentTree.Valid()
-                .Write(ContentTree.Programs, """{ "programs": [ { "id": "basic", "label": "Basic", "for": "matter_reactor", "body": [] } ] }""")
-                .Load(),
-            "programs[0].body");
+    public void NoPrograms_IsRefused() => AssertRefusedAt(With(), "programs");
 }

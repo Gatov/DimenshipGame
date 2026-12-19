@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.State;
@@ -80,6 +81,13 @@ public sealed class WorldState
     // Declared, deferred. Each is a domain of its own rather than a field to fill in here.
 
     public required ProgramLedger Programs { get; init; }
+
+    /// <summary>
+    /// A program by id, the player's or the catalog's, or null. The one lookup: a caller that asked the catalog
+    /// alone would find a facility on a program the player wrote running nothing.
+    /// </summary>
+    public FacilityProgram? ProgramOf(ContentCatalog catalog, ProgramId id) =>
+        id.IsWritten ? Programs.Written.FirstOrDefault(p => p.Id == id) : catalog.Program(id);
 
     public required RobotLedger Robots { get; init; }
 

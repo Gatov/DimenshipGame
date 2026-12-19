@@ -965,7 +965,7 @@ internal sealed class StorageMath
     /// nothing; and the inputs count as gone, because checking the output beside inputs still in the
     /// storage would deadlock a full buffer whose run frees more than it makes. It is the run rule of a
     /// facility that is not a room (a passive source and its standing order); a room calls only kits
-    /// that fit beside one output (<c>RoomReadings.Fits</c>), so it never asks.
+    /// that fit beside one output (<c>RoomFit.Fits</c>), so it never asks.
     /// </summary>
     public bool RunFits(StorageId storage, SchematicDefinition schematic)
     {

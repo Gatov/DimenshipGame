@@ -330,11 +330,10 @@ public static class WaitText
     /// recipe not unlocked counts here: the kernel says whether help is coming, and this says only whose
     /// reading explains it.
     /// </summary>
-    private static IReadOnlyList<ExecutorState> ReactorsFor(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
+    private static IReadOnlyList<ExecutorState> ReactorsFor(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Executors.Where(e => e is { Built: true, Type: FacilityType.MatterReactor, Room: { } room }
-                && catalog.Program(room.Program) is { } program
-                && ProgramText.Steps(program.Body).OfType<MakeStep>()
-                    .Any(m => catalog.Schematics.Get(m.Recipe).Output.Item == item))
+                && snapshot.Program(room.Program) is { } program
+                && ProgramPath.All(program.Rules).Any(s => s.Step is SetJob job && job.Product == item))
             .ToList();
 
     /// <summary>Whether a reactor has a batch called for the item, whoever it is for.</summary>
@@ -354,7 +353,7 @@ public static class WaitText
     /// </summary>
     private static string? Lacking(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
-        var reactors = ReactorsFor(snapshot, catalog, item);
+        var reactors = ReactorsFor(snapshot, item);
         var lacks = ReactorsLack(reactors, catalog);
         return lacks.Count > 0 ? $"REACTORS NEED {Join(lacks, "OR")}"
             : reactors.Any(r => r.Room!.Wait == RoomWait.RecipeLocked) ? "REACTORS ARE STOPPED BY A LOCKED RECIPE"
@@ -376,7 +375,7 @@ public static class WaitText
     /// </summary>
     private static HelpReading? ReactorHelp(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
-        var reactors = ReactorsFor(snapshot, catalog, item);
+        var reactors = ReactorsFor(snapshot, item);
         if (reactors.Count == 0 || reactors.Any(r => IsMaking(r, catalog, item)))
         {
             return null;

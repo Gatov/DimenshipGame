@@ -91,8 +91,7 @@ public class EjectTests
     public void AComponentAFactoryHasCalled_CannotBeEjected()
     {
         var engine = WithHold(new ItemAmount(Component, 84_000), new ItemAmount(TechnicalMaterials, 5_000));
-        var program = engine.Catalog.Programs[0].Id;
-        Assert.That(engine.Execute(new SetRoomProgram(FactoryA, program, 5)), Is.TypeOf<CommandAccepted>());
+        OrderedBatch(engine, FactoryA, 5);
         Order(engine, Module, 20_000, AssembleModules, FactoryA);
         engine.Advance(1);
         var calls = Hauls(engine, HaulPurpose.Call).Where(h => h.Transfer.Item == Component).ToList();

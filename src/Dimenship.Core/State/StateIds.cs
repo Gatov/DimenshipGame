@@ -24,6 +24,12 @@ public readonly record struct AlertId(long Value)
 /// </summary>
 public readonly record struct ProgramId(string Value)
 {
+    /// <summary>What marks an id as the player's: a colon no catalog id can hold.</summary>
+    public const string WrittenPrefix = "user:";
+
+    /// <summary>Whether the player wrote the program, so that it is looked up in the campaign and never in the catalog.</summary>
+    public bool IsWritten => Value.StartsWith(WrittenPrefix, StringComparison.Ordinal);
+
     public override string ToString() => Value;
 }
 

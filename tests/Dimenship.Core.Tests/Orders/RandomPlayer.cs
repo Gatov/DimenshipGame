@@ -727,7 +727,7 @@ internal sealed class RandomPlayer
 
     // ------------------------------------------------------------------------------------------------
     // What reactors are for, worked out here from the orders and never from the kernel's own sum
-    // (Needs) or its running of a program (ReactorCall), which these checks are there to hold.
+    // (Needs) or its running of a program (RoomCall), which these checks are there to hold.
     // ------------------------------------------------------------------------------------------------
 
     private bool IsReactor(FacilityInstance room) => IsRoom(room) && Catalog.Facility(room.Archetype)!.Type == FacilityType.MatterReactor;
@@ -739,8 +739,9 @@ internal sealed class RandomPlayer
 
     /// <summary>The recipes a reactor's program has a line for, whatever asks for them.</summary>
     private List<SchematicDefinition> RecipesOf(FacilityInstance reactor) =>
-        ProgramText.Steps(Catalog.Program(reactor.Program!.Value)!.Body).OfType<MakeStep>()
-            .Select(m => Catalog.Schematics.Get(m.Recipe)).ToList();
+        ProgramPath.All(State.ProgramOf(Catalog, reactor.Program!.Value)!.Rules).Select(s => s.Step).OfType<SetJob>()
+            .SelectMany(j => Catalog.Schematics.All.Where(r => r.Output.Item == j.Product && !r.ByRequestOnly
+                && r.RequiredFacilityType == FacilityType.MatterReactor)).ToList();
 
     private bool MadeByReactors(ItemId item) =>
         Catalog.Schematics.All.Any(s => s.Output.Item == item && !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.MatterReactor);
@@ -1022,8 +1023,7 @@ internal sealed class RandomPlayer
                 var room = rooms[_random.Next(rooms.Count)];
                 var programs = Catalog.Programs.Where(p => p.For == Catalog.Facility(room.Archetype)!.Type).ToList();
                 var program = programs[_random.Next(programs.Count)].Id;
-                var batch = _random.Next(4) == 0 ? _random.Next(1, SimulationEngine.MostBatchRuns + 1) : _random.Next(1, 11);
-                Do(new SetRoomProgram(room.Id, program, batch), out fault);
+                Do(new SetRoomProgram(room.Id, program), out fault);
                 break;
             case 9:
                 var pads = Docks();
@@ -1805,7 +1805,7 @@ internal sealed class RandomPlayer
         {
             text.AppendLine($"  room {room.Id}: {room.Wait} missing {room.Missing?.ToString() ?? "-"} somebody {room.SomebodyIsMakingIt}"
                 + $" batch {(room.Batch is { } b ? $"job {b.Job} {b.Started}/{b.Kits}" : "-")} scrap {room.PendingScrap}"
-                + $" current {room.Current?.ToString() ?? "-"} changeover {room.SwitchOverRemaining} program {room.Program}/{room.BatchRuns}"
+                + $" current {room.Current?.ToString() ?? "-"} changeover {room.SwitchOverRemaining} program {room.Program}"
                 + $" holds [{string.Join(", ", State.Vessel.Storages.First(s => s.Id == room.LocalStorage).Stock.Where(s => s.Amount > 0).Select(s => $"{s.Item} {s.Amount}"))}]");
         }
 

@@ -107,13 +107,14 @@ internal sealed class Needs
     /// else choose Components because its bulkheads lack them, lose the reason by choosing them, and swap
     /// between the two at every tick.
     /// </summary>
-    private long TakenByFacilities(ItemId item, ExecutorId? asking, out int facilities)
+    private long TakenByFacilities(ItemId item, ExecutorId? asking, CallTally? tally, out int facilities)
     {
         var taken = 0L;
         facilities = 0;
         foreach (var room in _state.Vessel.Facilities)
         {
-            if (room.Waiting is not { } waiting || room.Id == asking)
+            var chosen = tally is not null && tally.Waiting.TryGetValue(room.Id, out var forecast) ? forecast : room.Waiting;
+            if (chosen is not { } waiting || room.Id == asking)
             {
                 continue;
             }
@@ -190,13 +191,49 @@ internal sealed class Needs
 
     /// <summary>
     /// How much of an item has still to be made: what <paramref name="asking"/>'s program reads as
-    /// <c>need</c>, or, with nobody asking, what the vessel needs. <paramref name="promised"/> is what
-    /// facilities asked before this one would make, when a call is only being forecast; in the call itself
-    /// each has its batch already, which <see cref="Coming"/> counts.
+    /// <c>need</c>, or, with nobody asking, what the vessel needs. <paramref name="tally"/> is what the
+    /// facilities asked before this one would change, when a call is only being forecast; in the call itself
+    /// each has its batch and its hauls already, which the sums below count.
     /// </summary>
-    public long StillToMake(ItemId item, ExecutorId? asking, long promised = 0) =>
-        Math.Max(0, TakenByOrders(item, out _) + TakenByFacilities(item, asking, out _)
-            - _storage.Free(_state.Vessel.Hold, item) - Coming(item) - promised);
+    public long StillToMake(ItemId item, ExecutorId? asking, CallTally? tally = null)
+    {
+        var need = TakenByOrders(item, out _) + TakenByFacilities(item, asking, tally, out _)
+            - _storage.Free(_state.Vessel.Hold, item) - Coming(item);
+        if (tally is not null)
+        {
+            need += tally.Spoken.GetValueOrDefault(item) - tally.Answered.GetValueOrDefault(item) - tally.Promised.GetValueOrDefault(item);
+        }
+
+        return Math.Max(0, need);
+    }
+
+    /// <summary>
+    /// Writes into a forecast what calling <paramref name="decision"/> would change for the rooms asked after:
+    /// the stock its kits take, what it makes as <see cref="Coming"/> will count it, the runs an order no longer
+    /// asks material for, and the waiting job the room is left with.
+    /// </summary>
+    public void Forecast(CallTally tally, FacilityInstance room, RoomDecision decision)
+    {
+        tally.Waiting[room.Id] = decision.Waiting;
+        if (decision is not { Batches: > 0 and var batches, Recipe: { } recipe })
+        {
+            return;
+        }
+
+        foreach (var input in recipe.Inputs)
+        {
+            CallTally.Add(tally.Spoken, input.Item, (long)batches * input.Quantity);
+            if (decision.Ordered is not null && ReactorGoods.Contains(input.Item))
+            {
+                CallTally.Add(tally.Answered, input.Item, (long)batches * input.Quantity);
+            }
+        }
+
+        if (decision.Ordered is null || ReactorGoods.Contains(recipe.Output.Item))
+        {
+            CallTally.Add(tally.Promised, recipe.Output.Item, (long)batches * recipe.Output.Quantity);
+        }
+    }
 
     /// <summary>
     /// Every need as the snapshot carries it: each reactor good with something needed or coming, in
@@ -207,7 +244,7 @@ internal sealed class Needs
         var all = new List<NeedReading>();
         foreach (var item in ReactorGoods.Concat(_catalog.Items.Select(i => i.Id).Except(ReactorGoods)))
         {
-            var asked = TakenByOrders(item, out var orders) + TakenByFacilities(item, null, out var facilities);
+            var asked = TakenByOrders(item, out var orders) + TakenByFacilities(item, null, null, out var facilities);
             if (asked == 0 && !ReactorGoods.Contains(item))
             {
                 continue;

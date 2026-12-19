@@ -1,0 +1,288 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Simulation;
+
+/// <summary>Why a room calls nothing now, or <see cref="None"/> when it calls something.</summary>
+internal enum CallRefusal
+{
+    None,
+
+    /// <summary>Its program came to no job, or to one of nothing: what a <c>min(need, n)</c> is while nothing is needed.</summary>
+    NothingToDo,
+
+    /// <summary>The recipe is one the campaign has not unlocked. The lines after it are not tried.</summary>
+    Locked,
+
+    /// <summary>There is a job, and no LOAD rule was reached that loads for it.</summary>
+    NoLoadRule,
+
+    /// <summary><c>load what job needs</c> for a product made from several things, which names none of them.</summary>
+    SourceNotNamed,
+
+    /// <summary>There is a job, and storage, the room or its line cannot take one batch of it now.</summary>
+    CannotCall,
+}
+
+/// <summary>
+/// What a room's program came to: the product, the recipe and the batches to call, the ordered job when it is
+/// one, and why nothing is called when nothing is.
+/// <para>
+/// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
+/// not known. <paramref name="Waiting"/> is the job to keep for the others to read (<see cref="WaitingJob"/>).
+/// <paramref name="Unmet"/> is what one load from each source the LOAD rules looked for would take, in the order
+/// they looked, when none was found: any one would do.
+/// </para>
+/// </summary>
+internal sealed record RoomDecision(
+    ItemId? Product, SchematicDefinition? Recipe, int Batches, TaskInstance? Ordered,
+    WaitingJob? Waiting, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal);
+
+/// <summary>
+/// One empty room as the snapshot is told of it: what its program comes to, what it will read once it has called
+/// (<paramref name="OnceCalled"/>, null when it calls nothing), and the factory that will make what it lacks.
+/// Worked out by the engine because the snapshot's builder cannot run a call.
+/// </summary>
+internal sealed record RoomReading(RoomDecision Decision, RoomWait? OnceCalled, ExecutorId? AnsweredBy);
+
+/// <summary>
+/// What the rooms asked so far in a call that is only being forecast would have changed, so that each later one
+/// reads the world the real call would show it: the stock taken, what is being made, the ordered runs no longer
+/// waiting for a kit, and the waiting jobs chosen again.
+/// <para>
+/// The call itself keeps none of this, because each room before it has its batch and its hauls by then. The two
+/// are held together by <c>ChangingYourMindTests.ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn</c>.
+/// </para>
+/// </summary>
+internal sealed class CallTally
+{
+    /// <summary>Stock the rooms and deliveries before would take from the hold.</summary>
+    public Dictionary<ItemId, long> Spoken { get; } = new();
+
+    /// <summary>What the batches called before would count as coming (<see cref="Needs.Coming"/>).</summary>
+    public Dictionary<ItemId, long> Promised { get; } = new();
+
+    /// <summary>What ordered work would stop asking for, its kits being called.</summary>
+    public Dictionary<ItemId, long> Answered { get; } = new();
+
+    /// <summary>The waiting job each room asked before would be left with, null for none.</summary>
+    public Dictionary<ExecutorId, WaitingJob?> Waiting { get; } = new();
+
+    public static void Add(Dictionary<ItemId, long> tally, ItemId item, long quantity) =>
+        tally[item] = tally.GetValueOrDefault(item) + quantity;
+}
+
+/// <summary>
+/// Runs an empty room's program (facility programs spec, Decisions 1 to 5) and answers what it would call,
+/// changing nothing. The call makes the batch from the answer, and the reading after a command and the snapshot
+/// ask the same question, so the room a player reads while paused is the one the next tick runs.
+/// <para>
+/// Nothing about priority, amount or source is decided here: each is a line of the program, which is the point
+/// of the design. What is here is the kernel's own two limits, which no line can lift: whole batches storage
+/// can pay for, and never more than fit.
+/// </para>
+/// </summary>
+internal sealed class RoomCall(ContentCatalog catalog, WorldState state, StorageMath storages, EngineOrderWorld orders, Needs needs)
+{
+    /// <summary>
+    /// What <paramref name="room"/> would call now. <paramref name="firstOrdered"/> is the first unfinished job
+    /// orders have for it by rank, or null, and <paramref name="tally"/> what the rooms asked before it would
+    /// change, when the call is only being forecast.
+    /// </summary>
+    public RoomDecision Decide(FacilityInstance room, TaskInstance? firstOrdered, CallTally? tally)
+    {
+        var program = ProgramOf(room);
+        var readings = new Readings(this, room, firstOrdered, tally);
+        if (Job(room, program, readings) is not { } job)
+        {
+            return Nothing;
+        }
+
+        readings.Job = job;
+        var load = RuleRunner.Run(program, RuleKind.Load, readings);
+        var recipe = job.Recipe;
+        if (load.Step is null)
+        {
+            var sources = load.Unmet
+                .Select(u => (u.Batches, Input: InputOf(RecipeTaking(job, u.Item), u.Item)))
+                .Where(u => u.Input is not null)
+                .Select(u => new ItemAmount(u.Input!.Value.Item, u.Batches * u.Input.Value.Quantity))
+                .ToList();
+            return Refuse(sources.Count > 0 ? CallRefusal.CannotCall : CallRefusal.NoLoadRule, sources);
+        }
+
+        if (load.Step is not LoadJob loading)
+        {
+            throw new InvalidOperationException($"A {load.Step.GetType().Name} is no step of a LOAD rule.");
+        }
+
+        if (loading.Item is { } source)
+        {
+            if (RecipeTaking(job, source) is not { } named)
+            {
+                return Refuse(CallRefusal.NoLoadRule);
+            }
+
+            recipe = named;
+        }
+        else if (recipe is null)
+        {
+            return Refuse(CallRefusal.SourceNotNamed);
+        }
+
+        if (!IsUnlocked(recipe.Id))
+        {
+            return Refuse(CallRefusal.Locked);
+        }
+
+        var batches = (long)Wanted(recipe);
+        foreach (var input in recipe.Inputs)
+        {
+            batches = Math.Min(batches, Math.Max(0, readings.Stock(input.Item)) / input.Quantity);
+        }
+
+        var called = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is null
+            ? 0
+            : RoomFit.MostThatFit(storages, room, recipe, (int)batches);
+        return called == 0
+            ? Refuse(CallRefusal.CannotCall)
+            : new RoomDecision(job.Product, recipe, called, job.Ordered, null, Array.Empty<ItemAmount>(), CallRefusal.None);
+
+        int Wanted(SchematicDefinition made) => job.Size.Kind == SizeKind.UpToNeed
+            ? (int)Math.Min(job.Size.Batches, IntMath.CeilDiv(readings.Need(job.Product), made.Output.Quantity))
+            : job.Ordered is { } ordered
+                ? Math.Min(job.Size.Kind == SizeKind.All ? int.MaxValue : job.Size.Batches, RoomList.RunsLeft(ordered))
+                : job.Size.Batches;
+
+        RoomDecision Refuse(CallRefusal why, IReadOnlyList<ItemAmount>? unmet = null) => new(
+            job.Product, recipe, 0, job.Ordered,
+            job.Ordered is null && recipe is not null ? new WaitingJob(recipe.Id, Wanted(recipe)) : null,
+            unmet ?? Array.Empty<ItemAmount>(), why);
+    }
+
+    /// <summary>
+    /// Whether the room's program has a line that sets a job making this item and one that loads for it, by a
+    /// recipe the campaign has unlocked: whether it will be any help to a room short of it, whatever it is doing
+    /// now. A recipe made only by request counts when a line names what it takes, as the load itself has it.
+    /// </summary>
+    public bool Answers(FacilityInstance room, ItemId item)
+    {
+        var steps = ProgramPath.All(ProgramOf(room).Rules).ToList();
+        return steps.Any(s => s is { Rule: RuleKind.Job, Step: SetJob job } && job.Product == item)
+            && RecipesFor(room, item).Any(r => IsUnlocked(r.Id) && steps.Any(s =>
+                s is { Rule: RuleKind.Load, Step: LoadJob load }
+                && (load.Item is { } source ? InputOf(r, source) is not null : !r.ByRequestOnly)));
+    }
+
+    /// <summary>A job chosen and not loaded for: what, how much, and the recipe when there is no choice of one.</summary>
+    private sealed record Chosen(ItemId Product, JobSize Size, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room);
+
+    private static RoomDecision Nothing { get; } =
+        new(null, null, 0, null, null, Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
+
+    /// <summary>
+    /// What the JOB rules come to, or null for nothing. A <c>min(need, n)</c> of something not needed is nothing
+    /// to do and is settled here: left to the load, a room with no source would say it lacked one for a job
+    /// nobody wants.
+    /// </summary>
+    private Chosen? Job(FacilityInstance room, FacilityProgram program, Readings readings)
+    {
+        switch (RuleRunner.Run(program, RuleKind.Job, readings).Step)
+        {
+            case null:
+                return null;
+            case TakeOrderedWork take:
+                if (readings.Ordered is not { } ordered)
+                {
+                    return null;
+                }
+
+                var asked = catalog.Schematics.Get(ordered.Produce.Schematic);
+                return new Chosen(asked.Output.Item, take.Size, ordered, asked, room);
+            case SetJob set:
+                if (set.Size.Kind == SizeKind.UpToNeed && readings.Need(set.Product) <= 0)
+                {
+                    return null;
+                }
+
+                var ways = RecipesFor(room, set.Product).Where(r => !r.ByRequestOnly).ToList();
+                return new Chosen(set.Product, set.Size, null, ways.Count == 1 ? ways[0] : null, room);
+            case var other:
+                throw new InvalidOperationException($"A {other.GetType().Name} is no step of a JOB rule.");
+        }
+    }
+
+    private IEnumerable<SchematicDefinition> RecipesFor(FacilityInstance room, ItemId product)
+    {
+        var type = catalog.Facility(room.Archetype)!.Type;
+        return catalog.Schematics.All.Where(r => r.RequiredFacilityType == type && r.Output.Item == product);
+    }
+
+    /// <summary>
+    /// The recipe that makes the job's product from this item, or null. Ordered work has its recipe already, and
+    /// no line of a program changes it (Decision 4). One made only by request counts: the player's line asked.
+    /// </summary>
+    private SchematicDefinition? RecipeTaking(Chosen job, ItemId item) =>
+        job.Ordered is not null
+            ? InputOf(job.Recipe, item) is null ? null : job.Recipe
+            : RecipesFor(job.Room, job.Product).FirstOrDefault(r => InputOf(r, item) is not null);
+
+    private static ItemAmount? InputOf(SchematicDefinition? recipe, ItemId item)
+    {
+        foreach (var input in recipe?.Inputs ?? Array.Empty<ItemAmount>())
+        {
+            if (input.Item == item)
+            {
+                return input;
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsUnlocked(SchematicId recipe) => state.Progress.UnlockedSchematics.Contains(recipe);
+
+    // Never another program in its place: the player would be shown one and run another.
+    private FacilityProgram ProgramOf(FacilityInstance room) =>
+        (room.Program is { } chosen ? state.ProgramOf(catalog, chosen) : null)
+        ?? throw new InvalidOperationException(
+            $"Room '{room.Id}' runs program '{room.Program}', which neither the catalog nor the campaign holds.");
+
+    /// <summary>
+    /// An empty room's readings. What asks about the job is false until <see cref="Job"/> is set, which is
+    /// between the JOB rules and the LOAD rules: <see cref="ProgramCheck.Fits"/> refuses it any earlier.
+    /// </summary>
+    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally? tally) : IRuleReadings
+    {
+        public Chosen? Job { get; set; }
+
+        public TaskInstance? Ordered => ordered;
+
+        public bool Holds(Fact fact) => fact switch
+        {
+            Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0,
+            Fact.HasOrderedWork => ordered is not null,
+            Fact.JobNeedsMaterial => Job is not null,
+            Fact.JobIsOrderedWork => Job?.Ordered is not null,
+            _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, "A fact no room answers."),
+        };
+
+        public long Need(ItemId item) => call.StillToMake(item, room.Id, tally);
+
+        public long Stock(ItemId item) => call.Free(item) - (tally?.Spoken.GetValueOrDefault(item) ?? 0);
+
+        public int StoragePercentFull => call.PercentFull;
+
+        public bool StockCovers(ItemId item, int batches) =>
+            Job is { } job && InputOf(call.RecipeTaking(job, item), item) is { } input
+            && Stock(item) >= batches * input.Quantity;
+    }
+
+    private long StillToMake(ItemId item, ExecutorId asking, CallTally? tally) => needs.StillToMake(item, asking, tally);
+
+    private long Free(ItemId item) => storages.Free(state.Vessel.Hold, item);
+
+    private int PercentFull => (int)(storages.FillPermille(state.Vessel.Hold) / 10);
+}

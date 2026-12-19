@@ -1,23 +1,40 @@
 {
-  "notes": "The programs, small trees a facility runs to decide what to do (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 10, and 2026-12-18-reactor-program-design.md, Decisions 3, 4 and 8). Each is for one kind of facility, and the first for a kind is what that kind starts on. A step is exactly one verb: when (a condition, and do: steps), if (a condition, then: steps and optionally else: steps), get (batch or total_needed; a factory's) or make (a reactor's: recipe, naming it, or ordered_stock; amount is fill, or batch with runs). The conditions are room_is_empty; total_needed_fits_room, a factory's; and need (an item), stock (an item and atLeast, in milli-units) and stock_is_ordered, a reactor's. A launch pad's program is empty: no word means anything to a pad yet. The loader refuses any other word, by path. The text the player reads is printed from this tree, so what is shown is what runs; the number in get batch(n) is the room's own, and the number in a make is the program's.",
+  "notes": "The programs a facility runs to decide what to do (docs/superpowers/specs/2026-12-18-facility-programs-design.md). Each is for one kind of facility, and the first for a kind is what that kind starts on. A program is a list of rules; a rule is of one kind (job, load or unload; a launch pad has only unload) and its body is steps. A step is exactly one verb: if (with then, and optionally else), job (product, naming an item, or ordered_work; size is batches or up_to_need, with batches, or all), load (job_needs, or item, naming one) or unload (this). The conditions are no_job, ordered_work, job_needs_material and job_is_ordered_work; need and stock (an item, compare and amount, in milli-units); stock_for (an item and batches of the job); and storage_fill (compare and percent). The loader refuses any other word, and any a rule of that kind has no meaning for, by path. The text the player reads is printed from this tree, so what is shown is what runs. A program the player writes is saved in the same form.",
   "programs": [
-    { "id": "basic", "label": "Basic", "for": "factory", "body": [
-      { "when": "room_is_empty", "do": [ { "get": "batch" } ] } ] },
-    { "id": "full_load", "label": "Full Load", "for": "factory", "body": [
-      { "when": "room_is_empty", "do": [
-        { "if": "total_needed_fits_room", "then": [ { "get": "total_needed" } ], "else": [ { "get": "batch" } ] } ] } ] },
-    { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "body": [
-      { "when": "room_is_empty", "do": [
-        { "if": "need", "item": "basic_metals", "then": [
-          { "if": "stock", "item": "matter_mix", "atLeast": 250000, "then": [
-            { "make": "recipe", "recipe": "separate_basic", "amount": "fill" } ], "else": [
-            { "if": "stock", "item": "hydrogen", "atLeast": 100000, "then": [
-              { "make": "recipe", "recipe": "synthesize_basic", "amount": "batch", "runs": 10 } ] } ] } ], "else": [
-          { "if": "need", "item": "technical_materials", "then": [
-            { "if": "stock", "item": "matter_mix", "atLeast": 250000, "then": [
-              { "make": "recipe", "recipe": "separate_technical", "amount": "fill" } ] } ], "else": [
-            { "if": "stock_is_ordered", "then": [
-              { "make": "ordered_stock", "amount": "batch", "runs": 10 } ] } ] } ] } ] } ] },
-    { "id": "empty", "label": "Empty", "for": "mission_dock", "body": [] }
+    { "id": "basic", "label": "Basic", "for": "factory", "rules": [
+      { "rule": "job", "body": [
+        { "if": "no_job", "then": [
+          { "if": "ordered_work", "then": [
+            { "job": "ordered_work", "size": "batches", "batches": 1 } ], "else": [
+            { "if": "need", "item": "component", "compare": ">", "amount": 0, "then": [
+              { "job": "product", "item": "component", "size": "up_to_need", "batches": 5 } ] } ] } ] } ] },
+      { "rule": "load", "body": [
+        { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
+    { "id": "full_load", "label": "Full Load", "for": "factory", "rules": [
+      { "rule": "job", "body": [
+        { "if": "no_job", "then": [
+          { "if": "ordered_work", "then": [
+            { "job": "ordered_work", "size": "all" } ], "else": [
+            { "if": "need", "item": "component", "compare": ">", "amount": 0, "then": [
+              { "job": "product", "item": "component", "size": "up_to_need", "batches": 5 } ] } ] } ] } ] },
+      { "rule": "load", "body": [
+        { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
+    { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [
+      { "rule": "job", "body": [
+        { "if": "no_job", "then": [
+          { "if": "need", "item": "basic_metals", "compare": ">", "amount": 0, "then": [
+            { "job": "product", "item": "basic_metals", "size": "up_to_need", "batches": 10 } ], "else": [
+            { "if": "need", "item": "technical_materials", "compare": ">", "amount": 0, "then": [
+              { "job": "product", "item": "technical_materials", "size": "up_to_need", "batches": 10 } ], "else": [
+              { "if": "ordered_work", "then": [
+                { "job": "ordered_work", "size": "batches", "batches": 10 } ] } ] } ] } ] } ] },
+      { "rule": "load", "body": [
+        { "if": "job_needs_material", "then": [
+          { "if": "job_is_ordered_work", "then": [ { "load": "job_needs" } ], "else": [
+            { "if": "stock_for", "item": "matter_mix", "batches": 1, "then": [
+              { "load": "item", "item": "matter_mix" } ], "else": [
+              { "if": "stock_for", "item": "hydrogen", "batches": 1, "then": [
+                { "load": "item", "item": "hydrogen" } ] } ] } ] } ] } ] } ] },
+    { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] }
   ]
 }
