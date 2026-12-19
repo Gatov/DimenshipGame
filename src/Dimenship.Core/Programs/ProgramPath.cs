@@ -1,0 +1,163 @@
+using System.Globalization;
+
+namespace Dimenship.Core.Programs;
+
+/// <summary>
+/// The place of a step or of a list of steps in a program's rules, as text: <c>rules[0].body[1].then[0]</c>
+/// is a step and <c>rules[0].body[1].then</c> the list it stands in.
+/// <para>
+/// One spelling, read and written here alone, because three things name a place: a refusal in a content file
+/// or a save, the line of the text that is marked, and the block the player dragged. Each with its own
+/// spelling would one day mark a block that is not the one refused. They are the field names of the
+/// program's JSON, so a refusal leads straight to the line of the file.
+/// </para>
+/// </summary>
+public static class ProgramPath
+{
+    public const string Body = "body";
+    public const string Then = "then";
+    public const string Else = "else";
+
+    private readonly record struct Part(string Name, int? Index);
+
+    public static string Rule(int rule) => string.Create(CultureInfo.InvariantCulture, $"rules[{rule}]");
+
+    /// <summary>The list of this name (<see cref="Body"/>, <see cref="Then"/>, <see cref="Else"/>) under a rule or a step.</summary>
+    public static string List(string owner, string name) => $"{owner}.{name}";
+
+    /// <summary>The step at an index of a list.</summary>
+    public static string At(string list, int index) => string.Create(CultureInfo.InvariantCulture, $"{list}[{index}]");
+
+    /// <summary>The steps of the list at <paramref name="path"/>, or null when there is no such list.</summary>
+    public static IReadOnlyList<RuleStep>? Steps(IReadOnlyList<ProgramRule> rules, string path)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (Parse(path) is not { Count: >= 2 } parts || parts[^1].Index is not null
+            || parts[0] is not { Name: "rules", Index: { } rule } || rule >= rules.Count || parts[1].Name != Body)
+        {
+            return null;
+        }
+
+        IReadOnlyList<RuleStep>? steps = rules[rule].Body;
+        for (var i = 1; i < parts.Count - 1; i++)
+        {
+            if (steps is null || parts[i].Index is not { } index || index >= steps.Count || steps[index] is not Branch branch)
+            {
+                return null;
+            }
+
+            steps = parts[i + 1].Name switch
+            {
+                Then => branch.Then,
+                Else => branch.Else,
+                _ => null,
+            };
+        }
+
+        return steps;
+    }
+
+    /// <summary>The step at <paramref name="path"/>, or null when there is none.</summary>
+    public static RuleStep? Step(IReadOnlyList<ProgramRule> rules, string path) =>
+        Split(path) is { } at && Steps(rules, at.List) is { } steps && at.Index < steps.Count ? steps[at.Index] : null;
+
+    /// <summary>The list a step stands in and its index there, or null for a path that names no step.</summary>
+    public static (string List, int Index)? Split(string path) =>
+        Parse(path) is { Count: >= 2 } parts && parts[^1].Index is { } index ? (path[..path.LastIndexOf('[')], index) : null;
+
+    /// <summary>
+    /// The rules with the list at <paramref name="path"/> replaced and everything else as it was. An
+    /// <c>else</c> that is not there yet is put there, which is how the editor adds one. Throws for a list
+    /// whose owner does not exist: a change to nowhere would be dropped in silence.
+    /// </summary>
+    public static IReadOnlyList<ProgramRule> WithBody(IReadOnlyList<ProgramRule> rules, string path, IReadOnlyList<RuleStep> body)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(body);
+        if (Parse(path) is not { Count: >= 2 } parts || parts[0] is not { Name: "rules", Index: { } rule } || rule >= rules.Count
+            || parts[1].Name != Body)
+        {
+            throw new ArgumentException($"There is no list at '{path}'.", nameof(path));
+        }
+
+        return Replaced(rules, rule, rules[rule] with { Body = Rebuilt(rules[rule].Body, parts, 1, body, path) });
+    }
+
+    /// <summary>Every step of the rules with its path and the kind of rule it is in, in the order the text has them.</summary>
+    public static IEnumerable<(string Path, RuleKind Rule, RuleStep Step)> All(IReadOnlyList<ProgramRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.SelectMany((rule, i) => Under(List(Rule(i), Body), rule.Body).Select(s => (s.Path, rule.Kind, s.Step)));
+    }
+
+    private static IEnumerable<(string Path, RuleStep Step)> Under(string list, IReadOnlyList<RuleStep> steps)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var at = At(list, i);
+            yield return (at, steps[i]);
+            if (steps[i] is Branch branch)
+            {
+                foreach (var under in Under(List(at, Then), branch.Then).Concat(Under(List(at, Else), branch.Else ?? Array.Empty<RuleStep>())))
+                {
+                    yield return under;
+                }
+            }
+        }
+    }
+
+    private static IReadOnlyList<RuleStep> Rebuilt(
+        IReadOnlyList<RuleStep>? steps, IReadOnlyList<Part> parts, int at, IReadOnlyList<RuleStep> body, string path)
+    {
+        var last = at == parts.Count - 1;
+        if (last && parts[at].Index is null)
+        {
+            return body;
+        }
+
+        if (last || steps is null || parts[at].Index is not { } index || index >= steps.Count || steps[index] is not Branch branch)
+        {
+            throw new ArgumentException($"There is no list at '{path}'.", nameof(path));
+        }
+
+        return Replaced<RuleStep>(steps, index, parts[at + 1].Name switch
+        {
+            Then => branch with { Then = Rebuilt(branch.Then, parts, at + 1, body, path) },
+            Else => branch with { Else = Rebuilt(branch.Else, parts, at + 1, body, path) },
+            _ => throw new ArgumentException($"There is no list at '{path}'.", nameof(path)),
+        });
+    }
+
+    private static IReadOnlyList<T> Replaced<T>(IReadOnlyList<T> items, int index, T item)
+    {
+        var copy = items.ToArray();
+        copy[index] = item;
+        return copy;
+    }
+
+    /// <summary>The path's parts, or null for text that is no path.</summary>
+    private static List<Part>? Parse(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var parts = new List<Part>();
+        foreach (var text in path.Split('.'))
+        {
+            var open = text.IndexOf('[');
+            if (open < 0)
+            {
+                parts.Add(new Part(text, null));
+                continue;
+            }
+
+            if (!text.EndsWith(']')
+                || !int.TryParse(text.AsSpan(open + 1, text.Length - open - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var index))
+            {
+                return null;
+            }
+
+            parts.Add(new Part(text[..open], index));
+        }
+
+        return parts;
+    }
+}

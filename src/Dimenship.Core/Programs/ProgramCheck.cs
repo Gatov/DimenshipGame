@@ -1,0 +1,293 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.Core.Programs;
+
+/// <summary>
+/// One thing wrong with a program: the step or rule it is in (<see cref="ProgramPath"/>), the field of it
+/// that is wrong, or null for the whole of it, and what to tell whoever wrote it.
+/// <para>
+/// The step apart from the field, because the editor marks a block and a file's author looks for a field,
+/// and neither should have to take the other's spelling to pieces.
+/// </para>
+/// </summary>
+public sealed record ProgramFault(string Step, string? Field, string Message)
+{
+    /// <summary>The place in full, as a refused file names it: <c>rules[0].body[0].item</c>.</summary>
+    public string Path => Field is null ? Step : $"{Step}.{Field}";
+}
+
+/// <summary>
+/// What stops a program from running (facility programs spec, Decisions 1, 6 and 8). One judge for the
+/// shipped file, a save and the player's draft: a rule that only the editor kept would let a save bring in
+/// what no player could have written, and the engine would meet a step it has no answer for.
+/// <para>
+/// It refuses what has no meaning, and not what is merely useless: a program with no rules, one that fills
+/// storage, or one whose recipe is still locked all pass, because those are the player's to find out.
+/// </para>
+/// </summary>
+public static class ProgramCheck
+{
+    public const int MostBatches = 99;
+    public const int MostPercent = 100;
+
+    /// <summary>The largest amount a condition compares with, in milli-units: a million units, past what any storage holds.</summary>
+    public const long MostAmount = 1_000_000_000;
+
+    public const int MostRules = 10;
+    public const int MostSteps = 100;
+
+    /// <summary>How deep an <c>if</c> may stand in another. A chain of <c>else if</c> is one level, as it is written.</summary>
+    public const int MostDepth = 8;
+
+    /// <summary>Everything wrong with the rules, in the order the program is written; empty for one that can run.</summary>
+    public static IReadOnlyList<ProgramFault> Faults(
+        FacilityType type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var check = new Check(type, items, recipes);
+        for (var i = 0; i < rules.Count; i++)
+        {
+            check.Rule(rules[i], i);
+        }
+
+        return check.Faults;
+    }
+
+    /// <summary>
+    /// What a facility of this type can be given as a job's product, in the catalog's order. Bots are left
+    /// out: one needs a place in the hangar, and only an order keeps one for it (Decision 6).
+    /// </summary>
+    public static IReadOnlyList<ItemId> Products(
+        FacilityType type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes) =>
+        items.Where(i => !i.Bot && recipes.Any(r => r.RequiredFacilityType == type && r.Output.Item == i.Id)).Select(i => i.Id).ToList();
+
+    /// <summary>What the recipes of this type of facility are made from, in the catalog's order.</summary>
+    public static IReadOnlyList<ItemId> Inputs(
+        FacilityType type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes) =>
+        items.Where(i => recipes.Any(r => r.RequiredFacilityType == type && r.Inputs.Any(input => input.Item == i.Id))).Select(i => i.Id).ToList();
+
+    /// <summary>The kinds of rule a type of facility has, in the order they are read.</summary>
+    public static IReadOnlyList<RuleKind> Rules(FacilityType type) => type switch
+    {
+        FacilityType.Factory or FacilityType.MatterReactor => new[] { RuleKind.Job, RuleKind.Load },
+        FacilityType.MissionDock => new[] { RuleKind.Unload },
+        _ => Array.Empty<RuleKind>(),
+    };
+
+    /// <summary>The kind of rule an action belongs in, or null for an <c>if</c>, which any rule takes.</summary>
+    public static RuleKind? RuleOf(RuleStep step) => step switch
+    {
+        SetJob or TakeOrderedWork => RuleKind.Job,
+        LoadJob => RuleKind.Load,
+        UnloadThis => RuleKind.Unload,
+        Branch => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no rule takes."),
+    };
+
+    /// <summary>
+    /// Whether a condition can be asked in a rule of this kind. A JOB rule is read while no job is chosen, so
+    /// what asks about the job has no answer there; a launch pad has no job, no orders and no need at all.
+    /// </summary>
+    public static bool Fits(RuleCondition condition, RuleKind rule) => rule switch
+    {
+        RuleKind.Unload => condition is StockIs or StorageFillIs,
+        RuleKind.Job => condition is not (StockCovers or FactHolds { Fact: Fact.JobNeedsMaterial or Fact.JobIsOrderedWork }),
+        _ => true,
+    };
+
+    private sealed class Check
+    {
+        private readonly FacilityType _type;
+        private readonly HashSet<ItemId> _items;
+        private readonly HashSet<ItemId> _products;
+        private readonly HashSet<ItemId> _inputs;
+        private readonly List<ProgramFault> _faults = new();
+        private int _steps;
+
+        public Check(FacilityType type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
+        {
+            ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(recipes);
+            _type = type;
+            _items = items.Select(i => i.Id).ToHashSet();
+            _products = Products(type, items, recipes).ToHashSet();
+            _inputs = Inputs(type, items, recipes).ToHashSet();
+        }
+
+        public IReadOnlyList<ProgramFault> Faults => _faults;
+
+        public void Rule(ProgramRule rule, int index)
+        {
+            var at = ProgramPath.Rule(index);
+            if (index >= MostRules)
+            {
+                if (index == MostRules)
+                {
+                    Refuse(at, null, $"A program has at most {MostRules} rules.");
+                }
+
+                return;
+            }
+
+            if (!Rules(_type).Contains(rule.Kind))
+            {
+                Refuse(at, "rule", $"There is no {RuleText.Word(rule.Kind)} rule for {RuleText.Kind(_type)}.");
+                return;
+            }
+
+            Steps(rule.Body, at, ProgramPath.Body, rule.Kind, 1);
+        }
+
+        private void Steps(IReadOnlyList<RuleStep> steps, string owner, string name, RuleKind rule, int depth)
+        {
+            if (steps.Count == 0)
+            {
+                Refuse(owner, name, name switch
+                {
+                    ProgramPath.Body => "This rule is empty.",
+                    ProgramPath.Then => "Nothing is done when this is true.",
+                    _ => "Its else is empty.",
+                });
+                return;
+            }
+
+            for (var i = 0; i < steps.Count; i++)
+            {
+                var at = ProgramPath.At(ProgramPath.List(owner, name), i);
+                if (++_steps > MostSteps)
+                {
+                    if (_steps == MostSteps + 1)
+                    {
+                        Refuse(at, null, $"A program has at most {MostSteps} steps.");
+                    }
+
+                    return;
+                }
+
+                Step(steps[i], at, rule, depth);
+            }
+        }
+
+        private void Step(RuleStep step, string at, RuleKind rule, int depth)
+        {
+            if (depth > MostDepth)
+            {
+                Refuse(at, null, $"Steps can stand at most {MostDepth} deep.");
+                return;
+            }
+
+            if (RuleOf(step) is { } kind && kind != rule)
+            {
+                Refuse(at, null, $"This belongs in {(kind == RuleKind.Unload ? "an" : "a")} {RuleText.Word(kind)} rule.");
+                return;
+            }
+
+            switch (step)
+            {
+                case Branch branch:
+                    Condition(branch.If, at, rule);
+                    Steps(branch.Then, at, ProgramPath.Then, rule, depth + 1);
+                    if (branch.Else is { } otherwise)
+                    {
+                        Steps(otherwise, at, ProgramPath.Else, rule, otherwise is [Branch] ? depth : depth + 1);
+                    }
+
+                    break;
+                case SetJob job:
+                    if (!_products.Contains(job.Product))
+                    {
+                        Refuse(at, "item", $"A program cannot set '{job.Product}' as the job of {RuleText.Kind(_type)}.");
+                    }
+
+                    Size(job.Size, SizeKind.UpToNeed, at, "A product's size is a number or min(need, n).");
+                    break;
+                case TakeOrderedWork work:
+                    Size(work.Size, SizeKind.All, at, "The size of ordered work is a number or all.");
+                    break;
+                case LoadJob { Item: { } item }:
+                    Input(item, at);
+                    break;
+            }
+        }
+
+        private void Condition(RuleCondition condition, string at, RuleKind rule)
+        {
+            if (!Fits(condition, rule))
+            {
+                Refuse(at, "if", $"{(rule == RuleKind.Unload ? "An" : "A")} {RuleText.Word(rule)} rule cannot ask this.");
+                return;
+            }
+
+            switch (condition)
+            {
+                case NeedIs need:
+                    Item(need.Item, at);
+                    Amount(need.Amount, at);
+                    break;
+                case StockIs stock:
+                    Item(stock.Item, at);
+                    Amount(stock.Amount, at);
+                    break;
+                case StockCovers covers:
+                    Input(covers.Item, at);
+                    Batches(covers.Batches, at);
+                    break;
+                case StorageFillIs { Percent: < 0 or > MostPercent } fill:
+                    Refuse(at, "percent", $"A percent is 0 to {MostPercent}, not {fill.Percent}.");
+                    break;
+            }
+        }
+
+        private void Size(JobSize size, SizeKind other, string at, string words)
+        {
+            if (size.Kind != SizeKind.Batches && size.Kind != other)
+            {
+                Refuse(at, "size", words);
+            }
+            else if (size.Kind != SizeKind.All)
+            {
+                Batches(size.Batches, at);
+            }
+        }
+
+        private void Batches(int batches, string at)
+        {
+            if (batches is < 1 or > MostBatches)
+            {
+                Refuse(at, "batches", $"A number of batches is 1 to {MostBatches}, not {batches}.");
+            }
+        }
+
+        private void Item(ItemId item, string at)
+        {
+            if (!_items.Contains(item))
+            {
+                Refuse(at, "item", $"There is no item '{item}'.");
+            }
+        }
+
+        private void Input(ItemId item, string at)
+        {
+            if (!_inputs.Contains(item))
+            {
+                Refuse(at, "item", $"Nothing is made from '{item}' in {RuleText.Kind(_type)}.");
+            }
+        }
+
+        private void Amount(long amount, string at)
+        {
+            if (amount is < 0 or > MostAmount)
+            {
+                Refuse(at, "amount", $"An amount is 0 to {MostAmount / Units.MilliPerUnit}.");
+            }
+            else if (amount % Units.MilliPerUnit != 0)
+            {
+                Refuse(at, "amount", "An amount is a whole number.");
+            }
+        }
+
+        private void Refuse(string step, string? field, string message) => _faults.Add(new ProgramFault(step, field, message));
+    }
+}

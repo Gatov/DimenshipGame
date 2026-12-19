@@ -1,0 +1,191 @@
+using System.Globalization;
+using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.Core.Programs;
+
+/// <summary>A line of a program's text and the place of the step it writes. An <c>else</c> is no step and has an empty path.</summary>
+public sealed record ProgramLine(string Text, string Path);
+
+/// <summary>
+/// A program as the player reads it, one line per step and two spaces per level (facility programs spec,
+/// <i>The built-in programs</i>). Printed from the tree <see cref="RuleRunner"/> runs and from nothing else,
+/// so what is shown is what runs. Everything that limits a job is in these lines: no note beside them
+/// explains what a word does in addition (Anti-goals).
+/// </summary>
+public static class RuleText
+{
+    private const string Indent = "  ";
+
+    /// <summary>What a program with no rules reads as.</summary>
+    public const string NoRules = "(no rules)";
+
+    public static IReadOnlyList<ProgramLine> Lines(FacilityProgram program, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (program.Rules.Count == 0)
+        {
+            return new[] { new ProgramLine(NoRules, string.Empty) };
+        }
+
+        var lines = new List<ProgramLine>();
+        for (var i = 0; i < program.Rules.Count; i++)
+        {
+            var rule = program.Rules[i];
+            var at = ProgramPath.Rule(i);
+            lines.Add(new ProgramLine(string.Create(CultureInfo.InvariantCulture, $"RULE {i + 1}: {Word(rule.Kind)}"), at));
+            Write(rule.Body, ProgramPath.List(at, ProgramPath.Body), string.Empty, catalog, lines);
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// The index in <see cref="Lines"/> of the line a job came from: the first that sets
+    /// <paramref name="product"/>, or the first that takes ordered work when it is null. Null when no line
+    /// does, as when the program was changed while the job it set is finished.
+    /// </summary>
+    public static int? LineOfJob(FacilityProgram program, ContentCatalog catalog, ItemId? product)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        var path = ProgramPath.All(program.Rules)
+            .Where(s => product is { } made ? s.Step is SetJob set && set.Product == made : s.Step is TakeOrderedWork)
+            .Select(s => s.Path)
+            .FirstOrDefault();
+        if (path is null)
+        {
+            return null;
+        }
+
+        var at = Lines(program, catalog).ToList().FindIndex(line => line.Path == path);
+        return at < 0 ? null : at;
+    }
+
+    /// <summary>The kind of facility a program is for, in the player's words: <c>a factory</c>.</summary>
+    public static string Kind(FacilityType type) => type switch
+    {
+        FacilityType.Factory => "a factory",
+        FacilityType.MatterReactor => "a reactor",
+        FacilityType.MissionDock => "a launch pad",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No program is for this kind of facility."),
+    };
+
+    /// <summary>A rule's kind as its heading names it.</summary>
+    public static string Word(RuleKind kind) => kind switch
+    {
+        RuleKind.Job => "JOB",
+        RuleKind.Load => "LOAD",
+        RuleKind.Unload => "UNLOAD",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A rule with no name."),
+    };
+
+    /// <summary>A comparison as it is written between its two sides.</summary>
+    public static string Symbol(Comparison compare) => compare switch
+    {
+        Comparison.LessThan => "<",
+        Comparison.LessOrEqual => "<=",
+        Comparison.Equal => "=",
+        Comparison.NotEqual => "!=",
+        Comparison.GreaterOrEqual => ">=",
+        Comparison.GreaterThan => ">",
+        _ => throw new ArgumentOutOfRangeException(nameof(compare), compare, "A comparison with no symbol."),
+    };
+
+    /// <summary>
+    /// An item as a program names it, in the catalog's own case: <c>Matter Mix</c>, and <c>Components</c> for
+    /// one that is counted, since a program speaks of some of them and never of one.
+    /// </summary>
+    public static string Name(ItemId id, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return catalog.Item(id) is not { } item ? id.Value
+            : item.Unit == ItemUnit.Kilogram || item.Label.EndsWith('s') ? item.Label
+            : item.Label + "s";
+    }
+
+    /// <summary>A condition in words, without the <c>if</c>.</summary>
+    public static string Words(RuleCondition condition, ContentCatalog catalog) => condition switch
+    {
+        FactHolds { Fact: Fact.HasNoJob } => "this has no job",
+        FactHolds { Fact: Fact.HasOrderedWork } => "this has ordered work",
+        FactHolds { Fact: Fact.JobNeedsMaterial } => "job needs material",
+        FactHolds { Fact: Fact.JobIsOrderedWork } => "job is ordered work",
+        NeedIs need => $"need {Name(need.Item, catalog)} {Symbol(need.Compare)} {Amount(need.Item, need.Amount, catalog)}",
+        StockIs stock => $"storage has {Name(stock.Item, catalog)} {Symbol(stock.Compare)} {Amount(stock.Item, stock.Amount, catalog)}",
+        StockCovers covers => $"storage has {Name(covers.Item, catalog)} for {Number(covers.Batches)} {(covers.Batches == 1 ? "batch" : "batches")}",
+        StorageFillIs fill => $"storage is {Symbol(fill.Compare)} {Number(fill.Percent)} % full",
+        _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no words."),
+    };
+
+    /// <summary>A step in words, an <c>if</c> by its first line.</summary>
+    public static string Words(RuleStep step, ContentCatalog catalog) => step switch
+    {
+        SetJob job => $"job = {Name(job.Product, catalog)}, {Words(job.Size)}",
+        TakeOrderedWork work => $"job = next ordered work, {Words(work.Size)}",
+        LoadJob { Item: { } item } => $"load {Name(item, catalog)} for job",
+        LoadJob => "load what job needs",
+        UnloadThis => "unload this",
+        Branch branch => $"if {Words(branch.If, catalog)}",
+        _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no words."),
+    };
+
+    /// <summary>A job's size in words: <c>2</c>, <c>min(need, 10)</c> or <c>all</c>.</summary>
+    public static string Words(JobSize size) => size.Kind switch
+    {
+        SizeKind.Batches => Number(size.Batches),
+        SizeKind.UpToNeed => $"min(need, {Number(size.Batches)})",
+        SizeKind.All => "all",
+        _ => throw new ArgumentOutOfRangeException(nameof(size), size.Kind, "A job's size with no words."),
+    };
+
+    private static void Write(
+        IReadOnlyList<RuleStep> steps, string list, string indent, ContentCatalog catalog, List<ProgramLine> lines)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var at = ProgramPath.At(list, i);
+            if (steps[i] is Branch branch)
+            {
+                WriteIf(branch, at, "if", indent, catalog, lines);
+            }
+            else
+            {
+                lines.Add(new ProgramLine(indent + Words(steps[i], catalog), at));
+            }
+        }
+    }
+
+    /// <summary>
+    /// An <c>if</c> and its <c>else</c>. An <c>else</c> holding one <c>if</c> is written <c>else if</c> at the
+    /// same depth, which is what it means: choices tried in turn would otherwise march off the panel.
+    /// </summary>
+    private static void WriteIf(
+        Branch branch, string at, string opening, string indent, ContentCatalog catalog, List<ProgramLine> lines)
+    {
+        lines.Add(new ProgramLine($"{indent}{opening} {Words(branch.If, catalog)}", at));
+        Write(branch.Then, ProgramPath.List(at, ProgramPath.Then), indent + Indent, catalog, lines);
+        var otherwise = ProgramPath.List(at, ProgramPath.Else);
+        if (branch.Else is [Branch next])
+        {
+            WriteIf(next, ProgramPath.At(otherwise, 0), "else if", indent, catalog, lines);
+        }
+        else if (branch.Else is { } steps)
+        {
+            lines.Add(new ProgramLine(indent + "else", string.Empty));
+            Write(steps, otherwise, indent + Indent, catalog, lines);
+        }
+    }
+
+    /// <summary>
+    /// An amount in the item's own unit: <c>500 kg</c>, <c>10</c> of a counted item, whose name stands just
+    /// before it and whose multiplication sign would read as part of the comparison, and <c>0</c> of either.
+    /// </summary>
+    private static string Amount(ItemId id, long milliUnits, ContentCatalog catalog) =>
+        milliUnits == 0 || catalog.Item(id) is not { } item
+            ? Number(milliUnits / Units.MilliPerUnit)
+            : ItemQuantity.Format(item, milliUnits).Replace("×", string.Empty, StringComparison.Ordinal);
+
+    private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
+}
