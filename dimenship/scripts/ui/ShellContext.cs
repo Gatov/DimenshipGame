@@ -6,6 +6,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -167,25 +168,30 @@ public sealed class ShellContext
     public OrderComposerState? OperationsComposer { get; set; }
 
     /// <summary>
-    /// The Programs mock's library, kept across a view change. <see cref="Zone.Show"/> frees the
-    /// panel on every view change, so a list the view built itself lost every edit the moment the
-    /// player looked at another view. Created on first use by <see cref="ProgramLibrary.Create"/>,
-    /// and never saved: the mock persists nothing, and a context belongs to one shell, so a new
-    /// campaign starts from the library as shipped. Undo stays per view and is not parked.
+    /// The Programs screen kept across a view change: whose program is picked, which is shown, and every edit not
+    /// applied. Here for the reason <see cref="OperationsComposer"/> is, never saved, and dropped with the world it
+    /// speaks of. Null until Programs has been opened.
+    /// </summary>
+    public ProgramScreen? ProgramScreen { get; set; }
+
+    /// <summary>
+    /// The Evidence Bot's program as the Programs view has it, kept across a view change. Created on first use by
+    /// <see cref="ProgramLibrary.Create"/>, and never saved: the kernel does not know it, and a context belongs to
+    /// one shell, so a new campaign starts from the one shipped. Undo stays per view and is not parked.
     /// </summary>
     public List<ProgramDraft>? Programs { get; set; }
 
     /// <summary>
-    /// The key of the program <see cref="ProgramsFocus.OnMount"/> should select, consumed by it:
+    /// The key of the bot's program <see cref="ProgramsFocus.OnMount"/> should open, consumed by it:
     /// read once, then cleared, for the reason <see cref="PendingOperationsTarget"/> is. The view that
     /// reads it does not exist yet when whatever asks for it runs.
     /// </summary>
     public string? PendingProgramKey { get; set; }
 
     /// <summary>
-    /// The key of the program the Programs view last showed, written on every selection (null for a
-    /// program the player made, which has no key). It is what the demo director reads to know which
-    /// program is open, and what the view reopens when no other is asked for.
+    /// The key of the bot's program while the Programs view shows it, and null while it shows a facility's. It is
+    /// what the demo director reads to know whether Corridor Watch is open, and what a jump of the presenter's sets
+    /// for the view to open on.
     /// </summary>
     public string? SelectedProgramKey { get; set; }
 

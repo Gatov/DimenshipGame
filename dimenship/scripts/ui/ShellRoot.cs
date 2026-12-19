@@ -315,6 +315,7 @@ public sealed partial class ShellRoot : Control
         _context.OperationsComposer = null;
         _context.PendingOperationsTarget = null;
         _context.PendingProgramKey = null;
+        _context.ProgramScreen = null;
         _context.MissionMonitor = null;
         if (_console.CurrentId is { } console)
         {
@@ -552,17 +553,12 @@ public sealed partial class ShellRoot : Control
                 "Concept preview: loadouts composed here are not built, and edits last only until you leave the view."),
             () => new LoadoutsFocus());
 
-        // A concept mock, not the programming system: it authors rule cards and nothing executes
-        // them. Its identifier stays "doctrine" so a saved layout keeps working, but its title
+        // Its identifier stays "doctrine" so a saved layout keeps working, but its title
         // does not, and because FocusOrder below sorts by title, that title is what fixes this
         // view's accelerator: "Programs" sorts after "Operations" (below), keeping this view at
-        // Ctrl+3.
+        // Ctrl+3. Not marked a preview: only its Evidence Bot is one, and it says so itself.
         _registry.Register(
-            new PanelDescriptor(
-                DoctrineId,
-                "Programs",
-                ZoneKind.Focus,
-                "Concept preview: programs written here do not run on the vessel, and edits last only until you leave the view."),
+            new PanelDescriptor(DoctrineId, "Programs", ZoneKind.Focus),
             () => new ProgramsFocus());
 
         // The first live command into the kernel: composing and approving a plan is the first

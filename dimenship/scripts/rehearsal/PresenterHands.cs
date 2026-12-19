@@ -132,11 +132,10 @@ public sealed class PresenterHands
         await Click(tabButton);
         await Pause(300);
 
-        // The entry class is private to the palette; its drag source is found as the panel above
-        // the label, which is all that is needed of it. Only labels inside an entry count, so a
-        // block on the canvas with the same words is never taken for the palette's.
+        // Only labels inside a palette entry count, so a block on the canvas with the same words is
+        // never taken for the palette's.
         var entry = await Until(() => LabelsWith(paletteEntry)
-            .Select(label => Ancestor<PanelContainer>(label, panel => panel.GetType().Name == "Entry"))
+            .Select(label => Ancestor<Dimenship.Ui.PaletteEntry>(label, _ => true))
             .FirstOrDefault(found => found is not null), UiWaitMs);
         var onto = await Until(target, UiWaitMs);
         if (entry is null || onto is null)

@@ -1,0 +1,282 @@
+using System;
+using System.Linq;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel;
+using Dimenship.ShellModel.Programs;
+using Godot;
+
+namespace Dimenship.Ui;
+
+/// <summary>
+/// One facility program: its name and who runs it, its rules, and the blocks to drop into them (facility programs
+/// spec, Decisions 8 and 9). Every press is <see cref="ProgramScreen"/>'s, and this draws what came of it.
+/// </summary>
+public sealed partial class FacilityEditor : HSplitContainer
+{
+    private readonly ProgramScreen _screen;
+    private readonly SubjectGate<ProgramId> _delete = new();
+
+    private Label _name = null!;
+    private LineEdit _rename = null!;
+    private PanelContainer _builtIn = null!;
+    private Button _renameButton = null!;
+    private Button _cloneButton = null!;
+    private Button _deleteButton = null!;
+    private Label _runBy = null!;
+    private Button _run = null!;
+    private Label _note = null!;
+    private FacilityCanvas _canvas = null!;
+    private HBoxContainer _rules = null!;
+    private Button _apply = null!;
+    private Button _revert = null!;
+    private Label _reason = null!;
+    private FacilityPalette _palette = null!;
+
+    private WorldSnapshot? _snapshot;
+    private bool _faulty;
+
+    public FacilityEditor(ProgramScreen screen)
+    {
+        _screen = screen;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        SizeFlagsVertical = SizeFlags.ExpandFill;
+    }
+
+    /// <summary>Something was pressed: the lists beside this are to be drawn again too.</summary>
+    public required Action Pressed { get; init; }
+
+    public override void _Ready()
+    {
+        var column = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        AddChild(column);
+
+        column.AddChild(Header());
+        column.AddChild(Runners());
+        _note = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, ThemeTypeVariation = ShellTheme.Prose };
+        _note.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        column.AddChild(_note);
+        column.AddChild(ShellTheme.Divider());
+
+        _canvas = new FacilityCanvas(_screen) { Edited = () => Pressed(), Typing = () => _apply.Disabled = _faulty };
+        column.AddChild(_canvas);
+
+        _rules = Line();
+        column.AddChild(_rules);
+        column.AddChild(Footer());
+
+        _palette = new FacilityPalette();
+        AddChild(_palette);
+    }
+
+    /// <summary>
+    /// Draws the program on screen. <paramref name="afresh"/> when another kind of facility is picked, or what can be
+    /// put in a block has changed: the blocks offered are then others, and the ones drawn offer other things.
+    /// </summary>
+    public void Refresh(WorldSnapshot snapshot, bool afresh)
+    {
+        _snapshot = snapshot;
+        if (_screen.Draft is not { } draft || _screen.Type is not { } type)
+        {
+            return;
+        }
+
+        if (afresh)
+        {
+            _palette.Refresh(type, snapshot);
+            AddRules();
+        }
+
+        var program = _screen.Shown is { } shown ? snapshot.Program(shown) : null;
+        _name.Text = program?.Label ?? draft.Name;
+        _builtIn.Visible = _screen.BuiltIn;
+        _renameButton.Visible = !_screen.BuiltIn;
+        _cloneButton.Visible = _screen.Shown is not null;
+
+        var runBy = program is null ? Array.Empty<string>() : snapshot.Executors.Where(e => e.Program == program.Id).Select(e => e.Label).ToArray();
+        _runBy.Text = _screen.Shown is null ? "NOBODY, NOT APPLIED YET" : runBy.Length == 0 ? "NOBODY" : string.Join(", ", runBy).ToUpperInvariant();
+        _deleteButton.Visible = !_screen.BuiltIn;
+        _deleteButton.Disabled = runBy.Length > 0;
+        _deleteButton.TooltipText = runBy.Length > 0 ? "A program somebody runs cannot be deleted." : string.Empty;
+        _delete.See(Subject);
+        _deleteButton.Text = _delete.Armed ? "CONFIRM DELETE" : "DELETE";
+
+        _run.Visible = program is not null && !_screen.TargetRunsShown && _screen.Target is not null;
+        _run.Text = $"RUN ON {snapshot.Executors.FirstOrDefault(e => e.Id == _screen.Target)?.Label.ToUpperInvariant()}";
+
+        var refused = _screen.Refused;
+        _note.Text = refused is not null ? Labels.Refusal(refused)
+            : _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
+            : runBy.Length > 1 ? "A change here is a change for each facility that runs it."
+            : string.Empty;
+        _note.Visible = _note.Text.Length > 0;
+        _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
+
+        _canvas.Refresh(snapshot, afresh);
+        var faults = draft.Faults(ShellContent.Catalog);
+        _faulty = faults.Count > 0;
+        _reason.Text = _canvas.ShowFaults(faults) ?? (_screen.BuiltIn || !draft.Changed ? string.Empty : "NOT APPLIED");
+        _reason.AddThemeColorOverride("font_color", _faulty ? ShellPalette.StateFault : ShellPalette.StateWarn);
+        _apply.Disabled = _faulty || !draft.Changed;
+        _revert.Disabled = !draft.Changed;
+        MarkJob();
+    }
+
+    /// <summary>Moves the mark to the line the target's job came from now. The only thing a plain tick changes here.</summary>
+    public void MarkJob() => _canvas.MarkJob(_screen.JobStep);
+
+    public bool DeleteSelection() => _canvas.DeleteSelection();
+
+    public void Undo() => Press(() => _screen.Edit(e => e.Undo()));
+
+    public void Redo() => Press(() => _screen.Edit(e => e.Redo()));
+
+    /// <summary>What DELETE is armed for. A new program has no id, and only one is on screen, so any stand-in does.</summary>
+    private ProgramId Subject => _screen.Shown ?? new ProgramId("new");
+
+    private Control Header()
+    {
+        var row = Line();
+        _name = new Label
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            ThemeTypeVariation = ShellTheme.Heading,
+        };
+        row.AddChild(_name);
+
+        _rename = new LineEdit
+        {
+            Visible = false,
+            MaxLength = ProgramCheck.LongestName,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _rename.TextSubmitted += text =>
+        {
+            EndRename();
+            Press(() => _screen.Rename(text));
+        };
+        _rename.FocusExited += EndRename;
+        _rename.GuiInput += @event =>
+        {
+            if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
+            {
+                _rename.AcceptEvent();
+                EndRename();
+            }
+        };
+        row.AddChild(_rename);
+
+        _builtIn = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _builtIn.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: false));
+        _builtIn.AddChild(ShellTheme.Text("BUILT-IN", ShellTheme.Micro));
+        row.AddChild(_builtIn);
+
+        _renameButton = Command("RENAME", () =>
+        {
+            _rename.Text = _name.Text;
+            _name.Visible = false;
+            _rename.Visible = true;
+            _rename.GrabFocus();
+            _rename.SelectAll();
+        });
+        row.AddChild(_renameButton);
+        _cloneButton = Command("CLONE", () => Press(() => _screen.Clone()));
+        row.AddChild(_cloneButton);
+        _deleteButton = Command("DELETE", () =>
+        {
+            if (_delete.Press(Subject))
+            {
+                Press(() => _screen.Delete());
+            }
+            else
+            {
+                _deleteButton.Text = "CONFIRM DELETE";
+            }
+        });
+        row.AddChild(_deleteButton);
+        return row;
+    }
+
+    private Control Runners()
+    {
+        var row = Line();
+        row.AddChild(ShellTheme.Text("RUN BY", ShellTheme.Caption));
+        _runBy = new Label
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            ThemeTypeVariation = ShellTheme.Micro,
+        };
+        row.AddChild(_runBy);
+        _run = Command(string.Empty, () => Press(() => _screen.Run()));
+        row.AddChild(_run);
+        return row;
+    }
+
+    private Control Footer()
+    {
+        var row = Line();
+        _apply = Command("APPLY", () => Press(() => _screen.Apply()));
+        row.AddChild(_apply);
+        _revert = Command("REVERT", () => Press(() => _screen.Edit(e => e.Revert())));
+        row.AddChild(_revert);
+        _reason = new Label
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            VerticalAlignment = VerticalAlignment.Center,
+            ThemeTypeVariation = ShellTheme.Micro,
+        };
+        row.AddChild(_reason);
+        return row;
+    }
+
+    private void AddRules()
+    {
+        foreach (var child in _rules.GetChildren())
+        {
+            _rules.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        foreach (var kind in ProgramCheck.Rules(_screen.Type!.Value))
+        {
+            _rules.AddChild(Command($"+ ADD {RuleText.Word(kind)} RULE", () => Press(() => _screen.Edit(e => e.AddRule(kind)))));
+        }
+    }
+
+    private void EndRename()
+    {
+        _rename.Visible = false;
+        _name.Visible = true;
+    }
+
+    private void Press(Action press)
+    {
+        press();
+        Pressed();
+    }
+
+    private static HBoxContainer Line()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        return row;
+    }
+
+    private static Button Command(string text, Action pressed)
+    {
+        var button = new Button { Text = text };
+        ShellTheme.ApplyGlass(button);
+        button.AddThemeColorOverride("font_disabled_color", ShellPalette.TextFaint);
+        button.Pressed += pressed;
+        return button;
+    }
+}

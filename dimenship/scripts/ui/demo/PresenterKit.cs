@@ -315,6 +315,10 @@ public sealed class PresenterKit
     {
         var library = context.Programs ??= ProgramLibrary.Create();
         var entry = ProgramLibrary.CorridorWatchProgram(program);
+
+        // A jump drops what was picked in Programs, and the view would then open on the first facility, where the
+        // presenter expects the program the jump just placed.
+        context.SelectedProgramKey = CorridorWatch.Key;
         var index = library.FindIndex(one => one.Key == CorridorWatch.Key);
         if (index >= 0)
         {

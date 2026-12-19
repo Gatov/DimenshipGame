@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The rule ladder: every rule of the selected program, drawn as an indent ladder with a gutter
+/// The bot preview's rule ladder: every rule of the selected program, drawn as an indent ladder with a gutter
 /// number per row, and rebuilt from the draft after every edit.
 /// <para>
 /// The tree is flattened into a flat list of rows, each carrying its own depth, rather than being
@@ -22,20 +23,11 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class RuleCanvas : ScrollContainer
 {
-    /// <summary>One indent level, per the spec's <c>IndentWidth</c>.</summary>
-    private const int IndentWidth = 20;
-
-    /// <summary>The gutter, wide enough for a three-digit block number.</summary>
-    private const int GutterWidth = 28;
-
-    /// <summary>The vertical rule marking a branch body. Drawn at full opacity, never dimmed —
-    /// it is the only thing carrying nesting depth visually.</summary>
-    private const int GuideWidth = 2;
-
     private VBoxContainer _ladder = null!;
     private ProgramDraft? _program;
     private StatementDraft? _selection;
     private List<StatementDraft>? _selectionOwner;
+    private readonly List<(BlockView View, StatementDraft Statement)> _blocks = new();
     private int _number;
 
     /// <summary>Raised after the draft has been mutated, so the owner can record undo and rebuild.</summary>
@@ -85,6 +77,7 @@ public sealed partial class RuleCanvas : ScrollContainer
 
         _number = 1;
         _selectionOwner = null;
+        _blocks.Clear();
 
         for (var i = 0; i < _program.Rules.Count; i++)
         {
@@ -121,24 +114,22 @@ public sealed partial class RuleCanvas : ScrollContainer
             $"RULE {index + 1}",
             new[]
             {
-                new SlotSpec(SlotKind.Number, Lead: "priority", Max: 100),
-                new SlotSpec(SlotKind.Number, Lead: "cooldown", Trail: "ticks", Max: 100_000),
-            },
-            new[] { priority, cooldown })
+                SlotControl.Build(new SlotSpec(SlotKind.Number, Lead: "priority", Max: 100), priority, Write),
+                SlotControl.Build(new SlotSpec(SlotKind.Number, Lead: "cooldown", Trail: "ticks", Max: 100_000), cooldown, Write),
+            });
+
+        void Write()
         {
-            OnEdited = () =>
-            {
-                rule.Priority = (int)priority.Number;
-                rule.CooldownTicks = cooldown.Number;
-                Edited?.Invoke();
-            },
-        };
+            rule.Priority = (int)priority.Number;
+            rule.CooldownTicks = cooldown.Number;
+            Edited?.Invoke();
+        }
 
         _ladder.AddChild(Row(header, depth: 0, guides: null, numbered: true, trailing: RemoveRule(rule)));
 
         EmitRuleCondition(rule);
 
-        var then = new BlockView(BlockKind.Control, "THEN", Array.Empty<SlotSpec>(), Array.Empty<SlotValue>());
+        var then = new BlockView(BlockKind.Control, "THEN", Array.Empty<Control>());
         _ladder.AddChild(Row(then, depth: 1, guides: null, numbered: false));
 
         EmitBody(rule.Then, depth: 2, guides: new List<Guide> { new(1, ShellPalette.BlockControl) });
@@ -153,27 +144,32 @@ public sealed partial class RuleCanvas : ScrollContainer
     {
         var when = rule.When;
 
+        Func<BlockDragData, float, BlockDrop?> gate = (payload, _) => payload.IsCondition
+            ? new BlockDrop(DropHint.Replace, () =>
+            {
+                rule.When = payload.ToCondition();
+                Edited?.Invoke();
+            })
+            : null;
+
         var block = when is null
             ? new BlockView(
-                BlockKind.Condition, "EVERY TICK", Array.Empty<SlotSpec>(), Array.Empty<SlotValue>(),
-                note: "drop a condition here to gate this rule")
+                BlockKind.Condition, "EVERY TICK", Array.Empty<Control>(), note: "drop a condition here to gate this rule")
+            {
+                Drops = gate,
+            }
             : new BlockView(
                 BlockKind.Condition,
                 ProgramVocabulary.Spec(when.Kind).Keyword,
-                ProgramVocabulary.Spec(when.Kind).Slots,
-                when.Slots,
-                words: ProgramVocabulary.Spec(when.Kind).Words);
-
-        block.OnEdited = () => Edited?.Invoke();
-        block.OnCondition = condition =>
-        {
-            rule.When = condition;
-            Edited?.Invoke();
-        };
+                Slots(ProgramVocabulary.Spec(when.Kind), when.Slots),
+                words: ProgramVocabulary.Spec(when.Kind).Words)
+            {
+                Drops = gate,
+            };
 
         var trailing = when is null
             ? null
-            : SmallButton("CLEAR", () =>
+            : Ladder.SmallButton("CLEAR", () =>
             {
                 rule.When = null;
                 Edited?.Invoke();
@@ -198,7 +194,9 @@ public sealed partial class RuleCanvas : ScrollContainer
             }
         }
 
-        var strip = new BlockDropStrip(body, empty: body.Count == 0) { OnDropped = Drop };
+        var strip = new BlockDropStrip(
+            payload => payload.IsStatement && !payload.WouldOrphan(body) ? () => Drop(payload, body, body.Count) : null,
+            empty: body.Count == 0);
         _ladder.AddChild(Row(strip, depth, guides, numbered: false));
     }
 
@@ -207,14 +205,14 @@ public sealed partial class RuleCanvas : ScrollContainer
     {
         var spec = ProgramVocabulary.Spec(command.Kind);
 
-        var block = new BlockView(
-            BlockKind.Action, spec.Keyword, spec.Slots, command.Slots, words: spec.Words)
+        var block = new BlockView(BlockKind.Action, spec.Keyword, Slots(spec, command.Slots), words: spec.Words)
         {
-            Statement = command,
-            Body = owner,
-            OnDropped = Drop,
-            OnEdited = () => Edited?.Invoke(),
-            OnSelected = Select,
+            Drag = () => new BlockDragData { Statement = command, Body = owner },
+            Drops = (payload, down) => !payload.IsStatement || payload.WouldOrphan(owner) ? null
+                : down > 0.5f
+                    ? new BlockDrop(DropHint.After, () => Drop(payload, owner, owner.IndexOf(command) + 1))
+                    : new BlockDrop(DropHint.Before, () => Drop(payload, owner, owner.IndexOf(command))),
+            OnSelected = () => Select(command, owner),
         };
 
         Mark(block, command, owner);
@@ -236,89 +234,52 @@ public sealed partial class RuleCanvas : ScrollContainer
             var spec = ProgramVocabulary.Spec(arm.When.Kind);
             var kind = lead ? BlockKind.Control : BlockKind.Branch;
 
-            var header = new BlockView(
-                kind, lead ? "IF" : "ELSE IF", spec.Slots, arm.When.Slots, words: spec.Words)
+            var header = new BlockView(kind, lead ? "IF" : "ELSE IF", Slots(spec, arm.When.Slots), words: spec.Words)
             {
-                OnEdited = () => Edited?.Invoke(),
-                OnCondition = condition =>
-                {
-                    arm.When = condition;
-                    Edited?.Invoke();
-                },
-                OnSelected = Select,
+                Drag = lead ? () => new BlockDragData { Statement = branch, Body = owner } : null,
+                Drops = (payload, _) => payload.IsCondition
+                    ? new BlockDrop(DropHint.Replace, () =>
+                    {
+                        arm.When = payload.ToCondition();
+                        Edited?.Invoke();
+                    })
+                    : null,
+                OnSelected = () => Select(lead ? branch : null, lead ? owner : null),
             };
 
             if (lead)
             {
-                header.Statement = branch;
-                header.Body = owner;
                 Mark(header, branch, owner);
             }
 
             _ladder.AddChild(Row(header, depth, guides, numbered: true, trailing: RemoveArm(branch, i)));
-            EmitBody(arm.Then, depth + 1, With(guides, depth, Colour(kind)));
+            EmitBody(arm.Then, depth + 1, Ladder.With(guides, depth, Colour(kind)));
         }
 
         var fallback = branch.Otherwise;
         if (fallback is not null)
         {
             var otherwise = new BlockView(
-                BlockKind.Branch, "ELSE", Array.Empty<SlotSpec>(), Array.Empty<SlotValue>(),
-                note: "when no arm above matched")
+                BlockKind.Branch, "ELSE", Array.Empty<Control>(), note: "when no arm above matched")
             {
-                OnSelected = Select,
+                OnSelected = () => Select(null, null),
             };
 
             _ladder.AddChild(Row(
-                otherwise, depth, guides, numbered: true, trailing: SmallButton("REMOVE", () =>
+                otherwise, depth, guides, numbered: true, trailing: Ladder.SmallButton("REMOVE", () =>
                 {
                     branch.Otherwise = null;
                     Edited?.Invoke();
                 })));
 
-            EmitBody(fallback, depth + 1, With(guides, depth, ShellPalette.BlockBranch));
+            EmitBody(fallback, depth + 1, Ladder.With(guides, depth, ShellPalette.BlockBranch));
         }
 
         _ladder.AddChild(Row(ArmFooter(branch), depth, guides, numbered: false));
     }
 
-    /// <summary>
-    /// One row: the gutter number, the indent and its vertical rules, the block, and whatever
-    /// button the row carries on its right.
-    /// </summary>
-    private Control Row(
-        Control content,
-        int depth,
-        List<Guide>? guides,
-        bool numbered,
-        Control? trailing = null)
-    {
-        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 0);
-
-        var gutter = new Label
-        {
-            Text = numbered ? _number++.ToString() : string.Empty,
-            CustomMinimumSize = new Vector2(GutterWidth, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-            ThemeTypeVariation = ShellTheme.Note,
-        };
-        row.AddChild(gutter);
-
-        row.AddChild(new Indent(depth, guides));
-
-        content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        row.AddChild(content);
-
-        if (trailing is not null)
-        {
-            row.AddChild(trailing);
-        }
-
-        return row;
-    }
+    private Control Row(Control content, int depth, List<Guide>? guides, bool numbered, Control? trailing = null) =>
+        Ladder.Row(content, depth, guides, numbered ? _number++ : null, trailing);
 
     /// <summary>
     /// Moves or inserts a block. The removal happens before the insert and the index is corrected
@@ -348,31 +309,22 @@ public sealed partial class RuleCanvas : ScrollContainer
         Edited?.Invoke();
     }
 
-    private void Select(BlockView view)
+    private IReadOnlyList<Control> Slots(BlockSpec spec, IReadOnlyList<SlotValue> values) =>
+        spec.Slots.Zip(values, (slot, value) => SlotControl.Build(slot, value, () => Edited?.Invoke())).ToList();
+
+    private void Select(StatementDraft? statement, List<StatementDraft>? owner)
     {
-        _selection = view.Statement;
-        _selectionOwner = view.Body;
-
-        foreach (var child in _ladder.GetChildren())
+        _selection = statement;
+        _selectionOwner = owner;
+        foreach (var (view, drawn) in _blocks)
         {
-            if (child is not HBoxContainer row)
-            {
-                continue;
-            }
-
-            foreach (var cell in row.GetChildren())
-            {
-                if (cell is BlockView block)
-                {
-                    block.SetSelected(block.Statement is not null &&
-                                      ReferenceEquals(block.Statement, _selection));
-                }
-            }
+            view.SetSelected(ReferenceEquals(drawn, statement));
         }
     }
 
     private void Mark(BlockView block, StatementDraft statement, List<StatementDraft> owner)
     {
+        _blocks.Add((block, statement));
         if (!ReferenceEquals(statement, _selection))
         {
             return;
@@ -387,16 +339,16 @@ public sealed partial class RuleCanvas : ScrollContainer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
 
-        row.AddChild(SmallButton("+ ELSE IF", () =>
+        row.AddChild(Ladder.SmallButton("+ ELSE IF", () =>
         {
             branch.Arms.Add(new BranchArmDraft(
-                ProgramVocabulary.NewCondition(ConditionKind.StorageFillPercent)));
+                ProgramVocabulary.NewCondition(ConditionKind.ContactDistance)));
             Edited?.Invoke();
         }));
 
         if (branch.Otherwise is null)
         {
-            row.AddChild(SmallButton("+ ELSE", () =>
+            row.AddChild(Ladder.SmallButton("+ ELSE", () =>
             {
                 branch.Otherwise = new List<StatementDraft>();
                 Edited?.Invoke();
@@ -423,7 +375,7 @@ public sealed partial class RuleCanvas : ScrollContainer
         return button;
     }
 
-    private Control RemoveRule(RuleDraft rule) => SmallButton("REMOVE RULE", () =>
+    private Control RemoveRule(RuleDraft rule) => Ladder.SmallButton("REMOVE RULE", () =>
     {
         _program?.Rules.Remove(rule);
         Edited?.Invoke();
@@ -436,21 +388,11 @@ public sealed partial class RuleCanvas : ScrollContainer
     /// </summary>
     private Control? RemoveArm(BranchDraft branch, int index) => index == 0
         ? null
-        : SmallButton("REMOVE", () =>
+        : Ladder.SmallButton("REMOVE", () =>
         {
             branch.Arms.RemoveAt(index);
             Edited?.Invoke();
         });
-
-    private static Button SmallButton(string text, Action pressed)
-    {
-        var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.All };
-        ShellTheme.ApplyGlass(button);
-        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        button.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        button.Pressed += pressed;
-        return button;
-    }
 
     private static Label Notice(string text)
     {
@@ -466,40 +408,4 @@ public sealed partial class RuleCanvas : ScrollContainer
 
     private static Color Colour(BlockKind kind) =>
         kind == BlockKind.Control ? ShellPalette.BlockControl : ShellPalette.BlockBranch;
-
-    private static List<Guide> With(List<Guide>? guides, int column, Color colour)
-    {
-        var next = guides is null ? new List<Guide>() : new List<Guide>(guides);
-        next.Add(new Guide(column, colour));
-        return next;
-    }
-
-    /// <summary>A vertical rule to draw down this row, at the indent column it belongs to.</summary>
-    private readonly record struct Guide(int Column, Color Colour);
-
-    /// <summary>
-    /// The blank space to the left of a block, and the branch rules running through it. It draws
-    /// its own guides rather than each branch drawing a tall rect behind its body, because a tall
-    /// rect would have to be positioned against a layout that has not run yet.
-    /// </summary>
-    private sealed partial class Indent : Control
-    {
-        private readonly List<Guide> _guides;
-
-        public Indent(int depth, List<Guide>? guides)
-        {
-            _guides = guides is null ? new List<Guide>() : new List<Guide>(guides);
-            MouseFilter = MouseFilterEnum.Ignore;
-            CustomMinimumSize = new Vector2(depth * IndentWidth, 0);
-        }
-
-        public override void _Draw()
-        {
-            foreach (var guide in _guides)
-            {
-                DrawRect(
-                    new Rect2(guide.Column * IndentWidth, 0, GuideWidth, Size.Y), guide.Colour);
-            }
-        }
-    }
 }

@@ -34,71 +34,30 @@ public enum BlockKind
     Branch,
 }
 
-/// <summary>
-/// Every member names a field <see cref="Core.Simulation.WorldSnapshot"/> already carries. The
-/// spec's <c>TicksSinceRuleFired</c> and <c>ExecutorBlockedBy</c> are omitted here only because
-/// neither reads differently in an editor that never runs.
-/// </summary>
+/// <summary>The questions a bot's program can ask at a site.</summary>
 public enum ConditionKind
 {
-    StorageItemAmount,
-    StorageFillPercent,
-    VesselItemAmount,
-    VesselItemTrend,
-    ExecutorStatusIs,
-    ExecutorQueueLength,
-    EnergyReservePercent,
-
-    // The Mission domain, appended after the vessel's members, which keep their numbers. Nothing
-    // stores these by number (the mock persists nothing, and the demo's checkpoint writes the
-    // neutral MissionProgram by name), so the situation-specific blocks they replaced were removed
-    // rather than kept as words no block can author. Each reads an instrument, never an actor of
-    // the scenario (docs/superpowers/specs/2026-12-15-general-mission-vocabulary-design.md).
+    // Each reads an instrument, never an actor of the scenario
+    // (docs/superpowers/specs/2026-12-15-general-mission-vocabulary-design.md).
     ContactDistance,
     SelfHolds,
 }
 
-/// <summary>
-/// The whole language. Each member maps to one engine command in the real build; the mock issues
-/// none of them.
-/// </summary>
+/// <summary>What a bot's program can tell it to do at a site.</summary>
 public enum ActionKind
 {
-    Produce,
-    Transfer,
-    SetPriority,
-    Hold,
-    Reserve,
-
-    // The Mission domain, appended as the conditions are. Each operates a capability of the bot;
-    // none names a fitting's effect, because a fitting works the bot's target by itself.
+    // Each operates a capability of the bot; none names a fitting's effect, because a fitting works the
+    // bot's target by itself.
     Target,
     MoveToward,
     HoldPosition,
     ReturnToCraft,
 }
 
-public enum Comparison
-{
-    LessThan,
-    LessOrEqual,
-    Equal,
-    NotEqual,
-    GreaterOrEqual,
-    GreaterThan,
-}
-
 /// <summary>What a slot offers the player. Every slot is one of these — there is no free text.</summary>
 public enum SlotKind
 {
-    Item,
-    Storage,
-    Executor,
-    Schematic,
     Comparison,
-    ExecutorStatus,
-    Trend,
-    Toggle,
     Number,
 
     /// <summary>A subject's selector (<c>Nearest</c>, <c>Farthest</c>), offered from <c>CorridorWatch.Selectors</c>.</summary>

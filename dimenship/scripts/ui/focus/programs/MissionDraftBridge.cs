@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.ShellModel.Demo;
-using KernelComparison = Dimenship.Core.Programs.Comparison;
+using Dimenship.Core.Programs;
 
 namespace Dimenship.Ui;
 
@@ -110,7 +110,7 @@ public static class MissionDraftBridge
             ConditionKind.ContactDistance or ConditionKind.SelfHolds => new MissionCondition(
                 condition.Kind == ConditionKind.ContactDistance ? MissionConditionKind.ContactDistance : MissionConditionKind.SelfHolds,
                 SubjectOf(spec, slots),
-                Enum.TryParse<KernelComparison>(Slot(spec, slots, SlotKind.Comparison)?.Id, out var comparison) ? comparison : KernelComparison.LessThan,
+                Enum.TryParse<Comparison>(Slot(spec, slots, SlotKind.Comparison)?.Id, out var comparison) ? comparison : Comparison.LessThan,
                 (int)(Slot(spec, slots, SlotKind.Number)?.Number ?? 0),
                 Slot(spec, slots, SlotKind.Cargo)?.Id is { Length: > 0 } cargo ? cargo : null),
             _ => new MissionCondition(MissionConditionKind.Other),

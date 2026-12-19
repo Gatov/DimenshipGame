@@ -81,10 +81,10 @@ public static class ProgramBlocks
         Ask("storage is [n] % full", new StorageFillIs(Comparison.LessThan, 80));
         if (makes.Count > 0)
         {
-            Do("[product], [size]", new SetJob(makes[0], new JobSize(SizeKind.UpToNeed, 1)));
+            Do("= [product], [size]", new SetJob(makes[0], new JobSize(SizeKind.UpToNeed, 1)));
         }
 
-        Do("next ordered work, [size]", new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)));
+        Do("= next ordered work, [size]", new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)));
         Do("what job needs", new LoadJob(null));
         if (takes.Count > 0)
         {

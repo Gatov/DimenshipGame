@@ -233,10 +233,16 @@ the choice stays and the kernel's refusal speaks. Flags only accumulate, so a la
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
 (`MostUndos` 64), places are `ProgramPath`s, and `Faults` is `ProgramCheck`'s own. `Insert` and `Move` answer false and
 change nothing where the rule's kind does not take the step; a `Move`'s index is the gap the player sees, counted with
-the step still in place; taking out an `else if` keeps the choices after it. `Revert` is an edit like any other. `Apply`
+the step still in place; taking out an `else if` keeps the choices after it, and `MoveChoiceUp`
+swaps one with the choice above. `Revert` is an edit like any other. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
 **`ProgramBlocks`** is what can be dropped for a type and the controls on a step (`Slots`, changed by `With`, both by
 the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
-but always what the program already names. **`ProgramTargets`** lists what runs a program, the Evidence Bot among them
+but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
+the facility picked, the program shown (two choices, since showing a program changes no facility), and a draft per
+program, with at most one new program per kind. `Edit` on a built-in program tries the change first, then sends
+`CloneProgram` and makes it on the copy, so a drop that does not fit leaves no copy; `Apply` keeps the undo
+(`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
+`See` with every snapshot. **`ProgramTargets`** lists what runs a program, the Evidence Bot among them
 (`Facility` null), and the programs of a type with who runs each, unbuilt slots included, since the kernel refuses to
 delete a program for those too.

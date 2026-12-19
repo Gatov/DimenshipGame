@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -20,31 +19,31 @@ public sealed partial class BlockDropStrip : PanelContainer
 
     private const int IndicatorWidth = 2;
 
-    private readonly List<StatementDraft> _target;
+    private readonly Func<BlockDragData, Action?> _drops;
     private readonly bool _empty;
 
     private bool _hinted;
 
-    public BlockDropStrip(List<StatementDraft> target, bool empty)
+    /// <param name="drops">What letting go of a drag here does, or null to refuse it.</param>
+    /// <param name="empty">Whether the body has nothing in it, and so is drawn as a row that says so.</param>
+    public BlockDropStrip(Func<BlockDragData, Action?> drops, bool empty)
     {
-        _target = target;
+        _drops = drops;
         _empty = empty;
 
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(0, empty ? BlockView.RowHeight : FilledHeight);
     }
 
-    public Action<BlockDragData, List<StatementDraft>, int>? OnDropped { get; set; }
-
     public override void _Ready()
     {
-        AddThemeStyleboxOverride(
-            "panel", ShellTheme.Block(ShellPalette.BgBase, highlighted: false));
-
         if (!_empty)
         {
+            AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
             return;
         }
+
+        AddThemeStyleboxOverride("panel", ShellTheme.Block(ShellPalette.BgBase, highlighted: false));
 
         // Said in words, not implied by an empty space: a branch with nothing in it commands
         // nothing, and the player should be able to tell that from the canvas alone.
@@ -60,7 +59,7 @@ public sealed partial class BlockDropStrip : PanelContainer
 
     public override bool _CanDropData(Vector2 atPosition, Variant data)
     {
-        var accepts = Accepts(data);
+        var accepts = Drop(data) is not null;
 
         if (accepts != _hinted)
         {
@@ -73,21 +72,23 @@ public sealed partial class BlockDropStrip : PanelContainer
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
-        var payload = data.VariantType == Variant.Type.Object
-            ? data.AsGodotObject() as BlockDragData
-            : null;
-
+        var drop = Drop(data);
         _hinted = false;
         QueueRedraw();
-
-        if (payload is not null && payload.IsStatement && !payload.WouldOrphan(_target))
-        {
-            OnDropped?.Invoke(payload, _target, _target.Count);
-        }
+        drop?.Invoke();
     }
 
     public override void _Notification(int what)
     {
+        // The landing edge of a filled body is drawn only while something is being carried: a bar after every list
+        // is most of what a program at rest would show.
+        if (!_empty && what is (int)NotificationDragBegin or (int)NotificationDragEnd)
+        {
+            AddThemeStyleboxOverride("panel", what == NotificationDragBegin
+                ? ShellTheme.Block(ShellPalette.BgBase, highlighted: false)
+                : new StyleBoxEmpty());
+        }
+
         if ((what != NotificationDragEnd && what != NotificationMouseExit) || !_hinted)
         {
             return;
@@ -107,12 +108,6 @@ public sealed partial class BlockDropStrip : PanelContainer
         }
     }
 
-    private bool Accepts(Variant data)
-    {
-        var payload = data.VariantType == Variant.Type.Object
-            ? data.AsGodotObject() as BlockDragData
-            : null;
-
-        return payload is not null && payload.IsStatement && !payload.WouldOrphan(_target);
-    }
+    private Action? Drop(Variant data) =>
+        data.VariantType == Variant.Type.Object && data.AsGodotObject() is BlockDragData payload ? _drops(payload) : null;
 }

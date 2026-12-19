@@ -4,13 +4,28 @@ using Godot;
 
 namespace Dimenship.Ui;
 
+/// <summary>Where a drop lands on a block: before it, after it, or in its question's place.</summary>
+public enum DropHint
+{
+    None,
+    Before,
+    After,
+    Replace,
+}
+
+/// <summary>A drop a block would take: the mark to draw while the pointer is over it, and what letting go does.</summary>
+public sealed record BlockDrop(DropHint Hint, Action Land);
+
 /// <summary>
 /// One row of the rule ladder: a keyword cap, the slots its kind declares, and the drag and drop
 /// behaviour that makes the row authorable.
 /// <para>
 /// A block is dragged <b>by its keyword cap or its padding</b>, never by a slot — a slot's own
-/// control takes the press so that clicking a dropdown opens it instead of starting a drag. That is
-/// a deliberate division and one of the things this mock exists for the player to judge.
+/// control takes the press so that clicking a dropdown opens it instead of starting a drag.
+/// </para>
+/// <para>
+/// It knows no program. The canvas that builds it hands over its controls and answers what may be dropped on it,
+/// because a facility's program and the bot's preview are two models drawn with one block.
 /// </para>
 /// <para>
 /// Selection and focus are both a border colour change, following <see cref="NodeCard"/>: no glow,
@@ -27,13 +42,16 @@ public sealed partial class BlockView : PanelContainer
 
     private readonly BlockKind _kind;
     private readonly string _keyword;
-    private readonly IReadOnlyList<SlotSpec> _slots;
-    private readonly IReadOnlyList<SlotValue> _values;
+    private readonly IReadOnlyList<Control> _slots;
     private readonly string? _note;
     private readonly string? _words;
 
     private StyleBoxFlat? _resting;
     private StyleBoxFlat? _highlighted;
+    private StyleBoxFlat? _faulted;
+    private Label? _mark;
+    private string? _fault;
+    private bool _marked;
     private DropHint _hint;
     private bool _selected;
     private bool _focused;
@@ -41,15 +59,13 @@ public sealed partial class BlockView : PanelContainer
     public BlockView(
         BlockKind kind,
         string keyword,
-        IReadOnlyList<SlotSpec> slots,
-        IReadOnlyList<SlotValue> values,
+        IReadOnlyList<Control> slots,
         string? note = null,
         string? words = null)
     {
         _kind = kind;
         _keyword = keyword;
         _slots = slots;
-        _values = values;
         _note = note;
         _words = words;
 
@@ -58,44 +74,23 @@ public sealed partial class BlockView : PanelContainer
         CustomMinimumSize = new Vector2(0, RowHeight);
     }
 
-    /// <summary>Where a drop would land relative to this block.</summary>
-    private enum DropHint
-    {
-        None,
-        Before,
-        After,
-        Replace,
-    }
-
-    /// <summary>The statement this row stands for. Null on a row that is not itself a statement.</summary>
-    public StatementDraft? Statement { get; set; }
-
-    /// <summary>The list <see cref="Statement"/> sits in. Set together with it, or not at all.</summary>
-    public List<StatementDraft>? Body { get; set; }
+    /// <summary>What picking this row up carries. Null on a row that cannot be picked up, such as an <c>ELSE</c>.</summary>
+    public Func<BlockDragData>? Drag { get; init; }
 
     /// <summary>
-    /// Set on a row that holds a condition: a rule's <c>WHEN</c>, or a branch arm's <c>IF</c>.
-    /// Such a row takes a condition and nothing else — an action dropped on it is refused rather
-    /// than guessed at, because a drop that silently lands somewhere other than where the player
-    /// aimed is worse than one that does not land.
+    /// What a drag would do here, given how far down the row the pointer is, 0 at the top and 1 at the bottom. Null
+    /// refuses it: a drop that lands somewhere other than where the player aimed is worse than one that does not land.
     /// </summary>
-    public Action<ConditionDraft>? OnCondition { get; set; }
+    public Func<BlockDragData, float, BlockDrop?>? Drops { get; init; }
 
-    /// <summary>Called with the payload, the list it should land in, and the index it lands at.</summary>
-    public Action<BlockDragData, List<StatementDraft>, int>? OnDropped { get; set; }
-
-    /// <summary>Called after a slot has been written, so the canvas can record an undo entry.</summary>
-    public Action? OnEdited { get; set; }
-
-    public Action<BlockView>? OnSelected { get; set; }
-
-    /// <summary>True when this row can be picked up. A bare <c>ELSE</c> header cannot.</summary>
-    public bool Draggable => Statement is not null && Body is not null;
+    public Action? OnSelected { get; init; }
 
     public override void _Ready()
     {
         _resting = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
         _highlighted = ShellTheme.Block(ShellPalette.BgPanel, highlighted: true);
+        _faulted = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
+        _faulted.BorderColor = ShellPalette.StateFault;
 
         // Applied rather than assumed resting: a block may already have been marked selected by the
         // canvas that built it, before it ever entered the tree.
@@ -110,9 +105,9 @@ public sealed partial class BlockView : PanelContainer
             row.AddChild(Cap());
         }
 
-        for (var i = 0; i < _slots.Count && i < _values.Count; i++)
+        foreach (var slot in _slots)
         {
-            row.AddChild(SlotControl.Build(_slots[i], _values[i], () => OnEdited?.Invoke()));
+            row.AddChild(slot);
         }
 
         // A block with no slots has nothing else to say which block it is, so its sentence is its
@@ -126,6 +121,11 @@ public sealed partial class BlockView : PanelContainer
         {
             row.AddChild(Note(_note));
         }
+
+        _mark = Note("← LAST CHOICE");
+        _mark.AddThemeColorOverride("font_color", ShellPalette.Accent);
+        _mark.Visible = _marked;
+        row.AddChild(_mark);
 
         FocusEntered += () => SetFocused(true);
         FocusExited += () => SetFocused(false);
@@ -142,18 +142,44 @@ public sealed partial class BlockView : PanelContainer
         ApplyChrome();
     }
 
+    /// <summary>
+    /// Marks the block the program cannot run with, or clears it on null. The reason is its tooltip and stands beside
+    /// APPLY too, so the colour is never the only thing that says it.
+    /// </summary>
+    public void SetFault(string? reason)
+    {
+        if (_fault == reason)
+        {
+            return;
+        }
+
+        _fault = reason;
+        TooltipText = reason ?? string.Empty;
+        ApplyChrome();
+    }
+
+    /// <summary>Marks the line the facility's present job came from, in the words its inspector uses.</summary>
+    public void SetMarked(bool marked)
+    {
+        _marked = marked;
+        if (_mark is not null)
+        {
+            _mark.Visible = marked;
+        }
+    }
+
     public override void _GuiInput(InputEvent @event)
     {
         switch (@event)
         {
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }:
                 GrabFocus();
-                OnSelected?.Invoke(this);
+                OnSelected?.Invoke();
                 AcceptEvent();
                 break;
 
             case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }:
-                OnSelected?.Invoke(this);
+                OnSelected?.Invoke();
                 AcceptEvent();
                 break;
         }
@@ -161,29 +187,21 @@ public sealed partial class BlockView : PanelContainer
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (!Draggable)
+        if (Drag is null)
         {
             return default;
         }
 
-        var payload = new BlockDragData
-        {
-            Statement = Statement,
-            Body = Body,
-            Label = _keyword.Length > 0 ? _keyword : "BLOCK",
-        };
-
-        SetDragPreview(Preview(payload.Label));
+        SetDragPreview(Preview(_keyword.Length > 0 ? _keyword : "BLOCK"));
 
         // Through the implicit GodotObject conversion. Variant.From carries a generic constraint
         // the payload has no reason to satisfy.
-        return payload;
+        return Drag();
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data)
     {
-        var payload = Payload(data);
-        var hint = Resolve(payload, atPosition);
+        var hint = Resolve(data, atPosition)?.Hint ?? DropHint.None;
 
         if (hint != _hint)
         {
@@ -196,22 +214,9 @@ public sealed partial class BlockView : PanelContainer
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
-        var payload = Payload(data);
-        var hint = Resolve(payload, atPosition);
-
+        var drop = Resolve(data, atPosition);
         ClearHint();
-
-        switch (hint)
-        {
-            case DropHint.Replace when payload is not null:
-                OnCondition?.Invoke(payload.ToCondition());
-                break;
-
-            case DropHint.Before or DropHint.After when payload is not null:
-                var index = Body!.IndexOf(Statement!) + (hint == DropHint.After ? 1 : 0);
-                OnDropped?.Invoke(payload, Body!, index);
-                break;
-        }
+        drop?.Land();
     }
 
     /// <summary>
@@ -319,36 +324,10 @@ public sealed partial class BlockView : PanelContainer
     /// Null for anything that is not a block payload, which is how a drag from outside the editor
     /// is refused rather than crashed on.
     /// </summary>
-    private static BlockDragData? Payload(Variant data) =>
-        data.VariantType == Variant.Type.Object
-            ? data.AsGodotObject() as BlockDragData
+    private BlockDrop? Resolve(Variant data, Vector2 atPosition) =>
+        data.VariantType == Variant.Type.Object && data.AsGodotObject() is BlockDragData payload
+            ? Drops?.Invoke(payload, Size.Y > 0 ? atPosition.Y / Size.Y : 0)
             : null;
-
-    /// <summary>
-    /// Where this payload would land. A condition row takes conditions only; a statement row takes
-    /// anything that can be a statement, before it or after it by which half the pointer is in.
-    /// </summary>
-    private DropHint Resolve(BlockDragData? payload, Vector2 atPosition)
-    {
-        if (payload is null)
-        {
-            return DropHint.None;
-        }
-
-        if (OnCondition is not null)
-        {
-            return payload.IsCondition ? DropHint.Replace : DropHint.None;
-        }
-
-        if (Statement is null || Body is null || !payload.IsStatement)
-        {
-            return DropHint.None;
-        }
-
-        return payload.WouldOrphan(Body)
-            ? DropHint.None
-            : atPosition.Y > Size.Y / 2f ? DropHint.After : DropHint.Before;
-    }
 
     private void ClearHint()
     {
@@ -374,15 +353,15 @@ public sealed partial class BlockView : PanelContainer
 
     /// <summary>
     /// The override, not the stylebox, is what has to be deduped: it allocates. Silent before
-    /// <see cref="_Ready"/>, which builds the two styleboxes — the state is kept and applied there.
+    /// <see cref="_Ready"/>, which builds the styleboxes — the state is kept and applied there.
     /// </summary>
     private void ApplyChrome()
     {
-        if (_resting is null || _highlighted is null)
+        if (_resting is null || _highlighted is null || _faulted is null)
         {
             return;
         }
 
-        AddThemeStyleboxOverride("panel", _selected || _focused ? _highlighted : _resting);
+        AddThemeStyleboxOverride("panel", _selected || _focused ? _highlighted : _fault is not null ? _faulted : _resting);
     }
 }

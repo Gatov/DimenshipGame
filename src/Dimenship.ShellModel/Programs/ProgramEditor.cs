@@ -23,7 +23,7 @@ public sealed class ProgramEditor
     /// <summary>How many edits can be taken back.</summary>
     public const int MostUndos = 64;
 
-    private readonly IReadOnlyList<ProgramRule> _given;
+    private IReadOnlyList<ProgramRule> _given;
     private readonly List<IReadOnlyList<ProgramRule>> _undo = new();
     private readonly List<IReadOnlyList<ProgramRule>> _redo = new();
 
@@ -65,7 +65,7 @@ public sealed class ProgramEditor
     }
 
     /// <summary>The program this is a draft of, or null for one the vessel has not been given yet.</summary>
-    public ProgramId? Id { get; }
+    public ProgramId? Id { get; private set; }
 
     public FacilityType Type { get; }
 
@@ -177,6 +177,23 @@ public sealed class ProgramEditor
         }
     }
 
+    /// <summary>
+    /// Changes an <c>else if</c>'s place with the choice above it, each keeping what it does, since the order of the
+    /// choices is the program's order of importance. False for anything else.
+    /// </summary>
+    public bool MoveChoiceUp(string path)
+    {
+        if (ProgramPath.Step(Rules, path) is not Branch lower || !IsElseIf(Rules, path))
+        {
+            return false;
+        }
+
+        var above = Owner(path);
+        var upper = BranchAt(Rules, above);
+        Replace(above, new Branch(lower.If, lower.Then, new RuleStep[] { new Branch(upper.If, upper.Then, lower.Else) }));
+        return true;
+    }
+
     /// <summary>Adds an empty rule after the last of its kind, or at the end.</summary>
     public void AddRule(RuleKind kind)
     {
@@ -225,6 +242,16 @@ public sealed class ProgramEditor
     /// <summary>The command that gives the draft to the vessel, or null when there is nothing to give.</summary>
     public Command? Apply() =>
         Id is not { } id ? new AddProgram(Type, Name, Rules) : Changed ? new ChangeProgram(id, Rules) : null;
+
+    /// <summary>
+    /// The vessel took <see cref="Apply"/>'s command: the draft is now of this program as it stands. The edits before
+    /// it can still be undone, since a player most wants the way back just after trying a change.
+    /// </summary>
+    public void Applied(ProgramId id)
+    {
+        Id = id;
+        _given = Rules;
+    }
 
     private void Edit(IReadOnlyList<ProgramRule> rules)
     {

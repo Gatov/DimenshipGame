@@ -1,19 +1,20 @@
-using System.Collections.Generic;
+using System.Linq;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Programs;
 using Godot;
 
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The programming view: a library on the left, the rule ladder in the middle, the block palette on
-/// the right.
+/// The programming view (facility programs spec, Decision 9): whose program on the left, and beside it the editor of
+/// that program. A facility's is the one the vessel runs (<see cref="FacilityEditor"/>); the Evidence Bot's is still
+/// the preview it was (<see cref="MissionEditor"/>), which only its trip to the corridor reads.
 /// <para>
-/// <b>This is a concept mock.</b> It authors programs and nothing executes them. There is no
-/// runtime, no validator, no telemetry and no persistence — a program edited here changes nothing
-/// about the vessel, and closing the game forgets it. It exists to answer one question before the
-/// system underneath it is built: whether authoring a rule by dragging blocks into an indent
-/// ladder is pleasant to use.
+/// What is picked and every edit not applied is <see cref="ShellContext.ProgramScreen"/>'s and not this view's: the
+/// zone frees the view on every change, and a half-written program went with it.
 /// </para>
 /// <para>
 /// The panel identifier stays <c>doctrine</c> although the view is titled Programs: the identifier
@@ -24,108 +25,86 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class ProgramsFocus : PanelBase
 {
-    /// <summary>
-    /// Bounded, per the spec. Undo is per program and is discarded when the selection changes: a
-    /// player who edits three programs and expects Ctrl+Z to walk backwards across all three is
-    /// expecting a document model this editor does not have.
-    /// </summary>
-    private const int UndoLimit = 64;
+    private ShellContext _context = null!;
+    private ProgramScreen _screen = null!;
+    private HSplitContainer _split = null!;
+    private TargetList _list = null!;
+    private FacilityEditor? _facility;
+    private MissionEditor? _mission;
 
-    /// <summary>
-    /// The library the player edits, which is <see cref="ShellContext.Programs"/> and not this view's
-    /// own: the zone frees the view on every change, and a list built here lost every edit with it.
-    /// Empty until <see cref="OnMount"/> binds it.
-    /// </summary>
-    private List<ProgramDraft> _programs = new();
-    private readonly List<ProgramDraft> _undo = new();
-    private readonly List<ProgramDraft> _redo = new();
-
-    private ProgramList _library = null!;
-    private RuleCanvas _canvas = null!;
-    private Label _name = null!;
-    private Label _version = null!;
-
-    /// <summary>The draft as it stood before the edit in progress. What an undo entry is made of.</summary>
-    private ProgramDraft? _baseline;
-    private ShellContext? _context;
-    private int _selected;
+    /// <summary>The snapshot drawn, and the kind of facility it was drawn for.</summary>
+    private WorldSnapshot? _drawn;
+    private FacilityType? _type;
 
     public override PanelId Id => ShellRoot.DoctrineId;
 
     public override string Title => "Programs";
 
-    private ProgramDraft? Current =>
-        _selected >= 0 && _selected < _programs.Count ? _programs[_selected] : null;
-
     public override void _Ready()
     {
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        AddChild(column);
-
-        // Two nested splitters rather than three fixed columns, so the player can trade palette
-        // width for canvas width. The offsets are session-local: LayoutState describes zones, not
-        // the interior of a focus view, and widening it to carry one view's private geometry is how
-        // a layout format stops being about layout.
-        var outer = new HSplitContainer
+        // A splitter, so the player can trade the lists' width for the editor's. Its offset is session-local:
+        // LayoutState describes zones, not the interior of a focus view.
+        _split = new HSplitContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        column.AddChild(outer);
-
-        _library = new ProgramList
-        {
-            Chosen = Select,
-            NewRequested = AddProgram,
-        };
-        outer.AddChild(_library);
-
-        var inner = new HSplitContainer
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        outer.AddChild(inner);
-
-        inner.AddChild(Editor());
-        inner.AddChild(new BlockPalette());
+        AddChild(_split);
     }
 
     /// <summary>
-    /// Binds the parked library, then selects what was asked for: the program a pending key names,
-    /// else the one the view last showed, else the first. Selection waits for here rather than
-    /// <see cref="_Ready"/> because the library is the context's, and the context arrives only now.
-    /// The pending key is cleared whether or not it matched, so a stale request cannot reselect on a
-    /// later mount.
+    /// Opens on what was asked for, else on what was last picked. The pending key is cleared whether or not it
+    /// matched, so a stale request cannot pick again on a later mount.
     /// </summary>
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _programs = context.Programs ??= ProgramLibrary.Create();
+        var programs = context.Programs ??= ProgramLibrary.Create();
+        var kept = context.ProgramScreen is not null;
+        _screen = context.ProgramScreen ??= new ProgramScreen(ShellContent.Catalog, context.Actions.Execute);
 
-        var wanted = context.PendingProgramKey ?? context.SelectedProgramKey;
+        var wanted = context.PendingProgramKey ?? (kept ? null : context.SelectedProgramKey);
         context.PendingProgramKey = null;
+        if (wanted == CorridorWatch.Key)
+        {
+            _screen.PickBot();
+        }
 
-        var index = wanted is null ? -1 : _programs.FindIndex(one => one.Key == wanted);
-        Select(index >= 0 ? index : 0);
+        _list = new TargetList
+        {
+            BotProgram = programs[0].Name,
+            Picked = facility => Press(() => _screen.Pick(facility)),
+            BotPicked = () => Press(_screen.PickBot),
+            Shown = program => Press(() => _screen.Show(program)),
+            NewShown = () => Press(_screen.New),
+        };
+        _split.AddChild(_list);
+        NameTheProgram();
     }
 
     /// <summary>
-    /// Nothing. The mock reads no live state: a program here commands nothing, so there is nothing
-    /// about the vessel for it to be out of date with. The real view reads the snapshot to offer
-    /// live targets and to gate activation on TimeFlow.
+    /// Draws again only when the programs, who runs them or what can be made has changed, since a tick that rebuilt a
+    /// block would take the focus from the number being typed in it. Any other snapshot only moves the job's mark.
     /// </summary>
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
+        var same = _drawn is { } drawn && Same(drawn, snapshot);
+        _screen.See(snapshot);
+        if (same)
+        {
+            _drawn = snapshot;
+            _facility?.MarkJob();
+            return;
+        }
+
+        Redraw(snapshot, afresh: _drawn is null || !_drawn.UnlockedRecipes.SequenceEqual(snapshot.UnlockedRecipes));
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         // A briefing or the settings menu over this view holds the shell's accelerators off, and an
         // edit key must obey it: Ctrl+Z under a debrief would silently undo the fix just made.
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key
-            || _context?.Actions.Suspended == true)
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key || _context.Actions.Suspended)
         {
             return;
         }
@@ -133,206 +112,78 @@ public sealed partial class ProgramsFocus : PanelBase
         switch (key.Keycode)
         {
             case Key.Delete when !key.CtrlPressed:
-                if (_canvas.DeleteSelection())
+                if (_mission?.DeleteSelection() ?? _facility?.DeleteSelection() ?? false)
                 {
-                    RecordEdit();
                     AcceptEvent();
                 }
 
                 break;
 
             case Key.Z when key.CtrlPressed:
-                Step(_undo, _redo);
+                _mission?.Undo();
+                _facility?.Undo();
                 AcceptEvent();
                 break;
 
             case Key.Y when key.CtrlPressed:
-                Step(_redo, _undo);
+                _mission?.Redo();
+                _facility?.Redo();
                 AcceptEvent();
                 break;
         }
     }
 
-    private Control Editor()
+    private static bool Same(WorldSnapshot one, WorldSnapshot other) =>
+        one.Programs.SequenceEqual(other.Programs)
+        && one.Executors.Select(e => (e.Id, e.Program, e.Built, e.Label)).SequenceEqual(other.Executors.Select(e => (e.Id, e.Program, e.Built, e.Label)))
+        && one.UnlockedRecipes.SequenceEqual(other.UnlockedRecipes);
+
+    private void Press(System.Action press)
     {
-        var column = new VBoxContainer
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-
-        column.AddChild(Header());
-        column.AddChild(Tabs());
-        column.AddChild(ShellTheme.Divider());
-
-        _canvas = new RuleCanvas { Edited = RecordEdit };
-        column.AddChild(_canvas);
-
-        return column;
+        press();
+        Redraw(_drawn!, afresh: false);
     }
 
-    private Control Header()
+    private void Redraw(WorldSnapshot snapshot, bool afresh)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-
-        var caption = ShellTheme.Text("PROGRAM:", ShellTheme.Caption);
-        row.AddChild(caption);
-
-        _name = new Label
+        _drawn = snapshot;
+        NameTheProgram();
+        _list.Refresh(_screen, snapshot);
+        if (_screen.OnBot)
         {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            ThemeTypeVariation = ShellTheme.Heading,
-        };
-        row.AddChild(_name);
-
-        var chip = new PanelContainer();
-        chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: false));
-        _version = new Label();
-        _version.ThemeTypeVariation = ShellTheme.Micro;
-        chip.AddChild(_version);
-        row.AddChild(chip);
-
-        // Stated in words beside the control, not left as a greyed button the player has to guess
-        // at. Activation is disabled because there is nothing to activate into — the runtime this
-        // mock exists to justify has not been built.
-        var reason = ShellTheme.Text("CONCEPT — NO RUNTIME TO ACTIVATE INTO", ShellTheme.Caption);
-        row.AddChild(reason);
-
-        var activate = new Button
-        {
-            Text = "ACTIVATE",
-            Disabled = true,
-            FocusMode = FocusModeEnum.None,
-        };
-        row.AddChild(activate);
-
-        return row;
-    }
-
-    /// <summary>
-    /// <c>RULES</c> and the five tabs whose subsystems do not exist, rendered disabled rather than
-    /// hidden so their positions stay where they will be when those subsystems ship.
-    /// </summary>
-    private static Control Tabs()
-    {
-        var strip = new HBoxContainer();
-        strip.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-
-        strip.AddChild(Tab("RULES", active: true));
-
-        foreach (var title in new[] { "PARAMETERS", "NOTES", "VARIABLES", "PERMISSIONS", "FUNCTIONS" })
-        {
-            strip.AddChild(Tab(title, active: false));
-        }
-
-        return strip;
-    }
-
-    private static Button Tab(string text, bool active)
-    {
-        var tab = new Button
-        {
-            Text = text,
-            Disabled = !active,
-            FocusMode = active ? FocusModeEnum.All : FocusModeEnum.None,
-        };
-
-        ShellTheme.ApplyGlass(tab);
-        tab.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
-        tab.AddThemeColorOverride("font_disabled_color", ShellPalette.TextFaint);
-
-        if (active)
-        {
-            tab.AddThemeStyleboxOverride(
-                "normal", ShellTheme.Block(ShellPalette.BgGlass, highlighted: true));
-            tab.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
-        }
-
-        return tab;
-    }
-
-    private void Select(int index)
-    {
-        _selected = index;
-        _undo.Clear();
-        _redo.Clear();
-        _baseline = Current?.Clone();
-
-        if (_context is not null)
-        {
-            _context.SelectedProgramKey = Current?.Key;
-        }
-
-        _canvas.SetProgram(Current);
-        RefreshHeader();
-        _library.Refresh(_programs, _selected);
-    }
-
-    private void AddProgram()
-    {
-        _programs.Add(ProgramLibrary.Empty(_programs.Count + 1));
-        Select(_programs.Count - 1);
-    }
-
-    /// <summary>
-    /// Records the state as it was before this edit, then redraws. The baseline is what makes an
-    /// undo entry possible at all: the draft is mutated in place by whatever control changed it, so
-    /// by the time this is called the only copy of the previous state is the one kept here.
-    /// </summary>
-    private void RecordEdit()
-    {
-        if (Current is null)
-        {
-            return;
-        }
-
-        if (_baseline is not null)
-        {
-            _undo.Add(_baseline);
-
-            if (_undo.Count > UndoLimit)
+            if (_mission is null)
             {
-                _undo.RemoveAt(0);
+                Drop(ref _facility);
+                _mission = new MissionEditor(_context.Programs!);
+                _split.AddChild(_mission);
             }
-        }
 
-        _redo.Clear();
-        _baseline = Current.Clone();
-
-        _canvas.Rebuild();
-        RefreshHeader();
-        _library.Refresh(_programs, _selected);
-    }
-
-    /// <summary>
-    /// Undo and redo are the same move in opposite directions: take the top of one stack, push what
-    /// is on screen onto the other, and swap the draft the library holds.
-    /// </summary>
-    private void Step(List<ProgramDraft> from, List<ProgramDraft> to)
-    {
-        if (from.Count == 0 || Current is null)
-        {
             return;
         }
 
-        var restored = from[^1];
-        from.RemoveAt(from.Count - 1);
-        to.Add(Current.Clone());
+        if (_facility is null)
+        {
+            Drop(ref _mission);
+            _facility = new FacilityEditor(_screen) { Pressed = () => Redraw(_drawn!, afresh: false) };
+            _split.AddChild(_facility);
+            afresh = true;
+        }
 
-        _programs[_selected] = restored;
-        _baseline = restored.Clone();
-
-        _canvas.SetProgram(restored);
-        RefreshHeader();
-        _library.Refresh(_programs, _selected);
+        afresh |= _type != _screen.Type;
+        _type = _screen.Type;
+        _facility.Refresh(snapshot, afresh);
     }
 
-    private void RefreshHeader()
+    private void Drop<T>(ref T? editor) where T : Node
     {
-        _name.Text = Current?.Name ?? "—";
-        _version.Text = Current?.Version ?? "—";
+        if (editor is not null)
+        {
+            _split.RemoveChild(editor);
+            editor.QueueFree();
+            editor = null;
+        }
     }
+
+    /// <summary>Says whether Corridor Watch is the program on screen, which the demo's director reads.</summary>
+    private void NameTheProgram() => _context.SelectedProgramKey = _screen.OnBot ? CorridorWatch.Key : null;
 }

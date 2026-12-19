@@ -207,4 +207,26 @@ public class ProgramEditorTests
             Assert.That(ProgramEditor.For(program).Faults(Vessel.Catalog), Is.Empty, program.Label);
         }
     }
+
+    [Test]
+    public void AnElseIfMovedUp_ChangesPlacesWithTheChoiceAboveIt()
+    {
+        var editor = ProgramEditor.For(Shipped("basic_reactor"));
+        var metals = new ItemId("basic_metals");
+        const string first = "rules[0].body[0].then[0]";
+        var before = Text(editor);
+
+        Assert.That(editor.MoveChoiceUp($"{first}.else[0]"), Is.True);
+        Assert.That(((Branch)ProgramPath.Step(editor.Rules, first)!).If, Is.EqualTo(new NeedIs(new ItemId("technical_materials"), Comparison.GreaterThan, 0)));
+        Assert.That(((Branch)ProgramPath.Step(editor.Rules, $"{first}.else[0]")!).If, Is.EqualTo(new NeedIs(metals, Comparison.GreaterThan, 0)));
+        Assert.That(Text(editor), Has.Length.EqualTo(before.Length).And.EquivalentTo(before.Select(Swapped)), "each with what it does, and the third choice where it was");
+        Assert.That(editor.Faults(Vessel.Catalog), Is.Empty);
+
+        Assert.That(editor.MoveChoiceUp(first), Is.False, "an if has nothing above it to change places with");
+
+        // The first line of a chain is written "if" whichever question it asks.
+        static string Swapped(string line) =>
+            line.Contains("need Basic Metals") && line.TrimStart().StartsWith("if", StringComparison.Ordinal) ? line.Replace("if need Basic Metals", "if need Technical Materials")
+            : line.Contains("else if need Technical Materials") ? line.Replace("Technical Materials", "Basic Metals") : line;
+    }
 }
