@@ -916,7 +916,7 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// Opens the lawyer's plate (<see cref="StoryPlates.Lawyer"/>) on the campaign intro's glass over
+    /// Opens the lawyer's plate (<see cref="StoryChats.Lawyer"/>) on the campaign intro's glass over
     /// the centre view, paused and with the keys held, as <see cref="OpenIntro"/> is, and with GO TO
     /// LAUNCH PAD beside CONTINUE. The plate is held in <see cref="_intro"/>, so it is one more surface
     /// <see cref="KeysHeld"/> knows and the intro, the launch screen and the plate itself cannot open
@@ -940,14 +940,16 @@ public sealed partial class ShellRoot : Control
         _driver.Pause();
         _actions.Suspended = true;
 
+        var chat = StoryChats.Lawyer;
         var overlay = new CampaignIntro(
-            StoryPlates.Lawyer,
+            new ScenarioIntro(chat.Kicker, chat.Title, System.Array.Empty<IntroParagraph>()),
             _centre,
             pace,
             Settings.Current.Graphics.ReduceMotion,
             closeText: "CONTINUE",
             commandText: Labels.GoToLaunchPad,
-            note: "VESSEL MENU \u203a LAWYER'S REQUEST SHOWS THIS AGAIN");
+            note: "VESSEL MENU \u203a LAWYER'S REQUEST SHOWS THIS AGAIN",
+            chat: chat);
         var commanded = false;
         overlay.Commanded += () => commanded = true;
         overlay.Closed += () =>

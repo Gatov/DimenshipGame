@@ -15,23 +15,23 @@ namespace Dimenship.ShellModel.Tests;
 public class PublisherDemoTests
 {
     [Test]
-    public void TheDemo_HasItsTenBeats_InOrder()
+    public void TheDemo_HasItsElevenBeats_InOrder()
     {
         var beats = PublisherDemo.Beats;
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
-            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "watch", "lead", "prepare", "reply",
+            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "reply",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
-            BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Plate,
-            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Directive, BeatKind.Plate,
+            BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
+            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Chat,
         }));
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
             Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 0, 1, 3, 0, 4, 0 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 0, 1, 3, 0, 0, 4, 0 }));
     }
 
     [Test]
@@ -40,10 +40,24 @@ public class PublisherDemoTests
         var beats = PublisherDemo.Beats;
 
         Assert.That(beats[^1].Id, Is.EqualTo("reply"));
-        Assert.That(beats[^1].Kind, Is.EqualTo(BeatKind.Plate));
-        Assert.That(beats[^1].Art, Is.EqualTo(new[] { "demo/lawyer.svg" }));
-        Assert.That(beats[^1].Body, Has.Count.EqualTo(1));
-        Assert.That(beats[^1].Body[0], Does.StartWith("Mara: \u201cThe cleaner remembers that corridor"));
+        Assert.That(beats[^1].Kind, Is.EqualTo(BeatKind.Chat));
+    }
+
+    /// <summary>
+    /// A chat beat is its chat and the drawing beside it, and nothing else: the words are the chat's, so a body beside
+    /// them would be a second copy nobody draws.
+    /// </summary>
+    [Test]
+    public void EveryChatBeat_CarriesItsChat_AndItsDrawing()
+    {
+        var chats = PublisherDemo.Beats.Where(b => b.Kind == BeatKind.Chat).ToList();
+
+        Assert.That(chats.Select(b => b.Chat), Is.EqualTo(new[] { StoryChats.Lawyer, StoryChats.Answer, StoryChats.Reply }));
+        Assert.That(chats.Select(b => b.Art), Is.All.EqualTo(new[] { "demo/lawyer.svg" }));
+        Assert.That(chats.Select(b => b.Body), Is.All.Empty);
+        Assert.That(chats.SelectMany(b => b.Objectives), Is.Empty);
+        Assert.That(chats.Select(b => b.Hint), Is.All.Null);
+        Assert.That(PublisherDemo.Beats.Where(b => b.Kind != BeatKind.Chat).Select(b => b.Chat), Is.All.Null);
     }
 
     [Test]
@@ -126,36 +140,14 @@ public class PublisherDemoTests
         Assert.That(home.Done(With(oneBotBefore, twoBotsAfter with { Phase = MissionPhase.Delivered })), Is.True);
     }
 
-    /// <summary>
-    /// The lawyer's plate is now built from the campaign's copy (<c>StoryPlates.Lawyer</c>), and the
-    /// demo must not notice: the same sentence, the same drawing, no kicker, title or objective, so the
-    /// checkpoints and a rehearsal see the beat they saw before the copy moved.
-    /// </summary>
     [Test]
-    public void OnlyTheLawyersPlate_RecordsAStoryFlag_AndItIsTheLawyersRequest()
+    public void OnlyTheLawyersChat_RecordsAStoryFlag_AndItIsHerRequest()
     {
         // Campaign has the story's locks on, and the day-behind site waits for this flag: acknowledging her
-        // plate is what opens it, as the campaign's own lawyer plate does on its first close.
+        // chat is what opens it, as the same chat on the campaign's glass does on its first close.
         Assert.That(
             PublisherDemo.Beats.Where(b => b.RecordsFlag is not null).Select(b => (b.Id, b.RecordsFlag)),
             Is.EqualTo(new[] { ("lawyer", (string?)LawyerRequest.Flag) }));
-    }
-
-    [Test]
-    public void TheLawyersPlate_IsUnchanged_ByComingFromTheSharedCopy()
-    {
-        var lawyer = PublisherDemo.Beats.Single(b => b.Id == "lawyer");
-
-        Assert.That(lawyer.Kind, Is.EqualTo(BeatKind.Plate));
-        Assert.That(lawyer.Kicker, Is.Empty);
-        Assert.That(lawyer.Title, Is.Empty);
-        Assert.That(lawyer.Body, Is.EqualTo(new[]
-        {
-            "A message, stretched thin across the strata, from Mara Quell, my lawyer: \u201cThey close the case at dawn, home time. Bring me something real.\u201d",
-        }));
-        Assert.That(lawyer.Objectives, Is.Empty);
-        Assert.That(lawyer.Hint, Is.Null);
-        Assert.That(lawyer.Art, Is.EqualTo(new[] { "demo/lawyer.svg" }));
     }
 
     [Test]

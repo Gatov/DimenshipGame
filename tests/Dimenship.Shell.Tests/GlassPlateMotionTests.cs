@@ -84,4 +84,21 @@ public class GlassPlateMotionTests
             GlassPlateMotion.Total(later, Plate, 4, 4) - GlassPlateMotion.Total(Glass, Plate, 4, 4),
             Is.EqualTo(GlassMotion.Total(later, false) - GlassMotion.Total(Glass, false)));
     }
+
+    [Test]
+    public void AChatOnGlass_PlaysTheSameHolds_AfterTheRise()
+    {
+        var holds = new[] { 1_200, 3_600 };
+
+        Assert.That(
+            GlassPlateMotion.Total(Glass, Plate, 1, 3, holds),
+            Is.EqualTo(Settles + PlateSequence.Total(Plate, 1, 3, holds)));
+        foreach (var into in new long[] { 0, 850, 2_049, 2_050, 5_800, 5_801 })
+        {
+            Assert.That(
+                GlassPlateMotion.At(Glass, Plate, 1, 3, Settles + into, holds).Plate,
+                Is.EqualTo(PlateSequence.At(Plate, 1, 3, into, holds)),
+                $"{into} ms after the glass settles");
+        }
+    }
 }

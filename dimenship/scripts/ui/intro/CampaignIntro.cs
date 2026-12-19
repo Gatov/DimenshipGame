@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Story;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -15,8 +16,8 @@ namespace Dimenship.Ui;
 /// and then the paragraphs play as a plate does, each drawing traced and its sentence lit in turn
 /// (<see cref="GlassPlateMotion"/>). BEGIN closes it.
 /// <para>
-/// The lawyer's plate (launch holoscreen spec, Decision 10) is told on the same glass: a plate is
-/// what an intro is, and a second overlay for it would be a second rendering of the story to drift.
+/// The lawyer's chat (launch holoscreen spec, Decision 10) is told on the same glass, its messages where an
+/// intro's sentences stand: a plate is what an intro is, and a second overlay for it would be a second rendering of the story to drift.
 /// It closes on CONTINUE rather than BEGIN, and offers a command beside it, GO TO LAUNCH PAD, which
 /// raises <see cref="Commanded"/> and then closes as the close button does, so the caller learns which
 /// way the player left before it learns that they left. The caller does what the command means; the
@@ -64,6 +65,7 @@ public sealed partial class CampaignIntro : Control
     private readonly string _closeText;
     private readonly string? _commandText;
     private readonly string _note;
+    private readonly StoryChat? _chat;
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -94,6 +96,10 @@ public sealed partial class CampaignIntro : Control
     /// Introduction, and a plate with its own menu entry says that entry instead, because a note
     /// pointing at the intro under the lawyer's message would send the player to the wrong story.
     /// </param>
+    /// <param name="chat">
+    /// A chat to tell in place of <paramref name="intro"/>'s paragraphs, which are then not read: the lawyer's. Its
+    /// messages arrive one at a time and stay as long as each takes to read, as they do on the demo's plate.
+    /// </param>
     public CampaignIntro(
         ScenarioIntro intro,
         Control frame,
@@ -101,7 +107,8 @@ public sealed partial class CampaignIntro : Control
         bool whole,
         string closeText = "BEGIN",
         string? commandText = null,
-        string note = "VESSEL MENU \u203a INTRODUCTION SHOWS THIS AGAIN")
+        string note = "VESSEL MENU \u203a INTRODUCTION SHOWS THIS AGAIN",
+        StoryChat? chat = null)
     {
         _intro = intro;
         _frame = frame;
@@ -110,6 +117,7 @@ public sealed partial class CampaignIntro : Control
         _closeText = closeText;
         _commandText = commandText;
         _note = note;
+        _chat = chat;
         Name = "CampaignIntro";
     }
 
@@ -176,9 +184,17 @@ public sealed partial class CampaignIntro : Control
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        _plate.Bind(
-            _intro.Body.Where(p => p.Art is not null).Select(p => StoryArt.PathOf(p.Art!)).ToList(),
-            _intro.Body.Select(p => p.Text).ToList());
+        if (_chat is not null)
+        {
+            _plate.BindChat(new[] { StoryArt.PathOf(_chat.Art) }, _chat.Lines);
+        }
+        else
+        {
+            _plate.Bind(
+                _intro.Body.Where(p => p.Art is not null).Select(p => StoryArt.PathOf(p.Art!)).ToList(),
+                _intro.Body.Select(p => p.Text).ToList());
+        }
+
         column.AddChild(_plate);
 
         // Wider with two buttons: each draws its corner brackets just outside itself, and at the
@@ -229,7 +245,7 @@ public sealed partial class CampaignIntro : Control
 
     public override void _ExitTree() => _frame.ItemRectChanged -= Place;
 
-    private long Total => GlassPlateMotion.Total(_pace, PlatePace.Default, _plate.Arts, _plate.Lines);
+    private long Total => GlassPlateMotion.Total(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _chat?.HoldsMs);
 
     /// <summary>
     /// Finishes a reveal on any press, ahead of the GUI, and closes a whole intro on Esc. An echo is
@@ -285,7 +301,7 @@ public sealed partial class CampaignIntro : Control
     /// </summary>
     private void Drive()
     {
-        var moment = GlassPlateMotion.At(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _elapsedMs);
+        var moment = GlassPlateMotion.At(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _elapsedMs, _chat?.HoldsMs);
         var glass = moment.Glass;
 
         _scrim.Modulate = new Color(Colors.White, glass.RisePermille / 1000f);

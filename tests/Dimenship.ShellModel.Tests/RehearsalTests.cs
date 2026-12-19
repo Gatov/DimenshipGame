@@ -45,7 +45,7 @@ public class RehearsalTests
         Assert.That(RehearsalTargets.D1.Select(t => t.BeatIds), Is.EqualTo(new[]
         {
             new[] { "intro" }, new[] { "build_pad" }, new[] { "extraction_bot" }, new[] { "rift" }, new[] { "lawyer" },
-            new[] { "evidence_bot" }, new[] { "watch", "lead" }, new[] { "prepare" }, new[] { "reply" },
+            new[] { "evidence_bot" }, new[] { "watch", "lead", "answer" }, new[] { "prepare" }, new[] { "reply" },
         }));
     }
 

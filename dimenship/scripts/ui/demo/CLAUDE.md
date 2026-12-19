@@ -27,8 +27,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `DemoOverlay.HoldsInput` before it releases the flag. As it starts holding, the overlay calls
   `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
   F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
-  every close passes them. The four story plates' sentences (intro,
-  lawyer, lead, Mara's reply) are the story's, from `docs/Story v0.1.md`; the
+  every close passes them. The plates' sentences (intro,
+  lead) and the three chats with Mara are the story's, from `docs/Story v0.1.md`; the
   directives and hints are authored copy. **The demo ends by waiting on
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
@@ -36,10 +36,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 6
   (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
   checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
-  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (440: the playthrough's gap plus `PresenterTicks`, measured on the
+  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (460: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
   F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
-  `storyPending`), and the demo ends on her reply's plate. **A demo trip
+  `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the
+  `answer` chat, which is what `PresenterTicks` (100) grew by. **A demo trip
   plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
   spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
   renderings of one trip would drift and the meeting would show a view the game does not have.
@@ -127,7 +128,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   glass never also acknowledges. Space finishes it and still pauses, and F5 to F8 pass through to the
   presenter kit untouched. A plate draws each path in `Beat.Art` as a `LaserArt` stacked in one
   720x405 frame, so the intro's four drawings, each in its own quarter of the canvas, build up into
-  one strip. **The demo's opaque plate scales with the window** (`StoryPlate.Fit`): frame, column and
+  one strip. **A chat is drawn on the same plate** (`View.Plate`, `StoryPlate`'s second `PlateFrame`, `beside`): the title, the
+  drawing on the left, and on the right each message as its speaker's name, `HOME 22:10` and the words, `ME` in `Accent` and
+  `MARA` in `Projection`. It is watched: messages arrive one at a time and stay, a press shows it whole and is spent there, and
+  CONTINUE comes after the last. `FitChat` trades the drawing's width for the messages' until title, messages and CONTINUE
+  stand on the screen. **The demo's opaque plate scales with the window** (`StoryPlate.Fit`): frame, column and
   type are laid out for 1280x720 and grow with it up to twice that, and the drawing gives up height
   (to half) before the sentences or CONTINUE leave the screen, because at a fixed 720x405 and 20-pixel
   type the lawyer and the evidence filled a third of a 1080p screen. It plays `PlateSequence`'s

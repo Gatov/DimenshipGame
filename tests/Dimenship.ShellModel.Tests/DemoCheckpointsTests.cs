@@ -31,7 +31,7 @@ public class DemoCheckpointsTests
         Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
         {
             "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-lawyer", "05-evidence_bot",
-            "06-watch", "07-lead", "08-prepare", "09-reply",
+            "06-watch", "07-lead", "08-answer", "09-prepare", "10-reply",
         }));
     }
 
@@ -46,9 +46,10 @@ public class DemoCheckpointsTests
     {
         var submitted = Recorded().ToDictionary(c => c.Stem, c => DemoCheckpointFile.Read(c.Demo).Checkpoint!.Director.LeadSubmittedAt);
 
-        Assert.That(submitted["08-prepare"], Is.Not.Null);
-        Assert.That(submitted["09-reply"], Is.EqualTo(submitted["08-prepare"]));
-        Assert.That(submitted.Where(s => s.Key is not ("08-prepare" or "09-reply")).Select(s => s.Value), Is.All.Null);
+        Assert.That(submitted["08-answer"], Is.Not.Null);
+        Assert.That(submitted["09-prepare"], Is.EqualTo(submitted["08-answer"]));
+        Assert.That(submitted["10-reply"], Is.EqualTo(submitted["08-answer"]));
+        Assert.That(submitted.Where(s => s.Key is not ("08-answer" or "09-prepare" or "10-reply")).Select(s => s.Value), Is.All.Null);
     }
 
     [Test]

@@ -12,6 +12,23 @@ public sealed record PlatePace(int TraceMs, int FlickerMs, int HoldMs)
 }
 
 /// <summary>
+/// How long a chat's message stays before the next one comes (demo wins Mara over spec, Decision 4). A plate's sentences
+/// share one hold; a chat's lines run from four words to twenty, and one hold for all would leave the short ones standing
+/// and rush the long ones. The two numbers are tuned here, in one line each.
+/// </summary>
+public static class ChatPace
+{
+    /// <summary>Reading time for a character.</summary>
+    public const int PerCharacterMs = 45;
+
+    /// <summary>The least a message stays, so a line of two words is still seen to arrive.</summary>
+    public const int LeastMs = 1_200;
+
+    /// <summary>The hold after a message of <paramref name="characters"/> characters.</summary>
+    public static int HoldMs(int characters) => Math.Max(LeastMs, Math.Max(0, characters) * PerCharacterMs);
+}
+
+/// <summary>
 /// One instant of a plate's sequence. <see cref="Step"/> is the step under way, whose drawing and
 /// sentence are the current ones; earlier drawings are whole and earlier sentences on. When
 /// <see cref="Done"/> it is one past the last step and both permille read 1000.
@@ -68,8 +85,12 @@ public static class PlateShift
 /// </summary>
 public static class PlateSequence
 {
-    /// <summary>The whole sequence in milliseconds, with no hold after the last step.</summary>
-    public static long Total(PlatePace pace, int arts, int lines)
+    /// <summary>
+    /// The whole sequence in milliseconds, with no hold after the last step. <paramref name="holdsMs"/> is a chat's: the
+    /// hold after step <c>i</c>, in place of the pace's one hold for all (<see cref="ChatPace"/>). Null, and a step past
+    /// its end, hold as a plate does.
+    /// </summary>
+    public static long Total(PlatePace pace, int arts, int lines, IReadOnlyList<int>? holdsMs = null)
     {
         var steps = Steps(arts, lines);
         if (steps == 0)
@@ -77,10 +98,10 @@ public static class PlateSequence
             return 0;
         }
 
-        long total = Math.Max(0, steps - 1) * ShellMath.Duration(pace.HoldMs);
+        long total = 0;
         for (var step = 0; step < steps; step++)
         {
-            total += Active(pace, step < arts, step < lines);
+            total += Active(pace, step < arts, step < lines) + (step == steps - 1 ? 0 : Hold(pace, holdsMs, step));
         }
 
         return total;
@@ -92,17 +113,16 @@ public static class PlateSequence
     /// so a step's drawing never waits on a sentence that is not there. With no drawings and no
     /// sentences the sequence is done at once.
     /// </summary>
-    public static PlateMoment At(PlatePace pace, int arts, int lines, long elapsedMs)
+    public static PlateMoment At(PlatePace pace, int arts, int lines, long elapsedMs, IReadOnlyList<int>? holdsMs = null)
     {
         var steps = Steps(arts, lines);
         var elapsed = Math.Max(0, elapsedMs);
 
-        if (elapsed >= Total(pace, arts, lines))
+        if (elapsed >= Total(pace, arts, lines, holdsMs))
         {
             return new PlateMoment(steps, 1000, 1000, true);
         }
 
-        var hold = ShellMath.Duration(pace.HoldMs);
         var start = 0L;
 
         for (var step = 0; step < steps; step++)
@@ -111,6 +131,7 @@ public static class PlateSequence
             var hasLine = step < lines;
             var active = Active(pace, hasArt, hasLine);
             var into = elapsed - start;
+            var hold = Hold(pace, holdsMs, step);
 
             if (into < active + (step == steps - 1 ? 0 : hold))
             {
@@ -134,6 +155,9 @@ public static class PlateSequence
 
         return new PlateMoment(steps, 1000, 1000, true);
     }
+
+    private static long Hold(PlatePace pace, IReadOnlyList<int>? holdsMs, int step) =>
+        ShellMath.Duration(holdsMs is not null && step < holdsMs.Count ? holdsMs[step] : pace.HoldMs);
 
     private static int Steps(int arts, int lines) => Math.Max(Math.Max(0, arts), Math.Max(0, lines));
 

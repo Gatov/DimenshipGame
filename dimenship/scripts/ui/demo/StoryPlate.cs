@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Godot;
@@ -32,6 +33,12 @@ namespace Dimenship.Ui;
 /// lawyer and the evidence filled a third of a 1080p screen and read as a caption in an empty room.
 /// </para>
 /// <para>
+/// <b>A chat is a plate too</b> (<see cref="Beat.Chat"/>): its drawing on the left and its messages on the right, under
+/// who it is with, in a second frame, because the sentences of a plate stand under a drawing and six messages would not.
+/// Everything else about it is the plate's: it plays by itself, message by message, each staying as long as it takes to
+/// read (<see cref="ChatPace"/>), a press shows it whole, and CONTINUE comes after the last.
+/// </para>
+/// <para>
 /// CONTINUE is invisible and lets clicks through until the plate is done, so it cannot be clicked
 /// past a sentence nobody has read, but it keeps the keyboard focus throughout, so the key that
 /// presses it is the one already under the presenter's finger. A press before the end finishes the
@@ -59,7 +66,25 @@ public sealed partial class StoryPlate : ColorRect
     /// <summary>The least the drawing shrinks to make room for its sentences, as a share of its scaled height.</summary>
     private const float MinArtShare = 0.5f;
 
-    private readonly PlateFrame _body;
+    /// <summary>A chat's two columns at <see cref="DesignWindow"/>: the drawing's widest, and the messages' beside it.</summary>
+    private const int ChatArtWidth = 480;
+
+    /// <inheritdoc cref="ChatArtWidth"/>
+    private const int ChatColumnWidth = 560;
+
+    /// <summary>How much of a chat's drawing goes to the messages at a time, as they are fitted.</summary>
+    private const int ChatArtStep = 20;
+
+    private readonly Label _title;
+    private readonly PlateFrame _sentences;
+    private readonly PlateFrame _messages;
+
+    /// <summary>Whichever of the two frames the beat is drawn in.</summary>
+    private PlateFrame _body;
+
+    /// <summary>How long each message stays, or null on a plate, whose sentences share the pace's one hold.</summary>
+    private IReadOnlyList<int>? _holds;
+
     private readonly Button _continue;
 
     public StoryPlate()
@@ -76,8 +101,17 @@ public sealed partial class StoryPlate : ColorRect
         column.AddThemeConstantOverride("separation", ShellPalette.Space2Xl);
         centre.AddChild(column);
 
-        _body = new PlateFrame(new Vector2(ArtWidth, ArtHeight), ColumnWidth);
-        column.AddChild(_body);
+        _title = ShellTheme.Text("", ShellTheme.Headline);
+        _title.HorizontalAlignment = HorizontalAlignment.Center;
+        _title.Visible = false;
+        column.AddChild(_title);
+
+        _sentences = new PlateFrame(new Vector2(ArtWidth, ArtHeight), ColumnWidth);
+        column.AddChild(_sentences);
+
+        _messages = new PlateFrame(new Vector2(ChatArtWidth, ChatArtWidth * 9f / 16f), ChatColumnWidth, beside: true) { Visible = false };
+        column.AddChild(_messages);
+        _body = _sentences;
 
         // A command's size: the plate's one control, which at a toolbar button's size was easy to
         // miss under a full-width drawing.
@@ -104,9 +138,22 @@ public sealed partial class StoryPlate : ColorRect
         // The lead's plate says SUBMIT TO MARA (demo design, Decision 5): one button and no choice,
         // because the press confirms what the mission made certain. Every other plate says CONTINUE.
         _continue.Text = beat.CloseText ?? "CONTINUE";
-        _body.Bind(beat.Art, beat.Body);
+        _body = beat.Chat is null ? _sentences : _messages;
+        _sentences.Visible = beat.Chat is null;
+        _messages.Visible = _title.Visible = beat.Chat is not null;
+        _holds = beat.Chat?.HoldsMs;
+        if (beat.Chat is { } chat)
+        {
+            _title.Text = chat.Title;
+            _messages.BindChat(beat.Art, chat.Lines);
+        }
+        else
+        {
+            _sentences.Bind(beat.Art, beat.Body);
+        }
+
         Fit();
-        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, 0));
+        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, 0, _holds));
     }
 
     /// <summary>
@@ -124,6 +171,12 @@ public sealed partial class StoryPlate : ColorRect
         }
 
         var scale = Mathf.Clamp(Mathf.Min(Size.X / DesignWindow.X, Size.Y / DesignWindow.Y), 1f, MaxScale);
+        if (_body == _messages)
+        {
+            FitChat(scale);
+            return;
+        }
+
         var column = ColumnWidth * scale;
         var fontSize = Mathf.RoundToInt(ShellPalette.FontPlate * scale);
 
@@ -134,6 +187,29 @@ public sealed partial class StoryPlate : ColorRect
         _body.ColumnWidth = column;
         _body.FontSize = fontSize;
         _body.ArtSize = new Vector2(height * ArtWidth / ArtHeight, height);
+    }
+
+    /// <summary>
+    /// Sizes a chat: the drawing and the messages share a width, and the drawing gives its own to the messages, step by
+    /// step, until they stand with the title and CONTINUE on the screen, or it is down to <see cref="MinArtShare"/> of
+    /// itself. A wider column is fewer lines, which is the only way a drawing beside the words can make room for them.
+    /// </summary>
+    private void FitChat(float scale)
+    {
+        var fontSize = Mathf.RoundToInt(ShellPalette.FontPlate * scale);
+        _title.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(ShellPalette.FontHeadline * scale));
+
+        var room = Size.Y - _title.GetCombinedMinimumSize().Y - _continue.GetCombinedMinimumSize().Y - (4 * ShellPalette.Space2Xl);
+        var width = (ChatArtWidth + ChatColumnWidth) * scale;
+        var art = ChatArtWidth * scale;
+        while (art > ChatArtWidth * scale * MinArtShare && _messages.TextHeight(width - art, fontSize) > room)
+        {
+            art -= ChatArtStep;
+        }
+
+        _messages.ColumnWidth = width - art;
+        _messages.FontSize = fontSize;
+        _messages.ArtSize = new Vector2(art, art * 9f / 16f);
     }
 
     /// <summary>
@@ -148,7 +224,7 @@ public sealed partial class StoryPlate : ColorRect
             return;
         }
 
-        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, elapsedMs));
+        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, elapsedMs, _holds));
     }
 
     /// <summary>
@@ -156,7 +232,7 @@ public sealed partial class StoryPlate : ColorRect
     /// so finishing a plate and letting it play out cannot disagree on what done looks like.
     /// </summary>
     public void Finish() =>
-        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, long.MaxValue));
+        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, long.MaxValue, _holds));
 
     /// <inheritdoc cref="BriefingPanel.FocusDefault"/>
     public void FocusDefault() => _continue.CallDeferred(Control.MethodName.GrabFocus);

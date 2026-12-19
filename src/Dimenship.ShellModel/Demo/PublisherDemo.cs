@@ -21,9 +21,9 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// The intro, the lawyer's words, the lead and Mara's reply are the story's, and
 /// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
-/// of one there, so the story cannot drift into code that nobody reads as a story. The lawyer's
-/// words are not copied here: the beat reads <see cref="StoryPlates.Lawyer"/>, the plate the
-/// Introduction plays when its first mining trip is home, so one sentence serves both.
+/// of one there, so the story cannot drift into code that nobody reads as a story. Mara is met in three
+/// chats, which are not copied here either: the beats read <see cref="StoryChats"/>, whose first one a
+/// campaign with story locks shows too.
 /// </para>
 /// <para>
 /// The path is a straight line. <c>watch</c> sends the evidence bot out with its uploaded mission, the
@@ -34,10 +34,11 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// After it the demo waits on Mara. <c>lead</c> is the recording, and
 /// its button, SUBMIT TO MARA, is a confirmation and never a choice: a lead is never a guess. The
-/// director remembers the tick it was pressed, and <c>prepare</c> asks the player to build up while
+/// director remembers the tick it was pressed. <c>answer</c> is what she says to it at once, that it is
+/// no evidence but she can ask, and <c>prepare</c> asks the player to build up while
 /// she checks, with three suggested objectives it does not wait for and one it does, her reply,
-/// which arrives <see cref="ReplyLagTicks"/> later whatever the player has done. <c>reply</c> is her
-/// answer and her next request, and the demo ends on it, because the request is what the wait was for.
+/// which arrives <see cref="ReplyLagTicks"/> later whatever the player has done. In <c>reply</c>
+/// she takes the case, and the demo ends on it, because being believed is what the demo was for.
 /// </para>
 /// </summary>
 public static class PublisherDemo
@@ -86,7 +87,7 @@ public static class PublisherDemo
             "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
-        Plate("lawyer", StoryPlates.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
+        Chat("lawyer", StoryChats.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
         Directive(4, "evidence_bot", "Assemble an evidence bot",
             "Watching that night again needs a bot that can watch unseen. Have the factory make an evidence bot.",
@@ -110,6 +111,8 @@ public static class PublisherDemo
             "In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked the corridor at 02:14, alone. Mara can ask her what she saw.",
         }, "demo/corridor.svg") with { CloseText = "SUBMIT TO MARA", SubmitsLead = true },
 
+        Chat("answer", StoryChats.Answer),
+
         Directive(6, "prepare", "While Mara checks",
             "Mara is putting the lead to the cleaner, at home. When she answers she will need something new, and nothing says what yet. Build up while you wait: mine, and assemble bots.",
             new[]
@@ -122,10 +125,7 @@ public static class PublisherDemo
             "Robotics: ASSEMBLE an Extraction Bot. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
             "demo/launch_pad.svg"),
 
-        Plate("reply", new[]
-        {
-            "Mara: \u201cThe cleaner remembers that corridor, and she was alone in it. The clip is out, and the Arbiter can't close at dawn. Now find me who sent the courier.\u201d",
-        }, "demo/lawyer.svg"),
+        Chat("reply", StoryChats.Reply),
     };
 
     /// <summary>
@@ -135,31 +135,28 @@ public static class PublisherDemo
     /// before it. A constant and not a site's or a scenario's, because the wait exists only in the demo;
     /// the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: when
-    /// it was tuned the lead was submitted at tick 1543 and the two-bot trip was home at 1896, 353 ticks
-    /// on (a second bot assembled, then the 130-tick crew trip). Since the kilogram economy the lead goes
-    /// in at 1458 and the crew is home at 1796, 338 ticks on, so the reply (1898) lands 102 ticks after
-    /// it and the constant was kept. Since the demo places orders (room programs plan, Task 10) the lead
-    /// goes in at 1709 and the crew is home at 2030, 321 ticks on, so the reply (2149) lands 119 ticks
-    /// after it, and the constant was kept again. A presenter adds <see cref="PresenterTicks"/> (50)
-    /// before ASSEMBLE, so 353 plus 50 plus 30 to spare, rounded up to ten, is 440, which is 88 seconds
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: the lead
+    /// goes in at tick 1163 and the two-bot trip is home at 1490, 327 ticks on (a second bot assembled,
+    /// then the 130-tick crew trip). A presenter adds <see cref="PresenterTicks"/> (100) before ASSEMBLE,
+    /// so 327 plus 100 plus 30 to spare, rounded up to ten, is 460, which is 92 seconds
     /// at the demo's ×5. A presenter who talks longer over the briefing gets her reply sooner against
     /// the trip, which the spec allows: the plate rises over the trip and the trip goes on. A content
     /// change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 440;
+    public const long ReplyLagTicks = 460;
 
     /// <summary>
     /// The ticks a presenter spends between SUBMIT TO MARA and the fast-forwarded ASSEMBLE, which the
-    /// playthrough does not: the wait's briefing rising and being read, then Robotics, the bot,
-    /// ASSEMBLE and CONFIRM ASSEMBLE. The overlay does not pause the clock, which is still at the demo's
-    /// ×5 from the corridor trip, so at <c>PresenterPace.Calm</c> (a 6 s read and four presses of 0.8 s,
-    /// about 10 s in all) it is 50 ticks. The final review found the first tuning had left it out, so
+    /// playthrough does not. First her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
+    /// is then read for 5; then the wait's briefing rising and being read, then Robotics, the bot,
+    /// ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>. The overlay does not
+    /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 100
+    /// ticks, rounded up. The final review found the first tuning had left a presenter's own time out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
     /// </summary>
-    public const long PresenterTicks = 50;
+    public const long PresenterTicks = 100;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.
@@ -173,12 +170,11 @@ public static class PublisherDemo
         new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, art);
 
     /// <summary>
-    /// A plate built from the story's shared copy (<see cref="StoryPlates"/>), which the campaign
-    /// shows too: its sentences, and the drawing each names by <see cref="StoryArt.PathOf"/>. The
-    /// plate's kicker and title are the campaign's glass's; a demo plate draws none, as before.
+    /// A chat's beat. The drawing is named on the beat too, as every other beat's is, so one rule checks every drawing
+    /// the demo shows (<c>EveryBeatsArt_IsShippedLineArtThatTraces</c>).
     /// </summary>
-    private static Beat Plate(string id, ScenarioIntro plate) =>
-        Plate(id, plate.Body.Select(p => p.Text).ToArray(), plate.Body.Select(p => StoryArt.PathOf(p.Art!)).ToArray());
+    private static Beat Chat(string id, StoryChat chat) =>
+        new(id, BeatKind.Chat, "", "", Array.Empty<string>(), Array.Empty<Objective>(), null, new[] { StoryArt.PathOf(chat.Art) }, Chat: chat);
 
     private static Beat Directive(int number, string id, string title, string body, IReadOnlyList<Objective> objectives, string hint, string art) =>
         new(id, BeatKind.Directive, $"DIRECTIVE {number}", title, new[] { body }, objectives, hint, new[] { art });

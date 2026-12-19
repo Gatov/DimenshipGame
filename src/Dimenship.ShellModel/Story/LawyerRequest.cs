@@ -4,15 +4,15 @@ using Dimenship.Core.State;
 namespace Dimenship.ShellModel.Story;
 
 /// <summary>
-/// When the lawyer's plate is due, and how a site the story still holds back is worded (launch
+/// When the lawyer's chat (<see cref="StoryChats.Lawyer"/>) is due, and how a site the story still holds back is worded (launch
 /// holoscreen spec, step C). The kernel never decides when a story beat happens; it only remembers
 /// that one did, through <see cref="RecordStoryFlag"/>. This is the shell's side of that split: a
 /// pure reading of the snapshot that says the beat has come, which the shell answers by playing the
-/// plate and recording <see cref="Flag"/>.
+/// chat and recording <see cref="Flag"/>.
 /// <para>
-/// It holds nothing and reads no clock, so a save made before the flag loads with the plate still
+/// It holds nothing and reads no clock, so a save made before the flag loads with the chat still
 /// due and one made after loads with it spent, by the world's flags alone, and nothing about "the
-/// plate was seen" has to be kept a second way.
+/// chat was seen" has to be kept a second way.
 /// </para>
 /// </summary>
 public static class LawyerRequest
@@ -28,10 +28,10 @@ public static class LawyerRequest
     public const string Awaiting = "AWAITING A REQUEST";
 
     /// <summary>
-    /// True once the lawyer's plate should play: the campaign honours story locks, the flag is not
+    /// True once the lawyer's chat should play: the campaign honours story locks, the flag is not
     /// yet recorded, and some mining trip has been <see cref="MissionPhase.Delivered"/>. A trip
     /// cancelled while preparing never flew and does not count. In free play
-    /// (<see cref="WorldSnapshot.StoryLocks"/> false) it is never due, so the plate never plays there.
+    /// (<see cref="WorldSnapshot.StoryLocks"/> false) it is never due, so the chat never plays there.
     /// </summary>
     public static bool Due(WorldSnapshot snapshot) =>
         snapshot.StoryLocks

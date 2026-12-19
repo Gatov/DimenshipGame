@@ -44,7 +44,7 @@ public static class RehearsalTargets
         new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 60_000),
         new RehearsalTarget(4, "The lawyer", new[] { "lawyer" }, 45_000),
         new RehearsalTarget(5, "Assemble the evidence bot", new[] { "evidence_bot" }, 45_000),
-        new RehearsalTarget(6, "Watch the night again", new[] { "watch", "lead" }, 105_000),
+        new RehearsalTarget(6, "Watch the night again", new[] { "watch", "lead", "answer" }, 105_000),
         new RehearsalTarget(7, "While Mara checks", new[] { "prepare" }, 60_000),
         new RehearsalTarget(8, "Mara's reply", new[] { "reply" }, 45_000),
     };

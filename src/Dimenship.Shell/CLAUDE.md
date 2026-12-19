@@ -44,7 +44,8 @@ flicker) and how far through it in permille, plus `Slab`'s four corners for the 
 `FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
 them, each tracing a drawing and flickering its sentence. `GlassPlateMotion` composes the two for
 the campaign intro, a plate on rising glass: the rise and its flicker with no art strip, then the
-plate. All of them are functions of elapsed time,
+plate. Both take an optional list of holds, one per step, for a chat, whose messages each stay as long as they take to read
+(`ChatPace`); without it every step holds the pace's own 1.8 s. All of them are functions of elapsed time,
 so finishing a reveal at once is passing a large one, and a pause or a skipped frame cannot leave
 it in a state the numbers do not describe; the paces live beside their tests so that tuning on
 the meeting laptop is a one-line edit. The fifth is `SvgSource.IsWellFormed`, and it carries a rule

@@ -110,4 +110,41 @@ public class PlateSequenceTests
 
         Assert.That(PlateSequence.At(pace, 2, 2, 0), Is.EqualTo(new PlateMoment(0, 1000, 0, false)));
     }
+
+    [Test]
+    public void AChatsLine_StaysAsLongAsItTakesToRead()
+    {
+        Assert.That(ChatPace.HoldMs(0), Is.EqualTo(1_200));
+        Assert.That(ChatPace.HoldMs(1), Is.EqualTo(1_200));
+        Assert.That(ChatPace.HoldMs(26), Is.EqualTo(1_200));
+        Assert.That(ChatPace.HoldMs(27), Is.EqualTo(1_215));
+        Assert.That(ChatPace.HoldMs(80), Is.EqualTo(3_600));
+    }
+
+    [Test]
+    public void EachLine_HoldsItsOwnTime_AndTheLastHoldsNone()
+    {
+        var holds = new[] { 1_200, 3_600, 9_999 };
+
+        Assert.That(PlateSequence.Total(Pace, 1, 3, holds), Is.EqualTo(700 + (3 * 150) + 1_200 + 3_600));
+
+        Assert.That(PlateSequence.At(Pace, 1, 3, 700 + 150 + 1_199, holds).Step, Is.EqualTo(0));
+        Assert.That(PlateSequence.At(Pace, 1, 3, 700 + 150 + 1_200, holds).Step, Is.EqualTo(1));
+        Assert.That(PlateSequence.At(Pace, 1, 3, 700 + 300 + 1_200 + 3_599, holds).Step, Is.EqualTo(1));
+        Assert.That(PlateSequence.At(Pace, 1, 3, 700 + 300 + 1_200 + 3_600, holds).Step, Is.EqualTo(2));
+
+        var total = PlateSequence.Total(Pace, 1, 3, holds);
+        Assert.That(PlateSequence.At(Pace, 1, 3, total - 1, holds).Done, Is.False);
+        Assert.That(PlateSequence.At(Pace, 1, 3, total, holds).Done, Is.True);
+        Assert.That(PlateSequence.At(Pace, 1, 3, long.MaxValue, holds).Done, Is.True);
+    }
+
+    [Test]
+    public void WithNoHoldsGiven_ThePlateIsTimedAsBefore()
+    {
+        Assert.That(PlateSequence.Total(Pace, 4, 4, null), Is.EqualTo(PlateSequence.Total(Pace, 4, 4)));
+
+        // A step past the end of the list holds as a plate's does, so a short list cannot run a line away.
+        Assert.That(PlateSequence.Total(Pace, 0, 3, new[] { 1_000 }), Is.EqualTo((3 * 150) + 1_000 + 1_800));
+    }
 }

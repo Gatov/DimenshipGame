@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Story;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -8,7 +9,8 @@ namespace Dimenship.Ui;
 /// <summary>
 /// The body of a story plate: its drawings stacked in one frame, each a <see cref="LaserArt"/>, and
 /// its sentences centred beneath them, or beside them and left-aligned (<see cref="Beside"/>), drawn
-/// at one <see cref="PlateMoment"/>. The demo's
+/// at one <see cref="PlateMoment"/>. A chat (<see cref="BindChat"/>) is the same thing with who speaks and when over
+/// each line, so it arrives, waits and finishes at a press by the one rule. The demo's
 /// <see cref="StoryPlate"/> shows one on an opaque page between beats, and the campaign intro shows
 /// one on glass over the paused vessel; both draw it from here, so a story told in both places is
 /// drawn the same way in both.
@@ -32,13 +34,22 @@ public sealed partial class PlateFrame : BoxContainer
     private readonly VBoxContainer _lines;
 
     private readonly List<LaserArt> _arts = new();
-    private readonly List<Label> _sentences = new();
+    private readonly List<Line> _sentences = new();
 
     /// <summary>Whether the sentences stand beside the drawings rather than beneath them.</summary>
     private readonly bool _beside;
 
     /// <summary>The sentences' type size: <see cref="ShellPalette.FontPlate"/> unless the owner scales it.</summary>
     private int _fontSize = ShellPalette.FontPlate;
+
+    /// <summary>A message's name and time, as a share of its words' size: they label it, and the words are what is read.</summary>
+    private const float HeadShare = 0.7f;
+
+    /// <summary>Between two lines. Wider in a chat, so a name stands nearer its own words than the message before it.</summary>
+    private int _gap = ShellPalette.SpaceMd;
+
+    /// <summary>One line of the plate: its words, and for a message who says them and when, over them.</summary>
+    private sealed record Line(Control Root, Label Words, Label? Who, Label? Time);
 
     /// <param name="art">The frame's size: the plate art is drawn at 16:9, so keep that shape.</param>
     /// <param name="columnWidth">
@@ -81,7 +92,6 @@ public sealed partial class PlateFrame : BoxContainer
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _lines.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(_lines);
     }
 
@@ -133,10 +143,20 @@ public sealed partial class PlateFrame : BoxContainer
             return 0;
         }
 
-        var font = _sentences[0].GetThemeFont("font", ShellTheme.Plate);
-        var lines = _sentences.Sum(sentence =>
-            font.GetMultilineStringSize(sentence.Text, HorizontalAlignment.Left, width, fontSize).Y);
-        return lines + ((_sentences.Count - 1) * ShellPalette.SpaceMd);
+        var tall = (_sentences.Count - 1) * _gap;
+        foreach (var sentence in _sentences)
+        {
+            tall += Mathf.CeilToInt(sentence.Words.GetThemeFont("font", ShellTheme.Plate)
+                .GetMultilineStringSize(sentence.Words.Text, HorizontalAlignment.Left, width, fontSize).Y);
+            if (sentence is { Who: { } who, Time: { } time })
+            {
+                tall += Mathf.CeilToInt(Mathf.Max(
+                    who.GetThemeFont("font").GetHeight(HeadSize(fontSize)),
+                    time.GetThemeFont("font").GetHeight(HeadSize(fontSize)))) + ShellPalette.SpaceXs;
+            }
+        }
+
+        return tall;
     }
 
     /// <summary>Whether the sentences stand beside the drawings (see the constructor).</summary>
@@ -153,7 +173,18 @@ public sealed partial class PlateFrame : BoxContainer
     /// <see cref="DemoArtLibrary"/>) and <paramref name="body"/>, at the start of its sequence. Both
     /// differ from plate to plate, so both are rebuilt here, once per plate.
     /// </summary>
-    public void Bind(IReadOnlyList<string> art, IReadOnlyList<string> body)
+    public void Bind(IReadOnlyList<string> art, IReadOnlyList<string> body) =>
+        Bind(art, body.Select(Sentence).ToList());
+
+    /// <summary>
+    /// Lays the frame out for a chat: each message is who says it and, at the column's right edge, the time at home,
+    /// over the words. The two speakers take a colour each, so a run of short messages reads as two people without
+    /// finding the names.
+    /// </summary>
+    public void BindChat(IReadOnlyList<string> art, IReadOnlyList<ChatLine> lines) =>
+        Bind(art, lines.Select(Message).ToList());
+
+    private void Bind(IReadOnlyList<string> art, IReadOnlyList<Line> lines)
     {
         foreach (var old in _arts)
         {
@@ -175,20 +206,19 @@ public sealed partial class PlateFrame : BoxContainer
 
         foreach (var sentence in _sentences)
         {
-            _lines.RemoveChild(sentence);
-            sentence.QueueFree();
+            _lines.RemoveChild(sentence.Root);
+            sentence.Root.QueueFree();
         }
 
         _sentences.Clear();
 
-        foreach (var line in body)
+        _gap = lines.Any(line => line.Who is not null) ? ShellPalette.SpaceLg : ShellPalette.SpaceMd;
+        _lines.AddThemeConstantOverride("separation", _gap);
+        foreach (var line in lines)
         {
-            var label = ShellTheme.Text(line, ShellTheme.Plate);
-            label.HorizontalAlignment = _beside ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            ApplyFontSize(label);
-            _lines.AddChild(label);
-            _sentences.Add(label);
+            ApplyFontSize(line);
+            _lines.AddChild(line.Root);
+            _sentences.Add(line);
         }
 
         _frame.Visible = _arts.Count > 0;
@@ -215,19 +245,59 @@ public sealed partial class PlateFrame : BoxContainer
         {
             var on = i < moment.Step
                 || (i == moment.Step && GlassMotion.FlickerOn(moment.FlickerPermille, 0, 1));
-            _sentences[i].Modulate = on ? Colors.White : Colors.Transparent;
+            _sentences[i].Root.Modulate = on ? Colors.White : Colors.Transparent;
         }
     }
 
-    private void ApplyFontSize(Label sentence)
+    private Line Sentence(string words)
     {
+        var label = Words(words);
+        return new Line(label, label, null, null);
+    }
+
+    private Line Message(ChatLine line)
+    {
+        var root = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        root.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        root.AddChild(head);
+
+        var who = new Label { Text = line.Who, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        who.AddThemeColorOverride("font_color", line.Who == StoryChats.Me ? ShellPalette.Accent : ShellPalette.Projection);
+        head.AddChild(who);
+
+        var time = ShellTheme.Text($"HOME {line.HomeTime}", ShellTheme.Value);
+        time.AddThemeColorOverride("font_color", ShellPalette.TextDim);
+        head.AddChild(time);
+
+        var words = Words(line.Words);
+        root.AddChild(words);
+        return new Line(root, words, who, time);
+    }
+
+    private Label Words(string text)
+    {
+        var label = ShellTheme.Text(text, ShellTheme.Plate);
+        label.HorizontalAlignment = _beside ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
+    }
+
+    private static int HeadSize(int fontSize) => Mathf.RoundToInt(fontSize * HeadShare);
+
+    private void ApplyFontSize(Line line)
+    {
+        line.Who?.AddThemeFontSizeOverride("font_size", HeadSize(_fontSize));
+        line.Time?.AddThemeFontSizeOverride("font_size", HeadSize(_fontSize));
+
         if (_fontSize == ShellPalette.FontPlate)
         {
-            sentence.RemoveThemeFontSizeOverride("font_size");
+            line.Words.RemoveThemeFontSizeOverride("font_size");
         }
         else
         {
-            sentence.AddThemeFontSizeOverride("font_size", _fontSize);
+            line.Words.AddThemeFontSizeOverride("font_size", _fontSize);
         }
     }
 

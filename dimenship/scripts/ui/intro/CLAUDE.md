@@ -1,4 +1,4 @@
-# The campaign intro and the lawyer's plate
+# The campaign intro and the lawyer's chat
 
 Loaded when working under `dimenship/scripts/ui/intro/`. It draws with the demo's glass (`dimenship/scripts/ui/demo/CLAUDE.md`).
 
@@ -20,9 +20,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   menu's close keeps the keys suspended while the intro or a demo panel holds them. A press while
   it reveals finishes it, BEGIN or Esc closes it once whole, and its drawings are fitted to the
   centre view so the sentences still fit at 1280x720.
-- **The lawyer's plate is `CampaignIntro` again, opened mid-campaign** (launch holoscreen spec, step C), and it
+- **The lawyer's plate is `CampaignIntro` again, opened mid-campaign** (launch holoscreen spec, step C), telling a
+  chat in place of paragraphs (the `chat` parameter, `StoryChats.Lawyer`, the demo's own copy; its glass heading comes from
+  the chat's kicker and title), and it
   opens only in a campaign with story locks that is not the demo's (Campaign's lawyer is its own beat),
-  with three constructor parameters the intro leaves at their defaults: `closeText` (`CONTINUE`, where the
+  with three more constructor parameters the intro leaves at their defaults: `closeText` (`CONTINUE`, where the
   intro says `BEGIN`), `commandText` (`GO TO LAUNCH PAD`, a button before the close button that raises
   `Commanded` and then closes the plate as CONTINUE does; with it present the footer's gap widens, or the
   two buttons' corner brackets meet) and `note` (the footer's line, `VESSEL MENU › LAWYER'S REQUEST SHOWS THIS

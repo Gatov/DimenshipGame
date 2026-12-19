@@ -29,7 +29,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and is allowed beside `basedOn`. **Only Campaign has locks** (the `campaign` scenario), so Free play
   opens every site and behaves as it did before them (its saves carry the two fields, `storyLocks` and
   `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata a day behind waits for
-  `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer plate records it as it is
+  `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer chat records it as it is
   acknowledged** (`Beat.RecordsFlag`, asked through `Beat.FlagToRecord` by the overlay, through the
   `DemoPorts.RecordStoryFlag` port, and by `DemoPlaythrough` alike), so Investigation is dashed on the
   holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are

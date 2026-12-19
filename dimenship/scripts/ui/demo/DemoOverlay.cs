@@ -550,7 +550,7 @@ public sealed partial class DemoOverlay : Control
         var beat = _director.Current;
         var view = _director.Stage == DirectorStage.Tracking
             ? View.Tracker
-            : beat.Kind == BeatKind.Plate ? View.Plate : View.Briefing;
+            : beat.Kind == BeatKind.Directive ? View.Briefing : View.Plate;
 
         if (view != _view || _director.Index != _beat)
         {

@@ -10,9 +10,8 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The lawyer's request (launch holoscreen spec, step C): one copy of the plate, which the demo and
-/// a campaign with story locks both show, and the pure rule that says when the campaign's plate is due. The
-/// rule is driven over a real engine on the shipped content, a mining trip flown home, because
+/// The lawyer's request (launch holoscreen spec, step C): the pure rule that says when her
+/// chat is due in a campaign with story locks; the chat itself is <c>StoryChatsTests</c>'. The rule is driven over a real engine on the shipped content, a mining trip flown home, because
 /// "a mining trip was delivered" is a reading of the snapshot and nothing a test should write by hand.
 /// </summary>
 public class LawyerStoryTests
@@ -21,8 +20,6 @@ public class LawyerStoryTests
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
-
-    private static Beat DemoLawyer => PublisherDemo.Beats.Single(b => b.Id == "lawyer");
 
     /// <summary>A built pad with an extraction bot in the hangar, on a new game of <paramref name="scenario"/>.</summary>
     private static Vessel Crewed(Scenario scenario)
@@ -46,38 +43,6 @@ public class LawyerStoryTests
         for (var i = 0; i < 1_000 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
             vessel.Engine.Advance(1);
         Assert.That(vessel.Engine.Snapshot.Missions.Select(m => m.Phase), Is.All.EqualTo(MissionPhase.Delivered));
-    }
-
-    [Test]
-    public void TheDemosLawyerPlate_IsTheCampaignsPlate()
-    {
-        Assert.That(DemoLawyer.Body, Is.EqualTo(StoryPlates.Lawyer.Body.Select(p => p.Text)));
-        Assert.That(StoryPlates.Lawyer.Body.Select(p => p.Art), Has.All.Not.Null);
-        Assert.That(DemoLawyer.Art, Is.EqualTo(StoryPlates.Lawyer.Body.Select(p => StoryArt.PathOf(p.Art!))));
-    }
-
-    [Test]
-    public void TheLawyersSentence_IsTheStorys()
-    {
-        // docs/Story v0.1.md, section 2, "Beat 4 — the lawyer": the one sentence, word for word.
-        Assert.That(StoryPlates.Lawyer.Body.Select(p => p.Text), Is.EqualTo(new[]
-        {
-            "A message, stretched thin across the strata, from Mara Quell, my lawyer: “They close the case at dawn, home time. Bring me something real.”",
-        }));
-        Assert.That(StoryPlates.Lawyer.Body.Select(p => p.Art), Is.EqualTo(new[] { "lawyer" }));
-        Assert.That(StoryPlates.Lawyer.Kicker, Is.EqualTo("A MESSAGE FROM HOME"));
-        Assert.That(StoryPlates.Lawyer.Title, Is.EqualTo("Mara Quell"));
-    }
-
-    [Test]
-    public void ThePlate_FitsThePanelAnIntroFits()
-    {
-        var plate = StoryPlates.Lawyer;
-
-        Assert.That(plate.Kicker.Length, Is.LessThanOrEqualTo(ScenarioIntro.MaxKickerLength));
-        Assert.That(plate.Title.Length, Is.LessThanOrEqualTo(ScenarioIntro.MaxTitleLength));
-        Assert.That(plate.Body.Count, Is.InRange(1, ScenarioIntro.MaxParagraphs));
-        Assert.That(plate.Body.Select(p => p.Text.Length), Has.All.LessThanOrEqualTo(ScenarioIntro.MaxParagraphLength));
     }
 
     [Test]

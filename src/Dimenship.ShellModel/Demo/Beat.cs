@@ -1,4 +1,5 @@
 using Dimenship.Core.Simulation;
+using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -28,10 +29,11 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false);
 
 /// <summary>
-/// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do. A
+/// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do, and a <see cref="Chat"/> is
+/// watched and acknowledged the same way; the two differ only in how they are drawn, which the director never asks. A
 /// <see cref="Directive"/> asks something of the vessel and is tracked until its objectives are done.
 /// </summary>
-public enum BeatKind { Plate, Directive }
+public enum BeatKind { Plate, Directive, Chat }
 
 /// <summary>
 /// One step of a guided sequence: what the screen says and what it asks. Everything the player
@@ -49,7 +51,7 @@ public enum BeatKind { Plate, Directive }
 /// <see cref="RecordsFlag"/> is a story flag recorded through the kernel's <c>RecordStoryFlag</c> on
 /// the acknowledge that closes the beat's briefing or
 /// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with
-/// it. Only the lawyer's plate carries one: Campaign has the story's locks on, and her request is
+/// it. Only the lawyer's chat carries one: Campaign has the story's locks on, and her request is
 /// what opens the Native Strata a day behind.
 /// </para>
 /// <para>
@@ -58,6 +60,10 @@ public enum BeatKind { Plate, Directive }
 /// mission made certain, and the button should say so. <see cref="SubmitsLead"/> marks the beat whose
 /// acknowledge sends the lead to Mara: the director remembers the tick, and her reply is timed from
 /// it. The director reads that flag and never the button's words.
+/// </para>
+/// <para>
+/// <see cref="Chat"/> is what a <see cref="BeatKind.Chat"/> beat shows, and null on every other. Its words are there and
+/// <see cref="Body"/> is empty, so a message is written once.
 /// </para>
 /// </summary>
 public sealed record Beat(
@@ -71,7 +77,8 @@ public sealed record Beat(
     IReadOnlyList<string> Art,
     string? RecordsFlag = null,
     string? CloseText = null,
-    bool SubmitsLead = false)
+    bool SubmitsLead = false,
+    StoryChat? Chat = null)
 {
     /// <summary>
     /// The flag this beat's acknowledge records, or null when it records none or the world already

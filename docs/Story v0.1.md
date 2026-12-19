@@ -92,16 +92,24 @@ closing "at dawn, home time"; and Mara's next request, to find who sent the cour
 | 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts; once the sentence is read, the vessel folds edge-on and fades under a contracting ripple, and the blueprint stays round the place it stood | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every minute at home lasts a day.* |
 | 4 | `intro_4.svg`: the shift into the void: the ring riding a plane of the world as a sheet of it folds away below, and a craft dropping in a cone of light onto a rock of the stratum | *Here I can think. I can plan. I can't go back — but my machines can.* |
 
-### Beat 4 — the lawyer (one sentence, about 0:30)
+### Beat 4 — the lawyer (a chat that plays by itself)
 
-*A message, stretched thin across the strata, from Mara Quell, my lawyer: "They close the case at
-dawn, home time. Bring me something real."* Drawing: `lawyer.svg`, Mara standing full length
-in a high-collared long coat, belted, and riding boots, her hair up in a bun, reading the message
-on a tablet in her hand. Traced from the owner's reference, and still a figure and not a likeness:
-the reference leaves the face blank.
+Drawing: `lawyer.svg`, Mara standing full length in a high-collared long coat, belted, and riding boots, her hair up in a
+bun, reading the message on a tablet in her hand. Traced from the owner's reference, and still a figure and not a likeness:
+the reference leaves the face blank. It stands beside all three chats.
 
-At a minute to a day, a dawn some hours off at home is months in the refuge stratum: a deadline
-the player feels, and long enough to build, send and fail.
+| Who | Home time | Words |
+|---|---|---|
+| ME | 22:10 | *I didn't kill Varn.* |
+| MARA | 22:11 | *Everyone says that. The records say you did, and they close the case at dawn.* |
+| ME | 22:12 | *The records are forged.* |
+| MARA | 22:13 | *There's a clip: you and a cleaner, in the corridor outside his lab, 02:14.* |
+| ME | 22:14 | *I was never in that corridor.* |
+| MARA | 22:15 | *Why should I trust you?* |
+
+She does not believe him yet, and the last line is the owner's. The clip she names is where to look: the evidence mission is
+the answer he thinks of. The times are home time, on the evening after the murder, so that 02:14 of the night before is still
+to come in a stratum a day behind.
 
 ### Beat 8 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
@@ -114,15 +122,23 @@ The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choi
 player never sends a guess, and the press confirms what the mission made certain (the owner,
 2026-12-14).
 
-### Beat 9 — Mara's reply (one sentence)
+### Beat 9 — Mara's answer (a chat, straight after SUBMIT TO MARA)
 
-*Mara: "The cleaner remembers that corridor, and she was alone in it. The clip is out, and the
-Arbiter can't close at dawn. Now find me who sent the courier."* Drawing: `lawyer.svg` again, since
-the reply is hers. The first half confirms the lead; the second is her next request, which the
-player could not know while waiting for it. The demo ends on it.
+| Who | Home time | Words |
+|---|---|---|
+| ME | 22:40 | *That corridor, that night. She's alone in it.* |
+| MARA | 22:41 | *That's no evidence. But I can ask her.* |
 
-Between the two, a directive asks the player to build up while she checks (more bots, a crew at the
-Rift); her reply comes on her own clock, whatever the player has done.
+A directive then asks the player to build up while she checks (more bots, a crew at the Rift); her reply comes on her own
+clock, whatever the player has done.
+
+### Beat 11 — Mara's reply (a chat; the demo ends on it)
+
+| Who | Home time | Words |
+|---|---|---|
+| MARA | 23:50 | *Her name is Ruta Lind. She remembers that corridor, and she was alone in it. She'll be a witness for the defense.* |
+| MARA | 23:51 | *I'm taking your case. The first hearing is in one day.* |
+| MARA | 23:52 | *Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach.* |
 
 ---
 

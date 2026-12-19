@@ -31,7 +31,7 @@ press never acts on a sentence the player did not read. `StoryArt.PathOf` turns 
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's ten beats (`2026-12-19-demo-wins-mara-over-design.md`),
+then Finished), and `PublisherDemo.Beats` is the demo's eleven beats (`2026-12-19-demo-wins-mara-over-design.md`),
 a straight line: each is entered once, so a beat's index is all a checkpoint needs to name it. `DemoState` is
 the snapshot and the tick the lead went to Mara (`LeadSubmittedAt`), which the kernel cannot say. **Every
 evidence trip flies the uploaded mission**, `CorridorWatch.Uploaded`: the bot hides while the drone passes,
@@ -68,8 +68,10 @@ through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat s
 `res://assets/` and in drawing order; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
-path. The intro, lawyer, lead and reply plates carry the story's sentences, copied from
-`docs/Story v0.1.md`, which is where a change to them starts (the lawyer's is `StoryPlates.Lawyer`, one copy that the demo's lawyer beat and the campaign's plate both draw, below); no placeholder ships, and
+path. The intro and lead plates carry the story's sentences, copied from
+`docs/Story v0.1.md`, which is where a change to them starts. **Mara is met in three `BeatKind.Chat` beats**
+(`lawyer`, `answer` after the lead, `reply`), each a `StoryChat` from `StoryChats` (below) with an empty `Body`; the
+director treats one as it does a plate. No placeholder ships, and
 `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies and hints are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
 this project is for state that persists across frames. Its tests drive a real engine on the shipped
 vessel the way the view does, one control then one refresh.
@@ -202,10 +204,11 @@ built pad with no craft under way, else the first built pad, else the first pad,
 space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read too), so a bare pad is
 never chosen and the command answers nothing only when no ready pad exists (a button that did nothing on a new campaign would read as broken),
 in the pads' declaration order, which the Missions feeds keep too.
-`Story/` holds step C's two rules. `StoryPlates.Lawyer` is Mara Quell's plate (kicker `A MESSAGE FROM HOME`,
-the `lawyer` drawing and the story's Beat 4 sentence), a `ScenarioIntro` so the campaign plays it on the
-intro's glass, and the demo's lawyer beat is built from it through `PublisherDemo.Plate(string, ScenarioIntro)`:
-the demo and the campaign cannot show two lawyers. `LawyerRequest` is the shell's side of a split the
+`Story/` holds the chats with Mara and the rule for when hers is due. **`StoryChats`** has the three, `Lawyer`, `Answer`
+and `Reply` (demo wins Mara over spec, Decisions 2 and 4): lines of who, words and home time, copied from the story document
+and held to it word for word by `StoryChatsTests`. `StoryChat.HoldsMs` is how long each stays (`ChatPace`, 45 ms a character
+and at least 1.2 s). `Lawyer` is one copy for two places, the demo's beat and the glass a campaign with story locks opens, so
+they cannot show two lawyers. `LawyerRequest` is the shell's side of a split the
 kernel keeps: `Flag` (`lawyer_request`, the one the Native Strata a day behind's `unlock` names), `Due(snapshot)`
 (locks on, the flag not yet recorded, and a Mining trip delivered, so it is never due in free play or the
 demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawyer asks for evidence.` for

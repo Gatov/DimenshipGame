@@ -27,16 +27,18 @@ public readonly record struct GlassPlateMoment(GlassMoment Glass, PlateMoment Pl
 /// </summary>
 public static class GlassPlateMotion
 {
-    /// <summary>The whole reveal in milliseconds: the glass's rise and flicker, then the plate.</summary>
-    public static long Total(GlassPace glass, PlatePace plate, int arts, int lines) =>
-        GlassMotion.Total(glass, hasArt: false) + PlateSequence.Total(plate, arts, lines);
+    /// <summary>The whole reveal in milliseconds: the glass's rise and flicker, then the plate, with a
+    /// chat's holds when it is one (<see cref="PlateSequence.Total"/>).</summary>
+    public static long Total(GlassPace glass, PlatePace plate, int arts, int lines, IReadOnlyList<int>? holdsMs = null) =>
+        GlassMotion.Total(glass, hasArt: false) + PlateSequence.Total(plate, arts, lines, holdsMs);
 
     /// <summary>
     /// The reveal at an elapsed time. Before the glass settles the plate reads as not begun (step 0,
     /// nothing traced); from then on it is the plate <c>elapsed - glass</c> into its sequence. A
     /// negative elapsed reads as 0, and past <see cref="Total"/> everything is done.
     /// </summary>
-    public static GlassPlateMoment At(GlassPace glass, PlatePace plate, int arts, int lines, long elapsedMs)
+    public static GlassPlateMoment At(
+        GlassPace glass, PlatePace plate, int arts, int lines, long elapsedMs, IReadOnlyList<int>? holdsMs = null)
     {
         var elapsed = Math.Max(0, elapsedMs);
         var settles = GlassMotion.Total(glass, hasArt: false);
@@ -44,7 +46,7 @@ public static class GlassPlateMotion
 
         var plateMoment = elapsed < settles
             ? new PlateMoment(0, 0, 0, false)
-            : PlateSequence.At(plate, arts, lines, elapsed - settles);
+            : PlateSequence.At(plate, arts, lines, elapsed - settles, holdsMs);
 
         return new GlassPlateMoment(glassMoment, plateMoment);
     }
