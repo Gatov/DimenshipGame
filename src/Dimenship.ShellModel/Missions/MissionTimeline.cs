@@ -102,7 +102,7 @@ public sealed record MissionTimeline(
     /// still), easing in over the hold's first <see cref="CloakRampPermille"/> and out over its last.
     /// <para>
     /// Only a hold: a bot recording at cover is working the Evidence Collector, and the resolver sees
-    /// it, which is exactly the first trip's failure; drawn hidden there, the alarm would ring over a
+    /// it, which is exactly how a spotted trip fails; drawn hidden there, the alarm would ring over a
     /// bot the audience had been shown was invisible. Read from the pose and the step's own progress
     /// and never from a clock, so a card and a feed shown mid-hold agree.
     /// </para>
@@ -322,9 +322,9 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// otherwise (the owner's direction, 2026-12-14).
     /// </summary>
     /// <remarks>
-    /// A camera that followed the bot alone kept the patrol at the window's edge or past it: on the
-    /// demo's spotted trip the audience saw a ring go up round the bot and read "the drone saw the
-    /// bot" in the debrief about a drone that had never been on screen, and on the fixed trip the bot
+    /// A camera that followed the bot alone kept the patrol at the window's edge or past it: on a
+    /// spotted trip the audience saw a ring go up round the bot about a drone that had never been on
+    /// screen, and on the uploaded mission the bot
     /// stood at the corner waiting for nothing they could see. The glance is the model's to decide
     /// and not the view's, because which step meets the patrol is the timeline's knowledge, and a
     /// view that guessed it from distances would look away from a bot that merely passed near. It is

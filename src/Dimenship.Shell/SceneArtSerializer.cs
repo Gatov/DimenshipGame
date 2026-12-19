@@ -17,7 +17,7 @@ namespace Dimenship.Shell;
 /// <param name="PatrolSight">
 /// How far the patrol sees, in canvas units along the floor either side of it, or null for a scene
 /// whose patrol draws no sight. The corridor sets it, so the audience sees the zone the bot is
-/// caught in on the first trip and waits out on the second. It is placement and not a rule: the
+/// caught in when it records in its sight and waits out otherwise. It is placement and not a rule: the
 /// drone's sight in metres is the resolver's (<c>CorridorWatch.DroneSight</c>), and this is that
 /// distance as the drawing shows it, which a test holds to the places either side of it.
 /// </param>

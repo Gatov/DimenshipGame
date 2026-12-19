@@ -106,8 +106,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   faint wash with dashed edges and a floor bracket, `SceneArt.PatrolSight` canvas units either side of the
   patrol (the sidecar's `patrolSight`, 335: the resolver's 20 m at the drawing's scale, which
   `TheCorridorsPatrolSight_IsTheDronesSight_AtTheDrawingsScale` holds to the corner and the watch), under
-  every actor, `StateWarn` while quiet and `StateFault` while the alarm rings, so the first trip's bot is
-  seen caught inside it and the fix's waits outside it. A scene with no `patrolSight` draws none. The bot
+  every actor, `StateWarn` while quiet and `StateFault` while the alarm rings, so a spotted bot is
+  seen caught inside it and the uploaded mission's waits outside it. A scene with no `patrolSight` draws none. The bot
   has its own projection material (the shader discards a modulate, and the patrol and cleaner share the
   glyphs'), and while `MissionTimeline.HiddenPermille` says it hides it is drawn at 30% of its strength
   with a slow shimmer on the feed's frame time, still on a card and under reduce motion. Translucency was

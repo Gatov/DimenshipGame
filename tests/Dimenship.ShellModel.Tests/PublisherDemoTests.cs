@@ -50,6 +50,19 @@ public class PublisherDemoTests
     }
 
     /// <summary>
+    /// The wait's briefing is read one beat before her reply, so it may promise only what the reply brings: an answer, and
+    /// no new request.
+    /// </summary>
+    [Test]
+    public void TheWaitsBriefing_PromisesAnAnswer_AndNoNewRequest()
+    {
+        Assert.That(PublisherDemo.Beats.Single(b => b.Id == "prepare").Body, Is.EqualTo(new[]
+        {
+            "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots.",
+        }));
+    }
+
+    /// <summary>
     /// The story's words start in <c>docs/Story v0.1.md</c> and are copied here, and a copy drifts: whoever edits one
     /// of the two sees this name the sentence the other does not have.
     /// </summary>

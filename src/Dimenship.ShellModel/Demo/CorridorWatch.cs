@@ -55,7 +55,7 @@ public enum WalkStepKind { MoveTo, HoldPosition, Record, Spotted, ReturnToCraft 
 /// when the walk ended, or let go while the drone was at its dock, which the sweep does not time. The animation ends the wait there, on the drone's way home, so the bot comes out of hiding
 /// once the drone has gone as far as the program waited for and not as the drone turns to go. A
 /// wait drawn to end as the drone left its watch had the bot record with the drone still a few
-/// pixels off, and a viewer could not see why the second trip was not spotted.
+/// pixels off, and a viewer could not see why the bot was not spotted.
 /// </para>
 /// </remarks>
 public sealed record WalkStep(WalkStepKind Kind, string Waypoint, int Rule, int Metres, int? DroneReleasedAt = null);

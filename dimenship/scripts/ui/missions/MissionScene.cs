@@ -1188,7 +1188,7 @@ public sealed partial class MissionScene : Control
     /// glyph because it needs no second drawing of the bot and reads at a card's size too; a card,
     /// which does not spin, and reduce motion hold the shimmer still. The resolver's rule is the
     /// same one (hidden is at cover and still), so the bot the drone does not see is the bot drawn
-    /// hidden, and the first trip's bot, which records at cover, is never drawn so.
+    /// hidden, and a bot that records at cover is never drawn so.
     /// </summary>
     private void Cloak()
     {
@@ -1733,7 +1733,7 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// The drone's sight: a faint wash over the stretch of corridor it sees, dashed at its two edges,
     /// and a bracket on the floor between them, so the audience sees the bot caught standing in it on
-    /// the first trip and waiting outside it on the second. Drawn rather than authored, because it
+    /// a spotted trip and waiting outside it on the uploaded mission. Drawn rather than authored, because it
     /// moves with the drone and turns the fault colour with the alarm.
     /// </summary>
     private sealed partial class Sight : Control

@@ -766,7 +766,7 @@ public sealed partial class ShellRoot : Control
         // reserves its height in (DemoOverlay.PlaceTracker). The slot is empty and of no height
         // outside a demo, so the column is then the inspector zone exactly. The tracker stood over
         // the centre view's top-right corner before, which is the base graph's empty corner but
-        // Robotics' header and the Programs palette's first blocks, the ones the demo's fix drags.
+        // Robotics' header and the Programs screen's first controls.
         _side = new VBoxContainer { Name = "SideColumn" };
         _side.AddThemeConstantOverride("separation", 0);
         _side.CustomMinimumSize = new Vector2(InspectorWidth, 0);

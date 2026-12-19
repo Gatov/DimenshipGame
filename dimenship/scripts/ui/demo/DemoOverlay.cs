@@ -448,8 +448,7 @@ public sealed partial class DemoOverlay : Control
     /// the slot hold exactly the room it takes, so the tracker covers nothing in any view.
     /// <para>
     /// It stood in the centre view's top-right corner before. That corner is empty on the base graph,
-    /// but it is Robotics' header and the first blocks of the Programs palette, which the demo's fix
-    /// is dragged from, and no one corner of the centre view is free in all three. With the side
+    /// but it is Robotics' header and the first controls of the Programs screen, and no one corner of the centre view is free in all three. With the side
     /// column hidden (the inspector collapsed) there is no slot to stand over, and the tracker goes
     /// back to that corner, inset as the briefing is.
     /// </para>

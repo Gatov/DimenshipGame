@@ -108,11 +108,11 @@ her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.Re
 hold ends **where the resolver let it go, on the patrol's way home** (`WalkStep.DroneReleasedAt`, the drone's
 metres as the hold released during the sweep, mapped onto the patrol's move from `PatrolLeaves` 650 to
 `PatrolHome` 850: the uploaded mission's < 25 m rule lets go at 61 m, so 714), never before the patrol leaves. It once ended
-as the patrol turned to go, 16 m from the corner and inside its 20 m sight, and the fixed trip's recording
-read as the same risk the first trip was caught taking. **A bot holding still at a place the timeline's
+as the patrol turned to go, 16 m from the corner and inside its 20 m sight, and the recording
+read as the risk a spotted bot is caught taking. **A bot holding still at a place the timeline's
 `Cover` names is drawn camouflaged** (`MissionTimeline.HiddenPermille`: a `Wait` at cover, easing in and out
 over `CloakRampPermille` 80 of the hold; the corridor's cover is the resolver's own COVER places), which is
-the resolver's hidden rule, so a recording bot, the first trip's, is never drawn hidden. The steps around that anchor are compressed to fit and never the
+the resolver's hidden rule, so a recording bot is never drawn hidden. The steps around that anchor are compressed to fit and never the
 anchor moved (a walk's natural move length is 11 permille per metre walked, read from the metres
 each `WalkStep` carries, so the preset's walk into
 reach still reaches the corner at 396), because the patrol

@@ -34,7 +34,7 @@ public sealed record BeatEntered(int Index, string BeatId, SimulationEngine Engi
 /// shipped default program, a batch of one, so the evidence bot's 28 runs of Technical Materials are
 /// called, made and sent home one at a time, and that beat takes 709 ticks where the plan's streamed legs
 /// took 406; the build is quicker (146 ticks, from 205) and the first bot a little slower (128, from
-/// 121), and the crew is home 49 ticks before the latest the reply allows, where it was 32.
+/// 121), and the crew is home 33 ticks before the latest the reply allows.
 /// </para>
 /// </summary>
 public static class DemoPlaythrough

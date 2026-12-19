@@ -122,7 +122,7 @@ public static class PublisherDemo
         Chat("answer", StoryChats.Answer),
 
         Directive(6, "prepare", "While Mara checks",
-            new[] { "Mara is putting the lead to the cleaner, at home. When she answers she will need something new, and nothing says what yet. Build up while you wait: mine, and assemble bots." },
+            new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots." },
             new[]
             {
                 new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot), Suggested: true),
@@ -160,8 +160,8 @@ public static class PublisherDemo
     /// playthrough does not. First her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
     /// is then read for 5; then the wait's briefing rising and being read, then Robotics, the bot,
     /// ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>. The overlay does not
-    /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 100
-    /// ticks, rounded up. The final review found the first tuning had left a presenter's own time out, so
+    /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 90
+    /// ticks, and ten are spare. The final review found the first tuning had left a presenter's own time out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
     /// </summary>
     public const long PresenterTicks = 100;

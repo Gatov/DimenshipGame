@@ -34,7 +34,8 @@ does not replace them):
 
 - **The race.** The Dimenship is a dimensional vessel able to travel to the strata. **Several
   dozen competing companies** are working on the concept, and the player is one of them.
-- **Where he is when it starts.** He is fine-tuning his own Dimenship.
+- **Where he is when it starts.** He is fine-tuning his own Dimenship. (Since 2026-12-19 the demo says he is *still
+  building* it, because the vessel left unfinished.)
 - **The killing.** An acquaintance of his, who works for a competitor, is killed.
 - **How he learns of it.** His **local AI** tells him that he is being framed for the killing.
 - **The clock.** The AI tells him urgently that he has **a few minutes** before he is captured.
