@@ -276,7 +276,7 @@ public sealed partial class FacilityEditor : HSplitContainer
         var button = new Button { Text = text };
         ShellTheme.ApplyGlass(button);
         button.AddThemeColorOverride("font_disabled_color", ShellPalette.TextFaint);
-        button.Pressed += pressed;
+        Ladder.OnPress(button, pressed);
         return button;
     }
 }

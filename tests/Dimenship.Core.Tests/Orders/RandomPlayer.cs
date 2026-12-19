@@ -603,7 +603,16 @@ internal sealed class RandomPlayer
                     return $"its program comes to a job: {StillToMake(toDo.Item, room.Id)} of {toDo.Item} is still to be made";
                 }
 
+                if (firsts.GetValueOrDefault(room.Id).Job is not null && !TakesOrders(room))
+                {
+                    return "orders have work for it and its program takes none";
+                }
+
                 return firsts.GetValueOrDefault(room.Id).OnlyHeld == (room.Wait == RoomWait.OrdersHeld) ? null : "its orders are held, or are not";
+
+            case RoomWait.NoOrderedWorkRule:
+                return JobOf(room) is null && firsts.GetValueOrDefault(room.Id).Job is not null && !TakesOrders(room)
+                    ? null : "it has no ordered work, or a line for it, or another job";
 
             case RoomWait.NoLoadRule:
                 return JobOf(room) is { } unloaded && LoadOf(room, unloaded) is { Step: null, Unmet.Count: 0 } ? null : "it has no job, or a rule loads it";
@@ -813,6 +822,8 @@ internal sealed class RandomPlayer
         };
     }
 
+    private bool TakesOrders(FacilityInstance room) => ProgramPath.All(ProgramOf(room).Rules).Any(s => s.Step is TakeOrderedWork);
+
     private RuleOutcome LoadOf(FacilityInstance room, Comes job) =>
         RuleRunner.Run(ProgramOf(room), RuleKind.Load, new Eyes(this, room, job.Ordered, job));
 
@@ -951,6 +962,7 @@ internal sealed class RandomPlayer
             {
                 if (State.Tasks.Task(id) is { IsFinished: false } job
                     && job.ExecutorId != waiting
+                    && State.Vessel.Facilities.Any(f => f.Id == job.ExecutorId && TakesOrders(f))
                     && (job.Produce.Runs ?? 0) > job.CompletedRuns
                     && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
                 {

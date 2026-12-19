@@ -138,7 +138,7 @@ public static class SlotControl
     /// </summary>
     private static Control Number(long min, long max, long value, string? unit, Action<long> changed, Action? typing = null)
     {
-        var box = new SpinBox
+        var box = new NumberBox
         {
             MinValue = min,
             MaxValue = max,

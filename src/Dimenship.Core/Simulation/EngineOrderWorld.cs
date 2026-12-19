@@ -51,7 +51,11 @@ internal sealed class EngineOrderWorld(
                     resolve.WorkRate(facility),
                     ListedTicks(facility),
                     LastRecipe(facility),
-                    resolve.SwitchOverTicks(facility)));
+                    resolve.SwitchOverTicks(facility))
+                {
+                    TakesOrderedWork = facility.Program is { } program
+                        && state.ProgramOf(catalog, program) is { TakesOrderedWork: true },
+                });
             }
 
             return rooms;

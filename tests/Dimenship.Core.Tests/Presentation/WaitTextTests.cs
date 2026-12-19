@@ -35,6 +35,7 @@ public class WaitTextTests
     [TestCase(RoomWait.NoOrders, "NOTHING TO DO")]
     [TestCase(RoomWait.NothingNeeded, "NOTHING NEEDED")]
     [TestCase(RoomWait.NoLoadRule, "NO RULE LOADS THIS JOB")]
+    [TestCase(RoomWait.NoOrderedWorkRule, "NO RULE TAKES ORDERED WORK")]
     [TestCase(RoomWait.SourceNotNamed, "NAME A SOURCE TO LOAD")]
     [TestCase(RoomWait.NoPower, "NO POWER")]
     [TestCase(RoomWait.GoodsLeaving, "FINISHED GOODS ARE LEAVING")]

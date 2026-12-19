@@ -207,4 +207,24 @@ public class WrittenProgramTests
 
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Room!.Product, Is.EqualTo(TechnicalMaterials));
     }
+
+    [Test]
+    public void TheLongestChainOfChoices_IsSavedAndReadBack()
+    {
+        // As many choices as the limit on steps allows: one level as it is written, and two of the file's for each.
+        IReadOnlyList<RuleStep> chain = new RuleStep[] { new SetJob(Component, SpecPrograms.Batches(1)) };
+        for (var i = 0; i < 48; i++)
+        {
+            chain = new RuleStep[] { SpecPrograms.If(new StockIs(Component, Comparison.LessThan, 1_000 * (i + 1)), new RuleStep[] { new SetJob(Component, SpecPrograms.Batches(2)) }, chain) };
+        }
+
+        var engine = Shipped.Engine();
+        var id = Accepted(engine, new AddProgram(FacilityType.Factory, "Long", new[] { new ProgramRule(RuleKind.Job, chain), SpecPrograms.LoadWhatJobNeeds }));
+
+        var text = WorldSave.Write(Shipped.Catalog, engine.State);
+        var read = WorldSave.Read(text, Shipped.Catalog, Shipped.Scenarios);
+
+        Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
+        Assert.That(WorldSave.Write(Shipped.Catalog, read.State!), Is.EqualTo(text));
+    }
 }

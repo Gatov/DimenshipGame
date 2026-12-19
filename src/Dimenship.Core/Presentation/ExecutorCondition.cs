@@ -124,7 +124,7 @@ public sealed record ExecutorCondition(
             {
                 RoomWait.None => (ExecutorStanding.Working, null),
                 RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
-                    or RoomWait.SourceNotNamed => (ExecutorStanding.Idle, null),
+                    or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule => (ExecutorStanding.Idle, null),
                 RoomWait.ChangingOver => (ExecutorStanding.ChangingOver, null),
                 RoomWait.OrdersHeld => (ExecutorStanding.Held, PostponeReason.SafetyLock),
                 RoomWait.StorageFull => (ExecutorStanding.Blocked, PostponeReason.DestinationFull),

@@ -65,7 +65,19 @@ public static class Ladder
         ShellTheme.ApplyGlass(button);
         button.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         button.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        button.Pressed += pressed;
+        OnPress(button, pressed);
         return button;
     }
+
+    /// <summary>
+    /// Wires a button of this screen to let go of the focus as it is pressed. Space pauses the game everywhere, and a
+    /// button that kept the focus took it as a second press: a pause after CLONE made another copy, and one after
+    /// DELETE confirmed it. Not a button that takes no focus, because the press on APPLY taking it is what makes a
+    /// number being typed count.
+    /// </summary>
+    public static void OnPress(Button button, Action pressed) => button.Pressed += () =>
+    {
+        button.ReleaseFocus();
+        pressed();
+    };
 }

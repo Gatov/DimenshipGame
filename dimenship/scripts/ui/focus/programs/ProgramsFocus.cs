@@ -111,6 +111,19 @@ public sealed partial class ProgramsFocus : PanelBase
         Redraw(snapshot, afresh: _drawn is null || !_drawn.UnlockedRecipes.SequenceEqual(snapshot.UnlockedRecipes));
     }
 
+    /// <summary>
+    /// Takes undo and redo from a number's box that has nothing typed in it (<see cref="NumberBox"/>). Before the box
+    /// sees them, because a text box answers for both keys whether or not it has anything to undo.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, CtrlPressed: true, Keycode: Key.Z or Key.Y }
+            && GetViewport().GuiGetFocusOwner() is LineEdit text && IsAncestorOf(text) && text.GetParent() is NumberBox { Typing: false })
+        {
+            _UnhandledKeyInput(@event);
+        }
+    }
+
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         // A briefing or the settings menu over this view holds the shell's accelerators off, and an

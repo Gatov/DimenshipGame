@@ -196,7 +196,7 @@ public sealed class UtilizationWindow
     {
         RoomWait.None => UtilizationCategory.Working,
         RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
-            or RoomWait.SourceNotNamed => UtilizationCategory.Idle,
+            or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule => UtilizationCategory.Idle,
         RoomWait.OrdersHeld => UtilizationCategory.Held,
         RoomWait.WaitingForDelivery => UtilizationCategory.WaitingForDelivery,
         RoomWait.ChangingOver => UtilizationCategory.SwitchingOver,

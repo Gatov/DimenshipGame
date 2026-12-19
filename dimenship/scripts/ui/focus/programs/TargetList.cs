@@ -89,7 +89,7 @@ public sealed partial class TargetList : ScrollContainer
 
         var add = new Button { Text = "+ NEW PROGRAM" };
         ShellTheme.ApplyGlass(add);
-        add.Pressed += NewShown;
+        Ladder.OnPress(add, NewShown);
         _rows.AddChild(add);
     }
 

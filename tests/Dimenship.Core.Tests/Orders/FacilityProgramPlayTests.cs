@@ -1,5 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -211,7 +213,44 @@ public class FacilityProgramPlayTests
         engine.Advance(50);
 
         Assert.That((Room(engine, FactoryA).Batch, Reads(engine, FactoryA).Wait, Reads(engine, FactoryA).Job),
-            Is.EqualTo(((Batch?)null, RoomWait.NoOrders, (TaskId?)null)));
+            Is.EqualTo(((Batch?)null, RoomWait.NoOrderedWorkRule, (TaskId?)null)), "it has ordered work and says why it does none");
+    }
+
+    /// <summary>Beta makes parts others need and takes nothing ordered: a factory given over to one thing.</summary>
+    private static void BetaOnlyMakesNeededParts(SimulationEngine engine) =>
+        Run(engine, FactoryB, "Parts only",
+            SpecPrograms.Job(SpecPrograms.If(SpecPrograms.Needed(Component), new RuleStep[] { new SetJob(Component, SpecPrograms.UpToNeed(5)) })),
+            SpecPrograms.LoadWhatJobNeeds);
+
+    [Test]
+    public void AnOrder_IsPlannedOntoAFactoryThatTakesOrderedWork()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg), new ItemAmount(Component, 100_000));
+        BetaOnlyMakesNeededParts(engine);
+
+        // Alpha has work listed and Beta none, so Beta would be chosen by when it ends.
+        Order(engine, Component, 160_000);
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 4_000)));
+
+        Assert.That(plan.Jobs.Select(j => j.Room), Is.All.EqualTo(FactoryA));
+        Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog), Has.None.Contains("TAKES NO ORDERED WORK"));
+    }
+
+    [Test]
+    public void OrderedWorkAProgramNeverTakes_IsSaidByTheFacility_TheOrderAndThePlan()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
+        BetaOnlyMakesNeededParts(engine);
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 4_000),
+            Rooms: new Dictionary<SchematicId, ExecutorId> { [PressComponents] = FactoryB, [AssembleBulkheads] = FactoryA }));
+        Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog), Does.Contain("FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));
+
+        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
+        engine.Advance(200);
+
+        Assert.That(WaitText.For(engine.Snapshot, Shipped.Catalog, FactoryB), Is.EqualTo("NO RULE TAKES ORDERED WORK"));
+        Assert.That(WaitText.For(engine.Snapshot, Shipped.Catalog, FactoryA), Does.StartWith("NEEDS").And.EndsWith("NOBODY IS MAKING THEM"), "Beta's ordered parts are nobody's work");
+        Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single().Status, Is.EqualTo("WAITING: FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));
     }
 
     [Test]

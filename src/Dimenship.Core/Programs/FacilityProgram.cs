@@ -38,7 +38,14 @@ public enum RuleKind
 /// player should be warned is for the screens and not for this tree (the owner, 2026-12-19).
 /// </para>
 /// </summary>
-public sealed record FacilityProgram(ProgramId Id, string Label, FacilityType For, IReadOnlyList<ProgramRule> Rules);
+public sealed record FacilityProgram(ProgramId Id, string Label, FacilityType For, IReadOnlyList<ProgramRule> Rules)
+{
+    /// <summary>
+    /// Whether any line takes work orders have for the facility. Without one an order placed here waits for ever, so
+    /// the planner passes such a facility over, and the facility, the order and the plan say so by this one question.
+    /// </summary>
+    public bool TakesOrderedWork => ProgramPath.All(Rules).Any(line => line.Step is TakeOrderedWork);
+}
 
 /// <summary>
 /// One rule: steps of one kind, read in order until one of them acts. Rules of a kind are read in the

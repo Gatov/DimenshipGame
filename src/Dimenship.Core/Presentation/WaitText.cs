@@ -67,6 +67,7 @@ public static class WaitText
             RoomWait.NothingNeeded => "NOTHING NEEDED",
             RoomWait.NoLoadRule => "NO RULE LOADS THIS JOB",
             RoomWait.SourceNotNamed => "NAME A SOURCE TO LOAD",
+            RoomWait.NoOrderedWorkRule => "NO RULE TAKES ORDERED WORK",
             RoomWait.RecipeLocked => room.Recipe is { } recipe && catalog.Schematics.TryGet(recipe, out var locked)
                 ? $"{RecipeWords.Of(locked, item => catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant()} IS NOT UNLOCKED YET"
                 : "ITS RECIPE IS NOT UNLOCKED YET",
@@ -133,8 +134,21 @@ public static class WaitText
     }
 
     /// <summary>
+    /// <c>FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK</c>, or null when it takes some: the order list's reason for an
+    /// order waiting on it, and the composer's warning before one is placed there.
+    /// </summary>
+    public static string? TakesNoOrderedWork(WorldSnapshot snapshot, ExecutorId room)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Executors.FirstOrDefault(e => e.Id == room) is { Program: { } runs } facility
+            && snapshot.Program(runs) is { TakesOrderedWork: false }
+                ? $"{facility.Label.ToUpperInvariant()}'S PROGRAM TAKES NO ORDERED WORK"
+                : null;
+    }
+
+    /// <summary>
     /// What a plan warns of before approval, in this order: material only mining brings, or nothing
-    /// aboard makes (Decision 1); stock other unfinished orders also count on (Decision 6); hydrogen the
+    /// aboard makes (Decision 1); a room whose program would never begin its job; stock other unfinished orders also count on (Decision 6); hydrogen the
     /// passive source has still to gather; and storage it would overfill (Decision 5). Warnings never
     /// stop approval: the plan's <see cref="OrderPlan.Refusal"/> does, and is shown in its own words.
     /// Its raw materials are no part of this: each has a line of its own (<see cref="Raw"/>).
@@ -158,6 +172,14 @@ public static class WaitText
             warnings.Add(Mined(catalog, shortage.Item) ? $"NEEDS {Amount(item, shortage.Quantity)}: MINING ONLY"
                 : NothingMakes(catalog, shortage.Item) ? $"NOTHING ABOARD MAKES {Upper(item)}"
                 : $"NEEDS {Amount(item, shortage.Quantity)} · NOBODY IS MAKING {Pronoun(item, shortage.Quantity)}");
+        }
+
+        foreach (var room in plan.Jobs.Select(j => j.Room).Distinct())
+        {
+            if (TakesNoOrderedWork(snapshot, room) is { } never)
+            {
+                warnings.Add(never);
+            }
         }
 
         foreach (var use in plan.Uses)

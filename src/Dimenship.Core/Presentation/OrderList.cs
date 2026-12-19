@@ -206,6 +206,12 @@ public static class OrderList
                 : WaitText.Undelivered(order, snapshot, catalog);
         }
 
+        // Before the reactor's, because this one never ends by itself. A job already under way is finished, line or not.
+        if (jobs.Where(j => j.Made < j.Runs && !j.Now).Select(j => WaitText.TakesNoOrderedWork(snapshot, j.Room)).FirstOrDefault(why => why is not null) is { } never)
+        {
+            return $"WAITING: {never}";
+        }
+
         return jobs.Any(j => j.Made < j.Runs && NeedsComeFirst(snapshot, j)) ? "WAITING: ORDERS NEED THE REACTOR FIRST" : "WAITING";
     }
 

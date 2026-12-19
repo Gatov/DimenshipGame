@@ -119,7 +119,7 @@ public sealed partial class SimulationEngine
         if (decision.Refusal != CallRefusal.None)
         {
             room.Waiting = decision.Waiting;
-            SayWhy(room, decision, first.OnlyHeld, null);
+            SayWhy(room, decision, first, null);
             return;
         }
 
@@ -159,15 +159,16 @@ public sealed partial class SimulationEngine
     /// Why a room called nothing (facility programs spec, Decision 10). One that looked for several sources and
     /// found none lacks the first, and help is coming when any of them is, because any one would do. One with
     /// nothing to do says so unless goods in it cannot go home, which an order may be waiting on (random play,
-    /// Unfinished seed 911), or its only ordered work is held.
+    /// Unfinished seed 911), its only ordered work is held, or it has some and its program takes none.
     /// </summary>
-    private void SayWhy(FacilityInstance room, RoomDecision decision, bool onlyHeld, IReadOnlyDictionary<ItemId, long>? spoken)
+    private void SayWhy(FacilityInstance room, RoomDecision decision, RoomList.First first, IReadOnlyDictionary<ItemId, long>? spoken)
     {
         switch (decision.Refusal)
         {
             case CallRefusal.NothingToDo:
                 SetWait(room, GoodsCannotGoHome(room) ? RoomWait.StorageFull
-                    : onlyHeld ? RoomWait.OrdersHeld
+                    : first.OnlyHeld ? RoomWait.OrdersHeld
+                    : first.Job is not null && !TakesOrderedWork(room) ? RoomWait.NoOrderedWorkRule
                     : IsReactor(room) ? RoomWait.NothingNeeded : RoomWait.NoOrders);
                 return;
             case CallRefusal.Locked:
@@ -180,9 +181,9 @@ public sealed partial class SimulationEngine
                 SetWait(room, RoomWait.SourceNotNamed);
                 return;
             case CallRefusal.CannotCall when decision.Unmet.Count > 0:
-                var first = decision.Unmet[0];
+                var source = decision.Unmet[0];
                 SetWait(room, RoomWait.MissingMaterial,
-                    new ItemAmount(first.Item, first.Quantity - FreeBeside(first.Item, spoken)),
+                    new ItemAmount(source.Item, source.Quantity - FreeBeside(source.Item, spoken)),
                     decision.Unmet.Any(u => SomebodyMakes(room, u.Item)));
                 return;
             case CallRefusal.CannotCall:
@@ -311,7 +312,7 @@ public sealed partial class SimulationEngine
 
                 // Refused, the room calls nothing, and a changeover under way goes on through the
                 // tick, which reads it (StepRoom).
-                SayWhy(room, decision, firsts.GetValueOrDefault(room.Id).OnlyHeld, spoken);
+                SayWhy(room, decision, firsts.GetValueOrDefault(room.Id), spoken);
                 if (room.SwitchOverRemaining > 0)
                 {
                     SetWait(room, RoomWait.ChangingOver);
@@ -585,7 +586,7 @@ public sealed partial class SimulationEngine
     /// turns false by itself. A held order's jobs are passed over, so it is making nothing until it is
     /// released. A job in the waiting room itself is passed over too: it sits behind the job that waits,
     /// and a room never skips its first job, so it cannot run first and would read as help that never
-    /// comes.
+    /// comes. So is a job in a room whose program takes no ordered work, which would never begin it.
     /// <para>
     /// A job in another room is counted even when that room could be stuck behind something of its
     /// own, and goods on their way are counted even when storage is full and they cannot land yet
@@ -621,6 +622,7 @@ public sealed partial class SimulationEngine
             {
                 if (State.Tasks.Task(id) is { IsFinished: false } job
                     && job.ExecutorId != waiting?.Id
+                    && State.Vessel.Facilities.FirstOrDefault(f => f.Id == job.ExecutorId) is { } maker && TakesOrderedWork(maker)
                     && RoomList.RunsLeft(job) > 0
                     && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
                 {
@@ -633,6 +635,10 @@ public sealed partial class SimulationEngine
             || (waiting is not null && State.Vessel.Facilities.Any(f => WouldMake(f, waiting, item)))
             || OnItsWayToStorage(item);
     }
+
+    /// <summary>Whether a room's program has a line for the work orders list for it. A batch already called for one needs no line.</summary>
+    private bool TakesOrderedWork(FacilityInstance room) =>
+        room.Program is { } program && State.ProgramOf(Catalog, program) is { TakesOrderedWork: true };
 
     /// <summary>Whether a room has a batch of the item that no order owns, its kits still travelling or not.</summary>
     private bool IsBeingMadeForANeed(ItemId item) => State.Vessel.Facilities.Any(f =>
@@ -779,7 +785,7 @@ public sealed partial class SimulationEngine
             // reads is what the tick left, so a room that said it had no job, only held ones, or goods
             // leaving says storage is full when, after transport, they cannot go home (Stocked seed 605).
             // A StorageFull the call read stays so for the tick, even if transport has since made room.
-            var wait = room.Wait is RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.NothingNeeded or RoomWait.GoodsLeaving && GoodsCannotGoHome(room)
+            var wait = room.Wait is RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.NothingNeeded or RoomWait.NoOrderedWorkRule or RoomWait.GoodsLeaving && GoodsCannotGoHome(room)
                 ? RoomWait.StorageFull
                 : room.Wait;
             SetWait(room, wait, room.Missing, room.SomebodyIsMakingIt);
@@ -1039,7 +1045,7 @@ public sealed partial class SimulationEngine
         {
             RoomWait.None => (ExecutorStatus.RunningTask, (PostponeReason?)null),
             RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
-                or RoomWait.SourceNotNamed => (ExecutorStatus.NoTasksQueued, null),
+                or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule => (ExecutorStatus.NoTasksQueued, null),
             RoomWait.ChangingOver => (ExecutorStatus.SwitchingOver, null),
             RoomWait.OrdersHeld => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
             RoomWait.WaitingForDelivery or RoomWait.GoodsLeaving => (ExecutorStatus.AllQueuedTasksBlocked, null),

@@ -83,11 +83,11 @@ public sealed partial class BlockPalette : VBoxContainer
         }
 
         tab.SetMeta("actions", actions);
-        tab.Pressed += () =>
+        Ladder.OnPress(tab, () =>
         {
             _actions = actions;
             Refresh();
-        };
+        });
 
         _tabs.Add(tab);
         return tab;

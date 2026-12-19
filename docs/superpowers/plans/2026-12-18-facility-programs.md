@@ -1,6 +1,6 @@
 # Facility Programs Implementation Plan
 
-Status: Built, 2026-12-19. Still to do: the demo's fix beat played by hand on the new screen, and the final review of the whole range.
+Status: Built, 2026-12-19.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

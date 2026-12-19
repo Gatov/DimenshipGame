@@ -25,6 +25,13 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
 - A filled list's landing strip is drawn only while something is dragged; an empty one always says it is empty.
 - **APPLY is enabled while a number is being typed** (`SlotControl`'s `typing`), because the box gives its number when
   it loses the focus, which is the press on APPLY itself: a disabled button would swallow the first press.
+- **A button here is wired through `Ladder.OnPress`**, which lets go of the focus as it is pressed. Space pauses the game
+  everywhere, and a button that kept the focus took it as a second press (another copy, or a confirmed DELETE). It still
+  takes the focus first, which APPLY needs.
+- **Ctrl+Z and Ctrl+Y are the program's while a number's box has nothing typed in it** (`NumberBox.Typing`), because
+  pressing an arrow leaves the focus in the box and a text box keeps both keys.
+- **The selection belongs to one draft.** Another program on the canvas starts with none, or DELETE would take out what
+  nobody picked; the copy a first change to a built-in program makes keeps it.
 
 ## The Evidence Bot's preview
 

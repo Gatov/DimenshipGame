@@ -11,7 +11,9 @@ namespace Dimenship.Core.Content.Json;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     ReadCommentHandling = JsonCommentHandling.Disallow,
-    AllowTrailingCommas = false)]
+    AllowTrailingCommas = false,
+    // As the save's: a program nests two levels to each else if.
+    MaxDepth = 256)]
 [JsonSerializable(typeof(ManifestFile))]
 [JsonSerializable(typeof(ItemsFile))]
 [JsonSerializable(typeof(SchematicsFile))]

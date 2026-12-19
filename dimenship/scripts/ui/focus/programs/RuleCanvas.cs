@@ -366,11 +366,11 @@ public sealed partial class RuleCanvas : ScrollContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         ShellTheme.ApplyGlass(button);
-        button.Pressed += () =>
+        Ladder.OnPress(button, () =>
         {
             _program?.Rules.Add(new RuleDraft());
             Edited?.Invoke();
-        };
+        });
 
         return button;
     }

@@ -119,7 +119,7 @@ public static class StageIcons
         RoomWait.NoPower => Energy,
         RoomWait.GoodsLeaving => Outgoing,
         // Only the player can end these, by changing the program, so neither may look like a room at rest.
-        RoomWait.NoLoadRule or RoomWait.SourceNotNamed => Blocked,
+        RoomWait.NoLoadRule or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule => Blocked,
         _ => Idle,
     };
 }

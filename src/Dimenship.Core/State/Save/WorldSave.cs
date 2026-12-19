@@ -12,7 +12,10 @@ namespace Dimenship.Core.State.Save;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    WriteIndented = true)]
+    WriteIndented = true,
+    // The reader's own 64 is fewer than the longest chain of else ifs a program may hold, two levels to a choice: one
+    // program the player was allowed to write would have made the whole campaign impossible to save.
+    MaxDepth = 256)]
 [JsonSerializable(typeof(SaveEnvelope))]
 internal sealed partial class SaveJsonContext : JsonSerializerContext;
 

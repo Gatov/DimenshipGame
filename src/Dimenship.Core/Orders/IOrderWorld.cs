@@ -20,7 +20,11 @@ public sealed record RoomView(
     long WorkRatePerTick,
     long ListedTicks,
     SchematicId? LastRecipe,
-    long SwitchOverTicks);
+    long SwitchOverTicks)
+{
+    /// <summary>Whether its program has a line that takes ordered work (<see cref="Programs.FacilityProgram.TakesOrderedWork"/>).</summary>
+    public bool TakesOrderedWork { get; init; } = true;
+}
 
 /// <summary>
 /// What <see cref="OrderPlanner"/> reads of the world, and nothing more: storage as it stands, the

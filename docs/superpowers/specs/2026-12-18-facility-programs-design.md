@@ -1,7 +1,7 @@
 # A Program Belongs to Its Facility, and the Player Can Write It — Design
 
 Date: 2026-12-18
-Status: Approved by the owner, 2026-12-18. Built for facilities (stage 1), 2026-12-19; the final review is still to run.
+Status: Approved by the owner, 2026-12-18. Built for facilities (stage 1), 2026-12-19.
 Follows: `2026-12-18-reactor-program-design.md` ("the reactor spec") and `2026-12-16-room-programs-design.md`
 ("the room programs spec"). This document replaces the words of both, and is the first spec's project 2,
 "Writing programs". Anything it does not mention stays as those documents have it.
@@ -315,3 +315,6 @@ The long runs (2,000-seed random play, the full first-choice set, an export and 
 - The card's button is one text row tall, because a full-size one made the card outgrow its cell. The inspector's is
   full size, and stands in place of the PROGRAM row.
 - The demo's evidence bot beat takes 422 ticks where it took 413.
+- An order avoids a facility whose program takes no ordered work, unless the player picks it. That facility says
+  `NO RULE TAKES ORDERED WORK`, and the order and the plan name it. Decision 10 had no words for it, and the order
+  waited beside a facility that read NOTHING TO DO.

@@ -103,4 +103,16 @@ public class ProgramBlocksTests
             new SetJob(new("component"), new JobSize(SizeKind.Batches, 1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0];
         Assert.That(slot.Options.Select(o => (o.Id, o.Label)), Is.EqualTo(new[] { ("component", "Components") }));
     }
+
+    [Test]
+    public void EveryQuestionOffered_CanBeTrue()
+    {
+        foreach (var type in new[] { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock })
+        {
+            var never = ProgramBlocks.For(type, new Vessel().Engine.Snapshot, Vessel.Catalog)
+                .Where(b => b.Condition is NeedIs { Compare: Comparison.LessThan, Amount: 0 } or StockIs { Compare: Comparison.LessThan, Amount: 0 })
+                .Select(b => b.Words);
+            Assert.That(never, Is.Empty, $"{type}: less than nothing is never true, and a rule dropped as offered would never run");
+        }
+    }
 }

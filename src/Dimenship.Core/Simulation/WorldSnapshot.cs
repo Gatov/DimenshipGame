@@ -214,6 +214,12 @@ public enum RoomWait
     /// (Decision 4). The kernel picks none, or the source would be chosen by something the player cannot read.
     /// </summary>
     SourceNotNamed,
+
+    /// <summary>
+    /// Orders have work for this room and its program has no line that takes any, so it would stand beside that work
+    /// for ever. Said apart from <see cref="NoOrders"/>, which told the player there was nothing for it to do.
+    /// </summary>
+    NoOrderedWorkRule,
 }
 
 /// <summary>

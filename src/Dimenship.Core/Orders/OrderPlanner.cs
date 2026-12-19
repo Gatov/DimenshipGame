@@ -45,7 +45,9 @@ namespace Dimenship.Core.Orders;
 /// the longest any one line needs to carry the whole job in or home; a tie goes to the first room
 /// declared. The order's own earlier jobs count as listed. A room no built line reaches from storage,
 /// or with no line home (a bot's home is its hangar), is not offered, and neither is one of another
-/// type. The player's own pick is checked the same way and refused, not corrected.
+/// type. One whose program has no line for ordered work is chosen only when every other is the same, because
+/// the job would wait there for ever; the plan then warns of it (<c>WaitText.Warnings</c>). The player's own pick is
+/// checked the same way and refused, not corrected, except that a program is theirs to change after.
 /// </para>
 /// </summary>
 public static class OrderPlanner
@@ -512,7 +514,13 @@ public static class OrderPlanner
                 {
                     foreach (var room in rooms)
                     {
-                        if (Finish(room, schematic, runs, listed, last) is { } at && at < finish)
+                        if (Finish(room, schematic, runs, listed, last) is { } at
+                            && (chosen is null || (room.TakesOrderedWork, chosen.TakesOrderedWork) switch
+                            {
+                                (true, false) => true,
+                                (false, true) => false,
+                                _ => at < finish,
+                            }))
                         {
                             chosen = room;
                             finish = at;

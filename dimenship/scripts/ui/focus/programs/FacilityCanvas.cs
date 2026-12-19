@@ -33,6 +33,10 @@ public sealed partial class FacilityCanvas : ScrollContainer
     private WorldSnapshot? _snapshot;
     private IReadOnlyList<ProgramRule>? _drawn;
     private string? _selected;
+
+    /// <summary>The draft <see cref="_selected"/> is a place in.</summary>
+    private ProgramEditor? _of;
+
     private int _number;
 
     public FacilityCanvas(ProgramScreen screen) => _screen = screen;
@@ -58,6 +62,13 @@ public sealed partial class FacilityCanvas : ScrollContainer
     public void Refresh(WorldSnapshot snapshot, bool afresh)
     {
         _snapshot = snapshot;
+        if (!ReferenceEquals(_screen.Draft, _of))
+        {
+            // A place in one program names something else in another, and DELETE would take out what nobody picked.
+            _of = _screen.Draft;
+            Select(null);
+        }
+
         if (_screen.Draft is not { } draft || (!afresh && ReferenceEquals(draft.Rules, _drawn)))
         {
             return;
@@ -148,8 +159,16 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
     private void Change(Action<ProgramEditor> change)
     {
-        _screen.Edit(change);
+        Give(change);
         Edited();
+    }
+
+    /// <summary>One change to the draft. The first to a built-in program goes to a copy, where the selection still holds.</summary>
+    private bool Give(Action<ProgramEditor> change)
+    {
+        var changed = _screen.Edit(change);
+        _of = _screen.Draft;
+        return changed;
     }
 
     private void EmitRule(ProgramRule rule, int index)
@@ -307,7 +326,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
     {
         // Off the rules as they are now: earlier numbers on this block were given without drawing it again.
         var before = Words();
-        var changed = _screen.Edit(e => e.Replace(path, ProgramBlocks.With(ProgramPath.Step(e.Rules, path)!, slot, value, number)));
+        var changed = Give(e => e.Replace(path, ProgramBlocks.With(ProgramPath.Step(e.Rules, path)!, slot, value, number)));
         if (!changed)
         {
             _drawn = null;

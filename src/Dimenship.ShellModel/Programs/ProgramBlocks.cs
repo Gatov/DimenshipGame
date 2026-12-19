@@ -75,7 +75,7 @@ public static class ProgramBlocks
 
         if (stored.Count > 0)
         {
-            Ask("storage has [item]", new StockIs(stored[0], Comparison.LessThan, 0));
+            Ask("storage has [item]", new StockIs(stored[0], Comparison.GreaterThan, 0));
         }
 
         Ask("storage is [n] % full", new StorageFillIs(Comparison.LessThan, 80));
