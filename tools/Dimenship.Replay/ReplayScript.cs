@@ -58,7 +58,7 @@ public enum ScriptedCommandKind
     /// <summary>Throws an amount of an item out of storage for good (Decision 5).</summary>
     Eject,
 
-    /// <summary>Sets one room's program and batch size (Decision 10).</summary>
+    /// <summary>Sets one room's program.</summary>
     Program,
 }
 
@@ -70,8 +70,8 @@ public enum ScriptedCommandKind
 /// Each kind takes its own fields and no other, and the parser refuses one given to a kind with no
 /// use for it: <see cref="Demand"/> to <c>hold</c>, <c>release</c>, <c>cancel</c> and <c>rank</c>;
 /// <see cref="Place"/> to <c>rank</c>; <see cref="Item"/> and <see cref="Quantity"/> to <c>eject</c>;
-/// <see cref="Facility"/>, <see cref="Program"/> and <see cref="Batch"/> to <c>program</c>. Ids are
-/// linked like content; a place, a batch or an amount the world cannot take is the kernel's to refuse,
+/// <see cref="Facility"/> and <see cref="Program"/> to <c>program</c>. Ids are
+/// linked like content; a place, a program or an amount the world cannot take is the kernel's to refuse,
 /// because whether it can depends on the world at that tick.
 /// </para>
 /// <para>
@@ -87,8 +87,7 @@ public sealed record ScriptedCommand(
     ItemId? Item = null,
     long? Quantity = null,
     ExecutorId? Facility = null,
-    ProgramId? Program = null,
-    int? Batch = null);
+    ProgramId? Program = null);
 
 /// <summary>
 /// A replay: which scenario to open, how long to run it, and what to ask of it along the way.
@@ -111,8 +110,10 @@ public sealed record ScriptedCommand(
 /// <see cref="Replay.Run"/> applies it before the game opens.
 /// </para>
 /// <para>
-/// <see cref="Program"/> and <see cref="Batch"/> are what every room, built or not, runs from the first
-/// tick, and null to leave the vessel's own (Basic at a batch of 1, Decision 10). They are the vessel
+/// <see cref="Program"/> is what every room of its kind, built or not, runs from the first tick, and
+/// <see cref="Batch"/> how much ordered work every factory takes at a time: a batch size is part of a program
+/// now, so each factory runs a written copy of its own with that number in it. Null leaves the vessel's own
+/// (Basic, one batch at a time). They are the vessel
 /// the script measures, like its stock, so they are set before the first demand and are not
 /// interventions: comparing batch 1 with batch 5 is comparing two vessels, not two players.
 /// </para>
@@ -264,7 +265,7 @@ public sealed record ReplayScript(
         var program = ParseProgram(dto.Program, "program", catalog, errors);
         if (dto.Batch is { } batch && batch is < 1 or > ProgramCheck.MostBatches)
         {
-            // Refused here, not left to the kernel as a command's batch is: a refused setting would
+            // Refused here, not left to the kernel as a command is: a refused setting would
             // leave the run measuring a vessel the script did not describe, with nothing to say so.
             errors.Add($"batch: a batch is 1 to {ProgramCheck.MostBatches} runs, not {batch}.");
         }
@@ -487,7 +488,7 @@ public sealed record ReplayScript(
                         => new[] { "demand" },
                     ScriptedCommandKind.Rank => new[] { "demand", "place" },
                     ScriptedCommandKind.Eject => new[] { "item", "quantity" },
-                    ScriptedCommandKind.Program => new[] { "facility", "program", "batch" },
+                    ScriptedCommandKind.Program => new[] { "facility", "program" },
                     _ => Array.Empty<string>(),
                 };
 
@@ -499,7 +500,6 @@ public sealed record ReplayScript(
                     ("quantity", c.Quantity is not null),
                     ("facility", c.Facility is not null),
                     ("program", c.Program is not null),
-                    ("batch", c.Batch is not null),
                 };
 
                 foreach (var (name, present) in given)
@@ -548,8 +548,7 @@ public sealed record ReplayScript(
                     c.Item is null ? null : new ItemId(c.Item),
                     c.Quantity,
                     c.Facility is null ? null : new ExecutorId(c.Facility),
-                    program,
-                    c.Batch));
+                    program));
             }
         }
 
@@ -679,7 +678,7 @@ public sealed record ReplayScript(
         /// <summary>The program every room runs from the first tick.</summary>
         public string? Program { get; init; }
 
-        /// <summary>The batch size every room runs from the first tick.</summary>
+        /// <summary>How much ordered work every factory takes at a time from the first tick.</summary>
         public int? Batch { get; init; }
     }
 
@@ -710,8 +709,6 @@ public sealed record ReplayScript(
         public string? Facility { get; init; }
 
         public string? Program { get; init; }
-
-        public int? Batch { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

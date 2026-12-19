@@ -146,7 +146,7 @@ new piece of data into the right tier is the first question to ask on any kernel
    records: the engine mutates it hundreds of times per tick. **State stores ids and deltas, never
    definitions, and never a value the catalog can already answer** — a label copied onto an instance
    means a rename in content never reaches an existing save.
-4. **Authored content** — what the player wrote (programs). Ids carry a `user:` prefix, which the
+4. **Authored content** — what the player wrote (programs, `WorldState.Programs`, saved whole). Ids carry a `user:` prefix, which the
    catalog id pattern `^[a-z][a-z0-9_]*$` cannot represent, so the two id spaces are provably
    disjoint rather than disjoint by convention.
 
@@ -171,14 +171,15 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 8; versions 1 to 7 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 9; versions 1 to 8 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
-- **Every room runs its program.** A built, commandable factory makes only the jobs of orders, by rank. A
-  reactor makes what every order together still needs (`Needs`, worked out each time and never saved), by its
-  program's lines, and then the stock ordered in it. Neither reads a queue. Only a passive source (`commandable: false`), on its one
-  standing order, and a scenario's standing hauls run off a queue.
+- **Every room runs its program**, shipped or the player's. Its JOB rules choose a job while it has none: the
+  work orders have for it by rank, or a product of their own; its LOAD rules load for it. `Needs` is what
+  joins facilities: what orders still need of reactor goods, and what a job a program chose could not load,
+  worked out each time and never saved. Nothing reads a queue but a passive source (`commandable: false`), on its one
+  standing order, and a scenario's standing hauls.
 - **An order plans factory work only**; what reactors make is its raw materials (`OrderPlan.Raws`), never a
   job, except in an order for a reactor good itself.
 - **The planner's supply is the main hold's free stock and nothing else** (present less what calls and
@@ -270,7 +271,7 @@ Notes:
   `EnergyState`. New public types are expected to carry the same kind of comment: what the thing is,
   what alternative was rejected, and what goes wrong if the rule is broken. Match the register of
   the surrounding file; do not add thin comments that restate the signature.
-- Where something is deliberately absent (player-written programs, the robot domain, mission systems), say
+- Where something is deliberately absent (programs for bots, the robot domain, mission systems), say
   so in the doc comment rather than leaving a gap.
 
 ## Tests

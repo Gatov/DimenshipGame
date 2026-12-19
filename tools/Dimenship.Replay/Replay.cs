@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -244,18 +245,15 @@ public static class Replay
     }
 
     /// <summary>
-    /// The script's <see cref="ReplayScript.Program"/> and <see cref="ReplayScript.Batch"/>, set on
-    /// every room in declaration order before the first demand, built or not, so a slot built later
-    /// runs them too: the program on the rooms of the kind it is for, the batch on all of them. Either left out keeps each room's own. The parser has already checked both, so a
-    /// refusal here is the harness's bug, and reporting it as a refusal would hide it.
+    /// The script's <see cref="ReplayScript.Program"/> and <see cref="ReplayScript.Batch"/>, set in declaration
+    /// order before the first demand on every room, built or not, so a slot built later runs them too: the program
+    /// on the rooms of the kind it is for, and the batch by writing, once for each program factories run, a copy
+    /// that takes that much ordered work at a time. The parser has already checked both, so a refusal here is the
+    /// harness's bug, and reporting it as a refusal would hide it.
     /// </summary>
     private static void SetRooms(SimulationEngine engine, ReplayScript script, ContentCatalog catalog)
     {
-        if (script.Program is null && script.Batch is null)
-        {
-            return;
-        }
-
+        var copies = new Dictionary<ProgramId, ProgramId>();
         foreach (var executor in engine.Snapshot.Executors)
         {
             if (executor.Room is not { } room)
@@ -264,13 +262,44 @@ public static class Replay
             }
 
             var program = script.Program is { } chosen && catalog.Program(chosen)!.For == executor.Type ? chosen : room.Program;
-            var set = new SetRoomProgram(executor.Id, program);
-            if (engine.Execute(set) is CommandRefused refused)
+            if (script.Batch is { } batch && executor.Type == FacilityType.Factory)
             {
-                throw new InvalidOperationException($"The script's room setting was refused: {refused.Reason}");
+                if (!copies.TryGetValue(program, out var copy))
+                {
+                    var own = engine.Snapshot.Program(program)!;
+                    var rules = own.Rules.Select(r => r with { Body = TakingOrdered(r.Body, batch) }).ToList();
+                    copies[program] = copy = Must(engine, new AddProgram(own.For, $"{own.Label} by {batch}", rules)).Program!.Value;
+                }
+
+                program = copy;
+            }
+
+            if (program != room.Program)
+            {
+                Must(engine, new SetRoomProgram(executor.Id, program));
             }
         }
     }
+
+    private static CommandAccepted Must(SimulationEngine engine, Command command) => engine.Execute(command) switch
+    {
+        CommandAccepted accepted => accepted,
+        CommandRefused refused => throw new InvalidOperationException($"The script's room setting was refused: {refused.Reason}"),
+        _ => throw new InvalidOperationException("A command was neither accepted nor refused."),
+    };
+
+    /// <summary>The steps with every <c>job = next ordered work</c> taking <paramref name="batches"/> at a time.</summary>
+    private static IReadOnlyList<RuleStep> TakingOrdered(IReadOnlyList<RuleStep> steps, int batches) =>
+        steps.Select(step => step switch
+        {
+            TakeOrderedWork => new TakeOrderedWork(new JobSize(SizeKind.Batches, batches)),
+            Branch branch => branch with
+            {
+                Then = TakingOrdered(branch.Then, batches),
+                Else = branch.Else is { } other ? TakingOrdered(other, batches) : null,
+            },
+            _ => step,
+        }).ToList();
 
     /// <summary>The accumulators for one run. Dictionaries are lookups only; every list written out
     /// is rebuilt in declaration order from the catalog or the snapshot, or kept in the order it

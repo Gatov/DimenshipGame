@@ -102,7 +102,23 @@ public class ReplayTests
             """));
 
         Assert.That(result.Interventions, Is.EqualTo(1), "the demand alone");
-        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, batch 5"));
+        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, ordered work 5 at a time in a factory"));
+    }
+
+    [Test]
+    public void AScriptsBatch_IsHowMuchOrderedWorkAFactoryTakesAtATime()
+    {
+        long Ready(int batch) => Run(Script($$"""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2000,
+              "batch": {{batch}},
+              "stock": [ { "item": "basic_metals", "quantity": 40000000 } ],
+              "demands": [ { "id": "c", "tick": 0, "item": "component", "quantity": 160000 } ]
+            }
+            """)).Demands.Single().ReadyAtTick!.Value;
+
+        Assert.That(Ready(5), Is.LessThan(Ready(1)), "five loads at once are waited for twice, and one at a time ten times");
     }
 
     [TestCase("""{ "scenario": "default_vessel", "endTick": 2, "batch": 0, "demands": [] }""", "batch: a batch is 1 to 99 runs, not 0.")]
@@ -260,8 +276,8 @@ public class ReplayTests
                 { "id": "second", "tick": 0, "item": "component", "quantity": 16000 }
               ],
               "commands": [
-                { "tick": 0, "command": "program", "facility": "factory_a", "program": "full_load", "batch": 5 },
-                { "tick": 0, "command": "program", "facility": "factory_a", "program": "basic", "batch": 0 },
+                { "tick": 0, "command": "program", "facility": "factory_a", "program": "full_load" },
+                { "tick": 0, "command": "program", "facility": "factory_a", "program": "basic_reactor" },
                 { "tick": 1, "command": "rank", "demand": "second", "place": 0 },
                 { "tick": 1, "command": "rank", "demand": "second", "place": 7 },
                 { "tick": 2, "command": "hold", "demand": "first" },
@@ -290,7 +306,7 @@ public class ReplayTests
         Assert.That(result.Demands.Single(d => d.Demand.Id == "first").ReadyAtTick, Is.Null, "cancelled");
         Assert.That(result.Demands.Single(d => d.Demand.Id == "second").ReadyAtTick, Is.Not.Null, "made");
         var report = ReplayReport.Format(result);
-        Assert.That(report, Does.Contain("| 0 | program | — | factory_a: full_load, batch 5 | accepted |"));
+        Assert.That(report, Does.Contain("| 0 | program | — | factory_a: full_load | accepted |"));
         Assert.That(report, Does.Contain("| 6 | eject | — | 1000000 matter_mix | accepted |"));
         Assert.That(report, Does.Contain("| 8 | cancel | first | — | refused: "));
     }
@@ -379,8 +395,8 @@ public class ReplayTests
                 { "tick": 20, "command": "rank", "demand": "a" },
                 { "tick": 20, "command": "eject", "item": "unobtainium", "quantity": 5 },
                 { "tick": 20, "command": "eject", "demand": "a", "item": "component", "quantity": 5 },
-                { "tick": 20, "command": "program", "facility": "nowhere", "program": "basic", "batch": 1 },
-                { "tick": 20, "command": "program", "facility": "factory_a", "program": "fastest", "batch": 1 },
+                { "tick": 20, "command": "program", "facility": "nowhere", "program": "basic" },
+                { "tick": 20, "command": "program", "facility": "factory_a", "program": "fastest" },
                 { "tick": 20, "command": "cancel" }
               ]
             }

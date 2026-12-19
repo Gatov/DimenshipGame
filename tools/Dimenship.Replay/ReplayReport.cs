@@ -36,7 +36,7 @@ public static class ReplayReport
         {
             // Only a script that sets the rooms has the line, so a report on the vessel's own reads
             // without it.
-            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}, batch {(result.Batch is { } b ? N(b) : "its own")}");
+            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", ordered work {N(b)} at a time in a factory" : "")}");
         }
 
         Line(text, $"- Interventions (commands applied): {N(result.Interventions)}");
@@ -119,7 +119,7 @@ public static class ReplayReport
 
                 if (s.Facility is { } facility)
                 {
-                    detail.Add($"{facility}: {s.Program}, batch {N(s.Batch!.Value)}");
+                    detail.Add($"{facility}: {s.Program}");
                 }
 
                 var outcome = c.Refusal is { } reason ? $"refused: {reason}" : "accepted";

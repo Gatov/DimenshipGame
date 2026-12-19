@@ -1,5 +1,5 @@
 {
-  "saveVersion": 8,
+  "saveVersion": 9,
   "contentVersion": "0.3.0",
   "savedAtTick": 265,
   "state": {
@@ -656,7 +656,6 @@
               0
             ]
           },
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -1184,7 +1183,6 @@
             ]
           },
           "program": "basic_reactor",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NothingNeeded",
           "somebodyIsMakingIt": false
@@ -1712,7 +1710,6 @@
             ]
           },
           "program": "basic_reactor",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -2240,7 +2237,6 @@
             ]
           },
           "program": "basic",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -2768,7 +2764,6 @@
             ]
           },
           "program": "basic",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -3296,7 +3291,6 @@
             ]
           },
           "program": "basic",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -3824,7 +3818,6 @@
             ]
           },
           "program": "empty",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -4352,7 +4345,6 @@
             ]
           },
           "program": "empty",
-          "batchRuns": 1,
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -5206,6 +5198,7 @@
       ]
     },
     "nextProgramInstanceId": 0,
+    "programs": [],
     "robots": {
       "nextRobotId": 0,
       "robots": []

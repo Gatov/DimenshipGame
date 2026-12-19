@@ -134,16 +134,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   PlaceOrder(plan))`; then VIEW ORDER opens Operations on `ConstructionProgress.ActiveOrder`. Any other
   selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
-  inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, CHANGE listing
-  `RoomReport.Choices`, the catalog's programs worded at the room's batch, the current one marked CURRENT with
-  no CHOOSE (CHOOSE sends `SetRoomProgram`), a BATCH stepper (1 to
-  `SimulationEngine.MostBatchRuns`), WAIT (**a reactor** has no BATCH row, marks the
-  line of its program its batch came from `← LAST CHOICE`, lists NEEDED from `RoomReport.Needs` above its jobs and
-  heads those STOCK ORDERED HERE, each by its whole recipe (`Labels.Recipe`), hidden when there are none; CHANGE is shown only when the kind has another program;
-  a program's text is one wrapping label per line, indented by a margin, because one label of the whole text asked
-  for its longest line's width; **a Launch Pad** shows its empty program from `PadControls`), TIME shares (named by `WaitText.Time`, so
-  the share the wait line calls NO POWER is NO POWER too) and the room's jobs with the current one marked, and
-  LOCAL STORAGE under them. A facility that is no room (the extractor) shows its RUN and OUTPUT and
+  inspector read one sentence), then `RoomControls` over `RoomReport`: PROGRAM with its text, the line that set the
+  job marked `← LAST CHOICE`, CHANGE listing `RoomReport.Choices`, the current one marked CURRENT with no CHOOSE
+  (CHOOSE sends `SetRoomProgram`; CHANGE is shown only when the kind has another program), JOB (`COMPONENTS 2 / 5`,
+  whoever it is for; the product alone while a reactor has found no source), WAIT, TIME shares (named by
+  `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
+  for a reactor, for a factory only when something is needed of it), ORDERED WORK with the current one marked (a
+  reactor's each by its whole recipe, `Labels.Recipe`; hidden when there is none), and
+  LOCAL STORAGE under them. A program's text is one wrapping label per line, indented by a margin, because one label
+  of the whole text asked for its longest line's width; **a Launch Pad** shows its program from `PadControls`. A facility that is no room (the extractor) shows its RUN and OUTPUT and
   LOCAL STORAGE, and nothing else. **A storage** lists
   HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside
   the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
@@ -191,4 +190,4 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. `Conditions.Standing`
   takes its icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
   these icons without words; **the inspector is where every one appears beside its words** (STATUS, SETUP's output,
-  WAIT, the TIME and JOBS rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.
+  WAIT, the TIME and ORDERED WORK rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.

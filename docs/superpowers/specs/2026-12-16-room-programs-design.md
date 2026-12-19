@@ -56,6 +56,9 @@ can read. The starting program is simple and visibly wasteful. Improving on it i
 
 ## The three projects
 
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* project 2, the player writing programs, is
+> that document for facilities. Bots follow in its second stage.
+
 1. **Rooms run programs (this document).** Two ready-made programs, readable, with a batch size.
 2. **Writing programs.** The player edits and writes them with the words they own.
 3. **Finding programs.** Missions and research grant programs and words.
@@ -133,6 +136,9 @@ goods bound for storage is at once.
 
 ### 2. Orders have a rank, and a room follows it
 
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* what this calls a job is *ordered work* on
+> the screens, and a room takes it where its program says `next ordered work`.
+
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* true of factories, and of the stock orders
 > in one reactor. What a reactor makes for a need follows its program's lines, not the orders' rank (its Decision 3).
 
@@ -167,6 +173,10 @@ The player no longer chooses lines. A haul takes the fastest built line between 
 the first in declaration order.
 
 ### 4. A room calls its materials, a batch at a time
+
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* the words here are gone. A JOB rule chooses
+> the job and how many batches, a LOAD rule loads for it, and the batch size is a number in the program, not the
+> room's own (its Decisions 1 to 6).
 
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* a factory calls for its first job as below. A
 > reactor calls what its program's `make` says, for what is needed, with the batch in the program (its Decisions 3 and 4).
@@ -220,6 +230,10 @@ Planning warns before approval when an order would overfill storage: `WILL OVERF
 
 ### 6. Storage belongs to everyone, and double-booking is the player's problem
 
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* what a job a program chose could not load is
+> a need, and another factory's program may answer it. An order's own factory parts still are not (its Decision
+> 5).
+
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* true of factory parts. Raw
 > materials cannot be double-booked: the need is still there, and a reactor makes more (its Decision 2).
 
@@ -239,6 +253,9 @@ Two orders may therefore count on the same stock. The game **shows this and does
 Seeing it before approval is skilled planning. Handling it automatically is a later program.
 
 ### 7. Deliveries that are not to a room
+
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* a pad's program can unload it (its Decision
+> 8). UNLOAD stays.
 
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* a pad has a program of its own, empty for
 > now, and the player still presses UNLOAD (its Decision 8). Reactor goods can be ordered to storage only (its Decision 5).
@@ -314,6 +331,9 @@ Designer's calls, for the owner to check:
 **Changing a room's program or batch size** takes effect at its next call.
 
 ### 10. Programs are content, read by the kernel
+
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* programs are also written by the player and
+> kept in the save, in the same form as content. The words are its Decision 6, and a room has no batch size.
 
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* a program is for one kind of facility, the
 > first of a kind is what that kind starts on, and the words now include `need`, `stock` and `make` (its Decisions 4 and 8).

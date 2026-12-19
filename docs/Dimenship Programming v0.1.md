@@ -5,6 +5,10 @@
 
 **v0.1 – Programs, Rule Cards, Mission Doctrines, and Vessel Controllers**
 
+> *Note, 2026-12-19 (`docs/superpowers/specs/2026-12-18-facility-programs-design.md`):* one program governs one facility, of the kind it is
+> for, and speaks only of that facility. Facilities serve each other through need. Controllers over several facilities
+> at once are set aside.
+
 | Field                    | Decision                                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Document purpose**     | Define Dimenship programming as a gameplay system: why it exists, how players use it, what it improves, and what design decisions remain.                                       |

@@ -10,8 +10,9 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
 - A script (`scripts/*.json`) names a scenario, an `endTick` and a list of demands `(id, tick,
   item, quantity, destination?, assemble?, assign?)`. It is parsed and linked like content: unknown fields
   and fractional numbers are refused (a demand's `priority` among them), and errors are collected rather
-  than stopping at the first. It may also set every room's `program` and `batch` (1 to 99) before tick 0:
-  that is the vessel measured, like `stock`, so it is no intervention, and the report says so in a line.
+  than stopping at the first. It may also set, before tick 0, every room's `program` (where it is for the room's kind)
+  and a `batch` (1 to 99), which is how much ordered work a factory takes at a time: a batch size is a number in a
+  program, so each factory runs a written copy of its own with that number in it (`Replay.SetRooms`). That is the vessel measured, like `stock`, so it is no intervention, and the report says so in a line.
 - **A demand is an order**: `SimulationEngine.PlanOrder`, then
   `Execute(PlaceOrder)`, which is the shell's ORDER path. A construction demand (`assemble`) with no
   destination delivers into the slot's own buffer, as BUILD does. Without that the unit lands in the hold,
@@ -25,10 +26,10 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   path or clock in it. It ends with a SHA-256 of the final save. Two runs of one script are
   byte-identical, and `OneScript_RunTwice_GivesByteIdenticalReports` pins it.
 - A script may carry `commands` (C0): `hold`, `release`, `cancel` and `rank` (with `place`, 0 the
-  top) name a demand, never an order id; `eject` takes `item` and `quantity`; `program` takes `facility`,
-  `program` and `batch`. They follow the demands of the same tick and go through
+  top) name a demand, never an order id; `eject` takes `item` and `quantity`; `program` takes `facility` and
+  `program`. They follow the demands of the same tick and go through
   `SimulationEngine.Execute`. Accepted ones are interventions; a refused one is listed with the kernel's
-  reason and counts for nothing, and the kernel, not the parser, judges a place or a batch. A field
+  reason and counts for nothing, and the kernel, not the parser, judges a place or a program's kind. A field
   given to a kind that has no use for it is a parse error, and so is any other kind, `priority`, `amend`,
   `move`, `relinquish` and `reassign` among them.
 - **A script may carry `stock`**, a list of `{ item, quantity }` (milli-units) that replaces the scenario's

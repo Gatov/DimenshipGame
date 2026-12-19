@@ -149,6 +149,9 @@ number that pretended to know when a shared reactor gets round to it would be wr
 
 ### 2. What "need" means
 
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* what facilities wait to load for jobs their
+> own programs chose is need too, of any item, and a facility's own is left out when it asks (its Decision 5).
+
 `need X` is true when **X still to make** is more than zero:
 
 ```
@@ -170,6 +173,9 @@ there and a reactor makes more.
 
 ### 3. The reactor's program
 
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* Basic Reactor does the same in rules, at
+> most ten batches at a time where it once filled the room.
+
 Every reactor starts on **Basic Reactor**, the program sketched above. Its behaviour, line by line:
 
 - **The order of the lines is the priority.** Metal comes before Technical Materials. **The orders' rank does not
@@ -190,6 +196,9 @@ Every reactor starts on **Basic Reactor**, the program sketched above. Its behav
 lines after it are **not** tried; the reactor waits and says why (Decision 6).
 
 ### 4. The words
+
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* `when`, `make`, `fill` and `stock is
+> ordered` are gone. Never making more than is needed is now the words `min(need, n)`.
 
 | Word | Meaning |
 |---|---|
@@ -239,6 +248,10 @@ screen offers one today.
 
 ### 6. Every reason is said
 
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* its Decision 10 adds the waits a program can
+> bring: `NOTHING TO DO`, `NO RULE LOADS THIS JOB`, `NAME A SOURCE TO LOAD`, and the factory that will make a
+> missing part.
+
 | Where | What it says |
 |---|---|
 | A factory short of metal a reactor is making | `NEEDS 300 kg BASIC METALS · BEING MADE` |
@@ -264,6 +277,9 @@ rest of the material goes back.
 Changing a reactor's program takes effect when it is next empty, as today.
 
 ### 8. Every commandable facility has a program, of its own kind
+
+> *Changed 2026-12-19 by `2026-12-18-facility-programs-design.md`:* the player clones, renames and writes
+> programs of each kind, and any may have no rules.
 
 - Content says which kind of facility a program is for: factory, reactor or pad. The first for each kind is what
   that kind starts on. A facility can only be given a program of its kind.
