@@ -375,6 +375,8 @@ public sealed class ProgramLedger
             _written[at] = program;
         }
     }
+
+    internal void Forget(ProgramId id) => _written.RemoveAll(p => p.Id == id);
 }
 
 /// <summary>

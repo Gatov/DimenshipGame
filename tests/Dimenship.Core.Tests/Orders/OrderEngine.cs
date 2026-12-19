@@ -64,17 +64,18 @@ internal static class OrderEngine
     public static ProgramId OrderedBatch(SimulationEngine engine, ExecutorId room, int batches)
     {
         var rules = SpecPrograms.FactoryRules(SpecPrograms.Batches(batches));
-        return Run(engine, room, $"Basic by {batches} {room}", rules);
+        return Run(engine, room, $"By {batches} {room}", rules);
     }
 
     /// <summary>Writes a program of the room's kind and runs it there, answering its id.</summary>
     public static ProgramId Run(SimulationEngine engine, ExecutorId room, string name, params ProgramRule[] rules)
     {
         var type = Shipped.Catalog.Facility(Room(engine, room).Archetype)!.Type;
-        var program = new FacilityProgram(engine.State.Programs.MintWritten(), name, type, rules);
-        engine.State.Programs.Write(program);
-        Program(engine, room, program.Id);
-        return program.Id;
+        var result = engine.Execute(new AddProgram(type, name, rules));
+        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        var program = ((CommandAccepted)result).Program!.Value;
+        Program(engine, room, program);
+        return program;
     }
 
     /// <summary>Puts stock into the main hold as if it had always been there.</summary>

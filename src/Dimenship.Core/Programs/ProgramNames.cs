@@ -1,0 +1,36 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Dimenship.Core.Programs;
+
+/// <summary>
+/// The name a clone is given before the player names it: the source's, with the next free version. Written once
+/// so the kernel names the clone and no screen has to guess which number the kernel will reach.
+/// </summary>
+public static class ProgramNames
+{
+    private static readonly Regex Version = new(@"^(?<base>.+) v(?<number>[0-9]{1,9})$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// <c>F.A</c> gives <c>F.A v2</c> and <c>F.A v2</c> gives <c>F.A v3</c>: the first number not in
+    /// <paramref name="taken"/>, ignoring letter case, counting on from the source's own. A name too long for it
+    /// is cut, so a clone is never refused for its name.
+    /// </summary>
+    public static string NextClone(string name, IEnumerable<string> taken)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(taken);
+        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+        var match = Version.Match(name);
+        var stem = match.Success ? match.Groups["base"].Value : name;
+        for (var number = match.Success ? int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture) + 1 : 2; ; number++)
+        {
+            var suffix = string.Create(CultureInfo.InvariantCulture, $" v{number}");
+            var clone = stem[..Math.Min(stem.Length, ProgramCheck.LongestName - suffix.Length)].TrimEnd() + suffix;
+            if (!used.Contains(clone))
+            {
+                return clone;
+            }
+        }
+    }
+}

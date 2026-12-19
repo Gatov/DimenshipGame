@@ -81,6 +81,24 @@ public sealed partial class SimulationEngine
                 SetRoomProgram(set.Room, set.Program);
                 return Done();
 
+            case AddProgram add:
+                return new CommandAccepted(command, Array.Empty<TaskId>()) { Program = AddProgram(add.For, add.Name, add.Rules) };
+
+            case CloneProgram clone:
+                return new CommandAccepted(command, Array.Empty<TaskId>()) { Program = CloneProgram(clone.Source, clone.Target) };
+
+            case ChangeProgram change:
+                ChangeProgram(change.Program, change.Rules);
+                return Done();
+
+            case RenameProgram rename:
+                RenameProgram(rename.Program, rename.Name);
+                return Done();
+
+            case DeleteProgram delete:
+                DeleteProgram(delete.Program);
+                return Done();
+
             case HoldOrder hold:
                 HoldOrder(hold.Order);
                 return new CommandAccepted(command, Array.Empty<TaskId>(), hold.Order);

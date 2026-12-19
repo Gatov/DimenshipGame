@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -110,6 +111,34 @@ public sealed record RankOrder(OrderId Order, int Place) : Command;
 public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program) : Command;
 
 /// <summary>
+/// Keeps a program the player wrote for a type of facility (facility programs spec, Decision 8);
+/// <see cref="CommandAccepted.Program"/> is its id. No facility runs it until one is set to. Refused for a type
+/// that runs no program, a name <see cref="ProgramCheck.NameFault"/> faults and rules
+/// <see cref="ProgramCheck.Faults"/> does, the first fault given with its place. A product whose recipe is still
+/// locked is <b>not</b> refused: the player may plan ahead, and the facility says it is locked.
+/// </summary>
+public sealed record AddProgram(FacilityType For, string Name, IReadOnlyList<ProgramRule> Rules) : Command;
+
+/// <summary>
+/// Copies a program, a built-in one too, as <c>Basic v2</c>; <see cref="CommandAccepted.Program"/> is the copy's
+/// id. <paramref name="Target"/> is the facility the player is looking at, or null: it runs the copy if it ran the
+/// source, and otherwise nothing is set to it.
+/// </summary>
+public sealed record CloneProgram(ProgramId Source, ExecutorId? Target) : Command;
+
+/// <summary>
+/// Gives one of the player's programs other rules, for every facility that runs it, each when it next has no job.
+/// Refused for a built-in one, and for rules that cannot run.
+/// </summary>
+public sealed record ChangeProgram(ProgramId Program, IReadOnlyList<ProgramRule> Rules) : Command;
+
+/// <summary>Gives one of the player's programs another name. Refused for a built-in one, and for a name another has.</summary>
+public sealed record RenameProgram(ProgramId Program, string Name) : Command;
+
+/// <summary>Forgets one of the player's programs. Refused for a built-in one, and while any facility runs it.</summary>
+public sealed record DeleteProgram(ProgramId Program) : Command;
+
+/// <summary>
 /// Holds an unfinished order (room programs spec, Decision 2): every room passes it over. A run in
 /// progress finishes, the rest of its batch goes back to storage, and nothing is lost (Decision 9).
 /// An order that no room has called for yet is held all the same, which is how a player passes over an
@@ -161,7 +190,11 @@ public abstract record CommandResult(Command Command)
 /// none, and <paramref name="Order"/> the order it placed or acted on.
 /// </summary>
 public sealed record CommandAccepted(Command Command, IReadOnlyList<TaskId> Tasks, OrderId? Order = null)
-    : CommandResult(Command);
+    : CommandResult(Command)
+{
+    /// <summary>The program it wrote, for <see cref="AddProgram"/> and <see cref="CloneProgram"/>; null for the rest.</summary>
+    public ProgramId? Program { get; init; }
+}
 
 /// <summary>
 /// The command made no sense against this world, and changed nothing. <paramref name="Reason"/> is
