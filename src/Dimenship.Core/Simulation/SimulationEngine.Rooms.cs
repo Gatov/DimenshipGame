@@ -42,12 +42,20 @@ public sealed partial class SimulationEngine
     /// The call (facility programs spec, Decisions 1 to 5): every empty room runs its program, in
     /// <see cref="InCallOrder"/>, and each order's delivery sends what is free on to its slot
     /// (<see cref="Deliver"/>) after its factories have called, so a delivery and a room wanting the same stock
-    /// are ranked by their orders.
+    /// are ranked by their orders. Launch Pads run theirs last, in declaration order: an unloading sets nothing in
+    /// storage aside, so no room's call depends on it.
     /// </summary>
     private void CallBatches()
     {
         var firsts = RoomList.Of(State);
         InCallOrder(firsts, room => Call(room, firsts.GetValueOrDefault(room.Id)), Deliver);
+        foreach (var pad in State.Vessel.Facilities)
+        {
+            if (Archetype(pad).Type == FacilityType.MissionDock && WhyNotUnload(pad) is null && _calls.Unloads(pad))
+            {
+                Unload(pad);
+            }
+        }
     }
 
     /// <summary>

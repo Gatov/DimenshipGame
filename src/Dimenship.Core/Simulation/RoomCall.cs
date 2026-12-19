@@ -162,6 +162,10 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             unmet ?? Array.Empty<ItemAmount>(), why);
     }
 
+    /// <summary>Whether a Launch Pad's program says to unload it now. Whether it can is the engine's to check.</summary>
+    public bool Unloads(FacilityInstance pad) =>
+        RuleRunner.Run(ProgramOf(pad), RuleKind.Unload, new Readings(this, pad, null, null)).Step is UnloadThis;
+
     /// <summary>
     /// Whether the room's program has a line that sets a job making this item and one that loads for it, by a
     /// recipe the campaign has unlocked: whether it will be any help to a room short of it, whatever it is doing

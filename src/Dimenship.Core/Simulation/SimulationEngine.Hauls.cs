@@ -299,45 +299,55 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No facility '{pad}' aboard.");
         }
 
-        var name = WorldState.NameOf(Catalog, facility);
-        if (Archetype(facility).Type != FacilityType.MissionDock)
+        if (WhyNotUnload(facility) is { } refusal)
         {
-            throw new ArgumentException($"'{name}' is not a launch pad.");
+            throw new ArgumentException(refusal);
         }
 
-        if (!facility.Built)
+        Unload(facility);
+        Snapshot = AfterCommand();
+    }
+
+    /// <summary>
+    /// Why a pad cannot be unloaded now, or null when it can. The player's press is refused in these words and a
+    /// pad's program acts only on null, so a rule can never do what the press could not.
+    /// </summary>
+    private string? WhyNotUnload(FacilityInstance pad)
+    {
+        var name = WorldState.NameOf(Catalog, pad);
+        if (Archetype(pad).Type != FacilityType.MissionDock)
         {
-            throw new ArgumentException($"'{name}' is not built yet.");
+            return $"'{name}' is not a launch pad.";
         }
 
-        var padHold = facility.LocalStorage;
-        foreach (var task in State.Tasks.All)
+        if (!pad.Built)
         {
-            if (!task.IsFinished && task.Purpose == HaulPurpose.Unload && task.Transfer.From == padHold)
-            {
-                throw new ArgumentException($"'{name}' is being unloaded already.");
-            }
+            return $"'{name}' is not built yet.";
         }
 
-        var cargo = State.Vessel.Storages.First(s => s.Id == padHold).Stock
-            .Select(s => new ItemAmount(s.Item, _storage.Free(padHold, s.Item)))
+        if (State.Tasks.All.Any(t => !t.IsFinished && t.Purpose == HaulPurpose.Unload && t.Transfer.From == pad.LocalStorage))
+        {
+            return $"'{name}' is being unloaded already.";
+        }
+
+        return CargoOf(pad).Count == 0 ? $"'{name}' has nothing in its hold to unload."
+            : HaulLine(pad.LocalStorage, State.Vessel.Hold) is null ? $"'{name}' has no built line home to storage."
+            : null;
+    }
+
+    private List<ItemAmount> CargoOf(FacilityInstance pad) =>
+        State.Vessel.Storages.First(s => s.Id == pad.LocalStorage).Stock
+            .Select(s => new ItemAmount(s.Item, _storage.Free(pad.LocalStorage, s.Item)))
             .Where(a => a.Quantity > 0)
             .ToList();
-        if (cargo.Count == 0)
+
+    private void Unload(FacilityInstance pad)
+    {
+        var line = HaulLine(pad.LocalStorage, State.Vessel.Hold)!;
+        foreach (var stored in CargoOf(pad))
         {
-            throw new ArgumentException($"'{name}' has nothing in its hold to unload.");
+            Haul(line, HaulPurpose.Unload, stored, pad.LocalStorage, State.Vessel.Hold, null, null);
         }
-
-        var hold = State.Vessel.Hold;
-        var line = HaulLine(padHold, hold)
-            ?? throw new ArgumentException($"'{name}' has no built line home to storage.");
-
-        foreach (var stored in cargo)
-        {
-            Haul(line, HaulPurpose.Unload, stored, padHold, hold, null, null);
-        }
-
-        Snapshot = AfterCommand();
     }
 
     /// <summary>
