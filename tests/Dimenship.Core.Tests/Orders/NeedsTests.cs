@@ -17,7 +17,7 @@ public class NeedsTests
 {
     private static Needs Over(SimulationEngine engine) => Collaborators.Over(engine.Catalog, engine.State).Needs;
 
-    private static long StillToMake(SimulationEngine engine) => Over(engine).StillToMake(BasicMetals);
+    private static long StillToMake(SimulationEngine engine) => Over(engine).StillToMake(BasicMetals, null);
 
     [Test]
     public void WhatOrdersTake_LessWhatStorageHasFree_IsStillToMake()
@@ -28,12 +28,12 @@ public class NeedsTests
 
         Order(engine, Bulkhead, 2_000);
         Assert.That(StillToMake(engine), Is.EqualTo(1_180_000));
-        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 1_180_000, 0, 1) }));
+        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 1_180_000, 0, 1, 0) }));
 
         Order(engine, Bulkhead, 2_000);
         Assert.That(StillToMake(engine), Is.EqualTo(2_860_000));
-        Assert.That(Over(engine).StillToMake(BasicMetals, promised: 2_860_000), Is.Zero, "what another reactor has promised");
-        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_860_000, 0, 2) }));
+        Assert.That(Over(engine).StillToMake(BasicMetals, null, promised: 2_860_000), Is.Zero, "what another reactor has promised");
+        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_860_000, 0, 2, 0) }));
     }
 
     [Test]
@@ -105,6 +105,81 @@ public class NeedsTests
         job.Replace(new TaskScript(job.Produce with { Runs = int.MaxValue }));
 
         Assert.That(StillToMake(engine), Is.EqualTo(int.MaxValue * 800_000L));
+    }
+
+    /// <summary>Two batches of bulkheads Factory Beta's program chose and cannot load: 1,600 kg of metal and eight Components.</summary>
+    private static SimulationEngine BetaWaitsForBulkheads(params ItemAmount[] stock)
+    {
+        var engine = WithFactoryBeta(stock);
+        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleBulkheads, 2);
+        return engine;
+    }
+
+    /// <summary>A batch Factory Alpha is on, its kit still to come, for an order or for nobody's.</summary>
+    private static void PressComponentsInAlpha(SimulationEngine engine, TaskInstance? ordered)
+    {
+        var job = ordered;
+        if (job is null)
+        {
+            job = new TaskInstance
+            {
+                Id = engine.State.Tasks.Mint(),
+                Script = new TaskScript(new Produce(PressComponents, 1)),
+                ExecutorId = FactoryA,
+                EnqueuedAtTick = 0,
+            };
+            engine.State.Tasks.Add(job);
+        }
+
+        Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Kits = 1 };
+    }
+
+    [Test]
+    public void WhatAWaitingJobLacks_IsNeededByEveryFacilityButItself()
+    {
+        var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
+        var needs = Over(engine);
+
+        Assert.That(needs.StillToMake(Component, FactoryA), Is.EqualTo(5_000));
+        Assert.That(needs.StillToMake(Component, FactoryB), Is.Zero, "a facility does not see its own shortage");
+        Assert.That(needs.StillToMake(Component, null), Is.EqualTo(5_000));
+        Assert.That(needs.All(), Is.EqualTo(new[]
+        {
+            new NeedReading(BasicMetals, 1_600_000, 0, 0, 1), new NeedReading(Component, 5_000, 0, 0, 1),
+        }));
+    }
+
+    [Test]
+    public void PartsNobodyOrdered_AreComingForANeed_AndPartsForAnOrderAreNot()
+    {
+        var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
+        PressComponentsInAlpha(engine, ordered: null);
+        Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.Zero);
+
+        engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
+        var order = Order(engine, Component, 16_000, PressComponents, FactoryA);
+        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleBulkheads, 2);
+        PressComponentsInAlpha(engine, Job(engine, order));
+        Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.EqualTo(5_000));
+    }
+
+    [Test]
+    public void AnOrdersOwnParts_AreNoNeed()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 8_000_000));
+        Order(engine, Bulkhead, 4_000);
+
+        Assert.That(Over(engine).StillToMake(Component, FactoryB), Is.Zero);
+    }
+
+    [Test]
+    public void AWaitingJobsMetal_IsNeededBesideTheOrders()
+    {
+        var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 100_000));
+        Order(engine, Bulkhead, 1_000);
+        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleBulkheads, 2);
+
+        Assert.That(Over(engine).All(), Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_400_000, 0, 1, 1) }));
     }
 
     [Test]

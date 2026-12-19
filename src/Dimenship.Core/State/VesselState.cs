@@ -400,6 +400,9 @@ public sealed class FacilityInstance : IExecutorInstance
     /// <summary>What the room has called and is making, or null when it has called nothing (Decision 4).</summary>
     public Batch? Batch { get; set; }
 
+    /// <summary>The job this room's program chose and could not load for, no order's, or null (<see cref="WaitingJob"/>).</summary>
+    public WaitingJob? Waiting { get; set; }
+
     /// <summary>
     /// Scrap a cancelled run left in the room that storage has not taken yet, in milli-units (Decision
     /// 9). It is put down before the room calls again, so a room with scrap waiting is not empty.

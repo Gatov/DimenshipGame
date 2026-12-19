@@ -212,6 +212,19 @@ public sealed class OrderBook
 }
 
 /// <summary>
+/// A job a room's program has chosen and could not load for (facility programs spec, Decisions 2 and 5):
+/// so many batches of a recipe, and never an order's. Null for a room whose source is not chosen yet, since
+/// what it would take is not known.
+/// <para>
+/// State and saved, because what it lacks is a need another room works to: a room asked earlier in the next
+/// tick reads it before this one has chosen again, and a load that dropped it would let the other start
+/// something else. It is <b>not</b> a batch: nothing is set aside for it, and the program chooses afresh at
+/// every call, so it never outlives its reason.
+/// </para>
+/// </summary>
+public sealed record WaitingJob(SchematicId Recipe, int Batches);
+
+/// <summary>
 /// What a room has called and is making (room programs spec, Decision 4): the job, the kits called,
 /// and the runs started from them. A room has at most one; no batch, and no scrap waiting to be put
 /// down, is what <c>room is empty</c> reads.

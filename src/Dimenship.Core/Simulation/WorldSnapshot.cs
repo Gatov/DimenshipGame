@@ -493,12 +493,13 @@ public sealed record WorldSnapshot(
 }
 
 /// <summary>
-/// One reactor good's need: <paramref name="Needed"/> is what orders still take beyond what storage has
-/// free, <paramref name="Coming"/> what is being made or on its way to storage, and <paramref name="Orders"/>
-/// how many orders, held ones left out, still take some. <c>need</c> is true while the first is more than
-/// the second.
+/// One item's need: <paramref name="Needed"/> is what is asked for beyond what storage has free,
+/// <paramref name="Coming"/> what is being made for it or on its way to storage, <paramref name="Orders"/>
+/// how many orders, held ones left out, still take some, and <paramref name="Facilities"/> how many
+/// facilities wait for some for a job their own program chose. A program's <c>need</c> is the first less the
+/// second, and for a facility itself waiting it leaves out its own share.
 /// </summary>
-public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orders);
+public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orders, int Facilities);
 
 /// <summary>
 /// An expedition as the shell sees it, in ledger order. Delivered missions stay listed rather

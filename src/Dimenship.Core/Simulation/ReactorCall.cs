@@ -122,7 +122,7 @@ internal sealed class ReactorCall(ContentCatalog catalog, WorldState state, Stor
 
         public bool StockIsOrdered => stockIsOrdered;
 
-        public long Needed(ItemId item) => call.Needed(item, promised?.GetValueOrDefault(item) ?? 0);
+        public long Needed(ItemId item) => call.Needed(item, reactor.Id, promised?.GetValueOrDefault(item) ?? 0);
 
         public long Stock(ItemId item) => call.Free(item) - (spoken?.GetValueOrDefault(item) ?? 0);
 
@@ -134,7 +134,7 @@ internal sealed class ReactorCall(ContentCatalog catalog, WorldState state, Stor
             new($"A reactor was asked for {word}, which only a room with a job answers.");
     }
 
-    private long Needed(ItemId item, long promised) => needs.StillToMake(item, promised);
+    private long Needed(ItemId item, ExecutorId asking, long promised) => needs.StillToMake(item, asking, promised);
 
     private long Free(ItemId item) => storages.Free(state.Vessel.Hold, item);
 }
