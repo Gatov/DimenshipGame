@@ -1,0 +1,45 @@
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Programs;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>The two lists on the left of the Programs screen: whose program, and which (facility programs spec, Decision 9).</summary>
+public class ProgramTargetsTests
+{
+    [Test]
+    public void Targets_AreFactoriesReactorsPadsAndBots_WithUnbuiltOnesMarked()
+    {
+        var snapshot = new Vessel(Vessel.Unfinished).Engine.Snapshot;
+        var groups = ProgramTargets.Of(snapshot, Vessel.Catalog);
+
+        Assert.That(groups.Select(g => (g.Title, g.Type)), Is.EqualTo(new[]
+        {
+            ("FACTORIES", (FacilityType?)FacilityType.Factory), ("REACTORS", FacilityType.MatterReactor),
+            ("LAUNCH PADS", FacilityType.MissionDock), ("BOTS", null),
+        }));
+        Assert.That(groups.SelectMany(g => g.Targets).Where(t => t.Facility is not null).Select(t => t.Facility!.Value),
+            Is.EquivalentTo(snapshot.Executors.Where(e => e.Program is not null).Select(e => e.Id)), "every facility with a program, and no extractor");
+        Assert.That(groups[0].Targets.Select(t => t.Built), Does.Contain(true).And.Contain(false));
+        Assert.That(groups[0].Targets[0].Runs, Is.EqualTo(new ProgramId("basic")));
+        Assert.That(groups[3].Targets.Single(), Is.EqualTo(new ProgramTarget(null, "Evidence Bot", null, true)));
+    }
+
+    [Test]
+    public void ProgramRows_SayWhichAreBuiltIn_AndWhoRunsEach()
+    {
+        var vessel = new Vessel(Vessel.Unfinished);
+        var alpha = new ExecutorId("factory_a");
+        var accepted = (CommandAccepted)vessel.Engine.Execute(new CloneProgram(new ProgramId("basic"), alpha));
+        var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, FacilityType.Factory, alpha);
+
+        Assert.That(rows.Select(r => (r.Name, r.BuiltIn, r.RunByTarget)), Is.EqualTo(new[]
+        {
+            ("Basic", true, false), ("Full Load", true, false), ("Basic v2", false, true),
+        }));
+        Assert.That(rows[2].Id, Is.EqualTo(accepted.Program));
+        Assert.That(rows[2].RunBy, Is.EqualTo(new[] { "Factory Alpha" }));
+        Assert.That(rows[0].RunBy, Does.Contain("Factory Beta"), "a slot not built yet runs it too, and the kernel keeps it for that");
+    }
+}

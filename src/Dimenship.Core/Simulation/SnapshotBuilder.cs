@@ -224,6 +224,7 @@ internal sealed class SnapshotBuilder
             Orders = Orders(deliveries),
             Programs = _state.Programs.Written.Count == 0
                 ? _catalog.Programs : _catalog.Programs.Concat(_state.Programs.Written).ToList(),
+            UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
             Needs = _needs.All(),

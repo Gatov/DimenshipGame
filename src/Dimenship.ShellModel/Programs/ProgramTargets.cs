@@ -1,0 +1,67 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.ShellModel.Programs;
+
+/// <summary>
+/// One thing that runs a program: a facility, with the program it is on, or the Evidence Bot when
+/// <paramref name="Facility"/> is null. The bot is here because the demo's lesson is on the same screen; its
+/// program is no facility's and the kernel does not know it (facility programs spec, Decision 9).
+/// </summary>
+public sealed record ProgramTarget(ExecutorId? Facility, string Name, ProgramId? Runs, bool Built);
+
+/// <summary>Targets of one type, under their heading. <paramref name="Type"/> is null for bots.</summary>
+public sealed record TargetGroup(string Title, FacilityType? Type, IReadOnlyList<ProgramTarget> Targets);
+
+/// <summary>
+/// One program of a type: whether it is built in, whether the target picked runs it, and the names of everything
+/// that does, slots not built yet included, because the kernel keeps a program for those too.
+/// </summary>
+public sealed record ProgramRow(ProgramId Id, string Name, bool BuiltIn, bool RunByTarget, IReadOnlyList<string> RunBy);
+
+/// <summary>
+/// The two lists the Programs screen opens with: whose program, and which. Read off the snapshot each time and
+/// never kept.
+/// </summary>
+public static class ProgramTargets
+{
+    private static readonly ItemId EvidenceBot = new("evidence_bot");
+
+    /// <summary>
+    /// Everything with a program, by type and in the vessel's own order. A facility no program may touch, the
+    /// Hydrogen Extractor, carries none and so is not here.
+    /// </summary>
+    public static IReadOnlyList<TargetGroup> Of(WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var groups = new List<TargetGroup>
+        {
+            Facilities("FACTORIES", FacilityType.Factory),
+            Facilities("REACTORS", FacilityType.MatterReactor),
+            Facilities("LAUNCH PADS", FacilityType.MissionDock),
+        };
+        if (catalog.Item(EvidenceBot) is { } bot)
+        {
+            groups.Add(new TargetGroup("BOTS", null, new[] { new ProgramTarget(null, bot.Label, null, true) }));
+        }
+
+        return groups;
+
+        TargetGroup Facilities(string title, FacilityType type) => new(title, type, snapshot.Executors
+            .Where(e => e.Type == type && e.Program is not null)
+            .Select(e => new ProgramTarget(e.Id, e.Label, e.Program, e.Built)).ToList());
+    }
+
+    /// <summary>The programs a type of facility can run, the shipped ones first.</summary>
+    public static IReadOnlyList<ProgramRow> Programs(WorldSnapshot snapshot, FacilityType type, ExecutorId? target)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Programs.Where(p => p.For == type).Select(p =>
+        {
+            var runBy = snapshot.Executors.Where(e => e.Program == p.Id).ToList();
+            return new ProgramRow(p.Id, p.Label, !p.Id.IsWritten, runBy.Any(e => e.Id == target), runBy.Select(e => e.Label).ToList());
+        }).ToList();
+    }
+}

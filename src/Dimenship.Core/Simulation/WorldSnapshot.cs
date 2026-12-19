@@ -503,6 +503,12 @@ public sealed record WorldSnapshot(
     /// </summary>
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
+    /// <summary>
+    /// The recipes the campaign has opened, in the catalog's order. Carried because which those are is state, and a
+    /// screen offering a program's products has to leave out the ones no facility can make yet.
+    /// </summary>
+    public IReadOnlyList<SchematicId> UnlockedRecipes { get; init; } = Array.Empty<SchematicId>();
+
     /// <summary>The program with this id, or null.</summary>
     public FacilityProgram? Program(ProgramId id) => Programs.FirstOrDefault(p => p.Id == id);
 
