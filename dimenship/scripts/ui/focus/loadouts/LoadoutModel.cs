@@ -4,8 +4,8 @@ using System.Linq;
 namespace Dimenship.Ui;
 
 // The model the loadout composer mock edits. It mirrors
-// docs/superpowers/specs/2026-08-21-loadout-composer-mock-design.md, with the same two deliberate
-// differences ProgramModel carries, and for the same reasons:
+// docs/superpowers/specs/2026-08-21-loadout-composer-mock-design.md, with two deliberate
+// differences:
 //
 //   1. LoadoutDraft is a mutable class, not an immutable record. An editor over immutable records
 //      needs a rewrite path on every edit, which is real work with no usability payoff at the stage

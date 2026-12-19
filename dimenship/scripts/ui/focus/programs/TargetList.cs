@@ -23,9 +23,6 @@ public sealed partial class TargetList : ScrollContainer
 
     public required Action BotPicked { get; init; }
 
-    /// <summary>The name of the bot's one program, which no snapshot carries.</summary>
-    public required string BotProgram { get; init; }
-
     public required Action<ProgramId> Shown { get; init; }
 
     /// <summary>The new program was asked for, or the one waiting to be applied was picked.</summary>
@@ -55,7 +52,7 @@ public sealed partial class TargetList : ScrollContainer
             {
                 _rows.AddChild(target switch
                 {
-                    { Facility: null } => new ListRow(target.Name, "PREVIEW", null, screen.OnBot, BotPicked),
+                    { Facility: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, BotPicked),
                     { Built: false } => new ListRow(target.Name, "NOT BUILT", null, false, null),
                     { Facility: { } facility } => new ListRow(
                         target.Name, target.Runs is { } runs ? snapshot.Program(runs)?.Label ?? string.Empty : string.Empty, null,
@@ -64,14 +61,13 @@ public sealed partial class TargetList : ScrollContainer
             }
         }
 
-        _rows.AddChild(ShellTheme.Divider());
+        // The bot has one mission and it is uploaded, so there is no second list to choose from.
         if (screen.Type is not { } type)
         {
-            Heading("PROGRAMS FOR THE EVIDENCE BOT");
-            _rows.AddChild(new ListRow(BotProgram, string.Empty, null, true, BotPicked));
             return;
         }
 
+        _rows.AddChild(ShellTheme.Divider());
         Heading($"PROGRAMS FOR {RuleText.Kind(type).ToUpperInvariant()}");
         foreach (var program in ProgramTargets.Programs(snapshot, type, screen.Target))
         {

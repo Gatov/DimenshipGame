@@ -13,6 +13,22 @@ public enum DropHint
     Replace,
 }
 
+/// <summary>What a block is, which is the only thing its fill colour encodes.</summary>
+public enum BlockKind
+{
+    /// <summary>A rule's own header, and the <c>IF</c> that leads a rule.</summary>
+    Control,
+
+    /// <summary>A predicate. Never a statement: a condition is always something's gate.</summary>
+    Condition,
+
+    /// <summary>A bounded command. The leaf of every path.</summary>
+    Action,
+
+    /// <summary>An <c>IF</c> / <c>ELSE IF</c> / <c>ELSE</c> arm's header.</summary>
+    Branch,
+}
+
 /// <summary>A drop a block would take: the mark to draw while the pointer is over it, and what letting go does.</summary>
 public sealed record BlockDrop(DropHint Hint, Action Land);
 
@@ -24,8 +40,7 @@ public sealed record BlockDrop(DropHint Hint, Action Land);
 /// control takes the press so that clicking a dropdown opens it instead of starting a drag.
 /// </para>
 /// <para>
-/// It knows no program. The canvas that builds it hands over its controls and answers what may be dropped on it,
-/// because a facility's program and the bot's preview are two models drawn with one block.
+/// It knows no program. The canvas that builds it hands over its controls and answers what may be dropped on it.
 /// </para>
 /// <para>
 /// Selection and focus are both a border colour change, following <see cref="NodeCard"/>: no glow,

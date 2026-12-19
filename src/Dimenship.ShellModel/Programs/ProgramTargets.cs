@@ -6,8 +6,8 @@ namespace Dimenship.ShellModel.Programs;
 
 /// <summary>
 /// One thing that runs a program: a facility, with the program it is on, or the Evidence Bot when
-/// <paramref name="Facility"/> is null. The bot is here because the demo's lesson is on the same screen; its
-/// program is no facility's and the kernel does not know it (facility programs spec, Decision 9).
+/// <paramref name="Facility"/> is null. The bot is here to say that its mission is
+/// uploaded; it is no facility's program and the kernel does not know it (demo wins Mara over spec, Decision 1).
 /// </summary>
 public sealed record ProgramTarget(ExecutorId? Facility, string Name, ProgramId? Runs, bool Built);
 

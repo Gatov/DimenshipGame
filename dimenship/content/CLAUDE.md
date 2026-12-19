@@ -112,8 +112,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   naming their path (`programs[0].rules[0].body[0].then[0].job`); `ProgramCheck` is the one judge, for content, saves
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
   names no program id, so a new program is JSON only, and a program the player writes is saved in this same form.
-  Shipped: `basic`, `full_load`, `basic_reactor` and `empty`. The evidence bot's mission program in
-  `scripts/ui/focus/programs/` is the demo's and none of these. A scenario authors no tasks: `initialTasks` is refused
+  Shipped: `basic`, `full_load`, `basic_reactor` and `empty`. The evidence bot's mission is pre-coded
+  (`CorridorWatch.Uploaded` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
 - The test project copies the shipped tree beside the test binary, so the fidelity test reads the

@@ -254,6 +254,13 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
+    /// That the bot aboard carries its mission, at an investigation, where the player might look for a program to
+    /// choose; null with nobody aboard and at every other kind. It is words only, and <see cref="Command"/> does not
+    /// read it.
+    /// </summary>
+    public string? MissionNote => Kind == MissionKind.Investigation && Crew > 0 ? EvidenceMission.Uploaded : null;
+
+    /// <summary>
     /// The launch a LAUNCH press issues: the crew in the bays, or one at a site that takes no bot,
     /// as the kernel counts it. Null while a site that needs a bot has none aboard, and the screen's
     /// LAUNCH stands disabled.

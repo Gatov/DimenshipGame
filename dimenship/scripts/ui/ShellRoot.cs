@@ -530,7 +530,7 @@ public sealed partial class ShellRoot : Control
         // Its identifier stays "doctrine" so a saved layout keeps working, but its title
         // does not, and because FocusOrder below sorts by title, that title is what fixes this
         // view's accelerator: "Programs" sorts after "Operations" (below), keeping this view at
-        // Ctrl+3. Not marked a preview: only its Evidence Bot is one, and it says so itself.
+        // Ctrl+3.
         _registry.Register(
             new PanelDescriptor(DoctrineId, "Programs", ZoneKind.Focus),
             () => new ProgramsFocus());

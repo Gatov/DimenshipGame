@@ -8,8 +8,8 @@ namespace Dimenship.Ui;
 public readonly record struct Guide(int Column, Color Colour);
 
 /// <summary>
-/// The rows a program is drawn as: a number in a gutter, an indent with its branch rules, and a block. One copy
-/// for the two canvases, so a facility's program and the bot's preview cannot come to look like two languages.
+/// The rows a program is drawn as: a number in a gutter, an indent with its branch rules, and a block. Here and
+/// not in the canvas, so a bot's program, when bots get programs the kernel runs, is drawn as a facility's is.
 /// </summary>
 public static class Ladder
 {

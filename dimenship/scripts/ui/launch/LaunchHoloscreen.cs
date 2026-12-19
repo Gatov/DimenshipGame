@@ -639,7 +639,10 @@ public sealed partial class LaunchHoloscreen : Control
         _tripTotal.Text = TripBar.Clock(estimate.Total);
         _tripSaving.Visible = estimate.Saving > 0;
         _tripSaving.Text = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
-        _note.Text = Note(_composer.Crew);
+        // The mission's line is the one place this screen says what the bot will do, so it is lit, where the line it
+        // stands in for is only a reminder.
+        _note.Text = _composer.MissionNote ?? Note(_composer.Crew);
+        _note.ThemeTypeVariation = _composer.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
         _tripFast.Text = $"{TripBar.Clock(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
         _tripBar.Show(estimate);

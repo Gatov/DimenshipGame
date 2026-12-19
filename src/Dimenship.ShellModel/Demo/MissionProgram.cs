@@ -4,17 +4,10 @@ namespace Dimenship.ShellModel.Demo;
 /// <summary>
 /// What a rule's condition reads at a mission site, in the general vocabulary of the programming
 /// review (<c>docs/reviews/2026-12-15-programming-conditions-and-actions-review.md</c>): a condition
-/// reads an instrument and never names an actor of the scenario. <see cref="Other"/> is every block
-/// the Programs mock can author that has no meaning at a mission site (a power or production
-/// condition, say), and it is its own member so that a program mixing domains still resolves: the
-/// resolver treats it as a condition that never holds, rather than throwing on a block it was never
-/// taught.
-/// <para>
-/// Written by name, never by number (<see cref="DemoCheckpointFile"/>), and the file that writes it is
-/// versioned, which is why the situation-specific members this replaced (<c>PatrolInRange</c> and its
-/// kin) were removed rather than kept as words a file could read and no block could author. New
-/// members are appended.
-/// </para>
+/// reads an instrument and never names an actor of the scenario. <see cref="Other"/> is every
+/// condition that has no meaning at a mission site (a power or production one, say), and it is its own
+/// member so that a program mixing domains still resolves: the resolver treats it as a condition that
+/// never holds, rather than throwing on one it was never taught. New members are appended.
 /// </summary>
 public enum MissionConditionKind
 {
@@ -55,10 +48,10 @@ public enum ContactClass { Hostile, Resource, Objective, Cover, Crew }
 public sealed record MissionSubject(MissionSelector Selector, ContactClass Class);
 
 /// <summary>
-/// One condition, neutral of the mock that authored it. <see cref="Subject"/> is read by
+/// One condition. <see cref="Subject"/> is read by
 /// <see cref="MissionConditionKind.ContactDistance"/> and <see cref="Cargo"/> by
 /// <see cref="MissionConditionKind.SelfHolds"/>; null where read is a condition that never holds, so
-/// a half-filled block cannot match by accident. <see cref="Value"/> is whole metres for a distance and
+/// a half-filled one cannot match by accident. <see cref="Value"/> is whole metres for a distance and
 /// a count for a cargo. <see cref="Comparison"/> is the kernel's own (<c>Dimenship.Core.Programs</c>), the
 /// six the vessel blocks offer, so the mission and vessel languages compare with one enum.
 /// </summary>
@@ -95,12 +88,9 @@ public sealed record MissionBranch(IReadOnlyList<MissionArm> Arms, IReadOnlyList
 /// One rule of a program. A null <see cref="When"/> always holds, which is how an unconditional
 /// rule is written without inventing a condition kind.
 /// <para>
-/// <see cref="Priority"/> is the number on the rule's header in the Programs mock. When two rules
+/// <see cref="Priority"/> decides between rules. When two rules
 /// that hold both want one channel of the bot (its target, or its movement), the higher priority
-/// wins it, and list position breaks a tie (<see cref="CorridorWatch"/>). The canvas offers the field
-/// on every rule, and a field that offered a lever the resolver ignored would let a player raise a
-/// hold rule above a rule that walks the bot away, watch it walk away anyway, and be told by the
-/// trace that nothing held it.
+/// wins it, and list position breaks a tie (<see cref="CorridorWatch"/>).
 /// </para>
 /// </summary>
 public sealed record MissionRule(
@@ -110,8 +100,7 @@ public sealed record MissionRule(
 
 /// <summary>
 /// A bot's mission program as the resolver reads it: an ordered list of rules and nothing else.
-/// It is deliberately not the Programs mock's draft. The mock's model lives in the Godot assembly
-/// and is mutable; the real program runtime will move to the kernel as records, and a resolver
-/// that read the draft would make the mock the runtime by the back door.
+/// It is not a <c>FacilityProgram</c>, which the kernel runs: no kernel runtime reads this one, and the
+/// authored trip of issue 95 replaces it.
 /// </summary>
 public sealed record MissionProgram(IReadOnlyList<MissionRule> Rules);

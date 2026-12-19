@@ -474,6 +474,35 @@ public class LaunchComposerTests
     }
 
     [Test]
+    public void AnEvidenceLaunch_SaysItsMissionIsUploaded_WhileABotIsAboard()
+    {
+        var vessel = VesselWith(EvidenceBot);
+        var composer = Composer(DockA);
+        composer.ChooseKind(MissionKind.Investigation);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.MissionNote, Is.EqualTo("MISSION IS UPLOADED"));
+        Assert.That(composer.Command, Is.Not.Null);
+
+        composer.Fill(1, null);
+        Assert.That(composer.MissionNote, Is.Null, "with nobody aboard there is nobody to have uploaded it to");
+
+        composer.Fill(1, EvidenceBot);
+        Assert.That(composer.MissionNote, Is.EqualTo("MISSION IS UPLOADED"));
+    }
+
+    [Test]
+    public void AMiningLaunch_HasNoMissionNote()
+    {
+        var vessel = VesselWith(ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Command, Is.Not.Null);
+        Assert.That(composer.MissionNote, Is.Null);
+    }
+
+    [Test]
     public void NotFor_NamesTheKindTheBotIsNotFor()
     {
         Assert.That(LaunchComposer.NotFor(MissionKind.Mining), Is.EqualTo("NOT FOR MINING"));

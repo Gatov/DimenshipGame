@@ -79,14 +79,13 @@ public sealed record MissionWalk(MissionOutcome Outcome, IReadOnlyList<WalkStep>
 /// <para>
 /// This is the outcome resolver the demo spec (D5) throws away. It is a stand-in: the real program
 /// runtime replaces it, and nothing here is that runtime or the site simulation of the programming
-/// review's Stage 1. It reads a <see cref="MissionProgram"/> and never a Programs mock draft, so the
-/// mock cannot quietly become the runtime. It is a pure function of the program: no clock and no
+/// review's Stage 1. Every trip flies <see cref="Uploaded"/> and no player writes a
+/// <see cref="MissionProgram"/>; the other programs it can read are its tests'. It is a pure function of the program: no clock and no
 /// random source, so a mission stays a function of what was sent.
 /// </para>
 /// <para>
 /// It speaks the general vocabulary (<c>docs/superpowers/specs/2026-12-15-general-mission-vocabulary-design.md</c>),
-/// and every control the Programs mock shows is read here and changes the outcome when it should: a
-/// slot this ignored would be a lever that does nothing. To honour them it holds the small amount of
+/// and every part of a program is read here and changes the outcome when it should. To honour them it holds the small amount of
 /// authored truth they need and no more: the corridor's places in whole metres along one axis, their
 /// classes, the bot's sensor range, the drone's sight, the recorder's reach, and the drone's one
 /// sweep.
@@ -112,13 +111,10 @@ public sealed record MissionWalk(MissionOutcome Outcome, IReadOnlyList<WalkStep>
 /// </remarks>
 public static class CorridorWatch
 {
-    /// <summary>The program's key in the Programs mock.</summary>
-    public const string Key = "corridor_watch";
-
     /// <summary>The places a bot can stand, as the scene's sidecar names them.</summary>
     public const string Landing = SceneArtSerializer.Landing, Alcove = "alcove", Corner = "corner", LabDoor = "lab_door";
 
-    /// <summary>The one cargo a bot can carry home from this site, and the id the mock's slot stores.</summary>
+    /// <summary>The one cargo a bot can carry home from this site, by its id.</summary>
     public const string Recording = "recording";
 
     /// <summary>How far the Evidence Bot's Basic Sensor Array sees, in metres. A hostile is known only inside it.</summary>
@@ -156,14 +152,14 @@ public static class CorridorWatch
         new Place(LabDoor, "Lab Door", 58, ContactClass.Objective),
     };
 
-    /// <summary>The selectors a subject can use, in the order the mock offers them.</summary>
+    /// <summary>The selectors a subject can use, with the words a trace says them in.</summary>
     public static IReadOnlyList<(MissionSelector Id, string Label)> Selectors { get; } = new[]
     {
         (MissionSelector.Nearest, "Nearest"),
         (MissionSelector.Farthest, "Farthest"),
     };
 
-    /// <summary>The closed list of classes, in the order the mock offers them.</summary>
+    /// <summary>The closed list of classes, with the words a trace says them in.</summary>
     public static IReadOnlyList<(ContactClass Id, string Label)> Classes { get; } = new[]
     {
         (ContactClass.Hostile, "Hostile"),
@@ -174,9 +170,7 @@ public static class CorridorWatch
     };
 
     /// <summary>
-    /// The kernel's comparisons with the words a block shows them in. The Programs mock's comparison
-    /// dropdown is built from this list and the trace reads it lowercased, so a block and the debrief
-    /// cannot word one comparison two ways.
+    /// The kernel's comparisons with the words a trace says them in, lowercased there.
     /// </summary>
     public static IReadOnlyList<(Comparison Id, string Label)> Comparisons { get; } = new[]
     {
@@ -191,7 +185,7 @@ public static class CorridorWatch
     /// <summary>The place an id names, or null for one the corridor does not have.</summary>
     public static Place? PlaceOf(string? id) => Places.FirstOrDefault(p => p.Id == id);
 
-    /// <summary>What a bot can carry home from this site, for the mock's cargo slot.</summary>
+    /// <summary>What a bot can carry home from this site, with the word a trace says it in.</summary>
     public static IReadOnlyList<(string Id, string Label)> Cargo { get; } = new[] { (Recording, "Recording") };
 
     /// <summary>

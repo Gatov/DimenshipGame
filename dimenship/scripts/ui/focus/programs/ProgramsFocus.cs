@@ -2,7 +2,6 @@ using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Programs;
 using Godot;
 
@@ -10,8 +9,8 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The programming view (facility programs spec, Decision 9): whose program on the left, and beside it the editor of
-/// that program. A facility's is the one the vessel runs (<see cref="FacilityEditor"/>); the Evidence Bot's is still
-/// the preview it was (<see cref="MissionEditor"/>), which only its trip to the corridor reads.
+/// that program, which is the one the vessel runs (<see cref="FacilityEditor"/>). The Evidence Bot is in the list and has
+/// no editor: its mission is uploaded (<see cref="UploadedMission"/>), and no key does anything there.
 /// <para>
 /// What is picked and every edit not applied is <see cref="ShellContext.ProgramScreen"/>'s and not this view's: the
 /// zone frees the view on every change, and a half-written program went with it.
@@ -30,7 +29,7 @@ public sealed partial class ProgramsFocus : PanelBase
     private HSplitContainer _split = null!;
     private TargetList _list = null!;
     private FacilityEditor? _facility;
-    private MissionEditor? _mission;
+    private UploadedMission? _uploaded;
 
     /// <summary>The snapshot drawn, and the kind of facility it was drawn for.</summary>
     private WorldSnapshot? _drawn;
@@ -56,20 +55,17 @@ public sealed partial class ProgramsFocus : PanelBase
     }
 
     /// <summary>
-    /// Opens on what was asked for, else on what was last picked. The pending key is cleared whether or not it
-    /// matched, so a stale request cannot pick again on a later mount.
+    /// Opens on what was asked for, else on what was last picked. The request is cleared as it is read, so a stale request cannot pick again on a later mount.
     /// </summary>
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        var programs = context.Programs ??= ProgramLibrary.Create();
         _screen = context.ProgramScreen ??= new ProgramScreen(ShellContent.Catalog, context.Actions.Execute);
 
         _wanted = context.PendingProgramTarget;
         context.PendingProgramTarget = null;
         _list = new TargetList
         {
-            BotProgram = programs[0].Name,
             Picked = facility => Press(() => _screen.Pick(facility)),
             BotPicked = () => Press(_screen.PickBot),
             Shown = program => Press(() => _screen.Show(program)),
@@ -118,7 +114,7 @@ public sealed partial class ProgramsFocus : PanelBase
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         // A briefing or the settings menu over this view holds the shell's accelerators off, and an
-        // edit key must obey it: Ctrl+Z under a debrief would silently undo the fix just made.
+        // edit key must obey it: Ctrl+Z under one would silently undo an edit.
         if (@event is not InputEventKey { Pressed: true, Echo: false } key || _context.Actions.Suspended)
         {
             return;
@@ -127,7 +123,7 @@ public sealed partial class ProgramsFocus : PanelBase
         switch (key.Keycode)
         {
             case Key.Delete when !key.CtrlPressed:
-                if (_mission?.DeleteSelection() ?? _facility?.DeleteSelection() ?? false)
+                if (_facility?.DeleteSelection() ?? false)
                 {
                     AcceptEvent();
                 }
@@ -135,13 +131,11 @@ public sealed partial class ProgramsFocus : PanelBase
                 break;
 
             case Key.Z when key.CtrlPressed:
-                _mission?.Undo();
                 _facility?.Undo();
                 AcceptEvent();
                 break;
 
             case Key.Y when key.CtrlPressed:
-                _mission?.Redo();
                 _facility?.Redo();
                 AcceptEvent();
                 break;
@@ -165,11 +159,11 @@ public sealed partial class ProgramsFocus : PanelBase
         _list.Refresh(_screen, snapshot);
         if (_screen.OnBot)
         {
-            if (_mission is null)
+            if (_uploaded is null)
             {
                 Drop(ref _facility);
-                _mission = new MissionEditor(_context.Programs!);
-                _split.AddChild(_mission);
+                _uploaded = new UploadedMission();
+                _split.AddChild(_uploaded);
             }
 
             return;
@@ -177,7 +171,7 @@ public sealed partial class ProgramsFocus : PanelBase
 
         if (_facility is null)
         {
-            Drop(ref _mission);
+            Drop(ref _uploaded);
             _facility = new FacilityEditor(_screen) { Pressed = () => Redraw(_drawn!, afresh: false) };
             _split.AddChild(_facility);
             afresh = true;

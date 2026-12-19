@@ -234,5 +234,5 @@ program, with at most one new program per kind. `Edit` on a built-in program tri
 `CloneProgram` and makes it on the copy, so a drop that does not fit leaves no copy; `Apply` keeps the undo
 (`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
 `See` with every snapshot. **`ProgramTargets`** lists what runs a program, the Evidence Bot among them
-(`Facility` null), and the programs of a type with who runs each, unbuilt slots included, since the kernel refuses to
+(`Facility` null, and only to say its mission is uploaded: `Missions/EvidenceMission`), and the programs of a type with who runs each, unbuilt slots included, since the kernel refuses to
 delete a program for those too.

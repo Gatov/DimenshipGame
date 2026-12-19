@@ -164,13 +164,6 @@ public sealed class ShellContext
     public ProgramScreen? ProgramScreen { get; set; }
 
     /// <summary>
-    /// The Evidence Bot's program as the Programs view has it, kept across a view change. Created on first use by
-    /// <see cref="ProgramLibrary.Create"/>, and never saved: the kernel does not know it, and a context belongs to
-    /// one shell, so a new campaign starts from the one shipped. Undo stays per view and is not parked.
-    /// </summary>
-    public List<ProgramDraft>? Programs { get; set; }
-
-    /// <summary>
     /// The facility <see cref="ProgramsFocus"/> should open on, parked by <see cref="ShellActions.ProgramRequested"/>
     /// and consumed (read once, then cleared) for the reason <see cref="PendingOperationsTarget"/> is.
     /// </summary>

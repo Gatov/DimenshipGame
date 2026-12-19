@@ -22,24 +22,6 @@ public static class SlotControl
     private const int NumberWidth = 96;
 
     /// <summary>
-    /// A slot and its surrounding words. <paramref name="onChanged"/> fires after the value has
-    /// been written, so the caller can rebuild and record an undo entry from the new state.
-    /// </summary>
-    public static Control Build(SlotSpec spec, SlotValue value, Action onChanged) => Build(
-        spec.Lead, spec.Trail,
-        spec.Kind == SlotKind.Number
-            ? Number(spec.Min, spec.Max, value.Number, null, amount =>
-            {
-                value.Number = amount;
-                onChanged();
-            })
-            : Choice(ProgramVocabulary.OptionsFor(spec.Kind).Select(o => (o.Id, o.Label)).ToList(), value.Id, id =>
-            {
-                value.Id = id;
-                onChanged();
-            }));
-
-    /// <summary>
     /// A control of a facility's block. It holds nothing: what is picked goes to <paramref name="changed"/>, as the id
     /// for a list or the number for a number, and the rules answer what the control then shows.
     /// <paramref name="typing"/> says a number is being typed and not yet given.
@@ -136,7 +118,7 @@ public static class SlotControl
     /// A bounded number. The field clamps at the slot's own bounds, so a value outside the range
     /// its author validated cannot be produced from the editor at all.
     /// </summary>
-    private static Control Number(long min, long max, long value, string? unit, Action<long> changed, Action? typing = null)
+    private static Control Number(long min, long max, long value, string? unit, Action<long> changed, Action typing)
     {
         var box = new NumberBox
         {
@@ -165,10 +147,7 @@ public static class SlotControl
             shown = clamped;
             changed(clamped);
         };
-        if (typing is not null)
-        {
-            box.GetLineEdit().TextChanged += _ => typing();
-        }
+        box.GetLineEdit().TextChanged += _ => typing();
 
         return box;
     }
