@@ -252,6 +252,36 @@ public class RandomPlayChecksTests
         Assert.That(RandomPlayer.CheckRooms(engine), Does.Contain("reactor_a reads MissingMaterial").And.Contain("hydrogen free"));
     }
 
+    /// <summary>The batch check can fail: a batch for a need made larger by hand than the need takes, and then than its line allows.</summary>
+    [Test]
+    public void TheBatchCheck_SaysSo_WhenABatchForANeedIsLargerThanTheNeed_OrThanItsLine()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        engine.Advance(1);
+        var reactor = OrderEngine.Room(engine, DefaultVessel.ReactorA);
+        Assert.That(reactor.Batch, Is.Not.Null, "fixture: the reactor answers the factory's need");
+        Assert.That(RandomPlayer.CheckBatches(engine), Is.Null, "fixture: with the batch the kernel called");
+
+        reactor.Batch!.Kits += 1;
+        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
+
+        reactor.Batch.Kits = 99;
+        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
+    }
+
+    /// <summary>And a job waiting to load left beside a batch.</summary>
+    [Test]
+    public void TheBatchCheck_SaysSo_WhenAJobWaitsBesideABatch()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        engine.Advance(1);
+        OrderEngine.Room(engine, DefaultVessel.ReactorA).Waiting = new WaitingJob(DefaultVessel.SeparateBasic, 1);
+
+        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and a job waiting to load"));
+    }
+
     /// <summary>
     /// Reactor Alpha's order is held while its first kit of Matter Mix is on the feed, so the cut call
     /// brings it back to storage by itself; everything else that was free is ejected, and Reactor Beta is

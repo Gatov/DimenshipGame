@@ -30,8 +30,11 @@ change planned; the player's answer is given with each. The room programs' rando
   replay of `e1-b-urgent.json` the first module restock gets none of its 750 g in 6,000 ticks, and the
   stock order behind every need is never reached
   (`ControllerTests.AStockOrder_WaitsBehindEveryNeed_WhileAPolicyKeepsOrdering`). The screens name it
-  (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal; a program with the two lines
-  swapped is project 2's.
+  (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal, or, since 2026-12-19, give the
+  reactor a program of your own with the two lines swapped
+  (`KnownStallTests.AReactorThatAsksForMetalFirst_KeepsTechnicalMaterialsWaiting_UntilItsProgramAsksForThemFirst`).
+  Random play meets it on Unfinished seed 8, whose open orders take 455,320 kg of metal, nearly all storage holds:
+  it never finishes, since its player does not know this answer. A long run of random play will report that seed.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
   `NOTHING ABOARD MAKES SCRAP`; cancel the order.
 - **An order to a bare slot waits until its space is prepared** (finding 6). The order list says

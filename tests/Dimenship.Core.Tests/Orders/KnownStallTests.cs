@@ -1,7 +1,9 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -390,6 +392,34 @@ public class KnownStallTests
         Accept(engine, new PrepareSpace(ReactorB));
         ledger.AdvanceUntil(() => order.IsFinished, 2_000, "the unit is delivered once the space is prepared");
         Assert.That(order.Delivered, Is.EqualTo(1_000));
+    }
+
+    /// <summary>
+    /// Random play on programs made of rules, Unfinished seed 8 (2026-12-19): open orders took 455,320 kg of
+    /// metal, nearly all storage holds, so the basic reactor program, which asks for metal first, made metal for
+    /// 200,000 ticks and never the 10 kg of Technical Materials the first order waited for. It is the program
+    /// doing what it says, and the player's answer is to write one with the two lines the other way round.
+    /// </summary>
+    [Test]
+    public void AReactorThatAsksForMetalFirst_KeepsTechnicalMaterialsWaiting_UntilItsProgramAsksForThemFirst()
+    {
+        var engine = WithHold(new ItemAmount(MatterMix, 150_000_000), new ItemAmount(Component, 1_000_000));
+        var modules = Place(engine, Module, 4_000);
+        Place(engine, MatterReactorConstructionUnit, 9_000);
+        var ledger = new MaterialLedger(engine);
+
+        ledger.Advance(5_000);
+        Assert.That((modules.IsFinished, InHold(engine, TechnicalMaterials)), Is.EqualTo((false, 0L)), "metal is always needed, and asked for first");
+
+        Run(engine, ReactorA, "Technical first",
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[]
+            {
+                SpecPrograms.If(SpecPrograms.Needed(TechnicalMaterials),
+                    new RuleStep[] { new SetJob(TechnicalMaterials, SpecPrograms.UpToNeed(10)) },
+                    new RuleStep[] { SpecPrograms.If(SpecPrograms.Needed(BasicMetals), new RuleStep[] { new SetJob(BasicMetals, SpecPrograms.UpToNeed(10)) }) }),
+            })),
+            SpecPrograms.BasicReactor.Rules[1]);
+        ledger.AdvanceUntil(() => modules.IsFinished, 5_000, "the modules are made once the reactor asks for their material first");
     }
 
     // ------------------------------------------------------------------------------------------------
