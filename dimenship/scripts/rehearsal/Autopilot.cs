@@ -191,6 +191,17 @@ public partial class Autopilot : Node
                     FastForward(),
                 ];
 
+            // The lesson as its hints tell it. Empty is the built-in the pad starts on, and the first rule copies it.
+            case "automate_pad":
+                return
+                [
+                    .. SelectPad(),
+                    Press("press PROGRAM: EMPTY", "PROGRAM: EMPTY"),
+                    Press("press + ADD UNLOAD RULE", "+ ADD UNLOAD RULE"),
+                    new("drag UNLOAD this into the rule", DragUnloadIntoTheRule),
+                    Press("press APPLY", "APPLY"),
+                ];
+
             case "watch":
                 return Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND");
 
@@ -203,7 +214,7 @@ public partial class Autopilot : Node
                     .. Launch("MINING", "SHALLOW RIFT",
                         ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
                         new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
-                    .. LandAndUnload(),
+                    new("wait for the craft to land (the pad unloads it)", WaitForTheCraft),
                     new("fast-forward (F8) to Mara's reply", FastForwardOutOf),
                 ];
 
@@ -235,6 +246,32 @@ public partial class Autopilot : Node
 
         await ClickAndPause(row);
         return null;
+    }
+
+    /// <summary>
+    /// The lesson's one drag: the palette's <c>UNLOAD this</c> onto the new rule's empty body. The block is found by its
+    /// words among the palette's entries alone, since <c>this</c> is also what the block says once it is in the rule.
+    /// </summary>
+    private async Task<string?> DragUnloadIntoTheRule()
+    {
+        PaletteEntry? Block() =>
+            GetTree().Root.FindChildren("*", "PanelContainer", true, false).OfType<PaletteEntry>()
+                .FirstOrDefault(entry => entry.IsVisibleInTree()
+                    && entry.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text == "this"));
+
+        if (await Hands.Until(Block, PresenterHands.UiWaitMs) is not { } block)
+        {
+            return "no UNLOAD this among the blocks";
+        }
+
+        if (await Hands.Until(() => Hands.Label("DROP A BLOCK HERE"), PresenterHands.UiWaitMs) is not { } place)
+        {
+            return "no empty rule to drop it into";
+        }
+
+        await Hands.Drag(block, place);
+        await Hands.Pause(_pace.ActionMs);
+        return Hands.Label("DROP A BLOCK HERE") is null ? null : "the rule is still empty";
     }
 
     /// <summary>
@@ -322,7 +359,7 @@ public partial class Autopilot : Node
         new("press CONFIRM LAUNCH", ConfirmLaunch),
     ];
 
-    /// <summary>The craft home and its cargo sent to the hold, as both Rift trips end.</summary>
+    /// <summary>The craft home and its cargo sent to the hold by hand, as the first Rift trip ends. The pad's program does the second's.</summary>
     private List<PresenterMove> LandAndUnload() =>
     [
         new("wait for the craft to land (UNLOAD TO HOLD)", WaitForLanding),
@@ -363,14 +400,26 @@ public partial class Autopilot : Node
     }
 
     /// <summary>The rift's craft is home when the pad offers UNLOAD TO HOLD; a wait on the game, so a still screen in it is seen.</summary>
-    private Task<string?> WaitForLanding() => OnTheGame(async () =>
+    private Task<string?> WaitForLanding() => WaitForPadButton("UNLOAD TO HOLD");
+
+    /// <summary>
+    /// The crew's craft is home when the pad offers LAUNCH again. It must be seen to go first: straight after CONFIRM
+    /// LAUNCH the old button can still be up for a frame, and a wait that took it for the landing would press F8 over
+    /// the trip it is there to show.
+    /// </summary>
+    private async Task<string?> WaitForTheCraft() =>
+        await Hands.Until(() => Hands.Button("LAUNCH") is null, PresenterHands.UiWaitMs)
+            ? await WaitForPadButton("LAUNCH")
+            : "the pad still offers LAUNCH after the craft was sent";
+
+    private Task<string?> WaitForPadButton(string text) => OnTheGame(async () =>
     {
         var startMs = _clockMs;
-        while (Hands.Button("UNLOAD TO HOLD") is null)
+        while (Hands.Button(text) is null)
         {
             if (_clockMs - startMs > WaitTimeoutMs)
             {
-                return $"no UNLOAD TO HOLD in {NothingFor}";
+                return $"no {text} in {NothingFor}";
             }
 
             await ResumeIfPaused();

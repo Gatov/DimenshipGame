@@ -1,6 +1,6 @@
 # The First Program Lesson: Implementation Plan
 
-Status: Draft.
+Status: Built, 2026-12-20. The Windows export and the rehearsal wait for the owner's word, so the autopilot's drag and the hint on the glass are compiled and not yet seen.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

@@ -8,7 +8,7 @@ namespace Dimenship.Rehearsal;
 
 /// <summary>
 /// What the autopilot's hands can do on the shell, and nothing the shell would not allow a person:
-/// find a control that is visible and enabled, click it where it stands, press a key.
+/// find a control that is visible and enabled, click it where it stands, drag it onto another, press a key.
 /// Each is looked up fresh when it is wanted and never held, because <c>Zone.Show</c>
 /// frees a panel on every view change, and a node kept across one is a click on something already
 /// gone.
@@ -56,8 +56,51 @@ public sealed class PresenterHands
     /// </summary>
     public async Task Click(Control control)
     {
-        // A control scrolled out of its container is visible to the tree and not to the eye, and a
-        // click at its centre lands on whatever is there instead. A presenter scrolls to it first.
+        await ScrollTo(control);
+        var viewport = control.GetViewport();
+        var at = Centre(control);
+
+        await Move(viewport, at, Vector2.Zero, 0);
+        await LeftButton(viewport, at, pressed: true);
+        await LeftButton(viewport, at, pressed: false);
+    }
+
+    /// <summary>
+    /// Drags <paramref name="from"/> onto <paramref name="to"/>: a press at the centre of the one, a short pull, the way
+    /// to the centre of the other and a release there, one frame apart. The motions carry the held button and how far
+    /// they went, because the engine starts a drag once the <i>relative</i> motion under a held button adds up to its
+    /// threshold, and a motion that gave only its position would move the pointer and never pick anything up. The last
+    /// motion goes nowhere: it is the one that finds what lies under the pointer now that the block is in hand.
+    /// </summary>
+    public async Task Drag(Control from, Control to)
+    {
+        await ScrollTo(to);
+        await ScrollTo(from);
+        var viewport = from.GetViewport();
+        var start = Centre(from);
+
+        await Move(viewport, start, Vector2.Zero, 0);
+        await LeftButton(viewport, start, pressed: true);
+
+        var pull = new Vector2(PullPx, 0);
+        await Move(viewport, start + pull, pull, MouseButtonMask.Left);
+
+        // Read after the pull and not before: the place a block lands may be drawn again once something is in hand.
+        var end = Centre(to);
+        await Move(viewport, end, end - start - pull, MouseButtonMask.Left);
+        await Move(viewport, end, Vector2.Zero, MouseButtonMask.Left);
+        await LeftButton(viewport, end, pressed: false);
+    }
+
+    /// <summary>How far a drag is pulled before it sets off, past the engine's own threshold of 10.</summary>
+    private const int PullPx = 20;
+
+    /// <summary>
+    /// A control scrolled out of its container is visible to the tree and not to the eye, and a click at its centre
+    /// lands on whatever is there instead. A presenter scrolls to it first.
+    /// </summary>
+    private async Task ScrollTo(Control control)
+    {
         for (var parent = control.GetParent(); parent is not null; parent = parent.GetParent())
         {
             if (parent is ScrollContainer scroll)
@@ -67,25 +110,28 @@ public sealed class PresenterHands
                 await NextFrame();
             }
         }
+    }
 
-        var viewport = control.GetViewport();
-        var at = control.GetGlobalTransformWithCanvas() * (control.Size / 2);
+    /// <summary>Where the centre of a control is on screen now.</summary>
+    private static Vector2 Centre(Control control) => control.GetGlobalTransformWithCanvas() * (control.Size / 2);
 
-        viewport.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
+    private async Task Move(Viewport viewport, Vector2 at, Vector2 relative, MouseButtonMask held)
+    {
+        viewport.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = relative, ButtonMask = held }, true);
         await NextFrame();
+    }
 
-        foreach (var pressed in new[] { true, false })
+    private async Task LeftButton(Viewport viewport, Vector2 at, bool pressed)
+    {
+        viewport.PushInput(new InputEventMouseButton
         {
-            viewport.PushInput(new InputEventMouseButton
-            {
-                ButtonIndex = MouseButton.Left,
-                ButtonMask = pressed ? MouseButtonMask.Left : 0,
-                Pressed = pressed,
-                Position = at,
-                GlobalPosition = at,
-            }, true);
-            await NextFrame();
-        }
+            ButtonIndex = MouseButton.Left,
+            ButtonMask = pressed ? MouseButtonMask.Left : 0,
+            Pressed = pressed,
+            Position = at,
+            GlobalPosition = at,
+        }, true);
+        await NextFrame();
     }
 
     /// <summary>A key press, then its release, one frame apart.</summary>

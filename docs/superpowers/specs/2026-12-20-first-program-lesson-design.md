@@ -2,7 +2,7 @@
 
 Date: 2026-12-20
 
-Status: Approach and design approved by the owner, 2026-12-20. Not built.
+Status: Approach and design approved by the owner, and built, 2026-12-20. Not rehearsed, so the time in Decision 5 is an estimate.
 
 ## Goal
 
