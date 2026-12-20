@@ -59,6 +59,10 @@ namespace Dimenship.Ui;
 /// one (<see cref="Beat.RecordsFlag"/>: the lawyer's plate, whose request opens the day-behind site in
 /// Campaign). A refusal is the shell's to report; the overlay moves on either way, as a press does.
 /// </param>
+/// <param name="ProgramsShown">
+/// Whether the centre view is the Programs screen, whose top-right corner holds the blocks. The tracker stands in that
+/// corner of every other view while the side column is hidden, and there it would cover the block the lesson asks for.
+/// </param>
 public sealed record DemoPorts(
     Action RunTrip,
     Func<bool> TripFeatured,
@@ -66,4 +70,5 @@ public sealed record DemoPorts(
     Action<ExecutorId> FeatureTrip,
     Func<bool> KeysHeldElsewhere,
     Action MakeWay,
-    Action<string> RecordStoryFlag);
+    Action<string> RecordStoryFlag,
+    Func<bool> ProgramsShown);

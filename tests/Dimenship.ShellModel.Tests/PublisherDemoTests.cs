@@ -4,6 +4,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
@@ -387,6 +388,28 @@ public class PublisherDemoTests
 
     private static ProgramId Written(Vessel vessel, FacilityType type, params ProgramRule[] rules) =>
         ((CommandAccepted)vessel.Engine.Execute(new AddProgram(type, "Mine", rules))).Program!.Value;
+
+    /// <summary>
+    /// The hints quote what is on screen, and what is on screen comes from the catalog and the block list: a program or
+    /// a block renamed there would leave the first words a new player follows naming a button that is gone. The second
+    /// also says where a rule comes from, because the first step ticks on a program with no rule in it.
+    /// </summary>
+    [Test]
+    public void TheLessonsHints_NameWhatIsOnScreen()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(LessonPad);
+        vessel.Tick();
+        var snapshot = vessel.Engine.Snapshot;
+        var starts = snapshot.Program(snapshot.Executors.Single(e => e.Id == LessonPad).Program!.Value)!;
+        var block = ProgramBlocks.For(FacilityType.MissionDock, snapshot, Vessel.Catalog).Single(b => b.Step is UnloadThis);
+        var addRule = $"+ ADD {RuleText.Word(RuleKind.Unload)} RULE";
+        var lesson = PublisherDemo.Beats.Single(b => b.Id == "automate_pad");
+
+        Assert.That(lesson.Objectives[0].Hint, Does.Contain($"PROGRAM: {starts.Label.ToUpperInvariant()}").And.Contain(addRule));
+        Assert.That(lesson.Objectives[1].Hint, Does.Contain($"{block.Keyword} {block.Words}").And.Contain(addRule));
+        Assert.That(lesson.Hint, Is.EqualTo($"{lesson.Objectives[0].Hint} {lesson.Objectives[1].Hint}"));
+    }
 
     /// <summary>The way the hints tell it: the copy ticks the first step, and the applied unload the second.</summary>
     [Test]

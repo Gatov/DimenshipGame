@@ -32,7 +32,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   acknowledged** (`Beat.RecordsFlag`, asked through `Beat.FlagToRecord` by the overlay, through the
   `DemoPorts.RecordStoryFlag` port, and by `DemoPlaythrough` alike), so Investigation is dashed on the
   holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
-  recorded on `campaign`, and from `05-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
+  recorded on `campaign`, and from `06-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
   content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),

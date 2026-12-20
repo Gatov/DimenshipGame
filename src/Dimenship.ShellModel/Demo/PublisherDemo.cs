@@ -61,7 +61,9 @@ public static class PublisherDemo
     // The lesson's two hints, each shown under its step and both together behind the briefing's HINT. Declared above the
     // beats, and constants, so the briefing cannot tell the player another way than the checklist does.
     private const string OwnProgramHint = "Press PROGRAM: EMPTY on the pad, then + ADD UNLOAD RULE.";
-    private const string UnloadHint = "Drag UNLOAD this into the rule, then press APPLY.";
+    // The second says where a rule comes from too: the first step ticks on any program of the player's, and one copied
+    // by CLONE, or whose rule was taken out again, has none to drag into.
+    private const string UnloadHint = "Drag the UNLOAD this block into the UNLOAD rule (+ ADD UNLOAD RULE makes one), then press APPLY.";
 
     /// <summary>The beats, in the order the director walks them.</summary>
     public static IReadOnlyList<Beat> Beats { get; } = new[]

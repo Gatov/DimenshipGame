@@ -75,9 +75,12 @@ empty. It is required: Mara's first chat waits for it. It is DIRECTIVE 4, and th
 | Step | Ticks when | Hint under the step |
 |---|---|---|
 | Launch Pad 1 runs a program of yours | the program it runs is one the player wrote | Press PROGRAM: EMPTY on the pad, then + ADD UNLOAD RULE. |
-| The program unloads the pad | that program has `unload this` somewhere in it | Drag UNLOAD this into the rule, then press APPLY. |
+| The program unloads the pad | that program has `unload this` somewhere in it | Drag the UNLOAD this block into the UNLOAD rule (+ ADD UNLOAD RULE makes one), then press APPLY. |
 
 The briefing's own hint, behind its HINT button as on every directive, is both sentences together. *(Claude's call.)*
+
+The second hint says where a rule comes from, because the first step ticks on a program with no rule in it, such as one made
+with CLONE. *(From the review, 2026-12-20.)*
 
 ### 2. What counts
 

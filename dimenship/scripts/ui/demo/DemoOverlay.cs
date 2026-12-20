@@ -78,6 +78,9 @@ public sealed partial class DemoOverlay : Control
     private bool _suspending;
     private bool _finished;
 
+    /// <summary>Whether the tracker was last placed with the Programs screen up, which is where its corner moves.</summary>
+    private bool _placedOverPrograms;
+
     /// <summary>Frame milliseconds (<see cref="FrameClock"/>) into the reveal of the briefing or plate on screen.</summary>
     private long _revealMs;
 
@@ -337,6 +340,12 @@ public sealed partial class DemoOverlay : Control
             return;
         }
 
+        // Asked each frame and not on a snapshot: a paused vessel sends none, and the player opens Programs paused too.
+        if (_placedOverPrograms != _ports.ProgramsShown())
+        {
+            PlaceTracker();
+        }
+
         if (_revealing)
         {
             _revealMs += FrameClock.StepMs(delta);
@@ -450,7 +459,8 @@ public sealed partial class DemoOverlay : Control
     /// It stood in the centre view's top-right corner before. That corner is empty on the base graph,
     /// but it is Robotics' header and the first controls of the Programs screen, and no one corner of the centre view is free in all three. With the side
     /// column hidden (the inspector collapsed) there is no slot to stand over, and the tracker goes
-    /// back to that corner, inset as the briefing is.
+    /// back to that corner, inset as the briefing is. On the Programs screen it goes to the foot of that side instead,
+    /// under the last of the blocks: at the top it would stand on the block the pad's lesson asks the player to drag.
     /// </para>
     /// </summary>
     private void PlaceTracker()
@@ -459,6 +469,7 @@ public sealed partial class DemoOverlay : Control
         // never shrunk, and a wrapped label asks for a tall box before it knows its width: left
         // alone, the tracker stayed the height of the whole centre view, a slab of glass over it.
         _tracker.ResetSize();
+        _placedOverPrograms = _ports.ProgramsShown();
 
         // The room is the tracker's height and a margin either side while it shows, and nothing
         // while a briefing or a plate is up. Setting a minimum to what it already is emits nothing,
@@ -479,7 +490,9 @@ public sealed partial class DemoOverlay : Control
             var frame = _frame.GetGlobalRect();
             corner = new Vector2(
                 frame.End.X - _tracker.Size.X - ShellPalette.Space2Xl,
-                frame.Position.Y + ShellPalette.Space2Xl);
+                _placedOverPrograms
+                    ? frame.End.Y - _tracker.Size.Y - ShellPalette.Space2Xl
+                    : frame.Position.Y + ShellPalette.Space2Xl);
         }
 
         _tracker.Position = corner - GlobalPosition;

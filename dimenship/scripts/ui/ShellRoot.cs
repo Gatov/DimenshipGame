@@ -339,7 +339,8 @@ public sealed partial class ShellRoot : Control
             {
                 GD.PushWarning($"The story flag '{flag}' was not recorded: {refused.Reason}");
             }
-        });
+        },
+        ProgramsShown: () => _centre.CurrentId == DoctrineId);
 
     /// <summary>
     /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign
