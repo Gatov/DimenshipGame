@@ -112,7 +112,7 @@ public sealed partial class BlockView : PanelContainer
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(row);
 
-        row.AddChild(Cap());
+        row.AddChild(Cap(_kind, _keyword));
 
         foreach (var slot in _slots)
         {
@@ -198,7 +198,7 @@ public sealed partial class BlockView : PanelContainer
             return default;
         }
 
-        SetDragPreview(Preview(_keyword));
+        SetDragPreview(Preview(_keyword, ShellPalette.BgPanel));
 
         // Through the implicit GodotObject conversion. Variant.From carries a generic constraint
         // the payload has no reason to satisfy.
@@ -263,16 +263,17 @@ public sealed partial class BlockView : PanelContainer
     /// <summary>
     /// The category colour, and the word that says the same thing. The colour is redundant by
     /// construction — a player who cannot tell <c>BlockAction</c> from <c>BlockBranch</c> still
-    /// reads <c>HOLD</c> and <c>ELSE IF</c> — which is what the no-colour-alone rule requires.
+    /// reads <c>JOB</c> and <c>ELSE IF</c> — which is what the no-colour-alone rule requires. The
+    /// palette's entries wear the same one, so a block is dragged in the colour it lands in.
     /// </summary>
-    private Control Cap()
+    internal static Control Cap(BlockKind kind, string keyword)
     {
         var cap = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        cap.AddThemeStyleboxOverride("panel", ShellTheme.Block(Fill(_kind), highlighted: false));
+        cap.AddThemeStyleboxOverride("panel", ShellTheme.Block(Fill(kind), highlighted: false));
 
         var label = new Label
         {
-            Text = _keyword.ToUpperInvariant(),
+            Text = keyword.ToUpperInvariant(),
             MouseFilter = MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
             ThemeTypeVariation = ShellTheme.Tag,
@@ -282,7 +283,7 @@ public sealed partial class BlockView : PanelContainer
         return cap;
     }
 
-    private static Color Fill(BlockKind kind) => kind switch
+    internal static Color Fill(BlockKind kind) => kind switch
     {
         BlockKind.Control => ShellPalette.BlockControl,
         BlockKind.Branch => ShellPalette.BlockBranch,
@@ -302,11 +303,12 @@ public sealed partial class BlockView : PanelContainer
         return label;
     }
 
-    private static Control Preview(string label)
+    /// <summary>What follows the pointer while a block is dragged.</summary>
+    internal static Control Preview(string label, Color fill)
     {
         var preview = new PanelContainer { Modulate = new Color(1, 1, 1, 0.8f) };
         preview.AddThemeStyleboxOverride(
-            "panel", ShellTheme.Block(ShellPalette.BgPanel, highlighted: true));
+            "panel", ShellTheme.Block(fill, highlighted: true));
 
         var text = ShellTheme.Text(label.ToUpperInvariant(), ShellTheme.Tag);
         preview.AddChild(text);
@@ -314,12 +316,8 @@ public sealed partial class BlockView : PanelContainer
         return preview;
     }
 
-    /// <summary>
-    /// Null for anything that is not a block payload, which is how a drag from outside the editor
-    /// is refused rather than crashed on.
-    /// </summary>
     private BlockDrop? Resolve(Variant data, Vector2 atPosition) =>
-        data.VariantType == Variant.Type.Object && data.AsGodotObject() is BlockDragData payload
+        BlockDragData.From(data) is { } payload
             ? Drops?.Invoke(payload, Size.Y > 0 ? atPosition.Y / Size.Y : 0)
             : null;
 

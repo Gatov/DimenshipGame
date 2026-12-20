@@ -89,6 +89,14 @@ public sealed class WorldState
     public FacilityProgram? ProgramOf(ContentCatalog catalog, ProgramId id) =>
         id.IsWritten ? Programs.Written.FirstOrDefault(p => p.Id == id) : catalog.Program(id);
 
+    /// <summary>The program a facility runs, or null for one that runs none.</summary>
+    public FacilityProgram? ProgramOf(ContentCatalog catalog, FacilityInstance facility) =>
+        facility.Program is { } program ? ProgramOf(catalog, program) : null;
+
+    /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
+    public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>
+        Programs.Written.Count == 0 ? catalog.Programs : catalog.Programs.Concat(Programs.Written).ToList();
+
     public required RobotLedger Robots { get; init; }
 
     public required CaseLedger Case { get; init; }

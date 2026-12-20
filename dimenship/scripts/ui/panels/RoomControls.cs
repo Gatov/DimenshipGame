@@ -45,34 +45,28 @@ public sealed partial class RoomControls : VBoxContainer
         _programText = Listing();
         AddChild(_programText);
 
-        var jobRow = Row("JOB");
-        _job = Reading(jobRow);
-        _job.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _job = Reading(Row(this, "JOB"));
 
         // The wait's icon before its name, as the inspector's STATUS row carries its icon: the card
         // shows this icon alone, and this row is where its words stand beside it.
-        var waitRow = Row("WAIT");
+        var waitRow = Row(this, "WAIT");
         _waitIcon = new IconSlot(IconSlot.RowSize, ShellPalette.TextDim);
         waitRow.AddChild(_waitIcon);
         waitRow.MoveChild(_waitIcon, 0);
         _wait = Reading(waitRow);
-        _wait.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         AddChild(ShellTheme.Text("TIME", ShellTheme.Caption));
-        _time = new VBoxContainer();
-        _time.AddThemeConstantOverride("separation", 0);
+        _time = Listing();
         AddChild(_time);
 
         _needsHead = ShellTheme.Text("NEEDED", ShellTheme.Caption);
         AddChild(_needsHead);
-        _needs = new VBoxContainer();
-        _needs.AddThemeConstantOverride("separation", 0);
+        _needs = Listing();
         AddChild(_needs);
 
         _jobsHead = ShellTheme.Text("ORDERED WORK", ShellTheme.Caption);
         AddChild(_jobsHead);
-        _jobs = new VBoxContainer();
-        _jobs.AddThemeConstantOverride("separation", 0);
+        _jobs = Listing();
         AddChild(_jobs);
     }
 
@@ -82,13 +76,13 @@ public sealed partial class RoomControls : VBoxContainer
         _room = room;
         var executor = snapshot.Executors.First(e => e.Id == room);
         _program.Refresh(snapshot, executor);
-        Fill(_programText, report.ProgramLines, report.CurrentLine);
+        Fill(_programText, report.ProgramLines.Select(line => line.Text).ToList(), report.CurrentLine);
 
         _job.Text = report.Job is { } job ? JobText(job) : "NONE";
 
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
-        _wait.AddThemeColorOverride("font_color", waitColor);
+        Tint(_wait, waitColor);
         var wait = StageIcons.For(executor.Room!.Wait);
         _waitIcon.SetIcon(wait.Domain, wait.Name);
         _waitIcon.SetTint(waitColor);
@@ -147,7 +141,7 @@ public sealed partial class RoomControls : VBoxContainer
         }
     }
 
-    /// <summary>An empty program text, filled by <see cref="Fill"/>; a pad's is the same (<see cref="PadControls"/>).</summary>
+    /// <summary>An empty list of lines, closely set: a program's text, filled by <see cref="Fill"/> here and for a pad (<see cref="PadControls"/>), or rows.</summary>
     internal static VBoxContainer Listing()
     {
         var listing = new VBoxContainer();
@@ -184,10 +178,27 @@ public sealed partial class RoomControls : VBoxContainer
         {
             var text = lines[i].TrimStart(' ');
             var margin = listing.GetChild<MarginContainer>(i);
-            margin.AddThemeConstantOverride("margin_left", (lines[i].Length - text.Length) * ShellPalette.SpaceSm);
+            var indent = (lines[i].Length - text.Length) * ShellPalette.SpaceSm;
+            if (!margin.HasThemeConstantOverride("margin_left") || margin.GetThemeConstant("margin_left") != indent)
+            {
+                margin.AddThemeConstantOverride("margin_left", indent);
+            }
+
             var label = margin.GetChild<Label>(0);
             label.Text = i == current ? $"{text}  ← LAST CHOICE" : text;
-            label.AddThemeColorOverride("font_color", i == current ? ShellPalette.TextPrimary : ShellPalette.TextDim);
+            Tint(label, i == current ? ShellPalette.TextPrimary : ShellPalette.TextDim);
+        }
+    }
+
+    /// <summary>
+    /// Colours a label, and only when it is another colour: an override is set again however little it changes, and a
+    /// room's every line is refreshed on every snapshot. Read off the label, so there is no second copy to go stale.
+    /// </summary>
+    private static void Tint(Label label, Color colour)
+    {
+        if (!label.HasThemeColorOverride("font_color") || label.GetThemeColor("font_color") != colour)
+        {
+            label.AddThemeColorOverride("font_color", colour);
         }
     }
 
@@ -205,11 +216,7 @@ public sealed partial class RoomControls : VBoxContainer
     {
         if (body.GetChildCount() != lines.Count)
         {
-            foreach (var child in body.GetChildren())
-            {
-                body.RemoveChild(child);
-                child.QueueFree();
-            }
+            ShellTheme.Clear(body);
 
             foreach (var _ in lines)
             {
@@ -247,18 +254,19 @@ public sealed partial class RoomControls : VBoxContainer
             var name = row.GetChild<Label>(1);
             name.Text = lines[i].Name;
             name.TooltipText = lines[i].Name;
-            name.AddThemeColorOverride("font_color", lines[i].Now ? ShellPalette.TextPrimary : ShellPalette.TextDim);
+            Tint(name, lines[i].Now ? ShellPalette.TextPrimary : ShellPalette.TextDim);
             var value = row.GetChild<Label>(2);
             value.Text = lines[i].Value;
-            value.AddThemeColorOverride("font_color", lines[i].Now ? ShellPalette.StateOk : ShellPalette.TextPrimary);
+            Tint(value, lines[i].Now ? ShellPalette.StateOk : ShellPalette.TextPrimary);
         }
     }
 
-    private HBoxContainer Row(string name)
+    /// <summary>A name with room for its reading after it, the inspector's own row look; a pad's are the same.</summary>
+    internal static HBoxContainer Row(VBoxContainer column, string name)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        AddChild(row);
+        column.AddChild(row);
         row.AddChild(ShellTheme.Text(name, ShellTheme.Caption));
         return row;
     }
@@ -269,6 +277,7 @@ public sealed partial class RoomControls : VBoxContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             HorizontalAlignment = HorizontalAlignment.Right,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             ThemeTypeVariation = ShellTheme.Value,
         };
         row.AddChild(label);

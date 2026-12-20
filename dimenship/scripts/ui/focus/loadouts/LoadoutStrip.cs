@@ -244,7 +244,7 @@ public sealed partial class LoadoutStrip : PanelContainer
             _stats[i].Change.Text = change != 0 ? StatFormat.Signed(change) : string.Empty;
         }
 
-        Clear(_cost);
+        ShellTheme.Clear(_cost);
 
         foreach (var (item, amount, change) in CostLines(current, preview))
         {
@@ -441,16 +441,5 @@ public sealed partial class LoadoutStrip : PanelContainer
         }
 
         return cell;
-    }
-
-    private static void Clear(Node node)
-    {
-        // Removed now, freed later: a child only queued for freeing still lays out until the end of
-        // the frame, beside its replacement.
-        foreach (var child in node.GetChildren())
-        {
-            node.RemoveChild(child);
-            child.QueueFree();
-        }
     }
 }

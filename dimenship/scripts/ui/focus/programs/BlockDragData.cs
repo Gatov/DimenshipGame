@@ -18,9 +18,13 @@ public sealed partial class BlockDragData : RefCounted
     /// <summary>The block being dragged off a facility's palette.</summary>
     public ProgramBlock? Block { get; set; }
 
-    /// <summary>The step of a facility's program being moved (<see cref="ProgramPath"/>), set with <see cref="Rule"/>.</summary>
+    /// <summary>The step of a facility's program being moved (<see cref="ProgramPath"/>).</summary>
     public string? Path { get; set; }
 
-    /// <summary>The kind of rule <see cref="Path"/> stands in, the only kind it may be moved to.</summary>
-    public RuleKind? Rule { get; set; }
+    /// <summary>
+    /// What a drag carries, or null for anything that is not a block, which is how a drag from outside the editor is
+    /// refused rather than crashed on.
+    /// </summary>
+    public static BlockDragData? From(Variant data) =>
+        data.VariantType == Variant.Type.Object ? data.AsGodotObject() as BlockDragData : null;
 }

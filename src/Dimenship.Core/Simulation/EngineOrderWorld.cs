@@ -53,8 +53,7 @@ internal sealed class EngineOrderWorld(
                     LastRecipe(facility),
                     resolve.SwitchOverTicks(facility))
                 {
-                    TakesOrderedWork = facility.Program is { } program
-                        && state.ProgramOf(catalog, program) is { TakesOrderedWork: true },
+                    TakesOrderedWork = state.ProgramOf(catalog, facility) is { TakesOrderedWork: true },
                 });
             }
 

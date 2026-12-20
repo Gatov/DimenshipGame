@@ -253,7 +253,7 @@ public sealed class JsonContentSource : IContentSource
 
     /// <summary>The kinds of facility a program may be for, by the names <see cref="FacilityTypes"/> has.</summary>
     private static readonly IReadOnlyDictionary<string, FacilityType> ProgramKinds =
-        FacilityTypes.Where(t => t.Value != FacilityType.Extractor).ToDictionary(t => t.Key, t => t.Value);
+        FacilityTypes.Where(t => ProgramCheck.HasPrograms(t.Value)).ToDictionary(t => t.Key, t => t.Value);
 
     /// <summary>
     /// The programs (facility programs spec, Decisions 1 and 8), in file order. Each

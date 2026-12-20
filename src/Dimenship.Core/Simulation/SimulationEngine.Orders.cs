@@ -246,11 +246,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{room}' runs no program.");
         }
 
-        if (State.ProgramOf(Catalog, program) is not { } chosen)
-        {
-            throw new ArgumentException($"There is no program '{program}'.");
-        }
-
+        var chosen = RequireProgram(program);
         if (chosen.For != Archetype(facility).Type)
         {
             throw new ArgumentException(

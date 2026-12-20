@@ -109,5 +109,5 @@ public sealed partial class BlockDropStrip : PanelContainer
     }
 
     private Action? Drop(Variant data) =>
-        data.VariantType == Variant.Type.Object && data.AsGodotObject() is BlockDragData payload ? _drops(payload) : null;
+        BlockDragData.From(data) is { } payload ? _drops(payload) : null;
 }

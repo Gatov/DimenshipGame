@@ -638,7 +638,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>Whether a room's program has a line for the work orders list for it. A batch already called for one needs no line.</summary>
     private bool TakesOrderedWork(FacilityInstance room) =>
-        room.Program is { } program && State.ProgramOf(Catalog, program) is { TakesOrderedWork: true };
+        State.ProgramOf(Catalog, room) is { TakesOrderedWork: true };
 
     /// <summary>Whether a room has a batch of the item that no order owns, its kits still travelling or not.</summary>
     private bool IsBeingMadeForANeed(ItemId item) => State.Vessel.Facilities.Any(f =>
@@ -685,7 +685,7 @@ public sealed partial class SimulationEngine
 
         foreach (var room in State.Vessel.Facilities)
         {
-            if (room.Built && IsRoom(room) && _storage.SendingHome(room).Any(g => g.Item == item))
+            if (room.Built && IsRoom(room) && _storage.SendingHome(room, item) > 0)
             {
                 return true;
             }

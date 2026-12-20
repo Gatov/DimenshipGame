@@ -545,7 +545,16 @@ internal sealed class StorageMath
     public long ToSendHome(FacilityInstance room, ItemId item)
     {
         var buffer = room.LocalStorage;
-        var here = Available(buffer, item) - Leaving(buffer, item);
+        var present = Available(buffer, item);
+
+        // A room keeps an entry for everything it ever held, so most of what this is asked of is not there, and
+        // what is leaving is a walk over every task.
+        if (present <= 0)
+        {
+            return 0;
+        }
+
+        var here = present - Leaving(buffer, item);
         return here <= 0 ? 0 : Math.Max(0, Math.Min(here, here + OnItsWayIn(buffer, item) - StillNeeded(room, item)));
     }
 
@@ -562,8 +571,7 @@ internal sealed class StorageMath
     /// </summary>
     public IReadOnlyList<ItemAmount> SendingHome(FacilityInstance room)
     {
-        if (!room.Built || !_storages.TryGetValue(room.LocalStorage, out var buffer)
-            || !_state.Vessel.Transports.Any(l => l.Built && l.From == room.LocalStorage && l.To == _state.Vessel.Hold))
+        if (!_storages.TryGetValue(room.LocalStorage, out var buffer) || !CanSendHome(room))
         {
             return Array.Empty<ItemAmount>();
         }
@@ -571,7 +579,7 @@ internal sealed class StorageMath
         List<ItemAmount>? sending = null;
         foreach (var stored in buffer.Stock)
         {
-            if (!_acceptance.IsBot(stored.Item) && ToSendHome(room, stored.Item) is > 0 and var send)
+            if (SentHome(room, stored.Item) is > 0 and var send)
             {
                 (sending ??= new List<ItemAmount>()).Add(new ItemAmount(stored.Item, send));
             }
@@ -582,6 +590,17 @@ internal sealed class StorageMath
         // since SendHome has just sent it.
         return sending is null ? Array.Empty<ItemAmount>() : sending;
     }
+
+    /// <summary>
+    /// How much of one item <see cref="SendingHome(FacilityInstance)"/> lists. Its own question because need asks it
+    /// of every room for one item, each tick, and the list works out every other item the room holds too.
+    /// </summary>
+    public long SendingHome(FacilityInstance room, ItemId item) => CanSendHome(room) ? SentHome(room, item) : 0;
+
+    private bool CanSendHome(FacilityInstance room) =>
+        room.Built && _state.Vessel.Transports.Any(l => l.Built && l.From == room.LocalStorage && l.To == _state.Vessel.Hold);
+
+    private long SentHome(FacilityInstance room, ItemId item) => _acceptance.IsBot(item) ? 0 : ToSendHome(room, item);
 
     /// <summary>
     /// How much of an item already aboard a line into a room the room will send home as it lands:

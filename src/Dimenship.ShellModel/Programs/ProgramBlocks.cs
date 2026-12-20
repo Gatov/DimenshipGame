@@ -8,9 +8,13 @@ namespace Dimenship.ShellModel.Programs;
 /// <summary>
 /// One block the player can drop into a program: its cap (<c>IF</c>, <c>JOB</c>, <c>LOAD</c>, <c>UNLOAD</c>), the
 /// rest of its words with what is picked in brackets, the one kind of rule that takes it or null for every kind
-/// its facility has, and what is dropped: a question to ask, or a step.
+/// its facility has, and the step that is dropped. A question is the <c>if</c> that asks it with nothing under it:
+/// a block of its own shape for one would leave every place that drops it to build the same <c>if</c>.
 /// </summary>
-public sealed record ProgramBlock(string Keyword, string Words, RuleKind? Kind, RuleCondition? Condition, RuleStep? Step);
+public sealed record ProgramBlock(string Words, RuleKind? Kind, RuleStep Step)
+{
+    public string Keyword => ProgramBlocks.Keyword(Step);
+}
 
 /// <summary>What a control on a block picks.</summary>
 public enum SlotUse
@@ -99,7 +103,7 @@ public static class ProgramBlocks
             var fits = kinds.Where(k => ProgramCheck.Fits(condition, k)).ToList();
             if (fits.Count > 0)
             {
-                blocks.Add(new ProgramBlock("IF", words, fits.Count == kinds.Count ? null : fits[0], condition, null));
+                blocks.Add(new ProgramBlock(words, fits.Count == kinds.Count ? null : fits[0], new Branch(condition, Array.Empty<RuleStep>(), null)));
             }
         }
 
@@ -107,7 +111,7 @@ public static class ProgramBlocks
         {
             if (ProgramCheck.RuleOf(step) is { } kind && kinds.Contains(kind))
             {
-                blocks.Add(new ProgramBlock(Keyword(step), words, kind, null, step));
+                blocks.Add(new ProgramBlock(words, kind, step));
             }
         }
     }

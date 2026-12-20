@@ -10,7 +10,8 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   the kind picked. `FacilityEditor` (with `FacilityCanvas` and `FacilityPalette`) edits a program **the vessel runs**,
   drawn with `Ladder`, `BlockView`, `BlockDropStrip`, `SlotControl` and `PaletteEntry`, which know no model: the canvas
   hands a block its controls and answers what may be dropped on it (`BlockView.Drops`, a `BlockDrop` with its hint and
-  its action).
+  its action). Whether a drop fits is the draft's to say (`ProgramEditor.CanInsert`, `CanMove`, `CanAsk`), never the
+  canvas's, so the hint and the drop cannot differ.
 - **The Evidence Bot is in the list and has nothing to edit** (`docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md`,
   Decision 1): its row says UPLOADED, it has no second list, and `UploadedMission` stands where the editor would, with
   the bot's name and `EvidenceMission.Uploaded`, the sentence the launch screen shows too. Delete, Ctrl+Z and Ctrl+Y do

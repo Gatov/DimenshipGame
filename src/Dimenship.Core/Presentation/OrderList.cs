@@ -223,7 +223,7 @@ public static class OrderList
     private static bool NeedsComeFirst(WorldSnapshot snapshot, OrderJobRow job) =>
         snapshot.Executors.FirstOrDefault(e => e.Id == job.Room) is { Type: FacilityType.MatterReactor, Room: { } room }
         && (room.Job is { } on
-            ? !snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == on))
+            ? snapshot.Owning(on) is null
             : room.Recipe is not null || room.AnyOf.Count > 0);
 
     /// <summary>The unbuilt slot an order sends its goods to, or null.</summary>

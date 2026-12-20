@@ -34,7 +34,6 @@ public sealed partial class FacilityEditor : HSplitContainer
     private Label _reason = null!;
     private FacilityPalette _palette = null!;
 
-    private WorldSnapshot? _snapshot;
     private bool _faulty;
 
     public FacilityEditor(ProgramScreen screen)
@@ -81,7 +80,6 @@ public sealed partial class FacilityEditor : HSplitContainer
     /// </summary>
     public void Refresh(WorldSnapshot snapshot, bool afresh)
     {
-        _snapshot = snapshot;
         if (_screen.Draft is not { } draft || _screen.Type is not { } type)
         {
             return;
@@ -99,11 +97,11 @@ public sealed partial class FacilityEditor : HSplitContainer
         _renameButton.Visible = !_screen.BuiltIn;
         _cloneButton.Visible = _screen.Shown is not null;
 
-        var runBy = program is null ? Array.Empty<string>() : snapshot.Executors.Where(e => e.Program == program.Id).Select(e => e.Label).ToArray();
-        _runBy.Text = _screen.Shown is null ? "NOBODY, NOT APPLIED YET" : runBy.Length == 0 ? "NOBODY" : string.Join(", ", runBy).ToUpperInvariant();
+        var runBy = program is null ? Array.Empty<string>() : ProgramTargets.RunBy(snapshot, program.Id);
+        _runBy.Text = _screen.Shown is null ? "NOBODY, NOT APPLIED YET" : runBy.Count == 0 ? "NOBODY" : string.Join(", ", runBy).ToUpperInvariant();
         _deleteButton.Visible = !_screen.BuiltIn;
-        _deleteButton.Disabled = runBy.Length > 0;
-        _deleteButton.TooltipText = runBy.Length > 0 ? "A program somebody runs cannot be deleted." : string.Empty;
+        _deleteButton.Disabled = runBy.Count > 0;
+        _deleteButton.TooltipText = runBy.Count > 0 ? "A program somebody runs cannot be deleted." : string.Empty;
         _delete.See(Subject);
         _deleteButton.Text = _delete.Armed ? "CONFIRM DELETE" : "DELETE";
 
@@ -113,7 +111,7 @@ public sealed partial class FacilityEditor : HSplitContainer
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)
             : _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
-            : runBy.Length > 1 ? "A change here is a change for each facility that runs it."
+            : runBy.Count > 1 ? "A change here is a change for each facility that runs it."
             : string.Empty;
         _note.Visible = _note.Text.Length > 0;
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
@@ -240,11 +238,7 @@ public sealed partial class FacilityEditor : HSplitContainer
 
     private void AddRules()
     {
-        foreach (var child in _rules.GetChildren())
-        {
-            _rules.RemoveChild(child);
-            child.QueueFree();
-        }
+        ShellTheme.Clear(_rules);
 
         foreach (var kind in ProgramCheck.Rules(_screen.Type!.Value))
         {

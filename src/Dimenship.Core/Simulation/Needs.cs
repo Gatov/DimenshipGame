@@ -47,8 +47,7 @@ internal sealed class Needs
     public IReadOnlyList<ItemId> ReactorGoods { get; }
 
     private static bool IsReactorGood(ContentCatalog catalog, ItemId item) =>
-        catalog.Schematics.All.Any(s =>
-            s.Output.Item == item && !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.MatterReactor);
+        catalog.Schematics.ForOutput(item).Any(s => !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.MatterReactor);
 
     /// <summary>
     /// What the factory jobs of unfinished orders take of a reactor good, for runs no kit has been called for,
@@ -166,12 +165,7 @@ internal sealed class Needs
                 coming += (long)(batch.Kits - batch.Started + inHand) * making.Output.Quantity;
             }
 
-            foreach (var sending in _storage.SendingHome(room))
-            {
-                coming += sending.Item == item ? sending.Quantity : 0;
-            }
-
-            coming += _storage.GoingHomeOnLanding(room, item);
+            coming += _storage.SendingHome(room, item) + _storage.GoingHomeOnLanding(room, item);
         }
 
         foreach (var task in _state.Tasks.All)

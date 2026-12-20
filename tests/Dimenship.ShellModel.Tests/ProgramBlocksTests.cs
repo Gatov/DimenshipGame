@@ -14,9 +14,7 @@ public class ProgramBlocksTests
 {
     private static readonly FacilityType[] Types = { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock };
 
-    private static RuleStep StepOf(ProgramBlock block) => block.Step ?? new Branch(block.Condition!, Array.Empty<RuleStep>(), null);
-
-    private static RuleStep Action(RuleKind kind, IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Kind == kind && b.Step is not null).Step!;
+    private static RuleStep Action(RuleKind kind, IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Kind == kind && b.Step is not Branch).Step;
 
     private static IEnumerable<(FacilityType Type, ProgramBlock Block)> Offered(WorldSnapshot snapshot) =>
         Types.SelectMany(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Select(b => (t, b)));
@@ -30,7 +28,7 @@ public class ProgramBlocksTests
             var blocks = ProgramBlocks.For(type, snapshot, Vessel.Catalog);
             foreach (var kind in block.Kind is { } only ? new[] { only } : ProgramCheck.Rules(type))
             {
-                var step = block.Step ?? new Branch(block.Condition!, new[] { Action(kind, blocks) }, null);
+                var step = block.Step is Branch asks ? asks with { Then = new[] { Action(kind, blocks) } } : block.Step;
                 var rules = new[] { new ProgramRule(kind, new[] { step }) };
                 Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All), Is.Empty, $"{type} {kind}: {block.Keyword} {block.Words}");
             }
@@ -45,7 +43,7 @@ public class ProgramBlocksTests
         var snapshot = new Vessel().Engine.Snapshot;
         foreach (var (type, block) in Offered(snapshot))
         {
-            var step = StepOf(block);
+            var step = block.Step;
             var slots = ProgramBlocks.Slots(step, type, snapshot, Vessel.Catalog);
             for (var i = 0; i < slots.Count; i++)
             {
@@ -110,7 +108,7 @@ public class ProgramBlocksTests
         foreach (var type in new[] { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock })
         {
             var never = ProgramBlocks.For(type, new Vessel().Engine.Snapshot, Vessel.Catalog)
-                .Where(b => b.Condition is NeedIs { Compare: Comparison.LessThan, Amount: 0 } or StockIs { Compare: Comparison.LessThan, Amount: 0 })
+                .Where(b => (b.Step as Branch)?.If is NeedIs { Compare: Comparison.LessThan, Amount: 0 } or StockIs { Compare: Comparison.LessThan, Amount: 0 })
                 .Select(b => b.Words);
             Assert.That(never, Is.Empty, $"{type}: less than nothing is never true, and a rule dropped as offered would never run");
         }

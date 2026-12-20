@@ -515,6 +515,9 @@ public sealed record WorldSnapshot(
     /// </summary>
     public IReadOnlyList<SchematicId> UnlockedRecipes { get; init; } = Array.Empty<SchematicId>();
 
+    /// <summary>The order a job belongs to, or null for a job a facility's own program chose, which is in no order.</summary>
+    public OrderReading? Owning(TaskId job) => Orders.FirstOrDefault(o => o.Jobs.Any(j => j.Id == job));
+
     /// <summary>The program with this id, or null.</summary>
     public FacilityProgram? Program(ProgramId id) => Programs.FirstOrDefault(p => p.Id == id);
 

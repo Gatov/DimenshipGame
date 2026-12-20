@@ -244,8 +244,8 @@ public static class ScenarioSeeder
         }
 
         return catalog.FirstProgramFor(archetype.Type)?.Id
-            ?? (archetype.Type == FacilityType.Extractor
-                ? null
-                : throw new InvalidOperationException($"The catalog has no program for '{authored.Id}' to start on."));
+            ?? (Programs.ProgramCheck.HasPrograms(archetype.Type)
+                ? throw new InvalidOperationException($"The catalog has no program for '{authored.Id}' to start on.")
+                : null);
     }
 }

@@ -28,6 +28,30 @@ public static class ProgramPath
     /// <summary>The step at an index of a list.</summary>
     public static string At(string list, int index) => string.Create(CultureInfo.InvariantCulture, $"{list}[{index}]");
 
+    /// <summary>The index of the rule a path names or stands in, or null for text that is no path.</summary>
+    public static int? RuleOf(string path) => Parse(path) is [{ Name: "rules", Index: { } rule }, ..] ? rule : null;
+
+    /// <summary>Whether a place is somewhere inside another, and not that place itself.</summary>
+    public static bool IsUnder(string path, string owner)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return path.StartsWith(owner + ".", StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether a path names an <c>else</c>, the whole list and not a step of it.</summary>
+    public static bool IsElse(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return path.EndsWith("." + Else, StringComparison.Ordinal);
+    }
+
+    /// <summary>The rule or the step a list hangs from.</summary>
+    public static string OwnerOf(string list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        return list[..list.LastIndexOf('.')];
+    }
+
     /// <summary>The steps of the list at <paramref name="path"/>, or null when there is no such list.</summary>
     public static IReadOnlyList<RuleStep>? Steps(IReadOnlyList<ProgramRule> rules, string path)
     {
@@ -81,6 +105,49 @@ public static class ProgramPath
         }
 
         return Replaced(rules, rule, rules[rule] with { Body = Rebuilt(rules[rule].Body, parts, 1, body, path) });
+    }
+
+    /// <summary>The rules with another step at <paramref name="path"/>, and everything else as it was. Throws where no step is.</summary>
+    public static IReadOnlyList<ProgramRule> WithStep(IReadOnlyList<ProgramRule> rules, string path, RuleStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return Split(path) is { } at && Steps(rules, at.List) is { } steps && at.Index < steps.Count
+            ? WithBody(rules, at.List, Replaced(steps, at.Index, step))
+            : throw new ArgumentException($"There is no step at '{path}'.", nameof(path));
+    }
+
+    /// <summary>
+    /// Whether any step of the rules, under whatever <c>if</c>, is one <paramref name="found"/> accepts. Beside
+    /// <see cref="All"/> because the kernel asks this of every facility while a room waits for material, each tick,
+    /// and the paths written out for it were never read.
+    /// </summary>
+    public static bool Any(IReadOnlyList<ProgramRule> rules, Func<RuleStep, bool> found)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(found);
+        foreach (var rule in rules)
+        {
+            if (AnyOf(rule.Body, found))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool AnyOf(IReadOnlyList<RuleStep> steps, Func<RuleStep, bool> found)
+    {
+        foreach (var step in steps)
+        {
+            if (found(step)
+                || (step is Branch branch && (AnyOf(branch.Then, found) || (branch.Else is { } otherwise && AnyOf(otherwise, found)))))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Every step of the rules with its path and the kind of rule it is in, in the order the text has them.</summary>

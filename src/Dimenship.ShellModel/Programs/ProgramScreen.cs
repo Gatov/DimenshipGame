@@ -55,10 +55,7 @@ public sealed class ProgramScreen
     /// <summary>Whether the program shown came with the game, and so is copied by the first edit and never changed.</summary>
     public bool BuiltIn => Shown is { IsWritten: false };
 
-    /// <summary>Whether a new program of this kind is waiting to be applied.</summary>
-    public bool HasNew => Type is { } type && _new.ContainsKey(type);
-
-    /// <summary>The name of the new program waiting to be applied.</summary>
+    /// <summary>The name of the new program of this kind waiting to be applied, or null when none is.</summary>
     public string? NewName => Type is { } type && _new.TryGetValue(type, out var draft) ? draft.Name : null;
 
     public bool TargetRunsShown => Shown is { } shown && Facility?.Program == shown;
@@ -71,12 +68,12 @@ public sealed class ProgramScreen
     {
         get
         {
-            if (!TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, _catalog, Target!.Value)?.CurrentLine is not { } line)
+            if (!TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, _catalog, Target!.Value) is not { CurrentLine: { } line } report)
             {
                 return null;
             }
 
-            return RuleText.Lines(_snapshot!.Program(Shown!.Value)!, _catalog)[line].Path;
+            return report.ProgramLines[line].Path;
         }
     }
 

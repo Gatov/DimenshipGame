@@ -44,7 +44,7 @@ public sealed record FacilityProgram(ProgramId Id, string Label, FacilityType Fo
     /// Whether any line takes work orders have for the facility. Without one an order placed here waits for ever, so
     /// the planner passes such a facility over, and the facility, the order and the plan say so by this one question.
     /// </summary>
-    public bool TakesOrderedWork => ProgramPath.All(Rules).Any(line => line.Step is TakeOrderedWork);
+    public bool TakesOrderedWork => ProgramPath.Any(Rules, step => step is TakeOrderedWork);
 }
 
 /// <summary>
@@ -65,7 +65,11 @@ public abstract record RuleStep;
 /// must be able to show and <see cref="ProgramCheck"/> refuses. An <c>else</c> holding one
 /// <see cref="Branch"/> and nothing more is the text's <c>else if</c>.
 /// </summary>
-public sealed record Branch(RuleCondition If, IReadOnlyList<RuleStep> Then, IReadOnlyList<RuleStep>? Else) : RuleStep;
+public sealed record Branch(RuleCondition If, IReadOnlyList<RuleStep> Then, IReadOnlyList<RuleStep>? Else) : RuleStep
+{
+    /// <summary>The <c>else if</c> this goes on to, or null: the one place that says when an <c>else</c> is read as one.</summary>
+    public Branch? ElseIf => Else is [Branch next] ? next : null;
+}
 
 /// <summary><c>job = product, size</c>: this many batches of the product, whoever wants it.</summary>
 public sealed record SetJob(ItemId Product, JobSize Size) : RuleStep;
@@ -101,7 +105,14 @@ public enum SizeKind
 /// number of its own. A job was once never made past what was needed whatever its program said;
 /// <c>min(need, n)</c> now says it, so no limit here is one the player did not write (Decision 3).
 /// </summary>
-public readonly record struct JobSize(SizeKind Kind, int Batches);
+public readonly record struct JobSize(SizeKind Kind, int Batches)
+{
+    /// <summary>
+    /// How many batches of ordered work this is, of the runs the order has <paramref name="left"/>. The call and the
+    /// inspector both ask it, so the job a room waits to load reads as many batches as it will call for.
+    /// </summary>
+    public int OfOrdered(int left) => Kind == SizeKind.All ? left : Math.Min(Batches, left);
+}
 
 /// <summary>What a facility can say of itself that is true or false with nothing to name (Decision 6).</summary>
 public enum Fact

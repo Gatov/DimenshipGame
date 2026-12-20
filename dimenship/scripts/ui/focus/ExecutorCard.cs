@@ -184,9 +184,9 @@ public sealed partial class ExecutorCard : NodeCard
         // A room takes ordered work by its program and from no queue, so a count of queued tasks read 0 over a
         // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
         // orders need, or a factory on a job its own program chose, would say the opposite of what it does.
-        var tasks = executor.Room is not null && RoomReport.For(snapshot, ShellContent.Catalog, _id) is { } room
-            ? room.Ordered.Count > 0 ? $"{room.Ordered.Count} ORDERED" : string.Empty
-            : Standing(executor);
+        var tasks = executor.Room is null ? Standing(executor)
+            : RoomReport.OrderedFor(snapshot, executor).Count is > 0 and var ordered ? $"{ordered} ORDERED"
+            : string.Empty;
         var lead = tasks.Length > 0 ? $"{tasks} · " : string.Empty;
 
         // The facility's own buffer has no card of its own — it is drawn here — so this line is

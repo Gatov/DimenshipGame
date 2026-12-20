@@ -226,13 +226,13 @@ public class FacilityProgramTests
     {
         var lines = RuleText.Lines(SpecPrograms.BasicReactor, Shipped.Catalog);
 
-        var technical = RuleText.LineOfJob(SpecPrograms.BasicReactor, Shipped.Catalog, DefaultVessel.TechnicalMaterials);
+        var technical = RuleText.LineOfJob(SpecPrograms.BasicReactor, lines, DefaultVessel.TechnicalMaterials);
         Assert.That(technical, Is.EqualTo(5));
         Assert.That(
             ProgramPath.Step(SpecPrograms.BasicReactor.Rules, lines[technical!.Value].Path),
             Is.EqualTo(new SetJob(DefaultVessel.TechnicalMaterials, SpecPrograms.UpToNeed(10))));
-        Assert.That(RuleText.LineOfJob(SpecPrograms.BasicReactor, Shipped.Catalog, null), Is.EqualTo(7));
-        Assert.That(RuleText.LineOfJob(SpecPrograms.BasicReactor, Shipped.Catalog, DefaultVessel.Component), Is.Null);
+        Assert.That(RuleText.LineOfJob(SpecPrograms.BasicReactor, lines, null), Is.EqualTo(7));
+        Assert.That(RuleText.LineOfJob(SpecPrograms.BasicReactor, lines, DefaultVessel.Component), Is.Null);
     }
 
     [Test]

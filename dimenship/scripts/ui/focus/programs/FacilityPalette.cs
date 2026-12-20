@@ -1,7 +1,5 @@
-using System.Linq;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
 using Dimenship.ShellModel.Programs;
 using Godot;
 
@@ -38,16 +36,12 @@ public sealed partial class FacilityPalette : VBoxContainer
     public void Refresh(FacilityType type, WorldSnapshot snapshot)
     {
         _title.Text = $"BLOCKS FOR {RuleText.Kind(type).ToUpperInvariant()}";
-        foreach (var child in _rows.GetChildren())
-        {
-            _rows.RemoveChild(child);
-            child.QueueFree();
-        }
+        ShellTheme.Clear(_rows);
 
         foreach (var block in ProgramBlocks.For(type, snapshot, ShellContent.Catalog))
         {
             _rows.AddChild(new PaletteEntry(
-                block.Condition is null ? BlockKind.Action : BlockKind.Condition,
+                block.Step is Branch ? BlockKind.Condition : BlockKind.Action,
                 block.Keyword,
                 block.Kind is { } kind ? $"{RuleText.Word(kind)} RULE" : string.Empty,
                 block.Words,

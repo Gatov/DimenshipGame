@@ -171,7 +171,7 @@ public sealed partial class SettingsOverlay : Control
 
     private void RebuildTabs()
     {
-        Clear(_tabs);
+        ShellTheme.Clear(_tabs);
 
         foreach (var tab in Enum.GetValues<SettingsTab>())
         {
@@ -219,7 +219,7 @@ public sealed partial class SettingsOverlay : Control
 
     private void RebuildBody()
     {
-        Clear(_body);
+        ShellTheme.Clear(_body);
 
         switch (_tab)
         {
@@ -563,17 +563,4 @@ public sealed partial class SettingsOverlay : Control
         WindowMode.ExclusiveFullscreen => "Exclusive fullscreen",
         _ => mode.ToString(),
     };
-
-    /// <summary>
-    /// Removes before freeing rather than freeing alone: <c>QueueFree</c> is deferred, so a child
-    /// left in place would still be laid out beside the ones replacing it for a frame.
-    /// </summary>
-    private static void Clear(Node parent)
-    {
-        foreach (var child in parent.GetChildren())
-        {
-            parent.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
 }

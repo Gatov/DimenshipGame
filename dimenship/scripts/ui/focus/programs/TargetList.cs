@@ -39,11 +39,7 @@ public sealed partial class TargetList : ScrollContainer
 
     public void Refresh(ProgramScreen screen, WorldSnapshot snapshot)
     {
-        foreach (var child in _rows.GetChildren())
-        {
-            _rows.RemoveChild(child);
-            child.QueueFree();
-        }
+        ShellTheme.Clear(_rows);
 
         foreach (var group in ProgramTargets.Of(snapshot, ShellContent.Catalog))
         {
@@ -69,7 +65,7 @@ public sealed partial class TargetList : ScrollContainer
 
         _rows.AddChild(ShellTheme.Divider());
         Heading($"PROGRAMS FOR {RuleText.Kind(type).ToUpperInvariant()}");
-        foreach (var program in ProgramTargets.Programs(snapshot, type, screen.Target))
+        foreach (var program in ProgramTargets.Programs(snapshot, type))
         {
             var id = program.Id;
             var note = screen.IsEdited(id) ? "NOT APPLIED" : program.BuiltIn ? "BUILT-IN" : string.Empty;

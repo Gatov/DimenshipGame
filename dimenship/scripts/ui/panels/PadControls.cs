@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
@@ -75,9 +73,9 @@ public sealed partial class PadControls : VBoxContainer
 
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
-        _mission = Reading(Row("MISSION"));
+        _mission = Reading(RoomControls.Row(this, "MISSION"));
 
-        _lastRow = Row("LAST");
+        _lastRow = RoomControls.Row(this, "LAST");
         _last = Reading(_lastRow);
         _lastRow.Visible = false;
 
@@ -184,10 +182,7 @@ public sealed partial class PadControls : VBoxContainer
             return text;
         }
 
-        var left = Math.Max(0, ends - tick);
-        var minutes = left / Units.TicksPerMinute;
-        var seconds = left % Units.TicksPerMinute;
-        return string.Create(CultureInfo.InvariantCulture, $"{text} · {minutes}:{seconds:00} LEFT");
+        return $"{text} · {TripBar.Clock(Math.Max(0, ends - tick))} LEFT";
     }
 
     private void Issue(Command command) =>
@@ -218,17 +213,6 @@ public sealed partial class PadControls : VBoxContainer
         _feedback.Text = string.Empty;
         _feedback.Visible = false;
         _feedbackFor = null;
-    }
-
-    /// <summary>A name and a reading on one line, the inspector's own row look.</summary>
-    private HBoxContainer Row(string name)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        AddChild(row);
-
-        row.AddChild(ShellTheme.Text(name, ShellTheme.Caption));
-        return row;
     }
 
     /// <summary>

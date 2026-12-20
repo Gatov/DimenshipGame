@@ -81,39 +81,57 @@ public sealed class ProgramEditor
     public bool Changed => Id is null || !Same(_given, Rules);
 
     /// <summary>
-    /// Puts a step into a list before <paramref name="index"/>. False, changing nothing, for a list that is not
-    /// there and for a step, or anything under it, that the rule's kind does not take.
+    /// Whether <see cref="Insert"/> would take it: not for a list that is not there, nor for a step, or anything
+    /// under it, that the rule's kind does not take. The screen asks this and the two below while a block is over a
+    /// place, so what it offers to take is what the drop then does.
     /// </summary>
-    public bool Insert(string bodyPath, int index, RuleStep step)
+    public bool CanInsert(string bodyPath, int index, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        if (ProgramPath.Steps(Rules, bodyPath) is not { } steps || index < 0 || index > steps.Count || !Takes(KindAt(bodyPath), step))
+        return HasPlace(bodyPath, index) && Takes(KindAt(bodyPath), step);
+    }
+
+    /// <summary>Whether <see cref="Move"/> would move it: not a step into itself, nor into a rule of another kind.</summary>
+    public bool CanMove(string stepPath, string bodyPath, int index) =>
+        ProgramPath.Step(Rules, stepPath) is not null && HasPlace(bodyPath, index)
+        && !ProgramPath.IsUnder(bodyPath, stepPath) && KindAt(stepPath) == KindAt(bodyPath);
+
+    /// <summary>Whether the <c>if</c> at a place can be given this question (<see cref="SetCondition"/>).</summary>
+    public bool CanAsk(string branchPath, RuleCondition condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return ProgramPath.Step(Rules, branchPath) is Branch && ProgramCheck.Fits(condition, KindAt(branchPath));
+    }
+
+    /// <summary>Puts a step into a list before <paramref name="index"/>. False, changing nothing, where <see cref="CanInsert"/> says no.</summary>
+    public bool Insert(string bodyPath, int index, RuleStep step)
+    {
+        if (!CanInsert(bodyPath, index, step))
         {
             return false;
         }
 
-        Edit(ProgramPath.WithBody(Rules, bodyPath, Inserted(steps, index, step)));
+        Edit(ProgramPath.WithBody(Rules, bodyPath, Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step)));
         return true;
     }
 
     /// <summary>
     /// Moves a step, with everything under it, into a list before <paramref name="index"/>, counted while the step
     /// is still where it was, which is how the player sees the gap they drop it into. False, changing nothing,
-    /// for a step into itself or into a rule of another kind.
+    /// where <see cref="CanMove"/> says no.
     /// </summary>
     public bool Move(string stepPath, string bodyPath, int index)
     {
-        if (ProgramPath.Split(stepPath) is not { } from || ProgramPath.Step(Rules, stepPath) is not { } step
-            || ProgramPath.Steps(Rules, bodyPath) is not { } target || index < 0 || index > target.Count
-            || bodyPath.StartsWith(stepPath + ".", StringComparison.Ordinal) || KindAt(stepPath) != KindAt(bodyPath))
+        if (!CanMove(stepPath, bodyPath, index))
         {
             return false;
         }
 
         // A stand-in keeps every path true until the step is in its new place, and is then found by being itself:
         // taking the step out first would move the list it is going into.
+        var step = ProgramPath.Step(Rules, stepPath)!;
         var hole = new UnloadThis();
-        var held = ProgramPath.WithBody(Rules, from.List, Replaced(ProgramPath.Steps(Rules, from.List)!, from.Index, hole));
+        var held = ProgramPath.WithStep(Rules, stepPath, hole);
         var moved = ProgramPath.WithBody(held, bodyPath, Inserted(ProgramPath.Steps(held, bodyPath)!, index, step));
         var left = ProgramPath.All(moved).First(s => ReferenceEquals(s.Step, hole)).Path;
         var alone = ProgramPath.Steps(moved, ProgramPath.Split(left)!.Value.List)!.Count == 1;
@@ -122,7 +140,7 @@ public sealed class ProgramEditor
     }
 
     /// <summary>
-    /// Takes out a step with everything under it, or the whole <c>else</c> when the path is that list. Taking out
+    /// Takes out a step with everything under it, a whole rule, or the whole <c>else</c> when the path is that list. Taking out
     /// an <c>else if</c> leaves the choices after it, which were never part of it as the player reads them.
     /// </summary>
     public void Remove(string path)
@@ -131,9 +149,13 @@ public sealed class ProgramEditor
         {
             Edit(step is Branch branch && IsElseIf(Rules, path) ? WithElse(Rules, Owner(path), branch.Else) : Without(Rules, path));
         }
-        else if (path.EndsWith("." + ProgramPath.Else, StringComparison.Ordinal) && ProgramPath.Steps(Rules, path) is not null)
+        else if (ProgramPath.IsElse(path) && ProgramPath.Steps(Rules, path) is not null)
         {
-            Edit(WithElse(Rules, path[..^(ProgramPath.Else.Length + 1)], null));
+            Edit(WithElse(Rules, ProgramPath.OwnerOf(path), null));
+        }
+        else if (ProgramPath.RuleOf(path) is { } rule && path == ProgramPath.Rule(rule))
+        {
+            RemoveRule(rule);
         }
     }
 
@@ -141,13 +163,12 @@ public sealed class ProgramEditor
     public void Replace(string stepPath, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        if (ProgramPath.Split(stepPath) is not { } at || ProgramPath.Steps(Rules, at.List) is not { } steps || at.Index >= steps.Count
-            || !Takes(KindAt(stepPath), step))
+        if (ProgramPath.Step(Rules, stepPath) is null || !Takes(KindAt(stepPath), step))
         {
             throw new ArgumentException($"That cannot stand at '{stepPath}'.", nameof(stepPath));
         }
 
-        Edit(ProgramPath.WithBody(Rules, at.List, Replaced(steps, at.Index, step)));
+        Edit(ProgramPath.WithStep(Rules, stepPath, step));
     }
 
     /// <summary>Gives an <c>if</c> another question, keeping what is under it.</summary>
@@ -292,8 +313,9 @@ public sealed class ProgramEditor
     /// reference: a draft edited and edited back would then read as changed.
     /// </summary>
     private static bool Same(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
-        one.Select(r => r.Kind).SequenceEqual(other.Select(r => r.Kind))
-        && ProgramPath.All(one).Select(Own).SequenceEqual(ProgramPath.All(other).Select(Own));
+        ReferenceEquals(one, other)
+        || (one.Select(r => r.Kind).SequenceEqual(other.Select(r => r.Kind))
+            && ProgramPath.All(one).Select(Own).SequenceEqual(ProgramPath.All(other).Select(Own)));
 
     /// <summary>A step without what stands under it, which <see cref="ProgramPath.All"/> lists by its own path.</summary>
     private static (string Path, object Step, bool Else) Own((string Path, RuleKind Rule, RuleStep Step) at) =>
@@ -304,8 +326,10 @@ public sealed class ProgramEditor
             ? ProgramCheck.Fits(branch.If, kind)
             : ProgramCheck.RuleOf(s.Step) == kind);
 
-    private RuleKind KindAt(string path) =>
-        Rules.Where((_, i) => path.StartsWith(ProgramPath.Rule(i) + ".", StringComparison.Ordinal)).Select(r => r.Kind).First();
+    private bool HasPlace(string bodyPath, int index) =>
+        ProgramPath.Steps(Rules, bodyPath) is { } steps && index >= 0 && index <= steps.Count;
+
+    private RuleKind KindAt(string path) => Rules[ProgramPath.RuleOf(path)!.Value].Kind;
 
     private static Branch BranchAt(IReadOnlyList<ProgramRule> rules, string path) =>
         ProgramPath.Step(rules, path) as Branch ?? throw new ArgumentException($"There is no if at '{path}'.", nameof(path));
@@ -313,7 +337,7 @@ public sealed class ProgramEditor
     /// <summary>The last <c>else if</c> of the choices an <c>if</c> opens, or the <c>if</c> itself.</summary>
     private string LastChoice(string path)
     {
-        while (BranchAt(Rules, path).Else is [Branch])
+        while (BranchAt(Rules, path).ElseIf is not null)
         {
             path = ProgramPath.At(ProgramPath.List(path, ProgramPath.Else), 0);
         }
@@ -323,22 +347,13 @@ public sealed class ProgramEditor
 
     /// <summary>Whether the step is written <c>else if</c>: an <c>if</c> that is all its <c>else</c> holds.</summary>
     private static bool IsElseIf(IReadOnlyList<ProgramRule> rules, string path) =>
-        ProgramPath.Split(path) is { } at && at.List.EndsWith("." + ProgramPath.Else, StringComparison.Ordinal)
-        && ProgramPath.Steps(rules, at.List) is [Branch];
+        ProgramPath.Split(path) is { } at && ProgramPath.IsElse(at.List) && BranchAt(rules, ProgramPath.OwnerOf(at.List)).ElseIf is not null;
 
     /// <summary>The <c>if</c> whose <c>then</c> or <c>else</c> a step stands in.</summary>
-    private static string Owner(string path)
-    {
-        var list = ProgramPath.Split(path)!.Value.List;
-        return list[..list.LastIndexOf('.')];
-    }
+    private static string Owner(string path) => ProgramPath.OwnerOf(ProgramPath.Split(path)!.Value.List);
 
-    private static IReadOnlyList<ProgramRule> WithElse(IReadOnlyList<ProgramRule> rules, string branchPath, IReadOnlyList<RuleStep>? steps)
-    {
-        var at = ProgramPath.Split(branchPath)!.Value;
-        return ProgramPath.WithBody(
-            rules, at.List, Replaced(ProgramPath.Steps(rules, at.List)!, at.Index, BranchAt(rules, branchPath) with { Else = steps }));
-    }
+    private static IReadOnlyList<ProgramRule> WithElse(IReadOnlyList<ProgramRule> rules, string branchPath, IReadOnlyList<RuleStep>? steps) =>
+        ProgramPath.WithStep(rules, branchPath, BranchAt(rules, branchPath) with { Else = steps });
 
     private static IReadOnlyList<ProgramRule> Without(IReadOnlyList<ProgramRule> rules, string path)
     {
@@ -350,13 +365,6 @@ public sealed class ProgramEditor
     {
         var list = steps.ToList();
         list.Insert(index, step);
-        return list;
-    }
-
-    private static IReadOnlyList<RuleStep> Replaced(IReadOnlyList<RuleStep> steps, int index, RuleStep step)
-    {
-        var list = steps.ToList();
-        list[index] = step;
         return list;
     }
 }

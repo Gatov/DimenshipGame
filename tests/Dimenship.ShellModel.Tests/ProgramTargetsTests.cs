@@ -32,9 +32,9 @@ public class ProgramTargetsTests
         var vessel = new Vessel(Vessel.Unfinished);
         var alpha = new ExecutorId("factory_a");
         var accepted = (CommandAccepted)vessel.Engine.Execute(new CloneProgram(new ProgramId("basic"), alpha));
-        var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, FacilityType.Factory, alpha);
+        var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, FacilityType.Factory);
 
-        Assert.That(rows.Select(r => (r.Name, r.BuiltIn, r.RunByTarget)), Is.EqualTo(new[]
+        Assert.That(rows.Select(r => (r.Name, r.BuiltIn, r.RunBy.Contains("Factory Alpha"))), Is.EqualTo(new[]
         {
             ("Basic", true, false), ("Full Load", true, false), ("Basic v2", false, true),
         }));

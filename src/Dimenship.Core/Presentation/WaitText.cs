@@ -370,7 +370,7 @@ public static class WaitText
     private static IReadOnlyList<ExecutorState> ReactorsFor(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Executors.Where(e => e is { Built: true, Type: FacilityType.MatterReactor, Room: { } room }
                 && snapshot.Program(room.Program) is { } program
-                && ProgramPath.All(program.Rules).Any(s => s.Step is SetJob job && job.Product == item))
+                && ProgramPath.Any(program.Rules, step => step is SetJob job && job.Product == item))
             .ToList();
 
     /// <summary>
@@ -380,7 +380,7 @@ public static class WaitText
     private static bool IsMaking(WorldSnapshot snapshot, ExecutorState room, ContentCatalog catalog, ItemId item) =>
         Making(room, catalog) == item
         || (room is { Type: FacilityType.Factory, Room: { Kits: > 0, Job: { } job, Product: { } product } } && product == item
-            && !snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == job)));
+            && snapshot.Owning(job) is null);
 
     /// <summary>What a reactor's batch makes, or null for one with no batch and for anything else.</summary>
     internal static ItemId? Making(ExecutorState executor, ContentCatalog catalog) =>
@@ -570,7 +570,7 @@ public static class WaitText
     private static bool InHand(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
         GoingHome(snapshot, catalog, item)
         || snapshot.Executors.Any(e => IsMaking(snapshot, e, catalog, item) || e.RunOutput is { } output && output.Item == item
-            && e.CurrentTask is { } task && snapshot.Orders.Any(o => o.Jobs.Any(j => j.Id == task)));
+            && e.CurrentTask is { } task && snapshot.Owning(task) is not null);
 
     private static bool HoldIsFull(WorldSnapshot snapshot) =>
         snapshot.Hold is { } hold

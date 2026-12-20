@@ -96,6 +96,9 @@ public static class ProgramCheck
         _ => Array.Empty<RuleKind>(),
     };
 
+    /// <summary>Whether a type of facility runs programs at all. The extractor does not: the player cannot command it.</summary>
+    public static bool HasPrograms(FacilityType type) => Rules(type).Count > 0;
+
     /// <summary>The kind of rule an action belongs in, or null for an <c>if</c>, which any rule takes.</summary>
     public static RuleKind? RuleOf(RuleStep step) => step switch
     {
@@ -211,7 +214,7 @@ public static class ProgramCheck
                     Steps(branch.Then, at, ProgramPath.Then, rule, depth + 1);
                     if (branch.Else is { } otherwise)
                     {
-                        Steps(otherwise, at, ProgramPath.Else, rule, otherwise is [Branch] ? depth : depth + 1);
+                        Steps(otherwise, at, ProgramPath.Else, rule, branch.ElseIf is null ? depth + 1 : depth);
                     }
 
                     break;

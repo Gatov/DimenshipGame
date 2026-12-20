@@ -10,20 +10,20 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class LadderIndent : Control
 {
-    private readonly List<Guide> _guides;
+    private readonly IReadOnlyList<Color> _guides;
 
-    public LadderIndent(int depth, List<Guide>? guides)
+    public LadderIndent(IReadOnlyList<Color> guides)
     {
-        _guides = guides is null ? new List<Guide>() : new List<Guide>(guides);
+        _guides = guides;
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(depth * Ladder.IndentWidth, 0);
+        CustomMinimumSize = new Vector2(guides.Count * Ladder.IndentWidth, 0);
     }
 
     public override void _Draw()
     {
-        foreach (var guide in _guides)
+        for (var i = 0; i < _guides.Count; i++)
         {
-            DrawRect(new Rect2(guide.Column * Ladder.IndentWidth, 0, Ladder.GuideWidth, Size.Y), guide.Colour);
+            DrawRect(new Rect2(i * Ladder.IndentWidth, 0, Ladder.GuideWidth, Size.Y), _guides[i]);
         }
     }
 }

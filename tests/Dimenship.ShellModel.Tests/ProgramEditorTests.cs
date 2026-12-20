@@ -89,6 +89,24 @@ public class ProgramEditorTests
         Assert.That(editor.Undo(), Is.False);
     }
 
+    [Test]
+    public void WhatADropWouldDo_IsWhatItDoes()
+    {
+        var editor = ProgramEditor.For(Shipped("basic"));
+        Assert.That(editor.CanInsert(Body, 0, new LoadJob(null)), Is.False, "a LOAD action in a JOB rule");
+        Assert.That(editor.CanInsert(Body, 0, If(NoJob)), Is.True);
+        Assert.That(editor.CanInsert(Body, 9, If(NoJob)), Is.False, "past the end");
+        Assert.That(editor.CanMove($"{Body}[0]", $"{Body}[0].then", 0), Is.False, "into its own then");
+        Assert.That(editor.CanMove($"{Body}[0]", Load, 0), Is.False, "into a rule of another kind");
+        Assert.That(editor.CanMove($"{Body}[0]", Body, 1), Is.True);
+        Assert.That(editor.CanAsk($"{Body}[0]", new FactHolds(Fact.HasOrderedWork)), Is.True);
+        Assert.That(editor.CanAsk($"{Body}[0]", new FactHolds(Fact.JobNeedsMaterial)), Is.False, "a question a JOB rule cannot ask");
+        Assert.That(editor.Changed, Is.False);
+
+        editor.Remove("rules[0]");
+        Assert.That(editor.Rules.Select(r => r.Kind), Is.EqualTo(new[] { RuleKind.Load }), "a rule is taken out by its own path");
+    }
+
     [TestCase(0, 2, "MLH")]
     [TestCase(0, 3, "MHL")]
     [TestCase(2, 0, "HLM")]

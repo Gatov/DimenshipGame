@@ -40,7 +40,7 @@ public static class SlotControl
 
         row.AddChild(slot.Options.Count == 0
             ? Number(slot.Min, slot.Max, slot.Number, slot.Unit, amount => changed(null, amount), typing)
-            : Choice(slot.Options.Select(o => (o.Id, o.Label)).ToList(), slot.Value, id => changed(id, 0)));
+            : Choice(slot.Options, slot.Value, id => changed(id, 0)));
 
         if (slot.Trail.Length > 0)
         {
@@ -67,47 +67,22 @@ public static class SlotControl
         return label;
     }
 
-    private static Control Choice(IReadOnlyList<(string Id, string Label)> options, string stored, Action<string> picked)
+    /// <summary>
+    /// A list with what is stored selected. It is always one of the options: <see cref="ProgramBlocks.Slots"/> puts in
+    /// an item the program names even when nothing new may name it, since a program naming something that has gone is
+    /// precisely the thing the player has to see.
+    /// </summary>
+    private static Control Choice(IReadOnlyList<SlotOption> options, string stored, Action<string> picked)
     {
         var button = new OptionButton { FocusMode = Control.FocusModeEnum.All };
-        Populate(button, options, stored);
-        button.ItemSelected += index =>
+        foreach (var option in options)
         {
-            if (index >= 0 && index < options.Count)
-            {
-                picked(options[(int)index].Id);
-            }
-        };
+            button.AddItem(option.Label);
+        }
 
+        button.Selected = options.TakeWhile(o => o.Id != stored).Count();
+        button.ItemSelected += index => picked(options[(int)index].Id);
         return button;
-    }
-
-    /// <summary>
-    /// Fills the dropdown and selects the stored value. A stored id no longer offered is
-    /// added as a disabled entry and selected, rather than quietly snapping to the first option:
-    /// a program naming something that has gone is precisely the thing the player has to see.
-    /// </summary>
-    private static void Populate(OptionButton button, IReadOnlyList<(string Id, string Label)> options, string stored)
-    {
-        var selected = -1;
-        for (var i = 0; i < options.Count; i++)
-        {
-            button.AddItem(options[i].Label, i);
-            if (options[i].Id == stored)
-            {
-                selected = i;
-            }
-        }
-
-        if (selected >= 0)
-        {
-            button.Selected = selected;
-            return;
-        }
-
-        button.AddItem($"[{stored}]", options.Count);
-        button.SetItemDisabled(button.ItemCount - 1, true);
-        button.Selected = button.ItemCount - 1;
     }
 
     /// <summary>

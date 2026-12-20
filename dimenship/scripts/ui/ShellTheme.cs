@@ -103,6 +103,19 @@ public static class ShellTheme
     public static Label Text(string text, string variation) =>
         new() { Text = text, ThemeTypeVariation = variation };
 
+    /// <summary>
+    /// Empties a container to be filled again. Removed now and freed later: <c>QueueFree</c> is deferred, so a child
+    /// left in place would still be laid out beside the ones replacing it for a frame.
+    /// </summary>
+    public static void Clear(Node parent)
+    {
+        foreach (var child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
     public static Theme Build()
     {
         var theme = new Theme { DefaultFontSize = ShellPalette.FontBody };

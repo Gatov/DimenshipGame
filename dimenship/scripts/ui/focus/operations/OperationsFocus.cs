@@ -370,7 +370,7 @@ public sealed partial class OperationsFocus : PanelBase
     {
         if (body.GetChildCount() != jobs.Count)
         {
-            Clear(body);
+            ShellTheme.Clear(body);
             foreach (var _ in jobs)
             {
                 var line = new HBoxContainer();
@@ -722,9 +722,9 @@ public sealed partial class OperationsFocus : PanelBase
 
         RenderJobs(plan, snapshot);
 
-        Clear(_rawsBody);
-        Clear(_usesBody);
-        Clear(_warningsBody);
+        ShellTheme.Clear(_rawsBody);
+        ShellTheme.Clear(_usesBody);
+        ShellTheme.Clear(_warningsBody);
         _rawsBox.Visible = plan is { Raws.Count: > 0 };
         _usesBox.Visible = true;
         if (plan is null || snapshot is null)
@@ -816,7 +816,7 @@ public sealed partial class OperationsFocus : PanelBase
         if (snapshot is null || !jobs.Select(j => j.Schematic).SequenceEqual(_jobRows.Select(r => r.Recipe))
             || jobs.Any(j => !RoomOptions(j, snapshot).SequenceEqual(_jobRows.First(r => r.Recipe == j.Schematic).Rooms)))
         {
-            Clear(_jobsBody);
+            ShellTheme.Clear(_jobsBody);
             _jobRows.Clear();
             if (snapshot is not null)
             {
@@ -829,7 +829,7 @@ public sealed partial class OperationsFocus : PanelBase
 
         if (jobs.Count == 0)
         {
-            Clear(_jobsBody);
+            ShellTheme.Clear(_jobsBody);
             _jobsBody.AddChild(ShellTheme.Text(plan is null ? "—" : "NONE: STORAGE COVERS IT", ShellTheme.Note));
             return;
         }
@@ -919,15 +919,6 @@ public sealed partial class OperationsFocus : PanelBase
         var value = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, ThemeTypeVariation = ShellTheme.Strong };
         column.AddChild(value);
         return (column, value);
-    }
-
-    private static void Clear(Node parent)
-    {
-        foreach (var child in parent.GetChildren())
-        {
-            parent.RemoveChild(child);
-            child.QueueFree();
-        }
     }
 
     /// <summary>One order's card in the list, kept across snapshots by its order's id.</summary>

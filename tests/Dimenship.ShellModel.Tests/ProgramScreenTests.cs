@@ -118,7 +118,7 @@ public class ProgramScreenTests
     {
         _screen.New();
         Assert.That((_screen.Shown, _screen.Draft!.Name), Is.EqualTo(((ProgramId?)null, "Program 1")));
-        Assert.That(_screen.HasNew, Is.True);
+        Assert.That(_screen.NewName, Is.Not.Null);
         Assert.That(_screen.Rename("Stock up"), Is.True);
         _screen.Edit(e => e.Insert("rules[0].body", 0, Stock));
         Assert.That(_vessel.Engine.Snapshot.Programs, Has.Count.EqualTo(Vessel.Catalog.Programs.Count));
@@ -126,7 +126,7 @@ public class ProgramScreenTests
         Assert.That(_screen.Apply(), Is.True);
         See();
         Assert.That(Name(_screen.Shown!.Value), Is.EqualTo("Stock up"));
-        Assert.That((_screen.HasNew, _screen.Draft!.Changed, Runs(Alpha)), Is.EqualTo((false, false, (ProgramId?)Basic)));
+        Assert.That((_screen.NewName, _screen.Draft!.Changed, Runs(Alpha)), Is.EqualTo(((string?)null, false, (ProgramId?)Basic)));
     }
 
     [Test]
@@ -138,7 +138,7 @@ public class ProgramScreenTests
         Assert.That(_screen.Draft!.Name, Is.EqualTo("Program 1"));
 
         Assert.That(_screen.Delete(), Is.True);
-        Assert.That((_screen.HasNew, _screen.Shown), Is.EqualTo((false, (ProgramId?)Basic)));
+        Assert.That((_screen.NewName, _screen.Shown), Is.EqualTo(((string?)null, (ProgramId?)Basic)));
         Assert.That(_screen.Refused, Is.Null);
     }
 

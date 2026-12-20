@@ -4,9 +4,6 @@ using Godot;
 
 namespace Dimenship.Ui;
 
-/// <summary>A vertical rule to draw down a ladder's row, at the indent column it belongs to.</summary>
-public readonly record struct Guide(int Column, Color Colour);
-
 /// <summary>
 /// The rows a program is drawn as: a number in a gutter, an indent with its branch rules, and a block. Here and
 /// not in the canvas, so a bot's program, when bots get programs the kernel runs, is drawn as a facility's is.
@@ -25,9 +22,10 @@ public static class Ladder
 
     /// <summary>
     /// One row: the gutter number, the indent and its vertical rules, the block, and whatever the row carries on
-    /// its right.
+    /// its right. <paramref name="guides"/> are the colours of the rules it stands under, outermost first, one to each
+    /// level it is indented.
     /// </summary>
-    public static Control Row(Control content, int depth, List<Guide>? guides, int? number, Control? trailing = null)
+    public static Control Row(Control content, IReadOnlyList<Color> guides, int? number, Control? trailing = null)
     {
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 0);
@@ -41,7 +39,7 @@ public static class Ladder
             MouseFilter = Control.MouseFilterEnum.Ignore,
             ThemeTypeVariation = ShellTheme.Note,
         });
-        row.AddChild(new LadderIndent(depth, guides));
+        row.AddChild(new LadderIndent(guides));
         content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(content);
         if (trailing is not null)
@@ -50,13 +48,6 @@ public static class Ladder
         }
 
         return row;
-    }
-
-    public static List<Guide> With(List<Guide>? guides, int column, Color colour)
-    {
-        var next = guides is null ? new List<Guide>() : new List<Guide>(guides);
-        next.Add(new Guide(column, colour));
-        return next;
     }
 
     public static Button SmallButton(string text, Action pressed)

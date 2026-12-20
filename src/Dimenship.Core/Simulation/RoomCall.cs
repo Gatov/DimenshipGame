@@ -132,7 +132,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             return Refuse(CallRefusal.SourceNotNamed);
         }
 
-        if (!IsUnlocked(recipe.Id))
+        if (!orders.IsUnlocked(recipe.Id))
         {
             return Refuse(CallRefusal.Locked);
         }
@@ -153,7 +153,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         int Wanted(SchematicDefinition made) => job.Size.Kind == SizeKind.UpToNeed
             ? (int)Math.Min(job.Size.Batches, IntMath.CeilDiv(readings.Need(job.Product), made.Output.Quantity))
             : job.Ordered is { } ordered
-                ? Math.Min(job.Size.Kind == SizeKind.All ? int.MaxValue : job.Size.Batches, RoomList.RunsLeft(ordered))
+                ? job.Size.OfOrdered(RoomList.RunsLeft(ordered))
                 : job.Size.Batches;
 
         RoomDecision Refuse(CallRefusal why, IReadOnlyList<ItemAmount>? unmet = null) => new(
@@ -173,11 +173,10 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// </summary>
     public bool Answers(FacilityInstance room, ItemId item)
     {
-        var steps = ProgramPath.All(ProgramOf(room).Rules).ToList();
-        return steps.Any(s => s is { Rule: RuleKind.Job, Step: SetJob job } && job.Product == item)
-            && RecipesFor(room, item).Any(r => IsUnlocked(r.Id) && steps.Any(s =>
-                s is { Rule: RuleKind.Load, Step: LoadJob load }
-                && (load.Item is { } source ? InputOf(r, source) is not null : !r.ByRequestOnly)));
+        var rules = ProgramOf(room).Rules;
+        return ProgramPath.Any(rules, step => step is SetJob job && job.Product == item)
+            && RecipesFor(room, item).Any(r => orders.IsUnlocked(r.Id) && ProgramPath.Any(rules, step =>
+                step is LoadJob load && (load.Item is { } source ? InputOf(r, source) is not null : !r.ByRequestOnly)));
     }
 
     /// <summary>A job chosen and not loaded for: what, how much, and the recipe when there is no choice of one.</summary>
@@ -221,7 +220,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     private IEnumerable<SchematicDefinition> RecipesFor(FacilityInstance room, ItemId product)
     {
         var type = catalog.Facility(room.Archetype)!.Type;
-        return catalog.Schematics.All.Where(r => r.RequiredFacilityType == type && r.Output.Item == product);
+        return catalog.Schematics.ForOutput(product).Where(r => r.RequiredFacilityType == type);
     }
 
     /// <summary>
@@ -246,11 +245,9 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         return null;
     }
 
-    private bool IsUnlocked(SchematicId recipe) => state.Progress.UnlockedSchematics.Contains(recipe);
-
     // Never another program in its place: the player would be shown one and run another.
     private FacilityProgram ProgramOf(FacilityInstance room) =>
-        (room.Program is { } chosen ? state.ProgramOf(catalog, chosen) : null)
+        state.ProgramOf(catalog, room)
         ?? throw new InvalidOperationException(
             $"Room '{room.Id}' runs program '{room.Program}', which neither the catalog nor the campaign holds.");
 
@@ -260,6 +257,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// </summary>
     private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally? tally) : IRuleReadings
     {
+        private (ItemId Item, long Amount)? _need;
+
         public Chosen? Job { get; set; }
 
         public TaskInstance? Ordered => ordered;
@@ -273,7 +272,20 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, "A fact no room answers."),
         };
 
-        public long Need(ItemId item) => call.StillToMake(item, room.Id, tally);
+        /// <summary>
+        /// The last one asked is kept, since a line that sets a job for what is needed asks it three times over: in
+        /// its <c>if</c>, for the job and for its size. Safe only here: this lives for one decision, which changes
+        /// nothing, and the next room asked must see what this one took.
+        /// </summary>
+        public long Need(ItemId item)
+        {
+            if (_need is not { } last || last.Item != item)
+            {
+                _need = last = (item, call.StillToMake(item, room.Id, tally));
+            }
+
+            return last.Amount;
+        }
 
         public long Stock(ItemId item) => call.Free(item) - (tally?.Spoken.GetValueOrDefault(item) ?? 0);
 

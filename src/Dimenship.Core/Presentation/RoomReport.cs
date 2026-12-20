@@ -53,7 +53,7 @@ public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orde
 /// </summary>
 public sealed record RoomReport(
     string Program,
-    IReadOnlyList<string> ProgramLines,
+    IReadOnlyList<ProgramLine> ProgramLines,
     string Wait,
     IReadOnlyList<(UtilizationCategory Category, int Percent)> Time,
     IReadOnlyList<RoomJobRow> Ordered)
@@ -80,11 +80,12 @@ public sealed record RoomReport(
         }
 
         var program = snapshot.Program(state.Program);
-        var ordered = JobsOf(snapshot, room, state);
+        var ordered = OrderedFor(snapshot, executor);
+        var lines = program is null ? Array.Empty<ProgramLine>() : RuleText.Lines(program, catalog);
         var job = JobNow(snapshot, program, state, ordered);
         return new RoomReport(
             program?.Label ?? state.Program.Value,
-            program is null ? Array.Empty<string>() : Lines(program, catalog),
+            lines,
             WaitText.For(snapshot, catalog, room),
             Shares(executor.Utilization),
             ordered)
@@ -92,12 +93,9 @@ public sealed record RoomReport(
             Needs = NeedsOf(snapshot, catalog, executor.Type),
             Job = job,
             CurrentLine = program is null || job is null ? null
-                : RuleText.LineOfJob(program, catalog, job.Order is null ? job.Product : null),
+                : RuleText.LineOfJob(program, lines, job.Order is null ? job.Product : null),
         };
     }
-
-    private static IReadOnlyList<string> Lines(FacilityProgram program, ContentCatalog catalog) =>
-        RuleText.Lines(program, catalog).Select(line => line.Text).ToList();
 
     /// <summary>
     /// The job of the facility's batch; with none, the one it could not load for, which for ordered work is as many
@@ -110,7 +108,7 @@ public sealed record RoomReport(
             return null;
         }
 
-        var order = state.Job is { } id ? snapshot.Orders.FirstOrDefault(o => o.Jobs.Any(j => j.Id == id))?.Id : null;
+        var order = state.Job is { } id ? snapshot.Owning(id)?.Id : null;
         if (state.Kits > 0)
         {
             return new RoomJobNow(product, state.Made, state.Kits, order, Waiting: false);
@@ -120,8 +118,7 @@ public sealed record RoomReport(
         if (order is not null && ordered.FirstOrDefault(j => j.Now) is { } row && program is not null
             && ProgramPath.All(program.Rules).Select(s => s.Step).OfType<TakeOrderedWork>().FirstOrDefault() is { } take)
         {
-            var left = row.Runs - row.Made;
-            batches = take.Size.Kind == SizeKind.All ? left : Math.Min(take.Size.Batches, left);
+            batches = take.Size.OfOrdered(row.Runs - row.Made);
         }
 
         return new RoomJobNow(product, 0, batches, order, Waiting: true);
@@ -137,7 +134,7 @@ public sealed record RoomReport(
             ? snapshot.Executors.Select(e => WaitText.Making(e, catalog)).OfType<ItemId>().ToList()
             : new List<ItemId>();
         return snapshot.Needs
-            .Where(n => catalog.Schematics.All.Any(s => s.Output.Item == n.Item && !s.ByRequestOnly && s.RequiredFacilityType == type))
+            .Where(n => catalog.Schematics.ForOutput(n.Item).Any(s => !s.ByRequestOnly && s.RequiredFacilityType == type))
             .Select(n => new RoomNeedRow(n.Item, n.Needed, n.Coming, n.Orders, n.Facilities,
                 n.Coming == 0 && making.Count > 0 ? making[0] : null))
             .ToList();
@@ -146,16 +143,24 @@ public sealed record RoomReport(
     /// <summary>
     /// The room's unfinished jobs of unfinished orders, by their order's rank, then their place in the
     /// order: the list the room works down (Decision 2). Held orders' jobs are listed and marked, since
-    /// they keep their rank and the room comes back to them on release.
+    /// they keep their rank and the room comes back to them on release. Asked alone by the facility's card, which
+    /// shows how many there are and nothing else of the report. Empty for a facility that is no room.
     /// </summary>
-    private static IReadOnlyList<RoomJobRow> JobsOf(WorldSnapshot snapshot, ExecutorId room, RoomState state)
+    public static IReadOnlyList<RoomJobRow> OrderedFor(WorldSnapshot snapshot, ExecutorState executor)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(executor);
+        if (executor.Room is not { } state)
+        {
+            return Array.Empty<RoomJobRow>();
+        }
+
         var rows = new List<RoomJobRow>();
         foreach (var order in snapshot.Orders.Where(o => o.State == OrderState.Active && o.Place >= 0).OrderBy(o => o.Place))
         {
             foreach (var job in order.Jobs)
             {
-                if (job.Room == room && job.Made < job.Runs)
+                if (job.Room == executor.Id && job.Made < job.Runs)
                 {
                     rows.Add(new RoomJobRow(order.Id, order.Place, job.Schematic, job.Made, job.Runs, state.Job == job.Id, order.Held));
                 }

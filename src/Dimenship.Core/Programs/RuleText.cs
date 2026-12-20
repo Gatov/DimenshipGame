@@ -43,24 +43,27 @@ public static class RuleText
     }
 
     /// <summary>
-    /// The index in <see cref="Lines"/> of the line a job came from: the first that sets
-    /// <paramref name="product"/>, or the first that takes ordered work when it is null. Null when no line
+    /// The index in <paramref name="lines"/>, the program's own <see cref="Lines"/>, of the line a job came from: the
+    /// first that sets <paramref name="product"/>, or the first that takes ordered work when it is null. Null when no line
     /// does, as when the program was changed while the job it set is finished.
     /// </summary>
-    public static int? LineOfJob(FacilityProgram program, ContentCatalog catalog, ItemId? product)
+    public static int? LineOfJob(FacilityProgram program, IReadOnlyList<ProgramLine> lines, ItemId? product)
     {
         ArgumentNullException.ThrowIfNull(program);
+        ArgumentNullException.ThrowIfNull(lines);
         var path = ProgramPath.All(program.Rules)
             .Where(s => product is { } made ? s.Step is SetJob set && set.Product == made : s.Step is TakeOrderedWork)
             .Select(s => s.Path)
             .FirstOrDefault();
-        if (path is null)
+        for (var i = 0; path is not null && i < lines.Count; i++)
         {
-            return null;
+            if (lines[i].Path == path)
+            {
+                return i;
+            }
         }
 
-        var at = Lines(program, catalog).ToList().FindIndex(line => line.Path == path);
-        return at < 0 ? null : at;
+        return null;
     }
 
     /// <summary>The kind of facility a program is for, in the player's words: <c>a factory</c>.</summary>
@@ -167,7 +170,7 @@ public static class RuleText
         lines.Add(new ProgramLine($"{indent}{opening} {Words(branch.If, catalog)}", at));
         Write(branch.Then, ProgramPath.List(at, ProgramPath.Then), indent + Indent, catalog, lines);
         var otherwise = ProgramPath.List(at, ProgramPath.Else);
-        if (branch.Else is [Branch next])
+        if (branch.ElseIf is { } next)
         {
             WriteIf(next, ProgramPath.At(otherwise, 0), "else if", indent, catalog, lines);
         }

@@ -15,10 +15,10 @@ public sealed record ProgramTarget(ExecutorId? Facility, string Name, ProgramId?
 public sealed record TargetGroup(string Title, FacilityType? Type, IReadOnlyList<ProgramTarget> Targets);
 
 /// <summary>
-/// One program of a type: whether it is built in, whether the target picked runs it, and the names of everything
-/// that does, slots not built yet included, because the kernel keeps a program for those too.
+/// One program of a type: whether it is built in, and the names of everything that runs it
+/// (<see cref="ProgramTargets.RunBy"/>).
 /// </summary>
-public sealed record ProgramRow(ProgramId Id, string Name, bool BuiltIn, bool RunByTarget, IReadOnlyList<string> RunBy);
+public sealed record ProgramRow(ProgramId Id, string Name, bool BuiltIn, IReadOnlyList<string> RunBy);
 
 /// <summary>
 /// The two lists the Programs screen opens with: whose program, and which. Read off the snapshot each time and
@@ -56,13 +56,20 @@ public static class ProgramTargets
     }
 
     /// <summary>The programs a type of facility can run, the shipped ones first.</summary>
-    public static IReadOnlyList<ProgramRow> Programs(WorldSnapshot snapshot, FacilityType type, ExecutorId? target)
+    public static IReadOnlyList<ProgramRow> Programs(WorldSnapshot snapshot, FacilityType type)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        return snapshot.Programs.Where(p => p.For == type).Select(p =>
-        {
-            var runBy = snapshot.Executors.Where(e => e.Program == p.Id).ToList();
-            return new ProgramRow(p.Id, p.Label, !p.Id.IsWritten, runBy.Any(e => e.Id == target), runBy.Select(e => e.Label).ToList());
-        }).ToList();
+        return snapshot.Programs.Where(p => p.For == type)
+            .Select(p => new ProgramRow(p.Id, p.Label, !p.Id.IsWritten, RunBy(snapshot, p.Id))).ToList();
+    }
+
+    /// <summary>
+    /// The names of everything that runs a program, slots not built yet included, because the kernel keeps a program
+    /// for those too and refuses to delete it. The list and the editor beside it both show this one.
+    /// </summary>
+    public static IReadOnlyList<string> RunBy(WorldSnapshot snapshot, ProgramId program)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Executors.Where(e => e.Program == program).Select(e => e.Label).ToList();
     }
 }

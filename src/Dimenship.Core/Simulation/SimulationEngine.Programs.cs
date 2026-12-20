@@ -111,7 +111,7 @@ public sealed partial class SimulationEngine
     }
 
     private IEnumerable<string> NamesFor(FacilityType type, ProgramId? except) =>
-        Catalog.Programs.Concat(State.Programs.Written).Where(p => p.For == type && p.Id != except).Select(p => p.Label);
+        State.AllPrograms(Catalog).Where(p => p.For == type && p.Id != except).Select(p => p.Label);
 
     private void RequireName(string name, FacilityType type, ProgramId? except)
     {

@@ -39,16 +39,7 @@ public sealed partial class PaletteEntry : PanelContainer
         top.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         column.AddChild(top);
 
-        var cap = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        cap.AddThemeStyleboxOverride("panel", ShellTheme.Block(Fill(), highlighted: false));
-        top.AddChild(cap);
-        cap.AddChild(new Label
-        {
-            Text = _keyword,
-            MouseFilter = MouseFilterEnum.Ignore,
-            ThemeTypeVariation = ShellTheme.Tag,
-        });
-
+        top.AddChild(BlockView.Cap(_kind, _keyword));
         top.AddChild(new Label
         {
             Text = _corner.ToUpperInvariant(),
@@ -77,14 +68,9 @@ public sealed partial class PaletteEntry : PanelContainer
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        var preview = new PanelContainer { Modulate = new Color(1, 1, 1, 0.8f) };
-        preview.AddThemeStyleboxOverride("panel", ShellTheme.Block(Fill(), highlighted: true));
-        preview.AddChild(ShellTheme.Text(_keyword, ShellTheme.Tag));
-        SetDragPreview(preview);
+        SetDragPreview(BlockView.Preview(_keyword, BlockView.Fill(_kind)));
         return _drag();
     }
-
-    private Color Fill() => _kind == BlockKind.Action ? ShellPalette.BlockAction : ShellPalette.BlockCondition;
 
     private void Set(ref bool state, bool value)
     {
