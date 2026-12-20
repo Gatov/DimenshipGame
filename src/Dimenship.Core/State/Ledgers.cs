@@ -234,6 +234,13 @@ public sealed class Mission
     public List<ItemAmount> Manifest { get; } = new();
 
     /// <summary>
+    /// The program each bay flew, in bay order: a whole copy taken at the launch, so a program changed, renamed or
+    /// deleted while the trip is away changes nothing in flight, and the trip a save resumes is the trip that left
+    /// (mining bot programs spec, Decision 7). Empty at a site that is no rock field, whose bots run no program.
+    /// </summary>
+    public List<FacilityProgram> Crew { get; } = new();
+
+    /// <summary>
     /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
     /// the dock and not stored here, because the dock already saves its hangar.
     /// </summary>

@@ -108,16 +108,14 @@ public class SceneArtTests
         Assert.That(Scene("shallow_rift").PatrolSight, Is.Null, "the Rift has no patrol");
     }
 
-    /// <summary>What a trip to <paramref name="site"/> does there, from the shipped dock's craft hold.</summary>
-    private static SiteWork WorkAt(string site, int bots = 1) => SiteWork.Of(
-        Vessel.Catalog.Stratum(new StratumId(site))!,
-        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
-        bots);
+    /// <summary>The Rift's run, flown by <paramref name="bots"/> on Spread Out, which reaches the farthest rocks.</summary>
+    private static SiteRun WorkAt(string site, int bots = 1) =>
+        site == "shallow_rift" ? Runs.Of(bots, spread: bots > 1) : throw new ArgumentException(site);
 
     /// <summary>
-    /// The Rift is worked one rock a sortie (rift mining animation spec, Decision 3): it must place a
-    /// worked rock and a stand-off for every sortie a site may have, each a rock actor, so a rock can
-    /// be collected away without a later sortie flying back to where it was.
+    /// The Rift's field is drawn one rock a place (rift mining animation spec, Decision 3; mining bot programs spec,
+    /// Decision 9): it must place a rock and a stand-off for every rock a field may have, each a rock actor, so a rock
+    /// cut is collected away and no bot flies back to where it was.
     /// </summary>
     [Test]
     public void TheRift_PlacesAWorkedRock_ForEverySortieASiteMayHave()
@@ -134,12 +132,13 @@ public class SceneArtTests
     }
 
     [Test]
-    public void SortieK_WorksRockK()
+    public void TheFieldsRockK_IsCutAtRockK()
     {
-        var rift = DemoTimelines.Rift(WorkAt("shallow_rift"));
-        var cuts = rift.Bot.Where(e => e.Kind == TimelineEventKind.Cut).Select(e => e.Face).ToList();
+        var run = Runs.Of(2, spread: true);
+        var rift = DemoTimelines.Rift(run);
+        var cuts = rift.Lanes.SelectMany(l => l).Where(e => e.Kind == TimelineEventKind.Cut).OrderBy(e => e.Start).Select(e => e.Face).ToList();
 
-        Assert.That(cuts, Is.EqualTo(Enumerable.Range(1, cuts.Count).Select(k => $"rock_{k}")));
+        Assert.That(cuts, Is.EquivalentTo(run.CutOrder.Select(k => $"rock_{k}")));
     }
 
     /// <summary>

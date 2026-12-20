@@ -64,7 +64,7 @@ public sealed partial class MissionFeedView : Control
     private const int BarHeight = 4;
 
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
-    private readonly record struct Shown(MissionPhase Phase, int? Sortie, bool Alarm, bool Recording, long Remaining, long Bar);
+    private readonly record struct Shown(MissionPhase Phase, int? Rocks, bool Alarm, bool Recording, long Remaining, long Bar);
 
     private readonly MissionScene _scene;
     private readonly Label _problem;
@@ -115,7 +115,7 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The latest event the ticker last worded, so an unchanged one is not worded again.</summary>
     private SimEvent? _lastEvent;
 
-    /// <summary>The bound trip's timeline, which <see cref="PacedSortie"/> reads for a sortie's steps.</summary>
+    /// <summary>The bound trip's timeline: the run's lanes at a rock field, the corridor's walk at the Day Behind.</summary>
     private MissionTimeline? _timeline;
 
     public MissionFeedView()
@@ -203,10 +203,9 @@ public sealed partial class MissionFeedView : Control
     /// and moves the camera by one frame of <paramref name="delta"/>. Called every frame while the
     /// feed is featured: the scene skips a moment it has drawn, and a camera at rest sets nothing.
     /// <para>
-    /// A mined site's sortie is drawn in real seconds, <paramref name="msPerTick"/> a tick
-    /// (<see cref="PacedSortie"/>), while the readings stay the kernel's; a <paramref name="msPerTick"/>
-    /// of 0, which is a demo shell, draws the kernel's moment as it is. A pause keeps the clock's
-    /// speed, so the paced picture stands still where it was and a rock half mined never mends.
+    /// A rock field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9); only
+    /// the craft's shift is timed in real seconds, <paramref name="msPerTick"/> a tick (<see cref="CraftShift.At"/>), and a
+    /// <paramref name="msPerTick"/> of 0, which is a demo shell, draws the kernel's moment as it is.
     /// </para>
     /// </summary>
     public void Frame(double delta, long tick, int subTickPermille, int msPerTick)
@@ -229,9 +228,8 @@ public sealed partial class MissionFeedView : Control
             // drone and the rock it mines are never drawn at two moments; the craft's shift is read
             // from the same clock, so it lasts its real time whatever the transit's length.
             var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
-            (TripMoment Moment, RockWear Wear) paced = _timeline is null
-                ? (moment, RockWear.Untouched)
-                : PacedSortie.Frame(moment, _mission.Work, _timeline, milliTicks ?? 0, msPerTick);
+            // A field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9).
+            (TripMoment Moment, RockWear Wear) paced = (moment, _timeline is null ? RockWear.Untouched : RockWear.At(moment, _mission.Run));
             var drawn = (paced.Moment, paced.Wear, Craft: CraftShift.At(moment, _site.TransitTicks, milliTicks, msPerTick));
 
             if (_hasScene && drawn != _shownScene)
@@ -269,7 +267,7 @@ public sealed partial class MissionFeedView : Control
         Set(_ticker, "");
         _lastEvent = null;
 
-        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, mission.Work);
+        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, mission.Run);
         _timeline = timeline;
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
@@ -281,7 +279,7 @@ public sealed partial class MissionFeedView : Control
 
         if (_site is not null && timeline is not null)
         {
-            _scene.Bind(_site, timeline, mission.Work);
+            _scene.Bind(_site, timeline, mission.Run);
         }
 
         // A scene bound into a view already sized frames itself now, before its first frame draws.
@@ -305,21 +303,22 @@ public sealed partial class MissionFeedView : Control
     /// The header, the bar and the ticker's caption for one moment. The phase word is the pad's own
     /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, so a
     /// presenter reads the alarm in the header as the ring goes up on the scene, and RECORDING while
-    /// the bot records, which before read WORKING over the one step the trip was sent for; the sortie is <see cref="MissionSorties"/>' reading of the same working
-    /// permille the drone flies by, so the header never names a sortie the scene is not showing.
+    /// the bot records, which before read WORKING over the one step the trip was sent for; the rocks and cargo are
+    /// <see cref="MissionProgress"/>' reading of the same working permille the miners fly by, so the header never counts a
+    /// rock the scene has not cut.
     /// </summary>
     private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
     {
         var alarm = _hasScene && _scene.Pose is { Alarm: true };
         var recording = _hasScene && _scene.Pose is { Recording: true };
-        var sorties = MissionSorties.Of(mission.Work, moment.Phase, moment.PhasePermille);
+        var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille);
         var length = TripClock.TripLength(site, mission.Work);
         var remaining = length - (moment.TripPermille * length / 1000);
 
         // The cargo landed in the craft of the site's amount, where the site is mined by sorties;
         // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
-        var cargo = sorties is not null && sorties.Amount > 0;
-        var key = new Shown(moment.Phase, sorties?.Current, alarm, recording, remaining, cargo ? sorties!.Mined : moment.TripPermille);
+        var cargo = progress is not null && progress.Hold > 0;
+        var key = new Shown(moment.Phase, progress?.RocksCut, alarm, recording, remaining, cargo ? progress!.Landed : moment.TripPermille);
         if (key == _readings)
         {
             return;
@@ -328,9 +327,9 @@ public sealed partial class MissionFeedView : Control
         _readings = key;
 
         var title = Title(site.Id, alarm ? "ALARM" : recording ? "RECORDING" : Labels.Phase(moment.Phase));
-        if (moment.Phase == MissionPhase.Working && sorties is not null)
+        if (moment.Phase == MissionPhase.Working && progress is not null)
         {
-            title += $" · {TripHeader.Sortie(sorties)}";
+            title += $" · {TripHeader.Progress(progress)}";
         }
 
         Set(_title, title);
@@ -345,9 +344,9 @@ public sealed partial class MissionFeedView : Control
             // A site with an amount names its item; one that did not would read as a bare number,
             // Labels' guard for an id it does not know, rather than as a unit the item lacks.
             var item = mission.Work.Item ?? default;
-            var shown = $"{Labels.ShortQuantity(item, sorties!.Mined)}/{Labels.ShortQuantity(item, sorties.Amount)}";
+            var shown = $"{Labels.ShortQuantity(item, progress!.Landed)}/{Labels.ShortQuantity(item, progress.Hold)}";
             Set(_barValue, shown);
-            _bar.Value = ShellMath.Permille(sorties.Mined, sorties.Amount);
+            _bar.Value = ShellMath.Permille(progress.Landed, progress.Hold);
         }
         else
         {

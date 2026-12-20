@@ -547,8 +547,8 @@ public static class Replay
                         break;
 
                     case EventCode.ExpeditionReturned:
-                        // What landed is the site's yield as the craft's hold caps it, the one reading the
-                        // kernel lands (SiteWork.YieldsOf); a site with no sorties lands its yields whole.
+                        // What landed is what the crew's run brought home at a rock field, the one reading the
+                        // kernel lands (SiteWork, from the run); a timed site lands its yields whole.
                         var mission = snapshot.Missions.Single(m => m.Id.Value == e.Data["mission"]);
                         if (mission.Work.Item is { } mined)
                         {

@@ -790,7 +790,7 @@ public sealed class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var transit = Positive(dto.TransitTicks, path, $"{at}.transitTicks", errors);
-            var (work, sortie, field, workValid) = Work(dto, path, at, errors);
+            var (work, field, workValid) = Work(dto, path, at, errors);
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
@@ -832,22 +832,6 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
-            if (sortie is not null && dto.Yields?.Count != 1)
-            {
-                errors.Add(new ContentError(path, $"{at}.yields", "a sortie site yields exactly one item."));
-                workValid = false;
-            }
-            else if (sortie is not null && yields.Count == 1)
-            {
-                var sorties = SiteWork.SortiesFor(yields[0].Quantity, sortie.Load);
-                if (sorties > SiteWork.MaxSorties)
-                {
-                    errors.Add(new ContentError(path, $"{at}.sortie.load",
-                        $"carries the yield in {sorties} sorties; a trip is at most {SiteWork.MaxSorties}."));
-                    workValid = false;
-                }
-            }
-
             if (field is not null && dto.Yields?.Count != 1)
             {
                 errors.Add(new ContentError(path, $"{at}.yields", "a field site yields exactly one item."));
@@ -877,7 +861,7 @@ public sealed class JsonContentSource : IContentSource
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, requires, yields, transit.Value,
-                work, energy.Value, hazard.Value, botLimit.Value, sortie, dto.Unlock, field));
+                work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field));
         }
 
         return result;
@@ -925,48 +909,33 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// A site's work, authored exactly one way: <c>workTicks</c> for a timed site, <c>sortie</c> for a sortie
-    /// site or <c>field</c> for a rock field. Two, or none, is an error naming the site, never a silent choice of
-    /// one, because each says something different about how long the craft is away.
+    /// A site's work, authored exactly one way: <c>workTicks</c> for a timed site or <c>field</c> for a rock field.
+    /// Both, or neither, is an error naming the site, never a silent choice of one, because the two say different
+    /// things about how long the craft is away.
     /// </summary>
-    private static (long? Work, SortiePlan? Sortie, RockField? Field, bool Valid) Work(
+    private static (long? Work, RockField? Field, bool Valid) Work(
         StratumDto dto, string path, string at, List<ContentError> errors)
     {
-        if (dto.Field is not null && (dto.WorkTicks is not null || dto.Sortie is not null))
+        if (dto.Field is not null && dto.WorkTicks is not null)
         {
-            errors.Add(new ContentError(path, $"{at}.field", "a site authors workTicks, sortie or field, only one."));
-            return (null, null, null, false);
-        }
-
-        if (dto.WorkTicks is not null && dto.Sortie is not null)
-        {
-            errors.Add(new ContentError(path, $"{at}.sortie", "a site authors workTicks or sortie, not both."));
-            return (null, null, null, false);
+            errors.Add(new ContentError(path, $"{at}.field", "a site authors workTicks or field, not both."));
+            return (null, null, false);
         }
 
         if (dto.Field is { } field)
         {
             var rocks = Field(field, path, $"{at}.field", errors);
-            return rocks is null ? (null, null, null, false) : (null, null, rocks, true);
-        }
-
-        if (dto.Sortie is { } sortie)
-        {
-            var load = Positive(sortie.Load, path, $"{at}.sortie.load", errors);
-            var ticks = Positive(sortie.Ticks, path, $"{at}.sortie.ticks", errors);
-            return load is null || ticks is null
-                ? (null, null, null, false)
-                : (null, new SortiePlan(load.Value, ticks.Value), null, true);
+            return (null, rocks, rocks is not null);
         }
 
         if (dto.WorkTicks is null)
         {
-            errors.Add(new ContentError(path, $"{at}.workTicks", "is required, unless the site authors a sortie or a field."));
-            return (null, null, null, false);
+            errors.Add(new ContentError(path, $"{at}.workTicks", "is required, unless the site authors a field."));
+            return (null, null, false);
         }
 
         var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
-        return (work, null, null, work is not null);
+        return (work, null, work is not null);
     }
 
     /// <summary>

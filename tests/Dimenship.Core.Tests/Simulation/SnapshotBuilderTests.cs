@@ -71,7 +71,7 @@ public class SnapshotBuilderTests
         Assert.That(preparing, Is.EqualTo(new MissionState(
             recorded.Id, Rift, Pad, MissionKind.Mining, MissionPhase.Preparing, recorded.DepartedAtTick,
             recorded.ArrivesAtTick, preparing.Manifest, PadHold,
-            SiteWork.Of(engine.Catalog.Stratum(Rift)!, craftHold: null))));
+            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null, 1), null)));
         Assert.That(preparing.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
 
         engine.Advance(SimulationEngine.LaunchPreparationTicks + 4);

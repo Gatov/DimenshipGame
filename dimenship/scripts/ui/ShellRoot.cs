@@ -445,8 +445,8 @@ public sealed partial class ShellRoot : Control
     private int TickPhasePermille() => Mathf.Min((int)(_driver.TickPhase * 1000), 999);
 
     /// <summary>
-    /// Real milliseconds per tick at the driver's speed, for pacing a sortie in real seconds
-    /// (<c>PacedSortie</c>), paused or not, so a pause freezes the paced picture where it stands; and
+    /// Real milliseconds per tick at the driver's speed, for timing the craft's shift in real seconds
+    /// (<c>CraftShift.At</c>), paused or not, so a pause freezes the picture where it stands; and
     /// 0 in a demo shell, whose trips stay tick-locked and timed for ×5 (mission monitor spec, Decision
     /// 7). A demo shell is one that has a director, which outlives its overlay, so the trip after the
     /// last beat is not suddenly paced.

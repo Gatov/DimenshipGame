@@ -215,9 +215,10 @@ internal sealed class MaterialLedger
         {
             if (_away.Contains(mission.Id) && mission.Phase == MissionPhase.Delivered)
             {
-                var pad = _engine.State.Vessel.Facilities.Single(f => f.Id == mission.Dock);
+                // A field's run lands what its crew mined; a timed site lands its yields whole.
+                var reading = _engine.Snapshot.Missions.Single(m => m.Id == mission.Id);
                 var site = _engine.Catalog.Stratum(mission.Target)!;
-                foreach (var landed in SiteWork.YieldsOf(site, _engine.Catalog.Facility(pad.Archetype)!.CraftHold))
+                foreach (var landed in reading.Run is { } run ? new[] { new ItemAmount(run.Item, run.Landed) } : site.Yields)
                 {
                     Add(landed.Item, landed.Quantity);
                 }

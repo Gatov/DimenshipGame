@@ -130,7 +130,7 @@ public class TripClockTests
         var vessel = new Vessel();
         var template = new MissionState(new MissionId(3), DayBehind, new ExecutorId("dock_a"), MissionKind.Investigation,
             MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new StorageId("dock_a_hold"),
-            SiteWork.Of(Site("native_day_behind"), DockCraftHold));
+            SiteWork.Of(Site("native_day_behind"), null, 1));
         var rift = new StratumId("shallow_rift");
         var snapshot = vessel.Engine.Snapshot with
         {
@@ -153,29 +153,28 @@ public class TripClockTests
     {
         foreach (var site in Vessel.Catalog.Strata)
         {
-            var seconds = (double)TripClock.TripLength(site, SiteWork.Of(site, DockCraftHold)) / MissionPace.DemoSpeed;
+            var seconds = (double)TripClock.TripLength(site, WorkAt(site)) / MissionPace.DemoSpeed;
             Assert.That(seconds, Is.InRange(35, 55), $"{site.Id}");
         }
     }
 
     [Test]
-    public void TheTripLength_OfASortieSite_CountsItsSorties()
+    public void TheTripLength_OfAField_IsTheRunsWork()
     {
         var rift = Site("shallow_rift");
 
-        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, DockCraftHold)), Is.EqualTo(210));
-        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, craftHold: 4_000_000)), Is.EqualTo(10 + 40 + 2 * 40),
-            "a smaller hold is fewer sorties and a shorter trip");
+        Assert.That(TripClock.TripLength(rift, WorkAt(rift)), Is.EqualTo(210), "one bot on Nearest Rock works 160");
     }
 
     [Test]
-    public void TwoBotsToTheRift_WorkEightyTicks_AndTheTripIsOneHundredThirty()
+    public void TwoBotsToTheRift_OnNearestRock_Work103Ticks_AndTheTripIs153()
     {
         var rift = Site("shallow_rift");
 
-        Assert.That(TripClock.TripLength(rift, SiteWork.Of(rift, DockCraftHold, bots: 2)), Is.EqualTo(130),
-            "two bots fly the four sorties in two rounds");
+        Assert.That(TripClock.TripLength(rift, WorkAt(rift, bots: 2)), Is.EqualTo(153), "they crowd the nearest rocks");
     }
 
-    private static long? DockCraftHold => Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
+    /// <summary>What a trip to <paramref name="site"/> works: the Rift's run on Nearest Rock, or a timed site's ticks.</summary>
+    private static SiteWork WorkAt(StratumDefinition site, int bots = 1) =>
+        SiteWork.Of(site, site.Field is null ? null : Runs.Of(bots), bots);
 }

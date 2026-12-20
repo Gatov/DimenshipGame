@@ -6,117 +6,57 @@ using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
-/// <summary>Rift mining animation spec, Decision 5: a worked rock is cut apart and collected away.</summary>
+/// <summary>
+/// Rift mining animation spec, Decision 5, and mining bot programs spec, Decision 9: a rock is cut apart and collected
+/// away when the run cuts it, whichever bot and whenever.
+/// </summary>
 public class RockWearTests
 {
-    private static SiteWork RiftWork => RiftWorkFor(bots: 1);
-
-    private static SiteWork RiftWorkFor(int bots) => SiteWork.Of(
-        Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
-        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
-        bots);
-
-    private const int AtOne = 1000, AtTwo = 500, AtFive = 200, Demo = 0;
-
-    /// <summary>The drawn moment and the wear at <paramref name="milliTicks"/> into the Rift's work, as the feed asks for them.</summary>
-    private static (TripMoment Moment, RockWear Wear) Frame(long milliTicks, int msPerTick)
-    {
-        var work = RiftWork;
-        var kernel = new TripMoment(MissionPhase.Working, (int)(milliTicks / work.WorkTicks), 500);
-        return PacedSortie.Frame(kernel, work, DemoTimelines.Rift(work), milliTicks, msPerTick);
-    }
-
-    /// <summary>A wear as one number that only rises: the round (one bot's sortie), then the stage, then the share of it.</summary>
-    private static long Rank(RockWear wear) => (wear.Round * 10_000L) + ((int)wear.Stage * 1001L) + wear.StagePermille;
-
-    [TestCase(Demo)]
-    [TestCase(AtOne)]
-    [TestCase(AtTwo)]
-    [TestCase(AtFive)]
-    public void TheWear_NeverGoesBack_OverEveryMomentOfTheWork(int msPerTick)
-    {
-        var previous = long.MinValue;
-
-        for (var milliTicks = 0L; milliTicks < RiftWork.WorkTicks * 1000; milliTicks += 50)
-        {
-            var rank = Rank(Frame(milliTicks, msPerTick).Wear);
-            Assert.That(rank, Is.GreaterThanOrEqualTo(previous), $"{milliTicks} milli-ticks at {msPerTick} ms a tick");
-            previous = rank;
-        }
-    }
-
-    [TestCase(Demo)]
-    [TestCase(AtOne)]
-    [TestCase(AtFive)]
-    public void EverySortie_ShowsItsRock_Whole_Split_Shards_ThenGone(int msPerTick)
-    {
-        var work = RiftWork;
-
-        for (var sortie = 0; sortie < work.Sorties; sortie++)
-        {
-            var seen = new HashSet<WearStage>();
-            for (var milliTicks = (long)work.RoundStart(sortie) * work.WorkTicks;
-                 milliTicks < (long)work.RoundStart(sortie + 1) * work.WorkTicks; milliTicks += 50)
-            {
-                var wear = Frame(milliTicks, msPerTick).Wear;
-                Assert.That(wear.Round, Is.EqualTo(sortie));
-                seen.Add(wear.Stage);
-            }
-
-            Assert.That(seen, Is.EquivalentTo(Enum.GetValues<WearStage>()), $"sortie {sortie} at {msPerTick} ms a tick");
-        }
-    }
-
-    [TestCase(Demo)]
-    [TestCase(AtOne)]
-    [TestCase(AtFive)]
-    public void TheRock_IsGone_FromTheTurnForHome_AndWhole_UntilTheFirstCutEnds(int msPerTick)
-    {
-        var work = RiftWork;
-        var cutEnded = new bool[work.Sorties];
-
-        for (var milliTicks = 0L; milliTicks < work.WorkTicks * 1000; milliTicks += 50)
-        {
-            var (moment, wear) = Frame(milliTicks, msPerTick);
-            var (where, doing) = DemoTimelines.Rift(work).BotAt(moment.PhasePermille);
-            var homeward = doing == TimelineEventKind.Unload || (doing == TimelineEventKind.Fly && where.To == "dock");
-
-            Assert.That(wear.Stage == WearStage.Gone, Is.EqualTo(homeward), $"{milliTicks} milli-ticks, {doing} to {where.To}");
-
-            if (doing == TimelineEventKind.Collect)
-            {
-                cutEnded[wear.Round] = true;
-            }
-
-            if (!cutEnded[wear.Round] && doing != TimelineEventKind.Cut)
-            {
-                Assert.That(wear.Stage, Is.EqualTo(WearStage.Whole), $"{milliTicks} milli-ticks, before the first cut ends");
-            }
-        }
-    }
+    /// <summary>The least permille at which tick <paramref name="tick"/> of <paramref name="run"/>'s work is reached.</summary>
+    private static int PermilleOf(SiteRun run, long tick) => (int)(((tick * 1000) + run.WorkTicks - 1) / run.WorkTicks);
 
     [Test]
-    public void ASortieLoopingItsWork_FindsTheRockInPieces_OnItsSecondPass()
+    public void RockWear_FollowsTheRunsCuts()
     {
-        // At one tick a second a sortie is 40 s: three out, three back and 34 s of the four-second loop.
-        var work = RiftWork;
-        var secondCut = (long)work.RoundStart(1) * work.WorkTicks + PacedSortie.OutboundMs + PacedSortie.WorkLoopMs + 100;
+        // Two bots on Nearest Rock: bot 1 cuts rock 1 from tick 6 to 22 while bot 2 waits by it.
+        var run = Runs.Of(2);
+        var cut = run.Bots[0].First(l => l.Kind == LegKind.Cut);
+        Assert.That((cut.To, cut.Start, cut.End), Is.EqualTo((1, 6L, 22L)), "fixture: the run as the kernel pins it");
 
-        var (moment, wear) = Frame(secondCut, AtOne);
+        Assert.That(RockWear.Of(run, PermilleOf(run, 6) - 1).Of(1).Stage, Is.EqualTo(WearStage.Whole));
+        Assert.That(RockWear.Of(run, PermilleOf(run, 6)).Of(1).Stage, Is.EqualTo(WearStage.Split), "the cut has started");
+        Assert.That(RockWear.Of(run, PermilleOf(run, 14)).Of(1).Stage, Is.EqualTo(WearStage.Shards), "the second half of the cut");
+        Assert.That(RockWear.Of(run, PermilleOf(run, 22) - 1).Of(1).Stage, Is.EqualTo(WearStage.Shards));
+        Assert.That(RockWear.Of(run, PermilleOf(run, 22)).Of(1), Is.EqualTo(new RockStage(WearStage.Gone, 1000)));
 
-        Assert.That(DemoTimelines.Rift(work).BotAt(moment.PhasePermille).Doing, Is.EqualTo(TimelineEventKind.Cut));
-        Assert.That(wear.Stage, Is.EqualTo(WearStage.Split));
+        for (var p = 0; p <= 1000; p++)
+        {
+            Assert.That(RockWear.Of(run, p).Of(5), Is.EqualTo(new RockStage(WearStage.Whole, 0)), $"p={p}: rock 5 is never cut");
+        }
     }
 
-    [Test]
-    public void EarlierSortiesRocks_AreGone_AndLaterOnesWhole()
+    [TestCase(1, false)]
+    [TestCase(2, false)]
+    [TestCase(2, true)]
+    public void TheWear_NeverGoesBack_OverEveryMomentOfTheWork(int bots, bool spread)
     {
-        var wear = new RockWear(2, WearStage.Split, 400);
+        var run = Runs.Of(bots, spread);
+        var last = new RockStage[DemoTimelines.RiftRocks + 1];
+        for (var p = 0; p <= 1000; p++)
+        {
+            var wear = RockWear.Of(run, p);
+            for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
+            {
+                var now = wear.Of(k);
+                Assert.That((now.Stage, now.Permille), Is.GreaterThanOrEqualTo((last[k].Stage, last[k].Permille)), $"p={p} rock {k}");
+                last[k] = now;
+            }
+        }
 
-        Assert.That(wear.Of(0).Stage, Is.EqualTo(WearStage.Gone));
-        Assert.That(wear.Of(1).Stage, Is.EqualTo(WearStage.Gone));
-        Assert.That(wear.Of(2), Is.EqualTo((WearStage.Split, 400)));
-        Assert.That(wear.Of(3).Stage, Is.EqualTo(WearStage.Whole));
+        for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
+        {
+            Assert.That(last[k].Stage, Is.EqualTo(run.CutOrder.Contains(k) ? WearStage.Gone : WearStage.Whole), $"rock {k} at the end");
+        }
     }
 
     [TestCase(MissionPhase.Preparing, WearStage.Whole)]
@@ -124,78 +64,43 @@ public class RockWearTests
     [TestCase(MissionPhase.Inbound, WearStage.Gone)]
     [TestCase(MissionPhase.Unloading, WearStage.Gone)]
     [TestCase(MissionPhase.Delivered, WearStage.Gone)]
-    public void OutsideTheWork_EveryWorkedRock_IsWholeBeforeAndGoneAfter(MissionPhase phase, WearStage expected)
+    [TestCase(MissionPhase.Cancelled, WearStage.Whole)]
+    public void OutsideTheWork_EveryRockCut_IsWholeBeforeAndGoneAfter(MissionPhase phase, WearStage expected)
     {
-        var work = RiftWork;
-        var wear = RockWear.At(new TripMoment(phase, 500, 500), work, DemoTimelines.Rift(work));
+        var run = Runs.Of(1);
+        var wear = RockWear.At(new TripMoment(phase, 500, 500), run);
 
-        for (var sortie = 0; sortie < work.Sorties; sortie++)
+        foreach (var k in run.CutOrder)
         {
-            Assert.That(wear.Of(sortie).Stage, Is.EqualTo(expected), $"sortie {sortie}");
+            Assert.That(wear.Of(k).Stage, Is.EqualTo(expected), $"rock {k}");
         }
+
+        Assert.That(wear.Of(8).Stage, Is.EqualTo(WearStage.Whole), "a rock never cut is never worn");
     }
 
     [Test]
-    public void TheDayBehind_HasNoRocksToWear()
+    public void ATripWithNoRun_HasNoRocksToWear()
     {
-        var work = SiteWork.Of(Vessel.Catalog.Stratum(new StratumId("native_day_behind"))!, craftHold: null);
-        var timeline = DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Preset));
-
-        Assert.That(RockWear.At(new TripMoment(MissionPhase.Working, 500, 500), work, timeline), Is.EqualTo(RockWear.Untouched));
-        Assert.That(RockWear.Worked(timeline), Is.Empty);
+        Assert.That(RockWear.At(new TripMoment(MissionPhase.Working, 500, 500), null), Is.EqualTo(RockWear.Untouched));
+        Assert.That(RockWear.Untouched.Of(1), Is.EqualTo(new RockStage(WearStage.Whole, 0)));
     }
 
     [Test]
-    public void TheRocksWorked_AreTheRiftsRockK_ForSortieK()
+    public void TheRocksWorked_AreTheFieldsRocks_ByTheirNumbers()
     {
-        var work = RiftWork;
-        var worked = RockWear.Worked(DemoTimelines.Rift(work));
+        var run = Runs.Of(2, spread: true);
 
-        Assert.That(worked, Has.Count.EqualTo(work.Sorties));
-        for (var k = 0; k < work.Sorties; k++)
-        {
-            Assert.That(worked[$"rock_{k + 1}"], Is.EqualTo(k));
-        }
-    }
-    /// <summary>
-    /// A crew's lanes are on one step at once, so a round's rocks wear together: two miners collecting
-    /// side by side see both their rocks in pieces, the next round's still whole, and once the next
-    /// round is under way both of the first round's gone.
-    /// </summary>
-    [Test]
-    public void ACrewsRound_WearsItsRocksTogether()
-    {
-        var work = RiftWorkFor(bots: 2);
-        var timeline = DemoTimelines.Rift(work);
-        var collecting = timeline.Bot.First(e => e.Kind == TimelineEventKind.Collect);
-
-        var during = RockWear.At(new TripMoment(MissionPhase.Working, collecting.Start + 1, 500), work, timeline);
-
-        Assert.That(during.Of(0), Is.EqualTo(during.Of(1)));
-        Assert.That(during.Of(0).Stage, Is.Not.EqualTo(WearStage.Whole));
-        Assert.That(during.Of(2).Stage, Is.EqualTo(WearStage.Whole));
-
-        var next = RockWear.At(new TripMoment(MissionPhase.Working, work.RoundStart(1), 500), work, timeline);
-
-        Assert.That(next.Of(0).Stage, Is.EqualTo(WearStage.Gone));
-        Assert.That(next.Of(1).Stage, Is.EqualTo(WearStage.Gone));
-        Assert.That(next.Of(2).Stage, Is.EqualTo(WearStage.Whole));
+        Assert.That(RockWear.Worked(DemoTimelines.Rift(run)),
+            Is.EquivalentTo(run.CutOrder.Select(k => new KeyValuePair<string, int>($"rock_{k}", k))));
     }
 
-    /// <summary>
-    /// A crew's rocks are numbered across its lanes as one bot's would be: the second miner's first
-    /// rock is sortie 1's, not a second sortie 0, so its wear is read from the round it is cut in.
-    /// </summary>
     [Test]
-    public void TheRocksACrewWorks_AreNumberedAcrossItsLanes()
+    public void TwoWearsOfOneMoment_AreEqual_SoTheSceneDrawsItOnce()
     {
-        var work = RiftWorkFor(bots: 2);
-        var worked = RockWear.Worked(DemoTimelines.Rift(work));
+        var run = Runs.Of(2);
 
-        Assert.That(worked, Has.Count.EqualTo(work.Sorties));
-        for (var k = 0; k < work.Sorties; k++)
-        {
-            Assert.That(worked[$"rock_{k + 1}"], Is.EqualTo(k));
-        }
+        Assert.That(RockWear.Of(run, 300), Is.EqualTo(RockWear.Of(run, 300)));
+        Assert.That(RockWear.Of(run, 300) == RockWear.Of(run, 300), Is.True);
+        Assert.That(RockWear.Of(run, 300), Is.Not.EqualTo(RockWear.Of(run, 700)));
     }
 }

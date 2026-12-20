@@ -91,7 +91,7 @@ public sealed partial class LaunchHoloscreen : Control
     private readonly bool _whole;
     private readonly LaunchComposer _composer;
     private readonly string _padName;
-    private readonly long? _craftHold;
+    private readonly FacilityArchetype? _dock;
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -150,7 +150,7 @@ public sealed partial class LaunchHoloscreen : Control
         _composer = new LaunchComposer(ShellContent.Catalog, scenario, pad);
         _padName = $"PAD {MissionMonitorModel.PadsOf(ShellContent.Catalog, scenario).ToList().IndexOf(pad) + 1}";
         var archetype = scenario.Facilities.Single(f => f.Id == pad).Archetype;
-        _craftHold = ShellContent.Catalog.Facility(archetype)?.CraftHold;
+        _dock = ShellContent.Catalog.Facility(archetype);
     }
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
@@ -669,28 +669,23 @@ public sealed partial class LaunchHoloscreen : Control
             1 => "1 BOT",
             _ => $"{bots} BOTS",
         };
-        if (site.Sortie is null)
+        if (site.Field is null)
         {
             return $"{crew} · {TripBar.Clock(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
-        var work = SiteWork.Of(site, _craftHold);
-        var haul = work.Item is { } item ? $" · HAUL {Labels.ShortQuantity(item, work.Amount)} {Labels.Item(item)}" : "";
-        return $"{crew} · {estimate.Rounds} ROUNDS OF SORTIES{haul}";
+        var haul = string.Concat(SiteWork.MostYields(site, _dock)
+            .Select(y => $" · HAUL {Labels.ShortQuantity(y.Item, y.Quantity)} {Labels.Item(y.Item)}"));
+        return $"{crew} · {TripBar.Clock(estimate.Work)} AMONG THE ROCKS{haul}";
     }
 
     /// <summary>
-    /// How many bots fly in each round, one entry per round, for the ring's lanes: the crew aboard (one
-    /// when the bays are empty, as the estimate counts it) through <see cref="SiteWork.SortiesIn"/>, so a
-    /// short last round draws fewer lanes. A timed site is one round of one lane, the whole ring.
+    /// How many bots fly, for the ring's lanes: one entry, the crew aboard at a rock field (one when the bays are empty,
+    /// as the estimate counts it), whose bots fly the whole work at once on their programs; a timed site is one lane,
+    /// the whole ring. The ring once drew a field's even rounds; a run has none.
     /// </summary>
-    private IReadOnlyList<int> Lanes(StratumDefinition site)
-    {
-        var work = SiteWork.Of(site, _craftHold, Math.Max(1, _composer.Crew));
-        return site.Sortie is null || work.Rounds == 0
-            ? new[] { 1 }
-            : Enumerable.Range(0, work.Rounds).Select(work.SortiesIn).ToList();
-    }
+    private IReadOnlyList<int> Lanes(StratumDefinition site) =>
+        new[] { site.Field is null ? 1 : Math.Max(1, _composer.Crew) };
 
     /// <summary>"CRAFT · PAD 1 · 2 BAYS", or "… · 1 OF 2 BAYS FILLED" once a bot is aboard, as the 4-bay mockup counts them.</summary>
     private string CraftCaption()
@@ -793,7 +788,7 @@ public sealed partial class LaunchHoloscreen : Control
         // as the flight plan's hex frames it.
         scene.Ready += () =>
         {
-            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), MissionScene.NoWork);
+            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), null);
             var shape = ((int)SiteThumb.X, (int)SiteThumb.Y);
             scene.SetShape(
                 SiteThumb,
@@ -879,10 +874,15 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>What a site gives and how it is worked, under its button.</summary>
     private string SiteDetail(StratumDefinition site)
     {
-        var work = SiteWork.Of(site, _craftHold);
-        return work.Item is { } item
-            ? $"{Labels.ShortQuantity(item, work.Amount)} {Labels.Item(item)}\n{work.Sorties} SORTIES"
-            : $"EVIDENCE\n{TripBar.Clock(work.WorkTicks)} ON SITE";
+        if (site.Field is { } field)
+        {
+            var most = SiteWork.MostYields(site, _dock).FirstOrDefault();
+            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Rocks.Count} ROCKS";
+        }
+
+        return site.Yields.Count == 0
+            ? $"EVIDENCE\n{TripBar.Clock(site.WorkTicks ?? 0)} ON SITE"
+            : $"{TripBar.Clock(site.WorkTicks ?? 0)} ON SITE";
     }
 
     private void RebuildStock()

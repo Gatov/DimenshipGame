@@ -30,9 +30,8 @@ public enum CraftPresence
 /// dimensional shift, so it appears at its station and leaves it in place; it never slides down a
 /// corridor, which said it flew in.
 /// <para>
-/// <b>A shift lasts <see cref="ShiftMs"/> of real time</b>, measured from the kernel's clock as
-/// <see cref="PacedSortie"/> measures a sortie: the real time into a transit, or left in it, is its
-/// milli-ticks at the clock's speed. So it is a pure function, and a feed shown mid-transit, a resume
+/// <b>A shift lasts <see cref="ShiftMs"/> of real time</b>, measured from the kernel's clock: the real time into a
+/// transit, or left in it, is its milli-ticks at the clock's speed. So it is a pure function, and a feed shown mid-transit, a resume
 /// and a speed change agree. With no real-time reading (a demo shell, which is tick-locked, or a
 /// card), or a transit too short in real time to hold a shift (every transit at ×30), it takes the
 /// transit's last <see cref="FallbackPermille"/> to shift in and its first to shift out; at the demo's

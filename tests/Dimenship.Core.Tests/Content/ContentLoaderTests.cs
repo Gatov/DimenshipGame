@@ -660,7 +660,7 @@ public class ContentLoaderTests
     /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
     private static string Site(
         string? kind, string? requires, long? transit = 5, long? work = 10, string extra = "",
-        string? sortie = null, string yields = """[ { "item": "alloy", "quantity": 500 } ]""", long? botLimit = 1,
+        string yields = """[ { "item": "alloy", "quantity": 500 } ]""", long? botLimit = 1,
         string? field = null) => $$"""
         {
           "strata": [
@@ -672,7 +672,6 @@ public class ContentLoaderTests
               "yields": {{yields}},
               {{(transit is null ? "" : $"\"transitTicks\": {transit},")}}
               {{(work is null ? "" : $"\"workTicks\": {work},")}}
-              {{(sortie is null ? "" : "\"sortie\": " + sortie + ",")}}
               {{(field is null ? "" : "\"field\": " + field + ",")}}
               {{(botLimit is null ? "" : $"\"botLimit\": {botLimit},")}}
               {{extra}}
@@ -777,30 +776,6 @@ public class ContentLoaderTests
             string.Join("\n", Messages(result)));
     }
 
-    [Test]
-    public void ASortieSite_LoadsItsLoadAndTicks_AndHasNoWorkTicks()
-    {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "load": 100, "ticks": 40 }"""))
-            .Load();
-
-        Assert.That(Messages(result), Is.Empty);
-        var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
-        Assert.That(site.Sortie, Is.EqualTo(new SortiePlan(100, 40)));
-        Assert.That(site.WorkTicks, Is.Null);
-    }
-
-    [Test]
-    public void ASiteWithBothWorkTicksAndSortie_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: 10, sortie: """{ "load": 100, "ticks": 40 }"""))
-            .Load();
-
-        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].sortie"), Is.True,
-            string.Join("\n", Messages(result)));
-    }
-
     /// <summary>One rock of 500 at 60 m, the default site's whole yield of alloy.</summary>
     private const string OneRock = """{ "rocks": [ { "distance": 60, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }""";
 
@@ -820,7 +795,7 @@ public class ContentLoaderTests
         var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
         Assert.That(site.Field!.Rocks, Is.EqualTo(new[] { new Rock(60000, 500) }));
         Assert.That((site.Field.CutTicks, site.Field.UnloadTicks, site.Field.WorkLimit), Is.EqualTo((16L, 2L, 600L)));
-        Assert.That((site.WorkTicks, site.Sortie), Is.EqualTo(((long?)null, (SortiePlan?)null)));
+        Assert.That(site.WorkTicks, Is.Null);
         Assert.That(result.Catalog.Item(new ItemId("alloy"))!.Speed, Is.EqualTo(10000));
     }
 
@@ -879,46 +854,12 @@ public class ContentLoaderTests
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == path), Is.True, string.Join("\n", Messages(result)));
 
     [Test]
-    public void ASiteWithNeitherWorkTicksNorSortie_IsRejected_NamingBoth()
+    public void ASiteWithNeitherWorkTicksNorField_IsRejected_NamingBoth()
     {
         var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", NoCrew, work: null)).Load();
 
         Assert.That(
-            result.Errors.Any(e => e.Path == "strata[0].workTicks" && e.Message.Contains("sortie")),
-            Is.True, string.Join("\n", Messages(result)));
-    }
-
-    [Test]
-    public void ASortieWithoutALoad_OrWithZeroTicks_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "ticks": 0 }"""))
-            .Load();
-
-        Assert.That(result.Errors.Any(e => e.Path == "strata[0].sortie.load"), Is.True, string.Join("\n", Messages(result)));
-        Assert.That(result.Errors.Any(e => e.Path == "strata[0].sortie.ticks"), Is.True, string.Join("\n", Messages(result)));
-    }
-
-    [Test]
-    public void ASortieSiteYieldingTwoItems_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "load": 100, "ticks": 40 }""",
-                yields: """[ { "item": "alloy", "quantity": 500 }, { "item": "ore", "quantity": 500 } ]"""))
-            .Load();
-
-        Assert.That(result.Errors.Any(e => e.Path == "strata[0].yields"), Is.True, string.Join("\n", Messages(result)));
-    }
-
-    [Test]
-    public void ASortieSiteOfMoreThanEightSorties_IsRejected()
-    {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, sortie: """{ "load": 20, "ticks": 40 }"""))
-            .Load();
-
-        Assert.That(
-            result.Errors.Any(e => e.Path == "strata[0].sortie.load" && e.Message.Contains("8")),
+            result.Errors.Any(e => e.Path == "strata[0].workTicks" && e.Message.Contains("field")),
             Is.True, string.Join("\n", Messages(result)));
     }
 

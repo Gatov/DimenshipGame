@@ -220,13 +220,13 @@ public sealed record ReactorArchetype(
 /// whose author forgot to say.
 /// </para>
 /// <para>
-/// A site authors its work one of two ways, and exactly one (the space mining bot spec). A
-/// <b>timed</b> site authors <see cref="WorkTicks"/>. A <b>sortie</b> site authors
-/// <see cref="Sortie"/> instead: its bot flies out, mines one load and flies back, again and again
-/// until the amount is mined or the craft's hold is full, and the work is that many sorties long.
-/// <see cref="WorkTicks"/> is null exactly when <see cref="Sortie"/> is set, and it is nullable on
-/// purpose: a reader that took it as the work would be wrong for every sortie site, so every reader
-/// goes through <see cref="SiteWork"/> instead, which the compiler now insists on.
+/// A site authors its work one of two ways, and exactly one. A <b>timed</b> site authors
+/// <see cref="WorkTicks"/>. A <b>rock field</b> authors <see cref="Field"/> instead (mining bot programs spec): its
+/// crew fly the programs they launched with among its rocks until the craft's hold is full, and the work is as long as
+/// that takes, which <see cref="SiteRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
+/// is set, and it is nullable on purpose: a reader that took it as the work would be wrong for every field, so every
+/// reader goes through <see cref="SiteWork"/> instead, which the compiler insists on. The sorties a field trip was
+/// once authored as went with the run that replaced them.
 /// </para>
 /// <para>
 /// <see cref="Unlock"/> is the story flag a site waits for, or null for a site that is always open
@@ -249,16 +249,8 @@ public sealed record StratumDefinition(
     long EnergyCost,
     long HazardPermille,
     int BotLimit,
-    SortiePlan? Sortie = null,
     string? Unlock = null,
     RockField? Field = null);
-
-/// <summary>
-/// One sortie of a sortie site: the <see cref="Load"/> a bot carries home from one rock, in
-/// milli-units of the site's one yielded item, and the <see cref="Ticks"/> one round trip from the
-/// craft to a rock and back takes, cutting and collecting included.
-/// </summary>
-public sealed record SortiePlan(long Load, long Ticks);
 
 /// <summary>
 /// A rock field (mining bot programs spec, Decision 1): the rocks a crew's programs choose among, nearest first, and the

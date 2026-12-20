@@ -1,5 +1,5 @@
 {
-  "saveVersion": 9,
+  "saveVersion": 10,
   "contentVersion": "0.3.0",
   "savedAtTick": 0,
   "state": {
@@ -4765,6 +4765,7 @@
     },
     "nextProgramInstanceId": 0,
     "programs": [],
+    "launchPrograms": [],
     "robots": {
       "nextRobotId": 0,
       "robots": []

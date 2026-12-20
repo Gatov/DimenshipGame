@@ -61,7 +61,7 @@ public sealed partial class SimulationDriver : Node
 
     /// <summary>
     /// The multiplier the clock runs at, or would resume at while paused: never 0, so a reading paced
-    /// by it (a mined sortie, <c>PacedSortie</c>) stands still through a pause where it was, rather
+    /// by it (the craft's shift, <c>CraftShift.At</c>) stands still through a pause where it was, rather
     /// than falling back to the kernel's own moment for as long as the pause lasts.
     /// </summary>
     public int RunningSpeed => Speeds[IsPaused ? _resumeIndex : _speedIndex];

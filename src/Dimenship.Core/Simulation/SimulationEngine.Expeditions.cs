@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -59,9 +60,10 @@ public sealed partial class SimulationEngine
     /// for the return and a cancel all read it, so none keeps a second count.
     /// </para>
     /// </summary>
-    public MissionId Launch(ExecutorId dock, StratumId site, int bots = 1)
+    public MissionId Launch(ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null)
     {
         var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
+        var flown = RequirePrograms(stratum, bots, programs);
         var now = State.Clock.Tick;
 
         foreach (var required in crew)
@@ -81,6 +83,7 @@ public sealed partial class SimulationEngine
             Destination = pad.LocalStorage,
         };
         mission.Manifest.AddRange(crew);
+        mission.Crew.AddRange(flown);
         State.Missions.Missions.Add(mission);
 
         Emit(EventCategory.Logistics, EventCode.ExpeditionLaunched, pad.Id.Value,
@@ -188,12 +191,57 @@ public sealed partial class SimulationEngine
         // can be told, rather than left waiting at the far end of the trip. Asked of the storage alone
         // (StorageMath.FitsBesideReturns): the room budget it once asked went with the old rules
         // (room programs spec, "What goes away").
-        if (!_storage.FitsBesideReturns(pad.LocalStorage, SiteWork.YieldsOf(stratum, Archetype(pad).CraftHold)))
+        if (!_storage.FitsBesideReturns(pad.LocalStorage, SiteWork.MostYields(stratum, Archetype(pad))))
         {
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
 
         return (pad, hangar, stratum, needs);
+    }
+
+    /// <summary>
+    /// The program each bay flies, in bay order (mining bot programs spec, Decision 7), checked before anything changes.
+    /// At a rock field crewed by a bot: none named gives every bay its type's launch program, and names given must be one
+    /// per bot, each an existing program for that bot. A site that is no field takes none, because nothing there reads
+    /// them. The programs are the records as they stand now, and immutable, so the mission's copy is the program
+    /// launched whatever is done to it after.
+    /// </summary>
+    private IReadOnlyList<FacilityProgram> RequirePrograms(StratumDefinition site, int bots, IReadOnlyList<ProgramId>? named)
+    {
+        var bot = site.Requires.Select(r => Catalog.Item(r.Item)).FirstOrDefault(i => i is { Bot: true });
+        if (site.Field is null || bot is null)
+        {
+            return named is { Count: > 0 }
+                ? throw new ArgumentException($"The bots sent to {site.Label} run no program.")
+                : Array.Empty<FacilityProgram>();
+        }
+
+        if (named is not { Count: > 0 })
+        {
+            var launch = State.LaunchProgramOf(Catalog, bot.Id) is { } id ? State.ProgramOf(Catalog, id) : null;
+            return launch is null
+                ? throw new ArgumentException($"{bot.Label} has no program to fly at {site.Label}.")
+                : Enumerable.Repeat(launch, bots).ToList();
+        }
+
+        if (named.Count != bots)
+        {
+            throw new ArgumentException($"{bots} bots go to {site.Label}, and {named.Count} programs were named for them.");
+        }
+
+        var flown = new List<FacilityProgram>();
+        foreach (var id in named)
+        {
+            var program = State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");
+            if (program.For != ProgramFor.OfBot(bot.Id))
+            {
+                throw new ArgumentException(NotFor(program, bot));
+            }
+
+            flown.Add(program);
+        }
+
+        return flown;
     }
 
     /// <summary>

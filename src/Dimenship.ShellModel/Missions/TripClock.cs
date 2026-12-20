@@ -63,8 +63,8 @@ public static class TripClock
     /// and <paramref name="subTickPermille"/> of the next, in milli-ticks, clamped to the phase; null
     /// outside the four timed phases. It is the reading <see cref="TripMoment.PhasePermille"/> is
     /// rounded from, a thousand steps a tick where the permille has a thousand a phase: at one tick a
-    /// second the Rift's work moves its permille once every 160 ms, which a drone paced in real
-    /// seconds (<see cref="PacedSortie"/>) would draw as a stutter. Kept off the moment, so a moment
+    /// second the Rift's work moves its permille once every 160 ms, which a craft's shift timed in real
+    /// seconds (<see cref="CraftShift.At"/>) would draw as a stutter. Kept off the moment, so a moment
     /// still changes only when something a view shows of it does.
     /// </summary>
     public static long? PhaseMilliTicks(MissionState mission, StratumDefinition site, long tick, int subTickPermille) =>

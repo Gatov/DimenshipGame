@@ -218,6 +218,10 @@ public sealed record MissionTimeline(
         TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before?.Faces),
         TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
             new Facing(inside.Faces, null, 0, Burning: false),
+
+        // A miner waiting its turn at a rock faces the rock it waits for, as its flight there left it facing; a hold
+        // that names nothing to face (the corridor's) faces nothing, as it always did.
+        TimelineEventKind.Hold when inside.Face is { } face => new Facing(face, null, 0, Burning: false),
         _ => null,
     };
 

@@ -7,21 +7,20 @@ namespace Dimenship.ShellModel.Tests;
 public class TripHeaderTests
 {
     [Test]
-    public void ASortie_ReadsAsItsNumberOfTheCount()
+    public void TripHeader_CountsRocksAndCargo()
     {
-        Assert.That(TripHeader.Sortie(new SortieReading(2, 4, 40000, 80000)), Is.EqualTo("SORTIE 2/4"));
+        Assert.That(TripHeader.Progress(new RunProgress(2, 4, 4_000_000, 8_000_000)), Is.EqualTo("2/4 ROCKS · 4,000/8,000"));
     }
 
     [Test]
-    public void TheHeader_NamesTheCrew_PastOneBot()
+    public void BeforeTheFirstCut_ItCountsFromNothing()
     {
-        Assert.That(TripHeader.Sortie(new SortieReading(3, 4, 40000, 80000, Bots: 2)), Is.EqualTo("SORTIE 3/4 · 2 BOTS"));
-        Assert.That(TripHeader.Sortie(new SortieReading(2, 4, 40000, 80000, Bots: 1)), Is.EqualTo("SORTIE 2/4"), "one bot is not named");
+        Assert.That(TripHeader.Progress(new RunProgress(0, 4, 0, 8_000_000)), Is.EqualTo("0/4 ROCKS · 0/8,000"));
     }
 
     [Test]
-    public void BeforeTheFirstSortie_ItCountsFromNothing()
+    public void OneRock_IsNotWordedAsMany_AndAFractionIsKept()
     {
-        Assert.That(TripHeader.Sortie(new SortieReading(0, 4, 0, 80000)), Is.EqualTo("SORTIE 0/4"));
+        Assert.That(TripHeader.Progress(new RunProgress(1, 1, 1_500, 12_345_500)), Is.EqualTo("1/1 ROCK · 1.5/12,345.5"));
     }
 }

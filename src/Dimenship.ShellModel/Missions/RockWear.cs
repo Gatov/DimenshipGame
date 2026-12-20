@@ -6,181 +6,130 @@ namespace Dimenship.ShellModel.Missions;
 /// <summary>How far a worked rock has been mined away (rift mining animation spec, Decision 5).</summary>
 public enum WearStage
 {
-    /// <summary>Untouched: until the first cut of its sortie ends.</summary>
+    /// <summary>Untouched: until its cut starts.</summary>
     Whole,
 
-    /// <summary>Cut in two, the pieces drifting apart.</summary>
+    /// <summary>Cut in two, the pieces drifting apart: the first half of its cut.</summary>
     Split,
 
-    /// <summary>Broken to shards, drifting into the collector.</summary>
+    /// <summary>Broken to shards, drifting into the collector: the second half of its cut.</summary>
     Shards,
 
-    /// <summary>Collected: from the miner's turn for home to the end of the trip.</summary>
+    /// <summary>Collected: from the end of its cut to the end of the trip.</summary>
     Gone,
 }
 
+/// <summary>A rock's wear: its stage, and how far through that stage it is, in permille.</summary>
+public readonly record struct RockStage(WearStage Stage, int Permille);
+
 /// <summary>
-/// The wear of the rocks a mined site's trip works, at one moment: the round under way, the stage
-/// its rocks have reached and how far through that stage, in permille. Every other rock's stage follows
-/// from the round (<see cref="Of"/>): an earlier round's rock is gone and a later one's is whole, so
-/// a card, which is redrawn only when its standing changes, shows the trip's progress as missing rocks.
+/// The wear of a field's rocks at one moment, rock 1 first: the run's cuts read at one permille of the work (mining bot
+/// programs spec, Decision 9). A rock is whole until its cut starts, splits for the first half of the cut, shards for
+/// the second and is gone after, whichever bot cut it and when; a rock the run never cuts stays whole all trip.
 /// <para>
-/// <b>A crew wears a round's rocks together</b> (launch holoscreen spec, step B). A crew of
-/// <see cref="Bots"/> flies one sortie per bot in each round, every lane on the same step at the same
-/// share of the round (<see cref="Demo.DemoTimelines.Rift"/>), so sortie <c>k</c>'s rock is in round
-/// <c>k / Bots</c> and the round's rocks split and shard side by side. With one bot a round is a
-/// sortie, and this is the wear of the sortie under way.
+/// <b>It is a pure function of the moment</b>, like the pose it is drawn beside, so a jump and a recording show the wear
+/// of the moment they land on and a frame counter has no say. It reads the run's ticks at the permille by the comparison
+/// the timeline's lanes and the header use (tick <c>t</c> is reached at <c>p</c> when <c>t × 1000 ≤ p × WorkTicks</c>),
+/// so a rock goes as its bot is drawn turning for home and as the header counts it.
 /// </para>
 /// <para>
-/// <b>It is a pure function of the moment</b>, like the pose it is drawn beside, so a jump and a
-/// recording show the wear of the moment they land on and a frame counter has no say. It is read from
-/// the sortie's work span, from the start of the first cut to the turn for home: whole until the
-/// first cut ends, split until halfway through what is left, shards until the turn, gone after. The
-/// span is the drawn moment's when the sortie is drawn on the kernel's clock (<see cref="At"/>), and
-/// the real milliseconds of the paced sortie when it is paced (<see cref="PacedSortie.Frame"/>),
-/// where the loop of cut and collection repeats the miner's moves and a second pass of it finds the
-/// rock already in pieces. Either way it never goes back within one way of drawing.
-/// </para>
-/// <para>
-/// Rejected: a rock that simply vanishes when its collection ends, which reads as a glitch; cut
-/// apart, it reads as mining. And wear read from the loop's own position, which would make a rock
-/// whole again at the start of every pass.
+/// Rejected: the round's wear this replaced, which wore a round's rocks together because every bot flew the same
+/// shares of a round. A run's bots cut when their programs bring them to a rock, so each rock keeps its own time.
 /// </para>
 /// </summary>
-/// <param name="Round">
-/// The round whose rocks are being worked; <c>0</c> before the work begins and the trip's round count
-/// after it, so every rock is whole before the craft lands and gone once it lifts.
-/// </param>
-/// <param name="Bots">The crew, which is how many sorties, and so rocks, a round works.</param>
-public readonly record struct RockWear(int Round, WearStage Stage, int StagePermille, int Bots = 1)
+public sealed class RockWear : IEquatable<RockWear>
 {
+    private readonly RockStage[] _rocks;
+
+    private RockWear(RockStage[] rocks) => _rocks = rocks;
+
     /// <summary>Every rock whole: a trip not yet working, a timed site, or a trip that never left.</summary>
-    public static RockWear Untouched { get; } = new(0, WearStage.Whole, 0);
+    public static RockWear Untouched { get; } = new(Array.Empty<RockStage>());
 
-    /// <summary>The stage of sortie <paramref name="sortie"/>'s rock, and how far through it, in permille.</summary>
-    public (WearStage Stage, int Permille) Of(int sortie) =>
-        (sortie / Math.Max(1, Bots)) switch
-        {
-            var round when round < Round => (WearStage.Gone, 1000),
-            var round when round > Round => (WearStage.Whole, 0),
-            _ => (Stage, StagePermille),
-        };
+    /// <summary>Rock <paramref name="rock"/>'s wear, numbered from 1; a rock this does not know of is whole.</summary>
+    public RockStage Of(int rock) =>
+        rock >= 1 && rock <= _rocks.Length ? _rocks[rock - 1] : new RockStage(WearStage.Whole, 0);
 
-    /// <summary>
-    /// The wear at <paramref name="drawn"/>, a moment drawn on the kernel's clock: a card's, the demo's,
-    /// a paused or too-fast feed's. A trip working a site with no sorties (the corridor) is untouched.
-    /// </summary>
-    public static RockWear At(TripMoment drawn, SiteWork work, MissionTimeline timeline)
+    /// <summary>The wear at <paramref name="workingPermille"/> of <paramref name="run"/>'s work.</summary>
+    public static RockWear Of(SiteRun run, int workingPermille)
     {
-        switch (drawn.Phase)
-        {
-            case MissionPhase.Inbound or MissionPhase.Unloading or MissionPhase.Delivered:
-                return new RockWear(work.Rounds, WearStage.Whole, 0, work.Bots);
-            case not MissionPhase.Working:
-                return Untouched;
-        }
-
-        if (work.Sorties == 0)
+        ArgumentNullException.ThrowIfNull(run);
+        var cuts = run.Bots.SelectMany(legs => legs).Where(l => l.Kind == LegKind.Cut).ToList();
+        if (cuts.Count == 0)
         {
             return Untouched;
         }
 
-        var round = work.RoundAt(drawn.PhasePermille);
+        var rocks = new RockStage[cuts.Max(c => c.To)];
+        Array.Fill(rocks, new RockStage(WearStage.Whole, 0));
 
-        return SortieSteps.In(timeline, work, round) is { } steps
-            ? Span(round, work.Bots, drawn.PhasePermille, steps.Cut.Start, steps.Cut.End - steps.Cut.Start, steps.Collect.End)
-            : new RockWear(round, WearStage.Whole, 0, work.Bots);
+        // In thousandths of a tick, so the cut's middle needs no rounding and the permille is compared as the lanes
+        // compare it: the moment is p × WorkTicks, and tick t is t × 1000.
+        var now = (long)Math.Clamp(workingPermille, 0, 1000) * run.WorkTicks;
+        foreach (var cut in cuts)
+        {
+            var (start, end) = (cut.Start * 1000, cut.End * 1000);
+            var middle = (start + end) / 2;
+            rocks[cut.To - 1] = now < start ? new RockStage(WearStage.Whole, 0)
+                : now < middle ? new RockStage(WearStage.Split, Through(now, start, middle))
+                : now < end ? new RockStage(WearStage.Shards, Through(now, middle, end))
+                : new RockStage(WearStage.Gone, 1000);
+        }
+
+        return new RockWear(rocks);
     }
 
     /// <summary>
-    /// Which sortie works the rock on each place: the place every <c>Cut</c> faces, numbered in the
-    /// sorties' order. A place no sortie cuts is not in it, and its rock is scenery that is never worn.
+    /// The wear at <paramref name="drawn"/>, a moment on the kernel's clock: by the run while Working, every rock the run
+    /// cuts gone once the craft has left, and none worn before it has landed or at a site with no run.
     /// </summary>
-    /// <remarks>
-    /// A crew's sorties are read across its lanes by when each cut starts and then by lane, which is
-    /// the order they are numbered in (round <c>r</c>'s lane <c>b</c> flies sortie <c>r × Bots + b</c>),
-    /// so a crew's rocks are numbered as one bot's would be.
-    /// </remarks>
+    public static RockWear At(TripMoment drawn, SiteRun? run) =>
+        run is null ? Untouched
+        : drawn.Phase switch
+        {
+            MissionPhase.Working => Of(run, drawn.PhasePermille),
+            MissionPhase.Inbound or MissionPhase.Unloading or MissionPhase.Delivered => Of(run, 1000),
+            _ => Untouched,
+        };
+
+    /// <summary>
+    /// The rock each place the timeline cuts at stands for: <c>rock_k</c> is rock <c>k</c> of the field. A place no
+    /// lane cuts is not in it, and its rock is scenery that is never worn.
+    /// </summary>
     public static IReadOnlyDictionary<string, int> Worked(MissionTimeline timeline)
     {
+        ArgumentNullException.ThrowIfNull(timeline);
         var worked = new Dictionary<string, int>();
-        var cuts = timeline.Lanes
-            .SelectMany((lane, b) => lane.Where(e => e.Kind == TimelineEventKind.Cut).Select(e => (e.Start, Lane: b, e.Faces)))
-            .OrderBy(c => c.Start).ThenBy(c => c.Lane);
-
-        foreach (var cut in cuts)
+        foreach (var cut in timeline.Lanes.SelectMany(lane => lane).Where(e => e.Kind == TimelineEventKind.Cut).OrderBy(e => e.Start))
         {
-            worked.TryAdd(cut.Faces, worked.Count);
+            if (cut.Faces.StartsWith("rock_", StringComparison.Ordinal)
+                && int.TryParse(cut.Faces.AsSpan(5), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var rock))
+            {
+                worked.TryAdd(cut.Faces, rock);
+            }
         }
 
         return worked;
     }
 
-    /// <summary>
-    /// The wear of round <paramref name="round"/>, flown by <paramref name="bots"/>, at <paramref name="t"/> on a span that starts at
-    /// <paramref name="workStart"/>, cuts first for <paramref name="cutLength"/> and ends at
-    /// <paramref name="workEnd"/>, all in one unit (the work's permille, or a paced sortie's real
-    /// milliseconds). The first cut is held to half the span, so a span shorter than one pass of the
-    /// loop (a paced sortie at ×5) still splits, shards and goes in sight of the miner.
-    /// </summary>
-    internal static RockWear Span(int round, int bots, long t, long workStart, long cutLength, long workEnd)
-    {
-        var firstCutEnd = workStart + Math.Min(cutLength, (workEnd - workStart) / 2);
-        var splitEnd = firstCutEnd + ((workEnd - firstCutEnd) / 2);
-
-        if (t < firstCutEnd)
-        {
-            return new RockWear(round, WearStage.Whole, 0, bots);
-        }
-
-        if (t < splitEnd)
-        {
-            return new RockWear(round, WearStage.Split, Through(t, firstCutEnd, splitEnd), bots);
-        }
-
-        return t < workEnd
-            ? new RockWear(round, WearStage.Shards, Through(t, splitEnd, workEnd), bots)
-            : new RockWear(round, WearStage.Gone, 1000, bots);
-    }
-
     private static int Through(long t, long from, long to) => (int)((t - from) * 1000 / (to - from));
-}
 
-/// <summary>
-/// One round's five steps in a mined site's timeline: out, cut, collect, back and unload, found in the
-/// kernel's round (<see cref="SiteWork.RoundStart"/>) on the first lane, which flies in every round and
-/// whose steps every lane shares. One finder for the pacing and the wear, so the two cannot read a
-/// round's steps two ways.
-/// </summary>
-internal sealed record SortieSteps(TimelineEvent Out, TimelineEvent Cut, TimelineEvent Collect, TimelineEvent Back, TimelineEvent Unload)
-{
-    /// <summary>Round <paramref name="round"/>'s steps, or null for a timeline that does not lay out all five in it.</summary>
-    public static SortieSteps? In(MissionTimeline timeline, SiteWork work, int round)
+    public bool Equals(RockWear? other) => other is not null && _rocks.AsSpan().SequenceEqual(other._rocks);
+
+    public override bool Equals(object? obj) => Equals(obj as RockWear);
+
+    public override int GetHashCode()
     {
-        var slotStart = work.RoundStart(round);
-        var slotEnd = work.RoundStart(round + 1);
-
-        TimelineEvent? outbound = null, cut = null, collect = null, back = null, unload = null;
-        var flights = 0;
-        foreach (var e in timeline.Bot)
+        var hash = new HashCode();
+        foreach (var rock in _rocks)
         {
-            if (e.Start < slotStart || e.End > slotEnd)
-            {
-                continue;
-            }
-
-            switch (e.Kind)
-            {
-                case TimelineEventKind.Fly when flights++ == 0: outbound = e; break;
-                case TimelineEventKind.Fly: back = e; break;
-                case TimelineEventKind.Cut: cut = e; break;
-                case TimelineEventKind.Collect: collect = e; break;
-                case TimelineEventKind.Unload: unload = e; break;
-            }
+            hash.Add(rock);
         }
 
-        return outbound is null || cut is null || collect is null || back is null || unload is null
-            ? null
-            : new SortieSteps(outbound, cut, collect, back, unload);
+        return hash.ToHashCode();
     }
+
+    public static bool operator ==(RockWear? left, RockWear? right) => left?.Equals(right) ?? right is null;
+
+    public static bool operator !=(RockWear? left, RockWear? right) => !(left == right);
 }

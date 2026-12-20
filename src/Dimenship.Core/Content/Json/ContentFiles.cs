@@ -292,10 +292,7 @@ public sealed record StratumDto
 
     public long? WorkTicks { get; init; }
 
-    /// <summary>A sortie site's one sortie, authored instead of <see cref="WorkTicks"/>.</summary>
-    public SortieDto? Sortie { get; init; }
-
-    /// <summary>A rock field, authored instead of <see cref="WorkTicks"/> or a sortie.</summary>
+    /// <summary>A rock field, authored instead of <see cref="WorkTicks"/>.</summary>
     public RockFieldDto? Field { get; init; }
 
     public long? EnergyCost { get; init; }
@@ -514,13 +511,4 @@ public sealed record RockDto
     public long? Distance { get; init; }
 
     public long? Load { get; init; }
-}
-
-/// <summary>One sortie of a sortie site: the load a bot carries home and the ticks a round trip takes.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record SortieDto
-{
-    public long? Load { get; init; }
-
-    public long? Ticks { get; init; }
 }

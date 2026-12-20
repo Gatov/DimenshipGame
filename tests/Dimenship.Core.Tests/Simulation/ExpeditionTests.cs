@@ -69,21 +69,29 @@ public class ExpeditionTests
     /// A vessel with a sortie site: 500 rock in loads of 200, seven ticks a sortie, from a pad whose
     /// craft holds <paramref name="craftHold"/> and whose hold starts with <paramref name="slag"/>.
     /// </summary>
+    /// <summary>The bot a belt is mined by: named as shipped, so the test builder's Nearest Rock is its program.</summary>
+    private static readonly ItemId Miner = new("extraction_bot");
+
+    /// <summary>
+    /// Three rocks at 10, 20 and 30 m of 200, 200 and 100, a 3-tick cut and a 1-tick unload, and a bot at 10 m a tick: one
+    /// bot on Nearest Rock clears it in 24 ticks of work, flying 1, 2 and 3 ticks out to each rock and as many home.
+    /// </summary>
     private static WorldBuilder BeltVessel(long? craftHold, long slag = 0) =>
         new WorldBuilder()
-            .Item(Bot, holdCapacity: 1_000_000, bot: true)
+            .Item(Miner, holdCapacity: 1_000_000, bot: true, speed: 10_000)
             .Item(Rock, holdCapacity: 1_000)
             .Item(Slag, holdCapacity: 1_000)
             .Storage(Hold)
             .Storage(PadHold, StorageArchetype.FullHold,
                 slag > 0 ? new[] { new ItemAmount(Slag, slag) } : Array.Empty<ItemAmount>())
-            .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
+            .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Miner, 1_000))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold, hangar: Hangar)
-            .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
-                new ItemAmount(Rock, 500), transitTicks: Transit, new SortiePlan(Load: 200, Ticks: 7));
+            .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) },
+                new ItemAmount(Rock, 500), transitTicks: Transit,
+                new RockField(new[] { new Rock(10_000, 200), new Rock(20_000, 200), new Rock(30_000, 100) }, 3, 1, 100));
 
     [Test]
-    public void ASortieSite_WorksForItsSortiesTimesTheirTicks()
+    public void AFieldSite_WorksForItsRun()
     {
         var engine = BeltVessel(craftHold: 1_000).Engine();
         engine.Execute(new LaunchExpedition(Pad, Belt));
@@ -92,22 +100,22 @@ public class ExpeditionTests
         engine.Advance(SimulationEngine.LaunchPreparationTicks + Transit);
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Working));
 
-        engine.Advance(3 * 7 - 1);
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Working), "three sorties of seven ticks");
+        engine.Advance(24 - 1);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Working), "three rocks fetched one at a time");
         engine.Advance(1);
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound));
     }
 
     [Test]
-    public void ACraftHoldBelowTheAmount_LandsOnlyTheHold()
+    public void ACraftHoldBelowTheAmount_LandsOnlyWhatFits()
     {
         var engine = BeltVessel(craftHold: 300).Engine();
         engine.Execute(new LaunchExpedition(Pad, Belt));
 
-        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * Transit + 2 * 7);
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * Transit + 16);
 
         Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered),
-            "two sorties carry the hold's 300, so the trip is two sorties long");
+            "Rock 1 and then Rock 3, whose 100 fits beside it where Rock 2's 200 does not");
         Assert.That(engine.Available(PadHold, Rock), Is.EqualTo(300));
     }
 
@@ -127,7 +135,7 @@ public class ExpeditionTests
         var engine = BeltVessel(craftHold: null).Engine();
         engine.Execute(new LaunchExpedition(Pad, Belt));
 
-        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * Transit + 3 * 7);
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * Transit + 24);
 
         Assert.That(engine.Available(PadHold, Rock), Is.EqualTo(500));
     }
@@ -614,13 +622,13 @@ public class ExpeditionTests
         Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 2_000) }),
             "one entry for the item, carrying the whole crew");
         Assert.That(engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2));
-        Assert.That(engine.Snapshot.Missions.Single().Work.Rounds, Is.EqualTo(2));
+        Assert.That(engine.Snapshot.Missions.Single().Run!.Bots, Has.Count.EqualTo(2));
 
-        engine.Advance(129);
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound), "two rounds of forty, so the trip is 130 ticks");
+        engine.Advance(152);
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound), "103 ticks of work on Nearest Rock, so the trip is 153 ticks");
 
         engine.Advance(1);
-        Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + 130));
+        Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + 153));
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000), "both bots are home");
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),

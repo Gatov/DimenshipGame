@@ -510,6 +510,12 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
     /// <summary>
+    /// The program each type of bot launches on (mining bot programs spec, Decision 7): the one the player set, or its
+    /// first shipped one. Only bots some program is for are listed, so the Evidence Bot is not.
+    /// </summary>
+    public IReadOnlyDictionary<ItemId, ProgramId> LaunchPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
+
+    /// <summary>
     /// The recipes the campaign has opened, in the catalog's order. Carried because which those are is state, and a
     /// screen offering a program's products has to leave out the ones no facility can make yet.
     /// </summary>
@@ -568,10 +574,10 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// </para>
 /// <para>
 /// <paramref name="Work"/> is what the trip does at its site (<see cref="SiteWork"/>): the work's
-/// length, its sorties and what they carry, derived from the site and the craft's hold on the pad
-/// it launched from. It is on the snapshot, and not left for the shell to work out, because the
-/// shell cannot see a pad's archetype and must not work the numbers a second way; it is not saved,
-/// because the catalog answers it.
+/// length and what lands. <paramref name="Run"/> is the whole run at a rock field, each bot's legs and the report
+/// (<see cref="SiteRun"/>), and null elsewhere. Both are on the snapshot, and not left for the shell to work out,
+/// because the shell cannot see a pad's archetype and must not work the numbers a second way; neither is saved,
+/// because the catalog and the mission's copied programs answer them.
 /// </para>
 /// </summary>
 public sealed record MissionState(
@@ -584,7 +590,8 @@ public sealed record MissionState(
     long? PhaseEndsAtTick,
     IReadOnlyList<ItemAmount> Manifest,
     StorageId Destination,
-    SiteWork Work);
+    SiteWork Work,
+    SiteRun? Run = null);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

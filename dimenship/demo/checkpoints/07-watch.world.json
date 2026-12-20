@@ -1,5 +1,5 @@
 {
-  "saveVersion": 9,
+  "saveVersion": 10,
   "contentVersion": "0.3.0",
   "savedAtTick": 914,
   "state": {
@@ -5262,6 +5262,41 @@
               "quantity": 1000
             }
           ],
+          "crew": [
+            {
+              "id": "nearest_rock",
+              "label": "Nearest Rock",
+              "for": "extraction_bot",
+              "rules": [
+                {
+                  "rule": "return",
+                  "body": [
+                    {
+                      "if": "carries_cargo",
+                      "then": [
+                        {
+                          "return": "craft"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "target",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "nearest"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
           "destination": "dock_a_hold",
           "rngStream": 0
         }
@@ -5960,6 +5995,7 @@
         ]
       }
     ],
+    "launchPrograms": [],
     "robots": {
       "nextRobotId": 0,
       "robots": []

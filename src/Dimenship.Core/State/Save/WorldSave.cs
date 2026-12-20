@@ -61,7 +61,7 @@ public static class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(
@@ -368,6 +368,7 @@ public static class WorldSave
                 Manifest = m.Manifest
                     .Select(a => new ItemAmountDto { Item = a.Item.Value, Quantity = a.Quantity })
                     .ToList(),
+                Crew = m.Crew.Select(ProgramDto).ToList(),
                 Destination = m.Destination.Value,
                 RngStream = m.RngStream,
             }).ToList(),
@@ -403,13 +404,11 @@ public static class WorldSave
             }).ToList(),
         },
         NextProgramInstanceId = state.Programs.NextInstanceId,
-        Programs = state.Programs.Written.Select(p => new WrittenProgramDto
-        {
-            Id = p.Id.Value,
-            Label = p.Label,
-            For = p.For.ToString(),
-            Rules = ProgramJson.Write(p.Rules),
-        }).ToList(),
+        Programs = state.Programs.Written.Select(ProgramDto).ToList(),
+        LaunchPrograms = state.LaunchPrograms
+            .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
+            .Select(pair => new LaunchProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
+            .ToList(),
 
         // Written even when empty, and sorted here rather than left to the set's comparer, as
         // progress.flags is, so two saves of one world are byte-identical whatever the set was
@@ -599,6 +598,30 @@ public static class WorldSave
         job.Script.Action is Produce { Runs: { } runs } && runs == batch.Kits
         && !state.Tasks.Retired.Contains(job.Id) && Queued(state, job.Id) is null;
 
+    /// <summary>A program in its saved form: id, label, what it is for and its rules as the content writes them.</summary>
+    private static WrittenProgramDto ProgramDto(Programs.FacilityProgram program) => new()
+    {
+        Id = program.Id.Value,
+        Label = program.Label,
+        For = program.For.ToString(),
+        Rules = ProgramJson.Write(program.Rules),
+    };
+
+    /// <summary>
+    /// A program read back from its saved form, or null when its rules cannot be read (each fault reported at its
+    /// path). A bot's program names the bot's item id, which is lower case; a facility's names its type's enum name.
+    /// </summary>
+    private static Programs.FacilityProgram? ReadProgram(WrittenProgramDto dto, string at, SaveFields read, List<SaveError> errors)
+    {
+        var id = new ProgramId(read.Text(dto.Id, $"{at}.id"));
+        var label = read.Text(dto.Label, $"{at}.label");
+        var type = dto.For is { Length: > 0 } word && char.IsLower(word[0])
+            ? Programs.ProgramFor.OfBot(new ItemId(word))
+            : Programs.ProgramFor.Of(read.Enum<FacilityType>(dto.For, $"{at}.for"));
+        var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new SaveError($"{at}.{where}", message)));
+        return new Programs.FacilityProgram(id, label, type, rules ?? Array.Empty<Programs.ProgramRule>());
+    }
+
     /// <summary>
     /// The player's programs, in the order written. An id that is not the player's, or is one the counter has still
     /// to give, would be answered for by the catalog's program or given to the next one written as well, so each is
@@ -611,13 +634,8 @@ public static class WorldSave
         for (var i = 0; i < programs.Count; i++)
         {
             var at = $"programs[{i}]";
-            var id = new ProgramId(read.Text(programs[i].Id, $"{at}.id"));
-            var label = read.Text(programs[i].Label, $"{at}.label");
-            // A bot's program names the bot's item id, which is lower case; a facility's names its type's enum name.
-            var type = programs[i].For is { Length: > 0 } word && char.IsLower(word[0])
-                ? Programs.ProgramFor.OfBot(new ItemId(word))
-                : Programs.ProgramFor.Of(read.Enum<FacilityType>(programs[i].For, $"{at}.for"));
-            var rules = ProgramJson.Read(programs[i].Rules, (where, message) => errors.Add(new SaveError($"{at}.{where}", message)));
+            var program = ReadProgram(programs[i], at, read, errors)!;
+            var (id, label, type) = (program.Id, program.Label, program.For);
             if (programs[i].Id is not null
                 && (!id.IsWritten
                     || !long.TryParse(id.Value[ProgramId.WrittenPrefix.Length..], System.Globalization.NumberStyles.None,
@@ -635,7 +653,27 @@ public static class WorldSave
                 errors.Add(new SaveError($"{at}.label", fault));
             }
 
-            state.Programs.Write(new Programs.FacilityProgram(id, label, type, rules ?? Array.Empty<Programs.ProgramRule>()));
+            state.Programs.Write(program);
+        }
+    }
+
+    /// <summary>
+    /// The launch programs the player set (version 10). Whether each bot and program exists, and fit each other, needs
+    /// the catalog and the programs, and is checked with the drift; a bot named twice is reported here.
+    /// </summary>
+    private static void RestoreLaunchPrograms(
+        IReadOnlyList<LaunchProgramDto>? saved, WorldState state, SaveFields read, List<SaveError> errors)
+    {
+        var pairs = read.List(saved, "launchPrograms");
+        for (var i = 0; i < pairs.Count; i++)
+        {
+            var at = $"launchPrograms[{i}]";
+            var bot = new ItemId(read.Text(pairs[i].Bot, $"{at}.bot"));
+            var program = new ProgramId(read.Text(pairs[i].Program, $"{at}.program"));
+            if (!state.LaunchPrograms.TryAdd(bot, program))
+            {
+                errors.Add(new SaveError($"{at}.bot", $"'{bot}' already has a launch program."));
+            }
         }
     }
 
@@ -1191,6 +1229,7 @@ public static class WorldSave
         };
 
         RestorePrograms(dto.Programs, state, read, errors);
+        RestoreLaunchPrograms(dto.LaunchPrograms, state, read, errors);
 
         if (progress is not null)
         {
@@ -1244,6 +1283,12 @@ public static class WorldSave
                 mission.Manifest.Add(new ItemAmount(
                     new ItemId(read.Text(manifest[j].Item, $"{at}.manifest[{j}].item")),
                     read.Value(manifest[j].Quantity, $"{at}.manifest[{j}].quantity")));
+            }
+
+            var crew = read.List(m.Crew, $"{at}.crew");
+            for (var j = 0; j < crew.Count; j++)
+            {
+                mission.Crew.Add(ReadProgram(crew[j], $"{at}.crew[{j}]", read, errors)!);
             }
 
             state.Missions.Missions.Add(mission);
@@ -1980,6 +2025,48 @@ public static class WorldSave
                     errors.Add(new SaveError(
                         $"{at}.manifest[{j}].item", $"no item '{mission.Manifest[j].Item}' in the catalog loaded."));
                 }
+            }
+
+            // Each bay's copy must still be a program the language can run, for the bot the mission carries; the
+            // crew is one program per bot at a field and none elsewhere, or the run would fly a crew nobody launched.
+            var bots = mission.Manifest.Where(a => catalog.Item(a.Item) is { Bot: true }).Sum(a => a.Quantity) / Units.MilliPerUnit;
+            var field = catalog.Stratum(mission.Target) is { Field: not null } && bots > 0;
+            if (mission.Crew.Count != (field ? bots : 0))
+            {
+                errors.Add(new SaveError($"{at}.crew",
+                    $"names {mission.Crew.Count} programs for a crew of {(field ? bots : 0)} that flies one each."));
+            }
+
+            for (var j = 0; j < mission.Crew.Count; j++)
+            {
+                var flown = mission.Crew[j];
+                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All)
+                    .Select(f => new SaveError($"{at}.crew[{j}].{f.Path}", f.Message)));
+                if (!flown.For.IsBot || mission.Manifest.All(a => a.Item != flown.For.Bot))
+                {
+                    errors.Add(new SaveError($"{at}.crew[{j}].for", $"is for {flown.For}, which is not the bot this trip carries."));
+                }
+            }
+        }
+
+        // A launch program for a bot or a program that is gone would send the next crew on nothing.
+        var launch = state.LaunchPrograms.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToList();
+        for (var i = 0; i < launch.Count; i++)
+        {
+            var (bot, id) = (launch[i].Key, launch[i].Value);
+            if (catalog.Item(bot) is not { Bot: true })
+            {
+                errors.Add(new SaveError($"launchPrograms[{i}].bot", $"no bot '{bot}' in the catalog loaded."));
+            }
+            else if (state.ProgramOf(catalog, id) is not { } program)
+            {
+                errors.Add(new SaveError($"launchPrograms[{i}].program", id.IsWritten
+                    ? $"no program '{id}' in this save."
+                    : $"no program '{id}' in the catalog loaded."));
+            }
+            else if (program.For != Programs.ProgramFor.OfBot(bot))
+            {
+                errors.Add(new SaveError($"launchPrograms[{i}].program", $"program '{id}' is for {program.For}, and '{bot}' is not one."));
             }
         }
 

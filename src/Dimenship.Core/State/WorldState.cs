@@ -93,6 +93,19 @@ public sealed class WorldState
     public FacilityProgram? ProgramOf(ContentCatalog catalog, FacilityInstance facility) =>
         facility.Program is { } program ? ProgramOf(catalog, program) : null;
 
+    /// <summary>
+    /// The program each type of bot launches on, where the player chose one (mining bot programs spec, Decision 7):
+    /// what a bay of the launch screen starts on, and what a launch that names no programs flies. Only what the player
+    /// set is held; a bot with none set launches on the first of its programs the catalog ships
+    /// (<see cref="LaunchProgramOf"/>), so a program shipped later reaches a campaign that never chose. Deleting the
+    /// program drops its entry, so the next launch falls back rather than naming nothing.
+    /// </summary>
+    public Dictionary<ItemId, ProgramId> LaunchPrograms { get; } = new();
+
+    /// <summary>The program a bot of this type launches on: the one the player set, else its first shipped one, else null.</summary>
+    public ProgramId? LaunchProgramOf(ContentCatalog catalog, ItemId bot) =>
+        LaunchPrograms.TryGetValue(bot, out var set) ? set : catalog.FirstProgramFor(ProgramFor.OfBot(bot))?.Id;
+
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>
         Programs.Written.Count == 0 ? catalog.Programs : catalog.Programs.Concat(Programs.Written).ToList();

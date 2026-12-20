@@ -1,11 +1,11 @@
 {
-  "saveVersion": 9,
+  "saveVersion": 10,
   "contentVersion": "0.3.0",
-  "savedAtTick": 1624,
+  "savedAtTick": 1644,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 1624,
+      "tick": 1644,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 520800
+              "amount": 528800
             },
             {
               "item": "mission_dock_construction_unit",
@@ -65,7 +65,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 18400
+              "amount": 10400
             }
           ]
         },
@@ -181,7 +181,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 42,
+            "head": 44,
             "measured": 594,
             "working": [
               10,
@@ -226,9 +226,9 @@
               10,
               10,
               10,
+              10,
+              10,
               4,
-              10,
-              10,
               10,
               10,
               10,
@@ -707,7 +707,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 42,
+            "head": 44,
             "measured": 594,
             "working": [
               0,
@@ -814,9 +814,9 @@
               10,
               10,
               10,
+              10,
+              10,
               4,
-              10,
-              10,
               10,
               10,
               10,
@@ -1762,7 +1762,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 42,
+            "head": 44,
             "measured": 594,
             "working": [
               0,
@@ -1869,9 +1869,9 @@
               10,
               10,
               10,
+              10,
+              10,
               4,
-              10,
-              10,
               10,
               10,
               10,
@@ -3345,7 +3345,7 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 27,
+            "head": 29,
             "measured": 598,
             "working": [
               0,
@@ -3437,9 +3437,9 @@
               10,
               10,
               10,
+              10,
+              10,
               8,
-              10,
-              10,
               10,
               10,
               10,
@@ -4778,8 +4778,8 @@
           "completedRuns": 27,
           "runActive": true,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 400,
-          "energyChargedThisRun": 243,
+          "workDoneThisRun": 2400,
+          "energyChargedThisRun": 1460,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -5023,8 +5023,8 @@
           "runAwaitingDeposit": false,
           "workDoneThisRun": 0,
           "energyChargedThisRun": 0,
-          "movedQuantity": 520800,
-          "loadedQuantity": 521600,
+          "movedQuantity": 528800,
+          "loadedQuantity": 529600,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -5514,6 +5514,41 @@
               "quantity": 1000
             }
           ],
+          "crew": [
+            {
+              "id": "nearest_rock",
+              "label": "Nearest Rock",
+              "for": "extraction_bot",
+              "rules": [
+                {
+                  "rule": "return",
+                  "body": [
+                    {
+                      "if": "carries_cargo",
+                      "then": [
+                        {
+                          "return": "craft"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "target",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "nearest"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
           "destination": "dock_a_hold",
           "rngStream": 0
         },
@@ -5532,6 +5567,7 @@
               "quantity": 1000
             }
           ],
+          "crew": [],
           "destination": "dock_a_hold",
           "rngStream": 0
         },
@@ -5543,11 +5579,79 @@
           "dock": "dock_a",
           "group": [],
           "departedAtTick": 1361,
-          "arrivesAtTick": 1491,
+          "arrivesAtTick": 1514,
           "manifest": [
             {
               "item": "extraction_bot",
               "quantity": 2000
+            }
+          ],
+          "crew": [
+            {
+              "id": "nearest_rock",
+              "label": "Nearest Rock",
+              "for": "extraction_bot",
+              "rules": [
+                {
+                  "rule": "return",
+                  "body": [
+                    {
+                      "if": "carries_cargo",
+                      "then": [
+                        {
+                          "return": "craft"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "target",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "nearest"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nearest_rock",
+              "label": "Nearest Rock",
+              "for": "extraction_bot",
+              "rules": [
+                {
+                  "rule": "return",
+                  "body": [
+                    {
+                      "if": "carries_cargo",
+                      "then": [
+                        {
+                          "return": "craft"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "target",
+                  "body": [
+                    {
+                      "if": "no_target",
+                      "then": [
+                        {
+                          "target": "nearest"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "destination": "dock_a_hold",
@@ -6610,15 +6714,6 @@
         {
           "tick": 1491,
           "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 3
-          }
-        },
-        {
-          "tick": 1491,
-          "category": "Logistics",
           "code": "PostponeInsufficientSource",
           "subject": "extractor_out",
           "data": {}
@@ -6650,6 +6745,15 @@
           "data": {
             "run": 26,
             "task": 1
+          }
+        },
+        {
+          "tick": 1514,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 3
           }
         },
         {
@@ -6744,6 +6848,7 @@
         ]
       }
     ],
+    "launchPrograms": [],
     "robots": {
       "nextRobotId": 0,
       "robots": []

@@ -42,8 +42,21 @@ public abstract record Command;
 /// defaults to one, so every launch issued before crews existed, the demo's included, is the same
 /// command it was.
 /// </para>
+/// <para>
+/// <paramref name="Programs"/> is what each bay flies at a rock field, in bay order (mining bot programs spec,
+/// Decision 7). Null or empty gives every bay its bot type's launch program; given, there is one per bot, each for the
+/// site's bot type, or the launch is refused before anything changes. A site that is no field takes none.
+/// </para>
 /// </summary>
-public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots = 1) : Command;
+public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots = 1, IReadOnlyList<ProgramId>? Programs = null)
+    : Command;
+
+/// <summary>
+/// Sets the program every bay of this type of bot starts on at the launch screen, and that a launch naming no programs
+/// flies (mining bot programs spec, Decision 7). Refused for an item that is no bot, a bot with no programs, and a
+/// program that is not for it.
+/// </summary>
+public sealed record SetLaunchProgram(ItemId Bot, ProgramId Program) : Command;
 
 /// <summary>
 /// Calls a launch back while its craft is still preparing on the pad: the bots go back into the

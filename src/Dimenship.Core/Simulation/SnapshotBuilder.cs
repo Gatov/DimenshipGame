@@ -215,7 +215,7 @@ internal sealed class SnapshotBuilder
                         or MissionPhase.Inbound
                         ? m.ArrivesAtTick
                         : null,
-                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m)))
+                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m), _resolve.RunOf(m)))
                 .ToList(),
             _state.StoryLocks,
             _state.StoryFlags.ToList())
@@ -223,11 +223,30 @@ internal sealed class SnapshotBuilder
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Orders = Orders(deliveries),
             Programs = _state.AllPrograms(_catalog),
+            LaunchPrograms = LaunchPrograms(),
             UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
             Needs = _needs.All(),
         };
+    }
+
+    /// <summary>
+    /// The program each type of bot with any program launches on, resolved (<see cref="WorldState.LaunchProgramOf"/>),
+    /// in the catalog's item order.
+    /// </summary>
+    private IReadOnlyDictionary<ItemId, ProgramId> LaunchPrograms()
+    {
+        var launch = new Dictionary<ItemId, ProgramId>();
+        foreach (var item in _catalog.Items)
+        {
+            if (item.Bot && _state.LaunchProgramOf(_catalog, item.Id) is { } id)
+            {
+                launch[item.Id] = id;
+            }
+        }
+
+        return launch;
     }
 
     /// <summary>

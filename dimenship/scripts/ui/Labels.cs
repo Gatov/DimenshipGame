@@ -143,10 +143,10 @@ public static class Labels
     };
 
     /// <summary>
-    /// A mission's phase word, followed while its bot works a sortie site by the sortie it is on
-    /// (<c>WORKING · SORTIE 2/4</c>). The sortie is read off the same working permille the Missions
-    /// feed's scene reads (<see cref="TripClock"/>, then <see cref="MissionSorties"/>), so a pad's
-    /// card and the feed never name two different sorties for one craft.
+    /// A mission's phase word, followed while its crew works a rock field by the rocks cut and the cargo landed
+    /// (<c>WORKING · 2/4 ROCKS · 4,000/8,000</c>). The count is read off the same working permille the Missions
+    /// feed's scene reads (<see cref="TripClock"/>, then <see cref="MissionProgress"/>), so a pad's
+    /// card and the feed never count a craft's rocks differently.
     /// </summary>
     public static string Phase(MissionState mission, long tick)
     {
@@ -154,12 +154,12 @@ public static class Labels
         if (mission.Phase != MissionPhase.Working
             || ShellContent.Catalog.Stratum(mission.Site) is not { } site
             || TripClock.Of(mission, site, tick, 0) is not { } moment
-            || MissionSorties.Of(mission.Work, mission.Phase, moment.PhasePermille) is not { } sorties)
+            || MissionProgress.Of(mission, moment.PhasePermille) is not { } progress)
         {
             return word;
         }
 
-        return $"{word} · {TripHeader.Sortie(sorties)}";
+        return $"{word} · {TripHeader.Progress(progress)}";
     }
 
     /// <summary>

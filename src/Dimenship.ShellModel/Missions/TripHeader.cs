@@ -1,23 +1,37 @@
+using System.Globalization;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
-/// The sortie under way as words, <c>SORTIE 2/4</c>, from <see cref="MissionSorties"/>: one wording
-/// for the pad's card (<c>WORKING · SORTIE 2/4</c>) and the Missions feed's header, so the two never
-/// name a sortie differently for one craft. What is mined is not here: the feed shows it on its
-/// cargo bar. The phase word and the alarm are the caller's.
+/// A field trip's progress as words, <c>2/4 ROCKS · 4,000/8,000</c>, from <see cref="MissionProgress"/>: one wording
+/// for the pad's card (<c>WORKING · 2/4 ROCKS · 4,000/8,000</c>) and the Missions feed's header, so the two never count a
+/// craft's rocks differently (mining bot programs spec, Decision 9). The phase word and the alarm are the caller's, as
+/// they were beside the sorties this replaced.
 /// <para>
-/// A crew past one bot is named after the count, <c>SORTIE 2/4 · 2 BOTS</c> (launch holoscreen spec,
-/// step B), because a count that jumps by two a round reads as a skipped sortie unless the header
-/// says two fly at once. One bot is not named, so a one-bot trip reads as it always did.
+/// The crew is not named: the rocks a run cuts are counted whoever cut them, and the lanes on the scene show how many
+/// bots fly. Quantities are whole units grouped by thousands, with any fraction kept, so 8,000 kg reads as the
+/// economy's measure does.
 /// </para>
 /// </summary>
 public static class TripHeader
 {
-    /// <summary>The sortie under way, <c>SORTIE 2/4</c>, or <c>SORTIE 2/4 · 2 BOTS</c> for a crew.</summary>
-    public static string Sortie(SortieReading reading) =>
-        reading.Bots > 1
-            ? $"SORTIE {reading.Current}/{reading.Count} · {reading.Bots} BOTS"
-            : $"SORTIE {reading.Current}/{reading.Count}";
+    /// <summary>The rocks cut of those the run cuts, and what has landed in the craft of what it lands.</summary>
+    public static string Progress(RunProgress progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        var rocks = progress.Rocks == 1 ? "ROCK" : "ROCKS";
+        return $"{progress.RocksCut}/{progress.Rocks} {rocks} · {Grouped(progress.Landed)}/{Grouped(progress.Hold)}";
+    }
+
+    /// <summary><c>4,000</c> for 4,000,000 milli-units, <c>1.5</c> for 1,500: the whole part grouped, the fraction compact.</summary>
+    private static string Grouped(long milliUnits)
+    {
+        var compact = Units.FormatCompact(milliUnits);
+        var point = compact.IndexOf('.');
+        var whole = point < 0 ? compact : compact[..point];
+        var grouped = long.Parse(whole, CultureInfo.InvariantCulture).ToString("N0", CultureInfo.InvariantCulture);
+        return point < 0 ? grouped : grouped + compact[point..];
+    }
 }

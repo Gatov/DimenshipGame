@@ -188,8 +188,8 @@ public sealed partial class FlightPlanStage : Control
 
     /// <summary>
     /// Draws one refresh of the composer: the bays, the site and its trip. <paramref name="lanes"/> is
-    /// how many bots fly in each round, one entry per round (<see cref="SiteWork.SortiesIn"/>), which
-    /// the ring draws as lanes. A bay whose face is unchanged is not refreshed and a site already bound
+    /// how many bots fly in each round, one entry per round, which the ring draws as lanes: one round of the crew at a
+    /// rock field, whose bots fly the whole work at once. A bay whose face is unchanged is not refreshed and a site already bound
     /// is not bound again, so a snapshot that moved nothing on the screen redraws nothing.
     /// </summary>
     public void Show(
@@ -220,7 +220,7 @@ public sealed partial class FlightPlanStage : Control
             _siteName.Text = site.Label.ToUpperInvariant();
 
             // The site's scene with nobody on it: a preview of where the craft goes, not a trip.
-            _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), MissionScene.NoWork);
+            _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), null);
             relayout = true;
         }
 
@@ -235,8 +235,8 @@ public sealed partial class FlightPlanStage : Control
             _estimate = estimate;
             _out.Text = $"OUT {TripBar.Clock(estimate.Out)}";
             _back.Text = $"BACK {TripBar.Clock(estimate.Back)}";
-            _work.Text = site.Sortie is { } sortie
-                ? $"WORK {TripBar.Clock(estimate.Work)} · {estimate.Rounds} ROUNDS × {TripBar.Clock(sortie.Ticks)}"
+            _work.Text = site.Field is not null
+                ? $"WORK {TripBar.Clock(estimate.Work)} · {estimate.Rounds} {(estimate.Rounds == 1 ? "LOAD" : "LOADS")} A BOT AT MOST"
                 : $"ON SITE {TripBar.Clock(estimate.Work)}";
             relayout = true;
         }

@@ -823,7 +823,7 @@ internal sealed class StorageMath
 
             if (padHold && mission.Destination == storage.Id)
             {
-                reserved += VolumeOf(storage, ReturnedYield(mission));
+                reserved += VolumeOf(storage, _resolve.MostYieldsOf(mission));
             }
 
             if (hangar && HangarOf(mission) == storage.Id)
@@ -843,8 +843,9 @@ internal sealed class StorageMath
     public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) => mission.Manifest;
 
     /// <summary>
-    /// What an expedition brings home to its pad's hold: what its site yields, as
-    /// <see cref="SiteWork.YieldsOf"/> caps it by the craft's hold on the pad it launched from. The
+    /// What an expedition brings home to its pad's hold: what its crew's run lands at a rock field, or a timed site's
+    /// yields (<c>Resolver.YieldsOf</c>). The hold keeps room for the most the site can land until then
+    /// (<see cref="ReturningVolume"/>), which this never passes. The
     /// bots are not in it: they land in the hangar (<see cref="ReturnedBots"/>), because a pad's
     /// hold accepts no bot, and a return that tried to land one there would wait in
     /// <see cref="MissionPhase.Unloading"/> for ever. A site the catalog has lost yields nothing

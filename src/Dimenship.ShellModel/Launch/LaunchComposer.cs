@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
@@ -23,8 +24,8 @@ public sealed record HangarBot(ItemId Item, int Free, bool Taken, string? Note);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks: the same numbers the kernel will step, so
-/// the screen never promises a trip the craft does not fly. <see cref="Rounds"/> is the rounds the
-/// crew flies at a mining site (<see cref="SiteWork.Rounds"/>) and 1 at a timed one.
+/// the screen never promises a trip the craft does not fly. <see cref="Rounds"/> is the most loads one bot of the crew
+/// brings to the craft in the run its programs fly at a rock field (<see cref="SiteRun"/>), and 1 at a timed site.
 /// <see cref="OneBotTotal"/> is the same trip flown by one bot, the ghost a bigger crew is measured
 /// against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// </summary>
@@ -97,7 +98,6 @@ public sealed class LaunchComposer
     public const string SavesNoTime = "SAVES NO TIME";
 
     private readonly ContentCatalog _catalog;
-    private readonly long? _craftHold;
     private readonly int _craftBays;
     private readonly FacilityArchetype? _dock;
     private readonly IReadOnlyList<ItemId> _bots;
@@ -124,7 +124,6 @@ public sealed class LaunchComposer
         Title = $"LAUNCH · PAD {index + 1}";
         var archetype = catalog.Facility(facility.Archetype);
         _dock = archetype;
-        _craftHold = archetype?.CraftHold;
 
         // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).
         _craftBays = Math.Max(1, archetype?.CraftBays ?? 1);
@@ -244,12 +243,15 @@ public sealed class LaunchComposer
     {
         get
         {
-            var work = SiteWork.Of(Site, _craftHold, Math.Max(1, Crew));
-            var one = SiteWork.Of(Site, _craftHold);
+            var crew = Math.Max(1, Crew);
+            var run = RunOf(crew);
+            var work = SiteWork.Of(Site, run, crew);
+            var one = SiteWork.Of(Site, RunOf(1), 1);
             var legs = SimulationEngine.LaunchPreparationTicks + (2 * Site.TransitTicks);
+            var loads = run is null ? 1 : Math.Max(1, run.Bots.Max(bot => bot.Count(leg => leg.Kind == LegKind.Unload)));
             return new TripEstimate(
                 SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, work.WorkTicks, Site.TransitTicks,
-                Site.Sortie is null ? 1 : work.Rounds, legs + one.WorkTicks);
+                loads, legs + one.WorkTicks);
         }
     }
 
@@ -439,7 +441,28 @@ public sealed class LaunchComposer
     /// a sortie site's rounds unchanged, or a timed site, whose work is the same for any crew.
     /// </summary>
     private bool AddsNoRound(int ordinal) =>
-        SiteWork.Of(Site, _craftHold, ordinal).WorkTicks == SiteWork.Of(Site, _craftHold, ordinal - 1).WorkTicks;
+        SiteWork.Of(Site, RunOf(ordinal), ordinal).WorkTicks >= SiteWork.Of(Site, RunOf(ordinal - 1), ordinal - 1).WorkTicks;
+
+    /// <summary>
+    /// The run <paramref name="bots"/> of the site's bot would fly at a rock field, each on its type's launch program
+    /// (<see cref="WorldSnapshot.LaunchPrograms"/>, or the first the catalog ships before the first refresh): the
+    /// kernel's own <see cref="SiteRun.Of"/>, so the estimate is the trip flown. Null at a timed site, and for a bot no
+    /// program is for.
+    /// </summary>
+    private SiteRun? RunOf(int bots)
+    {
+        if (Site.Field is null || SiteBot is not { } bot || LaunchProgram(bot) is not { } program)
+        {
+            return null;
+        }
+
+        return SiteRun.Of(Site, _dock, Enumerable.Repeat(new CrewMember(bot, program), Math.Max(1, bots)).ToList(), _catalog);
+    }
+
+    private FacilityProgram? LaunchProgram(ItemId bot) =>
+        _snapshot is not null && _snapshot.LaunchPrograms.TryGetValue(bot, out var id)
+            ? _snapshot.Program(id)
+            : _catalog.FirstProgramFor(ProgramFor.OfBot(bot));
 
     /// <summary>A new kind or site forgets every LEAVE EMPTY and every fill, which were choices about the old one.</summary>
     private void Reselect()

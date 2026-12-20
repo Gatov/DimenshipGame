@@ -64,7 +64,7 @@ public sealed partial class MissionCard : PanelContainer
     /// of it: the mark follows the attention on its own, and the attention changes neither the words
     /// nor the scene.
     /// </summary>
-    private (MissionId Mission, MissionPhase Phase, int Sortie)? _standing;
+    private (MissionId Mission, MissionPhase Phase, int Rocks)? _standing;
 
     /// <summary>The latest event the events card last worded, so an unchanged one is not worded again.</summary>
     private SimEvent? _lastEvent;
@@ -186,7 +186,7 @@ public sealed partial class MissionCard : PanelContainer
 
         var site = ShellContent.Catalog.Stratum(mission.Site);
         var moment = site is null ? null : TripClock.Of(mission, site, tick, 0);
-        var sortie = moment is null ? 0 : MissionSorties.Of(mission.Work, moment.Phase, moment.PhasePermille)?.Current ?? 0;
+        var sortie = moment is null ? 0 : MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille)?.RocksCut ?? 0;
 
         _mark.Attention = feed.Attention;
         if (_bar is not null)
@@ -244,12 +244,12 @@ public sealed partial class MissionCard : PanelContainer
 
     private void Bind(MissionState mission, StratumDefinition? site)
     {
-        var timeline = site is null ? null : DemoTimelines.For(site.Id, mission.Work);
+        var timeline = site is null ? null : DemoTimelines.For(site.Id, mission.Run);
         _hasScene = _scene is not null && site is not null && timeline is not null;
 
         if (_hasScene)
         {
-            _scene!.Bind(site!, timeline!, mission.Work);
+            _scene!.Bind(site!, timeline!, mission.Run);
         }
 
         ApplySceneVisibility();

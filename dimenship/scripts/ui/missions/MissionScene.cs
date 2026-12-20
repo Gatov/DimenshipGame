@@ -230,7 +230,7 @@ public sealed partial class MissionScene : Control
     private MissionTimeline? _timeline;
 
     /// <summary>The bound trip's work, which a moment's rock wear is read against (<see cref="RockWear.At"/>).</summary>
-    private SiteWork _work = NoWork;
+    private SiteRun? _run;
 
     /// <summary>
     /// The place each worked rock is cut from, by the rock's place: a cut's own stand-off, read off the
@@ -498,11 +498,6 @@ public sealed partial class MissionScene : Control
     public (int X, int Y)? Interest =>
         _art is not null && _pose is { PatrolInFocus: true, Patrol: { } patrol } ? At(patrol) : Focus;
 
-    /// <summary>
-    /// The work of a scene bound with no trip (the launch screen's previews of a site): no sorties, so
-    /// every rock stands whole and none is worn.
-    /// </summary>
-    public static SiteWork NoWork { get; } = new(0, 0, 0, null, 0);
 
     /// <summary>
     /// Lays the scene out for one trip to <paramref name="site"/>, acted out by
@@ -510,11 +505,13 @@ public sealed partial class MissionScene : Control
     /// does the scene change, and checking a scene's places against a timeline every frame would
     /// be the same answer sixty times a second.
     /// </summary>
-    public void Bind(StratumDefinition site, MissionTimeline timeline, SiteWork work)
+    /// <paramref name="run"/> is the trip's run at a rock field, which wears its rocks, and null for a scene bound with
+    /// no trip (the launch screen's previews of a site) or a timed site, where every rock stands whole.
+    public void Bind(StratumDefinition site, MissionTimeline timeline, SiteRun? run)
     {
         _site = site;
         _timeline = timeline;
-        _work = work;
+        _run = run;
         Problem = null;
 
         // Which sortie cuts each rock and from where, so a rock's wear and its pieces' stand-off are
@@ -717,16 +714,14 @@ public sealed partial class MissionScene : Control
     {
         if (_timeline is not null)
         {
-            Present(moment, RockWear.At(moment, _work, _timeline), CraftShift.Of(moment));
+            Present(moment, RockWear.At(moment, _run), CraftShift.Of(moment));
         }
     }
 
     /// <summary>
     /// Draws <paramref name="moment"/> with the rocks worn to <paramref name="wear"/> and the craft at
-    /// <paramref name="craft"/>: the feed's, whose wear and shift are read from real time and not from
-    /// the moment it draws (<see cref="PacedSortie.Frame"/>, <see cref="CraftShift.At"/>), which is what
-    /// lets its loop repeat the miner's moves while the rock goes on breaking up, and a shift last
-    /// 1.2 real seconds whatever the transit's length.
+    /// <paramref name="craft"/>: the feed's, whose shift is read from real time and not from the moment it draws
+    /// (<see cref="CraftShift.At"/>), which is what lets a shift last 1.2 real seconds whatever the transit's length.
     /// </summary>
     public void Present(TripMoment moment, RockWear wear, CraftShift craft)
     {

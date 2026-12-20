@@ -68,6 +68,12 @@ public sealed record WorldStateDto
     /// <summary>The programs the player wrote, in the order written (version 9). Required, and empty when there are none.</summary>
     public IReadOnlyList<WrittenProgramDto>? Programs { get; init; }
 
+    /// <summary>
+    /// The program each type of bot launches on, where the player set one, sorted by bot (version 10). Required, and
+    /// empty when none was set.
+    /// </summary>
+    public IReadOnlyList<LaunchProgramDto>? LaunchPrograms { get; init; }
+
     public RobotsDto? Robots { get; init; }
 
     /// <summary>
@@ -303,6 +309,15 @@ public sealed record WrittenProgramDto
     public string? For { get; init; }
 
     public IReadOnlyList<RuleDto>? Rules { get; init; }
+}
+
+/// <summary>The program one type of bot launches on (version 10).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record LaunchProgramDto
+{
+    public string? Bot { get; init; }
+
+    public string? Program { get; init; }
 }
 
 /// <summary>A room's batch: the job, the kits called, and the runs started from them (version 7).</summary>
@@ -595,6 +610,12 @@ public sealed record MissionDto
     public long? ArrivesAtTick { get; init; }
 
     public IReadOnlyList<ItemAmountDto>? Manifest { get; init; }
+
+    /// <summary>
+    /// Each bay's program as it launched, whole, in the written programs' form (version 10). Required, and empty at a
+    /// site whose bots run none.
+    /// </summary>
+    public IReadOnlyList<WrittenProgramDto>? Crew { get; init; }
 
     public string? Destination { get; init; }
 

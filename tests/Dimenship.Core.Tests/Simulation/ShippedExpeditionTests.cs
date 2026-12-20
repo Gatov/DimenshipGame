@@ -60,10 +60,15 @@ public class ShippedExpeditionTests
         Assert.That(rift.Label, Is.EqualTo("Shallow Rift"));
         Assert.That(rift.Kind, Is.EqualTo(MissionKind.Mining));
         Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 1_000) }));
-        Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 8_000_000) }));
+        Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 16_000_000) }),
+            "the rocks' total, twice what a hold carries home");
         Assert.That(rift.TransitTicks, Is.EqualTo(20));
-        Assert.That(rift.Sortie, Is.EqualTo(new SortiePlan(Load: 2_000_000, Ticks: 40)), "the work is authored as sorties");
+        Assert.That(rift.Field!.Rocks.Select(r => r.DistanceMm / 1000), Is.EqualTo(new long[] { 60, 85, 125, 160, 205, 215, 265, 300 }));
+        Assert.That(rift.Field.Rocks.Select(r => r.Load), Is.All.EqualTo(2_000_000));
+        Assert.That((rift.Field.CutTicks, rift.Field.UnloadTicks, rift.Field.WorkLimit), Is.EqualTo((16L, 2L, 600L)));
         Assert.That(rift.WorkTicks, Is.Null);
+        Assert.That(Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!.Speed, Is.EqualTo(10_000), "10 m a tick");
+        Assert.That(DockCraftHold, Is.EqualTo(8_000_000), "a full hold is what a trip landed before the field");
     }
 
     [Test]
@@ -84,25 +89,85 @@ public class ShippedExpeditionTests
     {
         foreach (var site in Shipped.Catalog.Strata)
         {
-            Assert.That(SiteWork.Of(site, DockCraftHold).WorkTicks, Is.GreaterThan(site.TransitTicks),
+            Assert.That(WorkAt(site, 1), Is.GreaterThan(site.TransitTicks),
                 $"{site.Id}: the demo reads as a trip to somewhere worth the visit");
         }
     }
 
     [Test]
-    public void TheShippedRift_IsFourSorties_AndStillTwoHundredTenTicks()
+    public void TheShippedRift_OnNearestRock_IsStillTwoHundredTenTicks()
     {
         var rift = Shipped.Catalog.Stratum(DefaultVessel.ShallowRift)!;
-        var work = SiteWork.Of(rift, DockCraftHold);
 
-        Assert.That(work.Sorties, Is.EqualTo(4));
-        Assert.That(work.WorkTicks, Is.EqualTo(160));
-        Assert.That(work.Amount, Is.EqualTo(8_000_000));
-        Assert.That(SimulationEngine.LaunchPreparationTicks + 2 * rift.TransitTicks + work.WorkTicks, Is.EqualTo(210),
+        Assert.That(WorkAt(rift, 1), Is.EqualTo(160));
+        Assert.That(SimulationEngine.LaunchPreparationTicks + 2 * rift.TransitTicks + WorkAt(rift, 1), Is.EqualTo(210),
             "the trip the demo's checkpoints were recorded against");
     }
 
-    private static long? DockCraftHold => Shipped.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold;
+    [Test]
+    public void OneBot_ToTheRift_LandsInTwoHundredTenTicks_WithEightThousandKilograms()
+    {
+        var engine = PadWithBots(1);
+        var mixBefore = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
+
+        Assert.That(TripOf(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift)), Is.EqualTo(210));
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
+    }
+
+    [Test]
+    public void TwoBots_OnTheDefault_LandIn153Ticks()
+    {
+        var engine = PadWithBots(2);
+
+        Assert.That(TripOf(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, 2)), Is.EqualTo(153));
+    }
+
+    [Test]
+    public void TwoBots_OnSpreadOut_LandIn136Ticks()
+    {
+        var engine = PadWithBots(2);
+        var written = engine.Execute(new AddProgram(
+            Core.Programs.ProgramFor.OfBot(DefaultVessel.ExtractionBot), "Spread Out", FieldVessel.SpreadOut));
+        var spread = ((CommandAccepted)written).Program!.Value;
+
+        Assert.That(TripOf(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, 2, new[] { spread, spread })),
+            Is.EqualTo(136));
+    }
+
+    private static long? DockCraftHold => DockArchetype.CraftHold;
+
+    private static FacilityArchetype DockArchetype => Shipped.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!;
+
+    /// <summary>The work at a site for a crew on the launch program: a field's run, or a timed site's ticks.</summary>
+    private static long WorkAt(StratumDefinition site, int bots) =>
+        site.Field is null
+            ? site.WorkTicks!.Value
+            : SiteRun.Of(site, DockArchetype,
+                Enumerable.Repeat(new CrewMember(site.Requires[0].Item, Shipped.Catalog.Program(new ProgramId("nearest_rock"))!), bots).ToList(),
+                Shipped.Catalog).WorkTicks;
+
+    /// <summary>A new campaign with the first pad built and this many Extraction Bots free in the hangar.</summary>
+    private static SimulationEngine PadWithBots(int bots)
+    {
+        var engine = Shipped.Engine();
+        ShippedPads.Build(engine, DefaultVessel.DockA);
+        for (var made = 1; made <= bots; made++)
+        {
+            var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, DefaultVessel.ExtractionBot)!.Request;
+            Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
+            var want = made * 1_000L;
+            ShippedPads.AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, DefaultVessel.ExtractionBot) == want);
+        }
+
+        return engine;
+    }
+
+    private static long TripOf(SimulationEngine engine, LaunchExpedition launch)
+    {
+        var result = engine.Execute(launch);
+        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        return FieldVessel.UntilDelivered(engine);
+    }
 
     [Test]
     public void BothBots_AreOneFactoryRun_AndUnlockedOnANewCampaign()

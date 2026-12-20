@@ -97,9 +97,48 @@ public sealed partial class SimulationEngine
                 : $"{string.Join(", ", runBy.SkipLast(1))} and {runBy[^1]} run {program.Label}.");
         }
 
+        // A trip away flies its own copy, so it never holds a program back. A bot type that launched on it falls back to
+        // its first shipped program, rather than naming one that is gone.
         State.Programs.Forget(id);
+        foreach (var bot in State.LaunchPrograms.Where(p => p.Value == id).Select(p => p.Key).ToList())
+        {
+            State.LaunchPrograms.Remove(bot);
+        }
+
         Snapshot = AfterCommand();
     }
+
+    /// <summary>
+    /// Sets what every bay of <paramref name="bot"/>'s type starts on at launch (mining bot programs spec, Decision 7).
+    /// Refused for an item that is no bot, a bot no program is for, and a program for anything else; a refusal changes
+    /// nothing. Setting the shipped default is held like any other choice.
+    /// </summary>
+    public void SetLaunchProgram(ItemId bot, ProgramId id)
+    {
+        var item = Catalog.Item(bot) ?? throw new ArgumentException($"No item '{bot}' in the catalog.");
+        if (!item.Bot)
+        {
+            throw new ArgumentException($"{item.Label} is no bot; only a bot flies a program.");
+        }
+
+        if (State.AllPrograms(Catalog).All(p => p.For != ProgramFor.OfBot(bot)))
+        {
+            throw new ArgumentException($"{item.Label} runs no program.");
+        }
+
+        var program = RequireProgram(id);
+        if (program.For != ProgramFor.OfBot(bot))
+        {
+            throw new ArgumentException(NotFor(program, item));
+        }
+
+        State.LaunchPrograms[bot] = id;
+        Snapshot = AfterCommand();
+    }
+
+    /// <summary><c>'Basic' is no program for an Extraction Bot.</c></summary>
+    internal static string NotFor(FacilityProgram program, ItemDefinition bot) =>
+        $"'{program.Label}' is no program for {("aeiouAEIOU".Contains(bot.Label[0]) ? "an" : "a")} {bot.Label}.";
 
     private FacilityProgram RequireProgram(ProgramId id) =>
         State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");

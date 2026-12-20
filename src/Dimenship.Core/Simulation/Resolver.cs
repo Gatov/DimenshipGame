@@ -23,6 +23,8 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     private readonly Dictionary<ExecutorId, FacilityInstance> _facilitiesById =
         state.Vessel.Facilities.ToDictionary(f => f.Id);
 
+    private readonly Dictionary<MissionId, SiteRun> _runs = new();
+
     /// <summary>
     /// What <paramref name="mission"/> does at its site, from the craft's hold on the pad it
     /// launched from (<see cref="SiteWork"/>). The one place a mission's pad is found for it, so the
@@ -31,7 +33,33 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// either as drift before this is read.
     /// </summary>
     public SiteWork WorkOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, CraftHoldOf(mission), CrewOf(mission)) : SiteWork.None;
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission), CrewOf(mission)) : SiteWork.None;
+
+    /// <summary>
+    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="SiteRun"/>): each bay's bot, from the
+    /// manifest, flying the program the mission copied at its launch. Null at a site that is no field, or that the
+    /// catalog has lost. Kept once worked out, keyed by mission, because the snapshot reads it every tick and nothing
+    /// it is made of can change once the craft has left: the site and the pad are the catalog's and the programs are
+    /// the mission's own copies. The cache is an index rebuilt from state, never saved.
+    /// </summary>
+    public SiteRun? RunOf(Mission mission)
+    {
+        if (_runs.TryGetValue(mission.Id, out var known))
+        {
+            return known;
+        }
+
+        if (catalog.Stratum(mission.Target) is not { Field: not null } site)
+        {
+            return null;
+        }
+
+        var bot = mission.Manifest.Select(a => a.Item).FirstOrDefault(i => catalog.Item(i) is { Bot: true });
+        var crew = bot is { } miner ? mission.Crew.Select(p => new CrewMember(miner, p)).ToList() : new List<CrewMember>();
+        var run = SiteRun.Of(site, PadArchetypeOf(mission), crew, catalog);
+        _runs[mission.Id] = run;
+        return run;
+    }
 
     /// <summary>
     /// How many bots <paramref name="mission"/> carries: the whole bots in its manifest, and one
@@ -52,12 +80,25 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         return bots == 0 ? 1 : (int)(bots / Units.MilliPerUnit);
     }
 
-    /// <summary>What lands from <paramref name="mission"/>'s site, as <see cref="SiteWork.YieldsOf"/> caps it.</summary>
+    /// <summary>
+    /// What lands from <paramref name="mission"/>'s site: a field's run's cargo, a timed site's yields whole. Nothing
+    /// for a site the catalog has lost.
+    /// </summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is { } site ? SiteWork.YieldsOf(site, CraftHoldOf(mission)) : Array.Empty<ItemAmount>();
+        catalog.Stratum(mission.Target) is not { } site ? Array.Empty<ItemAmount>()
+        : RunOf(mission) is { } run ? new[] { new ItemAmount(run.Item, run.Landed) }
+        : site.Yields;
 
-    private long? CraftHoldOf(Mission mission) =>
-        _facilitiesById.TryGetValue(mission.Dock, out var pad) ? Archetype(pad).CraftHold : null;
+    /// <summary>
+    /// What the pad's hold keeps room for while <paramref name="mission"/> is away: the most its site can land
+    /// (<see cref="SiteWork.MostYields"/>), whatever the crew's programs do, which is what the launch checked room for.
+    /// Asked of the catalog alone, so the room held back never waits on a run being worked out.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> MostYieldsOf(Mission mission) =>
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.MostYields(site, PadArchetypeOf(mission)) : Array.Empty<ItemAmount>();
+
+    private FacilityArchetype? PadArchetypeOf(Mission mission) =>
+        _facilitiesById.TryGetValue(mission.Dock, out var pad) ? catalog.Facility(pad.Archetype) : null;
 
     public FacilityArchetype Archetype(FacilityInstance facility) =>
         catalog.Facility(facility.Archetype)

@@ -67,7 +67,9 @@ public class ShippedBalanceTests
         var catalog = Shipped.Catalog;
         var unfinished = Shipped.DefaultVessel.Unfinished!;
         var rift = catalog.Stratum(DefaultVessel.ShallowRift)!;
-        var trip = rift.Yields.Single(y => y.Item == DefaultVessel.MatterMix).Quantity;
+        // A trip lands the most the craft's hold carries home: the field holds twice that.
+        var dock = catalog.Facility(new FacilityArchetypeId("mission_dock"));
+        var trip = SiteWork.MostYields(rift, dock).Single(y => y.Item == DefaultVessel.MatterMix).Quantity;
 
         var rock = InMatterMix(catalog, unfinished.Material, Fraction.Of(unfinished.Prices[0]));
 

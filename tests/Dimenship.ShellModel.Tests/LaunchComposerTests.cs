@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -165,7 +166,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void FillingBayTwo_SendsTwo_AndSavesEightyTicks()
+    public void FillingBayTwo_SendsTwo_AndSaves57Ticks()
     {
         var vessel = VesselWith(ExtractionBot, ExtractionBot);
         var composer = Composer(DockA);
@@ -175,11 +176,10 @@ public class LaunchComposerTests
         Assert.That(composer.Fill(2, ExtractionBot), Is.True);
 
         Assert.That(composer.Command!.Bots, Is.EqualTo(2));
-        Assert.That(composer.Estimate.Rounds, Is.EqualTo(2));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(130));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(153), "two bots on Nearest Rock work 103 ticks");
         Assert.That(composer.Estimate.OneBotTotal, Is.EqualTo(210));
-        Assert.That(composer.Estimate.Saving, Is.EqualTo(80));
-        Assert.That(composer.Bays[1].Note, Is.Null, "a second bot halves the rounds, so it saves time");
+        Assert.That(composer.Estimate.Saving, Is.EqualTo(57));
+        Assert.That(composer.Bays[1].Note, Is.Null, "a second bot fetches rocks the first would have, so it saves time");
     }
 
     [Test]
@@ -256,7 +256,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void AThirdBotThatAddsNoRound_SavesNoTime()
+    public void AThirdBotThatSpeedsNothingUp_SavesNoTime()
     {
         var shipped = Vessel.Catalog;
         var catalog = shipped with
@@ -274,8 +274,14 @@ public class LaunchComposerTests
         Assert.That(composer.Fill(2, ExtractionBot), Is.True);
         Assert.That(composer.Fill(3, ExtractionBot), Is.True);
 
-        // Four sorties: one bot flies four rounds, two fly two, and three still fly two.
-        Assert.That(composer.Estimate.Rounds, Is.EqualTo(2));
+        // On Nearest Rock a third bot shaves 103 ticks of work to 99, so it is not marked.
+        Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, null }));
+
+        // On Spread Out two bots work 86 and three 88: the third takes a rock the two would have fetched sooner.
+        var spread = engine.Execute(new AddProgram(ProgramFor.OfBot(ExtractionBot), "Spread Out", Runs.SpreadOut.Rules));
+        engine.Execute(new SetLaunchProgram(ExtractionBot, ((CommandAccepted)spread).Program!.Value));
+        composer.Refresh(engine.Snapshot);
+        Assert.That(composer.Estimate.Work, Is.EqualTo(88));
         Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, "SAVES NO TIME" }));
         Assert.That(LaunchComposer.SavesNoTime, Is.EqualTo("SAVES NO TIME"));
         Assert.That(engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>(), "the kernel takes three");
@@ -432,17 +438,16 @@ public class LaunchComposerTests
     public void TheEstimate_IsTheTripTheKernelWillFly()
     {
         var composer = Composer(DockA);
-        var craftHold = Vessel.Catalog.Facility(Vessel.Scenario.Facilities.Single(f => f.Id == DockA).Archetype)!.CraftHold;
 
         Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 160, 20, 4, 210)));
         Assert.That(composer.Estimate.Total, Is.EqualTo(210));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, craftHold))));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, Runs.Of(1), 1))));
 
         composer.ChooseKind(MissionKind.Investigation);
 
         Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 1, 250)));
         Assert.That(composer.Estimate.Total, Is.EqualTo(250));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, craftHold))));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, null, 1))));
     }
 
     [Test]

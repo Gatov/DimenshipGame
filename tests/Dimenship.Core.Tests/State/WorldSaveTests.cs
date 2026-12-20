@@ -423,9 +423,9 @@ public class WorldSaveTests
     public void ASaveMadeWithTwoBotsAway_LandsBothInTheHangar_AfterLoading()
     {
         // The save is made in Outbound, before the work has a length: the Working phase's end is
-        // worked out when the craft arrives, from the crew the reloaded manifest names and nowhere
-        // else. A load that lost the count would fly the work a round at a time with one bot and
-        // land on another tick (four rounds, 210 ticks, and not two, 130).
+        // worked out when the craft arrives, from the crew the reloaded manifest and programs name and
+        // nowhere else. A load that lost a bot would fly the field with one and land on another tick
+        // (160 ticks of work, a 210-tick trip, and not 103 and 153).
         var catalog = Shipped.Catalog;
         var original = Launched(bots: 2);
         var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
@@ -437,7 +437,7 @@ public class WorldSaveTests
         var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
         Assert.That(loaded.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: saved before the work");
         Assert.That(loaded.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
-        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(80), "two rounds of forty");
+        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(103), "two bots on Nearest Rock");
 
         foreach (var engine in new[] { original, loaded })
         {
@@ -449,7 +449,7 @@ public class WorldSaveTests
         }
 
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
-        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(130), "two rounds, not four");
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(153), "two bots, not one");
         Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
             "both bots are home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
@@ -1222,7 +1222,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(9));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(10));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1234,12 +1234,13 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 9 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 10 only."));
     }
 
     [TestCase(1)]
     [TestCase(4)]
     [TestCase(5)]
+    [TestCase(9)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1253,7 +1254,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 9 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 10 only."),
             }));
     }
 

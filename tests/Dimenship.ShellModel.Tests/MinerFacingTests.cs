@@ -21,10 +21,7 @@ public class MinerFacingTests
     private static readonly IReadOnlyDictionary<string, (int X, int Y)> Places = SceneArtSerializer.Load(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", "shallow_rift.json"))).Art!.Places;
 
-    private static MissionTimeline Rift(int bots = 1) => DemoTimelines.Rift(SiteWork.Of(
-        Vessel.Catalog.Stratum(new StratumId("shallow_rift"))!,
-        Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!.CraftHold,
-        bots));
+    private static MissionTimeline Rift(int bots = 1) => DemoTimelines.Rift(Runs.Of(bots));
 
     private static double Angle(Leg leg, Facing facing) =>
         StageMarks.FacingAngle(Places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille);

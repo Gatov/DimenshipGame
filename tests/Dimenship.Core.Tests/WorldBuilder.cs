@@ -216,15 +216,6 @@ internal sealed class WorldBuilder
         return this;
     }
 
-    /// <summary>A sortie site: its work is as many sorties of <paramref name="sortie"/> as carry its one yield.</summary>
-    public WorldBuilder Stratum(
-        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
-        ItemAmount yield, long transitTicks, SortiePlan sortie, int botLimit = 1)
-    {
-        _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, botLimit, sortie));
-        return this;
-    }
-
     /// <summary>A rock field site (mining bot programs spec, Decision 1): its yield is the rocks' total.</summary>
     public WorldBuilder Stratum(
         StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
