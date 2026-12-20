@@ -66,6 +66,9 @@ public sealed record ItemDto
     /// <summary>Optional, false when absent: at most one item is Scrap.</summary>
     public bool? Scrap { get; init; }
 
+    /// <summary>Millimetres a tick. Required on a bot a rock field site is crewed by.</summary>
+    public long? Speed { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -292,6 +295,9 @@ public sealed record StratumDto
     /// <summary>A sortie site's one sortie, authored instead of <see cref="WorkTicks"/>.</summary>
     public SortieDto? Sortie { get; init; }
 
+    /// <summary>A rock field, authored instead of <see cref="WorkTicks"/> or a sortie.</summary>
+    public RockFieldDto? Field { get; init; }
+
     public long? EnergyCost { get; init; }
 
     public long? HazardPermille { get; init; }
@@ -486,6 +492,28 @@ public sealed record ScenarioFile
     public IReadOnlyList<ScenarioTransferDto>? InitialTransfers { get; init; }
 
     public string? Notes { get; init; }
+}
+
+/// <summary>A rock field: its rocks, nearest first, and how long a cut and an unload take.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RockFieldDto
+{
+    public IReadOnlyList<RockDto>? Rocks { get; init; }
+
+    public long? CutTicks { get; init; }
+
+    public long? UnloadTicks { get; init; }
+
+    public long? WorkLimit { get; init; }
+}
+
+/// <summary>One rock: whole metres from the craft, and its load in milli-units.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RockDto
+{
+    public long? Distance { get; init; }
+
+    public long? Load { get; init; }
 }
 
 /// <summary>One sortie of a sortie site: the load a bot carries home and the ticks a round trip takes.</summary>

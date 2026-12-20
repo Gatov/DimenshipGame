@@ -1,0 +1,207 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Core.Tests.Programs;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Content;
+
+/// <summary>
+/// A rock field's trip worked out from the crew's programs (mining bot programs spec, Decisions 1 to 6), on the
+/// shipped numbers: rocks at 60, 85, 125, 160, 205, 215, 265 and 300 m of 2,000 kg each, a 16-tick cut, a 2-tick
+/// unload, a 600-tick limit, a bot at 10 m a tick and an 8,000 kg hold. The pinned results are the plan's.
+/// </summary>
+public class SiteRunTests
+{
+    private static readonly ItemId Bot = new("extraction_bot");
+    private static readonly ItemId MatterMix = new("matter_mix");
+    private static readonly long[] Distances = { 60, 85, 125, 160, 205, 215, 265, 300 };
+
+    private static readonly RockField Field = new(
+        Distances.Select(d => new Rock(d * 1000, 2000000)).ToList(), CutTicks: 16, UnloadTicks: 2, WorkLimit: 600);
+
+    private static readonly ContentCatalog Catalog = new WorldBuilder()
+        .Item(Bot, bot: true, speed: 10000)
+        .Item(MatterMix)
+        .Stratum(new StratumId("rift"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
+            new ItemAmount(MatterMix, 16000000), transitTicks: 25, Field, botLimit: 2)
+        .Catalog();
+
+    private static StratumDefinition Rift => Catalog.Stratum(new StratumId("rift"))!;
+
+    private static FacilityArchetype Dock(long hold) => new(
+        new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", hold, 2);
+
+    private static FacilityProgram NearestRock => SpecPrograms.NearestRock;
+
+    private static FacilityProgram SpreadOut => NearestRock with
+    {
+        Id = new ProgramId("user:1"),
+        Label = "Spread Out",
+        Rules = new[]
+        {
+            NearestRock.Rules[0],
+            new ProgramRule(RuleKind.Target, new RuleStep[]
+            {
+                SpecPrograms.If(new FactHolds(Fact.HasNoTarget),
+                    new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)) }),
+            }),
+        },
+    };
+
+    private static FacilityProgram ReturnOnly => NearestRock with { Rules = new[] { NearestRock.Rules[0] } };
+
+    private static FacilityProgram TargetOnly => NearestRock with { Rules = new[] { NearestRock.Rules[1] } };
+
+    private static SiteRun Run(long hold, params FacilityProgram[] programs) =>
+        SiteRun.Of(Rift, Dock(hold), programs.Select(p => new CrewMember(Bot, p)).ToList(), Catalog);
+
+    private static IEnumerable<SiteRun> EveryRun()
+    {
+        yield return Run(8000000, NearestRock);
+        yield return Run(8000000, NearestRock, NearestRock);
+        yield return Run(8000000, SpreadOut, SpreadOut);
+        yield return Run(8000000, ReturnOnly);
+        yield return Run(8000000, TargetOnly);
+        yield return Run(3000000, NearestRock);
+    }
+
+    [Test]
+    public void OneBot_OnNearestRock_Works160Ticks_AndFillsTheHold()
+    {
+        var run = Run(8000000, NearestRock);
+
+        Assert.That(run.WorkTicks, Is.EqualTo(160));
+        Assert.That(run.Landed, Is.EqualTo(8000000));
+        Assert.That(run.Item, Is.EqualTo(MatterMix));
+        Assert.That(run.CutOrder, Is.EqualTo(new[] { 1, 2, 3, 4 }));
+        Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.HoldFull }));
+    }
+
+    [Test]
+    public void TwoBots_OnNearestRock_Work103Ticks_AndBay2WaitsAtRock1()
+    {
+        var run = Run(8000000, NearestRock, NearestRock);
+
+        Assert.That(run.WorkTicks, Is.EqualTo(103));
+        Assert.That(run.Landed, Is.EqualTo(8000000));
+        Assert.That(run.Report, Does.Contain(new RunNote(RunNoteKind.Waited, 2, 1, 1, 16, 0)));
+        Assert.That(run.Bots[1].Take(2), Is.EqualTo(new[]
+        {
+            new BotLeg(LegKind.Fly, 0, 6, 0, 1, 0),
+            new BotLeg(LegKind.Wait, 6, 22, 1, 1, 0),
+        }));
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.Waited, 2, 1, 1, 16, 0)),
+            Is.EqualTo("BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT"));
+    }
+
+    [Test]
+    public void TwoBots_OnSpreadOut_Work86Ticks_AndNeverWait()
+    {
+        var run = Run(8000000, SpreadOut, SpreadOut);
+
+        Assert.That(run.WorkTicks, Is.EqualTo(86));
+        Assert.That(run.Landed, Is.EqualTo(8000000));
+        Assert.That(run.Report.Select(n => n.Kind), Has.No.Member(RunNoteKind.Waited));
+        Assert.That(run.Bots[1][0], Is.EqualTo(new BotLeg(LegKind.Fly, 0, 9, 0, 2, 0)));
+    }
+
+    [Test]
+    public void OneBot_OnSpreadOut_IsOneBotOnNearestRock()
+    {
+        Assert.That(Run(8000000, SpreadOut).WorkTicks, Is.EqualTo(160));
+    }
+
+    [Test]
+    public void NoTargetRule_NobodyLeaves_AndTheReportSaysWhy()
+    {
+        var run = Run(8000000, ReturnOnly);
+
+        Assert.That((run.WorkTicks, run.Landed), Is.EqualTo((0L, 0L)));
+        Assert.That(run.Report.Select(n => (n.Kind, n.Bay)), Does.Contain((RunNoteKind.NeverLeft, 1)));
+        Assert.That(RunNote.Text(run.Report.First(n => n.Kind == RunNoteKind.NeverLeft)),
+            Is.EqualTo("BOT 1 NEVER LEFT: NO RULE GAVE IT A TARGET"));
+    }
+
+    [Test]
+    public void NoReturnRule_IsRecalledAtTheWorkLimit_AndLandsWhatItCarries()
+    {
+        var run = Run(8000000, TargetOnly);
+
+        Assert.That(run.Landed, Is.EqualTo(2000000));
+        Assert.That(run.WorkTicks, Is.GreaterThan(600));
+        Assert.That(run.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.WorkLimit).And.Contain(RunNoteKind.HeldCargo));
+        Assert.That(RunNote.Text(run.Report.First(n => n.Kind == RunNoteKind.WorkLimit)),
+            Is.EqualTo("RECALLED AT THE WORK LIMIT"));
+
+        // It never cuts a second load over the first (Review Focus 5).
+        Assert.That(run.Bots[0].Count(l => l.Kind == LegKind.Cut), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ASmallHold_CapsWhatLands()
+    {
+        var run = Run(3000000, NearestRock);
+
+        Assert.That(run.Landed, Is.EqualTo(2000000));
+        Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.HoldFull }));
+        Assert.That(run.CutOrder, Is.EqualTo(new[] { 1 }));
+    }
+
+    [Test]
+    public void EveryBotsLegs_TileTheWork_AndEndDocked() => Assert.Multiple(() =>
+    {
+        foreach (var run in EveryRun())
+        {
+            foreach (var legs in run.Bots)
+            {
+                var at = 0L;
+                foreach (var leg in legs)
+                {
+                    Assert.That(leg.Start, Is.EqualTo(at), $"a gap or overlap at {at}");
+                    Assert.That(leg.End, Is.GreaterThan(leg.Start));
+                    at = leg.End;
+                }
+
+                Assert.That(at, Is.EqualTo(run.WorkTicks));
+                if (legs.Count > 0)
+                {
+                    Assert.That(legs[^1].To, Is.EqualTo(0), "the last leg ends at the craft");
+                }
+            }
+        }
+    });
+
+    [Test]
+    public void TheSameInputs_GiveTheSameRun()
+    {
+        var first = Run(8000000, NearestRock, NearestRock);
+        var second = Run(8000000, NearestRock, NearestRock);
+
+        Assert.That(second.WorkTicks, Is.EqualTo(first.WorkTicks));
+        Assert.That(second.Landed, Is.EqualTo(first.Landed));
+        Assert.That(second.CutOrder, Is.EqualTo(first.CutOrder));
+        Assert.That(second.Report, Is.EqualTo(first.Report));
+        Assert.That(second.Bots.Zip(first.Bots).All(p => p.First.SequenceEqual(p.Second)), Is.True);
+    }
+
+    [Test]
+    public void MostLanded_IsTheLeastOfTheRocksAndTheHold()
+    {
+        Assert.That(SiteRun.MostLanded(Rift, Dock(8000000)), Is.EqualTo(8000000));
+        Assert.That(SiteRun.MostLanded(Rift, Dock(20000000)), Is.EqualTo(16000000));
+        Assert.That(SiteRun.MostLanded(Rift, null), Is.EqualTo(16000000));
+    }
+
+    [Test]
+    public void TheShortNote_NamesTheRocksNoBotTargeted()
+    {
+        var note = new RunNote(RunNoteKind.Short, 0, 0, 0, 0, 4000000, new[] { 5, 6, 7, 8 });
+
+        Assert.That(RunNote.Text(note), Is.EqualTo("4,000 KG SHORT: NO BOT TARGETED ROCKS 5 TO 8"));
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.HoldFull, 0, 0, 0, 0, 0)), Is.EqualTo("THE HOLD IS FULL"));
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.HeldCargo, 1, 0, 0, 40, 0)),
+            Is.EqualTo("BOT 1 HELD CARGO 40 S: NO RULE RETURNS IT"));
+    }
+}

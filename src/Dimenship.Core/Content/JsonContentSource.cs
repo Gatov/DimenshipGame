@@ -229,7 +229,7 @@ public sealed class JsonContentSource : IContentSource
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
         var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, errors);
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, itemList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
@@ -376,6 +376,19 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
+            // A bot's, for a field site's flights; anything else has nowhere to fly.
+            if (dto.Speed is { } speed)
+            {
+                if (bot == false)
+                {
+                    errors.Add(new ContentError(path, $"{at}.speed", "is for a bot; nothing else flies."));
+                }
+                else if (speed <= 0)
+                {
+                    errors.Add(new ContentError(path, $"{at}.speed", $"is {speed}; it has to be positive."));
+                }
+            }
+
             if (errors.Count > before || id is null || label is null || capacity is null || bot is null
                 || unit is null)
             {
@@ -411,7 +424,7 @@ public sealed class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, dto.Speed));
         }
 
         return result;
@@ -764,7 +777,8 @@ public sealed class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
-        StrataFile file, string path, HashSet<ItemId> items, HashSet<ItemId> bots, List<ContentError> errors)
+        StrataFile file, string path, HashSet<ItemId> items, HashSet<ItemId> bots, IReadOnlyList<ItemDefinition> itemList,
+        List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
@@ -776,7 +790,7 @@ public sealed class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var transit = Positive(dto.TransitTicks, path, $"{at}.transitTicks", errors);
-            var (work, sortie, workValid) = Work(dto, path, at, errors);
+            var (work, sortie, field, workValid) = Work(dto, path, at, errors);
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
@@ -834,6 +848,27 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
+            if (field is not null && dto.Yields?.Count != 1)
+            {
+                errors.Add(new ContentError(path, $"{at}.yields", "a field site yields exactly one item."));
+                workValid = false;
+            }
+            else if (field is not null && yields.Count == 1 && yields[0].Quantity != field.Rocks.Sum(r => r.Load))
+            {
+                errors.Add(new ContentError(path, $"{at}.yields",
+                    $"is {yields[0].Quantity}; a field site yields its rocks' total, {field.Rocks.Sum(r => r.Load)}."));
+                workValid = false;
+            }
+
+            // A field's trip is flights between rocks, at the bot's own speed.
+            if (field is not null && requires is [var crew] && bots.Contains(crew.Item)
+                && itemList.FirstOrDefault(i => i.Id == crew.Item) is { Speed: null })
+            {
+                errors.Add(new ContentError(path, $"{at}.requires[0]",
+                    $"'{crew.Item}' has no speed; a bot that goes to a field site flies, and its item says how fast."));
+                workValid = false;
+            }
+
             if (id is null || label is null || kind is null || dto.Requires is null || transit is null
                 || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid)
             {
@@ -842,7 +877,7 @@ public sealed class JsonContentSource : IContentSource
 
             result.Add(new StratumDefinition(
                 new StratumId(id), label, kind.Value, requires, yields, transit.Value,
-                work, energy.Value, hazard.Value, botLimit.Value, sortie, dto.Unlock));
+                work, energy.Value, hazard.Value, botLimit.Value, sortie, dto.Unlock, field));
         }
 
         return result;
@@ -890,17 +925,29 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// A site's work, authored exactly one way: <c>workTicks</c> for a timed site or
-    /// <c>sortie</c> for a sortie site. Both, or neither, is an error naming the site, never a
-    /// silent choice of one, because the two say different things about how long the craft is away.
+    /// A site's work, authored exactly one way: <c>workTicks</c> for a timed site, <c>sortie</c> for a sortie
+    /// site or <c>field</c> for a rock field. Two, or none, is an error naming the site, never a silent choice of
+    /// one, because each says something different about how long the craft is away.
     /// </summary>
-    private static (long? Work, SortiePlan? Sortie, bool Valid) Work(
+    private static (long? Work, SortiePlan? Sortie, RockField? Field, bool Valid) Work(
         StratumDto dto, string path, string at, List<ContentError> errors)
     {
+        if (dto.Field is not null && (dto.WorkTicks is not null || dto.Sortie is not null))
+        {
+            errors.Add(new ContentError(path, $"{at}.field", "a site authors workTicks, sortie or field, only one."));
+            return (null, null, null, false);
+        }
+
         if (dto.WorkTicks is not null && dto.Sortie is not null)
         {
             errors.Add(new ContentError(path, $"{at}.sortie", "a site authors workTicks or sortie, not both."));
-            return (null, null, false);
+            return (null, null, null, false);
+        }
+
+        if (dto.Field is { } field)
+        {
+            var rocks = Field(field, path, $"{at}.field", errors);
+            return rocks is null ? (null, null, null, false) : (null, null, rocks, true);
         }
 
         if (dto.Sortie is { } sortie)
@@ -908,18 +955,61 @@ public sealed class JsonContentSource : IContentSource
             var load = Positive(sortie.Load, path, $"{at}.sortie.load", errors);
             var ticks = Positive(sortie.Ticks, path, $"{at}.sortie.ticks", errors);
             return load is null || ticks is null
-                ? (null, null, false)
-                : (null, new SortiePlan(load.Value, ticks.Value), true);
+                ? (null, null, null, false)
+                : (null, new SortiePlan(load.Value, ticks.Value), null, true);
         }
 
         if (dto.WorkTicks is null)
         {
-            errors.Add(new ContentError(path, $"{at}.workTicks", "is required, unless the site authors a sortie."));
-            return (null, null, false);
+            errors.Add(new ContentError(path, $"{at}.workTicks", "is required, unless the site authors a sortie or a field."));
+            return (null, null, null, false);
         }
 
         var work = Positive(dto.WorkTicks, path, $"{at}.workTicks", errors);
-        return (work, null, work is not null);
+        return (work, null, null, work is not null);
+    }
+
+    /// <summary>
+    /// A rock field (mining bot programs spec, Decision 1): 1 to <see cref="SiteWork.MaxSorties"/> rocks, each a whole
+    /// number of metres away and a positive load, listed nearest first because that order is each rock's number and
+    /// the tiebreak between equals; and a positive cut, unload and work limit. Metres become millimetres here, so the
+    /// kernel flies in one unit.
+    /// </summary>
+    private static RockField? Field(RockFieldDto dto, string path, string at, List<ContentError> errors)
+    {
+        var before = errors.Count;
+        var cut = Positive(dto.CutTicks, path, $"{at}.cutTicks", errors);
+        var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
+        var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
+        if (dto.Rocks is not { Count: > 0 and <= SiteWork.MaxSorties })
+        {
+            errors.Add(new ContentError(path, $"{at}.rocks",
+                $"lists {dto.Rocks?.Count ?? 0} rocks; a field has 1 to {SiteWork.MaxSorties}."));
+            return null;
+        }
+
+        var rocks = new List<Rock>();
+        for (var j = 0; j < dto.Rocks.Count; j++)
+        {
+            var distance = Positive(dto.Rocks[j].Distance, path, $"{at}.rocks[{j}].distance", errors);
+            var load = Positive(dto.Rocks[j].Load, path, $"{at}.rocks[{j}].load", errors);
+            if (distance is null || load is null)
+            {
+                continue;
+            }
+
+            if (rocks.Count > 0 && distance.Value * 1000 < rocks[^1].DistanceMm)
+            {
+                errors.Add(new ContentError(path, $"{at}.rocks[{j}].distance",
+                    $"is nearer than rock {j}; a field lists its rocks nearest first."));
+            }
+
+            rocks.Add(new Rock(distance.Value * 1000, load.Value));
+        }
+
+        return errors.Count > before || cut is null || unload is null || limit is null
+            ? null
+            : new RockField(rocks, cut.Value, unload.Value, limit.Value);
     }
 
     /// <summary>

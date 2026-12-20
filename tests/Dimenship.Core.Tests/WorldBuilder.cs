@@ -77,7 +77,7 @@ internal sealed class WorldBuilder
     }
 
     public WorldBuilder Item(
-        ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null)
+        ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null, long? speed = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -89,7 +89,7 @@ internal sealed class WorldBuilder
         }
 
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot));
+            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Speed: speed));
         return this;
     }
 
@@ -222,6 +222,16 @@ internal sealed class WorldBuilder
         ItemAmount yield, long transitTicks, SortiePlan sortie, int botLimit = 1)
     {
         _strata.Add(new StratumDefinition(id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, botLimit, sortie));
+        return this;
+    }
+
+    /// <summary>A rock field site (mining bot programs spec, Decision 1): its yield is the rocks' total.</summary>
+    public WorldBuilder Stratum(
+        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        ItemAmount yield, long transitTicks, RockField field, int botLimit = 1)
+    {
+        _strata.Add(new StratumDefinition(
+            id, id.Value, kind, requires, new[] { yield }, transitTicks, null, 0, 0, botLimit, Field: field));
         return this;
     }
 

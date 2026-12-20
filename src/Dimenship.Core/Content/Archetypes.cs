@@ -33,9 +33,14 @@ namespace Dimenship.Core.Content;
 /// every counted item a factory consumes must say what a piece weighs, and the loader refuses one
 /// that does not; a weighed item may not carry one, because a kilogram already weighs a kilogram.
 /// </para>
+/// <para>
+/// <paramref name="Speed"/> is how far a bot flies in a tick, in millimetres (mining bot programs spec, Decision 1). It
+/// is the bot type's and not a fitting's while loadouts are a mock. The loader requires it on a bot a rock field site
+/// is crewed by, because a field's trip is flights between rocks and a bot with no speed would never arrive.
+/// </para>
 /// </summary>
 public sealed record ItemDefinition(
-    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null)
+    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null, long? Speed = null)
 {
     /// <summary>
     /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity
@@ -245,7 +250,8 @@ public sealed record StratumDefinition(
     long HazardPermille,
     int BotLimit,
     SortiePlan? Sortie = null,
-    string? Unlock = null);
+    string? Unlock = null,
+    RockField? Field = null);
 
 /// <summary>
 /// One sortie of a sortie site: the <see cref="Load"/> a bot carries home from one rock, in
@@ -253,3 +259,22 @@ public sealed record StratumDefinition(
 /// craft to a rock and back takes, cutting and collecting included.
 /// </summary>
 public sealed record SortiePlan(long Load, long Ticks);
+
+/// <summary>
+/// A rock field (mining bot programs spec, Decision 1): the rocks a crew's programs choose among, nearest first, and the
+/// times a cut and an unload take. A site that authors one has no <see cref="StratumDefinition.WorkTicks"/>: its work is
+/// what <see cref="SiteRun"/> works out from the crew's programs, so the same field is quicker for a crew that spreads
+/// out. <see cref="WorkLimit"/> is when the craft recalls a crew whose program never brings it home, so a trip always
+/// ends.
+/// <para>
+/// The rocks are fixed and authored, not rolled: the run is a function of the site and the crew, and a random field would
+/// need a seed the launch saves (the spec's non-goals).
+/// </para>
+/// </summary>
+public sealed record RockField(IReadOnlyList<Rock> Rocks, long CutTicks, long UnloadTicks, long WorkLimit);
+
+/// <summary>
+/// One rock: how far it lies from the craft, in millimetres (the JSON writes whole metres), and the load it gives, in
+/// milli-units of the site's one yielded item. Its number is its place in the field, from 1.
+/// </summary>
+public sealed record Rock(long DistanceMm, long Load);

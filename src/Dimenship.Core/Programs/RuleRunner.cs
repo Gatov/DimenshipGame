@@ -82,7 +82,7 @@ public static class RuleRunner
         }
     }
 
-    private static bool Compares(long reading, Comparison compare, long value) => compare switch
+    internal static bool Compares(long reading, Comparison compare, long value) => compare switch
     {
         Comparison.LessThan => reading < value,
         Comparison.LessOrEqual => reading <= value,
