@@ -27,7 +27,7 @@ public sealed class ProgramEditor
     private readonly List<IReadOnlyList<ProgramRule>> _undo = new();
     private readonly List<IReadOnlyList<ProgramRule>> _redo = new();
 
-    private ProgramEditor(ProgramId? id, FacilityType type, string name, IReadOnlyList<ProgramRule> rules)
+    private ProgramEditor(ProgramId? id, ProgramFor type, string name, IReadOnlyList<ProgramRule> rules)
     {
         Id = id;
         Type = type;
@@ -48,7 +48,7 @@ public sealed class ProgramEditor
     /// since a job with nothing to load it is the one mistake every first program would make.
     /// <paramref name="taken"/> are the names of the others of its type.
     /// </summary>
-    public static ProgramEditor New(FacilityType type, IEnumerable<string> taken)
+    public static ProgramEditor New(ProgramFor type, IEnumerable<string> taken)
     {
         ArgumentNullException.ThrowIfNull(taken);
         var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
@@ -67,7 +67,7 @@ public sealed class ProgramEditor
     /// <summary>The program this is a draft of, or null for one the vessel has not been given yet.</summary>
     public ProgramId? Id { get; private set; }
 
-    public FacilityType Type { get; }
+    public ProgramFor Type { get; }
 
     /// <summary>
     /// The name a new program is added under. One there is already is renamed by its own command, at once and

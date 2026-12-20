@@ -134,7 +134,7 @@ public sealed record ContentCatalog(
     /// spec, Decision 8), or null for a kind no program is for, which is the extractor's. The loader refuses
     /// content whose commandable factory, reactor or pad has none.
     /// </summary>
-    public FacilityProgram? FirstProgramFor(FacilityType type)
+    public FacilityProgram? FirstProgramFor(ProgramFor type)
     {
         foreach (var program in Programs)
         {

@@ -23,7 +23,7 @@ public sealed class ProgramScreen
     private readonly ContentCatalog _catalog;
     private readonly Func<Command, CommandResult> _execute;
     private readonly Dictionary<ProgramId, ProgramEditor> _drafts = new();
-    private readonly Dictionary<FacilityType, ProgramEditor> _new = new();
+    private readonly Dictionary<ProgramFor, ProgramEditor> _new = new();
     private WorldSnapshot? _snapshot;
 
     public ProgramScreen(ContentCatalog catalog, Func<Command, CommandResult> execute)
@@ -316,7 +316,7 @@ public sealed class ProgramScreen
         Draft = draft;
     }
 
-    private IEnumerable<string> Names(FacilityType type) => _snapshot!.Programs.Where(p => p.For == type).Select(p => p.Label);
+    private IEnumerable<string> Names(ProgramFor type) => _snapshot!.Programs.Where(p => p.For == type).Select(p => p.Label);
 
     private bool Send(Command command, out CommandAccepted? accepted)
     {

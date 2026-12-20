@@ -63,7 +63,7 @@ public static class ProgramCheck
 
     /// <summary>Everything wrong with the rules, in the order the program is written; empty for one that can run.</summary>
     public static IReadOnlyList<ProgramFault> Faults(
-        FacilityType type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
+        ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
     {
         ArgumentNullException.ThrowIfNull(rules);
         var check = new Check(type, items, recipes);
@@ -88,6 +88,18 @@ public static class ProgramCheck
         FacilityType type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes) =>
         items.Where(i => recipes.Any(r => r.RequiredFacilityType == type && r.Inputs.Any(input => input.Item == i.Id))).Select(i => i.Id).ToList();
 
+    /// <summary>The most a <c>with locks</c> filter counts: a craft has fewer bays than this.</summary>
+    public const int MostLocks = 8;
+
+    /// <summary>
+    /// The kinds of rule a program for this has, in the order they are read: a bot's RETURN rules before its TARGET
+    /// rules, so a bot told to go home does not choose a rock that tick.
+    /// </summary>
+    public static IReadOnlyList<RuleKind> Rules(ProgramFor type) =>
+        type.IsBot ? new[] { RuleKind.Return, RuleKind.Target }
+        : type.Facility is { } facility ? Rules(facility)
+        : Array.Empty<RuleKind>();
+
     /// <summary>The kinds of rule a type of facility has, in the order they are read.</summary>
     public static IReadOnlyList<RuleKind> Rules(FacilityType type) => type switch
     {
@@ -105,6 +117,8 @@ public static class ProgramCheck
         SetJob or TakeOrderedWork => RuleKind.Job,
         LoadJob => RuleKind.Load,
         UnloadThis => RuleKind.Unload,
+        SetTarget => RuleKind.Target,
+        ReturnToCraft => RuleKind.Return,
         Branch => null,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no rule takes."),
     };
@@ -115,6 +129,8 @@ public static class ProgramCheck
     /// </summary>
     public static bool Fits(RuleCondition condition, RuleKind rule) => rule switch
     {
+        RuleKind.Target or RuleKind.Return => condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft },
+        _ when condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft } => false,
         RuleKind.Unload => condition is StockIs or StorageFillIs,
         RuleKind.Job => condition is not (StockCovers or FactHolds { Fact: Fact.JobNeedsMaterial or Fact.JobIsOrderedWork }),
         _ => true,
@@ -122,21 +138,21 @@ public static class ProgramCheck
 
     private sealed class Check
     {
-        private readonly FacilityType _type;
+        private readonly ProgramFor _type;
         private readonly HashSet<ItemId> _items;
         private readonly HashSet<ItemId> _products;
         private readonly HashSet<ItemId> _inputs;
         private readonly List<ProgramFault> _faults = new();
         private int _steps;
 
-        public Check(FacilityType type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
+        public Check(ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
         {
             ArgumentNullException.ThrowIfNull(items);
             ArgumentNullException.ThrowIfNull(recipes);
             _type = type;
             _items = items.Select(i => i.Id).ToHashSet();
-            _products = Products(type, items, recipes).ToHashSet();
-            _inputs = Inputs(type, items, recipes).ToHashSet();
+            _products = type.Facility is { } facility ? Products(facility, items, recipes).ToHashSet() : new HashSet<ItemId>();
+            _inputs = type.Facility is { } made ? Inputs(made, items, recipes).ToHashSet() : new HashSet<ItemId>();
         }
 
         public IReadOnlyList<ProgramFault> Faults => _faults;
@@ -203,7 +219,7 @@ public static class ProgramCheck
 
             if (RuleOf(step) is { } kind && kind != rule)
             {
-                Refuse(at, null, $"This belongs in {(kind == RuleKind.Unload ? "an" : "a")} {RuleText.Word(kind)} rule.");
+                Refuse(at, null, $"This belongs in {Article(kind)} {RuleText.Word(kind)} rule.");
                 return;
             }
 
@@ -232,6 +248,9 @@ public static class ProgramCheck
                 case LoadJob { Item: { } item }:
                     Input(item, at);
                     break;
+                case SetTarget { Locks: { Count: < 0 or > MostLocks } locks }:
+                    Refuse(at, "locks", $"A count of locks is 0 to {MostLocks}, not {locks.Count}.");
+                    break;
             }
         }
 
@@ -239,7 +258,8 @@ public static class ProgramCheck
         {
             if (!Fits(condition, rule))
             {
-                Refuse(at, "if", $"{(rule == RuleKind.Unload ? "An" : "A")} {RuleText.Word(rule)} rule cannot ask this.");
+                var article = Article(rule);
+                Refuse(at, "if", $"{char.ToUpperInvariant(article[0])}{article[1..]} {RuleText.Word(rule)} rule cannot ask this.");
                 return;
             }
 
@@ -312,5 +332,7 @@ public static class ProgramCheck
         }
 
         private void Refuse(string step, string? field, string message) => _faults.Add(new ProgramFault(step, field, message));
+
+        private static string Article(RuleKind kind) => kind == RuleKind.Unload ? "an" : "a";
     }
 }

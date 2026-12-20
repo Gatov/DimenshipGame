@@ -117,7 +117,7 @@ public sealed record SetRoomProgram(ExecutorId Room, ProgramId Program) : Comman
 /// <see cref="ProgramCheck.Faults"/> does, the first fault given with its place. A product whose recipe is still
 /// locked is <b>not</b> refused: the player may plan ahead, and the facility says it is locked.
 /// </summary>
-public sealed record AddProgram(FacilityType For, string Name, IReadOnlyList<ProgramRule> Rules) : Command;
+public sealed record AddProgram(ProgramFor For, string Name, IReadOnlyList<ProgramRule> Rules) : Command;
 
 /// <summary>
 /// Copies a program, a built-in one too, as <c>Basic v2</c>; <see cref="CommandAccepted.Program"/> is the copy's

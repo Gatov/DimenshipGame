@@ -56,6 +56,13 @@ internal static class SpecPrograms
 
     public static readonly FacilityProgram Empty = new(new("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramRule>());
 
+    /// <summary>The Extraction Bot's default (mining bot programs spec, <i>The two programs</i>).</summary>
+    public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfBot(DefaultVessel.ExtractionBot), new[]
+    {
+        new ProgramRule(RuleKind.Return, new RuleStep[] { If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }) }),
+        new ProgramRule(RuleKind.Target, new RuleStep[] { If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(RockSelector.Nearest, null) }) }),
+    });
+
     /// <summary>The design's own example of a pad program the player can write.</summary>
     public static readonly FacilityProgram UnloadBelow80 = new(new("unload_below_80"), "Unload below 80", FacilityType.MissionDock, new[]
     {
@@ -337,7 +344,7 @@ public class FacilityProgramTests
                      SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty, SpecPrograms.UnloadBelow80,
                  })
         {
-            Assert.That(Faults(program.For, program.Rules.ToArray()), Is.Empty, program.Label);
+            Assert.That(Faults(program.For.Facility!.Value, program.Rules.ToArray()), Is.Empty, program.Label);
         }
 
         Assert.That(Faults(FacilityType.Factory), Is.Empty, "a factory's program may have no rules");
@@ -438,7 +445,7 @@ public class FacilityProgramTests
     [Test]
     public void TheShippedPrograms_AreTheDesigns() => Assert.Multiple(() =>
     {
-        var design = new[] { SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty };
+        var design = new[] { SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty, SpecPrograms.NearestRock };
         var shipped = Shipped.Catalog.Programs;
 
         Assert.That(shipped.Select(p => (p.Id, p.Label, p.For)), Is.EqualTo(design.Select(p => (p.Id, p.Label, p.For))));

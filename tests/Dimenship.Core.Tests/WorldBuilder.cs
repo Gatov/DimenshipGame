@@ -287,6 +287,7 @@ internal sealed class WorldBuilder
                 },
             },
             SpecPrograms.Empty,
+            SpecPrograms.NearestRock,
         };
     }
 

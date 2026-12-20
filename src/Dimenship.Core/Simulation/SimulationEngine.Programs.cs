@@ -17,7 +17,7 @@ namespace Dimenship.Core.Simulation;
 public sealed partial class SimulationEngine
 {
     /// <summary>Keeps a program the player wrote and answers its id (<see cref="Simulation.AddProgram"/>).</summary>
-    public ProgramId AddProgram(FacilityType type, string name, IReadOnlyList<ProgramRule> rules)
+    public ProgramId AddProgram(ProgramFor type, string name, IReadOnlyList<ProgramRule> rules)
     {
         if (Catalog.FirstProgramFor(type) is null)
         {
@@ -110,10 +110,10 @@ public sealed partial class SimulationEngine
         return id.IsWritten ? program : throw new ArgumentException($"{program.Label} is built in. Clone it to change it.");
     }
 
-    private IEnumerable<string> NamesFor(FacilityType type, ProgramId? except) =>
+    private IEnumerable<string> NamesFor(ProgramFor type, ProgramId? except) =>
         State.AllPrograms(Catalog).Where(p => p.For == type && p.Id != except).Select(p => p.Label);
 
-    private void RequireName(string name, FacilityType type, ProgramId? except)
+    private void RequireName(string name, ProgramFor type, ProgramId? except)
     {
         if (ProgramCheck.NameFault(name, NamesFor(type, except)) is { } fault)
         {
@@ -121,7 +121,7 @@ public sealed partial class SimulationEngine
         }
     }
 
-    private void RequireRules(FacilityType type, IReadOnlyList<ProgramRule> rules)
+    private void RequireRules(ProgramFor type, IReadOnlyList<ProgramRule> rules)
     {
         if (ProgramCheck.Faults(type, rules, Catalog.Items, Catalog.Schematics.All).FirstOrDefault() is { } fault)
         {

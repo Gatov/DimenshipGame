@@ -69,7 +69,7 @@ public class WrittenProgramTests
         Assert.That((Running(engine, FactoryA).Label, Room(engine, FactoryA).Batch!.Kits), Is.EqualTo(("F.A", 3)));
         Assert.That((Running(engine, FactoryB).Label, Room(engine, FactoryB).Batch!.Kits), Is.EqualTo(("F.B", 5)));
         Assert.That(engine.Snapshot.Programs.Select(p => p.Label),
-            Is.EqualTo(new[] { "Basic", "Full Load", "Basic Reactor", "Empty", "F.A", "F.B" }));
+            Is.EqualTo(new[] { "Basic", "Full Load", "Basic Reactor", "Empty", "Nearest Rock", "F.A", "F.B" }));
     }
 
     [Test]

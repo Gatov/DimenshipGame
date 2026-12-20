@@ -23,6 +23,12 @@ public enum RuleKind
 
     /// <summary>Unloads a launch pad.</summary>
     Unload,
+
+    /// <summary>Chooses the rock a bot works (mining bot programs spec, Decision 2).</summary>
+    Target,
+
+    /// <summary>Sends a bot home to its craft, read before its TARGET rules.</summary>
+    Return,
 }
 
 /// <summary>
@@ -38,7 +44,7 @@ public enum RuleKind
 /// player should be warned is for the screens and not for this tree (the owner, 2026-12-19).
 /// </para>
 /// </summary>
-public sealed record FacilityProgram(ProgramId Id, string Label, FacilityType For, IReadOnlyList<ProgramRule> Rules)
+public sealed record FacilityProgram(ProgramId Id, string Label, ProgramFor For, IReadOnlyList<ProgramRule> Rules)
 {
     /// <summary>
     /// Whether any line takes work orders have for the facility. Without one an order placed here waits for ever, so
@@ -87,6 +93,30 @@ public sealed record LoadJob(ItemId? Item) : RuleStep;
 /// <summary><c>unload this</c>: what the pad's UNLOAD button does.</summary>
 public sealed record UnloadThis : RuleStep;
 
+/// <summary>Which rock a <see cref="SetTarget"/> takes, measured from where the bot stands.</summary>
+public enum RockSelector
+{
+    Nearest,
+    Farthest,
+}
+
+/// <summary>
+/// <c>with locks &lt; n</c>: only rocks whose count of <b>other</b> crew bots targeting them compares true. Other
+/// bots only, so a bot alone on a rock reads 0 and "nobody else is here" is <c>&lt; 1</c> for every bot alike.
+/// </summary>
+public readonly record struct LocksFilter(Comparison Compare, int Count);
+
+/// <summary>
+/// <c>target = nearest rock</c>, optionally <c>with locks &lt; n</c>. It is the action reached even when no rock
+/// answers it: the bot then has no target, and the lines below are not read, as a facility's <c>job =</c> for
+/// something it cannot make stops there (mining bot programs spec, Decision 2). The bot's fitting does the work on
+/// the rock; no line says "cut".
+/// </summary>
+public sealed record SetTarget(RockSelector Selector, LocksFilter? Locks) : RuleStep;
+
+/// <summary><c>return to craft</c>: fly home and unload, dropping the target.</summary>
+public sealed record ReturnToCraft : RuleStep;
+
 /// <summary>How a job's number of batches is said.</summary>
 public enum SizeKind
 {
@@ -128,6 +158,15 @@ public enum Fact
 
     /// <summary>The job came from an order.</summary>
     JobIsOrderedWork,
+
+    /// <summary>A bot has no rock as its target.</summary>
+    HasNoTarget,
+
+    /// <summary>A bot holds a cut rock's load.</summary>
+    CarriesCargo,
+
+    /// <summary>A bot is docked at its craft.</summary>
+    AtCraft,
 }
 
 /// <summary>

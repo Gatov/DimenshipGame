@@ -1,5 +1,5 @@
 {
-  "notes": "The programs a facility runs to decide what to do (docs/superpowers/specs/2026-12-18-facility-programs-design.md). Each is for one kind of facility, and the first for a kind is what that kind starts on. A program is a list of rules; a rule is of one kind (job, load or unload; a launch pad has only unload) and its body is steps. A step is exactly one verb: if (with then, and optionally else), job (product, naming an item, or ordered_work; size is batches or up_to_need, with batches, or all), load (job_needs, or item, naming one) or unload (this). The conditions are no_job, ordered_work, job_needs_material and job_is_ordered_work; need and stock (an item, compare and amount, in milli-units); stock_for (an item and batches of the job); and storage_fill (compare and percent). The loader refuses any other word, and any a rule of that kind has no meaning for, by path. The text the player reads is printed from this tree, so what is shown is what runs. A program the player writes is saved in the same form.",
+  "notes": "The programs a facility runs to decide what to do (docs/superpowers/specs/2026-12-18-facility-programs-design.md). Each is for one kind of facility, and the first for a kind is what that kind starts on. A program is a list of rules; a rule is of one kind (job, load or unload; a launch pad has only unload) and its body is steps. A step is exactly one verb: if (with then, and optionally else), job (product, naming an item, or ordered_work; size is batches or up_to_need, with batches, or all), load (job_needs, or item, naming one) or unload (this). The conditions are no_job, ordered_work, job_needs_material and job_is_ordered_work; need and stock (an item, compare and amount, in milli-units); stock_for (an item and batches of the job); and storage_fill (compare and percent). The loader refuses any other word, and any a rule of that kind has no meaning for, by path. The text the player reads is printed from this tree, so what is shown is what runs. A program the player writes is saved in the same form. A program may also be for a bot, named by its item id (docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md): its rules are return, then target, read in that order. Its steps are target (nearest or farthest, optionally with compare and locks: only rocks that many other bots of the crew target) and return (craft); its conditions are no_target, carries_cargo and at_craft, and no other. nearest_rock is the Extraction Bot's first program, so it is what a bay starts on until the player sets another.",
   "programs": [
     { "id": "basic", "label": "Basic", "for": "factory", "rules": [
       { "rule": "job", "body": [
@@ -35,6 +35,11 @@
               { "load": "item", "item": "matter_mix" } ], "else": [
               { "if": "stock_for", "item": "hydrogen", "batches": 1, "then": [
                 { "load": "item", "item": "hydrogen" } ] } ] } ] } ] } ] } ] },
-    { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] }
+    { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] },
+    { "id": "nearest_rock", "label": "Nearest Rock", "for": "extraction_bot", "rules": [
+      { "rule": "return", "body": [
+        { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] },
+      { "rule": "target", "body": [
+        { "if": "no_target", "then": [ { "target": "nearest" } ] } ] } ] }
   ]
 }

@@ -39,6 +39,12 @@ public sealed record RuleStepDto
     public string? Unload { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Target { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Return { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Item { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -55,6 +61,9 @@ public sealed record RuleStepDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? Percent { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Locks { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RuleStepDto>? Then { get; init; }
@@ -75,13 +84,17 @@ public sealed record RuleStepDto
 public static class ProgramJson
 {
     private static readonly (string Name, RuleKind Value)[] Kinds =
-        { ("job", RuleKind.Job), ("load", RuleKind.Load), ("unload", RuleKind.Unload) };
+        { ("job", RuleKind.Job), ("load", RuleKind.Load), ("unload", RuleKind.Unload), ("target", RuleKind.Target), ("return", RuleKind.Return) };
 
     private static readonly (string Name, Fact Value)[] Facts =
     {
         ("no_job", Fact.HasNoJob), ("ordered_work", Fact.HasOrderedWork),
         ("job_needs_material", Fact.JobNeedsMaterial), ("job_is_ordered_work", Fact.JobIsOrderedWork),
+        ("no_target", Fact.HasNoTarget), ("carries_cargo", Fact.CarriesCargo), ("at_craft", Fact.AtCraft),
     };
+
+    private static readonly (string Name, RockSelector Value)[] Selectors =
+        { ("nearest", RockSelector.Nearest), ("farthest", RockSelector.Farthest) };
 
     private static readonly (string Name, SizeKind Value)[] Sizes =
         { ("batches", SizeKind.Batches), ("up_to_need", SizeKind.UpToNeed), ("all", SizeKind.All) };
@@ -98,6 +111,7 @@ public static class ProgramJson
     private const string JobNeeds = "job_needs";
     private const string ItemWord = "item";
     private const string This = "this";
+    private const string Craft = "craft";
 
     /// <summary>
     /// The rules as written, or null when anything was refused. Every refusal goes to
@@ -133,6 +147,13 @@ public static class ProgramJson
         LoadJob { Item: { } item } => new RuleStepDto { Load = ItemWord, Item = item.Value },
         LoadJob => new RuleStepDto { Load = JobNeeds },
         UnloadThis => new RuleStepDto { Unload = This },
+        SetTarget target => new RuleStepDto
+        {
+            Target = Name(Selectors, target.Selector),
+            Compare = target.Locks is { } filter ? Name(Compares, filter.Compare) : null,
+            Locks = target.Locks?.Count,
+        },
+        ReturnToCraft => new RuleStepDto { Return = Craft },
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no written form."),
     };
 
@@ -184,15 +205,15 @@ public static class ProgramJson
 
         private RuleStep? Step(RuleStepDto dto, string at)
         {
-            var verbs = new[] { ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload) }
+            var verbs = new[] { ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target), ("return", dto.Return) }
                 .Where(v => v.Item2 is not null)
                 .Select(v => v.Item1)
                 .ToList();
             if (verbs.Count != 1)
             {
                 Refuse(at, verbs.Count == 0
-                    ? "names no verb; a step is one of if, job, load or unload."
-                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load or unload.");
+                    ? "names no verb; a step is one of if, job, load, unload, target or return."
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target or return.");
                 return null;
             }
 
@@ -207,6 +228,8 @@ public static class ProgramJson
                 "if" => If(dto, at),
                 "job" => Job(dto, at),
                 "load" => Load(dto, at),
+                "target" => Target(dto, at),
+                "return" => Return(dto, at),
                 _ => Unload(dto, at),
             };
         }
@@ -302,12 +325,39 @@ public static class ProgramJson
         /// Refuses every operand but those named. One beside a word that does not read it would look like part
         /// of the step and change nothing.
         /// </summary>
+        private RuleStep? Target(RuleStepDto dto, string at)
+        {
+            var filtered = dto.Compare is not null || dto.Locks is not null;
+            Only(dto, at, "target", filtered ? new[] { "compare", "locks" } : Array.Empty<string>());
+            var selector = Word(Selectors, dto.Target, $"{at}.target");
+            if (!filtered)
+            {
+                return selector is { } plain ? new SetTarget(plain, null) : null;
+            }
+
+            var compare = Compare(dto, at);
+            var count = Whole(dto.Locks, $"{at}.locks");
+            return selector is { } chosen && compare is { } by && count is { } n ? new SetTarget(chosen, new LocksFilter(by, n)) : null;
+        }
+
+        private RuleStep? Return(RuleStepDto dto, string at)
+        {
+            Only(dto, at, "return");
+            if (dto.Return == Craft)
+            {
+                return new ReturnToCraft();
+            }
+
+            Refuse($"{at}.return", $"'{dto.Return}' is nowhere to return to; it is '{Craft}'.");
+            return null;
+        }
+
         private void Only(RuleStepDto dto, string at, string word, params string[] fields)
         {
             foreach (var (name, value) in new (string, object?)[]
                      {
                          ("item", dto.Item), ("compare", dto.Compare), ("amount", dto.Amount),
-                         ("size", dto.Size), ("batches", dto.Batches), ("percent", dto.Percent),
+                         ("size", dto.Size), ("batches", dto.Batches), ("percent", dto.Percent), ("locks", dto.Locks),
                      })
             {
                 if (!fields.Contains(name))

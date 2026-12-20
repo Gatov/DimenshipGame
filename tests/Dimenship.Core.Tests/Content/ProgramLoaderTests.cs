@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -108,6 +109,44 @@ public class ProgramLoaderTests
             tree.Load().Errors.Any(e => e.File == ContentTree.Programs && e.Path.EndsWith(".item", StringComparison.Ordinal)),
             Is.True);
     }
+
+    private const string BotItems = """
+        {
+          "items": [
+            { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg" },
+            { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
+            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "unit": "count" }
+          ]
+        }
+        """;
+
+    private const string BotRules =
+        """[ { "rule": "return", "body": [ { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] }, { "rule": "target", "body": [ { "if": "no_target", "then": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] } ]""";
+
+    private static ContentLoadResult WithBotProgram(string kind) =>
+        ContentTree.Valid()
+            .Write(ContentTree.Items, BotItems)
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "{{kind}}", "rules": {{BotRules}} }, {{Reactors}} ] }""")
+            .Load();
+
+    [Test]
+    public void ABotProgram_Loads_ForAnItemThatIsABot()
+    {
+        // The tree makes no digger, which the items file is refused for; the programs file has nothing wrong with it.
+        var result = WithBotProgram("digger");
+
+        Assert.That(result.Errors.Where(e => e.File == ContentTree.Programs).Select(e => e.ToString()), Is.Empty);
+    }
+
+    [Test]
+    public void AProgramFor_AnItemThatIsNoBot_IsRefused() => AssertRefusedAt(WithBotProgram("ore"), "programs[0].for");
+
+    [Test]
+    public void AProgramFor_AnUnknownWord_IsRefused() => AssertRefusedAt(WithBotProgram("spaceship"), "programs[0].for");
+
+    [Test]
+    public void ATargetRule_IsRefused_OnAFactoryProgram() =>
+        AssertRefusedAt(WithRules("""{ "rule": "target", "body": [ { "target": "nearest" } ] }""", "factory"), "programs[0].rules[0].rule");
 
     [Test]
     public void AnUnknownField_IsRefused_WhenTheFileIsParsed()

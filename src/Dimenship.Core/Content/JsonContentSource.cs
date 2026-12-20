@@ -256,6 +256,34 @@ public sealed class JsonContentSource : IContentSource
         FacilityTypes.Where(t => ProgramCheck.HasPrograms(t.Value)).ToDictionary(t => t.Key, t => t.Value);
 
     /// <summary>
+    /// What a program's <c>for</c> names: a kind of facility by its type word, or a bot by its item id (mining bot
+    /// programs spec, Decision 2). An item that is no bot, and any other word, is an error naming the path.
+    /// </summary>
+    private static ProgramFor? ProgramKindOf(
+        string? word, IReadOnlyList<ItemDefinition> items, string path, string at, List<ContentError> errors)
+    {
+        if (word is not null && ProgramKinds.TryGetValue(word, out var facility))
+        {
+            return ProgramFor.Of(facility);
+        }
+
+        if (word is not null && items.FirstOrDefault(i => i.Id.Value == word) is { } item)
+        {
+            if (item.Bot)
+            {
+                return ProgramFor.OfBot(item.Id);
+            }
+
+            errors.Add(new ContentError(path, at, $"'{word}' is an item and no bot; a program is for a kind of facility or a bot."));
+            return null;
+        }
+
+        return Named(ProgramKinds, "kind of facility or bot a program can be for", word, path, at, errors) is { } named
+            ? ProgramFor.Of(named)
+            : null;
+    }
+
+    /// <summary>
     /// The programs (facility programs spec, Decisions 1 and 8), in file order. Each
     /// says which kind of facility it is for, and the first of a kind is what that kind starts on, so every
     /// kind of commandable facility needs one. The words are <see cref="ProgramJson"/>'s and what they may say is
@@ -283,7 +311,7 @@ public sealed class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
-            if (Named(ProgramKinds, "kind of facility a program can be for", dto.For, path, $"{at}.for", errors) is { } kind && rules is not null)
+            if (ProgramKindOf(dto.For, items, path, $"{at}.for", errors) is { } kind && rules is not null)
             {
                 errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics)
                     .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));

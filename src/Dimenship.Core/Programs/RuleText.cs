@@ -67,6 +67,10 @@ public static class RuleText
     }
 
     /// <summary>The kind of facility a program is for, in the player's words: <c>a factory</c>.</summary>
+    public static string Kind(ProgramFor type) =>
+        type.IsBot ? "a bot" : type.Facility is { } facility ? Kind(facility)
+        : throw new ArgumentOutOfRangeException(nameof(type), type, "A program for nothing.");
+
     public static string Kind(FacilityType type) => type switch
     {
         FacilityType.Factory => "a factory",
@@ -81,6 +85,8 @@ public static class RuleText
         RuleKind.Job => "JOB",
         RuleKind.Load => "LOAD",
         RuleKind.Unload => "UNLOAD",
+        RuleKind.Target => "TARGET",
+        RuleKind.Return => "RETURN",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A rule with no name."),
     };
 
@@ -115,6 +121,9 @@ public static class RuleText
         FactHolds { Fact: Fact.HasOrderedWork } => "this has ordered work",
         FactHolds { Fact: Fact.JobNeedsMaterial } => "job needs material",
         FactHolds { Fact: Fact.JobIsOrderedWork } => "job is ordered work",
+        FactHolds { Fact: Fact.HasNoTarget } => "this has no target",
+        FactHolds { Fact: Fact.CarriesCargo } => "this carries cargo",
+        FactHolds { Fact: Fact.AtCraft } => "this is at the craft",
         NeedIs need => $"need {Name(need.Item, catalog)} {Symbol(need.Compare)} {Amount(need.Item, need.Amount, catalog)}",
         StockIs stock => $"storage has {Name(stock.Item, catalog)} {Symbol(stock.Compare)} {Amount(stock.Item, stock.Amount, catalog)}",
         StockCovers covers => $"storage has {Name(covers.Item, catalog)} for {Number(covers.Batches)} {(covers.Batches == 1 ? "batch" : "batches")}",
@@ -130,11 +139,21 @@ public static class RuleText
         LoadJob { Item: { } item } => $"load {Name(item, catalog)} for job",
         LoadJob => "load what job needs",
         UnloadThis => "unload this",
+        SetTarget target => Words(target),
+        ReturnToCraft => "return to craft",
         Branch branch => $"if {Words(branch.If, catalog)}",
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no words."),
     };
 
     /// <summary>A job's size in words: <c>2</c>, <c>min(need, 10)</c> or <c>all</c>.</summary>
+    /// <summary><c>target = nearest rock</c>, and <c>with locks &lt; 1</c> when it filters.</summary>
+    public static string Words(SetTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var rock = $"target = {(target.Selector == RockSelector.Nearest ? "nearest" : "farthest")} rock";
+        return target.Locks is { } locks ? $"{rock} with locks {Symbol(locks.Compare)} {Number(locks.Count)}" : rock;
+    }
+
     public static string Words(JobSize size) => size.Kind switch
     {
         SizeKind.Batches => Number(size.Batches),

@@ -613,7 +613,10 @@ public static class WorldSave
             var at = $"programs[{i}]";
             var id = new ProgramId(read.Text(programs[i].Id, $"{at}.id"));
             var label = read.Text(programs[i].Label, $"{at}.label");
-            var type = read.Enum<FacilityType>(programs[i].For, $"{at}.for");
+            // A bot's program names the bot's item id, which is lower case; a facility's names its type's enum name.
+            var type = programs[i].For is { Length: > 0 } word && char.IsLower(word[0])
+                ? Programs.ProgramFor.OfBot(new ItemId(word))
+                : Programs.ProgramFor.Of(read.Enum<FacilityType>(programs[i].For, $"{at}.for"));
             var rules = ProgramJson.Read(programs[i].Rules, (where, message) => errors.Add(new SaveError($"{at}.{where}", message)));
             if (programs[i].Id is not null
                 && (!id.IsWritten
@@ -1851,6 +1854,12 @@ public static class WorldSave
         for (var i = 0; i < state.Programs.Written.Count; i++)
         {
             var written = state.Programs.Written[i];
+            if (written.For.Bot is { } bot && catalog.Item(bot) is not { Bot: true })
+            {
+                errors.Add(new SaveError($"programs[{i}].for", $"no bot '{bot}' in the catalog loaded."));
+                continue;
+            }
+
             errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All)
                 .Select(f => new SaveError($"programs[{i}].{f.Path}", f.Message)));
         }
