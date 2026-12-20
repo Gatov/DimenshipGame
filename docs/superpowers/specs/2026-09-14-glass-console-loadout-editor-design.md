@@ -247,6 +247,10 @@ rule with a check behind it.
 
 ### 9. Fitting is click-only, through a picker beside the box
 
+> **Amended 2026-12-20 (Decision 16, issue #93):** a socket no longer opens a popover. A box's click
+> selects its socket, and the side zone lists what the socket accepts. The rows, `CLEAR SOCKET`, the
+> `FITTED` chip and the preview below are unchanged; only where they stand moved.
+
 The mock's permanent palette goes, and with it every drag gesture: dragging off the palette has no
 palette, dragging back to it to remove has nothing to drop on, and box-to-box swapping only ever
 applied between two sockets of one kind, which neither sample frame has. `PartPalette`,
@@ -338,6 +342,10 @@ cleared when the selection changes.
 
 ### 14. Keyboard
 
+> **Amended 2026-12-20 (Decision 16):** `Enter` on a box selects its socket, and its candidates are
+> rows in the side panel, reached with `Tab`. `Esc` with a socket selected and no popover up clears
+> the selection, back to the template's fittings, before the shell's "release focus".
+
 Fitting boxes take focus in socket declaration order (`Tab`, arrow keys). `Enter` opens the picker,
 arrow keys move through its rows (previewing as they go), `Enter` chooses, `Esc` closes. `Delete`
 clears, and `Ctrl+Z` / `Ctrl+Y` are unchanged. While a popover is open,
@@ -366,6 +374,45 @@ The art is hand-written SVG. Tracing raster art with `svg-icon-maker` was the al
 yields filled regions rather than strokes, which works against the projected-line look, and it makes
 exact anchor coordinates harder to author.
 
+### 16. The side zone shows the stage's selection (amended 2026-12-20, issue #93)
+
+The side zone showed the Facility Inspector on this view, left over from whatever the base graph last
+selected, beside a loadout it said nothing about. It now shows **`LoadoutSidePanel`**, Robotics' own,
+following the stage's selection:
+
+- **No socket selected** — the state on entry, after a template or frame change, after `Esc`, and
+  after a click on the bare stage: the template's fittings, one row per socket in the frame's order
+  (the fitting's picture, name and readings, or *EMPTY*, with the socket's kind as a chip). A row
+  selects its socket as its box does.
+- **A socket selected**: two sections. **EQUIPPED** on top is what is fitted there now: picture,
+  name, its six readings as the change it makes to the frame (`StatFormat.Signed` over its `Delta`),
+  its build cost against the vessel's stock (a `CostBox` over the shared `VesselStock`), and its
+  note; an empty socket says so. **AVAILABLE FOR THIS SOCKET** below lists Decision 9's rows, each
+  with its change line always shown (`StatFormat.Change`, wrapping), and `CLEAR SOCKET` last.
+  Hovering one previews it on the strip (Decision 10); pressing one fits it as one undo step, and the
+  socket stays selected, so the new fitting becomes the equipped one. `← ALL FITTINGS` goes back.
+- **A recipe-bound bot** lists both sections for reading, its candidates disabled under
+  `FACTORY RECIPE · LOCKED`.
+
+The frame is not a row: the frame is changed with **CHANGE FRAME** and its chooser (Decision 11),
+which stays a popover. The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so
+the launch holoscreen and Robotics list their candidates in one row.
+
+**The panel is lent to the side zone, never registered.** `LoadoutsFocus.OnMount` builds it and
+passes it to `ShellActions.SideLent`; `OnUnmount` calls `SideReclaimed`. `Zone.Lend` remembers the
+registry panel it stands in for, hides the zone's picker so the player cannot swap it out, and
+records a `Show` made meanwhile instead of mounting it (the shell applies a saved layout centre
+first, so a game reopened on Robotics would otherwise lose the panel a moment after lending it);
+`Reclaim` mounts the remembered panel again. Registering it instead was rejected: a registered panel
+is offered by the picker everywhere and is written into `LayoutState.InspectorPanel`, so visiting
+Robotics would have changed the panel the player came back to. Nothing about a lend is persisted.
+The side zone opens while it is lent even if the player had collapsed it, because composing needs
+it; `Ctrl+I` then hides and shows it for that visit only, and the collapse the player chose is back
+when they leave (`ShellRoot._lentSideVisible`, apart from `LayoutState.InspectorCollapsed`).
+
+The zone is `ShellRoot.InspectorWidth` wide and nothing in the panel asks for width: names cut with an
+ellipsis and a tooltip, change lines and notes wrap, and the column scrolls vertically.
+
 ## Where the code lives
 
 All of it in `dimenship/scripts/ui/focus/loadouts/`, the Godot assembly, except the two pieces that
@@ -376,7 +423,7 @@ are engine-free and carry no invented content:
 | `FrameArtSerializer`, `FrameArt` DTOs | `Dimenship.Shell` | Yes |
 | `StageGeometry` | `Dimenship.Shell` | Yes |
 | `LoadoutCatalog`, `LoadoutModel`, `LoadoutRollup` (renamed and extended) | Godot | No — invented content, per the mock spec |
-| `LoadoutStage`, `FittingBox`, the leader layer, `FittingPicker`, the frame chooser, `LoadoutStrip`, `BudgetBar` | Godot | No — verified in the editor |
+| `LoadoutStage`, `FittingBox`, the leader layer, `LoadoutSidePanel`, `PickerRow`, the frame chooser, `LoadoutStrip`, `BudgetBar` | Godot | No — verified in the editor |
 | `projection.gdshader` | `dimenship/assets/` | No |
 
 The two Shell units describe placement and geometry in general and never name a frame, a socket or

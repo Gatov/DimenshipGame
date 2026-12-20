@@ -23,6 +23,14 @@ public sealed partial class Zone : VBoxContainer
     private PanelBase? _current;
     private WorldSnapshot? _lastSnapshot;
 
+    /// <summary>
+    /// The registry panel to put back when a lent panel is reclaimed, or null while nothing is lent.
+    /// What <see cref="Show"/> records instead of mounting while a panel is lent.
+    /// </summary>
+    private PanelId? _underneath;
+
+    private bool _lent;
+
     public Zone(ZoneKind kind, PanelRegistry registry, ShellContext context, bool showPicker = true)
     {
         _kind = kind;
@@ -82,8 +90,75 @@ public sealed partial class Zone : VBoxContainer
         RebuildPicker();
     }
 
-    /// <summary>Mounts the named panel, replacing whatever was there.</summary>
+    /// <summary>
+    /// Mounts the named panel, replacing whatever was there. While a panel is lent the name is only
+    /// remembered, and mounted when the lent panel is reclaimed: the shell applies a saved layout
+    /// centre first, so a centre view that lends on mount (Robotics) would otherwise have its panel
+    /// replaced by the layout's a moment later.
+    /// </summary>
     public void Show(PanelId id)
+    {
+        if (_lent)
+        {
+            _underneath = id;
+            return;
+        }
+
+        Mount(_registry.Create(id) ?? Unknown(id));
+    }
+
+    /// <summary>
+    /// Mounts a panel a centre view built itself, in place of the registry panel shown now, until
+    /// <see cref="Reclaim"/>. The panel is never in the registry, so the picker cannot offer it and a
+    /// saved layout cannot name it, and the picker is hidden while it is up, so the player cannot
+    /// swap the zone out from under the view that lent it. Lending twice replaces the first lent
+    /// panel and keeps the registry panel remembered by the first.
+    /// </summary>
+    public void Lend(PanelBase panel)
+    {
+        if (!_lent)
+        {
+            _underneath = _current?.Id;
+            _lent = true;
+        }
+
+        Mount(panel);
+        _picker.Visible = false;
+    }
+
+    /// <summary>Frees the lent panel and mounts again the registry panel it stood in for.</summary>
+    public void Reclaim()
+    {
+        if (!_lent)
+        {
+            return;
+        }
+
+        _lent = false;
+        _picker.Visible = _showPicker;
+
+        var id = _underneath;
+        _underneath = null;
+
+        if (id is { } underneath)
+        {
+            Show(underneath);
+        }
+        else
+        {
+            Unmount();
+        }
+    }
+
+    private PanelBase Unknown(PanelId id) =>
+        new PlaceholderPanel(
+            id,
+            "Unknown panel",
+            $"No panel is registered under '{id}'. The layout named it, but nothing builds it.",
+            _kind,
+            ShellPalette.StateFault);
+
+    private void Unmount()
     {
         if (_current is not null)
         {
@@ -93,13 +168,12 @@ public sealed partial class Zone : VBoxContainer
             _current = null;
         }
 
-        var panel = _registry.Create(id)
-                    ?? new PlaceholderPanel(
-                        id,
-                        "Unknown panel",
-                        $"No panel is registered under '{id}'. The layout named it, but nothing builds it.",
-                        _kind,
-                        ShellPalette.StateFault);
+        _title.Text = string.Empty;
+    }
+
+    private void Mount(PanelBase panel)
+    {
+        Unmount();
 
         _current = panel;
         _host.AddChild(panel);

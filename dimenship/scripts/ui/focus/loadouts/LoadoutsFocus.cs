@@ -11,8 +11,9 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The loadout composer: a template library on the left, the frame drawn with a box per socket in
-/// the middle, and a picker that opens beside a box, listing the fittings its socket accepts and
-/// previewing each on the strip before it is chosen.
+/// the middle, and in the side zone a panel of its own (<see cref="LoadoutSidePanel"/>, issue #93)
+/// that lists the template's fittings, or, with a socket selected, what is fitted there and the
+/// fittings the socket accepts, previewing each on the strip before it is chosen.
 /// <para>
 /// <b>This is a concept mock.</b> It composes loadout templates and nothing builds them. There is
 /// no robot, no socket storage, no refit, no production order and no persistence — a template
@@ -66,8 +67,15 @@ public sealed partial class LoadoutsFocus : PanelBase
     private Label _frameName = null!;
     private Button _changeFrame = null!;
 
-    /// <summary>The open picker or frame chooser, if any. At most one is ever open.</summary>
+    /// <summary>The open frame chooser, if any.</summary>
     private StagePopover? _popover;
+
+    /// <summary>
+    /// The panel lent to the side zone while this view is mounted, or null before
+    /// <see cref="OnMount"/> and after <see cref="OnUnmount"/>: the zone frees it on reclaim, and a
+    /// refresh reaching a freed panel would be an error after every view switch.
+    /// </summary>
+    private LoadoutSidePanel? _side;
 
     /// <summary>
     /// A copy of the template with the previewed candidate fitted, or null. Never the template
@@ -117,11 +125,14 @@ public sealed partial class LoadoutsFocus : PanelBase
     private int _selected;
 
     /// <summary>
-    /// Which socket is selected: the box drawn with the selection border, the one <c>Delete</c>
-    /// clears, and the one a click or <c>Enter</c> opens the picker for. Kept rather than derived,
-    /// so all three read one value.
+    /// Which socket is selected, or <see cref="NoSocket"/>: the box drawn with the selection border,
+    /// the one <c>Delete</c> clears, and the one the side panel describes. Kept rather than derived,
+    /// so all three read one value. Nothing is selected on entry, so the side panel opens on the
+    /// template's fittings rather than on whichever socket happened to be first.
     /// </summary>
-    private int _socket;
+    private int _socket = NoSocket;
+
+    private const int NoSocket = -1;
 
     private const string ConceptCaption = "CONCEPT — NOTHING IS BUILT FROM THIS";
 
@@ -145,11 +156,35 @@ public sealed partial class LoadoutsFocus : PanelBase
     private bool Locked => Current?.RecipeBound == true;
 
     /// <summary>
-    /// Takes the context ASSEMBLE commands through. It arrives after <c>_Ready</c> (<c>Zone.Show</c>
-    /// adds the panel, then mounts it), which is why the button's handler reads it here and not at
-    /// construction.
+    /// Takes the context ASSEMBLE commands through, and lends the side zone this view's
+    /// <see cref="LoadoutSidePanel"/>. The context arrives after <c>_Ready</c> (<c>Zone.Show</c> adds
+    /// the panel, then mounts it), which is why the button's handler reads it here and not at
+    /// construction, and why the side panel is first filled here and not by <c>_Ready</c>'s
+    /// <see cref="Select"/>.
     /// </summary>
-    public override void OnMount(ShellContext context) => _context = context;
+    public override void OnMount(ShellContext context)
+    {
+        _context = context;
+
+        _side = new LoadoutSidePanel(_stock)
+        {
+            SocketChosen = SelectSocket,
+            BackRequested = () => SelectSocket(NoSocket),
+            FittingChosen = fitting => Choose(_socket, fitting),
+            Previewed = fitting => Preview(_socket, fitting),
+            PreviewCleared = ClearPreview,
+        };
+
+        context.Actions.SideLent(_side);
+        RefreshSide();
+    }
+
+    /// <summary>Gives the side zone back its own panel. The zone frees the lent one.</summary>
+    public override void OnUnmount()
+    {
+        _side = null;
+        _context?.Actions.SideReclaimed();
+    }
 
     public override void _Ready()
     {
@@ -219,6 +254,12 @@ public sealed partial class LoadoutsFocus : PanelBase
                 AcceptEvent();
                 break;
 
+            // Back to the template's fittings, before the shell takes Escape as "release focus".
+            case Key.Escape when _socket != NoSocket:
+                SelectSocket(NoSocket);
+                AcceptEvent();
+                break;
+
             case Key.Delete when !key.CtrlPressed:
                 Remove(_socket);
                 AcceptEvent();
@@ -260,8 +301,9 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _stage = new LoadoutStage
         {
-            SocketChosen = OpenPicker,
+            SocketChosen = SelectSocket,
             SocketFocused = SelectSocket,
+            BackgroundClicked = () => SelectSocket(NoSocket),
         };
         area.AddChild(_stage);
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -359,7 +401,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         _assembleGate.Disarm();
         _assembleRefusal = null;
         _selected = index;
-        _socket = 0;
+        _socket = NoSocket;
         _undo.Clear();
         _redo.Clear();
         _baseline = Current?.Clone();
@@ -389,7 +431,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         }
 
         template.Refit(LoadoutCatalog.Frame(template.FrameId), frame);
-        _socket = 0;
+        _socket = NoSocket;
         RecordEdit();
     }
 
@@ -418,10 +460,10 @@ public sealed partial class LoadoutsFocus : PanelBase
             return;
         }
 
-        // Keyboard focus (Tab) can reach a different box while a popover for another socket is
-        // still open; closing it here is what keeps the popover's captured socket in step with
-        // the box that reads selected.
+        // The frame chooser is about the whole template, and a socket chosen under it means the
+        // player has moved on. A preview belongs to the socket it was made on.
         ClosePopover();
+        _preview = null;
 
         _socket = socket;
         Rebuild();
@@ -522,13 +564,17 @@ public sealed partial class LoadoutsFocus : PanelBase
         RefreshReadouts();
     }
 
-    /// <summary>The strip and the drawer, recomputed together so they can never disagree.</summary>
+    /// <summary>
+    /// The strip, the drawer and the side panel, recomputed together so they can never disagree.
+    /// </summary>
     private void RefreshReadouts()
     {
         if (Current is not { } template)
         {
             return;
         }
+
+        RefreshSide();
 
         var rollup = LoadoutRollup.Of(template);
         var preview = _preview is null ? null : LoadoutRollup.Of(_preview);
@@ -539,6 +585,15 @@ public sealed partial class LoadoutsFocus : PanelBase
         _cost.Refresh(rollup.Cost, _supply);
 
         RefreshAssemble();
+    }
+
+    /// <summary>What the side panel shows, for the template and socket selected now.</summary>
+    private void RefreshSide()
+    {
+        if (_side is not null && Current is { } template)
+        {
+            _side.Refresh(template, _socket);
+        }
     }
 
     /// <summary>
@@ -665,39 +720,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         RefreshAssemble();
     }
 
-    /// <summary>
-    /// Opens the picker for a socket, beside its box. Opening one closes any other: two popovers
-    /// would be two previews competing for one strip.
-    /// </summary>
-    private void OpenPicker(int socket)
-    {
-        if (Locked || Current is not { } template)
-        {
-            return;
-        }
-
-        var frame = LoadoutCatalog.Frame(template.FrameId);
-
-        if (socket < 0 || socket >= frame.Sockets.Count)
-        {
-            return;
-        }
-
-        SelectSocket(socket);
-        ClosePopover();
-
-        var picker = new FittingPicker(frame.Sockets[socket], template.Fitted[socket])
-        {
-            Chosen = fitting => Choose(socket, fitting),
-            Previewed = fitting => Preview(socket, fitting),
-            PreviewCleared = ClearPreview,
-        };
-
-        Track(picker);
-        _stage.ShowPopoverBeside(picker, socket);
-        picker.FocusFirst();
-    }
-
     private void OpenChooser()
     {
         if (Locked || Current is not { } template)
@@ -735,12 +757,13 @@ public sealed partial class LoadoutsFocus : PanelBase
     private void ClosePopover() => _popover?.Close();
 
     /// <summary>
-    /// A choice from the picker. Choosing what is already fitted closes the picker without an undo
-    /// entry, because an undo step that changes nothing is one the player has to press twice.
+    /// A choice from the side panel's candidates. Choosing what is already fitted makes no undo
+    /// entry, because an undo step that changes nothing is one the player has to press twice. The
+    /// socket stays selected, so the panel then shows the new fitting as the equipped one.
     /// </summary>
     private void Choose(int socket, string? fitting)
     {
-        if (Locked || Current is not { } template || socket >= template.Fitted.Count)
+        if (Locked || Current is not { } template || socket < 0 || socket >= template.Fitted.Count)
         {
             return;
         }
@@ -749,19 +772,21 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         template.Fitted[socket] = fitting;
         _socket = socket;
-        ClosePopover();
+        _preview = null;
 
         if (changed)
         {
             RecordEdit();
         }
-
-        _stage.FocusBox(socket);
+        else
+        {
+            RefreshReadouts();
+        }
     }
 
     private void Preview(int socket, string? fitting)
     {
-        if (Locked || Current is not { } template || socket >= template.Fitted.Count)
+        if (Locked || Current is not { } template || socket < 0 || socket >= template.Fitted.Count)
         {
             return;
         }

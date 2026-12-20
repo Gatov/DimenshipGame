@@ -48,7 +48,6 @@ public sealed partial class LoadoutStage : Control
     private StageFit _fit;
 
     private StagePopover? _popover;
-    private int _popoverSocket = -1;
     private float _popoverX;
 
     /// <summary>A box was clicked or activated with <c>ui_accept</c>.</summary>
@@ -56,6 +55,13 @@ public sealed partial class LoadoutStage : Control
 
     /// <summary>A box took keyboard focus.</summary>
     public Action<int>? SocketFocused { get; set; }
+
+    /// <summary>
+    /// The stage was clicked away from every box: the view clears the socket selection, and the side
+    /// panel goes back to listing the fittings. A box takes its own click (<see cref="FittingBox"/>
+    /// accepts the event), so this never fires for one.
+    /// </summary>
+    public Action? BackgroundClicked { get; set; }
 
     /// <summary>The artwork's horizontal centre in stage pixels: which side of the machine a box is on.</summary>
     public int CanvasCentreX => _entry?.Art is { } art
@@ -91,6 +97,15 @@ public sealed partial class LoadoutStage : Control
         Resized += Layout;
     }
 
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            BackgroundClicked?.Invoke();
+        }
+    }
+
+    /// <param name="selected">The selected socket's index, or below zero for none.</param>
     public void Show(FrameDef frame, LoadoutDraft template, int selected)
     {
         _selected = selected;
@@ -137,30 +152,11 @@ public sealed partial class LoadoutStage : Control
         }
     }
 
-    /// <summary>A box's rectangle in stage coordinates, for placing a popover beside it.</summary>
-    public Rect2 BoxRect(int socket) =>
-        socket >= 0 && socket < _boxes.Count
-            ? new Rect2(_boxes[socket].Position, _boxes[socket].Size)
-            : new Rect2();
-
-    /// <summary>
-    /// Opens a popover beside a socket's box, on the side away from the machine, and keeps it there
-    /// as the stage resizes.
-    /// </summary>
-    public void ShowPopoverBeside(StagePopover popover, int socket)
-    {
-        AddChild(popover);
-        _popover = popover;
-        _popoverSocket = socket;
-        PlacePopover();
-    }
-
     /// <summary>Opens a popover along the stage's top edge at <paramref name="x"/>, under a header control.</summary>
     public void ShowPopoverAt(StagePopover popover, float x)
     {
         AddChild(popover);
         _popover = popover;
-        _popoverSocket = -1;
         _popoverX = x;
         PlacePopover();
     }
@@ -173,28 +169,13 @@ public sealed partial class LoadoutStage : Control
             return;
         }
 
+        // Only the frame chooser opens here now, under CHANGE FRAME: a socket's fittings are listed in
+        // the side panel (LoadoutSidePanel), so no popover stands beside a box.
         var minimum = _popover.GetCombinedMinimumSize();
         var size = ((int)minimum.X, (int)minimum.Y);
         var stage = ((int)Size.X, (int)Size.Y);
-        (int X, int Y, int W, int H) rect;
-
-        if (_popoverSocket >= 0)
-        {
-            var box = BoxRect(_popoverSocket);
-            var boxRect = ((int)box.Position.X, (int)box.Position.Y, (int)box.Size.X, (int)box.Size.Y);
-
-            rect = StageGeometry.PopoverRect(boxRect, size, CanvasCentreX, stage);
-
-            const float margin = 12f;
-            _popover.NotchOnLeft = rect.X > boxRect.Item1;
-            _popover.NotchY = Math.Clamp(
-                box.Position.Y + (box.Size.Y / 2) - rect.Y, margin, Math.Max(margin, minimum.Y - margin));
-        }
-        else
-        {
-            rect = (Math.Clamp((int)_popoverX, 0, Math.Max(0, stage.Item1 - size.Item1)), 0, size.Item1, size.Item2);
-            _popover.NotchY = null;
-        }
+        var rect = (X: Math.Clamp((int)_popoverX, 0, Math.Max(0, stage.Item1 - size.Item1)), Y: 0, W: size.Item1, H: size.Item2);
+        _popover.NotchY = null;
 
         _popover.Position = new Vector2(rect.X, rect.Y);
         _popover.Size = new Vector2(rect.W, rect.H);

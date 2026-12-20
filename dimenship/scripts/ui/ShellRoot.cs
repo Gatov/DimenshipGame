@@ -76,6 +76,14 @@ public sealed partial class ShellRoot : Control
     private Zone _centre = null!;
     private Zone _inspector = null!;
 
+    /// <summary>
+    /// Whether the side zone shows while a centre view has lent it a panel (<see cref="ShellActions.SideLent"/>),
+    /// or null while nothing is lent. Kept apart from <see cref="LayoutState.InspectorCollapsed"/> so a
+    /// panel the player needs to compose in opens even over a collapsed zone, and the collapse the
+    /// player chose is still there when they leave, whatever was persisted in between.
+    /// </summary>
+    private bool? _lentSideVisible;
+
     /// <summary>The inspector zone's column, and the slot under the zone the demo's tracker stands in.</summary>
     private VBoxContainer _side = null!;
     private Control _trackerSlot = null!;
@@ -615,6 +623,15 @@ public sealed partial class ShellRoot : Control
         SpeedDownRequested = _driver.SpeedDown,
         InspectorToggled = () =>
         {
+            // While a view has lent the side zone its panel, the toggle hides and shows that panel
+            // for this visit only: the saved preference belongs to the zone's own panel.
+            if (_lentSideVisible is { } lent)
+            {
+                _lentSideVisible = !lent;
+                ApplyZoneVisibility();
+                return;
+            }
+
             _layout = _layout with { InspectorCollapsed = !_layout.InspectorCollapsed };
             ApplyZoneVisibility();
             Persist();
@@ -702,6 +719,19 @@ public sealed partial class ShellRoot : Control
                 // the keys off.
                 _actions.Suspended = KeysHeld();
             };
+        },
+
+        SideLent = panel =>
+        {
+            _inspector.Lend(panel);
+            _lentSideVisible = true;
+            ApplyZoneVisibility();
+        },
+        SideReclaimed = () =>
+        {
+            _inspector.Reclaim();
+            _lentSideVisible = null;
+            ApplyZoneVisibility();
         },
 
         // Unconditionally, on every selection. The player clicked a node to see its detail, and a
@@ -1123,7 +1153,7 @@ public sealed partial class ShellRoot : Control
 
     private void ApplyZoneVisibility()
     {
-        _side.Visible = !_layout.InspectorCollapsed;
+        _side.Visible = _lentSideVisible ?? !_layout.InspectorCollapsed;
         _console.Visible = !_layout.ConsoleCollapsed;
     }
 

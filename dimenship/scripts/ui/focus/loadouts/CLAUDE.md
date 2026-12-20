@@ -33,7 +33,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`docs/superpowers/specs/2026-09-14-glass-console-loadout-editor-design.md`): `LoadoutStage` draws
   the frame's line art from `assets/loadouts/frames/`, rasterised at runtime and tinted and glowed
   by `projection.gdshader` from `ShellPalette.Projection`, with one `FittingBox` per socket joined to
-  its connector by a leader line and a `FittingPicker` beside the selected box. A preview rolls up a
+  its connector by a leader line. A box's click selects its socket and opens no popover. A preview rolls up a
   **copy** of the template, never the template, so it cannot reach the undo stack. Box placement
   lives in a JSON sidecar beside each frame SVG, read by `Dimenship.Shell`'s `FrameArtSerializer`;
   box positions are authored and **never moved automatically** — `StageGeometry.Problems` reports a
@@ -41,3 +41,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the problem. Frame SVGs import as Keep File because the stage reads their source; fitting images
   are found by convention at `assets/loadouts/fittings/{id}.svg`. There is no drag and drop. See
   both specs, including their *Not built* lists, before building anything on it.
+- **The side zone shows the stage's selection, not the Facility Inspector** (issue #93; the glass
+  console spec, Decision 16). `LoadoutSidePanel` lists the template's fittings while no socket is
+  selected (`LoadoutsFocus._socket` is `NoSocket` on entry, after a template or frame change, after
+  `Esc` and after a click on the bare stage), and with one selected shows EQUIPPED (readings, build
+  cost against the shared `VesselStock`, note) over AVAILABLE FOR THIS SOCKET (`SocketChoices`, then
+  `CLEAR SOCKET`), whose rows preview on the strip and fit through the view's `Preview` / `Choose`.
+  A recipe-bound bot's rows are disabled. The frame is not a row; CHANGE FRAME keeps its popover. The
+  panel is **lent, never registered**: `OnMount` calls `ShellActions.SideLent`, `OnUnmount`
+  `SideReclaimed`, so the saved layout never names it and leaving Robotics puts back the player's
+  panel. Its presses act deferred (`Later`), because each one rebuilds the rows and a row removed
+  inside its own input handler would clear the preview mid-refresh. The rows are `PickerRow`, the
+  launch bay picker's, so the two lists cannot drift; `FittingPicker` is now the bay picker only.

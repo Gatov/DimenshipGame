@@ -171,6 +171,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
   `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
   line reading WORKING; the card and the inspector both read it.
+- **A centre view can lend the side zone a panel of its own** (`ShellActions.SideLent` / `SideReclaimed`,
+  `Zone.Lend` / `Reclaim`; Robotics is the one that does, issue #93). The lent panel is in no registry, so the
+  zone's picker never offers it (it is hidden while lent) and `user://layout.json` never names it. A
+  `Zone.Show` while lent only records the panel to put back, because `ShellRoot.ApplyLayout` shows the centre
+  before the side zone. The side zone opens while lent even when collapsed; `Ctrl+I` then toggles it for that
+  visit only (`ShellRoot._lentSideVisible`), and the player's own collapse is back on reclaim. Nothing about a
+  lend is persisted. The view lends in `OnMount` and reclaims in `OnUnmount`, which `Zone.Show` calls on every
+  view switch.
 - **`ShellActions.OperationsRequested` is the inspector's VIEW ORDER action**, carrying a
   `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
   same reason `CurrentSelection` is parked there, since the panel that will read it does not exist

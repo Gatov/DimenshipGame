@@ -51,6 +51,18 @@ public sealed class ShellActions
     public required Action InspectRequested { get; init; }
 
     /// <summary>
+    /// A centre view lends the side zone a panel of its own for as long as it is mounted (Robotics'
+    /// parts panel, issue #93), and opens the zone if the player had collapsed it. Neither is written
+    /// to the saved layout: a visit to one view must not change which panel, or whether any, the side
+    /// zone shows everywhere else. The view gives it back with <see cref="SideReclaimed"/> as it
+    /// unmounts.
+    /// </summary>
+    public required Action<PanelBase> SideLent { get; init; }
+
+    /// <summary>Puts back the side zone's own panel, and its collapsed state, after <see cref="SideLent"/>.</summary>
+    public required Action SideReclaimed { get; init; }
+
+    /// <summary>
     /// Any kernel command: placing, ranking, holding and cancelling an order, a room's program, an
     /// eject, an unload, a launch (C0). Bound to <c>SimulationDriver.Execute</c>, the door a controller
     /// uses too, so a panel never reaches the engine by another route. A <c>Func</c> because a refusal

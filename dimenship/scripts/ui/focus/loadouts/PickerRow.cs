@@ -1,0 +1,205 @@
+using System;
+using Godot;
+
+namespace Dimenship.Ui;
+
+/// <summary>
+/// One candidate: image, name, a chip, and a subline with a note beside it. A row that is not
+/// enabled is drawn dim and takes no focus, and a press on it does nothing.
+/// <para>
+/// Its own type, out of <see cref="FittingPicker"/>, so the launch bay's popover and Robotics' side
+/// panel (<see cref="LoadoutSidePanel"/>) list their candidates in one row and not two that drift.
+/// The name cuts with an ellipsis and a tooltip, because the side zone is a fixed width and nothing
+/// in it may ask for more.
+/// </para>
+/// </summary>
+public sealed partial class PickerRow : PanelContainer
+{
+    private const int ImageSize = 40;
+
+    /// <summary>A glass row's picture: a bot's frame drawing is wide, and in a 40px square it was a speck.</summary>
+    private static readonly Vector2 GlassImage = new(72, 44);
+
+    private readonly PickerChoice _choice;
+    private readonly bool _sublineOnHover;
+    private readonly bool _glass;
+    private readonly bool _wrap;
+
+    private Label? _subline;
+    private bool _hot;
+
+    /// <param name="wrap">
+    /// Whether the subline wraps rather than cutting with an ellipsis: a popover can be as wide as its
+    /// longest row, but the side zone cannot, and a stat change cut short there is a reading lost.
+    /// </param>
+    public PickerRow(PickerChoice choice, bool sublineOnHover, bool glass, bool wrap = false)
+    {
+        _choice = choice;
+        _sublineOnHover = sublineOnHover;
+        _glass = glass;
+        _wrap = wrap;
+
+        // On the row and not the name: the name ignores the mouse so the row sees the hover, and a
+        // control that ignores the mouse never shows its tooltip.
+        TooltipText = choice.Name;
+
+        FocusMode = choice.Enabled ? FocusModeEnum.All : FocusModeEnum.None;
+        MouseFilter = MouseFilterEnum.Stop;
+    }
+
+    public Action? Previewed { get; set; }
+
+    public Action? Left { get; set; }
+
+    public Action? Chosen { get; set; }
+
+    public bool Current => _choice.Current;
+
+    public override void _Ready()
+    {
+        AddThemeStyleboxOverride("panel", Chrome(hot: false));
+
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        AddChild(row);
+
+        // A bot the bay cannot take is greyed, its picture drawn in the faint text colour.
+        var area = _glass ? GlassImage : new Vector2(ImageSize, ImageSize);
+        Control image = _choice.Art is null
+            ? new IconSlot("control", "close", ImageSize, ShellPalette.TextDim)
+            : LineArtThumb.Create(
+                _choice.Art, area, _choice.Enabled ? ShellPalette.Projection : ShellPalette.TextFaint);
+        if (_choice.Art is null && _glass)
+        {
+            // The cross stands in the width a picture takes, so LEAVE EMPTY's name lines up with the bots'.
+            var holder = new CenterContainer { CustomMinimumSize = area, MouseFilter = MouseFilterEnum.Ignore };
+            holder.AddChild(image);
+            image = holder;
+        }
+
+        row.AddChild(image);
+
+        var column = new VBoxContainer
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        row.AddChild(column);
+
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        column.AddChild(line);
+
+        var name = new Label
+        {
+            Text = _choice.Name,
+            MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        name.AddThemeColorOverride("font_color", _choice.Enabled ? ShellPalette.TextTitle : ShellPalette.TextDim);
+        line.AddChild(name);
+
+        if (_choice.Chip is not null)
+        {
+            var chip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: _choice.Current));
+
+            var text = new Label { Text = _choice.Chip, MouseFilter = MouseFilterEnum.Ignore };
+            text.AddThemeColorOverride("font_color", _choice.Current ? ShellPalette.TextTitle : ShellPalette.TextDim);
+            text.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            chip.AddChild(text);
+            line.AddChild(chip);
+        }
+
+        MouseEntered += Enter;
+        MouseExited += Exit;
+        FocusEntered += Enter;
+        FocusExited += Exit;
+
+        if (_choice.Subline is null && _choice.Note is null)
+        {
+            return;
+        }
+
+        var under = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        under.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        column.AddChild(under);
+
+        _subline = new Label
+        {
+            Text = _choice.Subline ?? "",
+            Visible = !_sublineOnHover,
+            MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TextOverrunBehavior = _wrap ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
+            AutowrapMode = _wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
+            ThemeTypeVariation = _sublineOnHover ? ShellTheme.Micro : ShellTheme.Note,
+        };
+        under.AddChild(_subline);
+
+        if (_choice.Note is not null)
+        {
+            var note = ShellTheme.Text(_choice.Note, ShellTheme.Note);
+            note.MouseFilter = MouseFilterEnum.Ignore;
+            note.HorizontalAlignment = HorizontalAlignment.Right;
+            under.AddChild(note);
+        }
+    }
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        var pressed = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
+            || @event.IsActionPressed("ui_accept");
+
+        if (!pressed)
+        {
+            return;
+        }
+
+        if (_choice.Enabled)
+        {
+            Chosen?.Invoke();
+        }
+
+        AcceptEvent();
+    }
+
+    private StyleBoxFlat Chrome(bool hot) =>
+        _glass ? ShellTheme.GlassCard(selected: hot) : ShellTheme.Card(selected: hot);
+
+    private void Enter()
+    {
+        if (!_choice.Enabled)
+        {
+            return;
+        }
+
+        _hot = true;
+        AddThemeStyleboxOverride("panel", Chrome(hot: true));
+        if (_sublineOnHover && _subline is not null)
+        {
+            _subline.Visible = true;
+        }
+
+        Previewed?.Invoke();
+    }
+
+    private void Exit()
+    {
+        if (!_hot)
+        {
+            return;
+        }
+
+        _hot = false;
+        AddThemeStyleboxOverride("panel", Chrome(hot: false));
+        if (_sublineOnHover && _subline is not null)
+        {
+            _subline.Visible = false;
+        }
+
+        Left?.Invoke();
+    }
+}
