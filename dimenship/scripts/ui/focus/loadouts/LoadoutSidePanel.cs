@@ -40,7 +40,8 @@ namespace Dimenship.Ui;
 /// <para>
 /// The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so nothing here asks for
 /// width: names, stat changes and notes wrap, and the column scrolls vertically. A recipe-bound bot's
-/// frames and candidates are listed and can be highlighted and read, but not taken: the caption says
+/// frames and candidates are listed greyed (<see cref="PickerRow.Muted"/>) and can be highlighted and
+/// read, but not taken: the caption says
 /// FACTORY RECIPE · LOCKED and the button is disabled, because the recipe fixes its build and
 /// ASSEMBLE builds that recipe.
 /// </para>
@@ -354,6 +355,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
         var row = new PickerRow(choice, sublineOnHover: false, glass: false, wrap: true, wide: wide)
         {
             SelectFirst = true,
+
+            // Greyed when it can never be taken, yet still highlighted to be read.
+            Muted = Locked,
             Previewed = () => Hover(index),
             Left = () => Unhover(index),
             Picked = () => Pick(index),

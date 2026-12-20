@@ -72,6 +72,16 @@ public sealed partial class PickerRow : PanelContainer
     /// </summary>
     public bool SelectFirst { get; init; }
 
+    /// <summary>
+    /// Drawn greyed, as a disabled row is, while still taking the hover, the focus and a click: for a
+    /// choice that can be read but never taken (a factory bot's alternatives, whose recipe fixes its
+    /// build). A disabled row cannot be highlighted, so its statistics could not be read at all.
+    /// </summary>
+    public bool Muted { get; init; }
+
+    /// <summary>Whether the row is drawn in its full colours rather than greyed.</summary>
+    private bool Lit => _choice.Enabled && !Muted;
+
     public bool Current => _choice.Current;
 
     /// <summary>Draws the row as selected, lit as a hovered row is, until told otherwise.</summary>
@@ -98,7 +108,7 @@ public sealed partial class PickerRow : PanelContainer
         Control image = _choice.Art is null
             ? new IconSlot("control", "close", ImageSize, ShellPalette.TextDim)
             : LineArtThumb.Create(
-                _choice.Art, area, _choice.Enabled ? ShellPalette.Projection : ShellPalette.TextFaint);
+                _choice.Art, area, Lit ? ShellPalette.Projection : ShellPalette.TextFaint);
         if (_choice.Art is null && _glass)
         {
             // The cross stands in the width a picture takes, so LEAVE EMPTY's name lines up with the bots'.
@@ -129,7 +139,7 @@ public sealed partial class PickerRow : PanelContainer
             TextOverrunBehavior = _wrap ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
             AutowrapMode = _wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
         };
-        name.AddThemeColorOverride("font_color", _choice.Enabled ? ShellPalette.TextTitle : ShellPalette.TextDim);
+        name.AddThemeColorOverride("font_color", Lit ? ShellPalette.TextTitle : ShellPalette.TextDim);
         line.AddChild(name);
 
         if (_choice.Chip is not null)

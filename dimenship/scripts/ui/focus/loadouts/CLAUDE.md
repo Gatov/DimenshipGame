@@ -55,8 +55,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   FRAME, which goes through the view's `Choose` / `SwapFrame`. They stand under the list so a hover
   never moves the row under the pointer. There is no strip under the stage, no CHANGE FRAME, no
   popover on the stage, no preview on the strip (the statistics' change line replaced it), and no
-  list of the fitted fittings, which the stage's boxes already show. A recipe-bound bot's rows can be
-  highlighted and read under `FACTORY RECIPE · LOCKED`, and its FIT and USE THIS FRAME are disabled
+  list of the fitted fittings, which the stage's boxes already show. A recipe-bound bot's rows are greyed
+  (`PickerRow.Muted`) but can be highlighted and read under `FACTORY RECIPE · LOCKED`, and its FIT and USE THIS FRAME are disabled
   (the owner wants the alternatives readable). The panel is **lent, never registered**: `OnMount`
   calls `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in
   `_Ready` and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and

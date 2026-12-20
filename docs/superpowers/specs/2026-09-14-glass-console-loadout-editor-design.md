@@ -415,9 +415,9 @@ following the stage's selection:
   pointer, and the row then under it would change what the section showed. Decision 10's preview on
   the strip is gone with it, since the strip is hidden while a socket's candidates are listed; the
   statistics' change line is where a candidate's effect reads now.
-- **A recipe-bound bot** lists its frames and its sockets' candidates under `FACTORY RECIPE · LOCKED`.
-  They can be highlighted and read, but FIT and USE THIS FRAME are disabled and a double-click does
-  nothing.
+- **A recipe-bound bot** lists its frames and its sockets' candidates under `FACTORY RECIPE · LOCKED`,
+  greyed as a disabled row is (`PickerRow.Muted`), because none can be taken. They can still be
+  highlighted and read, but FIT and USE THIS FRAME are disabled and a double-click does nothing.
 
 The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so the
 launch holoscreen and Robotics list their candidates in one row. The view builds the strip in its own
