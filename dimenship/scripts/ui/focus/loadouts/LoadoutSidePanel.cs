@@ -28,7 +28,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so nothing here asks for
-/// width: names cut with an ellipsis and a tooltip, stat changes and notes wrap, and the column
+/// width: names, stat changes and notes wrap, and the column
 /// scrolls vertically. A recipe-bound bot's candidates are listed for reading, disabled, under the
 /// locked caption, because the factory's recipe fixes its fittings.
 /// </para>

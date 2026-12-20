@@ -410,8 +410,9 @@ The side zone opens while it is lent even if the player had collapsed it, becaus
 it; `Ctrl+I` then hides and shows it for that visit only, and the collapse the player chose is back
 when they leave (`ShellRoot._lentSideVisible`, apart from `LayoutState.InspectorCollapsed`).
 
-The zone is `ShellRoot.InspectorWidth` wide and nothing in the panel asks for width: names cut with an
-ellipsis and a tooltip, change lines and notes wrap, and the column scrolls vertically.
+The zone is `ShellRoot.InspectorWidth` wide and nothing in the panel asks for width: names, change
+lines and notes wrap, and the column scrolls vertically. A row has no tooltip: one repeating its name
+was tried and dropped as saying nothing the row did not already show.
 
 ## Where the code lives
 

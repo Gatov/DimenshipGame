@@ -9,8 +9,9 @@ namespace Dimenship.Ui;
 /// <para>
 /// Its own type, out of <see cref="FittingPicker"/>, so the launch bay's popover and Robotics' side
 /// panel (<see cref="LoadoutSidePanel"/>) list their candidates in one row and not two that drift.
-/// The name cuts with an ellipsis and a tooltip, because the side zone is a fixed width and nothing
-/// in it may ask for more.
+/// A wrapping row's name wraps as its subline does, because the side zone is a fixed width and
+/// nothing in it may ask for more; there is no tooltip repeating the name, which said nothing the
+/// row did not already show.
 /// </para>
 /// </summary>
 public sealed partial class PickerRow : PanelContainer
@@ -29,8 +30,9 @@ public sealed partial class PickerRow : PanelContainer
     private bool _hot;
 
     /// <param name="wrap">
-    /// Whether the subline wraps rather than cutting with an ellipsis: a popover can be as wide as its
-    /// longest row, but the side zone cannot, and a stat change cut short there is a reading lost.
+    /// Whether the name and the subline wrap rather than cutting with an ellipsis: a popover can be as
+    /// wide as its longest row, but the side zone cannot, and a name or a stat change cut short there
+    /// is a reading lost.
     /// </param>
     public PickerRow(PickerChoice choice, bool sublineOnHover, bool glass, bool wrap = false)
     {
@@ -38,10 +40,6 @@ public sealed partial class PickerRow : PanelContainer
         _sublineOnHover = sublineOnHover;
         _glass = glass;
         _wrap = wrap;
-
-        // On the row and not the name: the name ignores the mouse so the row sees the hover, and a
-        // control that ignores the mouse never shows its tooltip.
-        TooltipText = choice.Name;
 
         FocusMode = choice.Enabled ? FocusModeEnum.All : FocusModeEnum.None;
         MouseFilter = MouseFilterEnum.Stop;
@@ -96,7 +94,8 @@ public sealed partial class PickerRow : PanelContainer
             Text = _choice.Name,
             MouseFilter = MouseFilterEnum.Ignore,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            TextOverrunBehavior = _wrap ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis,
+            AutowrapMode = _wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
         };
         name.AddThemeColorOverride("font_color", _choice.Enabled ? ShellPalette.TextTitle : ShellPalette.TextDim);
         line.AddChild(name);
