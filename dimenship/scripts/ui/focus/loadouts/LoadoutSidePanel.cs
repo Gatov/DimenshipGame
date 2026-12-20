@@ -11,6 +11,11 @@ namespace Dimenship.Ui;
 /// Robotics' side panel (issue #93): what the stage's selection is, in the side zone the Facility
 /// Inspector stood in, describing a vessel facility beside a loadout it had nothing to say about.
 /// <para>
+/// Its first section is the template's summary, the view's <see cref="LoadoutStrip"/> (power budget,
+/// stats, build cost, ASSEMBLE), pinned at the top (<see cref="ShowSummary"/>); the fittings follow
+/// in a second section that scrolls.
+/// </para>
+/// <para>
 /// With no socket selected it lists the template's fittings, one row per socket in the frame's
 /// order, and a row selects its socket as its box on the stage does. With a socket selected it has
 /// two sections: on top what is fitted there now (its readings, its build cost against the vessel's
@@ -41,6 +46,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
     private readonly VesselStock _stock;
 
     private VBoxContainer _column = null!;
+    private VBoxContainer _summaryHost = null!;
     private CostBox? _equippedCost;
     private IReadOnlyList<ItemCost> _equippedCostLines = Array.Empty<ItemCost>();
 
@@ -73,6 +79,16 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
     public override void _Ready()
     {
+        var sections = new VBoxContainer();
+        sections.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        AddChild(sections);
+
+        // The template's summary (power, stats, build cost, ASSEMBLE), pinned above the fittings
+        // rather than scrolled with them: it is what a hovered candidate changes, so it has to stay
+        // in view while the pointer is on the list.
+        _summaryHost = new VBoxContainer();
+        sections.AddChild(_summaryHost);
+
         // As the Facility Inspector does it: a column as tall as its content would push the side
         // zone past the window, so it scrolls, vertically only.
         var scroll = new ScrollContainer
@@ -81,7 +97,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        AddChild(scroll);
+        sections.AddChild(scroll);
 
         // A gutter for the scroll bar, so a reading flush right is never drawn under it.
         var gutter = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -91,6 +107,21 @@ public sealed partial class LoadoutSidePanel : PanelBase
         _column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         gutter.AddChild(_column);
+    }
+
+    /// <summary>
+    /// Puts the view's <see cref="LoadoutStrip"/> at the top of the panel, as its first section. The view
+    /// builds it in its own <c>_Ready</c>, before this panel exists, and keeps refreshing it; the panel
+    /// only hosts it, and frees it with itself when the zone reclaims it.
+    /// </summary>
+    public void ShowSummary(Control summary)
+    {
+        if (summary.GetParent() is { } parent)
+        {
+            parent.RemoveChild(summary);
+        }
+
+        _summaryHost.AddChild(summary);
     }
 
     /// <summary>The view pushes what this shows; see the summary.</summary>

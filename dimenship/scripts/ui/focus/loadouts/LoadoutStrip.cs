@@ -28,9 +28,18 @@ public enum AssembleState
 }
 
 /// <summary>
-/// The strip under the stage: POWER BUDGET, STATS, BUILD COST, and a DETAILS toggle. It shows the
-/// template as it stands and, while a picker row is previewed, what that candidate would change —
-/// hatched on the bar, and as <c>+n</c> / <c>−n</c> beside each stat and cost figure it moves.
+/// The template's summary: POWER BUDGET, STATS, BUILD COST, ASSEMBLE and a DETAILS toggle, stacked as
+/// the top section of Robotics' side panel (<see cref="LoadoutSidePanel"/>), above the fittings. It
+/// shows the template as it stands and, while a candidate fitting is previewed, what that candidate
+/// would change — hatched on the bar, and as <c>+n</c> / <c>−n</c> beside each stat and cost figure it
+/// moves.
+/// <para>
+/// It was a strip under the stage, one row wide. It moved into the side zone so the stage has the
+/// centre's whole height and the readings stand beside the list whose previews move them; the type
+/// keeps its name. The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so the
+/// sections are stacked and nothing here asks for width: the power readings trim, and a stat keeps a
+/// reserved width for its total and its delta whether or not one is shown.
+/// </para>
 /// <para>
 /// Every state is said in words as well as colour: an over-budget template reads
 /// <c>OVER BUDGET BY 120</c>, a template with no core reads <c>NO POWER SOURCE</c>, and a cost
@@ -39,23 +48,22 @@ public enum AssembleState
 /// comes from (<c>FROM HYDROGEN</c>) in the caption's colour, as the cost box does.
 /// </para>
 /// <para>
-/// For a recipe-bound template the strip also carries ASSEMBLE, which is built once and only shown
-/// or relabelled, like the stat cells. It holds no gate and sends no command: the view owns both,
-/// and the strip reports a press.
+/// For a recipe-bound template it also carries ASSEMBLE, which is built once and only shown or
+/// relabelled, like the stat cells. It holds no gate and sends no command: the view owns both, and
+/// this reports a press.
 /// </para>
 /// <para>
 /// The per-fitting attribution the old stat table showed is not lost: DETAILS opens it, unchanged,
 /// in a drawer over the stage.
 /// </para>
 /// <para>
-/// Its width never depends on what it says. The strip sits under the composer, so a minimum width
-/// that grew with a reading — a fourth digit, a preview delta appearing, a cost line added — pushed
-/// the split, and every preview hover resized the stage, the library and the inspector beside them.
-/// So the power section is a fixed width whose two lines trim rather than grow, each stat keeps a
-/// reserved width for its total and its delta whether or not one is shown, and the bill is clipped
-/// to the room left rather than asking for more; DETAILS has the whole of it. The stat cells are
-/// built once and only relabelled, because cells rebuilt on every refresh sat beside the ones
-/// queued for freeing for a frame, doubling the row.
+/// <b>Its height never shrinks under a hover.</b> The fittings list stands below it, so a bill that
+/// lost a line when a preview ended would lift every row under the pointer, and the row then under
+/// it would preview and add the line back: the list would flicker. The bill keeps as many rows as it
+/// has shown since <see cref="ResetReserve"/>, padding with blank ones, and the view resets it only on
+/// a change of template, frame or socket, when the list is rebuilt anyway. The stat cells are built
+/// once and only relabelled, because cells rebuilt on every refresh sat beside the ones queued for
+/// freeing for a frame, doubling the section.
 /// </para>
 /// </summary>
 public sealed partial class LoadoutStrip : PanelContainer
@@ -66,8 +74,12 @@ public sealed partial class LoadoutStrip : PanelContainer
     private Label _reading = null!;
     private Label _preview = null!;
     private readonly List<(Label Total, Label Change)> _stats = new();
-    private HBoxContainer _cost = null!;
+    private VBoxContainer _cost = null!;
     private Button _details = null!;
+    private bool _detailsOpen;
+
+    /// <summary>The most bill lines shown since <see cref="ResetReserve"/>; see the summary.</summary>
+    private int _costRows;
     private VBoxContainer _assemble = null!;
     private Button _assembleButton = null!;
     private Label _assembling = null!;
@@ -90,12 +102,11 @@ public sealed partial class LoadoutStrip : PanelContainer
     {
         AddThemeStyleboxOverride("panel", ShellTheme.Box());
 
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        AddChild(row);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        AddChild(column);
 
-        var power = Section(row, "Power Budget");
-        power.CustomMinimumSize = new Vector2(PowerWidth, 0);
+        var power = Section(column, "Power Budget");
 
         _bar = new BudgetBar();
         power.AddChild(_bar);
@@ -107,11 +118,9 @@ public sealed partial class LoadoutStrip : PanelContainer
         _preview.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
         power.AddChild(_preview);
 
-        row.AddChild(ShellTheme.VerticalDivider());
+        column.AddChild(ShellTheme.Divider());
 
-        var stats = new HBoxContainer();
-        stats.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        Section(row, "Stats").AddChild(stats);
+        var stats = Section(column, "Stats");
 
         var totalWidth = Width(TotalReserve, ShellPalette.FontBody);
         var changeWidth = Width(ChangeReserve, ShellPalette.FontMicro);
@@ -122,27 +131,21 @@ public sealed partial class LoadoutStrip : PanelContainer
             _stats.Add((total, change));
         }
 
-        row.AddChild(ShellTheme.VerticalDivider());
+        column.AddChild(ShellTheme.Divider());
 
-        var cost = Section(row, "Build Cost");
-        cost.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var cost = Section(column, "Build Cost");
 
-        // Never shown and never scrolled: a clip that takes the bill's height and none of its width.
-        var clip = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever,
-            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
-        };
-        cost.AddChild(clip);
+        _cost = new VBoxContainer();
+        _cost.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        cost.AddChild(_cost);
 
-        _cost = new HBoxContainer();
-        _cost.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
-        clip.AddChild(_cost);
+        var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        column.AddChild(actions);
 
-        _assemble = new VBoxContainer { Visible = false };
+        _assemble = new VBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _assemble.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-        _assemble.CustomMinimumSize = new Vector2(AssembleWidth, 0);
-        row.AddChild(_assemble);
+        actions.AddChild(_assemble);
 
         _assembleButton = new Button { Text = "ASSEMBLE", FocusMode = FocusModeEnum.None };
         ShellTheme.ApplyGlass(_assembleButton);
@@ -162,10 +165,14 @@ public sealed partial class LoadoutStrip : PanelContainer
         _assembleRefusal.Visible = false;
         _assemble.AddChild(_assembleRefusal);
 
+        // Right-aligned whether or not ASSEMBLE is shown beside it.
+        actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
         _details = new Button { Text = "DETAILS", ToggleMode = true, FocusMode = FocusModeEnum.None };
         ShellTheme.ApplyGlass(_details);
+        _details.SetPressedNoSignal(_detailsOpen);
         _details.Toggled += open => DetailsToggled?.Invoke(open);
-        row.AddChild(_details);
+        actions.AddChild(_details);
     }
 
     /// <summary>
@@ -215,8 +222,26 @@ public sealed partial class LoadoutStrip : PanelContainer
         }
     }
 
-    /// <summary>Sets the toggle without raising <see cref="DetailsToggled"/>, for a view restoring its session state.</summary>
-    public void SetDetails(bool open) => _details.SetPressedNoSignal(open);
+    /// <summary>
+    /// Sets the toggle without raising <see cref="DetailsToggled"/>, for a view restoring its session
+    /// state. Kept until <see cref="_Ready"/> when called before it: the view builds this in its own
+    /// <c>_Ready</c> and only puts it in the tree once its side panel is lent.
+    /// </summary>
+    public void SetDetails(bool open)
+    {
+        _detailsOpen = open;
+
+        if (IsNodeReady())
+        {
+            _details.SetPressedNoSignal(open);
+        }
+    }
+
+    /// <summary>
+    /// Lets the bill's height fall back to what it shows now. Called on a change of template, frame or
+    /// socket, when the list under it is rebuilt anyway; see the summary for why never on a hover.
+    /// </summary>
+    public void ResetReserve() => _costRows = 0;
 
     /// <param name="supply">Where each input of a recipe-bound template's order comes from, or null
     /// for a template only composed, whose cost compares with the hold as before.</param>
@@ -232,7 +257,9 @@ public sealed partial class LoadoutStrip : PanelContainer
         SetTrimmed(_reading, PowerReading(current));
         _reading.AddThemeColorOverride(
             "font_color", current.Draw > current.Supply ? ShellPalette.StateFault : ShellPalette.TextTitle);
-        SetTrimmed(_preview, preview is null ? string.Empty : PreviewReading(current, preview));
+        // A space, never empty, so the line keeps its height whether or not a preview is up and the
+        // list below does not move as the pointer crosses it.
+        SetTrimmed(_preview, preview is null ? " " : PreviewReading(current, preview));
 
         for (var i = 0; i < _stats.Count; i++)
         {
@@ -246,7 +273,10 @@ public sealed partial class LoadoutStrip : PanelContainer
 
         ShellTheme.Clear(_cost);
 
-        foreach (var (item, amount, change) in CostLines(current, preview))
+        var lines = CostLines(current, preview).ToList();
+        _costRows = Math.Max(_costRows, lines.Count);
+
+        foreach (var (item, amount, change) in lines)
         {
             var source = supply?.FirstOrDefault(s => s.Input.Item.Value == item);
             var note = source switch
@@ -264,13 +294,16 @@ public sealed partial class LoadoutStrip : PanelContainer
                 change != 0 ? (change > 0 ? "+" : string.Empty) + Labels.Quantity(new ItemId(item), change) : null,
                 note));
         }
+
+        // Blank rows of a line's own height, so the section is as tall as the longest bill since the
+        // last reset; see the summary.
+        for (var i = lines.Count; i < _costRows; i++)
+        {
+            var blank = Cell(string.Empty, null, " ", null, null);
+            blank.Modulate = Colors.Transparent;
+            _cost.AddChild(blank);
+        }
     }
-
-    /// <summary>The power section's width, which its readings trim to rather than widen.</summary>
-    private const int PowerWidth = 240;
-
-    /// <summary>ASSEMBLE's column, wide enough for CONFIRM ASSEMBLE; its refusal trims rather than widens it.</summary>
-    private const int AssembleWidth = 180;
 
     /// <summary>The widest total and change a stat cell keeps room for; the mock's totals run to four digits.</summary>
     private const string TotalReserve = "00000";
@@ -306,12 +339,14 @@ public sealed partial class LoadoutStrip : PanelContainer
         var cell = new HBoxContainer();
         cell.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
-        var name = ShellTheme.Text(header, ShellTheme.Caption);
-        cell.AddChild(name);
-
         cell.AddChild(icon is null
             ? new IconSlot(IconSlot.RowSize, ShellPalette.TextPrimary)
             : new IconSlot("status", icon, IconSlot.RowSize, ShellPalette.TextPrimary));
+
+        // The name takes the rest of the row, so the totals of the stacked cells line up on the right.
+        var name = ShellTheme.Text(header, ShellTheme.Caption);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cell.AddChild(name);
 
         total = new Label
         {
@@ -389,11 +424,11 @@ public sealed partial class LoadoutStrip : PanelContainer
         }
     }
 
-    private static VBoxContainer Section(Container row, string caption)
+    private static VBoxContainer Section(Container parent, string caption)
     {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-        row.AddChild(column);
+        parent.AddChild(column);
 
         var title = ShellTheme.Text(caption.ToUpperInvariant(), ShellTheme.Caption);
         column.AddChild(title);
@@ -419,7 +454,9 @@ public sealed partial class LoadoutStrip : PanelContainer
             ? new IconSlot(glyph.Domain, glyph.Name, IconSlot.RowSize, ShellPalette.TextPrimary)
             : new IconSlot(IconSlot.RowSize, ShellPalette.TextPrimary));
 
+        // The quantity takes the rest of the row, so a SHORT or a source stands at the right edge.
         var reading = ShellTheme.Text(value, ShellTheme.Strong);
+        reading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         cell.AddChild(reading);
 
         if (change is not null)

@@ -176,7 +176,8 @@ public sealed partial class LoadoutsFocus : PanelBase
         };
 
         context.Actions.SideLent(_side);
-        RefreshSide();
+        _side.ShowSummary(_strip);
+        RefreshReadouts();
     }
 
     /// <summary>Gives the side zone back its own panel. The zone frees the lent one.</summary>
@@ -333,7 +334,10 @@ public sealed partial class LoadoutsFocus : PanelBase
                 _drawer.Visible = open;
             },
         };
-        column.AddChild(_strip);
+
+        // Not added here: the strip is the first section of the side panel, which is lent and given
+        // it in OnMount. Built here all the same, so the refreshes _Ready starts have a strip to
+        // reach; it draws nothing until it is in the tree.
 
         return column;
     }
@@ -402,6 +406,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         _assembleRefusal = null;
         _selected = index;
         _socket = NoSocket;
+        _strip.ResetReserve();
         _undo.Clear();
         _redo.Clear();
         _baseline = Current?.Clone();
@@ -432,6 +437,7 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         template.Refit(LoadoutCatalog.Frame(template.FrameId), frame);
         _socket = NoSocket;
+        _strip.ResetReserve();
         RecordEdit();
     }
 
@@ -464,6 +470,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         // player has moved on. A preview belongs to the socket it was made on.
         ClosePopover();
         _preview = null;
+        _strip.ResetReserve();
 
         _socket = socket;
         Rebuild();
@@ -569,7 +576,9 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void RefreshReadouts()
     {
-        if (Current is not { } template)
+        // The strip lives in the side panel, which the zone frees on reclaim: past OnUnmount there is
+        // nothing left to draw on, and a press deferred from the panel can still arrive.
+        if (Current is not { } template || !IsInstanceValid(_strip))
         {
             return;
         }

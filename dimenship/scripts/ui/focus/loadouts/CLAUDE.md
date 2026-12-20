@@ -53,3 +53,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   panel. Its presses act deferred (`Later`), because each one rebuilds the rows and a row removed
   inside its own input handler would clear the preview mid-refresh. The rows are `PickerRow`, the
   launch bay picker's, so the two lists cannot drift; `FittingPicker` is now the bay picker only.
+  **The panel's first section is `LoadoutStrip`** (power budget, stats, build cost, ASSEMBLE,
+  DETAILS), stacked vertically and pinned above the scrolling fittings; there is no strip under the
+  stage any more. The view builds it in `_Ready` and hands it over in `OnMount`
+  (`LoadoutSidePanel.ShowSummary`), so it is an orphan until then and freed with the panel on reclaim
+  (`RefreshReadouts` checks `IsInstanceValid(_strip)`). Its height must not fall under a hover, or
+  the list below flickers: the bill pads to the most lines shown since `ResetReserve`, which the
+  view calls only on a change of template, frame or socket.

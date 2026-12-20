@@ -299,6 +299,10 @@ a swap will cost before making it. Choosing calls `Refit` and records one undo s
 
 ### 12. The bottom strip carries power, stats and cost; details open over the stage
 
+> **Amended 2026-12-20 (Decision 16):** the strip is no longer under the stage. Its sections are
+> stacked as the first section of the side panel, above the fittings, and the stage takes the
+> centre's whole height. The drawer DETAILS opens still lies over the stage's bottom edge.
+
 `LoadoutStrip` is one glass box in four sections:
 
 - **POWER BUDGET** — a `BudgetBar : Control` that draws itself. The bar's length is **supply** (every
@@ -394,6 +398,17 @@ following the stage's selection:
 - **A recipe-bound bot** shows EQUIPPED alone, with no AVAILABLE section: the recipe fixes its
   fittings, and a list of candidates none of which can be chosen was only something to read past
   (the header already says `FACTORY RECIPE · LOCKED`).
+
+**The template's summary is the panel's first section.** Decision 12's strip (`LoadoutStrip`,
+power budget, stats, build cost, ASSEMBLE and DETAILS) is stacked vertically and pinned at the top
+of the panel, above the fittings, which scroll beneath it: it is what a hovered candidate changes, so
+it stays in view while the pointer is on the list. The view still builds and refreshes it, and hands
+it to the panel once the panel is lent (`LoadoutSidePanel.ShowSummary`). Because the list stands
+below it, **its height never falls under a hover**: a bill that lost a line as a preview ended would
+lift the row under the pointer, the next row would preview and add the line back, and the list would
+flicker. The bill keeps as many rows as it has shown, padded with blank ones, until the view calls
+`ResetReserve` on a change of template, frame or socket, and the preview line holds a space when
+there is no preview.
 
 The frame is not a row: the frame is changed with **CHANGE FRAME** and its chooser (Decision 11),
 which stays a popover. The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so
