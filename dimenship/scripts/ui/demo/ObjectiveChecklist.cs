@@ -25,6 +25,10 @@ namespace Dimenship.Ui;
 /// default, and in the tracker, which floats over the working shell, a passing row would swallow
 /// the click meant for the card beneath it.
 /// </para>
+/// <para>
+/// The tracker's shows the hint of the step the player is on, under it (<see cref="Beat.HintedObjective"/>). The
+/// briefing's does not: its HINT button gives the beat's, and a hint already standing there would leave the button nothing to reveal.
+/// </para>
 /// </summary>
 public sealed partial class ObjectiveChecklist : VBoxContainer
 {
@@ -37,6 +41,12 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     private readonly List<Label> _marks = new();
     private readonly List<bool> _shown = new();
 
+    /// <summary>Each objective's hint, hidden until its step is the one the player is on; null for one with none.</summary>
+    private readonly List<Label?> _hints = new();
+
+    private readonly bool _showsHints;
+    private Beat? _bound;
+
     /// <summary>The rows' size, or null for the theme's own: the tracker's corner rows are body size, a briefing's are larger.</summary>
     private readonly int? _fontSize;
 
@@ -45,9 +55,11 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
     /// <see cref="ShellPalette.FontBriefing"/>, so its objectives sit beside a body at plate size
     /// without reading as its footnotes.
     /// </param>
-    public ObjectiveChecklist(int? fontSize = null)
+    /// <param name="hints">Whether the open step's hint is shown under it.</param>
+    public ObjectiveChecklist(int? fontSize = null, bool hints = false)
     {
         _fontSize = fontSize;
+        _showsHints = hints;
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -62,8 +74,10 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
             child.QueueFree();
         }
 
+        _bound = beat;
         _marks.Clear();
         _shown.Clear();
+        _hints.Clear();
 
         foreach (var objective in beat.Objectives)
         {
@@ -87,7 +101,21 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
                 text.AddThemeColorOverride("font_color", ShellPalette.TextFaint);
             }
 
-            row.AddChild(text);
+            // The hint shares the text's column, so it starts where the words it explains start and not under the mark.
+            var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+            words.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+            row.AddChild(words);
+            words.AddChild(text);
+
+            Label? hint = null;
+            if (_showsHints && objective.Hint is { } how)
+            {
+                hint = ShellTheme.Text(how, ShellTheme.Prose);
+                hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                hint.AddThemeColorOverride("font_color", ShellPalette.Projection);
+                hint.Visible = false;
+                words.AddChild(hint);
+            }
 
             if (_fontSize is { } size)
             {
@@ -97,7 +125,10 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
 
             _marks.Add(mark);
             _shown.Add(false);
+            _hints.Add(hint);
         }
+
+        ShowHint(_shown);
     }
 
     /// <summary>
@@ -118,6 +149,20 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
             _marks[i].Text = ticks[i] ? Done : Open;
             _marks[i].AddThemeColorOverride(
                 "font_color", ticks[i] ? ShellPalette.StateOk : ShellPalette.TextFaint);
+        }
+
+        ShowHint(ticks);
+    }
+
+    private void ShowHint(IReadOnlyList<bool> ticks)
+    {
+        var open = _bound?.HintedObjective(ticks);
+        for (var i = 0; i < _hints.Count; i++)
+        {
+            if (_hints[i] is { } hint && hint.Visible != (i == open))
+            {
+                hint.Visible = i == open;
+            }
         }
     }
 }

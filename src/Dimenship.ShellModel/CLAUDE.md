@@ -63,7 +63,8 @@ director misses and the beat then stands still. **The two bot beats' objective i
 order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's order is
 under way until the bot reaches the hangar, a beat that opened sooner let the next order plan a second bot
 by the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
-objective F8 could stop on and the director then miss. The director observes only; it changes the world
+objective F8 could stop on and the director then miss. **A step may carry a hint of its own** (`Objective.Hint`), shown while
+the beat is tracked and only for the first open step (`Beat.HintedObjective`); `Beat.Hint` goes with the briefing. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a

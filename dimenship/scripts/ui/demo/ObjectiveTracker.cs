@@ -6,7 +6,8 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// What an acknowledged directive still asks, kept at the foot of the side column, under the
-/// inspector, while the player does it: a compact glass box with the beat's title and its checklist.
+/// inspector, while the player does it: a compact glass box with the beat's title and its checklist, with
+/// the open step's hint under it.
 /// <para>
 /// It takes no input, and neither does anything in it. Tracking is the stage in which the player
 /// works the vessel, and a box that caught clicks would be a patch of shell that stopped
@@ -45,7 +46,7 @@ public sealed partial class ObjectiveTracker : PanelContainer
         _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_title);
 
-        _checklist = new ObjectiveChecklist();
+        _checklist = new ObjectiveChecklist(hints: true);
         column.AddChild(_checklist);
     }
 

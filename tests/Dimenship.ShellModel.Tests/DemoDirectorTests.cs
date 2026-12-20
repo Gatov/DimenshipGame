@@ -300,4 +300,21 @@ public class DemoDirectorTests
         director.Observe(At(600));
         Assert.That(director.ReplyPending, Is.False, "the reply has come");
     }
+
+    /// <summary>A hint for a step further on would send the player past the one they are on.</summary>
+    [Test]
+    public void OnlyTheFirstOpenStepsHint_IsShown()
+    {
+        Objective Step(string? hint) => new("step", _ => false, Hint: hint);
+        Beat Of(params Objective[] steps) =>
+            new("b", BeatKind.Directive, "K", "T", new[] { "a" }, steps, null, Array.Empty<string>());
+
+        var both = Of(Step("one"), Step("two"));
+        Assert.That(both.HintedObjective(new[] { false, false }), Is.EqualTo(0));
+        Assert.That(both.HintedObjective(new[] { true, false }), Is.EqualTo(1));
+        Assert.That(both.HintedObjective(new[] { false, true }), Is.EqualTo(0));
+        Assert.That(both.HintedObjective(new[] { true, true }), Is.Null);
+        Assert.That(Of(Step(null), Step("two")).HintedObjective(new[] { false, false }), Is.Null, "the open step has no hint");
+        Assert.That(Of().HintedObjective(Array.Empty<bool>()), Is.Null);
+    }
 }

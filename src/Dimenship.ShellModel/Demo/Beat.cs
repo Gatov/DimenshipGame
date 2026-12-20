@@ -25,8 +25,13 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// design, Decision 6). A beat that waited on a suggestion would turn the wait into a checklist,
 /// and the point that the lawyer keeps her own time would be lost.
 /// </para>
+/// <para>
+/// <paramref name="Hint"/> says how the step is done, and stands under it while the player works
+/// (<see cref="Beat.HintedObjective"/>). <see cref="Beat.Hint"/> cannot do that: it is the briefing's, and goes
+/// with it, so a player asked to write a program would have lost the words before the screen they speak of was open.
+/// </para>
 /// </summary>
-public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false);
+public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null);
 
 /// <summary>
 /// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do, and a <see cref="Chat"/> is
@@ -89,4 +94,22 @@ public sealed record Beat(
     /// </summary>
     public string? FlagToRecord(WorldSnapshot snapshot) =>
         RecordsFlag is { } flag && !snapshot.StoryFlags.Contains(flag) ? flag : null;
+
+    /// <summary>
+    /// The objective whose hint is shown while the beat is tracked: the first not ticked, if it has one. One at a
+    /// time, because the hints of later steps name controls that are not on screen yet, and never a later one in
+    /// place of a step that has none, which would send the player past the step they are on.
+    /// </summary>
+    public int? HintedObjective(IReadOnlyList<bool> ticks)
+    {
+        for (var i = 0; i < Objectives.Count && i < ticks.Count; i++)
+        {
+            if (!ticks[i])
+            {
+                return Objectives[i].Hint is null ? null : i;
+            }
+        }
+
+        return null;
+    }
 }
