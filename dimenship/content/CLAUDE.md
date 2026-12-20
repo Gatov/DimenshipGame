@@ -12,7 +12,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   starts under the director, and `default_vessel`, labelled *Sandbox*. Scenario ids are
   unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
-  drift. Beside it only `id`, `label`, `notes`, `intro`, `storyLocks`, `openingStock` and `unfinished` are allowed, one level only. The
+  drift. Beside it only `id`, `label`, `notes`, `intro`, `storyLocks` and `unfinished` are allowed, one level only. The
   linker resolves it into an ordinary `Scenario`, so nothing downstream knows. A scenario may carry an
   `intro`: optional, plain, length-checked text the kernel never reads, carried for the shell's
   campaign intro. Each paragraph is `{ text, art? }`, at most four; `art` names a drawing, never a
@@ -35,12 +35,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   recorded on `campaign`, and from `05-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
   content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
-- **A scenario may open with its own stock and with bare slots** (unfinished vessel spec, Decision 6),
-  in any scenario and beside `basedOn`. `openingStock` (`[{ storage, initial: [{ item, quantity }] }]`)
-  replaces every storage's `initial` whole: a storage it does not list opens empty. `unfinished`
+- **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
+  in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
-  slots that open as bare hull. The linker applies both to the linked vessel (`WithCampaign`), so a based
-  scenario's are checked against the vessel it takes, and one that gives neither opens as its base does. It refuses, by
+  slots that open as bare hull. The linker applies it to the linked vessel (`WithCampaign`), so a based
+  scenario's are checked against the vessel it takes, and one that gives none opens with its base's. It refuses, by
   field: a slot built at start, listed twice or with no construction unit; a supply line not from the
   hold to the slot's buffer; a price count other than the slot count; a price not positive, not whole
   units (prices are milli-units) or lower than the one before; a material a slot's buffer refuses; a
@@ -48,8 +47,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   it: the shipped two are authored unbuilt by the default vessel); a blank history; and any
   `initialTransfers` entry on a line touching a bare slot, the base's included (the line opens unbuilt,
   and the material sent that way would pass round the kernel's surplus refusal). **`default_vessel` names
-  the four bare slots and their prices for both scenarios**, because that is how the game opens. No shipped
-  scenario gives an `openingStock` today; the loader's tests hold it over in-memory trees. A question that needs a second factory at tick 0 asks for
+  the four bare slots and their prices for both scenarios**, because that is how the game opens. Opening
+  stock is a storage's own `initial`, and a based scenario takes its base's. A question that needs a second factory at tick 0 asks for
   `Scenario.WithReadyHull()` (a replay script's `readyHull`, the tests' `Shipped.ReadyHull`). `synthesize_basic` (100 kg of Hydrogen for 20 kg of Basic Metals) is
   shared by every scenario and is the second source in `basic_reactor`, used whenever metal is needed and
   the hold has no Matter Mix for a run (`2026-12-18-reactor-program-design.md`, Decision 3).

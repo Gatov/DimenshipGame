@@ -5,10 +5,10 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
-/// A scenario's <c>openingStock</c> and <c>unfinished</c> (unfinished vessel spec, Decision 6). The
+/// A scenario's <c>unfinished</c> (unfinished vessel spec, Decision 6). The
 /// tree here adds two unbuilt works to the valid vessel, each with a construction unit and a line
-/// from the hold, and a second scenario based on that vessel that opens both as bare hull with a
-/// stock of its own. Each test breaks exactly one thing and asserts the field named.
+/// from the hold, and a second scenario based on that vessel that opens both as bare hull. Each test
+/// breaks exactly one thing and asserts the field named.
 /// </summary>
 public class UnfinishedLoaderTests
 {
@@ -68,11 +68,8 @@ public class UnfinishedLoaderTests
         }
         """;
 
-    /// <summary>The two campaign fields, as they sit in a scenario after its label.</summary>
-    private const string CampaignFields = """
-          "openingStock": [
-            { "storage": "hold", "initial": [ { "item": "alloy", "quantity": 2000 } ] }
-          ],
+    /// <summary>The campaign field, as it sits in a scenario after its label.</summary>
+    private const string CampaignField = """
           "unfinished": {
             "material": "plate",
             "prices": [ 6000, 10000 ],
@@ -111,7 +108,7 @@ public class UnfinishedLoaderTests
                   "id": "unfinished",
                   "label": "Unfinished",
                   "basedOn": "vessel",
-                """ + "\n" + CampaignFields + """
+                """ + "\n" + CampaignField + """
 
                   "notes": "Two works open bare."
                 }
@@ -154,45 +151,17 @@ public class UnfinishedLoaderTests
     }
 
     [Test]
-    public void OpeningStock_ReplacesAllOfTheBases()
-    {
-        var result = Breaking(
-            """{ "storage": "hold", "initial": [ { "item": "alloy", "quantity": 2000 } ] }""",
-            """{ "storage": "refinery_buffer", "initial": [ { "item": "ore", "quantity": 500 } ] }""")
-            .Scenarios.Single(s => s.Id == "unfinished");
-
-        Assert.That(result.Storages.Single(s => s.Id.Value == "hold").Initial, Is.Empty, "a storage not listed opens empty");
-        Assert.That(
-            result.Storages.Single(s => s.Id.Value == "refinery_buffer").Initial,
-            Is.EqualTo(new[] { new ItemAmount(new ItemId("ore"), 500) }));
-    }
-
-    [Test]
-    public void OpeningStock_LeavesTheBasesOwnStockAlone()
-    {
-        var result = Tree().Load();
-
-        Assert.That(
-            result.Scenarios.Single(s => s.Id == "vessel").Storages.Single(s => s.Id.Value == "hold").Initial,
-            Is.EqualTo(new[] { new ItemAmount(new ItemId("ore"), 1000) }));
-        Assert.That(
-            result.Scenarios.Single(s => s.Id == "unfinished").Storages.Single(s => s.Id.Value == "hold").Initial,
-            Is.EqualTo(new[] { new ItemAmount(new ItemId("alloy"), 2000) }));
-    }
-
-    [Test]
-    public void AScenarioWithAVesselOfItsOwn_MayCarryBothFields()
+    public void AScenarioWithAVesselOfItsOwn_MayCarryIt()
     {
         var result = Tree()
             .Edit(ContentTree.Manifest, "\"vessel.json\", \"unfinished.json\"", "\"vessel.json\"")
             .Remove(Unfinished)
-            .Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignFields)
+            .Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignField)
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
         var vessel = result.Scenarios.Single();
         Assert.That(vessel.Unfinished!.Slots, Has.Count.EqualTo(2));
-        Assert.That(vessel.Storages.Single(s => s.Id.Value == "hold").Initial, Is.EqualTo(new[] { new ItemAmount(new ItemId("alloy"), 2000) }));
     }
 
     [Test]
@@ -267,14 +236,6 @@ public class UnfinishedLoaderTests
     }
 
     [Test]
-    public void AnUnknownStorage_IsRefused()
-    {
-        var result = Breaking("{ \"storage\": \"hold\"", "{ \"storage\": \"nowhere\"");
-
-        AssertRefused(result, Unfinished, "openingStock[0].storage", "no storage 'nowhere'");
-    }
-
-    [Test]
     public void AnUnknownFacility_IsRefused()
     {
         var result = Breaking("\"facility\": \"works_a\"", "\"facility\": \"works_z\"");
@@ -293,31 +254,11 @@ public class UnfinishedLoaderTests
     }
 
     [Test]
-    public void AnUnknownItem_IsRefused_AsTheMaterial_OrInTheOpeningStock()
+    public void AnUnknownItem_IsRefused_AsTheMaterial()
     {
         var material = Breaking("\"material\": \"plate\"", "\"material\": \"unobtainium\"");
-        var stock = Breaking("{ \"item\": \"alloy\", \"quantity\": 2000 }", "{ \"item\": \"unobtainium\", \"quantity\": 2000 }");
 
         AssertRefused(material, Unfinished, "unfinished.material", "no item 'unobtainium'");
-        AssertRefused(stock, Unfinished, "openingStock[0].initial[0].item", "no item 'unobtainium'");
-    }
-
-    [Test]
-    public void OpeningStockMoreThanTheStorageHolds_IsRefused()
-    {
-        var result = Breaking("{ \"item\": \"alloy\", \"quantity\": 2000 }", "{ \"item\": \"alloy\", \"quantity\": 500001 }");
-
-        AssertRefused(result, Unfinished, "openingStock[0].initial[0]", "holds at most 500000");
-    }
-
-    [Test]
-    public void AStorageListedTwiceInTheOpeningStock_IsRefused()
-    {
-        var result = Breaking(
-            """{ "storage": "hold", "initial": [ { "item": "alloy", "quantity": 2000 } ] }""",
-            """{ "storage": "hold", "initial": [] }, { "storage": "hold", "initial": [] }""");
-
-        AssertRefused(result, Unfinished, "openingStock[1].storage", "listed twice");
     }
 
     [Test]
@@ -360,7 +301,7 @@ public class UnfinishedLoaderTests
         var own = withTransfer
             .Edit(ContentTree.Manifest, "\"vessel.json\", \"unfinished.json\"", "\"vessel.json\"")
             .Remove(Unfinished)
-            .Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignFields)
+            .Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignField)
             .Load();
         AssertRefused(own, ContentTree.Scenario, "initialTransfers[0]", "'works_a_buffer'");
 
@@ -375,24 +316,19 @@ public class UnfinishedLoaderTests
     }
 
     /// <summary>
-    /// A scenario that gives neither field opens as its base does, so the default vessel's bare slots are
-    /// written once; one that gives only a stock keeps the base's slots.
+    /// A scenario that gives no bare slots of its own opens as its base does, stock and all, so the default
+    /// vessel's slots are written once.
     /// </summary>
     [Test]
-    public void ABasesBareSlotsAndOpeningStock_AreTakenWithItsVessel_UnlessTheScenarioGivesItsOwn()
+    public void ABasesBareSlotsAndOpeningStock_AreTakenWithItsVessel()
     {
-        var bare = Tree().Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignFields);
+        var bare = Tree().Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignField);
 
         var plain = bare.Write(Unfinished, """{ "id": "unfinished", "label": "Unfinished", "basedOn": "vessel" }""").Load();
         Assert.That(plain.Succeeded, Is.True, Report(plain));
         Assert.That(plain.Scenarios[0].Unfinished!.Slots, Has.Count.EqualTo(2));
         Assert.That(plain.Scenarios[1].Unfinished, Is.EqualTo(plain.Scenarios[0].Unfinished));
         Assert.That(plain.Scenarios[1].Storages, Is.EqualTo(plain.Scenarios[0].Storages));
-
-        var stocked = bare.Write(Unfinished, """{ "id": "unfinished", "label": "Unfinished", "basedOn": "vessel", "openingStock": [] }""").Load();
-        Assert.That(stocked.Succeeded, Is.True, Report(stocked));
-        Assert.That(stocked.Scenarios[1].Unfinished, Is.EqualTo(stocked.Scenarios[0].Unfinished));
-        Assert.That(stocked.Scenarios[1].Storages.SelectMany(s => s.Initial), Is.Empty);
     }
 
     [Test]

@@ -74,14 +74,12 @@ public sealed record Scenario(
 
     /// <summary>
     /// A copy of this scenario whose main hold (<see cref="Hold"/>) opens with <paramref name="stock"/>
-    /// in place of whatever it opened with, and every other storage as it was. It is the code-level
-    /// twin of a scenario file's <c>openingStock</c>, for a caller that holds a linked scenario and
-    /// wants a different hold: a replay script whose scheduling question needs more material than the
-    /// vessel opens with, and a test that wants a stocked vessel.
+    /// in place of whatever it opened with, and every other storage as it was, for a caller that
+    /// holds a linked scenario and wants a different hold: a replay script whose scheduling question
+    /// needs more material than the vessel opens with, and a test that wants a stocked vessel.
     /// <para>
-    /// It replaces the hold's list rather than adding to it, for the reason <c>openingStock</c>
-    /// replaces its base's: a merge would let the shipped stock reach a run by an item the caller
-    /// forgot to list. It does not re-check what the loader checks (capacity, what the hold accepts):
+    /// It replaces the hold's list rather than adding to it: a merge would let the shipped stock reach
+    /// a run by an item the caller forgot to list. It does not re-check what the loader checks (capacity, what the hold accepts):
     /// the caller that takes the list from an author, as the replay script does, checks it.
     /// </para>
     /// </summary>

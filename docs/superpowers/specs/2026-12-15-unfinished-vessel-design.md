@@ -152,7 +152,7 @@ demo no longer needs it, Campaign can move here; that is a later decision.
 > are `default_vessel`'s own, Sandbox (which was Free play) and Campaign both open with them on that
 > vessel's opening stock, and a scenario based on it inherits them. `unfinished_vessel` is
 > deleted, and with it the thin opening hold of Decision 7; the replays play the default vessel's own
-> opening. The `openingStock` field stays in the loader with no shipped scenario using it. The demo's
+> opening. The `openingStock` field below, which nothing else used, is removed from the loader too. The demo's
 > beats build only Launch Pad 1, which is not one of the four. The power limit below ("this scenario
 > should not become Campaign before then") does not hold it back: the finished vessel already drew
 > what this one does.

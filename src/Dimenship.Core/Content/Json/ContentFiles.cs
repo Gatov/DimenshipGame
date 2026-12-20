@@ -413,15 +413,6 @@ public sealed record IntroParagraphDto
     public string? Art { get; init; }
 }
 
-/// <summary>One storage's opening stock in a scenario's <c>openingStock</c>.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record OpeningStockDto
-{
-    public string? Storage { get; init; }
-
-    public IReadOnlyList<ItemAmountDto>? Initial { get; init; }
-}
-
 /// <summary>
 /// A scenario's unfinished vessel. <c>prices</c> are milli-units of <c>material</c>, as every
 /// quantity in content is, one per bare slot, indexed by how many spaces have been started.
@@ -458,8 +449,7 @@ public sealed record ScenarioFile
 
     /// <summary>
     /// Another scenario whose vessel this one takes whole. Beside it a scenario may give only its
-    /// own id, label, notes, intro, storyLocks, openingStock and unfinished; every vessel field is
-    /// refused at link.
+    /// own id, label, notes, intro, storyLocks and unfinished; every vessel field is refused at link.
     /// </summary>
     public string? BasedOn { get; init; }
 
@@ -472,15 +462,8 @@ public sealed record ScenarioFile
     public bool? StoryLocks { get; init; }
 
     /// <summary>
-    /// Optional: the opening stock, replacing every storage's <c>initial</c> whole. A storage it
-    /// does not list opens empty. Allowed beside <c>basedOn</c>, because a campaign may share a
-    /// vessel and not its hold (unfinished vessel spec, Decision 6).
-    /// </summary>
-    public IReadOnlyList<OpeningStockDto>? OpeningStock { get; init; }
-
-    /// <summary>
     /// Optional: the slots this campaign opens as bare hull and what preparing them costs. Allowed
-    /// beside <c>basedOn</c>, as <c>openingStock</c> is.
+    /// beside <c>basedOn</c>, as <c>storyLocks</c> is.
     /// </summary>
     public UnfinishedDto? Unfinished { get; init; }
 

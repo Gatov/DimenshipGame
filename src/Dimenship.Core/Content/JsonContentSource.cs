@@ -971,11 +971,9 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// A scenario's <c>openingStock</c> and <c>unfinished</c> applied to its linked vessel, or null
-    /// when either is refused (unfinished vessel spec, Decision 6). Both are a campaign's and not a
-    /// vessel's, which is why they are allowed beside <c>basedOn</c>: the unfinished vessel takes
-    /// the default vessel whole, so a layout edit reaches both, and differs only in its opening stock.
-    /// A field the file leaves out stays as the base has it.
+    /// A scenario's <c>unfinished</c> applied to its linked vessel, or null when it is refused
+    /// (unfinished vessel spec, Decision 6). It is a campaign's and not a vessel's, which is why it is
+    /// allowed beside <c>basedOn</c>. A file that leaves it out keeps the base's.
     /// <para>
     /// Applied to the linked record, after the vessel's own rules have passed, rather than inside
     /// <see cref="LinkScenario"/>: a based scenario has no storages or routes of its own to check
@@ -985,7 +983,7 @@ public sealed class JsonContentSource : IContentSource
     private static Scenario? WithCampaign(
         ContentCatalog catalog, Scenario scenario, ScenarioFile file, string path, List<ContentError> errors)
     {
-        if (file.OpeningStock is null && file.Unfinished is null)
+        if (file.Unfinished is null)
         {
             return scenario;
         }
@@ -994,108 +992,9 @@ public sealed class JsonContentSource : IContentSource
         var acceptance = ItemAcceptance.For(
             catalog,
             scenario.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type, f.Hangar)));
-        var storages = file.OpeningStock is null
-            ? scenario.Storages
-            : LinkOpeningStock(catalog, scenario, file.OpeningStock, acceptance, path, errors);
-        var unfinished = file.Unfinished is null
-            ? scenario.Unfinished
-            : LinkUnfinished(catalog, scenario, file.Unfinished, acceptance, file.BasedOn, path, errors);
+        var unfinished = LinkUnfinished(catalog, scenario, file.Unfinished, acceptance, file.BasedOn, path, errors);
 
-        return errors.Count > before ? null : scenario with { Storages = storages, Unfinished = unfinished };
-    }
-
-    /// <summary>
-    /// The storages with <c>openingStock</c> in place of every <c>initial</c>: a storage it lists
-    /// opens with that list, and every other opens empty. Replacing all of it rather than merging was
-    /// chosen because a merge would let the base's stock reach this campaign by a storage someone
-    /// forgot to list, and the unfinished vessel's opening hold is the balance it is built around.
-    /// Each amount is held to the rules a storage's own <c>initial</c> is: it fits, and it is accepted.
-    /// </summary>
-    private static IReadOnlyList<ScenarioStorage> LinkOpeningStock(
-        ContentCatalog catalog,
-        Scenario scenario,
-        IReadOnlyList<OpeningStockDto> opening,
-        ItemAcceptance acceptance,
-        string path,
-        List<ContentError> errors)
-    {
-        var listed = new Dictionary<StorageId, List<ItemAmount>>();
-        for (var i = 0; i < opening.Count; i++)
-        {
-            var dto = opening[i];
-            var at = $"openingStock[{i}]";
-            ScenarioStorage? storage = null;
-            if (Required(dto.Storage, path, $"{at}.storage", errors) is { } name)
-            {
-                storage = scenario.Storages.FirstOrDefault(s => s.Id.Value == name);
-                if (storage is null)
-                {
-                    errors.Add(new ContentError(path, $"{at}.storage", $"no storage '{name}' in this scenario."));
-                }
-                else if (listed.ContainsKey(storage.Id))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.storage",
-                        $"'{name}' is listed twice; one entry gives a storage its whole opening stock."));
-                    storage = null;
-                }
-            }
-
-            if (dto.Initial is null)
-            {
-                errors.Add(new ContentError(path, $"{at}.initial", "is required; an empty list opens the storage empty."));
-                continue;
-            }
-
-            var initial = new List<ItemAmount>();
-            for (var j = 0; j < dto.Initial.Count; j++)
-            {
-                if (Amount(dto.Initial[j], path, $"{at}.initial[{j}]", null, errors) is not { } stock)
-                {
-                    continue;
-                }
-
-                var item = catalog.Item(stock.Item);
-                if (item is null)
-                {
-                    errors.Add(new ContentError(path, $"{at}.initial[{j}].item", $"no item '{stock.Item}'."));
-                    continue;
-                }
-
-                if (storage is not null)
-                {
-                    // The same arithmetic a storage's own initial is held to, and the same sentence.
-                    var room = item.HoldCapacity * catalog.Storage(storage.Archetype)!.CapacityPermille
-                        / StorageArchetype.FullHold;
-                    if (stock.Quantity > room)
-                    {
-                        errors.Add(new ContentError(
-                            path, $"{at}.initial[{j}]",
-                            $"starts with {stock.Quantity} {stock.Item} but holds at most {room}."));
-                    }
-
-                    if (!acceptance.Accepts(storage.Id, stock.Item))
-                    {
-                        errors.Add(new ContentError(
-                            path, $"{at}.initial[{j}]", acceptance.Refusal(stock.Item, storage.Id)));
-                    }
-                }
-
-                initial.Add(stock);
-            }
-
-            if (storage is not null)
-            {
-                listed[storage.Id] = initial;
-            }
-        }
-
-        return scenario.Storages
-            .Select(s => s with
-            {
-                Initial = listed.TryGetValue(s.Id, out var stock) ? stock : Array.Empty<ItemAmount>(),
-            })
-            .ToList();
+        return errors.Count > before ? null : scenario with { Unfinished = unfinished };
     }
 
     /// <summary>
@@ -1322,8 +1221,8 @@ public sealed class JsonContentSource : IContentSource
     /// A scenario that names another's vessel instead of authoring one: the Introduction is the
     /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
     /// label, intro and <c>storyLocks</c> (the campaign's, not the vessel's), so nothing downstream (the seeder, the engine, a save, the replay harness)
-    /// knows it was based on anything. Its <c>openingStock</c> and <c>unfinished</c>, the campaign's
-    /// too, are applied afterwards by <see cref="WithCampaign"/> over the base's own, which come with the
+    /// knows it was based on anything. Its <c>unfinished</c>, the campaign's
+    /// too, is applied afterwards by <see cref="WithCampaign"/> over the base's own, which comes with the
     /// vessel: the bare slots are how the default vessel opens, and a copy of the list per scenario would
     /// drift as a copy of the vessel would. The base's intro and story locks are not taken.
     /// <para>
