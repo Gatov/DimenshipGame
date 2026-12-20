@@ -292,6 +292,10 @@ The box and the frame art do not change during a preview, which is both the sket
 
 ### 11. The frame chooser is the same popover, previewing the carry-over
 
+> **Amended 2026-12-20 (Decision 16):** the frames are listed in the side panel's overview as
+> AVAILABLE FRAMES, and CHANGE FRAME and its popover are gone. Each row always shows the carry-over
+> line this decision describes.
+
 **CHANGE FRAME** in the header opens a popover built the same way: one row per frame with its
 thumbnail, name, socket count and note, and a `CURRENT` chip. Hovering a row previews Decision 2's
 carry-over in words — `KEEPS tool · sensor · power — DROPS investigation` — so the player reads what
@@ -385,10 +389,14 @@ selected, beside a loadout it said nothing about. It now shows **`LoadoutSidePan
 following the stage's selection:
 
 - **No socket selected** — the state on entry, after a template or frame change, after `Esc`, after a
-  click on the bare stage, and after `← OVERVIEW`: the template's overview and nothing else, which is
-  Decision 12's strip (`LoadoutStrip`: power budget, stats, build cost, ASSEMBLE and DETAILS) stacked
-  vertically for the zone's width. A list of every fitted fitting stood under it at first and was
-  dropped: the stage already shows each socket's fitting in its box.
+  click on the bare stage, and after `← OVERVIEW`: the template's overview, which is Decision 12's
+  strip (`LoadoutStrip`: power budget, stats, build cost, ASSEMBLE and DETAILS) stacked vertically
+  for the zone's width, and under it **AVAILABLE FRAMES**, listed as a socket's fittings are: each
+  frame's drawing, name, socket count, Decision 11's carry-over line (`KEEPS tool · sensor — DROPS
+  investigation`) and note, the current frame marked `CURRENT`. Pressing one refits the template as
+  one undo step. It replaced CHANGE FRAME and its popover, so the stage opens no popover at all now.
+  A list of every fitted fitting stood under the strip at first and was dropped: the stage already
+  shows each socket's fitting in its box.
 - **A socket selected**: the overview is hidden and the panel has two sections. **EQUIPPED** on top is
   what is fitted there now: picture, name, its six readings as the change it makes to the frame
   (`StatFormat.Signed` over its `Delta`), its build cost against the vessel's stock (a `CostBox` over
@@ -397,12 +405,12 @@ following the stage's selection:
   wrapping), and `CLEAR SOCKET` last. Pressing one fits it as one undo step, and the socket stays
   selected, so the new fitting becomes the equipped one. Hovering one previews it (Decision 10); the
   row's own change line is where that reads, since the strip is hidden meanwhile.
-- **A recipe-bound bot** lists both sections, its candidates disabled under `FACTORY RECIPE · LOCKED`.
+- **A recipe-bound bot** lists its frames and its sockets' candidates, every row disabled under
+  `FACTORY RECIPE · LOCKED`.
   Hiding the list for it was tried and reverted: the owner wants the alternatives readable even where
   the recipe fixes the choice.
 
-The frame is not a socket: it is changed with **CHANGE FRAME** and its chooser (Decision 11), which
-stays a popover. The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so the
+The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so the
 launch holoscreen and Robotics list their candidates in one row. The view builds the strip in its own
 `_Ready` and hands it to the panel once the panel is lent (`LoadoutSidePanel.ShowSummary`), and the
 stage takes the centre's whole height; the drawer DETAILS opens still lies over its bottom edge.

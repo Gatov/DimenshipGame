@@ -65,10 +65,6 @@ public sealed partial class LoadoutsFocus : PanelBase
     private Label _name = null!;
     private Label _verdict = null!;
     private Label _frameName = null!;
-    private Button _changeFrame = null!;
-
-    /// <summary>The open frame chooser, if any.</summary>
-    private StagePopover? _popover;
 
     /// <summary>
     /// The panel lent to the side zone while this view is mounted, or null before
@@ -169,6 +165,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         _side = new LoadoutSidePanel(_stock)
         {
             BackRequested = () => SelectSocket(NoSocket),
+            FrameChosen = SwapFrame,
             FittingChosen = fitting => Choose(_socket, fitting),
             Previewed = fitting => Preview(_socket, fitting),
             PreviewCleared = ClearPreview,
@@ -248,13 +245,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         {
             // Before the shell sees it: ShellRoot._UnhandledInput takes Escape as "release focus",
             // and unhandled key input reaches this view first.
-            case Key.Escape when _popover is not null:
-                ClosePopover();
-                _stage.FocusBox(_socket);
-                AcceptEvent();
-                break;
-
-            // Back to the template's fittings, before the shell takes Escape as "release focus".
+            // Back to the template's overview, before the shell takes Escape as "release focus".
             case Key.Escape when _socket != NoSocket:
                 SelectSocket(NoSocket);
                 AcceptEvent();
@@ -361,10 +352,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         _frameName.ThemeTypeVariation = ShellTheme.Caption;
         titles.AddChild(_frameName);
 
-        _changeFrame = new Button { Text = "CHANGE FRAME", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(_changeFrame);
-        _changeFrame.Pressed += OpenChooser;
-        row.AddChild(_changeFrame);
 
         var chip = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: false));
@@ -399,8 +386,6 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     private void Select(int index)
     {
-        ClosePopover();
-
         _assembleGate.Disarm();
         _assembleRefusal = null;
         _selected = index;
@@ -426,8 +411,6 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void SwapFrame(FrameDef frame)
     {
-        ClosePopover();
-
         if (Locked || Current is not { } template || template.FrameId == frame.Id)
         {
             return;
@@ -440,8 +423,6 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     private void Remove(int socket)
     {
-        ClosePopover();
-
         if (Locked
             || Current is not { } template
             || socket < 0
@@ -463,9 +444,7 @@ public sealed partial class LoadoutsFocus : PanelBase
             return;
         }
 
-        // The frame chooser is about the whole template, and a socket chosen under it means the
-        // player has moved on. A preview belongs to the socket it was made on.
-        ClosePopover();
+        // A preview belongs to the socket it was made on.
         _preview = null;
 
         _socket = socket;
@@ -508,8 +487,6 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void Step(List<LoadoutDraft> from, List<LoadoutDraft> to)
     {
-        ClosePopover();
-
         if (from.Count == 0 || Current is null || Locked)
         {
             return;
@@ -557,11 +534,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         if (_queue.Visible == locked)
         {
             _queue.Visible = !locked;
-        }
-
-        if (_changeFrame.Disabled != locked)
-        {
-            _changeFrame.Disabled = locked;
         }
 
         RefreshReadouts();
@@ -724,42 +696,6 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         RefreshAssemble();
     }
-
-    private void OpenChooser()
-    {
-        if (Locked || Current is not { } template)
-        {
-            return;
-        }
-
-        ClosePopover();
-
-        var chooser = new FrameChooser(LoadoutCatalog.Frame(template.FrameId), template.Fitted)
-        {
-            Chosen = SwapFrame,
-        };
-
-        Track(chooser);
-        _stage.ShowPopoverAt(chooser, _changeFrame.GlobalPosition.X - _stage.GlobalPosition.X);
-        chooser.FocusFirst();
-    }
-
-    private void Track(StagePopover popover)
-    {
-        popover.Closed = () =>
-        {
-            if (_popover == popover)
-            {
-                _popover = null;
-            }
-
-            ClearPreview();
-        };
-
-        _popover = popover;
-    }
-
-    private void ClosePopover() => _popover?.Close();
 
     /// <summary>
     /// A choice from the side panel's candidates. Choosing what is already fitted makes no undo

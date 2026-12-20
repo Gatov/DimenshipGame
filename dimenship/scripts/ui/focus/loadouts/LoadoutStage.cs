@@ -10,8 +10,9 @@ namespace Dimenship.Ui;
 /// The centre of the loadout composer: the selected template's frame drawn as projected line art,
 /// one <see cref="FittingBox"/> per socket around it, and a leader line from each box to its
 /// connector. Drawn the way <see cref="GraphCanvas"/> draws the base graph — lines drawn, cards as
-/// child controls — back to front: the art, the <see cref="LeaderLayer"/>, the boxes, then any
-/// popover.
+/// child controls — back to front: the art, the <see cref="LeaderLayer"/>, then the boxes. No popover
+/// opens over it: a socket's fittings and the frames are listed in the side panel
+/// (<see cref="LoadoutSidePanel"/>).
 /// <para>
 /// The frame art never changes with what is fitted. The ticket's asset budget is one illustration
 /// per frame, and every connector is drawn whether or not anything is in it; fittings appear only
@@ -47,8 +48,6 @@ public sealed partial class LoadoutStage : Control
     private int _selected;
     private StageFit _fit;
 
-    private StagePopover? _popover;
-    private float _popoverX;
 
     /// <summary>A box was clicked or activated with <c>ui_accept</c>.</summary>
     public Action<int>? SocketChosen { get; set; }
@@ -152,37 +151,6 @@ public sealed partial class LoadoutStage : Control
         }
     }
 
-    /// <summary>Opens a popover along the stage's top edge at <paramref name="x"/>, under a header control.</summary>
-    public void ShowPopoverAt(StagePopover popover, float x)
-    {
-        AddChild(popover);
-        _popover = popover;
-        _popoverX = x;
-        PlacePopover();
-    }
-
-    private void PlacePopover()
-    {
-        if (_popover is null || !IsInstanceValid(_popover) || _popover.IsQueuedForDeletion())
-        {
-            _popover = null;
-            return;
-        }
-
-        // Only the frame chooser opens here now, under CHANGE FRAME: a socket's fittings are listed in
-        // the side panel (LoadoutSidePanel), so no popover stands beside a box.
-        var minimum = _popover.GetCombinedMinimumSize();
-        var size = ((int)minimum.X, (int)minimum.Y);
-        var stage = ((int)Size.X, (int)Size.Y);
-        var rect = (X: Math.Clamp((int)_popoverX, 0, Math.Max(0, stage.Item1 - size.Item1)), Y: 0, W: size.Item1, H: size.Item2);
-        _popover.NotchY = null;
-
-        _popover.Position = new Vector2(rect.X, rect.Y);
-        _popover.Size = new Vector2(rect.W, rect.H);
-        _popover.MoveToFront();
-        _popover.QueueRedraw();
-    }
-
     private void Layout()
     {
         if (_frame is null || _entry is null || !IsNodeReady())
@@ -236,7 +204,6 @@ public sealed partial class LoadoutStage : Control
                 $"Frame art '{_frame.Id}': boxes overlap or leaders cross at a {stage.Item1}x{stage.Item2} stage.");
         }
 
-        PlacePopover();
     }
 
     /// <summary>
@@ -267,7 +234,6 @@ public sealed partial class LoadoutStage : Control
             y += FittingBox.Height + ShellPalette.SpaceMd;
         }
 
-        PlacePopover();
     }
 
     private void ShowNotice(string text, bool atTop)

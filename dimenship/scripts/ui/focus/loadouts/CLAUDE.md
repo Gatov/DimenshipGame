@@ -45,13 +45,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   console spec, Decision 16). While no socket is selected (`LoadoutsFocus._socket` is `NoSocket` on
   entry, after a template or frame change, after `Esc`, after a click on the bare stage and after
   `← OVERVIEW`) `LoadoutSidePanel` shows the template's overview alone: `LoadoutStrip` (power budget,
-  stats, build cost, ASSEMBLE, DETAILS), stacked vertically; there is no strip under the stage any
-  more, and no list of the fitted fittings, which the stage's boxes already show. With a socket
+  stats, build cost, ASSEMBLE, DETAILS), stacked vertically, over AVAILABLE FRAMES (each frame's
+  drawing, socket count, `LoadoutSidePanel.CarryOverLine` and note; pressing one is `SwapFrame`).
+  There is no strip under the stage any more, no CHANGE FRAME and no popover on the stage at all, and
+  no list of the fitted fittings, which the stage's boxes already show. With a socket
   selected the overview is hidden and the panel shows EQUIPPED (readings, build cost against the
   shared `VesselStock`, note) over AVAILABLE FOR THIS SOCKET (`SocketChoices`, then `CLEAR SOCKET`),
-  whose rows preview and fit through the view's `Preview` / `Choose`. A recipe-bound bot's rows are
-  listed, disabled, under `FACTORY RECIPE · LOCKED` (the owner wants them readable). The frame is
-  not a socket; CHANGE FRAME keeps its popover. The panel is **lent, never registered**: `OnMount`
+  whose rows preview and fit through the view's `Preview` / `Choose`. A recipe-bound bot's frames and
+  candidates are listed, disabled, under `FACTORY RECIPE · LOCKED` (the owner wants them readable). The panel is **lent, never registered**: `OnMount`
   calls `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in
   `_Ready` and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and
   strip (`RefreshReadouts` checks `IsInstanceValid(_strip)`), so the saved layout never names it and

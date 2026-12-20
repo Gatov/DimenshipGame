@@ -173,6 +173,13 @@ public static class LoadoutCatalog
         $"res://assets/loadouts/fittings/{fittingId}.svg";
 
     /// <summary>
+    /// A frame's drawing, by the same convention, beside its placement sidecar (<see cref="FrameArtLibrary"/>).
+    /// What a frame's row in the side panel draws as its picture.
+    /// </summary>
+    public static string FrameArtPath(string frameId) =>
+        $"res://assets/loadouts/frames/{frameId}.svg";
+
+    /// <summary>
     /// The word a socket wears in the composer: a box's kind line and a picker's title. Held here
     /// rather than taken from <c>ToString()</c> so a renamed enum member cannot silently retitle
     /// the interface.

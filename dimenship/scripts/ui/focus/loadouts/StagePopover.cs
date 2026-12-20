@@ -4,8 +4,10 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The chrome shared by the loadout stage's two popovers — the fitting picker and the frame
-/// chooser: a title, a close button, a column of rows, and a notch pointing at whatever opened it.
+/// The chrome of a popover over a stage — the launch holoscreen's bay picker (<see cref="FittingPicker"/>):
+/// a title, a close button, a column of rows, and a notch pointing at whatever opened it. The
+/// loadout stage's fitting picker and frame chooser were popovers too, until Robotics listed both in
+/// its side panel (<see cref="LoadoutSidePanel"/>).
 /// <para>
 /// A <see cref="Control"/> laid over the stage, never a <c>Window</c> or <c>PopupPanel</c>, for
 /// the reason <see cref="SettingsOverlay"/> gives: the shell's frost shader samples

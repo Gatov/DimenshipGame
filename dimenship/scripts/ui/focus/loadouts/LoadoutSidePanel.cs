@@ -11,10 +11,12 @@ namespace Dimenship.Ui;
 /// Robotics' side panel (issue #93): what the stage's selection is, in the side zone the Facility
 /// Inspector stood in, describing a vessel facility beside a loadout it had nothing to say about.
 /// <para>
-/// With no socket selected it shows the template's overview and nothing else: the view's
-/// <see cref="LoadoutStrip"/> (power budget, stats, build cost, ASSEMBLE, DETAILS), handed over with
-/// <see cref="ShowSummary"/>. A list of every fitted fitting was tried there and dropped: the stage
-/// already shows each socket's fitting in its box. With a socket selected the overview is hidden and
+/// With no socket selected it shows the template's overview: the view's <see cref="LoadoutStrip"/>
+/// (power budget, stats, build cost, ASSEMBLE, DETAILS), handed over with <see cref="ShowSummary"/>,
+/// and under it AVAILABLE FRAMES, the frames the template could be built on, listed as a socket's
+/// fittings are; it replaced the CHANGE FRAME popover. A list of every fitted fitting was tried there
+/// and dropped: the stage already shows each socket's fitting in its box. With a socket selected the
+/// overview is hidden and
 /// the panel has two sections: on top what is fitted there now (its readings, its build cost against
 /// the vessel's stock and its note), and under it every fitting the socket accepts, then
 /// <c>CLEAR SOCKET</c>, each with the change choosing it would make. Pressing one fits it through the
@@ -61,6 +63,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
     public override PanelId Id => LentId;
 
     public override string Title => "Loadout";
+
+    /// <summary>A frame was pressed in the overview's AVAILABLE FRAMES.</summary>
+    public Action<FrameDef>? FrameChosen { get; set; }
 
     /// <summary>OVERVIEW was pressed: back to the template's overview.</summary>
     public Action? BackRequested { get; set; }
@@ -156,6 +161,10 @@ public sealed partial class LoadoutSidePanel : PanelBase
             {
                 Socket(frame, template, socket);
             }
+            else
+            {
+                Frames(frame, template);
+            }
         }
 
         _equippedCost?.Refresh(_equippedCostLines, null);
@@ -194,6 +203,76 @@ public sealed partial class LoadoutSidePanel : PanelBase
             Current: false));
 
         return choices;
+    }
+
+    /// <summary>
+    /// The overview's second section, under the summary: every frame the template could be built on,
+    /// as a socket's candidates are listed, the current one marked. Each row says how many sockets the
+    /// frame has and what a swap to it would keep and drop (<see cref="CarryOverLine"/>), then the
+    /// frame's note, so the cost of a swap is read before it is made. A recipe-bound bot's rows are
+    /// disabled under the locked caption. There is no preview on the strip: a frame swap changes every
+    /// socket at once, and the carry-over line is the reading the old chooser gave for it too.
+    /// </summary>
+    private void Frames(FrameDef current, LoadoutDraft template)
+    {
+        var available = BoxSection.Create("Available frames", out var rows);
+        _column.AddChild(available);
+
+        if (template.RecipeBound)
+        {
+            rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
+        }
+
+        foreach (var frame in LoadoutCatalog.Frames)
+        {
+            var isCurrent = frame.Id == current.Id;
+            var sockets = $"{frame.Sockets.Count} SOCKETS";
+            var carry = isCurrent ? sockets : $"{sockets} · {CarryOverLine(current, template.Fitted, frame)}";
+
+            var choice = new PickerChoice(
+                frame.Label,
+                $"{carry}\n{frame.Note}",
+                LoadoutCatalog.FrameArtPath(frame.Id),
+                Enabled: !template.RecipeBound,
+                Note: null,
+                Chip: isCurrent ? "CURRENT" : null,
+                Current: isCurrent);
+
+            var chosen = frame;
+            rows.AddChild(new PickerRow(choice, sublineOnHover: false, glass: false, wrap: true, wide: true)
+            {
+                Chosen = () => Later(() => FrameChosen?.Invoke(chosen)),
+            });
+        }
+    }
+
+    /// <summary>
+    /// <c>KEEPS tool · sensor · power — DROPS investigation</c>: the socket ids whose fittings a swap
+    /// carries, then the ids of fitted sockets it loses (<see cref="LoadoutDraft.CarryOver"/>'s rule,
+    /// read out rather than discovered).
+    /// </summary>
+    public static string CarryOverLine(FrameDef from, IReadOnlyList<string?> fitted, FrameDef to)
+    {
+        var carried = LoadoutDraft.CarryOver(from, fitted, to);
+
+        var kept = to.Sockets
+            .Where((_, i) => carried[i] is not null)
+            .Select(socket => socket.Id)
+            .ToList();
+
+        var dropped = from.Sockets
+            .Where((socket, i) => i < fitted.Count && fitted[i] is not null && !kept.Contains(socket.Id))
+            .Select(socket => socket.Id)
+            .ToList();
+
+        if (kept.Count == 0 && dropped.Count == 0)
+        {
+            return "NOTHING FITTED TO CARRY";
+        }
+
+        var keeps = kept.Count > 0 ? $"KEEPS {string.Join(" · ", kept)}" : "KEEPS NOTHING";
+
+        return dropped.Count > 0 ? $"{keeps} — DROPS {string.Join(" · ", dropped)}" : keeps;
     }
 
     private void Socket(FrameDef frame, LoadoutDraft template, int socket)
