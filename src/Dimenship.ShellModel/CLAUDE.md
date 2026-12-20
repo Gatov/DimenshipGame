@@ -31,7 +31,9 @@ press never acts on a sentence the player did not read. `StoryArt.PathOf` turns 
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's eleven beats (`2026-12-19-demo-wins-mara-over-design.md`),
+then Finished), and `PublisherDemo.Beats` is the demo's twelve beats (`2026-12-19-demo-wins-mara-over-design.md`, and
+`automate_pad`, the first program a player writes, from `2026-12-20-first-program-lesson-design.md`: ticked by the program the
+pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run),
 a straight line: each is entered once, so a beat's index is all a checkpoint needs to name it. `DemoState` is
 the snapshot and the tick the lead went to Mara (`LeadSubmittedAt`), which the kernel cannot say. **Every
 evidence trip flies the uploaded mission**, `CorridorWatch.Uploaded`: the bot hides while the drone passes,
@@ -87,7 +89,7 @@ checkpoint a jump lands on: the beat on screen names it).
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
-spec's nine beat-time rows summing to 8:30, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
+specs' ten beat-time rows summing to 9:15, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.

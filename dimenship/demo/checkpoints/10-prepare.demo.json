@@ -1,8 +1,8 @@
 {
   "version": 4,
-  "beat": "reply",
+  "beat": "prepare",
   "director": {
     "index": 10,
-    "leadSubmittedAt": 1163
+    "leadSubmittedAt": 1164
   }
 }

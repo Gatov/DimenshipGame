@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Story;
@@ -24,6 +25,11 @@ namespace Dimenship.ShellModel.Demo;
 /// of one there, so the story cannot drift into code that nobody reads as a story. Mara is met in three
 /// chats, which are not copied here either: the beats read <see cref="StoryChats"/>, whose first one a
 /// campaign with story locks shows too.
+/// </para>
+/// <para>
+/// <c>automate_pad</c> teaches the first program a player writes (<c>2026-12-20-first-program-lesson-design.md</c>). It
+/// stands straight after the first UNLOAD TO HOLD, because the shortest program there is does that press, and a player
+/// who has just made it wants to be rid of it. The wait for Mara then shows it working: its trip unloads by itself.
 /// </para>
 /// <para>
 /// The path is a straight line. <c>watch</c> sends the evidence bot out with its uploaded mission, the
@@ -51,6 +57,11 @@ public static class PublisherDemo
     private const string ShallowRift = "shallow_rift";
     private const string NativeDayBehind = "native_day_behind";
     private const string MatterMix = "matter_mix";
+
+    // The lesson's two hints, each shown under its step and both together behind the briefing's HINT. Declared above the
+    // beats, and constants, so the briefing cannot tell the player another way than the checklist does.
+    private const string OwnProgramHint = "Press PROGRAM: EMPTY on the pad, then + ADD UNLOAD RULE.";
+    private const string UnloadHint = "Drag UNLOAD this into the rule, then press APPLY.";
 
     /// <summary>The beats, in the order the director walks them.</summary>
     public static IReadOnlyList<Beat> Beats { get; } = new[]
@@ -91,9 +102,19 @@ public static class PublisherDemo
             "Select Launch Pad 1 and press LAUNCH. On the screen choose MINING and the Shallow Rift, then CONFIRM LAUNCH. When the craft is home press UNLOAD TO HOLD.",
             "missions/scenes/shallow_rift.svg"),
 
+        Directive(4, "automate_pad", "Teach the pad to unload itself",
+            new[] { "Do I have to do this every time? Maybe I should automate it. The pad can run a program." },
+            new[]
+            {
+                new Objective("Launch Pad 1 runs a program of yours", d => WrittenProgram(d.Snapshot, Dock) is not null, Hint: OwnProgramHint),
+                new Objective("The program unloads the pad", d => UnloadsItself(d.Snapshot, Dock), Hint: UnloadHint),
+            },
+            $"{OwnProgramHint} {UnloadHint}",
+            "demo/launch_pad.svg"),
+
         Chat("lawyer", StoryChats.Lawyer) with { RecordsFlag = LawyerRequest.Flag },
 
-        Directive(4, "evidence_bot", "Assemble an evidence bot",
+        Directive(5, "evidence_bot", "Assemble an evidence bot",
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
@@ -103,7 +124,7 @@ public static class PublisherDemo
             "Open Robotics, select Evidence Bot and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
-        Directive(5, "watch", "Watch the night again",
+        Directive(6, "watch", "Watch the night again",
             new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home." },
             new[]
             {
@@ -121,8 +142,8 @@ public static class PublisherDemo
 
         Chat("answer", StoryChats.Answer),
 
-        Directive(6, "prepare", "While Mara checks",
-            new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots." },
+        Directive(7, "prepare", "While Mara checks",
+            new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now." },
             new[]
             {
                 new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot), Suggested: true),
@@ -144,7 +165,7 @@ public static class PublisherDemo
     /// the campaign's lag is the evidence spec's, not yet built.
     /// <para>
     /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: the lead
-    /// goes in at tick 1163 and the two-bot trip is home at 1490, 327 ticks on (a second bot assembled,
+    /// goes in at tick 1164 and the two-bot trip is home at 1491, 327 ticks on (a second bot assembled,
     /// then the 130-tick crew trip). A presenter adds <see cref="PresenterTicks"/> (100) before ASSEMBLE,
     /// so 327 plus 100 plus 30 to spare, rounded up to ten, is 460, which is 92 seconds
     /// at the demo's ×5. A presenter who talks longer over the briefing gets her reply sooner against
@@ -196,6 +217,22 @@ public static class PublisherDemo
 
     private static bool Built(WorldSnapshot snapshot, string executor) =>
         snapshot.Executors.Any(e => e.Id.Value == executor && e.Built);
+
+    /// <summary>
+    /// The program a facility runs, if the player wrote it. One written and not set to run is null here, because it does
+    /// nothing for the facility, and a step ticked by it would leave the player with a pad that still waits for a press.
+    /// </summary>
+    private static FacilityProgram? WrittenProgram(WorldSnapshot snapshot, string executor) =>
+        snapshot.Executors.FirstOrDefault(e => e.Id.Value == executor)?.Program is { IsWritten: true } program
+            ? snapshot.Program(program)
+            : null;
+
+    /// <summary>
+    /// Whether a pad runs a program of the player's with <c>unload this</c> anywhere in it. Under an <c>if</c> counts too:
+    /// the hint shows the shortest program, and a lesson that refused a more careful one would teach that it was wrong.
+    /// </summary>
+    internal static bool UnloadsItself(WorldSnapshot snapshot, string pad) =>
+        WrittenProgram(snapshot, pad) is { } program && ProgramPath.Any(program.Rules, step => step is UnloadThis);
 
     /// <summary>What one storage holds of an item, present or held for a plan; none listed reads as none.</summary>
     private static long Stock(WorldSnapshot snapshot, string storage, string item) =>

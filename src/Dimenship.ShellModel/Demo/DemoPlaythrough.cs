@@ -1,9 +1,11 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Launch;
+using Dimenship.ShellModel.Programs;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -69,8 +71,8 @@ public static class DemoPlaythrough
     /// </para>
     /// <para>
     /// While Mara checks (<c>prepare</c>) the run takes the beat's suggestions as the hint words them:
-    /// ASSEMBLE a second extraction bot, launch both to the Shallow Rift with the second in bay 2, and
-    /// unload the craft when it is home. <paramref name="takeSuggestions"/> false skips them, which is
+    /// ASSEMBLE a second extraction bot and launch both to the Shallow Rift with the second in bay 2. The
+    /// pad unloads the craft itself, by the program of <c>automate_pad</c>. <paramref name="takeSuggestions"/> false skips them, which is
     /// how a test shows the beat waits on her reply and nothing else.
     /// </para>
     /// </summary>
@@ -187,6 +189,27 @@ public static class DemoPlaythrough
                 Press(launch);
         }
 
+        // The lesson, the way its hints tell it and on the Programs screen's own model, as Launch goes through
+        // the launch screen's: a step the screen would not take stops the run instead of passing by another path.
+        void AutomatePad()
+        {
+            var screen = new ProgramScreen(catalog, engine.Execute);
+            void Do(string step, bool done)
+            {
+                if (!done)
+                    throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the Programs screen would not {step}: {screen.Refused?.Reason ?? "it changed nothing"}");
+                screen.See(engine.Snapshot);
+            }
+
+            screen.See(engine.Snapshot);
+            screen.Pick(Pad);
+            if (screen.Draft is not { Rules.Count: > 0 })
+                Do("add an UNLOAD rule", screen.Edit(e => e.AddRule(RuleKind.Unload)));
+            Do("take UNLOAD this", screen.Edit(e => e.Insert(ProgramPath.List(ProgramPath.Rule(0), ProgramPath.Body), 0, new UnloadThis())));
+            Do("apply the program", screen.Apply());
+            Settle();
+        }
+
         // While Mara checks: the crew's Rift trip, by the objective's own rule.
         MissionState? CrewTrip(WorldSnapshot snapshot) =>
             PublisherDemo.CrewTrips(snapshot, director.LeadSubmittedAt).LastOrDefault();
@@ -225,11 +248,16 @@ public static class DemoPlaythrough
                         Unload(snapshot);
                         break;
 
+                    case "automate_pad" when !PublisherDemo.UnloadsItself(snapshot, Pad.Value):
+                        AutomatePad();
+                        break;
+
                     case "watch" when !snapshot.Missions.Any(m => m.Site == DayBehind):
                         Launch(corridor);
                         break;
 
-                    // While Mara checks: a second extraction bot, then both to the Rift, then unload.
+                    // While Mara checks: a second extraction bot, then both to the Rift. Nothing unloads them
+                    // here: the pad's own program does, which is what the lesson was for.
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null
                                         && PublisherDemo.BotsAboard(snapshot, ExtractionBot) < 2_000:
                         if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
@@ -238,10 +266,6 @@ public static class DemoPlaythrough
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:
                         Launch(rift, bots: 2);
-                        break;
-
-                    case "prepare" when takeSuggestions && CrewTrip(snapshot) is { Phase: MissionPhase.Delivered }:
-                        Unload(snapshot);
                         break;
                 }
             }

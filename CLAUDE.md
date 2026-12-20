@@ -218,7 +218,7 @@ tools/replay-diff.sh --base-content --ignore-hash master
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/unfinished/first-reactor_b.json attentive
 
 # The demo: re-record its checkpoints after a content or beat change, then export the Windows build
-# and ask it whether its checkpoints load (eleven `ok` lines, exit 0).
+# and ask it whether its checkpoints load (twelve `ok` lines, exit 0).
 dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints
 GODOT=<console exe> tools/export-demo.sh && build/windows/Dimenship.console.exe --headless -- --verify-checkpoints
 

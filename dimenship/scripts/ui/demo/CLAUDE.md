@@ -33,7 +33,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
   confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
-  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 6
+  tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 7
   (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
   checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
   one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (460: the playthrough's gap plus `PresenterTicks`, measured on the

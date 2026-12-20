@@ -30,8 +30,8 @@ public class DemoCheckpointsTests
     {
         Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
         {
-            "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-lawyer", "05-evidence_bot",
-            "06-watch", "07-lead", "08-answer", "09-prepare", "10-reply",
+            "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-automate_pad", "05-lawyer", "06-evidence_bot",
+            "07-watch", "08-lead", "09-answer", "10-prepare", "11-reply",
         }));
     }
 
@@ -46,10 +46,10 @@ public class DemoCheckpointsTests
     {
         var submitted = Recorded().ToDictionary(c => c.Stem, c => DemoCheckpointFile.Read(c.Demo).Checkpoint!.Director.LeadSubmittedAt);
 
-        Assert.That(submitted["08-answer"], Is.Not.Null);
-        Assert.That(submitted["09-prepare"], Is.EqualTo(submitted["08-answer"]));
-        Assert.That(submitted["10-reply"], Is.EqualTo(submitted["08-answer"]));
-        Assert.That(submitted.Where(s => s.Key is not ("08-answer" or "09-prepare" or "10-reply")).Select(s => s.Value), Is.All.Null);
+        Assert.That(submitted["09-answer"], Is.Not.Null);
+        Assert.That(submitted["10-prepare"], Is.EqualTo(submitted["09-answer"]));
+        Assert.That(submitted["11-reply"], Is.EqualTo(submitted["09-answer"]));
+        Assert.That(submitted.Where(s => s.Key is not ("09-answer" or "10-prepare" or "11-reply")).Select(s => s.Value), Is.All.Null);
     }
 
     [Test]
@@ -89,7 +89,7 @@ public class DemoCheckpointsTests
         foreach (var recorded in Recorded())
         {
             var state = WorldSave.Read(recorded.World, Vessel.Catalog, new[] { Vessel.Campaign }).State!;
-            var afterTheLawyer = string.CompareOrdinal(recorded.Stem, "05") >= 0;
+            var afterTheLawyer = string.CompareOrdinal(recorded.Stem, "06") >= 0;
 
             Assert.That(state.ScenarioId, Is.EqualTo("campaign"), recorded.Stem);
             Assert.That(state.StoryLocks, Is.True, recorded.Stem);

@@ -175,4 +175,16 @@ public class DemoPlaythroughTests
         Assert.That(Made("extraction_bot"), Is.EqualTo(2_000));
         Assert.That(Made("evidence_bot"), Is.EqualTo(1_000));
     }
+
+    /// <summary>What the lesson is for: the second Rift trip's cargo goes home with nobody pressing UNLOAD.</summary>
+    [Test]
+    public void AfterTheLesson_TheCrewsCargoGoesToTheHold_ByItself()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+
+        Assert.That(engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift").Select(m => m.Phase),
+            Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Delivered }));
+        Assert.That(engine.Snapshot.Storages.Single(s => s.Id.Value == "dock_a_hold").Items.Where(i => i.Id.Value == "matter_mix").Sum(i => i.Amount), Is.Zero);
+    }
 }

@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "beat": "watch",
+  "beat": "evidence_bot",
   "director": {
     "index": 6,
     "leadSubmittedAt": null

@@ -116,7 +116,13 @@ weigh nothing, and the machinery aboard can finish the work.*
 
 *First the essentials: a Launch Pad, because nothing leaves without one.*
 
-### Beat 4 — the lawyer (a chat that plays by itself)
+### Beat 4 — Teach the pad to unload itself (the briefing)
+
+*Do I have to do this every time? Maybe I should automate it. The pad can run a program.*
+
+It comes straight after the player has first unloaded the craft by hand (the owner, 2026-12-20).
+
+### Beat 5 — the lawyer (a chat that plays by itself)
 
 Drawing: `lawyer.svg`, Mara standing full length in a high-collared long coat, belted, and riding boots, her hair up in a
 bun, reading the message on a tablet in her hand. Traced from the owner's reference, and still a figure and not a likeness:
@@ -135,14 +141,14 @@ She does not believe him yet, and the last line is the owner's. The clip she nam
 the answer he thinks of. The times are home time, on the evening after the murder, so that 02:14 of the night before is still
 to come in a stratum a day behind. At 1:30, a dawn eight hours off at home is ten days in the refuge stratum.
 
-### Beat 5 — Assemble the evidence bot (the briefing: his idea)
+### Beat 6 — Assemble the evidence bot (the briefing: his idea)
 
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
 
 *Have the factory make an evidence bot.*
 
-### Beat 6 — the lead (one sentence; the button reads SUBMIT TO MARA)
+### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
 *In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked
 the corridor at 02:14, alone. Mara can ask her what she saw.* Drawing: `corridor.svg`, the
@@ -153,17 +159,17 @@ The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choi
 player never sends a guess, and the press confirms what the mission made certain (the owner,
 2026-12-14).
 
-### Beat 6 — Mara's first answer (a chat, straight after SUBMIT TO MARA)
+### Beat 7 — Mara's first answer (a chat, straight after SUBMIT TO MARA)
 
 | Who | Home time | Words |
 |---|---|---|
 | ME | 22:40 | *That corridor, that night. She's alone in it.* |
 | MARA | 22:41 | *That's no evidence. But I can ask her.* |
 
-A directive then asks the player to build up while she checks (more bots, a crew at the Rift); her reply comes on her own
+A directive then asks the player to build up while she checks (more bots, a crew at the Rift), and ends *The pad unloads itself now.* Her reply comes on her own
 clock, whatever the player has done.
 
-### Beat 8 — Mara's reply (a chat; the demo ends on it)
+### Beat 9 — Mara's reply (a chat; the demo ends on it)
 
 | Who | Home time | Words |
 |---|---|---|
@@ -379,3 +385,5 @@ these are the ones that would change the most if the owner answers differently:
   one between them, and the opening and two briefings say more. The courier is gone, because nothing before the reply named
   one. Section 3 follows: Mara no longer believes him from the start, act 1 ends at a first hearing and not an adjournment,
   he comes home months older and not years, and section 3.6 holds what comes after the demo.
+- 2026-12-20: the demo gains a beat after the first mining trip, in which the player writes their first program: the pad that
+  unloads itself. The beats of section 2 after it are numbered one higher, and older entries here keep the numbers of their day.

@@ -1,8 +1,8 @@
 {
   "version": 4,
-  "beat": "evidence_bot",
+  "beat": "lead",
   "director": {
-    "index": 5,
+    "index": 8,
     "leadSubmittedAt": null
   }
 }

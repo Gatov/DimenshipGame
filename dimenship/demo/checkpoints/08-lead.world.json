@@ -1,11 +1,11 @@
 {
   "saveVersion": 9,
   "contentVersion": "0.3.0",
-  "savedAtTick": 913,
+  "savedAtTick": 1164,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 913,
+      "tick": 1164,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 284400
+              "amount": 368800
             },
             {
               "item": "mission_dock_construction_unit",
@@ -65,7 +65,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 14800
+              "amount": 10400
             }
           ]
         },
@@ -177,12 +177,12 @@
           "current": 1,
           "programs": [],
           "status": "RunningTask",
-          "powerDrawLastTick": 210,
+          "powerDrawLastTick": 211,
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 31,
-            "measured": 593,
+            "head": 56,
+            "measured": 594,
             "working": [
               10,
               10,
@@ -215,7 +215,6 @@
               10,
               10,
               10,
-              3,
               10,
               10,
               10,
@@ -241,6 +240,7 @@
               10,
               10,
               10,
+              4,
               10,
               10,
               10
@@ -707,67 +707,67 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 31,
-            "measured": 593,
+            "head": 56,
+            "measured": 594,
             "working": [
               10,
               10,
               10,
               10,
               10,
-              6,
-              5,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              5,
-              6,
-              10,
-              10,
-              10,
-              10,
-              10,
-              8,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              10,
-              6,
-              0,
-              0,
-              0,
-              0,
-              0,
+              7,
               4,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              6,
+              5,
+              10,
+              10,
+              10,
+              10,
+              10,
+              9,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
               10,
               10
             ],
@@ -793,42 +793,42 @@
               0,
               0,
               0,
-              2,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              3,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
               1,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              4,
               0,
               0,
               0
@@ -839,6 +839,15 @@
               0,
               0,
               0,
+              3,
+              6,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
               4,
               5,
               0,
@@ -848,8 +857,6 @@
               0,
               0,
               0,
-              5,
-              4,
               0,
               0,
               0,
@@ -877,13 +884,6 @@
               0,
               0,
               0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              9,
               0,
               0,
               0,
@@ -1133,13 +1133,13 @@
               0,
               0,
               0,
-              4,
-              10,
-              10,
-              10,
-              10,
-              10,
-              6,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              7,
               0,
               0
             ],
@@ -1762,8 +1762,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 31,
-            "measured": 593,
+            "head": 56,
+            "measured": 594,
             "working": [
               0,
               0,
@@ -1793,9 +1793,9 @@
               0,
               0,
               0,
-              9,
+              8,
               10,
-              5,
+              6,
               0,
               0,
               0,
@@ -1857,8 +1857,7 @@
               0,
               0,
               0,
-              5,
-              3,
+              4,
               10,
               10,
               10,
@@ -1876,14 +1875,15 @@
               10,
               10,
               10,
-              1,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
-              0,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              4,
               0,
               0,
               0
@@ -1973,7 +1973,7 @@
               10,
               10,
               10,
-              1,
+              2,
               0,
               0,
               0,
@@ -2000,14 +2000,14 @@
               0,
               0,
               0,
-              9,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
-              10,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
               10,
               10,
               10
@@ -2159,13 +2159,13 @@
               0,
               0,
               0,
-              9,
+              8,
               10,
               10,
               10,
               10,
               10,
-              1,
+              2,
               0,
               0,
               0,
@@ -3345,8 +3345,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 16,
-            "measured": 597,
+            "head": 41,
+            "measured": 598,
             "working": [
               0,
               0,
@@ -3426,7 +3426,6 @@
               10,
               10,
               10,
-              7,
               10,
               10,
               10,
@@ -3452,6 +3451,7 @@
               10,
               10,
               10,
+              8,
               10,
               10,
               10,
@@ -3844,7 +3844,7 @@
               0
             ]
           },
-          "program": "empty",
+          "program": "user:1",
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -4631,7 +4631,7 @@
           "lengthTicks": 6,
           "belt": [],
           "loadedLastTick": 0,
-          "deliveredLastTick": 500,
+          "deliveredLastTick": 0,
           "powerDrawLastTick": 100,
           "status": "NoTasksQueued"
         },
@@ -4738,7 +4738,7 @@
       ],
       "energy": {
         "capacity": 10000,
-        "drawLastTick": 6110,
+        "drawLastTick": 6111,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4775,11 +4775,11 @@
             "schematic": "extract_hydrogen"
           },
           "state": "Running",
-          "completedRuns": 15,
+          "completedRuns": 19,
           "runActive": true,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 1300,
-          "energyChargedThisRun": 790,
+          "workDoneThisRun": 2400,
+          "energyChargedThisRun": 1460,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -4909,6 +4909,38 @@
             {
               "tick": 901,
               "outcome": "Started"
+            },
+            {
+              "tick": 960,
+              "outcome": "RunCompleted"
+            },
+            {
+              "tick": 961,
+              "outcome": "Started"
+            },
+            {
+              "tick": 1020,
+              "outcome": "RunCompleted"
+            },
+            {
+              "tick": 1021,
+              "outcome": "Started"
+            },
+            {
+              "tick": 1080,
+              "outcome": "RunCompleted"
+            },
+            {
+              "tick": 1081,
+              "outcome": "Started"
+            },
+            {
+              "tick": 1140,
+              "outcome": "RunCompleted"
+            },
+            {
+              "tick": 1141,
+              "outcome": "Started"
             }
           ]
         },
@@ -4927,8 +4959,8 @@
           "runAwaitingDeposit": false,
           "workDoneThisRun": 0,
           "energyChargedThisRun": 0,
-          "movedQuantity": 284400,
-          "loadedQuantity": 285200,
+          "movedQuantity": 368800,
+          "loadedQuantity": 369600,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -5067,6 +5099,42 @@
             {
               "tick": 901,
               "outcome": "Started"
+            },
+            {
+              "tick": 951,
+              "outcome": "Postponed",
+              "reason": "InsufficientSourceMaterial"
+            },
+            {
+              "tick": 961,
+              "outcome": "Started"
+            },
+            {
+              "tick": 1011,
+              "outcome": "Postponed",
+              "reason": "InsufficientSourceMaterial"
+            },
+            {
+              "tick": 1021,
+              "outcome": "Started"
+            },
+            {
+              "tick": 1071,
+              "outcome": "Postponed",
+              "reason": "InsufficientSourceMaterial"
+            },
+            {
+              "tick": 1081,
+              "outcome": "Started"
+            },
+            {
+              "tick": 1131,
+              "outcome": "Postponed",
+              "reason": "InsufficientSourceMaterial"
+            },
+            {
+              "tick": 1141,
+              "outcome": "Started"
             }
           ]
         },
@@ -5156,21 +5224,21 @@
           "energyChargedThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
-          "enqueuedAtTick": 491,
-          "firstStartedAtTick": 882,
-          "completedAtTick": 905,
+          "enqueuedAtTick": 492,
+          "firstStartedAtTick": 883,
+          "completedAtTick": 906,
           "purpose": "None",
           "history": [
             {
-              "tick": 882,
+              "tick": 883,
               "outcome": "Started"
             },
             {
-              "tick": 905,
+              "tick": 906,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 905,
+              "tick": 906,
               "outcome": "Completed"
             }
           ]
@@ -5233,7 +5301,7 @@
           "goalItem": "evidence_bot",
           "goalQuantity": 1000,
           "destination": "hangar",
-          "placedAtTick": 491,
+          "placedAtTick": 492,
           "jobs": [
             16
           ],
@@ -5245,7 +5313,7 @@
       "ranked": []
     },
     "missions": {
-      "nextMissionId": 1,
+      "nextMissionId": 2,
       "missions": [
         {
           "id": 1,
@@ -5264,6 +5332,24 @@
           ],
           "destination": "dock_a_hold",
           "rngStream": 0
+        },
+        {
+          "id": 2,
+          "target": "native_day_behind",
+          "kind": "Investigation",
+          "phase": "Delivered",
+          "dock": "dock_a",
+          "group": [],
+          "departedAtTick": 914,
+          "arrivesAtTick": 1164,
+          "manifest": [
+            {
+              "item": "evidence_bot",
+              "quantity": 1000
+            }
+          ],
+          "destination": "dock_a_hold",
+          "rngStream": 0
         }
       ]
     },
@@ -5272,7 +5358,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 74,
+      "totalEmitted": 92,
       "events": [
         {
           "tick": 1,
@@ -5877,7 +5963,7 @@
           }
         },
         {
-          "tick": 882,
+          "tick": 883,
           "category": "Production",
           "code": "JobStarted",
           "subject": "factory_a",
@@ -5923,7 +6009,7 @@
           }
         },
         {
-          "tick": 905,
+          "tick": 906,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
@@ -5932,18 +6018,196 @@
           }
         },
         {
-          "tick": 913,
+          "tick": 914,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
           "data": {
             "order": 3
           }
+        },
+        {
+          "tick": 914,
+          "category": "Logistics",
+          "code": "ExpeditionLaunched",
+          "subject": "dock_a",
+          "data": {
+            "mission": 2
+          }
+        },
+        {
+          "tick": 951,
+          "category": "Logistics",
+          "code": "PostponeInsufficientSource",
+          "subject": "extractor_out",
+          "data": {}
+        },
+        {
+          "tick": 960,
+          "category": "Production",
+          "code": "RunCompleted",
+          "subject": "extractor_01",
+          "data": {
+            "done": 16,
+            "task": 1
+          }
+        },
+        {
+          "tick": 961,
+          "category": "Logistics",
+          "code": "TransferStarted",
+          "subject": "extractor_out",
+          "data": {
+            "task": 2
+          }
+        },
+        {
+          "tick": 961,
+          "category": "Production",
+          "code": "RunStarted",
+          "subject": "extractor_01",
+          "data": {
+            "run": 17,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1011,
+          "category": "Logistics",
+          "code": "PostponeInsufficientSource",
+          "subject": "extractor_out",
+          "data": {}
+        },
+        {
+          "tick": 1020,
+          "category": "Production",
+          "code": "RunCompleted",
+          "subject": "extractor_01",
+          "data": {
+            "done": 17,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1021,
+          "category": "Logistics",
+          "code": "TransferStarted",
+          "subject": "extractor_out",
+          "data": {
+            "task": 2
+          }
+        },
+        {
+          "tick": 1021,
+          "category": "Production",
+          "code": "RunStarted",
+          "subject": "extractor_01",
+          "data": {
+            "run": 18,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1071,
+          "category": "Logistics",
+          "code": "PostponeInsufficientSource",
+          "subject": "extractor_out",
+          "data": {}
+        },
+        {
+          "tick": 1080,
+          "category": "Production",
+          "code": "RunCompleted",
+          "subject": "extractor_01",
+          "data": {
+            "done": 18,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1081,
+          "category": "Logistics",
+          "code": "TransferStarted",
+          "subject": "extractor_out",
+          "data": {
+            "task": 2
+          }
+        },
+        {
+          "tick": 1081,
+          "category": "Production",
+          "code": "RunStarted",
+          "subject": "extractor_01",
+          "data": {
+            "run": 19,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1131,
+          "category": "Logistics",
+          "code": "PostponeInsufficientSource",
+          "subject": "extractor_out",
+          "data": {}
+        },
+        {
+          "tick": 1140,
+          "category": "Production",
+          "code": "RunCompleted",
+          "subject": "extractor_01",
+          "data": {
+            "done": 19,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1141,
+          "category": "Logistics",
+          "code": "TransferStarted",
+          "subject": "extractor_out",
+          "data": {
+            "task": 2
+          }
+        },
+        {
+          "tick": 1141,
+          "category": "Production",
+          "code": "RunStarted",
+          "subject": "extractor_01",
+          "data": {
+            "run": 20,
+            "task": 1
+          }
+        },
+        {
+          "tick": 1164,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 2
+          }
         }
       ]
     },
-    "nextProgramInstanceId": 0,
-    "programs": [],
+    "nextProgramInstanceId": 1,
+    "programs": [
+      {
+        "id": "user:1",
+        "label": "Empty v2",
+        "for": "MissionDock",
+        "rules": [
+          {
+            "rule": "unload",
+            "body": [
+              {
+                "unload": "this"
+              }
+            ]
+          }
+        ]
+      }
+    ],
     "robots": {
       "nextRobotId": 0,
       "robots": []

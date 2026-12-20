@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
@@ -15,23 +16,23 @@ namespace Dimenship.ShellModel.Tests;
 public class PublisherDemoTests
 {
     [Test]
-    public void TheDemo_HasItsElevenBeats_InOrder()
+    public void TheDemo_HasItsTwelveBeats_InOrder()
     {
         var beats = PublisherDemo.Beats;
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
-            "intro", "build_pad", "extraction_bot", "rift", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "reply",
+            "intro", "build_pad", "extraction_bot", "rift", "automate_pad", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "reply",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
-            BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
+            BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
             BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Chat,
         }));
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
-            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6" }));
+            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 0, 1, 3, 0, 0, 4, 0 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 1, 3, 0, 0, 4, 0 }));
     }
 
     [Test]
@@ -58,7 +59,7 @@ public class PublisherDemoTests
     {
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "prepare").Body, Is.EqualTo(new[]
         {
-            "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots.",
+            "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now.",
         }));
     }
 
@@ -122,7 +123,7 @@ public class PublisherDemoTests
     {
         var prepare = PublisherDemo.Beats.Single(b => b.Id == "prepare");
 
-        Assert.That(prepare.Kicker, Is.EqualTo("DIRECTIVE 6"));
+        Assert.That(prepare.Kicker, Is.EqualTo("DIRECTIVE 7"));
         Assert.That(prepare.Art, Is.EqualTo(new[] { "demo/launch_pad.svg" }));
         Assert.That(prepare.Objectives.Select(o => (o.Text, o.Suggested)), Is.EqualTo(new[]
         {
@@ -372,5 +373,83 @@ public class PublisherDemoTests
         engine.Advance(1);
 
         Assert.That(Done(), Is.True);
+    }
+
+    private static readonly ExecutorId LessonPad = new("dock_a");
+
+    private static bool[] LessonTicks(Vessel vessel)
+    {
+        var state = new DemoState(vessel.Engine.Snapshot);
+        return PublisherDemo.Beats.Single(b => b.Id == "automate_pad").Objectives.Select(o => o.Done(state)).ToArray();
+    }
+
+    private static ProgramRule UnloadRule(params RuleStep[] body) => new(RuleKind.Unload, body);
+
+    private static ProgramId Written(Vessel vessel, FacilityType type, params ProgramRule[] rules) =>
+        ((CommandAccepted)vessel.Engine.Execute(new AddProgram(type, "Mine", rules))).Program!.Value;
+
+    /// <summary>The way the hints tell it: the copy ticks the first step, and the applied unload the second.</summary>
+    [Test]
+    public void TheLesson_TicksAsThePadsProgramIsWritten()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(LessonPad);
+        vessel.Tick();
+        var empty = vessel.Engine.Snapshot.Executors.Single(e => e.Id == LessonPad).Program!.Value;
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { false, false }));
+
+        var copy = ((CommandAccepted)vessel.Engine.Execute(new CloneProgram(empty, LessonPad))).Program!.Value;
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, false }));
+
+        vessel.Engine.Execute(new ChangeProgram(copy, new[] { UnloadRule(new UnloadThis()) }));
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, true }));
+    }
+
+    /// <summary>The hint's way is not the only right one. A program the pad does not run unloads nothing.</summary>
+    [Test]
+    public void TheLesson_TakesAnyProgramThatUnloadsThePad_AndNoneItDoesNotRun()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(LessonPad);
+        vessel.Tick();
+        var inIf = Written(vessel, FacilityType.MissionDock,
+            UnloadRule(new Branch(new StorageFillIs(Comparison.LessThan, 80), new RuleStep[] { new UnloadThis() }, null)));
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { false, false }), "written, and not on the pad");
+
+        vessel.Engine.Execute(new SetRoomProgram(LessonPad, inIf));
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, true }), "inside an if");
+    }
+
+    [Test]
+    public void TheLesson_IsNotTickedByAnotherFacilitysProgram()
+    {
+        var vessel = new Vessel(Vessel.ReadyHull);
+        var other = new ExecutorId("dock_b");
+        vessel.Commission(LessonPad);
+        vessel.Commission(other);
+        vessel.Tick();
+        vessel.Engine.Execute(new SetRoomProgram(other, Written(vessel, FacilityType.MissionDock, UnloadRule(new UnloadThis()))));
+        var factory = vessel.Engine.Snapshot.Executors.First(e => e is { Built: true, Type: FacilityType.Factory });
+        vessel.Engine.Execute(new CloneProgram(factory.Program!.Value, factory.Id));
+
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { false, false }));
+    }
+
+    /// <summary>A player who found Programs alone must not be asked to do again what is done.</summary>
+    [Test]
+    public void APadAlreadyAutomated_PassesTheLesson_OnAcknowledge()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(LessonPad);
+        vessel.Tick();
+        vessel.Engine.Execute(new SetRoomProgram(LessonPad, Written(vessel, FacilityType.MissionDock, UnloadRule(new UnloadThis()))));
+        var director = PublisherDemo.CreateDirector();
+        director.Restore(new DirectorMemory(4));
+
+        Assert.That(director.Current.Id, Is.EqualTo("automate_pad"));
+        Assert.That(director.Observe(vessel.Engine.Snapshot), Is.False, "its briefing is still read");
+        director.Acknowledge();
+        director.Observe(vessel.Engine.Snapshot);
+        Assert.That(director.Current.Id, Is.EqualTo("lawyer"));
     }
 }
