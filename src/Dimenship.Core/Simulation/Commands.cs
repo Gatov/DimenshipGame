@@ -49,7 +49,38 @@ public abstract record Command;
 /// </para>
 /// </summary>
 public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots = 1, IReadOnlyList<ProgramId>? Programs = null)
-    : Command;
+    : Command
+{
+    /// <summary>
+    /// Equal by value, the programs by sequence: a record compares a list by reference, so two launches of one crew on
+    /// one program would differ, and the launch screen's command would never equal the one a test or the replay writes.
+    /// No programs and an empty list are one command, as the launch reads them.
+    /// </summary>
+    public bool Equals(LaunchExpedition? other) =>
+        other is not null && Dock == other.Dock && Site == other.Site && Bots == other.Bots
+        && (Programs ?? Array.Empty<ProgramId>()).SequenceEqual(other.Programs ?? Array.Empty<ProgramId>());
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Dock);
+        hash.Add(Site);
+        hash.Add(Bots);
+        foreach (var program in Programs ?? Array.Empty<ProgramId>())
+        {
+            hash.Add(program);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    /// <summary>Prints the programs, which a record would print as the list's type name.</summary>
+    protected override bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append($"Dock = {Dock}, Site = {Site}, Bots = {Bots}, Programs = [{string.Join(", ", Programs ?? Array.Empty<ProgramId>())}]");
+        return true;
+    }
+}
 
 /// <summary>
 /// Sets the program every bay of this type of bot starts on at the launch screen, and that a launch naming no programs

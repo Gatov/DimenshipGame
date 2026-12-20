@@ -3,6 +3,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Launch;
@@ -10,9 +11,11 @@ namespace Dimenship.ShellModel.Launch;
 /// <summary>
 /// One bay of the launch holoscreen, numbered from 1. <paramref name="Open"/> false is a bay the
 /// trip cannot use, and <paramref name="Note"/> says why; an open bay's note says why it is empty
-/// when it is, and is null when it holds <paramref name="Bot"/>.
+/// when it is, and is null when it holds <paramref name="Bot"/>. <paramref name="Program"/> is what the bot aboard
+/// flies (mining bot programs spec, Decision 7): the one chosen for the bay, else its type's launch program; null for
+/// an empty bay and for a bot no program is for.
 /// </summary>
-public sealed record LaunchBay(int Number, bool Open, ItemId? Bot, string? Note);
+public sealed record LaunchBay(int Number, bool Open, ItemId? Bot, string? Note, ProgramId? Program = null);
 
 /// <summary>
 /// One bot type as the pad's hangar holds it. <paramref name="Free"/> is whole bots of free stock,
@@ -24,17 +27,17 @@ public sealed record HangarBot(ItemId Item, int Free, bool Taken, string? Note);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks: the same numbers the kernel will step, so
-/// the screen never promises a trip the craft does not fly. <see cref="Rounds"/> is the most loads one bot of the crew
-/// brings to the craft in the run its programs fly at a rock field (<see cref="SiteRun"/>), and 1 at a timed site.
-/// <see cref="OneBotTotal"/> is the same trip flown by one bot, the ghost a bigger crew is measured
-/// against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
+/// the screen never promises a trip the craft does not fly: at a rock field the work is the run the bays' programs
+/// fly (<see cref="SiteRun"/>). <see cref="OneBotTotal"/> is the same trip flown by one bot on the first bay's program,
+/// the ghost a bigger crew is measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for
+/// one bot. The rounds it once carried went with the even rounds of sorties: a run's bots keep no common step.
 /// </summary>
-public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, int Rounds, long OneBotTotal)
+public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal)
 {
     /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/>.</summary>
     public long Total => Prep + Out + Work + Back;
 
-    /// <summary>The ticks the crew saves against one bot: 80 for two at the Shallow Rift.</summary>
+    /// <summary>The ticks the crew saves against one bot: 57 for two on Nearest Rock at the Shallow Rift, 74 on Spread Out.</summary>
     public long Saving => OneBotTotal - Total;
 }
 
@@ -91,9 +94,9 @@ public sealed class LaunchComposer
     public const string NoBotNeeded = "NO BOT NEEDED";
 
     /// <summary>
-    /// A filled bay's note when its bot leaves the rounds as they were without it: four sorties are
-    /// two rounds for two bots and still two for three, so the third flies and saves nothing, and
-    /// the screen says so rather than let the player spend a bot on a trip it does not shorten.
+    /// A filled bay's note when the run with its bot is no shorter than the run without it: three bots on Spread Out
+    /// work 88 ticks where two work 86, so the third flies and saves nothing, and the screen says so rather than let
+    /// the player spend a bot on a trip it does not shorten.
     /// </summary>
     public const string SavesNoTime = "SAVES NO TIME";
 
@@ -104,6 +107,9 @@ public sealed class LaunchComposer
 
     private readonly ItemId?[] _aboard;
     private readonly BayChoice[] _choices;
+
+    /// <summary>The program chosen for each bay, or null where the player chose none and its launch program flies.</summary>
+    private readonly ProgramId?[] _programs;
     private WorldSnapshot? _snapshot;
 
     public LaunchComposer(ContentCatalog catalog, Scenario scenario, ExecutorId pad)
@@ -129,6 +135,7 @@ public sealed class LaunchComposer
         _craftBays = Math.Max(1, archetype?.CraftBays ?? 1);
         _aboard = new ItemId?[_craftBays];
         _choices = new BayChoice[_craftBays];
+        _programs = new ProgramId?[_craftBays];
         _bots = catalog.Items.Where(i => i.Bot).Select(i => i.Id).ToList();
 
         Kinds = Enum.GetValues<MissionKind>().Where(k => catalog.Strata.Any(s => s.Kind == k)).ToList();
@@ -216,7 +223,8 @@ public sealed class LaunchComposer
                 else
                 {
                     ordinal++;
-                    bays.Add(new LaunchBay(number, true, aboard, ordinal >= 2 && AddsNoRound(ordinal) ? SavesNoTime : null));
+                    bays.Add(new LaunchBay(
+                        number, true, aboard, ordinal >= 2 && AddsNoRound(ordinal) ? SavesNoTime : null, ProgramOf(i)?.Id));
                 }
             }
 
@@ -243,15 +251,12 @@ public sealed class LaunchComposer
     {
         get
         {
-            var crew = Math.Max(1, Crew);
-            var run = RunOf(crew);
-            var work = SiteWork.Of(Site, run, crew);
-            var one = SiteWork.Of(Site, RunOf(1), 1);
+            var crew = Flown();
+            var work = SiteWork.Of(Site, RunOf(crew), Math.Max(1, crew.Count));
+            var one = SiteWork.Of(Site, RunOf(crew.Take(1).ToList()), 1);
             var legs = SimulationEngine.LaunchPreparationTicks + (2 * Site.TransitTicks);
-            var loads = run is null ? 1 : Math.Max(1, run.Bots.Max(bot => bot.Count(leg => leg.Kind == LegKind.Unload)));
             return new TripEstimate(
-                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, work.WorkTicks, Site.TransitTicks,
-                loads, legs + one.WorkTicks);
+                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, work.WorkTicks, Site.TransitTicks, legs + one.WorkTicks);
         }
     }
 
@@ -267,10 +272,60 @@ public sealed class LaunchComposer
     /// as the kernel counts it. Null while a site that needs a bot has none aboard, and the screen's
     /// LAUNCH stands disabled.
     /// </summary>
-    public LaunchExpedition? Command =>
-        SiteBot is null ? new LaunchExpedition(Pad, Site.Id, 1)
-        : Crew > 0 ? new LaunchExpedition(Pad, Site.Id, Crew)
-        : null;
+    public LaunchExpedition? Command
+    {
+        get
+        {
+            if (SiteBot is null)
+            {
+                return new LaunchExpedition(Pad, Site.Id, 1);
+            }
+
+            if (Crew == 0)
+            {
+                return null;
+            }
+
+            // Each bay's program in bay order, so the kernel flies exactly the run estimated; none at a site whose bots
+            // run no program, which the kernel would refuse.
+            var programs = Enumerable.Range(0, _craftBays).Where(i => _aboard[i] is not null).Select(ProgramOf).ToList();
+            return programs.All(p => p is not null) && Site.Field is not null
+                ? new LaunchExpedition(Pad, Site.Id, Crew, programs.Select(p => p!.Id).ToList())
+                : new LaunchExpedition(Pad, Site.Id, Crew);
+        }
+    }
+
+    /// <summary>
+    /// The programs bay <paramref name="bay"/> (from 1) may fly: its bot type's, built-ins first, as the Programs screen
+    /// lists them. Empty for an empty bay, a bot no program is for, and a site whose bots run none.
+    /// </summary>
+    public IReadOnlyList<ProgramRow> ProgramsFor(int bay)
+    {
+        if (bay < 1 || bay > _craftBays || _aboard[bay - 1] is not { } bot || Site.Field is null)
+        {
+            return Array.Empty<ProgramRow>();
+        }
+
+        return _snapshot is not null
+            ? ProgramTargets.Programs(_snapshot, ProgramFor.OfBot(bot))
+            : _catalog.Programs.Where(p => p.For == ProgramFor.OfBot(bot))
+                .Select(p => new ProgramRow(p.Id, p.Label, true, Array.Empty<string>())).ToList();
+    }
+
+    /// <summary>
+    /// Sets what bay <paramref name="bay"/>'s bot flies. A program not in <see cref="ProgramsFor"/> is refused: false,
+    /// and nothing changes. The choice holds across refreshes until the bay is emptied or takes another type of bot.
+    /// </summary>
+    public bool ChooseProgram(int bay, ProgramId program)
+    {
+        if (ProgramsFor(bay).All(p => p.Id != program))
+        {
+            return false;
+        }
+
+        _programs[bay - 1] = program;
+        return true;
+    }
 
     /// <summary>"NOT FOR MINING": a hangar row's note for a bot the chosen site does not take.</summary>
     public static string NotFor(MissionKind kind) => $"NOT FOR {kind.ToString().ToUpperInvariant()}";
@@ -350,6 +405,7 @@ public sealed class LaunchComposer
         if (bot is null)
         {
             _aboard[i] = null;
+            _programs[i] = null;
             _choices[i] = BayChoice.Emptied;
             return true;
         }
@@ -357,6 +413,11 @@ public sealed class LaunchComposer
         if (bot != SiteBot || (_aboard[i] is null && FreeOf(bot.Value) - Crew < 1))
         {
             return false;
+        }
+
+        if (_aboard[i] != bot)
+        {
+            _programs[i] = null;
         }
 
         _aboard[i] = bot;
@@ -409,6 +470,7 @@ public sealed class LaunchComposer
             else
             {
                 _aboard[i] = null;
+                _programs[i] = null;
             }
         }
     }
@@ -437,28 +499,74 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// Whether the <paramref name="ordinal"/>th bot aboard leaves the work as it was with one fewer:
-    /// a sortie site's rounds unchanged, or a timed site, whose work is the same for any crew.
+    /// Whether the <paramref name="ordinal"/>th bot aboard leaves the work no shorter than the run without it: a run of
+    /// the first <paramref name="ordinal"/> bays' bots on their programs against the first one fewer, or a timed site,
+    /// whose work is the same for any crew.
     /// </summary>
-    private bool AddsNoRound(int ordinal) =>
-        SiteWork.Of(Site, RunOf(ordinal), ordinal).WorkTicks >= SiteWork.Of(Site, RunOf(ordinal - 1), ordinal - 1).WorkTicks;
+    private bool AddsNoRound(int ordinal)
+    {
+        var crew = Flown();
+        return SiteWork.Of(Site, RunOf(crew.Take(ordinal).ToList()), ordinal).WorkTicks
+               >= SiteWork.Of(Site, RunOf(crew.Take(ordinal - 1).ToList()), ordinal - 1).WorkTicks;
+    }
 
     /// <summary>
-    /// The run <paramref name="bots"/> of the site's bot would fly at a rock field, each on its type's launch program
-    /// (<see cref="WorldSnapshot.LaunchPrograms"/>, or the first the catalog ships before the first refresh): the
-    /// kernel's own <see cref="SiteRun.Of"/>, so the estimate is the trip flown. Null at a timed site, and for a bot no
-    /// program is for.
+    /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard on its bay's program. An empty
+    /// craft is one bot of the site's on its launch program, as the estimate counts it; empty at a timed site and for
+    /// a bot no program is for.
     /// </summary>
-    private SiteRun? RunOf(int bots)
+    private IReadOnlyList<CrewMember> Flown()
     {
-        if (Site.Field is null || SiteBot is not { } bot || LaunchProgram(bot) is not { } program)
+        if (Site.Field is null || SiteBot is not { } bot)
+        {
+            return Array.Empty<CrewMember>();
+        }
+
+        var crew = new List<CrewMember>();
+        for (var i = 0; i < _craftBays; i++)
+        {
+            if (_aboard[i] is { } aboard && ProgramOf(i) is { } program)
+            {
+                crew.Add(new CrewMember(aboard, program));
+            }
+        }
+
+        if (crew.Count == 0 && LaunchProgram(bot) is { } launch)
+        {
+            crew.Add(new CrewMember(bot, launch));
+        }
+
+        return crew;
+    }
+
+    /// <summary>
+    /// The run <paramref name="crew"/> would fly at the chosen rock field: the kernel's own <see cref="SiteRun.Of"/>,
+    /// so the estimate is the trip flown. Null at a timed site, and for no crew.
+    /// </summary>
+    private SiteRun? RunOf(IReadOnlyList<CrewMember> crew) =>
+        Site.Field is null || crew.Count == 0 ? null : SiteRun.Of(Site, _dock, crew, _catalog);
+
+    /// <summary>
+    /// What bay <paramref name="i"/> (from 0) flies: the program chosen for it while that still exists, else its bot
+    /// type's launch program. Null for an empty bay, a site whose bots run no program, and a bot no program is for.
+    /// </summary>
+    private FacilityProgram? ProgramOf(int i)
+    {
+        if (_aboard[i] is not { } bot || Site.Field is null)
         {
             return null;
         }
 
-        return SiteRun.Of(Site, _dock, Enumerable.Repeat(new CrewMember(bot, program), Math.Max(1, bots)).ToList(), _catalog);
+        return _programs[i] is { } chosen && ProgramById(chosen) is { } program ? program : LaunchProgram(bot);
     }
 
+    private FacilityProgram? ProgramById(ProgramId id) =>
+        _snapshot is not null ? _snapshot.Program(id) : _catalog.Program(id);
+
+    /// <summary>
+    /// The program a bot of this type launches on: <see cref="WorldSnapshot.LaunchPrograms"/>, or the first the catalog
+    /// ships before the first refresh.
+    /// </summary>
     private FacilityProgram? LaunchProgram(ItemId bot) =>
         _snapshot is not null && _snapshot.LaunchPrograms.TryGetValue(bot, out var id)
             ? _snapshot.Program(id)
@@ -469,6 +577,7 @@ public sealed class LaunchComposer
     {
         Array.Fill(_choices, BayChoice.Auto);
         Array.Fill(_aboard, null);
+        Array.Fill(_programs, null);
         if (_snapshot is not null)
         {
             Settle();

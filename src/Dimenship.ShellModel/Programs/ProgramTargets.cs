@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -55,8 +56,8 @@ public static class ProgramTargets
             .Select(e => new ProgramTarget(e.Id, e.Label, e.Program, e.Built)).ToList());
     }
 
-    /// <summary>The programs a type of facility can run, the shipped ones first.</summary>
-    public static IReadOnlyList<ProgramRow> Programs(WorldSnapshot snapshot, FacilityType type)
+    /// <summary>The programs a type of facility, or of bot, can run, the shipped ones first.</summary>
+    public static IReadOnlyList<ProgramRow> Programs(WorldSnapshot snapshot, ProgramFor type)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         return snapshot.Programs.Where(p => p.For == type)

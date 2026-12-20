@@ -130,6 +130,9 @@ public sealed partial class LaunchHoloscreen : Control
     private FittingPicker? _picker;
     private int _pickerBay;
 
+    /// <summary>Whether the open picker chooses the bay's program (BAY 2 · CHOOSE A PROGRAM) rather than its bot.</summary>
+    private bool _pickingProgram;
+
     private long _elapsedMs;
     private bool _revealing = true;
     private bool _closed;
@@ -723,8 +726,17 @@ public sealed partial class LaunchHoloscreen : Control
         }
 
         var frame = BotFrame(bot);
-        return new BayFace(Labels.Item(bot), bay.Note ?? frame?.Label.ToUpperInvariant(), frame is null ? null : FrameArt(frame), true);
+        var program = ProgramName(bay);
+        return new BayFace(
+            Labels.Item(bot),
+            bay.Note ?? (program is null ? frame?.Label.ToUpperInvariant() : $"PROGRAM: {program}"),
+            frame is null ? null : FrameArt(frame),
+            true);
     }
+
+    /// <summary>The program bay <paramref name="bay"/>'s bot flies, upper-cased, or null for one that flies none.</summary>
+    private string? ProgramName(LaunchBay bay) =>
+        bay.Program is { } id ? _composer.ProgramsFor(bay.Number).FirstOrDefault(p => p.Id == id)?.Name.ToUpperInvariant() : null;
 
     private void RebuildSites(IReadOnlyList<StratumDefinition> sites)
     {
@@ -966,6 +978,11 @@ public sealed partial class LaunchHoloscreen : Control
     private IReadOnlyList<PickerChoice> Choices()
     {
         var bay = _pickerBay < _bays.Count ? _bays[_pickerBay] : null;
+        if (_pickingProgram)
+        {
+            return ProgramChoices(bay);
+        }
+
         var choices = _stock.Select(bot =>
         {
             var frame = BotFrame(bot.Item);
@@ -991,8 +1008,26 @@ public sealed partial class LaunchHoloscreen : Control
             Chip: null,
             Current: false));
 
+        // A bot that flies a program offers to change it, after LEAVE EMPTY, so the bot rows keep their places.
+        if (bay is not null && ProgramName(bay) is { } program)
+        {
+            choices.Add(new PickerChoice($"PROGRAM: {program}", "CHOOSE ANOTHER", null, true, null, null, false));
+        }
+
         return choices;
     }
+
+    /// <summary>
+    /// The program picker's rows for <paramref name="bay"/>: its bot type's programs, the shipped ones first, the one it
+    /// flies marked (mining bot programs spec, Decision 7).
+    /// </summary>
+    private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay? bay) =>
+        bay is null
+            ? Array.Empty<PickerChoice>()
+            : _composer.ProgramsFor(bay.Number)
+                .Select(p => new PickerChoice(
+                    p.Name.ToUpperInvariant(), p.BuiltIn ? "BUILT IN" : "WRITTEN ABOARD", null, true, null, null, p.Id == bay.Program))
+                .ToList();
 
     private bool PickerOpen => _picker is not null && IsInstanceValid(_picker) && !_picker.IsQueuedForDeletion();
 
@@ -1000,7 +1035,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// Opens the picker beside a bay's box. A press anywhere outside an open picker closes it first
     /// (<see cref="StagePopover"/>), so a press on another box opens that one in the same gesture.
     /// </summary>
-    private void OpenPicker(int bay)
+    private void OpenPicker(int bay) => OpenPicker(bay, program: false);
+
+    private void OpenPicker(int bay, bool program)
     {
         if (PickerOpen)
         {
@@ -1008,7 +1045,9 @@ public sealed partial class LaunchHoloscreen : Control
         }
 
         _pickerBay = bay;
-        var picker = new FittingPicker($"BAY {bay + 1} · CHOOSE A BOT", Choices(), glass: true)
+        _pickingProgram = program;
+        var title = program ? $"BAY {bay + 1} · CHOOSE A PROGRAM" : $"BAY {bay + 1} · CHOOSE A BOT";
+        var picker = new FittingPicker(title, Choices(), glass: true)
         {
             Picked = index => Pick(index),
         };
@@ -1033,7 +1072,30 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     private void Pick(int index)
     {
-        _composer.Fill(_pickerBay + 1, index < _stock.Count ? _stock[index].Item : null);
+        var bay = _pickerBay;
+        if (_pickingProgram)
+        {
+            var programs = _composer.ProgramsFor(bay + 1);
+            if (index < programs.Count)
+            {
+                _composer.ChooseProgram(bay + 1, programs[index].Id);
+            }
+
+            ClearRefusal();
+            _picker?.Close();
+            Render();
+            return;
+        }
+
+        if (index > _stock.Count)
+        {
+            // PROGRAM: …, after LEAVE EMPTY: the bot's picker gives way to its program's, on the same bay.
+            _picker?.Close();
+            OpenPicker(bay, program: true);
+            return;
+        }
+
+        _composer.Fill(bay + 1, index < _stock.Count ? _stock[index].Item : null);
         ClearRefusal();
         _picker?.Close();
         Render();

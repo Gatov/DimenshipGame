@@ -8,7 +8,8 @@ namespace Dimenship.Ui;
 /// <summary>
 /// The launch holoscreen's trip as a bar (launch holoscreen spec, Decision 3; mockup
 /// <c>C-flight-plan.png</c>): preparation, the leg out, the work and the leg back, each as long as
-/// its share of the trip, with the work cut into its rounds of sorties, and the phases named under
+/// its share of the trip, the work in one span (a crew's bots keep no common rounds; each flies its program), and the
+/// phases named under
 /// it in the Missions feed's words. It draws the composer's <see cref="TripEstimate"/>, which is the
 /// kernel's own numbers, so the bar and the trip the craft flies cannot disagree.
 /// <para>
@@ -28,7 +29,7 @@ public sealed partial class TripBar : Control
 {
     private const float BarHeight = 10f;
 
-    /// <summary>The gap between two segments, in pixels: enough to tell four rounds apart.</summary>
+    /// <summary>The gap between two segments, in pixels: enough to tell the phases apart.</summary>
     private const float SegmentGap = 2f;
 
     private readonly Label _lead;
@@ -98,11 +99,7 @@ public sealed partial class TripBar : Control
         Segment(ref x, _estimate.Prep, ShellPalette.ProjectionGuide);
         Segment(ref x, _estimate.Out, ShellPalette.ProjectionGuide);
 
-        var rounds = System.Math.Max(1, _estimate.Rounds);
-        for (var round = 0; round < rounds; round++)
-        {
-            Segment(ref x, _estimate.Work / rounds, ShellPalette.Projection);
-        }
+        Segment(ref x, _estimate.Work, ShellPalette.Projection);
 
         Segment(ref x, _estimate.Back, ShellPalette.ProjectionGuide);
 
