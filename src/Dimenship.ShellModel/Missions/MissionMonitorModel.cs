@@ -103,6 +103,21 @@ public sealed class MissionMonitorModel
     }
 
     /// <summary>
+    /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
+    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING
+    /// IT</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
+    /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
+    /// run. The notes need no catalog: a field's rocks are weighed, and bays and rocks are numbers.
+    /// </summary>
+    public static IReadOnlyList<string> ReportOf(MissionState mission)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        return mission.Phase == MissionPhase.Delivered && mission.Run is { } run
+            ? run.Report.Select(RunNote.Text).ToList()
+            : Array.Empty<string>();
+    }
+
+    /// <summary>
     /// The scenario's Launch Pads: every facility whose archetype is a
     /// <see cref="FacilityType.MissionDock"/>, as the engine tells a pad, in declaration order, which
     /// is the order their feeds keep for good.

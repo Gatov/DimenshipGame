@@ -432,4 +432,38 @@ public class MissionMonitorModelTests
 
         Assert.That(AttentionOf(model, DockA), Is.EqualTo(FeedAttention.Trouble));
     }
+
+    // The trip's report (mining bot programs spec, Decision 6).
+
+    private static MissionState RiftTrip(MissionPhase phase, int bots) =>
+        new(new MissionId(1), Runs.RiftId, DockA, MissionKind.Mining, phase, 0, null,
+            new[] { new ItemAmount(Runs.Miner, bots * 1_000L) }, new StorageId("dock_a_hold"),
+            Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots), bots), Runs.Of(bots));
+
+    [TestCase(MissionPhase.Preparing)]
+    [TestCase(MissionPhase.Outbound)]
+    [TestCase(MissionPhase.Working)]
+    [TestCase(MissionPhase.Inbound)]
+    [TestCase(MissionPhase.Unloading)]
+    public void TheReport_IsEmpty_WhileTheCraftIsAway(MissionPhase phase)
+    {
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(phase, 2)), Is.Empty);
+    }
+
+    [Test]
+    public void TheReport_SaysBay2Waited_AfterADefaultCrewLands()
+    {
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2)), Is.EqualTo(new[]
+        {
+            "BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT",
+            "BOT 1 WAITED 2 S AT ROCK 2: BOT 2 WAS CUTTING IT",
+            "THE HOLD IS FULL",
+        }));
+    }
+
+    [Test]
+    public void ATripWithNoRun_HasNoReport()
+    {
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 1) with { Run = null }), Is.Empty);
+    }
 }

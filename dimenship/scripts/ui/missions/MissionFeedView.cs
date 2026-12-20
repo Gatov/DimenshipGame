@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
@@ -75,6 +77,19 @@ public sealed partial class MissionFeedView : Control
     private readonly Label _home;
 
     private readonly PanelContainer _footer;
+
+    /// <summary>
+    /// The landed trip's report (mining bot programs spec, Decision 6), a strip above the footer: one line a note, in the
+    /// micro body role, from <see cref="MissionMonitorModel.ReportOf"/>. Shown once the craft is home and until the pad's
+    /// next trip takes the feed, which is when the feed's mission changes.
+    /// </summary>
+    private readonly PanelContainer _report;
+
+    private readonly VBoxContainer _reportLines;
+    private IReadOnlyList<string> _reportShown = Array.Empty<string>();
+
+    /// <summary>The most of the view's height the strips may cover with the report beside them, in permille.</summary>
+    private const int ReportPermille = 450;
     private readonly Label _barCaption;
     private readonly Label _barValue;
     private readonly ProgressBar _bar;
@@ -170,8 +185,35 @@ public sealed partial class MissionFeedView : Control
         _ticker.HorizontalAlignment = HorizontalAlignment.Right;
         bottom.AddChild(_ticker);
 
+        _report = ShellTheme.ScrimStrip();
+        _reportLines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _report.AddChild(_reportLines);
+        _report.Visible = false;
+
         AddChild(_header);
+        AddChild(_report);
         AddChild(_footer);
+    }
+
+    /// <summary>Shows <paramref name="lines"/> in the report strip, rebuilding it only when they change.</summary>
+    private void ShowReport(IReadOnlyList<string> lines)
+    {
+        if (lines.SequenceEqual(_reportShown))
+        {
+            return;
+        }
+
+        _reportShown = lines;
+        ShellTheme.Clear(_reportLines);
+        foreach (var line in lines)
+        {
+            var label = ShellTheme.Text(line, ShellTheme.Micro);
+            label.ClipText = true;
+            label.MouseFilter = MouseFilterEnum.Ignore;
+            _reportLines.AddChild(label);
+        }
+
+        Relayout();
     }
 
     /// <summary>
@@ -190,6 +232,7 @@ public sealed partial class MissionFeedView : Control
         }
 
         _mission = mission;
+        ShowReport(MissionMonitorModel.ReportOf(mission));
 
         if (!ReferenceEquals(latest, _lastEvent))
         {
@@ -475,6 +518,12 @@ public sealed partial class MissionFeedView : Control
         _header.Size = new Vector2(Size.X, header);
         _footer.Position = new Vector2(0, Size.Y - footer);
         _footer.Size = new Vector2(Size.X, footer);
+
+        // The report stands on the footer, and only where the strips still leave most of the scene in sight.
+        var report = _report.GetCombinedMinimumSize().Y;
+        _report.Visible = _reportShown.Count > 0 && _footer.Visible && header + footer + report <= Size.Y * ReportPermille / 1000f;
+        _report.Position = new Vector2(0, Size.Y - footer - report);
+        _report.Size = new Vector2(Size.X, report);
     }
 
     private static void Set(Label label, string text)
