@@ -168,7 +168,6 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _side = new LoadoutSidePanel(_stock)
         {
-            SocketChosen = SelectSocket,
             BackRequested = () => SelectSocket(NoSocket),
             FittingChosen = fitting => Choose(_socket, fitting),
             Previewed = fitting => Preview(_socket, fitting),
@@ -335,8 +334,8 @@ public sealed partial class LoadoutsFocus : PanelBase
             },
         };
 
-        // Not added here: the strip is the first section of the side panel, which is lent and given
-        // it in OnMount. Built here all the same, so the refreshes _Ready starts have a strip to
+        // Not added here: the strip is the side panel's overview, shown while no socket is selected,
+        // and the panel is lent and given it in OnMount. Built here all the same, so the refreshes _Ready starts have a strip to
         // reach; it draws nothing until it is in the tree.
 
         return column;
@@ -406,7 +405,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         _assembleRefusal = null;
         _selected = index;
         _socket = NoSocket;
-        _strip.ResetReserve();
         _undo.Clear();
         _redo.Clear();
         _baseline = Current?.Clone();
@@ -437,7 +435,6 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         template.Refit(LoadoutCatalog.Frame(template.FrameId), frame);
         _socket = NoSocket;
-        _strip.ResetReserve();
         RecordEdit();
     }
 
@@ -470,7 +467,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         // player has moved on. A preview belongs to the socket it was made on.
         ClosePopover();
         _preview = null;
-        _strip.ResetReserve();
 
         _socket = socket;
         Rebuild();

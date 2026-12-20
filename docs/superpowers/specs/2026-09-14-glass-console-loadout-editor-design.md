@@ -300,7 +300,7 @@ a swap will cost before making it. Choosing calls `Refit` and records one undo s
 ### 12. The bottom strip carries power, stats and cost; details open over the stage
 
 > **Amended 2026-12-20 (Decision 16):** the strip is no longer under the stage. Its sections are
-> stacked as the first section of the side panel, above the fittings, and the stage takes the
+> stacked in the side panel, which shows them while no socket is selected, and the stage takes the
 > centre's whole height. The drawer DETAILS opens still lies over the stage's bottom edge.
 
 `LoadoutStrip` is one glass box in four sections:
@@ -348,7 +348,7 @@ cleared when the selection changes.
 
 > **Amended 2026-12-20 (Decision 16):** `Enter` on a box selects its socket, and its candidates are
 > rows in the side panel, reached with `Tab`. `Esc` with a socket selected and no popover up clears
-> the selection, back to the template's fittings, before the shell's "release focus".
+> the selection, back to the template's overview, before the shell's "release focus".
 
 Fitting boxes take focus in socket declaration order (`Tab`, arrow keys). `Enter` opens the picker,
 arrow keys move through its rows (previewing as they go), `Enter` chooses, `Esc` closes. `Delete`
@@ -384,35 +384,28 @@ The side zone showed the Facility Inspector on this view, left over from whateve
 selected, beside a loadout it said nothing about. It now shows **`LoadoutSidePanel`**, Robotics' own,
 following the stage's selection:
 
-- **No socket selected** — the state on entry, after a template or frame change, after `Esc`, and
-  after a click on the bare stage: the template's fittings, one row per socket in the frame's order
-  (the fitting's picture, name and readings, or *EMPTY*, with the socket's kind as a chip). A row
-  selects its socket as its box does.
-- **A socket selected**: two sections. **EQUIPPED** on top is what is fitted there now: picture,
-  name, its six readings as the change it makes to the frame (`StatFormat.Signed` over its `Delta`),
-  its build cost against the vessel's stock (a `CostBox` over the shared `VesselStock`), and its
-  note; an empty socket says so. **AVAILABLE FOR THIS SOCKET** below lists Decision 9's rows, each
-  with its change line always shown (`StatFormat.Change`, wrapping), and `CLEAR SOCKET` last.
-  Hovering one previews it on the strip (Decision 10); pressing one fits it as one undo step, and the
-  socket stays selected, so the new fitting becomes the equipped one. `← ALL FITTINGS` goes back.
-- **A recipe-bound bot** shows EQUIPPED alone, with no AVAILABLE section: the recipe fixes its
-  fittings, and a list of candidates none of which can be chosen was only something to read past
-  (the header already says `FACTORY RECIPE · LOCKED`).
+- **No socket selected** — the state on entry, after a template or frame change, after `Esc`, after a
+  click on the bare stage, and after `← OVERVIEW`: the template's overview and nothing else, which is
+  Decision 12's strip (`LoadoutStrip`: power budget, stats, build cost, ASSEMBLE and DETAILS) stacked
+  vertically for the zone's width. A list of every fitted fitting stood under it at first and was
+  dropped: the stage already shows each socket's fitting in its box.
+- **A socket selected**: the overview is hidden and the panel has two sections. **EQUIPPED** on top is
+  what is fitted there now: picture, name, its six readings as the change it makes to the frame
+  (`StatFormat.Signed` over its `Delta`), its build cost against the vessel's stock (a `CostBox` over
+  the shared `VesselStock`), and its note; an empty socket says so. **AVAILABLE FOR THIS SOCKET**
+  below lists Decision 9's rows, each with its change line always shown (`StatFormat.Change`,
+  wrapping), and `CLEAR SOCKET` last. Pressing one fits it as one undo step, and the socket stays
+  selected, so the new fitting becomes the equipped one. Hovering one previews it (Decision 10); the
+  row's own change line is where that reads, since the strip is hidden meanwhile.
+- **A recipe-bound bot** lists both sections, its candidates disabled under `FACTORY RECIPE · LOCKED`.
+  Hiding the list for it was tried and reverted: the owner wants the alternatives readable even where
+  the recipe fixes the choice.
 
-**The template's summary is the panel's first section.** Decision 12's strip (`LoadoutStrip`,
-power budget, stats, build cost, ASSEMBLE and DETAILS) is stacked vertically and pinned at the top
-of the panel, above the fittings, which scroll beneath it: it is what a hovered candidate changes, so
-it stays in view while the pointer is on the list. The view still builds and refreshes it, and hands
-it to the panel once the panel is lent (`LoadoutSidePanel.ShowSummary`). Because the list stands
-below it, **its height never falls under a hover**: a bill that lost a line as a preview ended would
-lift the row under the pointer, the next row would preview and add the line back, and the list would
-flicker. The bill keeps as many rows as it has shown, padded with blank ones, until the view calls
-`ResetReserve` on a change of template, frame or socket, and the preview line holds a space when
-there is no preview.
-
-The frame is not a row: the frame is changed with **CHANGE FRAME** and its chooser (Decision 11),
-which stays a popover. The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so
-the launch holoscreen and Robotics list their candidates in one row.
+The frame is not a socket: it is changed with **CHANGE FRAME** and its chooser (Decision 11), which
+stays a popover. The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so the
+launch holoscreen and Robotics list their candidates in one row. The view builds the strip in its own
+`_Ready` and hands it to the panel once the panel is lent (`LoadoutSidePanel.ShowSummary`), and the
+stage takes the centre's whole height; the drawer DETAILS opens still lies over its bottom edge.
 
 **The panel is lent to the side zone, never registered.** `LoadoutsFocus.OnMount` builds it and
 passes it to `ShellActions.SideLent`; `OnUnmount` calls `SideReclaimed`. `Zone.Lend` remembers the

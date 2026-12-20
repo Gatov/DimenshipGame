@@ -42,21 +42,20 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   are found by convention at `assets/loadouts/fittings/{id}.svg`. There is no drag and drop. See
   both specs, including their *Not built* lists, before building anything on it.
 - **The side zone shows the stage's selection, not the Facility Inspector** (issue #93; the glass
-  console spec, Decision 16). `LoadoutSidePanel` lists the template's fittings while no socket is
-  selected (`LoadoutsFocus._socket` is `NoSocket` on entry, after a template or frame change, after
-  `Esc` and after a click on the bare stage), and with one selected shows EQUIPPED (readings, build
-  cost against the shared `VesselStock`, note) over AVAILABLE FOR THIS SOCKET (`SocketChoices`, then
-  `CLEAR SOCKET`), whose rows preview on the strip and fit through the view's `Preview` / `Choose`.
-  A recipe-bound bot shows EQUIPPED alone, with no AVAILABLE section. The frame is not a row; CHANGE FRAME keeps its popover. The
-  panel is **lent, never registered**: `OnMount` calls `ShellActions.SideLent`, `OnUnmount`
-  `SideReclaimed`, so the saved layout never names it and leaving Robotics puts back the player's
-  panel. Its presses act deferred (`Later`), because each one rebuilds the rows and a row removed
-  inside its own input handler would clear the preview mid-refresh. The rows are `PickerRow`, the
-  launch bay picker's, so the two lists cannot drift; `FittingPicker` is now the bay picker only.
-  **The panel's first section is `LoadoutStrip`** (power budget, stats, build cost, ASSEMBLE,
-  DETAILS), stacked vertically and pinned above the scrolling fittings; there is no strip under the
-  stage any more. The view builds it in `_Ready` and hands it over in `OnMount`
-  (`LoadoutSidePanel.ShowSummary`), so it is an orphan until then and freed with the panel on reclaim
-  (`RefreshReadouts` checks `IsInstanceValid(_strip)`). Its height must not fall under a hover, or
-  the list below flickers: the bill pads to the most lines shown since `ResetReserve`, which the
-  view calls only on a change of template, frame or socket.
+  console spec, Decision 16). While no socket is selected (`LoadoutsFocus._socket` is `NoSocket` on
+  entry, after a template or frame change, after `Esc`, after a click on the bare stage and after
+  `← OVERVIEW`) `LoadoutSidePanel` shows the template's overview alone: `LoadoutStrip` (power budget,
+  stats, build cost, ASSEMBLE, DETAILS), stacked vertically; there is no strip under the stage any
+  more, and no list of the fitted fittings, which the stage's boxes already show. With a socket
+  selected the overview is hidden and the panel shows EQUIPPED (readings, build cost against the
+  shared `VesselStock`, note) over AVAILABLE FOR THIS SOCKET (`SocketChoices`, then `CLEAR SOCKET`),
+  whose rows preview and fit through the view's `Preview` / `Choose`. A recipe-bound bot's rows are
+  listed, disabled, under `FACTORY RECIPE · LOCKED` (the owner wants them readable). The frame is
+  not a socket; CHANGE FRAME keeps its popover. The panel is **lent, never registered**: `OnMount`
+  calls `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in
+  `_Ready` and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and
+  strip (`RefreshReadouts` checks `IsInstanceValid(_strip)`), so the saved layout never names it and
+  leaving Robotics puts back the player's panel. Its presses act deferred (`Later`), because each one
+  rebuilds the rows and a row removed inside its own input handler would clear the preview
+  mid-refresh. The rows are `PickerRow`, the launch bay picker's, so the two lists cannot drift;
+  `FittingPicker` is now the bay picker only.

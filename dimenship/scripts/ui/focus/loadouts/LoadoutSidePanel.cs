@@ -11,18 +11,15 @@ namespace Dimenship.Ui;
 /// Robotics' side panel (issue #93): what the stage's selection is, in the side zone the Facility
 /// Inspector stood in, describing a vessel facility beside a loadout it had nothing to say about.
 /// <para>
-/// Its first section is the template's summary, the view's <see cref="LoadoutStrip"/> (power budget,
-/// stats, build cost, ASSEMBLE), pinned at the top (<see cref="ShowSummary"/>); the fittings follow
-/// in a second section that scrolls.
-/// </para>
-/// <para>
-/// With no socket selected it lists the template's fittings, one row per socket in the frame's
-/// order, and a row selects its socket as its box on the stage does. With a socket selected it has
-/// two sections: on top what is fitted there now (its readings, its build cost against the vessel's
-/// stock and its note), and under it every fitting the socket accepts, then <c>CLEAR SOCKET</c>, each
-/// with the change choosing it would make. Hovering a candidate previews it on the strip and pressing
-/// it fits it, through the view's own preview and choice, so undo and the copy-only preview work as
-/// they did in the popover this replaces.
+/// With no socket selected it shows the template's overview and nothing else: the view's
+/// <see cref="LoadoutStrip"/> (power budget, stats, build cost, ASSEMBLE, DETAILS), handed over with
+/// <see cref="ShowSummary"/>. A list of every fitted fitting was tried there and dropped: the stage
+/// already shows each socket's fitting in its box. With a socket selected the overview is hidden and
+/// the panel has two sections: on top what is fitted there now (its readings, its build cost against
+/// the vessel's stock and its note), and under it every fitting the socket accepts, then
+/// <c>CLEAR SOCKET</c>, each with the change choosing it would make. Pressing one fits it through the
+/// view's own choice, so it is one undo step; hovering one previews it through the view's copy-only
+/// preview, as the popover this replaces did.
 /// </para>
 /// <para>
 /// <b>Lent, never registered.</b> <see cref="LoadoutsFocus"/> builds it and lends it to the side zone
@@ -34,14 +31,16 @@ namespace Dimenship.Ui;
 /// <para>
 /// The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so nothing here asks for
 /// width: names, stat changes and notes wrap, and the column
-/// scrolls vertically. A recipe-bound bot shows only what is equipped: the factory's recipe fixes its
-/// fittings, so it has no candidates to list.
+/// scrolls vertically. A recipe-bound bot's candidates are listed for reading, disabled, under the
+/// locked caption, because the factory's recipe fixes its fittings and ASSEMBLE builds that recipe.
 /// </para>
 /// </summary>
 public sealed partial class LoadoutSidePanel : PanelBase
 {
     /// <summary>Never registered: it exists for <see cref="PanelBase.Id"/> and nothing else.</summary>
     private static readonly PanelId LentId = new("robotics_fittings");
+
+    private const string LockedCaption = "FACTORY RECIPE · LOCKED";
 
     private readonly VesselStock _stock;
 
@@ -61,12 +60,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
     public override PanelId Id => LentId;
 
-    public override string Title => "Fittings";
+    public override string Title => "Loadout";
 
-    /// <summary>A socket's row in the overview was pressed.</summary>
-    public Action<int>? SocketChosen { get; set; }
-
-    /// <summary>ALL FITTINGS was pressed: back to the overview.</summary>
+    /// <summary>OVERVIEW was pressed: back to the template's overview.</summary>
     public Action? BackRequested { get; set; }
 
     /// <summary>A candidate was pressed: the fitting's id, or null for <c>CLEAR SOCKET</c>.</summary>
@@ -79,16 +75,6 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
     public override void _Ready()
     {
-        var sections = new VBoxContainer();
-        sections.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        AddChild(sections);
-
-        // The template's summary (power, stats, build cost, ASSEMBLE), pinned above the fittings
-        // rather than scrolled with them: it is what a hovered candidate changes, so it has to stay
-        // in view while the pointer is on the list.
-        _summaryHost = new VBoxContainer();
-        sections.AddChild(_summaryHost);
-
         // As the Facility Inspector does it: a column as tall as its content would push the side
         // zone past the window, so it scrolls, vertically only.
         var scroll = new ScrollContainer
@@ -97,20 +83,29 @@ public sealed partial class LoadoutSidePanel : PanelBase
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        sections.AddChild(scroll);
+        AddChild(scroll);
 
         // A gutter for the scroll bar, so a reading flush right is never drawn under it.
         var gutter = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceMd);
         scroll.AddChild(gutter);
 
+        var sections = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        sections.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        gutter.AddChild(sections);
+
+        // The overview, shown only while no socket is selected.
+        _summaryHost = new VBoxContainer();
+        sections.AddChild(_summaryHost);
+
+        // A selected socket's two sections.
         _column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        gutter.AddChild(_column);
+        sections.AddChild(_column);
     }
 
     /// <summary>
-    /// Puts the view's <see cref="LoadoutStrip"/> at the top of the panel, as its first section. The view
+    /// Puts the view's <see cref="LoadoutStrip"/> in the panel, as the overview shown while no socket is selected. The view
     /// builds it in its own <c>_Ready</c>, before this panel exists, and keeps refreshing it; the panel
     /// only hosts it, and frees it with itself when the zone reclaims it.
     /// </summary>
@@ -130,8 +125,8 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// Shows <paramref name="template"/> with <paramref name="socket"/> selected, or the overview for
-    /// a socket below zero. The rows are rebuilt only when what they say has changed; the equipped
+    /// Shows <paramref name="template"/> with <paramref name="socket"/> selected, or only the overview
+    /// for a socket below zero. The rows are rebuilt only when what they say has changed; the equipped
     /// fitting's cost is compared with the stock again on every call, because the stock moves under it.
     /// </summary>
     public void Refresh(LoadoutDraft template, int socket)
@@ -147,6 +142,8 @@ public sealed partial class LoadoutSidePanel : PanelBase
             socket = -1;
         }
 
+        _summaryHost.Visible = socket < 0;
+
         var shown = $"{template.FrameId}|{string.Join(",", template.Fitted.Select(f => f ?? "-"))}|{socket}|{template.RecipeBound}";
 
         if (shown != _shown)
@@ -155,11 +152,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
             ShellTheme.Clear(_column);
             _equippedCost = null;
 
-            if (socket < 0)
-            {
-                Overview(frame, template);
-            }
-            else
+            if (socket >= 0)
             {
                 Socket(frame, template, socket);
             }
@@ -172,9 +165,10 @@ public sealed partial class LoadoutSidePanel : PanelBase
     /// What a socket's picker lists: every fitting of its kind, then <c>CLEAR SOCKET</c>, disabled and
     /// marked <c>ALREADY EMPTY</c> on an empty socket. Each subline is what choosing the row would
     /// change against what is fitted now. Compatibility is the catalog's
-    /// (<see cref="LoadoutCatalog.OfKind"/>), so there is no incompatible row to list and explain.
+    /// (<see cref="LoadoutCatalog.OfKind"/>), so there is no incompatible row to list and explain. A
+    /// locked template's rows are all disabled, its fitted one still marked.
     /// </summary>
-    public static IReadOnlyList<PickerChoice> SocketChoices(SocketDef socket, string? fitted)
+    public static IReadOnlyList<PickerChoice> SocketChoices(SocketDef socket, string? fitted, bool locked)
     {
         var current = LoadoutCatalog.Fitting(fitted);
         var baseline = current?.Delta ?? default;
@@ -184,7 +178,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
                 fitting.Label,
                 StatFormat.Change(fitting.Delta - baseline),
                 LoadoutCatalog.FittingArtPath(fitting.Id),
-                Enabled: true,
+                Enabled: !locked,
                 Note: null,
                 Chip: fitting.Id == fitted ? "FITTED" : null,
                 Current: fitting.Id == fitted))
@@ -194,41 +188,12 @@ public sealed partial class LoadoutSidePanel : PanelBase
             "CLEAR SOCKET",
             StatFormat.Change(default(StatBlock) - baseline),
             Art: null,
-            Enabled: fitted is not null,
+            Enabled: !locked && fitted is not null,
             Note: null,
             Chip: fitted is null ? "ALREADY EMPTY" : null,
             Current: false));
 
         return choices;
-    }
-
-    private void Overview(FrameDef frame, LoadoutDraft template)
-    {
-        _column.AddChild(Wrapped($"FITTINGS ON THE {frame.Label.ToUpperInvariant()}", ShellTheme.Caption));
-
-        for (var i = 0; i < frame.Sockets.Count; i++)
-        {
-            var kind = LoadoutCatalog.Label(frame.Sockets[i].Kind).ToUpperInvariant();
-            var fitting = i < template.Fitted.Count ? LoadoutCatalog.Fitting(template.Fitted[i]) : null;
-            var choice = fitting is null
-                ? new PickerChoice("EMPTY", "NOTHING FITTED", Art: null, Enabled: true, Note: null, Chip: kind, Current: false)
-                : new PickerChoice(
-                    fitting.Label,
-                    StatFormat.Summary(fitting.Delta),
-                    LoadoutCatalog.FittingArtPath(fitting.Id),
-                    Enabled: true,
-                    Note: null,
-                    Chip: kind,
-                    Current: false);
-
-            var index = i;
-            _column.AddChild(new PickerRow(choice, sublineOnHover: false, glass: false, wrap: true)
-            {
-                Chosen = () => Later(() => SocketChosen?.Invoke(index)),
-            });
-        }
-
-        _column.AddChild(Wrapped("SELECT A FITTING, HERE OR ON THE STAGE, TO SEE ITS READINGS AND WHAT ELSE FITS ITS SOCKET.", ShellTheme.Note));
     }
 
     private void Socket(FrameDef frame, LoadoutDraft template, int socket)
@@ -239,7 +204,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         var back = new Button
         {
-            Text = "← ALL FITTINGS",
+            Text = "← OVERVIEW",
             FocusMode = FocusModeEnum.None,
             SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
         };
@@ -251,19 +216,17 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         _column.AddChild(Equipped(fitting));
 
-        // A recipe-bound bot's fittings are the recipe's and cannot change, so there is nothing to
-        // offer: a list of candidates none of which can be chosen is a list to read past. The view's
-        // header already says FACTORY RECIPE · LOCKED.
-        if (template.RecipeBound)
-        {
-            return;
-        }
-
         var available = BoxSection.Create("Available for this socket", out var rows);
         _column.AddChild(available);
 
+        // Listed for reading, every row disabled: the recipe fixes a factory bot's fittings.
+        if (template.RecipeBound)
+        {
+            rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
+        }
+
         var fittings = LoadoutCatalog.OfKind(def.Kind).Select(f => (string?)f.Id).Append(null).ToList();
-        var choices = SocketChoices(def, fitted);
+        var choices = SocketChoices(def, fitted, template.RecipeBound);
 
         for (var i = 0; i < choices.Count; i++)
         {

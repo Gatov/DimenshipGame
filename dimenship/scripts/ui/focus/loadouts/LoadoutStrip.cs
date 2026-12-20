@@ -28,15 +28,15 @@ public enum AssembleState
 }
 
 /// <summary>
-/// The template's summary: POWER BUDGET, STATS, BUILD COST, ASSEMBLE and a DETAILS toggle, stacked as
-/// the top section of Robotics' side panel (<see cref="LoadoutSidePanel"/>), above the fittings. It
-/// shows the template as it stands and, while a candidate fitting is previewed, what that candidate
-/// would change — hatched on the bar, and as <c>+n</c> / <c>−n</c> beside each stat and cost figure it
-/// moves.
+/// The template's overview: POWER BUDGET, STATS, BUILD COST, ASSEMBLE and a DETAILS toggle, stacked in
+/// Robotics' side panel (<see cref="LoadoutSidePanel"/>), which shows it while no socket is selected.
+/// It shows the template as it stands and, given a preview, what that candidate would change —
+/// hatched on the bar, and as <c>+n</c> / <c>−n</c> beside each stat and cost figure it moves. The
+/// panel hides it while a socket's candidates are listed, so a preview reaches it only through the
+/// view's own state.
 /// <para>
 /// It was a strip under the stage, one row wide. It moved into the side zone so the stage has the
-/// centre's whole height and the readings stand beside the list whose previews move them; the type
-/// keeps its name. The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so the
+/// centre's whole height; the type keeps its name. The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so the
 /// sections are stacked and nothing here asks for width: the power readings trim, and a stat keeps a
 /// reserved width for its total and its delta whether or not one is shown.
 /// </para>
@@ -57,13 +57,8 @@ public enum AssembleState
 /// in a drawer over the stage.
 /// </para>
 /// <para>
-/// <b>Its height never shrinks under a hover.</b> The fittings list stands below it, so a bill that
-/// lost a line when a preview ended would lift every row under the pointer, and the row then under
-/// it would preview and add the line back: the list would flicker. The bill keeps as many rows as it
-/// has shown since <see cref="ResetReserve"/>, padding with blank ones, and the view resets it only on
-/// a change of template, frame or socket, when the list is rebuilt anyway. The stat cells are built
-/// once and only relabelled, because cells rebuilt on every refresh sat beside the ones queued for
-/// freeing for a frame, doubling the section.
+/// The stat cells are built once and only relabelled, because cells rebuilt on every refresh sat
+/// beside the ones queued for freeing for a frame, doubling the section.
 /// </para>
 /// </summary>
 public sealed partial class LoadoutStrip : PanelContainer
@@ -77,9 +72,6 @@ public sealed partial class LoadoutStrip : PanelContainer
     private VBoxContainer _cost = null!;
     private Button _details = null!;
     private bool _detailsOpen;
-
-    /// <summary>The most bill lines shown since <see cref="ResetReserve"/>; see the summary.</summary>
-    private int _costRows;
     private VBoxContainer _assemble = null!;
     private Button _assembleButton = null!;
     private Label _assembling = null!;
@@ -237,11 +229,6 @@ public sealed partial class LoadoutStrip : PanelContainer
         }
     }
 
-    /// <summary>
-    /// Lets the bill's height fall back to what it shows now. Called on a change of template, frame or
-    /// socket, when the list under it is rebuilt anyway; see the summary for why never on a hover.
-    /// </summary>
-    public void ResetReserve() => _costRows = 0;
 
     /// <param name="supply">Where each input of a recipe-bound template's order comes from, or null
     /// for a template only composed, whose cost compares with the hold as before.</param>
@@ -257,9 +244,7 @@ public sealed partial class LoadoutStrip : PanelContainer
         SetTrimmed(_reading, PowerReading(current));
         _reading.AddThemeColorOverride(
             "font_color", current.Draw > current.Supply ? ShellPalette.StateFault : ShellPalette.TextTitle);
-        // A space, never empty, so the line keeps its height whether or not a preview is up and the
-        // list below does not move as the pointer crosses it.
-        SetTrimmed(_preview, preview is null ? " " : PreviewReading(current, preview));
+        SetTrimmed(_preview, preview is null ? string.Empty : PreviewReading(current, preview));
 
         for (var i = 0; i < _stats.Count; i++)
         {
@@ -273,10 +258,7 @@ public sealed partial class LoadoutStrip : PanelContainer
 
         ShellTheme.Clear(_cost);
 
-        var lines = CostLines(current, preview).ToList();
-        _costRows = Math.Max(_costRows, lines.Count);
-
-        foreach (var (item, amount, change) in lines)
+        foreach (var (item, amount, change) in CostLines(current, preview))
         {
             var source = supply?.FirstOrDefault(s => s.Input.Item.Value == item);
             var note = source switch
@@ -293,15 +275,6 @@ public sealed partial class LoadoutStrip : PanelContainer
                 Labels.Quantity(new ItemId(item), amount),
                 change != 0 ? (change > 0 ? "+" : string.Empty) + Labels.Quantity(new ItemId(item), change) : null,
                 note));
-        }
-
-        // Blank rows of a line's own height, so the section is as tall as the longest bill since the
-        // last reset; see the summary.
-        for (var i = lines.Count; i < _costRows; i++)
-        {
-            var blank = Cell(string.Empty, null, " ", null, null);
-            blank.Modulate = Colors.Transparent;
-            _cost.AddChild(blank);
         }
     }
 
