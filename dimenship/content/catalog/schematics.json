@@ -133,7 +133,7 @@
       "energyPerRun": 2400,
       "requiredFacilityType": "matter_reactor",
       "byRequestOnly": true,
-      "notes": "What a cancel costs, and how much of it comes back (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 9): 80 kg of Scrap makes 72 kg of Basic Metals, so ninety percent returns and the tenth lost is the price of changing your mind. A separation run's time and energy. byRequestOnly: the player orders it, and planning never picks it as a recipe for Basic Metals by itself, which would spend Scrap nobody offered or plan on Scrap the vessel does not have. Declared last, so separate_basic is still the first recipe for Basic Metals. Unlocked by Free play's vessel, which every other scenario takes through basedOn."
+      "notes": "What a cancel costs, and how much of it comes back (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 9): 80 kg of Scrap makes 72 kg of Basic Metals, so ninety percent returns and the tenth lost is the price of changing your mind. A separation run's time and energy. byRequestOnly: the player orders it, and planning never picks it as a recipe for Basic Metals by itself, which would spend Scrap nobody offered or plan on Scrap the vessel does not have. Declared last, so separate_basic is still the first recipe for Basic Metals. Unlocked by the default vessel, which every other scenario takes through basedOn."
     }
   ]
 }

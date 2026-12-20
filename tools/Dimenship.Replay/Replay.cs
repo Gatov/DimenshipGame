@@ -175,6 +175,11 @@ public static class Replay
                 $"The script runs '{script.Scenario}', not '{scenario.Id}'.", nameof(scenario));
         }
 
+        if (script.ReadyHull)
+        {
+            scenario = scenario.WithReadyHull();
+        }
+
         if (script.Stock is { } stock)
         {
             scenario = scenario.WithHoldStock(stock);

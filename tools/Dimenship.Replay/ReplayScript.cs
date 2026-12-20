@@ -117,6 +117,12 @@ public sealed record ScriptedCommand(
 /// the script measures, like its stock, so they are set before the first demand and are not
 /// interventions: comparing batch 1 with batch 5 is comparing two vessels, not two players.
 /// </para>
+/// <para>
+/// <see cref="ReadyHull"/> runs the script on the scenario with every slot's space ready
+/// (<see cref="Scenario.WithReadyHull"/>). The shipped vessel opens with four slots bare, and a scheduling
+/// script builds its second factory at tick 0: without this it would measure the hours of bulkheads
+/// before the question it asks.
+/// </para>
 /// </summary>
 public sealed record ReplayScript(
     string Scenario,
@@ -126,7 +132,8 @@ public sealed record ReplayScript(
     IReadOnlyList<ExecutorId> BuildOrder,
     IReadOnlyList<ItemAmount>? Stock = null,
     ProgramId? Program = null,
-    int? Batch = null)
+    int? Batch = null,
+    bool ReadyHull = false)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -176,6 +183,11 @@ public sealed record ReplayScript(
             if (scenario is null)
             {
                 errors.Add($"scenario: no scenario '{dto.Scenario}' in this content.");
+            }
+            else if (dto.ReadyHull)
+            {
+                // Before anything is linked to it, so a build order on a ready hull is refused as naming no bare slot.
+                scenario = scenario.WithReadyHull();
             }
         }
 
@@ -273,7 +285,7 @@ public sealed record ReplayScript(
         return errors.Count > 0 || scenario is null
             ? new ScriptLoadResult(null, errors)
             : new ScriptLoadResult(
-                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch), errors);
+                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch, dto.ReadyHull), errors);
     }
 
     private static ProgramId? ParseProgram(string? id, string at, ContentCatalog catalog, List<string> errors)
@@ -680,6 +692,9 @@ public sealed record ReplayScript(
 
         /// <summary>How much ordered work every factory takes at a time from the first tick.</summary>
         public int? Batch { get; init; }
+
+        /// <summary>Whether every slot opens with its space ready, so it can be built in at once.</summary>
+        public bool ReadyHull { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

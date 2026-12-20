@@ -22,7 +22,7 @@ public class PadProgramTests
     /// <summary>Launch Pad 1 built, with this much Matter Mix in its hold and this much in storage, which holds 200,000 kg of it.</summary>
     private static SimulationEngine PadHolding(long onPad, long inStorage)
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(MatterMix, inStorage) }));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(new[] { new ItemAmount(MatterMix, inStorage) }));
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
         if (onPad > 0)
         {

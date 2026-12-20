@@ -10,9 +10,9 @@ namespace Dimenship.Ui;
 /// <para>
 /// <see cref="TakeRequest"/> reads and clears in one step (D10: the director, beat list and texts
 /// run only from the start screen's Campaign entry). A flag that stayed set would make every later
-/// shell a Campaign, so Free play after one would play the beats over the player's own vessel.
+/// shell a Campaign, so Sandbox after one would play the beats over the player's own vessel.
 /// Reading clears it, so a request is spent by the one shell that asked for it, and a shell that
-/// never asks (Free play) never sees one.
+/// never asks (Sandbox) never sees one.
 /// </para>
 /// <para>
 /// <see cref="Presenting"/> is the other way round: set once by the start screen and never cleared,
@@ -21,7 +21,7 @@ namespace Dimenship.Ui;
 /// it gives a Campaign shell the presenter's kit and a layout of its own
 /// (<c>docs/superpowers/specs/2026-12-14-start-screen-design.md</c>, Decision 2). Without it a
 /// Campaign is a player's game: no F5 to F8, which would let a player jump the story's beats, and
-/// the player's own layout, read and saved as Free play's is.
+/// the player's own layout, read and saved as Sandbox's is.
 /// </para>
 /// </summary>
 public static class DemoSession

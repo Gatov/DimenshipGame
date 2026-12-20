@@ -290,7 +290,7 @@ public class FacilityProgramPlayTests
 
         var reference = Waiting();
         reference.Advance(500);
-        var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, Waiting().State), Shipped.Catalog, Shipped.Scenarios);
+        var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, Waiting().State), Shipped.Catalog, Shipped.ReadyScenarios);
         Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
         var loaded = new SimulationEngine(Shipped.Catalog, read.State!);
         loaded.Advance(500);
@@ -311,7 +311,7 @@ public class FacilityProgramPlayTests
     {
         var saved = SaveWithAWrittenProgram();
 
-        var read = WorldSave.Read(saved, Shipped.Catalog, Shipped.Scenarios);
+        var read = WorldSave.Read(saved, Shipped.Catalog, Shipped.ReadyScenarios);
 
         Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
         Assert.That(WorldSave.Write(Shipped.Catalog, read.State!), Is.EqualTo(saved));
@@ -342,7 +342,7 @@ public class FacilityProgramPlayTests
                 break;
         }
 
-        var read = WorldSave.Read(json.ToJsonString(), Shipped.Catalog, Shipped.Scenarios);
+        var read = WorldSave.Read(json.ToJsonString(), Shipped.Catalog, Shipped.ReadyScenarios);
 
         Assert.That(read.Succeeded, Is.False);
         Assert.That(read.Errors.Select(e => e.Path), Has.Some.EqualTo(path), string.Join("\n", read.Errors));

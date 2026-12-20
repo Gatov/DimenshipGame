@@ -117,36 +117,9 @@ public class DefaultVesselTests
         var energy = engine.Snapshot.Energy;
 
         Assert.That(energy.Draw, Is.LessThanOrEqualTo(energy.Capacity));
-        Assert.That(energy.Draw, Is.GreaterThan(energy.Capacity * 7 / 10),
-            "standing draw should still be the bulk of the budget");
+        Assert.That(energy.Draw, Is.GreaterThan(energy.Capacity / 2),
+            "standing draw should be the bulk of the budget from the opening");
         Assert.That(energy.StarvedTicks, Is.Zero, "a facility was refused energy");
         Assert.That(energy.CapHits, Is.Zero);
-    }
-
-    [Test]
-    public void InterconnectsAreUnbuilt_AndHoldStarLegsAreBuilt()
-    {
-        var state = Shipped.State();
-
-        Assert.That(
-            state.Vessel.Transports.Single(t => t.Id == DefaultVessel.FactoryLinkAb).Built,
-            Is.False);
-        Assert.That(
-            state.Vessel.Transports.Single(t => t.Id == DefaultVessel.FactoryLinkBc).Built,
-            Is.False);
-
-        foreach (var id in new[]
-                 {
-                     DefaultVessel.FactoryAFeed, DefaultVessel.FactoryAReturn,
-                     DefaultVessel.FactoryBFeed, DefaultVessel.FactoryBFeedComponents,
-                     DefaultVessel.FactoryBReturn, DefaultVessel.FactoryCFeedModules,
-                     DefaultVessel.FactoryCReturn,
-                     DefaultVessel.DockASupply, DefaultVessel.DockAReturn,
-                     DefaultVessel.DockBSupply, DefaultVessel.DockBReturn,
-                 })
-        {
-            Assert.That(
-                state.Vessel.Transports.Single(t => t.Id == id).Built, Is.True, id.Value);
-        }
     }
 }

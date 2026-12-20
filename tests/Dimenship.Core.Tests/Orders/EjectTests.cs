@@ -117,7 +117,7 @@ public class EjectTests
     [Test]
     public void AConstructionUnitSetAsideForADelivery_CannotBeEjected()
     {
-        var vessel = Shipped.DefaultVessel.WithHoldStock(
+        var vessel = Shipped.ReadyHull.WithHoldStock(
             new[] { new ItemAmount(MatterReactorConstructionUnit, 1_000), new ItemAmount(MatterMix, 1_000_000) });
         var engine = SimulationEngine.NewGame(Shipped.Catalog, vessel with
         {

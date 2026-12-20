@@ -49,7 +49,7 @@ public class ConstructionProgressTests
         // Bulkheads go to the same buffer a construction unit does, but they prepare the space and build
         // nothing. Read as the slot's construction, a space just made ready would stay attributed to an
         // order with nothing to build, and BUILD would never be offered.
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         Assert.That(engine.Execute(new PrepareSpace(DefaultVessel.DockB)), Is.InstanceOf<CommandAccepted>());
         var remainder = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, engine.State.Vessel.Hold)!.Remainder;
         Assert.That(remainder, Is.Not.Null, "fixture: the space owes bulkheads");
@@ -134,7 +134,7 @@ public class ConstructionProgressTests
     {
         var engine = SimulationEngine.NewGame(
             Shipped.Catalog,
-            Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(DefaultVessel.BasicMetals, 20_000_000) }));
+            Shipped.ReadyHull.WithHoldStock(new[] { new ItemAmount(DefaultVessel.BasicMetals, 20_000_000) }));
         var factory = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
         factory.Configured = DefaultVessel.PressComponents;
         var order = Build(engine, DefaultVessel.ReactorB);

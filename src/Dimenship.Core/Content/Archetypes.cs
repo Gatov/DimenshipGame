@@ -227,7 +227,7 @@ public sealed record ReactorArchetype(
 /// <see cref="Unlock"/> is the story flag a site waits for, or null for a site that is always open
 /// (launch holoscreen spec, step C). It is content and not state, a flag id matching the catalog
 /// pattern: whether the flag has been recorded is the world's, and whether a campaign honours the
-/// lock at all is the scenario's <see cref="Scenario.StoryLocks"/>, so free play can share this
+/// lock at all is the scenario's <see cref="Scenario.StoryLocks"/>, so Sandbox can share this
 /// catalog and still open every site. <see cref="StoryLock"/> is the one question over the three.
 /// It is optional, unlike <see cref="BotLimit"/>, because "no lock" is the honest default: a site
 /// that forgot to say it waits is open, which is what every site was before locks existed.

@@ -67,6 +67,7 @@ public abstract partial class NodeCard : Control
     private PanelContainer _frame = null!;
     private HBoxContainer _body = null!;
     private Control _badgeChip = null!;
+    private IconSlot _bareMark = null!;
     private Label _caption = null!;
     private Label _value = null!;
     private IconSlot _stage = null!;
@@ -140,6 +141,16 @@ public abstract partial class NodeCard : Control
         // SpaceSm so it overlaps that border rather than sitting inside the padding.
         _badgeChip = Badge();
         AddChild(_badgeChip);
+
+        // All a bare slot shows (SetBare). On the card and not in the body, which a bare slot hides.
+        _bareMark = new IconSlot("facility", _icon, IconSlot.CardSize, ShellPalette.BareMark);
+        // Grown both ways from the centre point: an offset preset reads the icon's size, which is still
+        // nothing here, and left it half an icon low and to the right.
+        _bareMark.SetAnchorsPreset(LayoutPreset.Center);
+        _bareMark.GrowHorizontal = GrowDirection.Both;
+        _bareMark.GrowVertical = GrowDirection.Both;
+        AddChild(_bareMark);
+
         ApplyDimming();
         ApplyBare();
 
@@ -215,7 +226,9 @@ public abstract partial class NodeCard : Control
     /// A bare slot is hull nobody has made fit for a facility, and the owner's point is that the
     /// opening diagram should not spend the player's attention on it: the body, with its name and
     /// every reading, and the badge are hidden, the dashed outline that marks a place to build is not
-    /// drawn, and what is left is a <see cref="ShellTheme.BareSlot"/> plate in the slot's authored place. The
+    /// drawn, and what is left is a <see cref="ShellTheme.BareSlot"/> plate in the slot's authored place with
+    /// the facility's icon alone at its centre, in <see cref="ShellPalette.BareMark"/>. The plate was empty
+    /// at first, and an empty plate said nothing of what the place is for. The
     /// card keeps its rectangle and its hit area, so it is still selected by a click, wears the halo,
     /// and keeps its place for the day its space is prepared, when nothing on the graph moves.
     /// <para>
@@ -246,6 +259,7 @@ public abstract partial class NodeCard : Control
 
         _body.Visible = !_bare;
         _badgeChip.Visible = !_bare;
+        _bareMark.Visible = _bare;
     }
 
     /// <summary>

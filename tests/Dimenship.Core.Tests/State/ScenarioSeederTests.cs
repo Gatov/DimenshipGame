@@ -234,7 +234,7 @@ public class ScenarioSeederTests
     [Test]
     public void AFacilityNobodyCalledBare_IsReady()
     {
-        var state = Shipped.State();
+        var state = Shipped.ReadyState();
 
         Assert.That(state.Vessel.Preparation, Is.Null);
         foreach (var facility in state.Vessel.Facilities)

@@ -1,6 +1,7 @@
 {
   "notes": "E1, design situation A (sustained preparation). The opening builds Reactor Beta and Factories Beta and Gamma, so two reactors and three factories share the later work. From tick 1,200, four expeditions' equipment arrives on a fixed rhythm with no departure pressure: robot frames, then modules 300 ticks later, then bulkheads 300 ticks after that, delivered to the two Launch Pad holds alternately. Modules and bulkheads both take components, so pressing is shared work (bulkheads also took a reactor's treatment until a bulkhead became one factory run). Quantities are four frames, eight modules and two bulkheads an expedition, so two expeditions' equipment fits one pad hold (about 93%): nothing consumes it yet, and a full hold would stall the delivery and measure the hold rather than the policy. Equipment goes to a pad hold rather than Resource Storage, or one expedition's equipment would cover the next order without any work. Ticks are the engine clock, quantities milli-units.",
   "scenario": "default_vessel",
+  "readyHull": true,
   "endTick": 9000,
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },

@@ -1194,9 +1194,10 @@
           "localStorage": "reactor_b_buffer",
           "built": false,
           "space": {
-            "state": "Ready",
+            "state": "Bare",
             "price": 0,
-            "fitted": 0
+            "fitted": 0,
+            "supplyLine": "reactor_b_feed"
           },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -2248,9 +2249,10 @@
           "localStorage": "factory_b_buffer",
           "built": false,
           "space": {
-            "state": "Ready",
+            "state": "Bare",
             "price": 0,
-            "fitted": 0
+            "fitted": 0,
+            "supplyLine": "factory_b_feed_components"
           },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -2775,9 +2777,10 @@
           "localStorage": "factory_c_buffer",
           "built": false,
           "space": {
-            "state": "Ready",
+            "state": "Bare",
             "price": 0,
-            "fitted": 0
+            "fitted": 0,
+            "supplyLine": "factory_c_feed_modules"
           },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -3830,9 +3833,10 @@
           "hangar": "hangar",
           "built": false,
           "space": {
-            "state": "Ready",
+            "state": "Bare",
             "price": 0,
-            "fitted": 0
+            "fitted": 0,
+            "supplyLine": "dock_b_supply"
           },
           "workRatePermille": 1000,
           "energyEfficiencyPermille": 1000,
@@ -4421,14 +4425,14 @@
           "nameOverride": "Reactor Beta Feed",
           "from": "resource_storage",
           "to": "reactor_b_buffer",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 3,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4437,14 +4441,14 @@
           "nameOverride": "Reactor Beta Return",
           "from": "reactor_b_buffer",
           "to": "resource_storage",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 3,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4469,14 +4473,14 @@
           "nameOverride": "Factory Beta Feed",
           "from": "resource_storage",
           "to": "factory_b_buffer",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 2,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4517,14 +4521,14 @@
           "nameOverride": "Factory Gamma Return",
           "from": "factory_c_buffer",
           "to": "resource_storage",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 3,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4549,14 +4553,14 @@
           "nameOverride": "Factory Beta Component Feed",
           "from": "resource_storage",
           "to": "factory_b_buffer",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 2,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4565,14 +4569,14 @@
           "nameOverride": "Factory Beta Return",
           "from": "factory_b_buffer",
           "to": "resource_storage",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 2,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4581,14 +4585,14 @@
           "nameOverride": "Factory Gamma Feed",
           "from": "resource_storage",
           "to": "factory_c_buffer",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 3,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4677,14 +4681,14 @@
           "nameOverride": "Dock Beta Supply",
           "from": "resource_storage",
           "to": "dock_b_hold",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 3,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         },
         {
@@ -4693,14 +4697,14 @@
           "nameOverride": "Dock Beta Return",
           "from": "dock_b_hold",
           "to": "resource_storage",
-          "built": true,
+          "built": false,
           "throughputPermille": 1000,
           "queue": [],
           "lengthTicks": 3,
           "belt": [],
           "loadedLastTick": 0,
           "deliveredLastTick": 0,
-          "powerDrawLastTick": 200,
+          "powerDrawLastTick": 0,
           "status": "NoTasksQueued"
         }
       ],
@@ -4710,7 +4714,7 @@
       ],
       "energy": {
         "capacity": 10000,
-        "drawLastTick": 7910,
+        "drawLastTick": 6110,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4720,7 +4724,21 @@
         "capHits": 0,
         "starvedTicks": 0
       },
-      "reservations": []
+      "reservations": [],
+      "preparation": {
+        "material": "bulkhead",
+        "prices": [
+          6000,
+          10000,
+          16000,
+          24000
+        ],
+        "linesLeftUnbuilt": [
+          "factory_link_ab",
+          "factory_link_bc"
+        ],
+        "started": 0
+      }
     },
     "tasks": {
       "nextTaskId": 14,

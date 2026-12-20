@@ -94,6 +94,14 @@ public static class ShellPalette
     /// </para>
     /// </summary>
     public static readonly Color SlotOutline = TextFaint;
+
+    /// <summary>
+    /// The facility's icon on a bare-hull slot, all that slot shows. Quieter than the same icon on an
+    /// unbuilt card (<see cref="TextDim"/> under <see cref="UnbuiltModulate"/>), so a slot that can be
+    /// built in still draws the eye before one that cannot. It aliases <see cref="BorderCard"/>, and must
+    /// stay below it for the reason <see cref="SlotOutline"/> gives.
+    /// </summary>
+    public static readonly Color BareMark = BorderCard;
     public static readonly Color StateOk = Color.FromHtml("00E5C0");
     public static readonly Color StateWarn = Color.FromHtml("FFB000");
     public static readonly Color StateFault = Color.FromHtml("FF4D4D");

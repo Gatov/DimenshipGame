@@ -29,7 +29,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   by `LaunchComposer.KindLock`, and it takes no press. A locked site inside an open type is a disabled
   dashed button whose detail lines say the same two things and whose tooltip carries the reason; that case
   is unreachable on shipped content. The screen is built afresh on each opening, so one opened before the
-  flag shows Investigation locked and one opened after it shows it open, and in free play no
+  flag shows Investigation locked and one opened after it shows it open, and in Sandbox no
   lock is ever drawn, because `KindLock` is null there.
   **The line beside CANCEL says `MISSION IS UPLOADED`, lit, for an investigation with a bot aboard**
   (`LaunchComposer.MissionNote`), and what CONFIRM LAUNCH will do otherwise; CONFIRM LAUNCH does not read it.

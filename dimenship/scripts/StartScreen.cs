@@ -100,8 +100,8 @@ public partial class StartScreen : Control
         _titleLabel.Text = GameInfo.Title.ToUpperInvariant();
         _versionLabel.Text = GameInfo.DisplayVersion;
 
-        // Campaign first and focused, so a new player pressing Enter lands in the story; the
-        // scenarios follow. Built here and not in the scene: it is the director's one door, and
+        // Campaign first and focused, so a new player pressing Enter lands in the story; Sandbox
+        // follows. Built here and not in the scene: it is the director's one door, and
         // keeping it beside the code that reads it means the entry cannot be left in the scene with
         // nothing behind it.
         _campaignButton = Command("Campaign");
@@ -109,7 +109,9 @@ public partial class StartScreen : Control
         InsertBeforeSettings(_campaignButton);
         _campaignButton.Pressed += OnCampaignPressed;
 
-        AddScenarioButtons();
+        var sandbox = Command(ShellContent.DefaultVessel.Label);
+        InsertBeforeSettings(sandbox);
+        sandbox.Pressed += OnSandboxPressed;
 
         _settingsButton.Pressed += OnSettingsPressed;
         _quitButton.Pressed += OnQuitPressed;
@@ -154,24 +156,6 @@ public partial class StartScreen : Control
 
         var allOk = results.Count > 0 && results.All(result => result.Ok);
         GetTree().Quit(allOk ? 0 : 1);
-    }
-
-    /// <summary>
-    /// One button per scenario, in manifest order, after Campaign and except the campaign scenario
-    /// itself, which the Campaign door starts: today Free play and Unfinished vessel
-    /// (<c>docs/superpowers/specs/2026-12-14-start-screen-design.md</c>, Decision 1). A separate
-    /// scenario-selection screen was rejected: so few entries do not need a screen, and a step
-    /// between the title and the game is one every player pays for.
-    /// </summary>
-    private void AddScenarioButtons()
-    {
-        // Campaign's own scenario is the Campaign door's, never a button of its own.
-        foreach (var scenario in ShellContent.Scenarios.Where(s => s.Id != ShellContent.CampaignId))
-        {
-            var button = Command(scenario.Label);
-            button.Pressed += () => OnScenarioPressed(scenario);
-            InsertBeforeSettings(button);
-        }
     }
 
     /// <summary>
@@ -322,15 +306,15 @@ public partial class StartScreen : Control
         column.MoveChild(button, _settingsButton.GetIndex());
     }
 
-    private void OnScenarioPressed(Dimenship.Core.Content.Scenario scenario)
+    private void OnSandboxPressed()
     {
-        ShellLaunch.NewGame(scenario);
+        ShellLaunch.NewGame(ShellContent.DefaultVessel);
         OpenShell();
     }
 
     /// <summary>
-    /// The story's guided start: the director's beats over the campaign scenario, which is Free
-    /// play's vessel with the story's locks on, so the day-behind site opens when the lawyer's plate is
+    /// The story's guided start: the director's beats over the campaign scenario, which is the
+    /// default vessel with the story's locks on, so the day-behind site opens when the lawyer's plate is
     /// acknowledged. The scenario has no intro of its own, so no campaign intro opens over the
     /// director's intro plate.
     /// </summary>
@@ -349,7 +333,7 @@ public partial class StartScreen : Control
             GD.PushError($"Failed to load {GameScenePath}: {error}");
 
             // A refused change leaves this screen up with a request nobody will read, and the next
-            // scenario press would take it and open a Campaign.
+            // Sandbox press would take it and open a Campaign.
             DemoSession.TakeRequest();
         }
     }

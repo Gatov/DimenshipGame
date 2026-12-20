@@ -254,26 +254,6 @@ public class SimulationEngineTests
     }
 
     [Test]
-    public void StarvedTicks_StaysZeroWhenEveryExecutorGetsPower()
-    {
-        var engine = Shipped.Engine();
-
-        engine.Advance(500);
-
-        Assert.That(engine.Snapshot.Energy.StarvedTicks, Is.EqualTo(0));
-
-        // Quiet opening: standing draw only. CapHits under an approved plan are a later check.
-        Assert.That(engine.Snapshot.Energy.CapHits, Is.Zero, "the default world stays under its cap");
-        Assert.That(
-            engine.Snapshot.Energy.Draw,
-            Is.GreaterThan(engine.Snapshot.Energy.Capacity * 7 / 10),
-            "standing draw is still most of the budget");
-        Assert.That(
-            engine.Snapshot.Energy.Draw,
-            Is.LessThanOrEqualTo(engine.Snapshot.Energy.Capacity));
-    }
-
-    [Test]
     public void ReachingCapacityExactly_EmitsPowerCapReachedAndCountsIt()
     {
         var engine = ExtractorOnly(energyPerRun: 4_000).Energy(4_000).Engine();

@@ -157,6 +157,7 @@ public class ReplayTests
         var result = Run(Script("""
             {
               "scenario": "default_vessel",
+              "readyHull": true,
               "endTick": 2000,
               "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
               "demands": [

@@ -60,7 +60,7 @@ public class LawyerStoryTests
     }
 
     [Test]
-    public void Due_IsFalse_InFreePlay_EvenAfterAMiningTripLands()
+    public void Due_IsFalse_InSandbox_EvenAfterAMiningTripLands()
     {
         var vessel = Crewed(Vessel.Scenario);
         LaunchToTheRift(vessel);

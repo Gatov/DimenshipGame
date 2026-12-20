@@ -35,7 +35,7 @@ then Finished), and `PublisherDemo.Beats` is the demo's eleven beats (`2026-12-1
 a straight line: each is entered once, so a beat's index is all a checkpoint needs to name it. `DemoState` is
 the snapshot and the tick the lead went to Mara (`LeadSubmittedAt`), which the kernel cannot say. **Every
 evidence trip flies the uploaded mission**, `CorridorWatch.Uploaded`: the bot hides while the drone passes,
-records the cleaner and comes home, every time, in a demo, a campaign and Free play alike. No screen asks for a
+records the cleaner and comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a
 program for that bot, and the demo's program, debrief and fix beats went with it. `MissionProgram` is a neutral
 record of a mission program (rules of conditions and actions or branches, with an `Other` kind for any block with
 no meaning at a site), and `CorridorWatch.Resolve` reads it. Both are stand-ins that issue #95 replaces with one
@@ -210,7 +210,7 @@ and held to it word for word by `StoryChatsTests`. `StoryChat.HoldsMs` is how lo
 and at least 1.2 s). `Lawyer` is one copy for two places, the demo's beat and the glass a campaign with story locks opens, so
 they cannot show two lawyers. `LawyerRequest` is the shell's side of a split the
 kernel keeps: `Flag` (`lawyer_request`, the one the Native Strata a day behind's `unlock` names), `Due(snapshot)`
-(locks on, the flag not yet recorded, and a Mining trip delivered, so it is never due in free play or the
+(locks on, the flag not yet recorded, and a Mining trip delivered, so it is never due in Sandbox or the
 demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawyer asks for evidence.` for
 that flag, `Opens later in the story.` for any other) and `Awaiting` (`AWAITING A REQUEST`). **The kernel
 never decides when a story beat happens**; it remembers that one did, and `Due` is the shell deciding.

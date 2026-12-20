@@ -1,6 +1,7 @@
 {
   "notes": "E1, design situation B (urgent completion during expansion). At tick 0 the vessel commits an expansion: Factory Gamma, plus an upgrade's Robot Modules and Technical Materials, delivered to Resource Storage. The upgrade uses nothing the expedition does, so neither can count the other's stock. Its modules keep Factory Alpha pressing and assembling. Its Technical Materials keep Reactor Alpha separating, after a changeover from Basic Metals. At tick 300, expedition bulkheads are ordered for Launch Pad Alpha's hold. They are finished at Factory Alpha while it is busy with the upgrade, so the expedition waits on it and on its changeover (until a bulkhead became one factory run, its blanks were also formed there and hardened at Reactor Alpha). e1-b-alone.json orders the same bulkheads at the same tick on a quiet vessel, and the gap between the two readiness times is the opportunity cost. Ticks are the engine clock, quantities milli-units.",
   "scenario": "default_vessel",
+  "readyHull": true,
   "endTick": 6000,
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },

@@ -95,6 +95,7 @@ public class ControllerTests
         Script("""
             {
               "scenario": "default_vessel",
+              "readyHull": true,
               "endTick": 900,
               "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
               "demands": [ { "id": "build_reactor_b", "tick": 0, "item": "matter_reactor_construction_unit",

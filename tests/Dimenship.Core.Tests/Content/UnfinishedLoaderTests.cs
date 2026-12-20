@@ -374,6 +374,27 @@ public class UnfinishedLoaderTests
         Assert.That(inherited.Errors.Any(e => e.File == ContentTree.Scenario), Is.False, "the base, whole, is not bare anywhere");
     }
 
+    /// <summary>
+    /// A scenario that gives neither field opens as its base does, so the default vessel's bare slots are
+    /// written once; one that gives only a stock keeps the base's slots.
+    /// </summary>
+    [Test]
+    public void ABasesBareSlotsAndOpeningStock_AreTakenWithItsVessel_UnlessTheScenarioGivesItsOwn()
+    {
+        var bare = Tree().Edit(ContentTree.Scenario, "\"label\": \"Test Vessel\",", "\"label\": \"Test Vessel\",\n" + CampaignFields);
+
+        var plain = bare.Write(Unfinished, """{ "id": "unfinished", "label": "Unfinished", "basedOn": "vessel" }""").Load();
+        Assert.That(plain.Succeeded, Is.True, Report(plain));
+        Assert.That(plain.Scenarios[0].Unfinished!.Slots, Has.Count.EqualTo(2));
+        Assert.That(plain.Scenarios[1].Unfinished, Is.EqualTo(plain.Scenarios[0].Unfinished));
+        Assert.That(plain.Scenarios[1].Storages, Is.EqualTo(plain.Scenarios[0].Storages));
+
+        var stocked = bare.Write(Unfinished, """{ "id": "unfinished", "label": "Unfinished", "basedOn": "vessel", "openingStock": [] }""").Load();
+        Assert.That(stocked.Succeeded, Is.True, Report(stocked));
+        Assert.That(stocked.Scenarios[1].Unfinished, Is.EqualTo(stocked.Scenarios[0].Unfinished));
+        Assert.That(stocked.Scenarios[1].Storages.SelectMany(s => s.Initial), Is.Empty);
+    }
+
     [Test]
     public void AnInitialTransferOfAnythingOnALineTouchingABareSlot_IsRefused_BecauseThatLineOpensUnbuilt()
     {

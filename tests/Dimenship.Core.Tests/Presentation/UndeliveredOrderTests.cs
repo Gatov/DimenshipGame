@@ -45,7 +45,7 @@ public class UndeliveredOrderTests
     [Test]
     public void TwoBulkheadOrdersToTwoPreparingSlots_FromOneStock_TheOneLeftShortWaits_AndSaysNobodyIsMakingThem()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished.WithHoldStock(new[]
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
         {
             new ItemAmount(DefaultVessel.BasicMetals, 6_300_000),
             new ItemAmount(OrderEngine.Bulkhead, 6_000),

@@ -54,10 +54,10 @@ public sealed record Scenario(
 
     /// <summary>
     /// Whether this campaign's sites wait for their story flags (<see cref="StratumDefinition.Unlock"/>).
-    /// False for free play, so the same catalog opens every site there.
+    /// False for Sandbox, so the same catalog opens every site there.
     /// <para>
     /// It belongs to the scenario and not the catalog because the catalog is shared by every world of
-    /// a process: a lock honoured everywhere would close the archive in free play and in the demo,
+    /// a process: a lock honoured everywhere would close the archive in Sandbox and in the demo,
     /// which must stay as they are. Like <see cref="Intro"/> it is an init property with a default, so
     /// no scenario built in a test has to name a value it does not use.
     /// </para>
@@ -66,9 +66,9 @@ public sealed record Scenario(
 
     /// <summary>
     /// The slots this campaign opens as bare hull, and what preparing them costs, or null when the
-    /// vessel is whole. An init property with a default for the reason <see cref="StoryLocks"/> is:
-    /// no scenario but the unfinished one names a bare slot, and every other would otherwise have to
-    /// spell a value it never uses.
+    /// vessel is whole. Every shipped scenario has them. An init property with a default for the reason
+    /// <see cref="StoryLocks"/> is: a scenario built in a test would otherwise have to spell a value it
+    /// does not use.
     /// </summary>
     public ScenarioUnfinished? Unfinished { get; init; }
 
@@ -97,6 +97,15 @@ public sealed record Scenario(
             Storages = Storages.Select(s => s.Id == Hold ? s with { Initial = stock } : s).ToList(),
         };
     }
+
+    /// <summary>
+    /// A copy of this scenario with no bare slot: every space is ready and every line opens as the vessel
+    /// authors it. The shipped vessel opens with four slots bare, and a question about two factories
+    /// sharing work, asked by a replay script or a test, would otherwise first have to play the hours of
+    /// bulkheads that open the second one. A second, whole scenario in the content was rejected: it would
+    /// be a vessel no player can start, kept in step with the one they can.
+    /// </summary>
+    public Scenario WithReadyHull() => this with { Unfinished = null };
 }
 
 /// <summary>

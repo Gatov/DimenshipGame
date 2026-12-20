@@ -130,7 +130,7 @@ public class OrderProjectionsTests
     [Test]
     public void ASpaceBeingPrepared_NamesTheOrderBringingItsBulkheads_AndOffersOnlyTheRest()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         Assert.That(engine.Execute(new PrepareSpace(DefaultVessel.DockB)), Is.InstanceOf<CommandAccepted>());
         var hold = engine.State.Vessel.Hold;
         var before = SpacePreparation.For(engine.Snapshot, DefaultVessel.DockB, hold)!;

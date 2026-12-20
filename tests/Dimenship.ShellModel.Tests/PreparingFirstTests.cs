@@ -22,15 +22,15 @@ public sealed class PreparingFirstTests
     [Test]
     public void PreparingASlotBeforePadOne_KeepsTheOpeningMetalsFree_AndPadOneIsBuiltAsIfItWerent()
     {
-        var prepared = new Vessel("unfinished_vessel");
-        var untouched = new Vessel("unfinished_vessel");
-        var hold = Vessel.Unfinished.Hold;
+        var prepared = new Vessel();
+        var untouched = new Vessel();
+        var hold = Vessel.Scenario.Hold;
 
         Assert.That(prepared.Engine.Execute(new PrepareSpace(ReactorB)), Is.InstanceOf<CommandAccepted>());
         prepared.Tick();
 
         Assert.That(prepared.Engine.Snapshot.Orders, Is.Empty, "preparing ordered something");
-        Assert.That(prepared.Engine.Free(hold, BasicMetals), Is.EqualTo(6_300_000),
+        Assert.That(prepared.Engine.Free(hold, BasicMetals), Is.EqualTo(6_200_000),
             "the opening metals meant for Pad 1 were taken");
         var space = SpacePreparation.For(prepared.Engine.Snapshot, ReactorB, hold)!;
         Assert.That(space.State, Is.EqualTo(SpaceState.Preparing));

@@ -66,9 +66,9 @@ public class UnfinishedPlayTests
 
     /// <summary>
     /// A run that has built nothing for this long is stalled, and fails (room programs plan, Task 9). In
-    /// the sixteen runs measured the longest wait between two builds was 13,732 ticks (Launch Pad Beta
-    /// first, relaxed, batch 1: Factory Gamma at 37,988 after Factory Beta at 24,256), so the bar sits
-    /// 6,268 ticks, under half as much again, above the slowest real wait.
+    /// the sixteen runs measured the longest wait between two builds was 13,434 ticks (Launch Pad 2
+    /// first, relaxed: Factory Gamma at 36,838 after Factory Beta at 23,404), so the bar sits
+    /// 6,566 ticks, under half as much again, above the slowest real wait.
     /// </summary>
     private const long Stalled = 20_000;
 
@@ -205,8 +205,8 @@ public class UnfinishedPlayTests
     /// <summary>
     /// Spends every opening metal on components before the policy's first move, which is the
     /// misspend the reactor's EMERGENCY SYNTHESIS once existed for, and then lets the policy play.
-    /// 1,260 Components are 79 pressings of 80 kg, 6,320 kg against the opening's 6,300, so not a
-    /// kilogram of metal is left for Pad 1.
+    /// 1,312 Components are 82 pressings of 80 kg, 6,560 kg against the opening's 6,200 and the 300 its
+    /// Matter Mix refines to, so not a kilogram of either is left for Pad 1.
     /// </summary>
     private sealed class Misspend(IController inner) : IController
     {
@@ -219,7 +219,7 @@ public class UnfinishedPlayTests
             if (!_spent)
             {
                 _spent = true;
-                context.Order(new ItemAmount(new ItemId("component"), 1_260_000));
+                context.Order(new ItemAmount(new ItemId("component"), 1_312_000));
             }
 
             inner.Decide(context);
@@ -232,7 +232,7 @@ public class UnfinishedPlayTests
         // docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decisions 2 and 3: with no metal and
         // no Matter Mix, the reactor makes what Pad 1 and the miner need from hydrogen by itself. Nobody
         // orders metal, and nobody cancels an order that waits for it.
-        var script = Unfinished("first-reactor_b.json") with { EndTick = 26 * Units.TicksPerHour };
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 27 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
 
         var result = Replay.Run(
@@ -271,7 +271,7 @@ public class UnfinishedPlayTests
     {
         var result = Parse($$"""
             {
-              "scenario": "unfinished_vessel",
+              "scenario": "default_vessel",
               "endTick": 100,
               "buildOrder": [ {{entries}} ],
               "demands": []
@@ -283,11 +283,27 @@ public class UnfinishedPlayTests
     }
 
     [Test]
+    public void AScriptOnAReadyHull_HasNoBareSlotToBuildInOrder()
+    {
+        var result = Parse("""
+            {
+              "scenario": "default_vessel",
+              "readyHull": true,
+              "endTick": 100,
+              "buildOrder": [ "reactor_b" ],
+              "demands": []
+            }
+            """);
+
+        Assert.That(result.Errors, Has.Some.StartsWith("buildOrder").And.Contains("'reactor_b' is not a bare slot"));
+    }
+
+    [Test]
     public void AScriptWithNoBuildOrder_ReportsNoFacilitiesSection()
     {
         var script = Parse("""
             {
-              "scenario": "unfinished_vessel",
+              "scenario": "default_vessel",
               "endTick": 100,
               "demands": []
             }

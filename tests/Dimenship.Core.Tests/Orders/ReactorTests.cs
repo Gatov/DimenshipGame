@@ -216,7 +216,7 @@ public class ReactorTests
     [Test]
     public void ALockedRecipe_IsNotMade_AndTheReactorSaysSo()
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(new[]
         {
             new ItemAmount(Component, 4_000), new ItemAmount(MatterMix, 10_000 * Kg), new ItemAmount(Hydrogen, 5_000 * Kg),
         }));
@@ -284,7 +284,7 @@ public class ReactorTests
         var reference = MidBatch();
         reference.Advance(500);
 
-        var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, MidBatch().State), Shipped.Catalog, Shipped.Scenarios);
+        var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, MidBatch().State), Shipped.Catalog, Shipped.ReadyScenarios);
         Assert.That(read.Succeeded, Is.True, string.Join("\n", read.Errors));
         var loaded = new SimulationEngine(Shipped.Catalog, read.State!);
         loaded.Advance(500);
@@ -315,7 +315,7 @@ public class ReactorTests
             job.Replace(new TaskScript(job.Produce with { Runs = 17 }));
         }
 
-        var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Shipped.Scenarios);
+        var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Shipped.ReadyScenarios);
 
         Assert.That(read.Succeeded, Is.False);
         Assert.That(read.Errors.Select(e => e.Path), Has.Some.Contains(path));

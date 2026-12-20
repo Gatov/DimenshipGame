@@ -180,7 +180,7 @@ public class MissionMonitorModelTests
     [Test]
     public void AfterWatchingATripLand_ChoosingEvents_LetsTheNextLaunchTakeTheMainSpace()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         var model = NewModel();
         model.Observe(vessel.Engine.Snapshot);
         Missions.LaunchFromDockA(vessel);
@@ -199,7 +199,7 @@ public class MissionMonitorModelTests
     [Test]
     public void ChoosingEventsMidTrip_KeepsTheNextLaunchACard_MarkedNews()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         var model = NewModel();
         model.Observe(vessel.Engine.Snapshot);
         Missions.LaunchFromDockA(vessel);
@@ -220,7 +220,7 @@ public class MissionMonitorModelTests
     [Test]
     public void ALaunch_NeverSwapsOutAWatchedMission()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         var model = NewModel();
         model.Observe(vessel.Engine.Snapshot);
         Missions.LaunchFromDockA(vessel);
@@ -323,7 +323,7 @@ public class MissionMonitorModelTests
     }
 
     /// <summary>
-    /// Launch Pad 2 opens as bare hull on the unfinished vessel, and a pad whose space is not ready
+    /// Launch Pad 2 opens as bare hull, and a pad whose space is not ready
     /// is not one the Missions panel lists (unfinished vessel spec, Decision 8). No play can launch
     /// from such a pad, so the feed's side is shown by editing the snapshot: Launch Pad 1's craft is
     /// away, and its space is read as still being prepared.
@@ -331,8 +331,8 @@ public class MissionMonitorModelTests
     [Test]
     public void APadWithNoSpace_HasNoFeed_UntilItsSpaceIsReady()
     {
-        var vessel = new Vessel("unfinished_vessel");
-        var pads = MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Unfinished);
+        var vessel = new Vessel();
+        var pads = MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario);
         var model = new MissionMonitorModel(pads);
         Assert.That(MissionMonitorModel.ReadyPads(pads, vessel.Engine.Snapshot), Is.EqualTo(new[] { DockA }),
             "Launch Pad 2 is bare hull");

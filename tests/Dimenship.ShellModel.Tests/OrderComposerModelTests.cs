@@ -34,7 +34,7 @@ public class OrderComposerModelTests
     [Test]
     public void TheComposer_KeepsThePlayersRoomPicks_WhenStorageChanges()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         vessel.Commission(ReactorB);
         var model = vessel.OrderComposer();
         Produce(model, BasicMetals, 8_000);
@@ -68,7 +68,7 @@ public class OrderComposerModelTests
     [Test]
     public void AReactorJobsRoom_IsPickedOnlyForAStockOrder()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         vessel.Commission(ReactorB);
         var model = vessel.OrderComposer();
 
@@ -202,7 +202,7 @@ public class OrderComposerModelTests
     {
         // The zone frees Operations on every view change (UX-01): a composer that came back empty
         // lost the order the player was writing for a glance at the vessel.
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         vessel.Commission(ReactorB);
         var model = vessel.OrderComposer();
         Produce(model, BasicMetals, 8_000);
@@ -227,7 +227,7 @@ public class OrderComposerModelTests
     [Test]
     public void ParkAndRestore_KeepsTheBuildSlot_AndTheApproveLock()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         var model = vessel.OrderComposer();
         model.OpenBuild(new ExecutorId("dock_b"));
         model.Refresh(vessel.Engine.Snapshot);
@@ -308,14 +308,8 @@ public class OrderComposerModelTests
     [Test]
     public void AnUnreadySlot_IsNotOfferedByBuild_UntilItsSpaceIsReady()
     {
-        var vessel = new Vessel("unfinished_vessel");
-        var model = new OrderComposerModel(
-            ComposerTargets.Build(Vessel.Catalog, Vessel.Unfinished),
-            ComposerTargets.Produce(Vessel.Catalog, Vessel.Unfinished, item => item.Value))
-        {
-            Planner = vessel.Engine.PlanOrder,
-            Placer = plan => vessel.Engine.Execute(new PlaceOrder(plan)),
-        };
+        var vessel = new Vessel();
+        var model = vessel.OrderComposer();
         model.Refresh(vessel.Engine.Snapshot);
 
         Assert.That(model.VisibleBuildTargets.Select(t => t.Facility.Value), Is.EqualTo(new[] { "dock_a" }),
@@ -336,7 +330,7 @@ public class OrderComposerModelTests
     [Test]
     public void WhenTheSelectedSlotCommissions_TheSelectionFallsBackToTheFirst_AndApproveUnlocks()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         var model = vessel.OrderComposer();
         model.Refresh(vessel.Engine.Snapshot);
         var last = model.VisibleBuildTargets.Count - 1;
@@ -362,7 +356,7 @@ public class OrderComposerModelTests
     [Test]
     public void WhenAnotherSlotCommissions_TheSelectionFollowsItsFacility_AndTheLockHolds()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         var model = vessel.OrderComposer();
         model.Refresh(vessel.Engine.Snapshot);
         var last = model.VisibleBuildTargets.Count - 1;

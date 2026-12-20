@@ -454,7 +454,7 @@ public class WaitTextTests
     [Test]
     public void AReactorWhoseRecipeIsLocked_NamesIt_AndTheFactoryIsToldItStopsThem()
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(new[]
         {
             new ItemAmount(DefaultVessel.Component, 4_000), new ItemAmount(DefaultVessel.MatterMix, 10_000 * Kg),
         }));

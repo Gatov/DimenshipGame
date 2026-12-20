@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
-/// <see cref="SpacePreparation"/> on the shipped unfinished vessel: what the inspector reads of a
+/// <see cref="SpacePreparation"/> on the shipped vessel: what the inspector reads of a
 /// slot's space, and the order it offers for what is still owed.
 /// </summary>
 public class SpacePreparationViewTests
@@ -17,7 +17,7 @@ public class SpacePreparationViewTests
     private static readonly ExecutorId ReactorB = new("reactor_b");
     private static readonly StorageId Hold = new("resource_storage");
 
-    private static SimulationEngine Unfinished() => SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+    private static SimulationEngine Opened() => Shipped.Engine();
 
     private static StorageId BufferOf(SimulationEngine engine, ExecutorId slot) =>
         engine.Snapshot.Executors.Single(e => e.Id == slot).LocalStorage;
@@ -49,9 +49,9 @@ public class SpacePreparationViewTests
     }
 
     [Test]
-    public void AVesselWithNoPreparation_ReadsNull()
+    public void AVesselWithNoBareSlot_ReadsNull()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel);
+        var engine = Shipped.ReadyEngine();
 
         Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold), Is.Null);
     }
@@ -59,7 +59,7 @@ public class SpacePreparationViewTests
     [Test]
     public void ABareSlot_QuotesTheNextPrice_WithNothingToOrder()
     {
-        var engine = Unfinished();
+        var engine = Opened();
 
         var reading = SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!;
 
@@ -75,7 +75,7 @@ public class SpacePreparationViewTests
     [Test]
     public void TheHoldsStockOfTheMaterial_IsReported()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         StockTheHold(engine, 3_000);
 
         Assert.That(SpacePreparation.For(engine.Snapshot, ReactorB, Hold)!.InHold, Is.EqualTo(3_000));
@@ -84,7 +84,7 @@ public class SpacePreparationViewTests
     [Test]
     public void InHold_IsTheFreeStock_AfterADeliveryHasTakenItsShare()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 5_000);
 
@@ -102,7 +102,7 @@ public class SpacePreparationViewTests
     [Test]
     public void APreparationCancelled_OffersTheRemainder()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         var order = Order(engine, ReactorB);
@@ -121,7 +121,7 @@ public class SpacePreparationViewTests
     [Test]
     public void TheRemainder_IsEverythingStillOwed_InOneOrder()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Space.Owed, Is.EqualTo(6_000));
 
@@ -134,7 +134,7 @@ public class SpacePreparationViewTests
     [Test]
     public void APartlyCoveredSpace_OffersWhatIsLeft()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         OrderSome(engine, ReactorB, 2_000);
@@ -151,7 +151,7 @@ public class SpacePreparationViewTests
     [Test]
     public void AfterAPartialOrderCompletes_WhatIsLeftIsOffered()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         var order = OrderSome(engine, ReactorB, 3_000);
@@ -172,7 +172,7 @@ public class SpacePreparationViewTests
     [Test]
     public void WhileAnOrderCoversIt_NoRemainderIsOffered()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         var order = Order(engine, ReactorB);
@@ -186,7 +186,7 @@ public class SpacePreparationViewTests
     [Test]
     public void TheOrder_IsTheNewestActiveOneForTheMaterial_EndingAtTheSlot()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         var first = Order(engine, ReactorB);
@@ -200,7 +200,7 @@ public class SpacePreparationViewTests
     [Test]
     public void AfterPreparation_TheSlotIsUnplanned_AndHasNoActiveOrder()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         var order = Order(engine, ReactorB);
@@ -219,7 +219,7 @@ public class SpacePreparationViewTests
     [Test]
     public void AConstructionOrder_IsStillAttributed_WhenThePreparationOrderCameFirst()
     {
-        var engine = Unfinished();
+        var engine = Opened();
         engine.Execute(new PrepareSpace(ReactorB));
         StockTheHold(engine, 6_000);
         Order(engine, ReactorB);

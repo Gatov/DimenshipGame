@@ -118,7 +118,7 @@ public class DemoPlaythroughTests
     }
 
     [Test]
-    public void OnFreePlaysVessel_ThePlaythroughRecordsTheRequestToo_AndNothingWaitedForIt()
+    public void InSandbox_ThePlaythroughRecordsTheRequestToo_AndNothingWaitedForIt()
     {
         // The flag is the lawyer beat's whatever the scenario, so a demo over a vessel with no locks
         // records it as harmlessly as Campaign does, and finishes the same way.

@@ -15,10 +15,14 @@ namespace Dimenship.Core.Tests.Orders;
 /// <summary>The two vessels random play is played on.</summary>
 public enum PlayedVessel
 {
-    /// <summary>Free play's vessel with a hold stocked for bulk work (<see cref="Shipped.StockedEngine"/>).</summary>
+    /// <summary>The default vessel with a hold stocked for bulk work (<see cref="Shipped.StockedEngine"/>).</summary>
     Stocked,
 
-    /// <summary>The unfinished vessel, four slots bare and a thin opening hold (<see cref="Shipped.Unfinished"/>).</summary>
+    /// <summary>
+    /// The default vessel, four slots bare, on a thin hold: 6,300 kg of Basic Metals and 1,500 kg of
+    /// Hydrogen, and no Matter Mix. Not the shipped opening, but the one every recorded seed was played
+    /// on, and a seed is the same session only on the same stock.
+    /// </summary>
     Unfinished,
 }
 
@@ -136,7 +140,10 @@ internal sealed class RandomPlayer
         _random = new Random(seed);
         _engine = vessel == PlayedVessel.Stocked
             ? WithFactoryBetaOnEvenSeeds(seed)
-            : SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+            : SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
+            {
+                new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
+            }));
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
     }
@@ -1351,7 +1358,7 @@ internal sealed class RandomPlayer
     private void SaveAndLoad()
     {
         var text = WorldSave.Write(Catalog, State);
-        var loaded = WorldSave.Read(text, Catalog, Shipped.Scenarios);
+        var loaded = WorldSave.Read(text, Catalog, _vessel == PlayedVessel.Stocked ? Shipped.ReadyScenarios : Shipped.Scenarios);
         if (!loaded.Succeeded)
         {
             throw new InvalidOperationException("the save did not load: " + string.Join("\n", loaded.Errors));

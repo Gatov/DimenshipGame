@@ -1,6 +1,7 @@
 {
   "notes": "E1, the control for e1-b-urgent.json: the same expedition bulkheads at the same tick, on a quiet vessel. The difference between the two readiness times is what the expansion costs the expedition under a given policy. Ticks are the engine clock, quantities milli-units.",
   "scenario": "default_vessel",
+  "readyHull": true,
   "endTick": 6000,
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },

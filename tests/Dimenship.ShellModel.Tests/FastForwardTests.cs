@@ -26,9 +26,9 @@ public class FastForwardTests
     /// Preparing: the pad built, the bot made and loaded, the craft launched. It is reached by
     /// playing the demo and stopping the play-through the moment its observation sees the launch.
     /// </summary>
-    private static SimulationEngine WithARiftLaunched()
+    private static SimulationEngine WithARiftLaunched(Core.Content.Scenario? opening = null)
     {
-        var engine = new Vessel().Engine;
+        var engine = new Vessel(opening ?? Vessel.Scenario).Engine;
         try
         {
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
@@ -50,11 +50,11 @@ public class FastForwardTests
     /// <see cref="WithARiftLaunched"/>, with twenty Matter Mix ordered to Launch Pad 2 as the craft
     /// leaves: an order that finishes while the craft is away. The presenter's own path leaves none
     /// running at launch once each bot beat waits for its assembly order to finish, so the case is
-    /// built here.
+    /// built here, on a ready hull: no line runs to Launch Pad 2 while its space is bare.
     /// </summary>
     private static SimulationEngine WithARiftLaunchedAndAnOrderRunning()
     {
-        var engine = WithARiftLaunched();
+        var engine = WithARiftLaunched(Vessel.ReadyHull);
         var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
             new OrderRequest(new ItemAmount(new ItemId("matter_mix"), 20_000), new StorageId("dock_b_hold")))));
         Assert.That(placed, Is.Not.InstanceOf<CommandRefused>(), (placed as CommandRefused)?.Reason);
@@ -224,9 +224,10 @@ public class FastForwardTests
         var engine = WithARiftLaunchedAndAnOrderRunning();
         var before = engine.Snapshot;
 
-        // Advance until that order has left Active, with the craft still away.
+        // Advance until that order has left Active, with the craft still away; an order that never
+        // finishes ends the loop with the craft home, and fails below rather than running for ever.
         var now = before;
-        while (AnOrderActive(now))
+        while (AnOrderActive(now) && now.Missions.Any(m => MissionPhases.IsUnderWay(m.Phase)))
         {
             engine.Advance(1);
             now = engine.Snapshot;

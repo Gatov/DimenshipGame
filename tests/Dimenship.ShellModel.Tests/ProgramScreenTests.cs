@@ -25,7 +25,7 @@ public class ProgramScreenTests
     [SetUp]
     public void OpenTheScreen()
     {
-        _vessel = new Vessel(Vessel.Unfinished);
+        _vessel = new Vessel();
         _screen = new ProgramScreen(Vessel.Catalog, _vessel.Engine.Execute);
         See();
     }

@@ -8,9 +8,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   directory and content outside it is content the export never sees).
 - `manifest.json` lists every catalog file and every scenario. **A catalog file listed must exist**,
   and the required set is fixed in `JsonContentSource` rather than inferred from the manifest.
-  Scenarios are listed in the order the start screen offers them, after *Campaign*: today
-  `default_vessel` (labelled *Free play*), then `unfinished_vessel` (*Unfinished vessel*). `campaign` is listed too but is the scenario the Campaign
-  door starts under the director, never a button of its own (`ShellContent.CampaignId`). Scenario ids are
+  There are two scenarios and the start screen names both (`ShellContent`): `campaign`, which the Campaign door
+  starts under the director, and `default_vessel`, labelled *Sandbox*. Scenario ids are
   unique across files, because a save names its scenario by id.
 - **A scenario may take another's vessel whole with `basedOn`** instead of copying it, which would
   drift. Beside it only `id`, `label`, `notes`, `intro`, `storyLocks`, `openingStock` and `unfinished` are allowed, one level only. The
@@ -26,7 +25,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   second copy of the story's opening to hold to `PublisherDemo`'s by a test.
 - **The story lock** (launch holoscreen spec, step C). A site's optional `unlock` names a story flag, and
   a scenario's optional `storyLocks: true` makes the sites hold to them; it is a bool and not a number,
-  and is allowed beside `basedOn`. **Only Campaign has locks** (the `campaign` scenario), so Free play
+  and is allowed beside `basedOn`. **Only Campaign has locks** (the `campaign` scenario), so Sandbox
   opens every site and behaves as it did before them (its saves carry the two fields, `storyLocks` and
   `storyFlags`, which moved the replay SHA lines once). In Campaign the Native Strata a day behind waits for
   `lawyer_request` while the Rift has no `unlock`, and **the demo's lawyer chat records it as it is
@@ -41,15 +40,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   replaces every storage's `initial` whole: a storage it does not list opens empty. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
   slots that open as bare hull. The linker applies both to the linked vessel (`WithCampaign`), so a based
-  scenario's are checked against the vessel it takes, and a base's own are not inherited. It refuses, by
+  scenario's are checked against the vessel it takes, and one that gives neither opens as its base does. It refuses, by
   field: a slot built at start, listed twice or with no construction unit; a supply line not from the
   hold to the slot's buffer; a price count other than the slot count; a price not positive, not whole
   units (prices are milli-units) or lower than the one before; a material a slot's buffer refuses; a
   line left unbuilt that is authored built (preparation never unbuilds one, and the seeder does not force
-  it: the shipped two are authored unbuilt by Free play's vessel); a blank history; and any
+  it: the shipped two are authored unbuilt by the default vessel); a blank history; and any
   `initialTransfers` entry on a line touching a bare slot, the base's included (the line opens unbuilt,
-  and the material sent that way would pass round the kernel's surplus refusal). Only
-  `unfinished_vessel` uses them. `synthesize_basic` (100 kg of Hydrogen for 20 kg of Basic Metals) is
+  and the material sent that way would pass round the kernel's surplus refusal). **`default_vessel` names
+  the four bare slots and their prices for both scenarios**, because that is how the game opens. No shipped
+  scenario gives an `openingStock` today; the loader's tests hold it over in-memory trees. A question that needs a second factory at tick 0 asks for
+  `Scenario.WithReadyHull()` (a replay script's `readyHull`, the tests' `Shipped.ReadyHull`). `synthesize_basic` (100 kg of Hydrogen for 20 kg of Basic Metals) is
   shared by every scenario and is the second source in `basic_reactor`, used whenever metal is needed and
   the hold has no Matter Mix for a run (`2026-12-18-reactor-program-design.md`, Decision 3).
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,

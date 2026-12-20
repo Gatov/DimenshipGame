@@ -149,7 +149,7 @@ public class KnownStallTests
     }
 
     /// <summary>
-    /// Large orders on Free play's stocked vessel (spec item 3), the factory on Basic at batch 1 and at
+    /// Large orders on the stocked default vessel (spec item 3), the factory on Basic at batch 1 and at
     /// batch 5. Each prints the ticks it took for the measurements document.
     /// </summary>
     [TestCase("bulkhead", 4)]
@@ -377,7 +377,7 @@ public class KnownStallTests
     [Test]
     public void AnOrderToABareSlot_WaitsUnnamed_UntilItsSpaceIsPrepared()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         var slot = engine.State.Vessel.Facilities.Single(f => f.Id == ReactorB);
         Assert.That(slot.Space.State, Is.EqualTo(SpaceState.Bare), "fixture: Reactor Beta's slot is bare");
         engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage).Stock.Add(new StoredItem(MatterReactorConstructionUnit, 1_000));

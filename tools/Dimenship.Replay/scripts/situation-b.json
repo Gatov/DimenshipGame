@@ -1,6 +1,7 @@
 {
   "notes": "Scheduling plan M3, design situation B (urgent completion during expansion), approximated on the shipped vessel. At tick 0 the vessel commits an expansion: Factory Gamma, Reactor Beta and Launch Pad Alpha, plus a large component order for the upgrade, set aside in Launch Pad Beta's hold so it is not ordinary stock. At tick 600, while that work holds Factory Alpha, expedition equipment is ordered: robot frames for Launch Pad Alpha's hold. situation-b-alone.json orders the same frames at the same tick on a quiet vessel, and the difference between the two readiness times is the opportunity cost under queue order. Ticks are the engine clock, quantities milli-units. The design's plate treatment at a reactor is not on the shipped vessel (K4).",
   "scenario": "default_vessel",
+  "readyHull": true,
   "endTick": 6000,
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },

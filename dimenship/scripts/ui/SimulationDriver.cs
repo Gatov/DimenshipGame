@@ -47,7 +47,7 @@ public sealed partial class SimulationDriver : Node
     /// order drops the speed to ×1 instead of pausing, because a presenter who has to press Space
     /// after every completion is switching the clock back on in front of an audience, and the
     /// audience watches the switching. The player's own PAUSE, a fault, a jump (which lands paused)
-    /// and the campaign intro's pause are not the game's doing and are unchanged. Off in Free play,
+    /// and the campaign intro's pause are not the game's doing and are unchanged. Off in Sandbox,
     /// where a completion is the player's next turn and pausing on it is the rule
     /// (<see cref="CheckOrderCompleted"/>).
     /// </summary>

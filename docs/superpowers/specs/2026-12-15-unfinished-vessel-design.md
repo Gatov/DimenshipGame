@@ -148,6 +148,15 @@ This gives Factory Beta and Gamma their hangar lines, which nothing in the game 
 gives it a button with no new code. Free play, Campaign and the demo keep today's vessel. When the
 demo no longer needs it, Campaign can move here; that is a later decision.
 
+> **Amended, 2026-12-20**, by the owner: this is the default design. The four bare slots and their prices
+> are `default_vessel`'s own, Sandbox (which was Free play) and Campaign both open with them on that
+> vessel's opening stock, and a scenario based on it inherits them. `unfinished_vessel` is
+> deleted, and with it the thin opening hold of Decision 7; the replays play the default vessel's own
+> opening. The `openingStock` field stays in the loader with no shipped scenario using it. The demo's
+> beats build only Launch Pad 1, which is not one of the four. The power limit below ("this scenario
+> should not become Campaign before then") does not hold it back: the finished vessel already drew
+> what this one does.
+
 It is `basedOn: default_vessel`, so a layout edit reaches both. Two new optional fields are allowed
 beside `basedOn`, and in any scenario:
 
@@ -205,6 +214,9 @@ the visible ones would move lines as slots open.
 
 A bare slot is also left out of lists of things the player can use: the Build composer's slots and
 the Mission Monitor's pads. Its plate uses the existing palette, with no new colour.
+
+> **Amended, 2026-12-20**, by the owner: the plate shows the facility's icon, faint and centred, and
+> still no name. An empty plate did not say what the place was for.
 
 ### 9. Saves
 

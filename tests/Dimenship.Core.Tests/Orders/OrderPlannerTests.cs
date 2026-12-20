@@ -21,7 +21,7 @@ public class OrderPlannerTests
     private static readonly SchematicId RecycleScrap = new("recycle_scrap");
     private static readonly ExecutorId ReactorC = new("reactor_c");
 
-    private static FakeOrderWorld World() => FakeOrderWorld.FreePlay();
+    private static FakeOrderWorld World() => FakeOrderWorld.AsTheVesselOpens();
 
     private static (string Schematic, int Runs)[] JobsOf(OrderPlan plan) =>
         plan.Jobs.Select(j => (j.Schematic.Value, j.Runs)).ToArray();

@@ -11,7 +11,7 @@ public class ProgramTargetsTests
     [Test]
     public void Targets_AreFactoriesReactorsPadsAndBots_WithUnbuiltOnesMarked()
     {
-        var snapshot = new Vessel(Vessel.Unfinished).Engine.Snapshot;
+        var snapshot = new Vessel().Engine.Snapshot;
         var groups = ProgramTargets.Of(snapshot, Vessel.Catalog);
 
         Assert.That(groups.Select(g => (g.Title, g.Type)), Is.EqualTo(new[]
@@ -29,7 +29,7 @@ public class ProgramTargetsTests
     [Test]
     public void ProgramRows_SayWhichAreBuiltIn_AndWhoRunsEach()
     {
-        var vessel = new Vessel(Vessel.Unfinished);
+        var vessel = new Vessel();
         var alpha = new ExecutorId("factory_a");
         var accepted = (CommandAccepted)vessel.Engine.Execute(new CloneProgram(new ProgramId("basic"), alpha));
         var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, FacilityType.Factory);

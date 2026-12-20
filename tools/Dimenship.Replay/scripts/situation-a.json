@@ -1,6 +1,7 @@
 {
   "notes": "Scheduling plan M3, design situation A (sustained preparation), approximated on the shipped vessel. The opening builds Reactor Beta and Factories Beta and Gamma, so there are two reactors and three factories to share the work. After that, equipment for four expeditions arrives at regular intervals with no departure pressure: robot frames and spare modules for each, delivered to the two Launch Pad holds alternately, and one component reserve kept in Resource Storage. Equipment goes to a pad hold because nothing consumes it yet; left in Resource Storage, one expedition's frames would satisfy the next order without any work. Ticks are the engine clock, quantities milli-units. The design's treatment revisits are not on the shipped vessel (K4), so this measures changeovers, buffers and unfinished work on the existing chain only.",
   "scenario": "default_vessel",
+  "readyHull": true,
   "endTick": 9000,
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },

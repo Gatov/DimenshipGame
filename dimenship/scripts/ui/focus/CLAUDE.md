@@ -156,10 +156,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   only as it makes each `GraphCanvas.Edge`, which removes its hit area too. An opposing pair with one
   half drawn is a one-way edge, on the pair's route reversed when the drawn half is the second line.
   A **bare** slot is `NodeCard.SetBare`: body, badge and dashed outline hidden, a `ShellTheme.BareSlot`
-  plate (`BgSlot` edged in the `Border` hairline, no new colour) that still selects and wears the halo,
+  plate (`BgSlot` edged in the `Border` hairline, no new colour) with the facility's icon alone at its centre
+  (`BareMark`, quieter than an unbuilt card's icon; no name on the card, and a tooltip that says the space has to be prepared) that still selects and wears the halo,
   and its double-click only selects. A **preparing** slot is an unbuilt card whose detail line reads
   `4/6` beside the material's icon (fitted in whole units, rounded down; `PREPARING 4/6` when the snapshot names no material), and its double-click opens its active
-  preparation order (`SpacePreparation.Order`), if any. On a vessel with no bare slot every line is drawn and every card is as before.
+  preparation order (`SpacePreparation.Order`), if any. Once every space is ready every line is drawn and every card is as before.
 - **The cards read in icons; the inspector teaches them** (`docs/superpowers/specs/2026-12-18-base-graph-icons-design.md`).
   Words that were cut to an ellipsis at the resting zoom became icons. A card's headline (`NodeCard.Status` with a
   `StageIcon`) draws a stage icon in the reading's colour, from `StageIcons`, then an item icon where the reading is an

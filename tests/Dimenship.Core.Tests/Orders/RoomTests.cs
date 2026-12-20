@@ -585,7 +585,7 @@ public class RoomTests
     [Test]
     public void ARoomStarvedOfPower_WritesNoPostponeEvent()
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(MatterMix, Kit) }));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(new[] { new ItemAmount(MatterMix, Kit) }));
         state.Vessel.Energy.Capacity = 0;
         var engine = new SimulationEngine(Shipped.Catalog, state);
         Refine(engine, 1, ReactorA);
@@ -661,7 +661,7 @@ public class RoomTests
     /// <summary>Launch Pad 1 built with a kit of Matter Mix in its hold, storage empty, and a refining ordered.</summary>
     private static SimulationEngine MixInThePadsHold()
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(Array.Empty<ItemAmount>()));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(Array.Empty<ItemAmount>()));
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
         state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, Kit));
         var engine = new SimulationEngine(Shipped.Catalog, state);
@@ -1115,7 +1115,7 @@ public class RoomTests
 
         Assert.That(engine.State.Orders.Find(named.Id), Is.SameAs(named));
         Assert.That(engine.State.Tasks.Task(named.Jobs.Single()), Is.Not.Null);
-        Assert.That(WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.Scenarios).Succeeded, Is.True);
+        Assert.That(WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios).Succeeded, Is.True);
 
         // Once nothing names it, the next finished order lets it go.
         engine.Advance(60);
@@ -1141,7 +1141,7 @@ public class RoomTests
             engine.Advance(1);
             if (tick % 7 == 0)
             {
-                var result = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, Shipped.Scenarios);
+                var result = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, Shipped.ReadyScenarios);
                 Assert.That(result.Succeeded, Is.True, $"tick {tick}: " + string.Join("\n", result.Errors));
                 engine = new SimulationEngine(catalog, result.State!);
             }

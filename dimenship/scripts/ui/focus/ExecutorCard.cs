@@ -101,13 +101,14 @@ public sealed partial class ExecutorCard : NodeCard
         SetBuilt(executor.Built);
         _program.Refresh(snapshot, executor);
 
-        // A bare slot is a plate with nothing written on it (NodeCard.SetBare), so there is nothing
-        // to read for it. Its space moves on only to Preparing, which shows the card again.
+        // A bare slot is a plate with its facility's icon and nothing written on it (NodeCard.SetBare), so
+        // there is nothing to read for it. Its space moves on only to Preparing, which shows the card
+        // again. The tooltip says why it cannot be built in, which the icon alone does not.
         var space = executor.Space;
         SetBare(space.State == SpaceState.Bare);
         if (space.State == SpaceState.Bare)
         {
-            TooltipText = string.Empty;
+            TooltipText = "Bare hull. Its space has to be prepared before anything can be built here.";
             return;
         }
 

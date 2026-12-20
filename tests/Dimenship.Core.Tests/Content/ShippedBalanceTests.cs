@@ -62,25 +62,10 @@ public class ShippedBalanceTests
     }
 
     [Test]
-    public void TheUnfinishedOpening_PaysForOnePadAndOneMiner_AndNothingElse()
-    {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
-
-        ShippedPads.Build(engine, DefaultVessel.DockA);
-        ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
-        engine.Advance(1);
-
-        Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals), Is.Zero);
-        Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix), Is.Zero);
-        Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.Hydrogen), Is.GreaterThanOrEqualTo(1_500_000),
-            "the hydrogen for one miner more is untouched, and the extractor has added to it");
-    }
-
-    [Test]
     public void AFirstSpace_CostsAboutThreeRiftTrips()
     {
         var catalog = Shipped.Catalog;
-        var unfinished = Shipped.Unfinished.Unfinished!;
+        var unfinished = Shipped.DefaultVessel.Unfinished!;
         var rift = catalog.Stratum(DefaultVessel.ShallowRift)!;
         var trip = rift.Yields.Single(y => y.Item == DefaultVessel.MatterMix).Quantity;
 

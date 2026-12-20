@@ -734,7 +734,7 @@ public class ChangingYourMindTests
         var engine = Cancelled();
         for (var tick = 0; tick < 100; tick++)
         {
-            var result = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, Shipped.Scenarios);
+            var result = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, Shipped.ReadyScenarios);
             Assert.That(result.Succeeded, Is.True, $"tick {tick}: " + string.Join("\n", result.Errors));
             engine = new SimulationEngine(catalog, result.State!);
             engine.Advance(1);

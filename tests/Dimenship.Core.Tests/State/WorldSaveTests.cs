@@ -15,7 +15,7 @@ namespace Dimenship.Core.Tests.State;
 /// </summary>
 public class WorldSaveTests
 {
-    private static IReadOnlyList<Core.Content.Scenario> Scenarios => new[] { Shipped.DefaultVessel };
+    private static IReadOnlyList<Core.Content.Scenario> Scenarios => new[] { Shipped.ReadyHull };
 
     private static WorldState Load(string json, ContentCatalog catalog)
     {
@@ -36,7 +36,7 @@ public class WorldSaveTests
     /// </summary>
     private static SimulationEngine Busy(long ticks = 300)
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, WithAModuleHaul(Shipped.DefaultVessel));
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, WithAModuleHaul(Shipped.ReadyHull));
         engine.Advance(ticks);
 
         var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(
@@ -327,9 +327,9 @@ public class WorldSaveTests
         // and the hangar lines came the same way. A save from before them is neither run without
         // them in silence nor given them; every one it lacks is named.
         var catalog = Shipped.Catalog;
-        var before = Shipped.DefaultVessel with
+        var before = Shipped.ReadyHull with
         {
-            Routes = Shipped.DefaultVessel.Routes.Where(r => !r.Id.Value.EndsWith("_hangar")).ToList(),
+            Routes = Shipped.ReadyHull.Routes.Where(r => !r.Id.Value.EndsWith("_hangar")).ToList(),
         };
         var written = WorldSave.Write(catalog, ScenarioSeeder.Seed(catalog, before));
 
@@ -349,7 +349,7 @@ public class WorldSaveTests
     /// </summary>
     private static SimulationEngine Launched(int bots = 1)
     {
-        var state = Shipped.State();
+        var state = Shipped.ReadyState();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
         state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
             .Add(new StoredItem(DefaultVessel.ExtractionBot, bots * 1_000L));
@@ -640,7 +640,7 @@ public class WorldSaveTests
     [TestCase("extractor_01", "basic", "program 'basic' is for a factory")]
     public void AProgramOfAnotherKind_IsDrift(string facility, string? program, string message)
     {
-        var engine = Shipped.Engine();
+        var engine = Shipped.ReadyEngine();
         var index = engine.State.Vessel.Facilities.FindIndex(f => f.Id.Value == facility);
         engine.State.Vessel.Facilities[index].Program = program is null ? null : new ProgramId(program);
 
@@ -654,7 +654,7 @@ public class WorldSaveTests
     public void OrdersRanksProgramsBatchesAndHauls_SurviveASave()
     {
         var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
+        var engine = Shipped.ReadyEngine();
         engine.Advance(20);
         var (first, second, third, haul) = WithOrders(engine);
 
@@ -699,7 +699,7 @@ public class WorldSaveTests
     {
         // A job named by no task, a rank naming a finished order, and a batch for a job no order has.
         var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
+        var engine = Shipped.ReadyEngine();
         WithOrders(engine);
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
         tree["state"]!["orders"]!["orders"]![0]!["jobs"] = new System.Text.Json.Nodes.JsonArray(9_999L);
@@ -757,7 +757,7 @@ public class WorldSaveTests
         // its job has runs left (final fix wave, item 6): a haul on a facility never moves, a job on a pad
         // or in a reactor never runs a press, and kits beyond the runs left are material nobody ordered.
         var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
+        var engine = Shipped.ReadyEngine();
         var (first, _, third, haul) = WithOrders(engine);
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
         var state = tree["state"]!;
@@ -836,7 +836,7 @@ public class WorldSaveTests
         // Content that drops its scrap item leaves a room's waiting scrap nothing to be put down as.
         // Loaded, the room's first tick would have to name an item the catalog does not have; it is
         // the save that is told, at the room, and not the tick that throws.
-        var engine = Shipped.Engine();
+        var engine = Shipped.ReadyEngine();
         WithOrders(engine);
         var written = WorldSave.Write(Shipped.Catalog, engine.State);
         var noScrap = Shipped.Catalog with { Scrap = null };
@@ -894,7 +894,7 @@ public class WorldSaveTests
         // tree. A value the catalog can answer must not be copied into a save, or rebalancing the
         // game would never reach anyone already playing it.
         var catalog = Shipped.Catalog;
-        var engine = Shipped.Engine();
+        var engine = Shipped.ReadyEngine();
         engine.State.Vessel.Facilities
             .Single(f => f.Id == DefaultVessel.FactoryA).NameOverride = "Old Faithful";
         engine.Advance(50);
@@ -965,7 +965,7 @@ public class WorldSaveTests
     public void ANewerSave_IsRefusedRatherThanAttempted()
     {
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State())
+        var written = WorldSave.Write(catalog, Shipped.ReadyState())
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 99");
 
         var result = WorldSave.Read(written, catalog, Scenarios);
@@ -1202,7 +1202,7 @@ public class WorldSaveTests
     public void ADock_KeepsItsHangar_AcrossASave()
     {
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State());
+        var written = WorldSave.Write(catalog, Shipped.ReadyState());
 
         var loaded = Load(written, catalog);
 
@@ -1243,7 +1243,7 @@ public class WorldSaveTests
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State())
+        var written = WorldSave.Write(catalog, Shipped.ReadyState())
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", $"\"saveVersion\": {version}");
 
         var result = WorldSave.Read(written, catalog, Scenarios);
@@ -1261,8 +1261,8 @@ public class WorldSaveTests
     public void ADockWhoseHangarNamesNoStorage_IsReportedAsDrift()
     {
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State());
-        var index = Shipped.State().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
+        var written = WorldSave.Write(catalog, Shipped.ReadyState());
+        var index = Shipped.ReadyState().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
         var tree = System.Text.Json.Nodes.JsonNode.Parse(written)!;
         tree["state"]!["vessel"]!["facilities"]![index]!.AsObject()["hangar"] = "no_such_hangar";
 
@@ -1278,8 +1278,8 @@ public class WorldSaveTests
         // A dock that loaded with no hangar would be refused every launch with nothing said, so the
         // load says it instead. Another real storage is drift as much as a missing one.
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State());
-        var index = Shipped.State().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
+        var written = WorldSave.Write(catalog, Shipped.ReadyState());
+        var index = Shipped.ReadyState().Vessel.Facilities.ToList().FindIndex(f => f.Id == DefaultVessel.DockA);
 
         foreach (var hangar in new string?[] { null, DefaultVessel.DockBHold.Value })
         {
@@ -1337,7 +1337,7 @@ public class WorldSaveTests
         // Whether a campaign's sites wait for the story is the scenario's to say. A save that
         // disagrees would open or close the archive in silence, so the load names the scenario.
         var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.ReadyState()))!;
         Assert.That(tree["state"]!["storyLocks"]!.GetValue<bool>(), Is.False);
         tree["state"]!.AsObject()["storyLocks"] = true;
 
@@ -1353,7 +1353,7 @@ public class WorldSaveTests
     public void ASaveHoldingAFlagNoSiteWaitsFor_IsReportedAsDrift()
     {
         var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.ReadyState()))!;
         tree["state"]!.AsObject()["storyFlags"] = new System.Text.Json.Nodes.JsonArray("lawyer_request", "lost_flag", "other_flag");
 
         var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
@@ -1375,7 +1375,7 @@ public class WorldSaveTests
         // and Task 12 carried them beside the orders; read now, their work would be dropped in silence,
         // so the file is refused at the field rather than loaded without it.
         var catalog = Shipped.Catalog;
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.State()))!;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Shipped.ReadyState()))!;
         tree["state"]!.AsObject()[field] = new System.Text.Json.Nodes.JsonObject();
 
         var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
@@ -1388,7 +1388,7 @@ public class WorldSaveTests
     public void ContentDrift_IsReportedWithEveryMissingIdRatherThanAbsorbed()
     {
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State());
+        var written = WorldSave.Write(catalog, Shipped.ReadyState());
 
         var stripped = catalog with
         {
@@ -1410,7 +1410,7 @@ public class WorldSaveTests
     public void TheScenarioIsPinnedById_AndReReadRatherThanRestored()
     {
         var catalog = Shipped.Catalog;
-        var written = WorldSave.Write(catalog, Shipped.State());
+        var written = WorldSave.Write(catalog, Shipped.ReadyState());
 
         var result = WorldSave.Read(written, catalog, Array.Empty<Core.Content.Scenario>());
 
@@ -1425,7 +1425,7 @@ public class WorldSaveTests
         // resumed at 4× would resume a vessel moving before its owner had looked at it. Auto-pause
         // is the other way round: a preference the player set, not a speed they left running.
         var catalog = Shipped.Catalog;
-        var state = Shipped.State();
+        var state = Shipped.ReadyState();
         state.Clock.Flow = TimeFlow.X4;
         state.Clock.AutoPauseOnCriticalAlert = true;
 
@@ -1463,8 +1463,8 @@ public class WorldSaveTests
     public void ASetIsWrittenSorted_SoTwoSavesOfOneWorldAreByteIdentical()
     {
         var catalog = Shipped.Catalog;
-        var first = Shipped.State();
-        var second = Shipped.State();
+        var first = Shipped.ReadyState();
+        var second = Shipped.ReadyState();
 
         // Same members, inserted in the opposite order. A hash set has no order of its own, and
         // writing one in enumeration order would make a diff between two saves meaningless.
@@ -1488,7 +1488,7 @@ public class WorldSaveTests
         // loads, which is the quietest possible way for a deterministic simulation to stop being
         // reproducible.
         var catalog = Shipped.Catalog;
-        var state = Shipped.State();
+        var state = Shipped.ReadyState();
         state.Random.Streams[(int)RngDomain.Mission] = 123_456;
 
         var reloaded = Load(WorldSave.Write(catalog, state), catalog);
@@ -1504,7 +1504,7 @@ public class WorldSaveTests
         // fitted ids would write nothing at all here, and the machine would come back off the save
         // reading as a frame with no sockets — indistinguishable from one that never had any.
         var catalog = Shipped.Catalog;
-        var state = Shipped.State();
+        var state = Shipped.ReadyState();
         var robot = new Robot
         {
             Id = state.Robots.Mint(),
@@ -1531,7 +1531,7 @@ public class WorldSaveTests
         // sorted. Sorting them here would put a payload socket before a mobility one and quietly
         // rewrite what the panel shows.
         var catalog = Shipped.Catalog;
-        var state = Shipped.State();
+        var state = Shipped.ReadyState();
         var robot = new Robot
         {
             Id = state.Robots.Mint(),
@@ -1601,7 +1601,7 @@ public class WorldSaveTests
     /// </summary>
     private static string Populated()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, WithAModuleHaul(Shipped.DefaultVessel));
+        var engine = SimulationEngine.NewGame(Shipped.Catalog, WithAModuleHaul(Shipped.ReadyHull));
         WithOrders(engine);
         engine.Advance(3);
 

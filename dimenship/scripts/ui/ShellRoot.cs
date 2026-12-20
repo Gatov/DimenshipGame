@@ -173,13 +173,13 @@ public sealed partial class ShellRoot : Control
         RegisterPanels();
 
         // A Campaign is its own entry (D10): TakeRequest is true only for a shell the start screen's
-        // Campaign opened, and it clears as it reads, so a Free play opened afterwards has no director.
+        // Campaign opened, and it clears as it reads, so a Sandbox opened afterwards has no director.
         var demo = DemoSession.TakeRequest();
 
         // Neither a rehearsal nor a presentation reads the player's layout, and neither saves one.
         // Every rehearsal starts from the same layout, or two reports of one build would differ by
         // whatever the last person left docked, and a presenter's Campaign opens as it was rehearsed.
-        // A player's Campaign keeps the player's layout, as Free play does, but opens on the base
+        // A player's Campaign keeps the player's layout, as Sandbox does, but opens on the base
         // graph its first hint points at: read from the file alone, it opened on whatever view was
         // last showing, which a playtest found to be Robotics, with the hint naming a view not on
         // screen.
@@ -191,7 +191,7 @@ public sealed partial class ShellRoot : Control
             // a trip is drawn only there (mission monitor spec, Decision 10), and a saved layout that
             // chose the Event Log, which the registry keeps registered for exactly that, left a
             // Campaign's launch with no card and no animation, though the rehearsal, which starts from
-            // Defaults, played it. Free play keeps the player's choice.
+            // Defaults, played it. Sandbox keeps the player's choice.
             _layout = _layout with { ActiveFocus = OverviewId, ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
         }
 
@@ -1035,7 +1035,7 @@ public sealed partial class ShellRoot : Control
             popup.AddItem("Settings…", 0);
 
             // Only while the running scenario has an intro: an entry that opened nothing would read
-            // as broken, and Free play has none.
+            // as broken, and Sandbox has none.
             if (RunningIntro is not null)
             {
                 popup.AddItem("Introduction", 3);

@@ -17,10 +17,11 @@ internal sealed class Vessel
         new JsonContentSource(new DirectoryContentFileSystem(Path.Combine(AppContext.BaseDirectory, "content"))).Load();
 
     /// <summary>
-    /// A new game of <paramref name="scenario"/>: the free-play vessel unless a test names another.
+    /// A new game of the default vessel, as Sandbox opens it: Reactor Beta, two factories and Launch
+    /// Pad 2 are bare hull.
     /// </summary>
-    public Vessel(string scenario = "default_vessel")
-        : this(Content.Scenarios.Single(s => s.Id == scenario))
+    public Vessel()
+        : this(Scenario)
     {
     }
 
@@ -49,10 +50,10 @@ internal sealed class Vessel
     public static Scenario Campaign => Content.Scenarios.Single(s => s.Id == "campaign");
 
     /// <summary>
-    /// The unfinished vessel: Free play's layout with four slots opening as bare hull, Launch Pad 2
-    /// among them, so a test can ask what the shell offers of a pad with no space yet.
+    /// The default vessel with every slot's space ready (<see cref="Core.Content.Scenario.WithReadyHull"/>),
+    /// for a test about a second pad or a second room of a kind.
     /// </summary>
-    public static Scenario Unfinished => Content.Scenarios.Single(s => s.Id == "unfinished_vessel");
+    public static Scenario ReadyHull => Scenario.WithReadyHull();
 
     /// <summary>Every order the book keeps, finished or not.</summary>
     public int OrderCount => Engine.Snapshot.Orders.Count;

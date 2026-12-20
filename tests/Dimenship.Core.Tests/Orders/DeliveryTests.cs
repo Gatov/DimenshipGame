@@ -22,7 +22,7 @@ public class DeliveryTests
 {
     /// <summary>The unfinished vessel with its hold opening on exactly this stock.</summary>
     private static SimulationEngine Unfinished(params ItemAmount[] stock) =>
-        SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished.WithHoldStock(stock));
+        SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(stock));
 
     private static CommandResult Place(
         SimulationEngine engine, ItemId item, long quantity, StorageId destination, ExecutorId? target = null) =>
@@ -73,7 +73,7 @@ public class DeliveryTests
     {
         // Launch Pad 1's slot is ready from the start and its unit is the opening hold's metal: the
         // unit is made in Factory Alpha, goes home, and leaves storage for the pad's own hold.
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         var order = Send(engine, MissionDockConstructionUnit, 1_000, DockAHold, DockA);
         Assert.That(order.Jobs, Has.Count.EqualTo(1), "fixture: the unit is made, not taken from storage");
         var ledger = new MaterialLedger(engine);
@@ -441,7 +441,7 @@ public class DeliveryTests
     [Test]
     public void Unloading_WaitsWhileStorageIsFull_AndResumes()
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[] { new ItemAmount(MatterMix, 200_000_000) }));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(new[] { new ItemAmount(MatterMix, 200_000_000) }));
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
         state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, 5_000_000));
         var engine = new SimulationEngine(Shipped.Catalog, state);
@@ -471,7 +471,7 @@ public class DeliveryTests
     /// <summary>Launch Pad 1 built with this cargo in its hold.</summary>
     private static SimulationEngine PadHolding(params ItemAmount[] cargo)
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(Array.Empty<ItemAmount>()));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(Array.Empty<ItemAmount>()));
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
         var hold = state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock;
         foreach (var amount in cargo)

@@ -269,6 +269,29 @@ has held its reading three ticks and accepts it; a false one fails the session. 
 
 ## 5. The unfinished vessel, played by orders (Task 9)
 
+> **Measured again, 2026-12-20.** `unfinished_vessel` is deleted: its bare slots are the default vessel's, and
+> the same scripts now play that vessel on its own opening hold (6,200 kg of Basic Metals and 1,500 kg of
+> Matter Mix, where this section's had 6,300 kg and 1,500 kg of Hydrogen). Every slot finishes in all sixteen
+> runs. Batch 1 and batch 5 finish on the same ticks, so each row below is both.
+>
+> | First choice | Policy | First slot finished | Second | Third | Fourth slot finished | t mined by then |
+> | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+> | reactor_b | attentive | 3,012 | 4,963 | 7,323 | 9,843 | 496 |
+> | reactor_b | relaxed | 6,418 | 14,561 | 24,963 | 36,805 | 392 |
+> | factory_b | attentive | 3,407 | 6,527 | 8,918 | 11,438 | 584 |
+> | factory_b | relaxed | 7,723 | 14,627 | 24,963 | 36,805 | 392 |
+> | factory_c | attentive | 3,408 | 6,530 | 8,921 | 11,443 | 584 |
+> | factory_c | relaxed | 7,724 | 14,627 | 24,962 | 36,805 | 392 |
+> | dock_b | attentive | 2,616 | 5,738 | 8,129 | 11,089 | 568 |
+> | dock_b | relaxed | 5,577 | 13,014 | 23,404 | 36,838 | 392 |
+>
+> Nobody ejects before the fourth slot. The opening is not what made the attentive player faster: the old
+> opening, played on this same build, finishes its reactor_b and dock_b runs within 6 ticks (attentive) and
+> 127 ticks (relaxed) of these. The rest is the kernel's changes since the tables below were taken. Pad 1 is
+> still built at 146 and the first miner still flies at 222. A misspent opening now takes 1,312 Components,
+> and builds Pad 1 at 91,124 and the miner at 95,562, about 26 and a half hours. What follows is the
+> first measurement, as it was written.
+
 `UnfinishedPlayTests` plays `tools/Dimenship.Replay/scripts/unfinished/first-*.json`, one script per first
 choice, under the two ways of playing (`attentive` relaunches the craft the tick its hold is unloaded,
 `relaxed` rests ten minutes), with every room at batch 1 (its own) and at batch 5 (the script's `batch`):

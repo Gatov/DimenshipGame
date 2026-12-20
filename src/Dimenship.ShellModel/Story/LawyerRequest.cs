@@ -30,7 +30,7 @@ public static class LawyerRequest
     /// <summary>
     /// True once the lawyer's chat should play: the campaign honours story locks, the flag is not
     /// yet recorded, and some mining trip has been <see cref="MissionPhase.Delivered"/>. A trip
-    /// cancelled while preparing never flew and does not count. In free play
+    /// cancelled while preparing never flew and does not count. In Sandbox
     /// (<see cref="WorldSnapshot.StoryLocks"/> false) it is never due, so the chat never plays there.
     /// </summary>
     public static bool Due(WorldSnapshot snapshot) =>

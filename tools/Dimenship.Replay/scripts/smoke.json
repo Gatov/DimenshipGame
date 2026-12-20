@@ -1,6 +1,7 @@
 {
   "notes": "A small mixed load on the shipped vessel: components first, a robot frame while they are still in work, and Factory Beta's construction later. Ticks are the engine clock, quantities milli-units (1000 = one kilogram, or one piece). It exercises every report table and is what the determinism test replays twice; it is not a baseline.",
   "scenario": "default_vessel",
+  "readyHull": true,
   "endTick": 3600,
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },

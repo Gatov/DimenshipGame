@@ -302,7 +302,7 @@ public class RoomReportTests
     {
         // Random play's finding 6: the order is accepted and waits, ranked, for a line that only
         // preparing the space lays, and nothing said so.
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         var slot = engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.DockB);
         Assert.That(slot.Space.State, Is.EqualTo(SpaceState.Bare), "fixture: Launch Pad 2 opens bare");
         var plan = engine.PlanOrder(new OrderRequest(

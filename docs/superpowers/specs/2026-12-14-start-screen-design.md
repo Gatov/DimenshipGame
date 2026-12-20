@@ -41,6 +41,10 @@ player pressing Enter lands in the story.
   vessel's authored starting position, of which Free play is one. Campaign is the story mode beside
   a sandbox, and is already the word for a game in progress ("campaign intro").
 
+> **Amended, 2026-12-20**, by the owner: Free play is called **Sandbox**, and the screen offers it and
+> Campaign alone, by name rather than one button per scenario in the manifest. The vessel opens with four
+> bare slots in both (`2026-12-15-unfinished-vessel-design.md`, Decision 6 as amended).
+
 ### Decision 2. The presenter's tools are behind `--presenter`
 
 What belongs to the meeting and not to the story is set by a user switch, for the life of the

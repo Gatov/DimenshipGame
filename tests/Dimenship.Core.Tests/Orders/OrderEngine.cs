@@ -128,12 +128,12 @@ internal static class OrderEngine
 
     /// <summary>A shipped vessel whose hold opens with exactly this stock and nothing else.</summary>
     public static SimulationEngine WithHold(params ItemAmount[] stock) =>
-        SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(stock));
+        SimulationEngine.NewGame(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(stock));
 
     /// <summary>The same, with Reactor Beta built, so two reactors can want one kit.</summary>
     public static SimulationEngine WithReactorBeta(params ItemAmount[] stock)
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(stock));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(stock));
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.ReactorB).Built = true;
         return new SimulationEngine(Shipped.Catalog, state);
     }
@@ -141,7 +141,7 @@ internal static class OrderEngine
     /// <summary>The same, with Factory Beta built, so two rooms can want one kit by their orders' rank.</summary>
     public static SimulationEngine WithFactoryBeta(params ItemAmount[] stock)
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(stock));
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.ReadyHull.WithHoldStock(stock));
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
         return new SimulationEngine(Shipped.Catalog, state);
     }

@@ -48,7 +48,7 @@ public class LaunchPadChoiceTests
     [Test]
     public void WithTheFirstPadsCraftAway_ItIsTheSecondPad_WhenThatIsBuilt()
     {
-        var vessel = new Vessel();
+        var vessel = new Vessel(Vessel.ReadyHull);
         vessel.Commission(DockB);
         SendFrom(vessel, DockA);
         vessel.Engine.Advance(1);
@@ -85,7 +85,7 @@ public class LaunchPadChoiceTests
     [Test]
     public void GoToLaunchPad_NeverChoosesABarePad()
     {
-        var vessel = new Vessel("unfinished_vessel");
+        var vessel = new Vessel();
         var snapshot = vessel.Engine.Snapshot;
 
         Assert.That(LaunchPadChoice.For(snapshot, new[] { DockB }), Is.Null, "Launch Pad 2 is bare hull");

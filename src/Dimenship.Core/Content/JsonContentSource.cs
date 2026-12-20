@@ -940,7 +940,11 @@ public sealed class JsonContentSource : IContentSource
                 ownVessel.Add(id);
             }
 
-            linked[i] = LinkScenario(catalog, file, path, errors);
+            // With its campaign fields applied before anything is based on it, so a scenario based on it
+            // opens as it does unless it says otherwise.
+            linked[i] = LinkScenario(catalog, file, path, errors) is { } own
+                ? WithCampaign(catalog, own, file, path, errors)
+                : null;
             if (linked[i] is { } scenario)
             {
                 vessels.TryAdd(scenario.Id, scenario);
@@ -950,18 +954,17 @@ public sealed class JsonContentSource : IContentSource
         for (var i = 0; i < sources.Count; i++)
         {
             var (path, file) = sources[i];
-            if (file.BasedOn is not null)
+            if (file.BasedOn is null)
             {
-                linked[i] = LinkBasedScenario(file, path, vessels, ownVessel, based, errors);
+                continue;
             }
 
             // A based scenario's campaign fields are checked against the vessel it takes, so they are
-            // applied after it is taken; an own vessel's, after its vessel links clean. Applied to the
-            // linked record in both cases, which keeps one set of rules for the two.
-            if (linked[i] is { } vessel)
-            {
-                linked[i] = WithCampaign(catalog, vessel, file, path, errors);
-            }
+            // applied after it is taken; an own vessel's were, after its vessel linked clean. Applied to
+            // the linked record in both cases, which keeps one set of rules for the two.
+            linked[i] = LinkBasedScenario(file, path, vessels, ownVessel, based, errors) is { } taken
+                ? WithCampaign(catalog, taken, file, path, errors)
+                : null;
         }
 
         return linked.OfType<Scenario>().ToList();
@@ -971,7 +974,8 @@ public sealed class JsonContentSource : IContentSource
     /// A scenario's <c>openingStock</c> and <c>unfinished</c> applied to its linked vessel, or null
     /// when either is refused (unfinished vessel spec, Decision 6). Both are a campaign's and not a
     /// vessel's, which is why they are allowed beside <c>basedOn</c>: the unfinished vessel takes
-    /// Free play's whole, so a layout edit reaches both, and differs only in what it opens with.
+    /// the default vessel whole, so a layout edit reaches both, and differs only in its opening stock.
+    /// A field the file leaves out stays as the base has it.
     /// <para>
     /// Applied to the linked record, after the vessel's own rules have passed, rather than inside
     /// <see cref="LinkScenario"/>: a based scenario has no storages or routes of its own to check
@@ -994,7 +998,7 @@ public sealed class JsonContentSource : IContentSource
             ? scenario.Storages
             : LinkOpeningStock(catalog, scenario, file.OpeningStock, acceptance, path, errors);
         var unfinished = file.Unfinished is null
-            ? null
+            ? scenario.Unfinished
             : LinkUnfinished(catalog, scenario, file.Unfinished, acceptance, file.BasedOn, path, errors);
 
         return errors.Count > before ? null : scenario with { Storages = storages, Unfinished = unfinished };
@@ -1319,8 +1323,9 @@ public sealed class JsonContentSource : IContentSource
     /// shipped vessel with an intro. It takes the base's vessel whole and gives only its own id,
     /// label, intro and <c>storyLocks</c> (the campaign's, not the vessel's), so nothing downstream (the seeder, the engine, a save, the replay harness)
     /// knows it was based on anything. Its <c>openingStock</c> and <c>unfinished</c>, the campaign's
-    /// too, are applied afterwards by <see cref="WithCampaign"/>; a base's own are not taken with its
-    /// vessel, as its intro is not.
+    /// too, are applied afterwards by <see cref="WithCampaign"/> over the base's own, which come with the
+    /// vessel: the bare slots are how the default vessel opens, and a copy of the list per scenario would
+    /// drift as a copy of the vessel would. The base's intro and story locks are not taken.
     /// <para>
     /// Copying the vessel instead was rejected: two copies of one vessel drift, a layout edit
     /// reaching one and not the other, and the symptom would be an introduction teaching a vessel

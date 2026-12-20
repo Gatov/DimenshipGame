@@ -136,7 +136,7 @@ public class EventNewsTests
     [Test]
     public void ASpaceMadeReady_IsNews_AndStartingOneIsNot()
     {
-        var snapshot = new Vessel("unfinished_vessel").Engine.Snapshot;
+        var snapshot = new Vessel().Engine.Snapshot;
         var ready = new SimEvent(10, EventCategory.Production, EventCode.SpaceReady, "factory_b", SimEvent.NoData);
         var started = ready with
         {

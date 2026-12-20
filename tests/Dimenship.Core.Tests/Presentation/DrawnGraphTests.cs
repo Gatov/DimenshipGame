@@ -7,8 +7,8 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
-/// What the base graph draws, on the shipped vessels (unfinished vessel spec, Decision 8): every
-/// line and clamp in Free play, and in the unfinished vessel only what a ready space can carry,
+/// What the base graph draws of the shipped vessel (unfinished vessel spec, Decision 8): every
+/// line and clamp once its hull is ready, and before that only what a ready space can carry,
 /// plus the one line a space being prepared is fed by.
 /// </summary>
 public class DrawnGraphTests
@@ -18,9 +18,9 @@ public class DrawnGraphTests
     private static readonly ExecutorId DockB = new("dock_b");
 
     [Test]
-    public void TheUnfinishedVessel_OpensWithEightLines()
+    public void TheVessel_OpensWithEightLines()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
 
         var lines = DrawnGraph.Lines(engine.Snapshot);
 
@@ -35,7 +35,7 @@ public class DrawnGraphTests
     [Test]
     public void PreparingASpace_DrawsItsSupplyLine_AndNothingElse()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         var before = DrawnGraph.Lines(engine.Snapshot);
 
         Assert.That(engine.Execute(new PrepareSpace(ReactorB)), Is.InstanceOf<CommandAccepted>());
@@ -48,7 +48,7 @@ public class DrawnGraphTests
     [Test]
     public void ASpaceMadeReady_DrawsTheLinesThatReachIt()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         engine.Execute(new PrepareSpace(ReactorB));
         var slot = engine.State.Vessel.Facilities.Single(f => f.Id == ReactorB);
 
@@ -67,21 +67,21 @@ public class DrawnGraphTests
     }
 
     [Test]
-    public void FreePlay_DrawsEveryLine()
+    public void AReadyHull_DrawsEveryLine()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel);
+        var engine = Shipped.ReadyEngine();
 
         var lines = DrawnGraph.Lines(engine.Snapshot);
 
         Assert.That(lines, Is.EquivalentTo(engine.Snapshot.Transports.Select(t => t.Id)));
         Assert.That(engine.Snapshot.Transports.Any(t => !t.Built), Is.True,
-            "fixture: Free play has unbuilt lines, and they are drawn all the same");
+            "fixture: the vessel has unbuilt lines, and they are drawn all the same");
     }
 
     [Test]
     public void AClamp_IsDrawnOnlyWhenItsDocksSpaceIsReady()
     {
-        var engine = SimulationEngine.NewGame(Shipped.Catalog, Shipped.Unfinished);
+        var engine = Shipped.Engine();
         var snapshot = engine.Snapshot;
 
         Assert.That(DrawnGraph.Clamp(snapshot.Executors.Single(e => e.Id == DockA)), Is.True);

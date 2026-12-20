@@ -102,9 +102,9 @@ Metals in 8 s, ninety percent back, and only when the player asks: no plan ever 
 itself. Anything free in storage may be ejected, Scrap included; goods a room has called and its line has
 not loaded may not.
 
-## Preparing a slot (the unfinished vessel)
+## Preparing a slot
 
-The unfinished vessel opens with four slots as bare hull. Each is prepared with bulkheads before its
+The vessel opens with four slots as bare hull. Each is prepared with bulkheads before its
 facility can be built, and the price rises with each slot started, whichever it is. A Rift trip
 brings 8,000 kg of Matter Mix, which refines to 1,600 kg of metal.
 
@@ -116,13 +116,12 @@ brings 8,000 kg of Matter Mix, which refines to 1,600 kg of metal.
 | Fourth | 24 | 19,680 kg | 98,400 kg | about 12 |
 
 `ShippedBalanceTests.AFirstSpace_CostsAboutThreeRiftTrips` walks the first slot's price back to rock and
-finds 3.075 trips. The ticks at which each slot's facility is built in the unfinished replays
+finds 3.075 trips. The ticks at which each slot's facility is built in the replays
 (`tools/Dimenship.Replay/scripts/unfinished/first-*.json`, all four first choices, under the `relaxed` and
 `attentive` players, at batch 1 and 5) are in `docs/reviews/2026-12-16-room-programs-first-measurements.md`,
 section 5: every slot is finished in all sixteen runs. They are first measurements on preliminary numbers.
 
-The facility's own construction unit comes on top. Its opening hold is 6,300 kg of Basic Metals and
-1,500 kg of Hydrogen, with no Matter Mix: one pad and one miner, and hydrogen for one miner more.
+The facility's own construction unit comes on top. The opening hold is the one above (*The opening*).
 
 Neither shipped bot is built from these parts yet. When bots are assembled from a frame and
 fittings, the frame and its fittings must add up to the prices above, or the opening breaks.
@@ -147,9 +146,9 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 | One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the extractor's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
-- **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. On the
-  unfinished vessel with every opening metal pressed into components first, the reactor makes Pad 1's
-  metal from hydrogen by itself, and the pad is built at 86,024
+- **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. With
+  the whole opening hold pressed into components first, the reactor makes Pad 1's
+  metal from hydrogen by itself, and the pad is built at 91,124
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who spends the opening
   metal before the first pad restarts: nothing but the opening minutes is lost. Cancelling an order
   before its metal is spent gives the unused material back, so a mistake caught early costs less.

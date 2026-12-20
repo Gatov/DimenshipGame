@@ -93,8 +93,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   capitals, and rises as a briefing does (`GlassPace.First` once per process, `Later` after, whole
   under reduce motion); a press while it rises finishes it and is consumed. Along the foot of the sky, outside
   the glass and still from the first frame, `StartScreen.PrototypeNotice` says the game is a proof of
-  concept whose art, music and voice are mostly AI-generated placeholders. **After Campaign it offers one button per
-  scenario in the manifest**, so today *Free play* and *Unfinished vessel* (`StartScreen.AddScenarioButtons`).
+  concept whose art, music and voice are mostly AI-generated placeholders. **After Campaign it offers Sandbox**, the
+  default vessel with no story (`ShellContent.DefaultVessel`), and no other scenario.
 - **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu and by
   the lawyer's plate** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
   beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their
@@ -122,8 +122,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   The UX review spec named above
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
   `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
-  headings no longer use `StateWarn`. A new Free play starts paused; **a Campaign (the demo shell) starts at ×1 and never stops itself**
-  (`SimulationDriver.KeepsRunning`: a finished order resets the speed to ×1 where Free play pauses, so a presenter
+  headings no longer use `StateWarn`. A new Sandbox starts paused; **a Campaign (the demo shell) starts at ×1 and never stops itself**
+  (`SimulationDriver.KeepsRunning`: a finished order resets the speed to ×1 where Sandbox pauses, so a presenter
   never restarts the clock in front of an audience; a jump still lands paused, and the player's own PAUSE is unchanged),
   and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.

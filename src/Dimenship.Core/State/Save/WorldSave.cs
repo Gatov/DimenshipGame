@@ -1518,7 +1518,7 @@ public static class WorldSave
         }
 
         // Story locks are the scenario's to say, as a dock's hangar is. A save that disagreed would
-        // open the archive under a campaign that keeps it closed, or close it in free play, with
+        // open the archive under a campaign that keeps it closed, or close it in Sandbox, with
         // nothing said, so the load names the scenario instead of taking either side.
         if (state.StoryLocks != scenario.StoryLocks)
         {

@@ -572,7 +572,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void InFreePlay_NothingIsLocked()
+    public void InSandbox_NothingIsLocked()
     {
         var vessel = VesselWith(ExtractionBot);
         var composer = Composer(DockA);

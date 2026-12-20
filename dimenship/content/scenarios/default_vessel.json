@@ -1,7 +1,7 @@
 {
   "id": "default_vessel",
-  "label": "Free play",
-  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage as the hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. It is drawn as two hubs with the facilities standing against them: the reactors and the extractor in a row over Resource Storage, which spans the vessel's five columns, and the factories and the Launch Pads in a row between it and the Hangar, which spans the same five, so every line to a hub is a short straight stub. A new facility takes the next column of its row, and both spans are lengthened in the same edit: the loader refuses a card standing against a spanning one outside its span. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. The vessel opens quiet: no standing production or haul except the extractor's out-line. The vessel starts with enough for one Launch Pad and one miner, and everything after that comes home from mining trips. One Hangar sits under the factories and the two Launch Pads, which both name it, and each factory has a Hangar Line to it (Beta's and Gamma's unbuilt with their factories). The three lines draw 100 each standing, which keeps the vessel built out at 9000 of its 10000 (9800 until the four treatment lines went with the hardening of blanks): the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are authored travel distance and the schematic is a diagram, not a map drawn to scale: they were the Manhattan distance between two cards on a six-row layout, and neither the four-row layout that replaced it nor the hub layout that replaced that changed one, rather than move the economy, the demo's checkpoints and every replay hash for a change of drawing. The star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free.",
+  "label": "Sandbox",
+  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage as the hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. It is drawn as two hubs with the facilities standing against them: the reactors and the extractor in a row over Resource Storage, which spans the vessel's five columns, and the factories and the Launch Pads in a row between it and the Hangar, which spans the same five, so every line to a hub is a short straight stub. A new facility takes the next column of its row, and both spans are lengthened in the same edit: the loader refuses a card standing against a spanning one outside its span. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. The vessel opens quiet: no standing production or haul except the extractor's out-line. The vessel starts with enough for one Launch Pad and one miner, and everything after that comes home from mining trips. One Hangar sits under the factories and the two Launch Pads, which both name it, and each factory has a Hangar Line to it (Beta's and Gamma's unbuilt with their factories). The three lines draw 100 each standing, which keeps the vessel built out at 9000 of its 10000 (9800 until the four treatment lines went with the hardening of blanks): the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are authored travel distance and the schematic is a diagram, not a map drawn to scale: they were the Manhattan distance between two cards on a six-row layout, and neither the four-row layout that replaced it nor the hub layout that replaced that changed one, rather than move the economy, the demo's checkpoints and every replay hash for a change of drawing. The star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free. Four slots open as bare hull (docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md): the ship left unfinished, so each is prepared with bulkheads delivered down its supply line before anything can be built in it. A line touching a bare slot opens unbuilt whatever its builtAtStart says, and preparing the slot builds it; the factory interconnects stay unbuilt. Prices are milli-units of the material, indexed by how many spaces have been started, whichever they were. A bulkhead is about 820 kg of metal (800 kg of Basic Metals and four components, made in one factory run), so 6, 10, 16 and 24 bulkheads are about 3, 5, 8 and 12 Shallow Rift trips (docs/Dimenship Balance.md, Preparing a slot). An edit to them reaches new games only: a game in progress keeps the prices it began with. The four history lines are drafts for the owner to change. A scenario based on this one opens with the same bare slots and stock unless it gives its own.",
 
   "energyCapacity": 10000,
 
@@ -17,7 +17,7 @@
         { "item": "matter_mix", "quantity": 1500000 },
         { "item": "basic_metals", "quantity": 6200000 }
       ],
-      "notes": "The opening stock pays for one Launch Pad and one miner, and almost nothing is left (docs/Dimenship Balance.md, The opening). The pad's 6,000 kg take most of the 6,200 kg of Basic Metals; the miner's 300 kg take the last 200 and 100 refined from 500 kg of the 1,500 kg of Matter Mix. The 1,000 kg of rock left over cannot make an evidence bot, which needs a mining trip, and with what the first trip leaves it pays for a second miner, which the demo asks for. Free play and Campaign share it."
+      "notes": "The opening stock pays for one Launch Pad and one miner, and almost nothing is left (docs/Dimenship Balance.md, The opening). The pad's 6,000 kg take most of the 6,200 kg of Basic Metals; the miner's 300 kg take the last 200 and 100 refined from 500 kg of the 1,500 kg of Matter Mix. The 1,000 kg of rock left over cannot make an evidence bot, which needs a mining trip, and with what the first trip leaves it pays for a second miner, which the demo asks for. Sandbox and Campaign share it."
     },
 
     {
@@ -110,7 +110,7 @@
       "initialSchematic": "separate_technical",
       "builtAtStart": false,
       "placement": { "column": 1, "row": 0, "badge": "3B" },
-      "notes": "Authored unbuilt: commissions with one matter_reactor_construction_unit in local storage, the same path Launch Pads use."
+      "notes": "Authored unbuilt: once its space is prepared it commissions with one matter_reactor_construction_unit in local storage, the same path Launch Pads use."
     },
 
     {
@@ -390,5 +390,17 @@
 
   "initialTransfers": [
     { "item": "hydrogen", "from": "extractor_buffer", "to": "resource_storage", "executor": "extractor_out" }
-  ]
+  ],
+
+  "unfinished": {
+    "material": "bulkhead",
+    "prices": [ 6000, 10000, 16000, 24000 ],
+    "linesLeftUnbuilt": [ "factory_link_ab", "factory_link_bc" ],
+    "slots": [
+      { "facility": "reactor_b", "supplyLine": "reactor_b_feed", "history": "Shielding never installed." },
+      { "facility": "factory_b", "supplyLine": "factory_b_feed_components", "history": "Deck plating never laid." },
+      { "facility": "factory_c", "supplyLine": "factory_c_feed_modules", "history": "Frame open to the outer hull." },
+      { "facility": "dock_b", "supplyLine": "dock_b_supply", "history": "Cradle mounts never fitted." }
+    ]
+  }
 }

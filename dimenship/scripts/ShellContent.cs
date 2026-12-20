@@ -26,20 +26,20 @@ public static class ShellContent
 
     public static IReadOnlyList<Scenario> Scenarios => Load().Scenarios;
 
+    /// <summary>
+    /// The vessel every game is played on, and the start screen's Sandbox: no story and no locks. The
+    /// scenarios this content ships beside it and <see cref="Campaign"/> are the replays', and are not offered.
+    /// </summary>
     public static Scenario DefaultVessel =>
         Scenarios.FirstOrDefault(s => s.Id == "default_vessel")
         ?? Scenarios[0];
 
     /// <summary>
-    /// The scenario the start screen's Campaign door starts: Free play's vessel with the story's
-    /// locks on, so the Native Strata · a day behind waits for the lawyer's request. It is never offered as
-    /// a button of its own; a content tree without it plays Campaign on the default vessel, unlocked.
+    /// The scenario the start screen's Campaign door starts: the default vessel with the story's
+    /// locks on, so the Native Strata · a day behind waits for the lawyer's request. A content tree without it plays Campaign on the default vessel, unlocked.
     /// </summary>
     public static Scenario Campaign =>
-        Scenarios.FirstOrDefault(s => s.Id == CampaignId) ?? DefaultVessel;
-
-    /// <summary>The campaign scenario's id, which the start screen leaves out of its scenario buttons.</summary>
-    public const string CampaignId = "campaign";
+        Scenarios.FirstOrDefault(s => s.Id == "campaign") ?? DefaultVessel;
 
     /// <summary>A new game of <paramref name="scenario"/>, or of the default vessel when none is named.</summary>
     public static SimulationEngine NewGame(Scenario? scenario = null) =>

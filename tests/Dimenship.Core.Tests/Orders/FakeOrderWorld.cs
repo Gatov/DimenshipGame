@@ -53,11 +53,11 @@ internal sealed class FakeOrderWorld : IOrderWorld
     public long HangarPlacesLeft { get; private set; } = 6_000;
 
     /// <summary>
-    /// Free play's two built rooms as they open: Reactor Alpha set up to separate Basic Metals and
+    /// Sandbox's two built rooms as they open: Reactor Alpha set up to separate Basic Metals and
     /// Factory Alpha to press Components, each with the shipped lines to and from storage, and
     /// Factory Alpha's line to the hangar.
     /// </summary>
-    public static FakeOrderWorld FreePlay() =>
+    public static FakeOrderWorld AsTheVesselOpens() =>
         new FakeOrderWorld()
             .Reactor(DefaultVessel.ReactorA, last: DefaultVessel.SeparateBasic)
             .Factory(DefaultVessel.FactoryA, last: DefaultVessel.PressComponents, hangarLine: 500);

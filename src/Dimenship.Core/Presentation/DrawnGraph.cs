@@ -14,9 +14,8 @@ namespace Dimenship.Core.Presentation;
 /// player has just paid for it and is watching bulkheads travel down it.
 /// </para>
 /// <para>
-/// Nothing here is a vessel with a bare slot. On every other, each space is
-/// <see cref="SpaceState.Ready"/>, no line is left out, and the answer is every line, built or not,
-/// so Free play, Campaign and the demo draw what they always did.
+/// Once every space is <see cref="SpaceState.Ready"/> no line is left out, and the answer is every line,
+/// built or not.
 /// </para>
 /// </summary>
 public static class DrawnGraph
