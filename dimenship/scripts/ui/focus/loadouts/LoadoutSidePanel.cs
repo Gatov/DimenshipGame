@@ -29,16 +29,14 @@ namespace Dimenship.Ui;
 /// <para>
 /// The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so nothing here asks for
 /// width: names, stat changes and notes wrap, and the column
-/// scrolls vertically. A recipe-bound bot's candidates are listed for reading, disabled, under the
-/// locked caption, because the factory's recipe fixes its fittings.
+/// scrolls vertically. A recipe-bound bot shows only what is equipped: the factory's recipe fixes its
+/// fittings, so it has no candidates to list.
 /// </para>
 /// </summary>
 public sealed partial class LoadoutSidePanel : PanelBase
 {
     /// <summary>Never registered: it exists for <see cref="PanelBase.Id"/> and nothing else.</summary>
     private static readonly PanelId LentId = new("robotics_fittings");
-
-    private const string LockedCaption = "FACTORY RECIPE · LOCKED";
 
     private readonly VesselStock _stock;
 
@@ -143,10 +141,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
     /// What a socket's picker lists: every fitting of its kind, then <c>CLEAR SOCKET</c>, disabled and
     /// marked <c>ALREADY EMPTY</c> on an empty socket. Each subline is what choosing the row would
     /// change against what is fitted now. Compatibility is the catalog's
-    /// (<see cref="LoadoutCatalog.OfKind"/>), so there is no incompatible row to list and explain. A
-    /// locked template's rows are all disabled, its fitted one still marked.
+    /// (<see cref="LoadoutCatalog.OfKind"/>), so there is no incompatible row to list and explain.
     /// </summary>
-    public static IReadOnlyList<PickerChoice> SocketChoices(SocketDef socket, string? fitted, bool locked)
+    public static IReadOnlyList<PickerChoice> SocketChoices(SocketDef socket, string? fitted)
     {
         var current = LoadoutCatalog.Fitting(fitted);
         var baseline = current?.Delta ?? default;
@@ -156,7 +153,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
                 fitting.Label,
                 StatFormat.Change(fitting.Delta - baseline),
                 LoadoutCatalog.FittingArtPath(fitting.Id),
-                Enabled: !locked,
+                Enabled: true,
                 Note: null,
                 Chip: fitting.Id == fitted ? "FITTED" : null,
                 Current: fitting.Id == fitted))
@@ -166,7 +163,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
             "CLEAR SOCKET",
             StatFormat.Change(default(StatBlock) - baseline),
             Art: null,
-            Enabled: !locked && fitted is not null,
+            Enabled: fitted is not null,
             Note: null,
             Chip: fitted is null ? "ALREADY EMPTY" : null,
             Current: false));
@@ -223,16 +220,19 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         _column.AddChild(Equipped(fitting));
 
+        // A recipe-bound bot's fittings are the recipe's and cannot change, so there is nothing to
+        // offer: a list of candidates none of which can be chosen is a list to read past. The view's
+        // header already says FACTORY RECIPE · LOCKED.
+        if (template.RecipeBound)
+        {
+            return;
+        }
+
         var available = BoxSection.Create("Available for this socket", out var rows);
         _column.AddChild(available);
 
-        if (template.RecipeBound)
-        {
-            rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
-        }
-
         var fittings = LoadoutCatalog.OfKind(def.Kind).Select(f => (string?)f.Id).Append(null).ToList();
-        var choices = SocketChoices(def, fitted, template.RecipeBound);
+        var choices = SocketChoices(def, fitted);
 
         for (var i = 0; i < choices.Count; i++)
         {

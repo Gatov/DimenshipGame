@@ -391,8 +391,9 @@ following the stage's selection:
   with its change line always shown (`StatFormat.Change`, wrapping), and `CLEAR SOCKET` last.
   Hovering one previews it on the strip (Decision 10); pressing one fits it as one undo step, and the
   socket stays selected, so the new fitting becomes the equipped one. `← ALL FITTINGS` goes back.
-- **A recipe-bound bot** lists both sections for reading, its candidates disabled under
-  `FACTORY RECIPE · LOCKED`.
+- **A recipe-bound bot** shows EQUIPPED alone, with no AVAILABLE section: the recipe fixes its
+  fittings, and a list of candidates none of which can be chosen was only something to read past
+  (the header already says `FACTORY RECIPE · LOCKED`).
 
 The frame is not a row: the frame is changed with **CHANGE FRAME** and its chooser (Decision 11),
 which stays a popover. The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so

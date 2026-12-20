@@ -47,7 +47,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Esc` and after a click on the bare stage), and with one selected shows EQUIPPED (readings, build
   cost against the shared `VesselStock`, note) over AVAILABLE FOR THIS SOCKET (`SocketChoices`, then
   `CLEAR SOCKET`), whose rows preview on the strip and fit through the view's `Preview` / `Choose`.
-  A recipe-bound bot's rows are disabled. The frame is not a row; CHANGE FRAME keeps its popover. The
+  A recipe-bound bot shows EQUIPPED alone, with no AVAILABLE section. The frame is not a row; CHANGE FRAME keeps its popover. The
   panel is **lent, never registered**: `OnMount` calls `ShellActions.SideLent`, `OnUnmount`
   `SideReclaimed`, so the saved layout never names it and leaving Robotics puts back the player's
   panel. Its presses act deferred (`Later`), because each one rebuilds the rows and a row removed
