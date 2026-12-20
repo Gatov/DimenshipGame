@@ -44,19 +44,24 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **The side zone shows the stage's selection, not the Facility Inspector** (issue #93; the glass
   console spec, Decision 16). While no socket is selected (`LoadoutsFocus._socket` is `NoSocket` on
   entry, after a template or frame change, after `Esc`, after a click on the bare stage and after
-  `← OVERVIEW`) `LoadoutSidePanel` shows the template's overview alone: `LoadoutStrip` (power budget,
-  stats, build cost, ASSEMBLE, DETAILS), stacked vertically, over AVAILABLE FRAMES (each frame's
-  drawing, socket count, `LoadoutSidePanel.CarryOverLine` and note; pressing one is `SwapFrame`).
-  There is no strip under the stage any more, no CHANGE FRAME and no popover on the stage at all, and
-  no list of the fitted fittings, which the stage's boxes already show. With a socket
-  selected the overview is hidden and the panel shows EQUIPPED (readings, build cost against the
-  shared `VesselStock`, note) over AVAILABLE FOR THIS SOCKET (`SocketChoices`, then `CLEAR SOCKET`),
-  whose rows preview and fit through the view's `Preview` / `Choose`. A recipe-bound bot's frames and
-  candidates are listed, disabled, under `FACTORY RECIPE · LOCKED` (the owner wants them readable). The panel is **lent, never registered**: `OnMount`
+  `← OVERVIEW`) `LoadoutSidePanel` shows the overview: `LoadoutStrip` (power budget, stats, build
+  cost, ASSEMBLE, DETAILS) stacked vertically, then AVAILABLE FRAMES (drawing, socket count,
+  `CarryOverLine`). With a socket selected the strip is hidden and the panel lists AVAILABLE FOR THIS
+  SOCKET (`SocketChoices`, then `CLEAR SOCKET`). Either list is followed by the **highlighted
+  choice's statistics**: the hovered or focused row, else the one last clicked (`PickerRow.SelectFirst`:
+  a click highlights, a double-click or `Enter` takes), else what the template has now. They are a
+  frame's `Baseline` or a fitting's `Delta`, the change against what the template has now
+  (`StatFormat.Change`), a `CostBox` over the shared `VesselStock`, the note, and FIT / USE THIS
+  FRAME, which goes through the view's `Choose` / `SwapFrame`. They stand under the list so a hover
+  never moves the row under the pointer. There is no strip under the stage, no CHANGE FRAME, no
+  popover on the stage, no preview on the strip (the statistics' change line replaced it), and no
+  list of the fitted fittings, which the stage's boxes already show. A recipe-bound bot's rows can be
+  highlighted and read under `FACTORY RECIPE · LOCKED`, and its FIT and USE THIS FRAME are disabled
+  (the owner wants the alternatives readable). The panel is **lent, never registered**: `OnMount`
   calls `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in
   `_Ready` and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and
   strip (`RefreshReadouts` checks `IsInstanceValid(_strip)`), so the saved layout never names it and
-  leaving Robotics puts back the player's panel. Its presses act deferred (`Later`), because each one
-  rebuilds the rows and a row removed inside its own input handler would clear the preview
-  mid-refresh. The rows are `PickerRow`, the launch bay picker's, so the two lists cannot drift;
-  `FittingPicker` is now the bay picker only.
+  leaving Robotics puts back the player's panel. Taking a choice is deferred (`Later`), because it
+  rebuilds the rows and a row removed inside its own input handler would misreport its hover. The
+  rows are `PickerRow`, the launch bay picker's, so the two lists cannot drift; `FittingPicker` is now
+  the bay picker only.

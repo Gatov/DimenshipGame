@@ -274,6 +274,10 @@ closes and the box stays selected.
 
 ### 10. Preview is a rollup of a copy, never an edit
 
+> **Amended 2026-12-20 (Decision 16):** no preview reaches the strip any more. A candidate's effect
+> reads in the side panel's statistics, as the change it would make against what is fitted, and
+> nothing there touches the template until FIT.
+
 Hovering or keyboard-focusing a picker row — `CLEAR SOCKET` included — previews it. The composer
 clones the template, applies the candidate, and runs `LoadoutRollup.Of` on the clone. The template
 is not touched and nothing reaches the undo stack, so a preview can never become an edit the player
@@ -294,7 +298,7 @@ The box and the frame art do not change during a preview, which is both the sket
 
 > **Amended 2026-12-20 (Decision 16):** the frames are listed in the side panel's overview as
 > AVAILABLE FRAMES, and CHANGE FRAME and its popover are gone. Each row always shows the carry-over
-> line this decision describes.
+> line this decision describes, and the highlighted frame's statistics stand under the list.
 
 **CHANGE FRAME** in the header opens a popover built the same way: one row per frame with its
 thumbnail, name, socket count and note, and a `CURRENT` chip. Hovering a row previews Decision 2's
@@ -391,24 +395,29 @@ following the stage's selection:
 - **No socket selected** — the state on entry, after a template or frame change, after `Esc`, after a
   click on the bare stage, and after `← OVERVIEW`: the template's overview, which is Decision 12's
   strip (`LoadoutStrip`: power budget, stats, build cost, ASSEMBLE and DETAILS) stacked vertically
-  for the zone's width, and under it **AVAILABLE FRAMES**, listed as a socket's fittings are: each
-  frame's drawing, name, socket count, Decision 11's carry-over line (`KEEPS tool · sensor — DROPS
-  investigation`) and note, the current frame marked `CURRENT`. Pressing one refits the template as
-  one undo step. It replaced CHANGE FRAME and its popover, so the stage opens no popover at all now.
-  A list of every fitted fitting stood under the strip at first and was dropped: the stage already
-  shows each socket's fitting in its box.
-- **A socket selected**: the overview is hidden and the panel has two sections. **EQUIPPED** on top is
-  what is fitted there now: picture, name, its six readings as the change it makes to the frame
-  (`StatFormat.Signed` over its `Delta`), its build cost against the vessel's stock (a `CostBox` over
-  the shared `VesselStock`), and its note; an empty socket says so. **AVAILABLE FOR THIS SOCKET**
-  below lists Decision 9's rows, each with its change line always shown (`StatFormat.Change`,
-  wrapping), and `CLEAR SOCKET` last. Pressing one fits it as one undo step, and the socket stays
-  selected, so the new fitting becomes the equipped one. Hovering one previews it (Decision 10); the
-  row's own change line is where that reads, since the strip is hidden meanwhile.
-- **A recipe-bound bot** lists its frames and its sockets' candidates, every row disabled under
-  `FACTORY RECIPE · LOCKED`.
-  Hiding the list for it was tried and reverted: the owner wants the alternatives readable even where
-  the recipe fixes the choice.
+  for the zone's width; under it **AVAILABLE FRAMES**, each frame's drawing, name, socket count and
+  Decision 11's carry-over line (`KEEPS tool · sensor — DROPS investigation`), the current one marked
+  `CURRENT`; and under that the highlighted frame's statistics. It replaced CHANGE FRAME and its
+  popover, so the stage opens no popover at all now. A list of every fitted fitting stood under the
+  strip at first and was dropped: the stage already shows each socket's fitting in its box.
+- **A socket selected**: the overview is hidden, and the panel lists **AVAILABLE FOR THIS SOCKET**,
+  Decision 9's rows with each change line always shown and `CLEAR SOCKET` last, then the highlighted
+  fitting's statistics.
+- **The highlighted choice is not what is fitted.** The statistics follow the row under the pointer or
+  keyboard focus, else the row last clicked, else what the template has now (the current frame, the
+  fitted fitting). A single click only highlights; **FIT** / **USE THIS FRAME** under the statistics,
+  a double-click or `Enter` takes it, as one undo step. The statistics are a frame's `Baseline` (its
+  readings with every socket empty) or a fitting's `Delta`, the change taking it would make against
+  what the template has now (`StatFormat.Change`; a frame also its carry-over line), its build cost
+  against the vessel's stock (a `CostBox` over the shared `VesselStock`), and its note. The section
+  reads EQUIPPED or CURRENT FRAME for what the template has, SELECTED otherwise. It stands **under**
+  the list: a section above it that changed height with each hover would move the row under the
+  pointer, and the row then under it would change what the section showed. Decision 10's preview on
+  the strip is gone with it, since the strip is hidden while a socket's candidates are listed; the
+  statistics' change line is where a candidate's effect reads now.
+- **A recipe-bound bot** lists its frames and its sockets' candidates under `FACTORY RECIPE · LOCKED`.
+  They can be highlighted and read, but FIT and USE THIS FRAME are disabled and a double-click does
+  nothing.
 
 The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so the
 launch holoscreen and Robotics list their candidates in one row. The view builds the strip in its own

@@ -13,15 +13,22 @@ namespace Dimenship.Ui;
 /// <para>
 /// With no socket selected it shows the template's overview: the view's <see cref="LoadoutStrip"/>
 /// (power budget, stats, build cost, ASSEMBLE, DETAILS), handed over with <see cref="ShowSummary"/>,
-/// and under it AVAILABLE FRAMES, the frames the template could be built on, listed as a socket's
-/// fittings are; it replaced the CHANGE FRAME popover. A list of every fitted fitting was tried there
-/// and dropped: the stage already shows each socket's fitting in its box. With a socket selected the
-/// overview is hidden and
-/// the panel has two sections: on top what is fitted there now (its readings, its build cost against
-/// the vessel's stock and its note), and under it every fitting the socket accepts, then
-/// <c>CLEAR SOCKET</c>, each with the change choosing it would make. Pressing one fits it through the
-/// view's own choice, so it is one undo step; hovering one previews it through the view's copy-only
-/// preview, as the popover this replaces did.
+/// then AVAILABLE FRAMES, the frames the template could be built on, then the statistics of the
+/// highlighted frame. With a socket selected the overview is hidden, and the panel lists the
+/// fittings the socket accepts, then <c>CLEAR SOCKET</c>, then the statistics of the highlighted
+/// fitting. A list of every fitted fitting was tried in the overview and dropped: the stage already
+/// shows each socket's fitting in its box.
+/// </para>
+/// <para>
+/// <b>The highlighted choice is not what is fitted.</b> The statistics follow the row under the
+/// pointer or keyboard focus, else the row last clicked, else what the template has now (the current
+/// frame, the fitted fitting). A single click only highlights; <c>FIT</c> / <c>USE THIS FRAME</c> under
+/// the statistics, a double-click or <c>Enter</c> takes it, through the view's own choice, so it is
+/// one undo step. The statistics are a frame's <c>Baseline</c> or a fitting's <c>Delta</c>, its build
+/// cost against the vessel's stock, its note, and the change it would make against what the template
+/// has now (<see cref="StatFormat.Change"/>). They stand <b>under</b> the list, so a hover that changes
+/// their height never moves the row under the pointer; above it, each hover would have shifted the
+/// rows, and the row then under the pointer would have changed what they showed.
 /// </para>
 /// <para>
 /// <b>Lent, never registered.</b> <see cref="LoadoutsFocus"/> builds it and lends it to the side zone
@@ -32,9 +39,10 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so nothing here asks for
-/// width: names, stat changes and notes wrap, and the column
-/// scrolls vertically. A recipe-bound bot's candidates are listed for reading, disabled, under the
-/// locked caption, because the factory's recipe fixes its fittings and ASSEMBLE builds that recipe.
+/// width: names, stat changes and notes wrap, and the column scrolls vertically. A recipe-bound bot's
+/// frames and candidates are listed and can be highlighted and read, but not taken: the caption says
+/// FACTORY RECIPE · LOCKED and the button is disabled, because the recipe fixes its build and
+/// ASSEMBLE builds that recipe.
 /// </para>
 /// </summary>
 public sealed partial class LoadoutSidePanel : PanelBase
@@ -44,12 +52,16 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
     private const string LockedCaption = "FACTORY RECIPE · LOCKED";
 
+    private const int None = -1;
+
     private readonly VesselStock _stock;
+    private readonly List<PickerRow> _rows = new();
 
     private VBoxContainer _column = null!;
     private VBoxContainer _summaryHost = null!;
-    private CostBox? _equippedCost;
-    private IReadOnlyList<ItemCost> _equippedCostLines = Array.Empty<ItemCost>();
+    private VBoxContainer? _details;
+    private CostBox? _detailCost;
+    private IReadOnlyList<ItemCost> _detailCostLines = Array.Empty<ItemCost>();
 
     /// <summary>
     /// What the rows were last built from. The template is mutated in place, so its reference says
@@ -58,25 +70,38 @@ public sealed partial class LoadoutSidePanel : PanelBase
     /// </summary>
     private string? _shown;
 
+    // What the rows list, kept from the last rebuild so a highlight can describe its row.
+    private LoadoutDraft? _template;
+    private FrameDef? _frame;
+    private SocketDef? _socketDef;
+    private string? _fitted;
+    private IReadOnlyList<string?> _fittingIds = Array.Empty<string?>();
+
+    /// <summary>The row last clicked, or <see cref="None"/>. Cleared when the rows are rebuilt.</summary>
+    private int _picked = None;
+
+    /// <summary>The row under the pointer or keyboard focus, or <see cref="None"/>.</summary>
+    private int _hovered = None;
+
+    /// <summary>The row the statistics were last drawn for, so a repeated highlight redraws nothing.</summary>
+    private int _detailed = None;
+
     public LoadoutSidePanel(VesselStock stock) => _stock = stock;
 
     public override PanelId Id => LentId;
 
     public override string Title => "Loadout";
 
-    /// <summary>A frame was pressed in the overview's AVAILABLE FRAMES.</summary>
+    /// <summary>A frame was taken: USE THIS FRAME, a double-click or <c>Enter</c> on its row.</summary>
     public Action<FrameDef>? FrameChosen { get; set; }
 
     /// <summary>OVERVIEW was pressed: back to the template's overview.</summary>
     public Action? BackRequested { get; set; }
 
-    /// <summary>A candidate was pressed: the fitting's id, or null for <c>CLEAR SOCKET</c>.</summary>
+    /// <summary>A fitting was taken: its id, or null for <c>CLEAR SOCKET</c>.</summary>
     public Action<string?>? FittingChosen { get; set; }
 
-    /// <summary>A candidate was hovered or focused: the fitting's id, or null for <c>CLEAR SOCKET</c>.</summary>
-    public Action<string?>? Previewed { get; set; }
-
-    public Action? PreviewCleared { get; set; }
+    private bool Locked => _template?.RecipeBound == true;
 
     public override void _Ready()
     {
@@ -99,20 +124,20 @@ public sealed partial class LoadoutSidePanel : PanelBase
         sections.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         gutter.AddChild(sections);
 
-        // The overview, shown only while no socket is selected.
+        // The overview's summary, shown only while no socket is selected.
         _summaryHost = new VBoxContainer();
         sections.AddChild(_summaryHost);
 
-        // A selected socket's two sections.
+        // The list of choices and, under it, the highlighted one's statistics.
         _column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         sections.AddChild(_column);
     }
 
     /// <summary>
-    /// Puts the view's <see cref="LoadoutStrip"/> in the panel, as the overview shown while no socket is selected. The view
-    /// builds it in its own <c>_Ready</c>, before this panel exists, and keeps refreshing it; the panel
-    /// only hosts it, and frees it with itself when the zone reclaims it.
+    /// Puts the view's <see cref="LoadoutStrip"/> in the panel, as the overview's summary, shown while
+    /// no socket is selected. The view builds it in its own <c>_Ready</c>, before this panel exists, and
+    /// keeps refreshing it; the panel only hosts it, and frees it with itself when the zone reclaims it.
     /// </summary>
     public void ShowSummary(Control summary)
     {
@@ -130,9 +155,10 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// Shows <paramref name="template"/> with <paramref name="socket"/> selected, or only the overview
-    /// for a socket below zero. The rows are rebuilt only when what they say has changed; the equipped
-    /// fitting's cost is compared with the stock again on every call, because the stock moves under it.
+    /// Shows <paramref name="template"/> with <paramref name="socket"/> selected, or the overview for a
+    /// socket below zero. The rows are rebuilt only when what they say has changed, and a rebuild
+    /// drops the highlight, so after a fit the statistics describe what is now fitted. The highlighted
+    /// choice's cost is compared with the stock again on every call, because the stock moves under it.
     /// </summary>
     public void Refresh(LoadoutDraft template, int socket)
     {
@@ -144,7 +170,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
         var frame = LoadoutCatalog.Frame(template.FrameId);
         if (socket >= frame.Sockets.Count)
         {
-            socket = -1;
+            socket = None;
         }
 
         _summaryHost.Visible = socket < 0;
@@ -154,8 +180,16 @@ public sealed partial class LoadoutSidePanel : PanelBase
         if (shown != _shown)
         {
             _shown = shown;
+            _template = template;
+            _frame = frame;
+            _picked = None;
+            _hovered = None;
+            _detailed = None;
+
             ShellTheme.Clear(_column);
-            _equippedCost = null;
+            _rows.Clear();
+            _details = null;
+            _detailCost = null;
 
             if (socket >= 0)
             {
@@ -165,19 +199,24 @@ public sealed partial class LoadoutSidePanel : PanelBase
             {
                 Frames(frame, template);
             }
+
+            _details = new VBoxContainer();
+            _details.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+            _column.AddChild(_details);
+
+            ShowDetails();
         }
 
-        _equippedCost?.Refresh(_equippedCostLines, null);
+        _detailCost?.Refresh(_detailCostLines, null);
     }
 
     /// <summary>
-    /// What a socket's picker lists: every fitting of its kind, then <c>CLEAR SOCKET</c>, disabled and
-    /// marked <c>ALREADY EMPTY</c> on an empty socket. Each subline is what choosing the row would
-    /// change against what is fitted now. Compatibility is the catalog's
-    /// (<see cref="LoadoutCatalog.OfKind"/>), so there is no incompatible row to list and explain. A
-    /// locked template's rows are all disabled, its fitted one still marked.
+    /// What a socket's list holds: every fitting of its kind, then <c>CLEAR SOCKET</c>, disabled and
+    /// marked <c>ALREADY EMPTY</c> on an empty socket. Each subline is what taking the row would change
+    /// against what is fitted now. Compatibility is the catalog's (<see cref="LoadoutCatalog.OfKind"/>),
+    /// so there is no incompatible row to list and explain.
     /// </summary>
-    public static IReadOnlyList<PickerChoice> SocketChoices(SocketDef socket, string? fitted, bool locked)
+    public static IReadOnlyList<PickerChoice> SocketChoices(SocketDef socket, string? fitted)
     {
         var current = LoadoutCatalog.Fitting(fitted);
         var baseline = current?.Delta ?? default;
@@ -187,7 +226,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
                 fitting.Label,
                 StatFormat.Change(fitting.Delta - baseline),
                 LoadoutCatalog.FittingArtPath(fitting.Id),
-                Enabled: !locked,
+                Enabled: true,
                 Note: null,
                 Chip: fitting.Id == fitted ? "FITTED" : null,
                 Current: fitting.Id == fitted))
@@ -197,53 +236,12 @@ public sealed partial class LoadoutSidePanel : PanelBase
             "CLEAR SOCKET",
             StatFormat.Change(default(StatBlock) - baseline),
             Art: null,
-            Enabled: !locked && fitted is not null,
+            Enabled: fitted is not null,
             Note: null,
             Chip: fitted is null ? "ALREADY EMPTY" : null,
             Current: false));
 
         return choices;
-    }
-
-    /// <summary>
-    /// The overview's second section, under the summary: every frame the template could be built on,
-    /// as a socket's candidates are listed, the current one marked. Each row says how many sockets the
-    /// frame has and what a swap to it would keep and drop (<see cref="CarryOverLine"/>), then the
-    /// frame's note, so the cost of a swap is read before it is made. A recipe-bound bot's rows are
-    /// disabled under the locked caption. There is no preview on the strip: a frame swap changes every
-    /// socket at once, and the carry-over line is the reading the old chooser gave for it too.
-    /// </summary>
-    private void Frames(FrameDef current, LoadoutDraft template)
-    {
-        var available = BoxSection.Create("Available frames", out var rows);
-        _column.AddChild(available);
-
-        if (template.RecipeBound)
-        {
-            rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
-        }
-
-        foreach (var frame in LoadoutCatalog.Frames)
-        {
-            var isCurrent = frame.Id == current.Id;
-            var sockets = $"{frame.Sockets.Count} SOCKETS";
-            var carry = isCurrent ? sockets : $"{sockets} · {CarryOverLine(current, template.Fitted, frame)}";
-
-            var choice = new PickerChoice(
-                frame.Label,
-                $"{carry}\n{frame.Note}",
-                LoadoutCatalog.FrameArtPath(frame.Id),
-                Enabled: !template.RecipeBound,
-                Note: null,
-                Chip: isCurrent ? "CURRENT" : null,
-                Current: isCurrent);
-
-            var chosen = frame;
-            rows.AddChild(new PickerRow(choice, sublineOnHover: false, glass: false, wrap: true, wide: true)
-            {
-                Chosen = () => Later(() => FrameChosen?.Invoke(chosen)),
-            });
-        }
     }
 
     /// <summary>
@@ -275,11 +273,47 @@ public sealed partial class LoadoutSidePanel : PanelBase
         return dropped.Count > 0 ? $"{keeps} — DROPS {string.Join(" · ", dropped)}" : keeps;
     }
 
+    /// <summary>
+    /// The overview's list: every frame the template could be built on, the current one marked, each
+    /// with its socket count and what a swap to it would keep and drop (<see cref="CarryOverLine"/>).
+    /// </summary>
+    private void Frames(FrameDef current, LoadoutDraft template)
+    {
+        _socketDef = null;
+
+        var available = BoxSection.Create("Available frames", out var rows);
+        _column.AddChild(available);
+
+        if (template.RecipeBound)
+        {
+            rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
+        }
+
+        for (var i = 0; i < LoadoutCatalog.Frames.Count; i++)
+        {
+            var frame = LoadoutCatalog.Frames[i];
+            var isCurrent = frame.Id == current.Id;
+            var sockets = $"{frame.Sockets.Count} SOCKETS";
+
+            var choice = new PickerChoice(
+                frame.Label,
+                isCurrent ? sockets : $"{sockets} · {CarryOverLine(current, template.Fitted, frame)}",
+                LoadoutCatalog.FrameArtPath(frame.Id),
+                Enabled: true,
+                Note: null,
+                Chip: isCurrent ? "CURRENT" : null,
+                Current: isCurrent);
+
+            AddRow(rows, choice, i, wide: true, take: () => FrameChosen?.Invoke(frame));
+        }
+    }
+
+    /// <summary>A selected socket's list: the fittings it accepts, then <c>CLEAR SOCKET</c>.</summary>
     private void Socket(FrameDef frame, LoadoutDraft template, int socket)
     {
-        var def = frame.Sockets[socket];
-        var fitted = socket < template.Fitted.Count ? template.Fitted[socket] : null;
-        var fitting = LoadoutCatalog.Fitting(fitted);
+        _socketDef = frame.Sockets[socket];
+        _fitted = socket < template.Fitted.Count ? template.Fitted[socket] : null;
+        _fittingIds = LoadoutCatalog.OfKind(_socketDef.Kind).Select(f => (string?)f.Id).Append(null).ToList();
 
         var back = new Button
         {
@@ -291,79 +325,262 @@ public sealed partial class LoadoutSidePanel : PanelBase
         back.Pressed += () => Later(() => BackRequested?.Invoke());
         _column.AddChild(back);
 
-        _column.AddChild(Wrapped($"{LoadoutCatalog.Label(def.Kind).ToUpperInvariant()} SOCKET", ShellTheme.Caption));
-
-        _column.AddChild(Equipped(fitting));
+        _column.AddChild(Wrapped($"{LoadoutCatalog.Label(_socketDef.Kind).ToUpperInvariant()} SOCKET", ShellTheme.Caption));
 
         var available = BoxSection.Create("Available for this socket", out var rows);
         _column.AddChild(available);
 
-        // Listed for reading, every row disabled: the recipe fixes a factory bot's fittings.
         if (template.RecipeBound)
         {
             rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
         }
 
-        var fittings = LoadoutCatalog.OfKind(def.Kind).Select(f => (string?)f.Id).Append(null).ToList();
-        var choices = SocketChoices(def, fitted, template.RecipeBound);
+        var choices = SocketChoices(_socketDef, _fitted);
 
         for (var i = 0; i < choices.Count; i++)
         {
-            var id = fittings[i];
-            rows.AddChild(new PickerRow(choices[i], sublineOnHover: false, glass: false, wrap: true)
-            {
-                Chosen = () => Later(() => FittingChosen?.Invoke(id)),
-                Previewed = () => Previewed?.Invoke(id),
-                Left = () => PreviewCleared?.Invoke(),
-            });
+            var id = _fittingIds[i];
+            AddRow(rows, choices[i], i, wide: false, take: () => FittingChosen?.Invoke(id));
         }
     }
 
     /// <summary>
-    /// The top section: the fitted fitting's picture and name, each of its six readings as the change
-    /// it makes to the frame, its build cost against the vessel's stock, and its note.
+    /// One row: a hover or focus highlights it while it lasts, a click highlights it until another,
+    /// and a double-click or <c>Enter</c> takes it. Taking is deferred (<see cref="Later"/>) and refused
+    /// for a locked template, whose rows are for reading.
     /// </summary>
-    private Control Equipped(FittingDef? fitting)
+    private void AddRow(VBoxContainer rows, PickerChoice choice, int index, bool wide, Action take)
     {
-        var box = BoxSection.Create("Equipped", out var body);
+        var row = new PickerRow(choice, sublineOnHover: false, glass: false, wrap: true, wide: wide)
+        {
+            SelectFirst = true,
+            Previewed = () => Hover(index),
+            Left = () => Unhover(index),
+            Picked = () => Pick(index),
+            Chosen = () => Take(take),
+        };
+
+        _rows.Add(row);
+        rows.AddChild(row);
+    }
+
+    private void Take(Action take)
+    {
+        if (!Locked)
+        {
+            Later(take);
+        }
+    }
+
+    private void Hover(int index)
+    {
+        _hovered = index;
+        ShowDetails();
+    }
+
+    /// <summary>
+    /// Only the row that is highlighted can end its own highlight: moving from one row to the next can
+    /// report the new row's entry before the old row's exit.
+    /// </summary>
+    private void Unhover(int index)
+    {
+        if (_hovered == index)
+        {
+            _hovered = None;
+            ShowDetails();
+        }
+    }
+
+    private void Pick(int index)
+    {
+        _picked = index;
+        ShowDetails();
+    }
+
+    /// <summary>What the template has now: the current frame's row, or the fitted fitting's.</summary>
+    private int Resting =>
+        _socketDef is null
+            ? IndexOfFrame(_frame)
+            : _fittingIds.ToList().IndexOf(_fitted);
+
+    /// <summary>The row whose statistics are shown: hovered, else clicked, else what the template has now.</summary>
+    private int Highlighted =>
+        _hovered != None ? _hovered
+        : _picked != None ? _picked
+        : Resting;
+
+    private static int IndexOfFrame(FrameDef? frame)
+    {
+        for (var i = 0; i < LoadoutCatalog.Frames.Count; i++)
+        {
+            if (LoadoutCatalog.Frames[i].Id == frame?.Id)
+            {
+                return i;
+            }
+        }
+
+        return None;
+    }
+
+    /// <summary>
+    /// Marks the clicked row (else what the template has now) as selected, and draws the highlighted
+    /// choice's statistics under the list. Redraws nothing when the highlight has not moved, since a
+    /// hover and a focus can both report one row.
+    /// </summary>
+    private void ShowDetails()
+    {
+        var selected = _picked != None ? _picked : Resting;
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            _rows[i].SetSelected(i == selected);
+        }
+
+        var index = Highlighted;
+
+        if (_details is null || index == _detailed)
+        {
+            return;
+        }
+
+        _detailed = index;
+        ShellTheme.Clear(_details);
+        _detailCost = null;
+        _detailCostLines = Array.Empty<ItemCost>();
+
+        if (_socketDef is null)
+        {
+            if (index >= 0 && index < LoadoutCatalog.Frames.Count && _frame is not null)
+            {
+                FrameDetails(LoadoutCatalog.Frames[index], _frame);
+            }
+        }
+        else if (index >= 0 && index < _fittingIds.Count)
+        {
+            FittingDetails(_fittingIds[index]);
+        }
+
+        _detailCost?.Refresh(_detailCostLines, null);
+    }
+
+    /// <summary>
+    /// A frame's statistics: its picture and name, its socket count, its <c>Baseline</c> (the readings
+    /// with every socket empty), what a swap to it would change and carry, its build cost against the
+    /// vessel's stock, its note, and USE THIS FRAME.
+    /// </summary>
+    private void FrameDetails(FrameDef frame, FrameDef current)
+    {
+        var isCurrent = frame.Id == current.Id;
+        var box = BoxSection.Create(isCurrent ? "Current frame" : "Selected frame", out var body);
+        _details!.AddChild(box);
+
+        Head(body, LoadoutCatalog.FrameArtPath(frame.Id), frame.Label, wide: true);
+        body.AddChild(Wrapped($"{frame.Sockets.Count} SOCKETS · BASELINE WITH EVERY SOCKET EMPTY", ShellTheme.Caption));
+
+        foreach (var (header, read) in StatFormat.Columns)
+        {
+            body.AddChild(BoxSection.Row(header, StatFormat.Plain(read(frame.Baseline))));
+        }
+
+        if (!isCurrent && _template is not null)
+        {
+            Change(body, "AGAINST THE CURRENT FRAME", StatFormat.Change(frame.Baseline - current.Baseline));
+            body.AddChild(Wrapped(CarryOverLine(current, _template.Fitted, frame), ShellTheme.Micro));
+        }
+
+        Cost(body, frame.Cost);
+        body.AddChild(Wrapped(frame.Note, ShellTheme.Prose));
+
+        TakeButton(body, "USE THIS FRAME", enabled: !isCurrent && !Locked, () => FrameChosen?.Invoke(frame));
+    }
+
+    /// <summary>
+    /// A fitting's statistics: its picture and name, its readings as the change it makes to the frame
+    /// (<c>Delta</c>), what taking it would change against what is fitted now, its build cost against
+    /// the vessel's stock, its note, and FIT. <c>CLEAR SOCKET</c> shows what emptying would change.
+    /// </summary>
+    private void FittingDetails(string? id)
+    {
+        var fitting = LoadoutCatalog.Fitting(id);
+        var fitted = LoadoutCatalog.Fitting(_fitted);
+        var isFitted = id == _fitted;
+
+        var box = BoxSection.Create(isFitted ? "Equipped" : "Selected", out var body);
+        _details!.AddChild(box);
 
         if (fitting is null)
         {
-            body.AddChild(Wrapped("EMPTY SOCKET — NOTHING FITTED", ShellTheme.Note));
-            _equippedCostLines = Array.Empty<ItemCost>();
-            return box;
+            body.AddChild(Wrapped(isFitted ? "EMPTY SOCKET — NOTHING FITTED" : "CLEAR SOCKET — LEAVE IT EMPTY", ShellTheme.Note));
+        }
+        else
+        {
+            Head(body, LoadoutCatalog.FittingArtPath(fitting.Id), fitting.Label, wide: false);
+
+            foreach (var (header, read) in StatFormat.Columns)
+            {
+                body.AddChild(BoxSection.Row(header, StatFormat.Signed(read(fitting.Delta))));
+            }
         }
 
+        if (!isFitted)
+        {
+            Change(body, "AGAINST WHAT IS FITTED", StatFormat.Change((fitting?.Delta ?? default) - (fitted?.Delta ?? default)));
+        }
+
+        if (fitting is not null)
+        {
+            Cost(body, fitting.Cost);
+            body.AddChild(Wrapped(fitting.Note, ShellTheme.Prose));
+        }
+
+        TakeButton(body, fitting is null ? "CLEAR SOCKET" : "FIT", enabled: !isFitted && !Locked, () => FittingChosen?.Invoke(id));
+    }
+
+    private static void Head(VBoxContainer body, string art, string label, bool wide)
+    {
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         body.AddChild(head);
 
-        head.AddChild(LineArtThumb.Create(LoadoutCatalog.FittingArtPath(fitting.Id), 48, ShellPalette.Projection));
+        head.AddChild(wide
+            ? LineArtThumb.Create(art, new Vector2(96, 58), ShellPalette.Projection)
+            : LineArtThumb.Create(art, 48, ShellPalette.Projection));
 
-        var name = Wrapped(fitting.Label, ShellTheme.Strong);
+        var name = Wrapped(label, ShellTheme.Strong);
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(name);
+    }
 
-        foreach (var (header, read) in StatFormat.Columns)
+    private static void Change(VBoxContainer body, string caption, string change)
+    {
+        body.AddChild(ShellTheme.Text(caption, ShellTheme.Caption));
+        body.AddChild(Wrapped(change, ShellTheme.Micro));
+    }
+
+    private void Cost(VBoxContainer body, IReadOnlyList<ItemCost> cost)
+    {
+        _detailCostLines = cost;
+        _detailCost = new CostBox(_stock);
+        body.AddChild(_detailCost);
+    }
+
+    private static void TakeButton(VBoxContainer body, string text, bool enabled, Action take)
+    {
+        var button = new Button
         {
-            body.AddChild(BoxSection.Row(header, StatFormat.Signed(read(fitting.Delta))));
-        }
-
-        _equippedCostLines = fitting.Cost;
-        _equippedCost = new CostBox(_stock);
-        body.AddChild(_equippedCost);
-
-        var note = Wrapped(fitting.Note, ShellTheme.Prose);
-        body.AddChild(note);
-
-        return box;
+            Text = text,
+            Disabled = !enabled,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ShrinkEnd,
+        };
+        ShellTheme.ApplyGlass(button);
+        button.Pressed += () => Later(take);
+        body.AddChild(button);
     }
 
     /// <summary>
-    /// Runs a press's consequence once input handling is over. Every press here changes what the
-    /// panel lists, so acted on at once it would remove the row being pressed from the tree inside
-    /// its own input handler, and the hover it loses there would clear a preview in the middle of the
-    /// refresh the press started.
+    /// Runs a press's consequence once input handling is over. Every press that takes a choice
+    /// changes what the panel lists, so acted on at once it would remove the row or button being
+    /// pressed from the tree inside its own input handler.
     /// </summary>
     private static void Later(Action action) => Callable.From(action).CallDeferred();
 

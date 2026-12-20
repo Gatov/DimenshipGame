@@ -11,9 +11,9 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The loadout composer: a template library on the left, the frame drawn with a box per socket in
-/// the middle, and in the side zone a panel of its own (<see cref="LoadoutSidePanel"/>, issue #93)
-/// that lists the template's fittings, or, with a socket selected, what is fitted there and the
-/// fittings the socket accepts, previewing each on the strip before it is chosen.
+/// the middle, and in the side zone a panel of its own (<see cref="LoadoutSidePanel"/>, issue #93):
+/// the template's overview and the frames it could be built on, or, with a socket selected, the
+/// fittings the socket accepts, each with the statistics of the one highlighted before it is taken.
 /// <para>
 /// <b>This is a concept mock.</b> It composes loadout templates and nothing builds them. There is
 /// no robot, no socket storage, no refit, no production order and no persistence — a template
@@ -72,12 +72,6 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// refresh reaching a freed panel would be an error after every view switch.
     /// </summary>
     private LoadoutSidePanel? _side;
-
-    /// <summary>
-    /// A copy of the template with the previewed candidate fitted, or null. Never the template
-    /// itself: a preview that could reach the template could reach the undo stack.
-    /// </summary>
-    private LoadoutDraft? _preview;
 
     /// <summary>
     /// Whether the details drawer is open. Session-local by being static: the shell frees a focus
@@ -167,8 +161,6 @@ public sealed partial class LoadoutsFocus : PanelBase
             BackRequested = () => SelectSocket(NoSocket),
             FrameChosen = SwapFrame,
             FittingChosen = fitting => Choose(_socket, fitting),
-            Previewed = fitting => Preview(_socket, fitting),
-            PreviewCleared = ClearPreview,
         };
 
         context.Actions.SideLent(_side);
@@ -393,7 +385,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         _undo.Clear();
         _redo.Clear();
         _baseline = Current?.Clone();
-        _preview = null;
 
         Rebuild();
     }
@@ -443,9 +434,6 @@ public sealed partial class LoadoutsFocus : PanelBase
         {
             return;
         }
-
-        // A preview belongs to the socket it was made on.
-        _preview = null;
 
         _socket = socket;
         Rebuild();
@@ -554,10 +542,11 @@ public sealed partial class LoadoutsFocus : PanelBase
         RefreshSide();
 
         var rollup = LoadoutRollup.Of(template);
-        var preview = _preview is null ? null : LoadoutRollup.Of(_preview);
 
         _supply = Supply();
-        _strip.Refresh(rollup, preview, _supply);
+        // No preview: the strip is shown only while no socket is selected, and a candidate's change
+        // reads in the side panel's statistics under the list instead.
+        _strip.Refresh(rollup, null, _supply);
         _rollup.Refresh(rollup);
         _cost.Refresh(rollup.Cost, _supply);
 
@@ -713,7 +702,6 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         template.Fitted[socket] = fitting;
         _socket = socket;
-        _preview = null;
 
         if (changed)
         {
@@ -723,35 +711,5 @@ public sealed partial class LoadoutsFocus : PanelBase
         {
             RefreshReadouts();
         }
-    }
-
-    private void Preview(int socket, string? fitting)
-    {
-        if (Locked || Current is not { } template || socket < 0 || socket >= template.Fitted.Count)
-        {
-            return;
-        }
-
-        if (template.Fitted[socket] == fitting)
-        {
-            ClearPreview();
-            return;
-        }
-
-        var copy = template.Clone();
-        copy.Fitted[socket] = fitting;
-        _preview = copy;
-        RefreshReadouts();
-    }
-
-    private void ClearPreview()
-    {
-        if (_preview is null)
-        {
-            return;
-        }
-
-        _preview = null;
-        RefreshReadouts();
     }
 }

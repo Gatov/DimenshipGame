@@ -32,6 +32,7 @@ public sealed partial class PickerRow : PanelContainer
 
     private Label? _subline;
     private bool _hot;
+    private bool _selected;
 
     /// <param name="wrap">
     /// Whether the name and the subline wrap rather than cutting with an ellipsis: a popover can be as
@@ -55,13 +56,38 @@ public sealed partial class PickerRow : PanelContainer
 
     public Action? Left { get; set; }
 
+    /// <summary>
+    /// The row's commitment: a click, or with <see cref="SelectFirst"/> a double-click; <c>Enter</c>
+    /// on a focused row either way.
+    /// </summary>
     public Action? Chosen { get; set; }
+
+    /// <summary>A single click on a <see cref="SelectFirst"/> row: it is selected, and nothing is committed.</summary>
+    public Action? Picked { get; set; }
+
+    /// <summary>
+    /// Whether a single click selects the row rather than choosing it, for a list whose rows are read
+    /// before one is taken (Robotics' side panel, whose statistics follow the selected row). A
+    /// double-click or <c>Enter</c> still chooses. A popover's rows choose on a click, as they always did.
+    /// </summary>
+    public bool SelectFirst { get; init; }
 
     public bool Current => _choice.Current;
 
+    /// <summary>Draws the row as selected, lit as a hovered row is, until told otherwise.</summary>
+    public void SetSelected(bool selected)
+    {
+        _selected = selected;
+
+        if (IsNodeReady())
+        {
+            AddThemeStyleboxOverride("panel", Chrome(hot: _hot || _selected));
+        }
+    }
+
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Chrome(hot: false));
+        AddThemeStyleboxOverride("panel", Chrome(hot: _selected));
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
@@ -155,10 +181,21 @@ public sealed partial class PickerRow : PanelContainer
 
     public override void _GuiInput(InputEvent @event)
     {
-        var pressed = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-            || @event.IsActionPressed("ui_accept");
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+        {
+            // The first click of a double-click selects too, so the second only has to choose.
+            if (SelectFirst && !click.DoubleClick)
+            {
+                if (_choice.Enabled)
+                {
+                    Picked?.Invoke();
+                }
 
-        if (!pressed)
+                AcceptEvent();
+                return;
+            }
+        }
+        else if (!@event.IsActionPressed("ui_accept"))
         {
             return;
         }
@@ -199,7 +236,7 @@ public sealed partial class PickerRow : PanelContainer
         }
 
         _hot = false;
-        AddThemeStyleboxOverride("panel", Chrome(hot: false));
+        AddThemeStyleboxOverride("panel", Chrome(hot: _selected));
         if (_sublineOnHover && _subline is not null)
         {
             _subline.Visible = false;
