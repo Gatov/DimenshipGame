@@ -75,6 +75,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
     private LoadoutDraft? _template;
     private FrameDef? _frame;
     private SocketDef? _socketDef;
+    private int _socketIndex = None;
     private string? _fitted;
     private IReadOnlyList<string?> _fittingIds = Array.Empty<string?>();
 
@@ -111,14 +112,16 @@ public sealed partial class LoadoutSidePanel : PanelBase
         var scroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            // The bar's width is kept whether or not it is shown: a bar appearing as a taller frame's
+            // statistics were hovered narrowed the whole panel, and every reading in it moved.
+            VerticalScrollMode = ScrollContainer.ScrollMode.Reserve,
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         AddChild(scroll);
 
-        // A gutter for the scroll bar, so a reading flush right is never drawn under it.
+        // A gutter beside the scroll bar, so a reading flush right never touches it.
         var gutter = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceMd);
+        gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceSm);
         scroll.AddChild(gutter);
 
         var sections = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -246,8 +249,8 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// <c>KEEPS tool · sensor · power — DROPS investigation</c>: the socket ids whose fittings a swap
-    /// carries, then the ids of fitted sockets it loses (<see cref="LoadoutDraft.CarryOver"/>'s rule,
+    /// <c>KEEPS TOOL · SENSOR · POWER — DROPS INVESTIGATION</c>: the socket ids whose fittings a swap
+    /// carries, then the ids of fitted sockets it loses, upper-cased with the rest of the line (<see cref="LoadoutDraft.CarryOver"/>'s rule,
     /// read out rather than discovered).
     /// </summary>
     public static string CarryOverLine(FrameDef from, IReadOnlyList<string?> fitted, FrameDef to)
@@ -256,12 +259,12 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         var kept = to.Sockets
             .Where((_, i) => carried[i] is not null)
-            .Select(socket => socket.Id)
+            .Select(socket => socket.Id.ToUpperInvariant())
             .ToList();
 
         var dropped = from.Sockets
-            .Where((socket, i) => i < fitted.Count && fitted[i] is not null && !kept.Contains(socket.Id))
-            .Select(socket => socket.Id)
+            .Where((socket, i) => i < fitted.Count && fitted[i] is not null && !kept.Contains(socket.Id.ToUpperInvariant()))
+            .Select(socket => socket.Id.ToUpperInvariant())
             .ToList();
 
         if (kept.Count == 0 && dropped.Count == 0)
@@ -281,6 +284,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
     private void Frames(FrameDef current, LoadoutDraft template)
     {
         _socketDef = null;
+        _socketIndex = None;
 
         var available = BoxSection.Create("Available frames", out var rows);
         _column.AddChild(available);
@@ -313,6 +317,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
     private void Socket(FrameDef frame, LoadoutDraft template, int socket)
     {
         _socketDef = frame.Sockets[socket];
+        _socketIndex = socket;
         _fitted = socket < template.Fitted.Count ? template.Fitted[socket] : null;
         _fittingIds = LoadoutCatalog.OfKind(_socketDef.Kind).Select(f => (string?)f.Id).Append(null).ToList();
 
@@ -358,14 +363,29 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
             // Greyed when it can never be taken, yet still highlighted to be read.
             Muted = Locked,
-            Previewed = () => Hover(index),
-            Left = () => Unhover(index),
+            Entered = () => Hover(index),
+            Exited = () => Unhover(index),
             Picked = () => Pick(index),
             Chosen = () => Take(take),
         };
 
         _rows.Add(row);
         rows.AddChild(row);
+    }
+
+    /// <summary>
+    /// Gives the keyboard focus to the marked row, so a keyboard player who pressed <c>Enter</c> on a
+    /// socket's box is in its list at once rather than a Tab through the console away. The arrow keys
+    /// then move through the rows, each one's statistics following, and <c>Enter</c> takes it.
+    /// </summary>
+    public void FocusList()
+    {
+        var selected = _picked != None ? _picked : Resting;
+        var row = selected >= 0 && selected < _rows.Count && _rows[selected].FocusMode == FocusModeEnum.All
+            ? _rows[selected]
+            : _rows.FirstOrDefault(r => r.FocusMode == FocusModeEnum.All);
+
+        row?.GrabFocus();
     }
 
     private void Take(Action take)
@@ -427,9 +447,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// Marks the clicked row (else what the template has now) as selected, and draws the highlighted
-    /// choice's statistics under the list. Redraws nothing when the highlight has not moved, since a
-    /// hover and a focus can both report one row.
+    /// Marks the clicked row (else what the template has now), and draws the highlighted choice's
+    /// statistics under the list. Redraws nothing when the highlight has not moved, since a hover and a
+    /// focus can both report one row.
     /// </summary>
     private void ShowDetails()
     {
@@ -441,7 +461,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         var index = Highlighted;
 
-        if (_details is null || index == _detailed)
+        if (_details is null || _template is null || index == _detailed)
         {
             return;
         }
@@ -455,58 +475,73 @@ public sealed partial class LoadoutSidePanel : PanelBase
         {
             if (index >= 0 && index < LoadoutCatalog.Frames.Count && _frame is not null)
             {
-                FrameDetails(LoadoutCatalog.Frames[index], _frame);
+                FrameDetails(_template, LoadoutCatalog.Frames[index], _frame);
             }
         }
         else if (index >= 0 && index < _fittingIds.Count)
         {
-            FittingDetails(_fittingIds[index]);
+            FittingDetails(_template, _fittingIds[index]);
         }
 
         _detailCost?.Refresh(_detailCostLines, null);
     }
 
     /// <summary>
-    /// A frame's statistics: its picture and name, its socket count, its <c>Baseline</c> (the readings
-    /// with every socket empty), what a swap to it would change and carry, its build cost against the
-    /// vessel's stock, its note, and USE THIS FRAME.
+    /// A frame's statistics: USE THIS FRAME first, then its picture and name, what the bot would read
+    /// on it with its fittings carried over (ON THIS BOT, now → with it), what the frame gives with
+    /// every socket empty (its <c>Baseline</c>), what a swap would keep and drop, its build cost against
+    /// the vessel's stock, and its note.
     /// </summary>
-    private void FrameDetails(FrameDef frame, FrameDef current)
+    private void FrameDetails(LoadoutDraft template, FrameDef frame, FrameDef current)
     {
         var isCurrent = frame.Id == current.Id;
+
+        Take(
+            "USE THIS FRAME",
+            isCurrent ? "THE CURRENT FRAME" : Locked ? LockedCaption : null,
+            () => FrameChosen?.Invoke(frame));
+
         var box = BoxSection.Create(isCurrent ? "Current frame" : "Selected frame", out var body);
         _details!.AddChild(box);
 
         Head(body, LoadoutCatalog.FrameArtPath(frame.Id), frame.Label, wide: true);
-        body.AddChild(Wrapped($"{frame.Sockets.Count} SOCKETS · BASELINE WITH EVERY SOCKET EMPTY", ShellTheme.Caption));
+        body.AddChild(Wrapped($"{frame.Sockets.Count} SOCKETS", ShellTheme.Caption));
 
-        foreach (var (header, read) in StatFormat.Columns)
+        LoadoutDraft? with = null;
+        if (!isCurrent)
         {
-            body.AddChild(BoxSection.Row(header, StatFormat.Plain(read(frame.Baseline))));
+            with = template.Clone();
+            with.Refit(current, frame);
         }
 
-        if (!isCurrent && _template is not null)
+        OnThisBot(body, template, with);
+
+        Part(body, "THE FRAME, EVERY SOCKET EMPTY", frame.Baseline);
+
+        if (!isCurrent)
         {
-            Change(body, "AGAINST THE CURRENT FRAME", StatFormat.Change(frame.Baseline - current.Baseline));
-            body.AddChild(Wrapped(CarryOverLine(current, _template.Fitted, frame), ShellTheme.Micro));
+            body.AddChild(Wrapped(CarryOverLine(current, template.Fitted, frame), ShellTheme.Micro));
         }
 
         Cost(body, frame.Cost);
         body.AddChild(Wrapped(frame.Note, ShellTheme.Prose));
-
-        TakeButton(body, "USE THIS FRAME", enabled: !isCurrent && !Locked, () => FrameChosen?.Invoke(frame));
     }
 
     /// <summary>
-    /// A fitting's statistics: its picture and name, its readings as the change it makes to the frame
-    /// (<c>Delta</c>), what taking it would change against what is fitted now, its build cost against
-    /// the vessel's stock, its note, and FIT. <c>CLEAR SOCKET</c> shows what emptying would change.
+    /// A fitting's statistics: FIT first, then its picture and name, what the bot would read with it in
+    /// this socket (ON THIS BOT, now → with it), what the fitting gives (its <c>Delta</c>), its build
+    /// cost against the vessel's stock, and its note. <c>CLEAR SOCKET</c> shows the bot with the socket
+    /// emptied. The change against what is fitted is not repeated here: the row already says it.
     /// </summary>
-    private void FittingDetails(string? id)
+    private void FittingDetails(LoadoutDraft template, string? id)
     {
         var fitting = LoadoutCatalog.Fitting(id);
-        var fitted = LoadoutCatalog.Fitting(_fitted);
         var isFitted = id == _fitted;
+
+        Take(
+            fitting is null ? "CLEAR SOCKET" : $"FIT {fitting.Label.ToUpperInvariant()}",
+            isFitted ? (fitting is null ? "THE SOCKET IS EMPTY" : "FITTED NOW") : Locked ? LockedCaption : null,
+            () => FittingChosen?.Invoke(id));
 
         var box = BoxSection.Create(isFitted ? "Equipped" : "Selected", out var body);
         _details!.AddChild(box);
@@ -518,25 +553,108 @@ public sealed partial class LoadoutSidePanel : PanelBase
         else
         {
             Head(body, LoadoutCatalog.FittingArtPath(fitting.Id), fitting.Label, wide: false);
-
-            foreach (var (header, read) in StatFormat.Columns)
-            {
-                body.AddChild(BoxSection.Row(header, StatFormat.Signed(read(fitting.Delta))));
-            }
         }
 
-        if (!isFitted)
+        LoadoutDraft? with = null;
+        if (!isFitted && _socketIndex >= 0 && _socketIndex < template.Fitted.Count)
         {
-            Change(body, "AGAINST WHAT IS FITTED", StatFormat.Change((fitting?.Delta ?? default) - (fitted?.Delta ?? default)));
+            with = template.Clone();
+            with.Fitted[_socketIndex] = id;
         }
+
+        OnThisBot(body, template, with);
 
         if (fitting is not null)
         {
+            Part(body, "THE FITTING ITSELF", fitting.Delta);
             Cost(body, fitting.Cost);
             body.AddChild(Wrapped(fitting.Note, ShellTheme.Prose));
         }
+    }
 
-        TakeButton(body, fitting is null ? "CLEAR SOCKET" : "FIT", enabled: !isFitted && !Locked, () => FittingChosen?.Invoke(id));
+    /// <summary>
+    /// The choice's command, at the top of its statistics so it stands straight under the list:
+    /// a statistics section above it that changed height with each hover would move it away from a
+    /// pointer travelling down to it. Where the choice cannot be taken there is no button at all, only
+    /// the reason, because a disabled button read almost as an enabled one.
+    /// </summary>
+    private void Take(string text, string? refusal, Action take)
+    {
+        if (refusal is not null)
+        {
+            var reason = Wrapped(refusal, ShellTheme.Caption);
+            reason.HorizontalAlignment = HorizontalAlignment.Center;
+            _details!.AddChild(reason);
+            return;
+        }
+
+        var button = new Button
+        {
+            Text = text,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
+        ShellTheme.ApplyGlass(button);
+        button.AddThemeStyleboxOverride("normal", ShellTheme.Card(selected: true));
+        button.Pressed += () => Later(take);
+        _details!.AddChild(button);
+    }
+
+    /// <summary>
+    /// ON THIS BOT: the bot's power budget and stat totals now, and, for a choice not yet taken, what
+    /// they would be with it (<c>580 / 600 → 600 / 600</c>), rolled up from a copy of the template,
+    /// never the template, so a look can never become an edit. The verdict is said in words, in the
+    /// fault colour when the choice would put the bot over budget, so a template can be brought back
+    /// under budget from a socket without returning to the overview.
+    /// </summary>
+    private static void OnThisBot(VBoxContainer body, LoadoutDraft template, LoadoutDraft? with)
+    {
+        var now = LoadoutRollup.Of(template);
+        var after = with is null ? null : LoadoutRollup.Of(with);
+        var shown = after ?? now;
+
+        body.AddChild(ShellTheme.Text("ON THIS BOT", ShellTheme.Caption));
+
+        var power = after is null
+            ? $"{now.Draw} / {now.Supply}"
+            : $"{now.Draw} / {now.Supply} → {after.Draw} / {after.Supply}";
+        body.AddChild(BoxSection.Row(
+            "POWER", power, shown.Draw > shown.Supply ? ShellPalette.StateFault : null));
+
+        var verdict = after is null || after.Verdict == now.Verdict
+            ? VerdictWords(shown)
+            : $"{VerdictWords(now)} → {VerdictWords(after)}";
+        var line = Wrapped(verdict, ShellTheme.Micro);
+        line.AddThemeColorOverride("font_color", VerdictText.Colour(shown.Verdict));
+        body.AddChild(line);
+
+        foreach (var (header, read) in StatFormat.Columns)
+        {
+            if (header == "POWER")
+            {
+                continue;
+            }
+
+            var before = read(now.Totals);
+            var value = after is null || read(after.Totals) == before
+                ? StatFormat.Reading(before)
+                : $"{StatFormat.Reading(before)} → {StatFormat.Reading(read(after.Totals))}";
+            body.AddChild(BoxSection.Row(header, value));
+        }
+    }
+
+    private static string VerdictWords(Rollup rollup) =>
+        rollup.Verdict == Verdict.OverBudget ? $"OVER BUDGET BY {rollup.Draw - rollup.Supply}" : VerdictText.Of(rollup.Verdict);
+
+    /// <summary>
+    /// What the part gives on its own, on one line naming only the stats it touches, signed as a
+    /// contribution is (<see cref="StatFormat.Summary"/>), so a frame's and a fitting's read alike.
+    /// </summary>
+    private static void Part(VBoxContainer body, string caption, StatBlock stats)
+    {
+        body.AddChild(ShellTheme.Text(caption, ShellTheme.Caption));
+        body.AddChild(Wrapped(StatFormat.Summary(stats), ShellTheme.Micro));
     }
 
     private static void Head(VBoxContainer body, string art, string label, bool wide)
@@ -554,31 +672,11 @@ public sealed partial class LoadoutSidePanel : PanelBase
         head.AddChild(name);
     }
 
-    private static void Change(VBoxContainer body, string caption, string change)
-    {
-        body.AddChild(ShellTheme.Text(caption, ShellTheme.Caption));
-        body.AddChild(Wrapped(change, ShellTheme.Micro));
-    }
-
     private void Cost(VBoxContainer body, IReadOnlyList<ItemCost> cost)
     {
         _detailCostLines = cost;
         _detailCost = new CostBox(_stock);
         body.AddChild(_detailCost);
-    }
-
-    private static void TakeButton(VBoxContainer body, string text, bool enabled, Action take)
-    {
-        var button = new Button
-        {
-            Text = text,
-            Disabled = !enabled,
-            FocusMode = FocusModeEnum.None,
-            SizeFlagsHorizontal = SizeFlags.ShrinkEnd,
-        };
-        ShellTheme.ApplyGlass(button);
-        button.Pressed += () => Later(take);
-        body.AddChild(button);
     }
 
     /// <summary>

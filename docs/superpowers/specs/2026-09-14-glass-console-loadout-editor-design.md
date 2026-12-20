@@ -275,8 +275,8 @@ closes and the box stays selected.
 ### 10. Preview is a rollup of a copy, never an edit
 
 > **Amended 2026-12-20 (Decision 16):** no preview reaches the strip any more. A candidate's effect
-> reads in the side panel's statistics, as the change it would make against what is fitted, and
-> nothing there touches the template until FIT.
+> on the bot reads in the side panel's statistics (ON THIS BOT, rolled up from a copy, as here), and
+> nothing there touches the template until it is taken.
 
 Hovering or keyboard-focusing a picker row — `CLEAR SOCKET` included — previews it. The composer
 clones the template, applies the candidate, and runs `LoadoutRollup.Of` on the clone. The template
@@ -354,9 +354,11 @@ cleared when the selection changes.
 
 ### 14. Keyboard
 
-> **Amended 2026-12-20 (Decision 16):** `Enter` on a box selects its socket, and its candidates are
-> rows in the side panel, reached with `Tab`. `Esc` with a socket selected and no popover up clears
-> the selection, back to the template's overview, before the shell's "release focus".
+> **Amended 2026-12-20 (Decision 16):** no popover is left on the stage. `Enter` on a box selects
+> its socket and moves the keyboard focus into the side panel's list (Tab would reach it only after
+> the console); the arrow keys move through the rows, each one's statistics following, and `Enter`
+> takes one. `Esc` in the list returns to the socket's box, and `Esc` on the box clears the selection,
+> back to the template's overview, before the shell's "release focus".
 
 Fitting boxes take focus in socket declaration order (`Tab`, arrow keys). `Enter` opens the picker,
 arrow keys move through its rows (previewing as they go), `Enter` chooses, `Esc` closes. `Delete`
@@ -405,16 +407,26 @@ following the stage's selection:
   fitting's statistics.
 - **The highlighted choice is not what is fitted.** The statistics follow the row under the pointer or
   keyboard focus, else the row last clicked, else what the template has now (the current frame, the
-  fitted fitting). A single click only highlights; **FIT** / **USE THIS FRAME** under the statistics,
-  a double-click or `Enter` takes it, as one undo step. The statistics are a frame's `Baseline` (its
-  readings with every socket empty) or a fitting's `Delta`, the change taking it would make against
-  what the template has now (`StatFormat.Change`; a frame also its carry-over line), its build cost
-  against the vessel's stock (a `CostBox` over the shared `VesselStock`), and its note. The section
-  reads EQUIPPED or CURRENT FRAME for what the template has, SELECTED otherwise. It stands **under**
-  the list: a section above it that changed height with each hover would move the row under the
-  pointer, and the row then under it would change what the section showed. Decision 10's preview on
-  the strip is gone with it, since the strip is hidden while a socket's candidates are listed; the
-  statistics' change line is where a candidate's effect reads now.
+  fitted fitting). The hovered row is drawn with the accent hairline, the clicked or fitted one with
+  `ShellTheme.CardMarked` (a projection-coloured bar down its left edge), so the two never look alike.
+  A single click only highlights; **FIT …** / **CLEAR SOCKET** / **USE THIS FRAME**, a double-click or
+  `Enter` takes it, as one undo step.
+- **The statistics** stand under the list, the take button first, as wide as the zone: below the
+  statistics it moved as the pointer crossed the rows on its way down, each one changing the section's
+  height. Where the choice cannot be taken (it is what the template has, or the bot is recipe-bound)
+  there is no button, only the reason in words: a disabled button read almost as an enabled one. Then
+  **ON THIS BOT**, the bot's power budget, verdict and stat totals now and, for a choice not yet
+  taken, with it (`580 / 600 → 600 / 600`, `COMPLETE → OVER BUDGET BY 20` in the fault colour),
+  rolled up from a copy of the template, so a template over budget can be fixed from a socket without
+  returning to the overview. Then what the part gives on its own on one line (a fitting's `Delta`, a
+  frame's `Baseline`, both through `StatFormat.Summary`, signed as contributions are), a frame's
+  carry-over line, its build cost against the vessel's stock (a `CostBox` over the shared
+  `VesselStock`, whose lines name the item by its catalog label), and its note. The change against
+  what is fitted is not repeated: the row's own line says it. A zero is `—` throughout the panel and
+  the overview (`StatFormat.Reading`). The scroll bar's width is reserved, so the panel does not
+  narrow when a taller choice makes it appear. The section reads EQUIPPED or CURRENT FRAME for what
+  the template has, SELECTED otherwise. Decision 10's preview on the strip is gone: the strip is
+  hidden whenever candidates are listed, and ON THIS BOT is where a candidate's effect reads.
 - **A recipe-bound bot** lists its frames and its sockets' candidates under `FACTORY RECIPE · LOCKED`,
   greyed as a disabled row is (`PickerRow.Muted`), because none can be taken. They can still be
   highlighted and read, but FIT and USE THIS FRAME are disabled and a double-click does nothing.
@@ -450,7 +462,7 @@ are engine-free and carry no invented content:
 | `FrameArtSerializer`, `FrameArt` DTOs | `Dimenship.Shell` | Yes |
 | `StageGeometry` | `Dimenship.Shell` | Yes |
 | `LoadoutCatalog`, `LoadoutModel`, `LoadoutRollup` (renamed and extended) | Godot | No — invented content, per the mock spec |
-| `LoadoutStage`, `FittingBox`, the leader layer, `LoadoutSidePanel`, `PickerRow`, the frame chooser, `LoadoutStrip`, `BudgetBar` | Godot | No — verified in the editor |
+| `LoadoutStage`, `FittingBox`, the leader layer, `LoadoutSidePanel`, `PickerRow`, `LoadoutStrip`, `BudgetBar` | Godot | No — verified in the editor |
 | `projection.gdshader` | `dimenship/assets/` | No |
 
 The two Shell units describe placement and geometry in general and never name a frame, a socket or

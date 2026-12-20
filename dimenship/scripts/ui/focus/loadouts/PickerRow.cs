@@ -52,9 +52,11 @@ public sealed partial class PickerRow : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
     }
 
-    public Action? Previewed { get; set; }
+    /// <summary>The row took the pointer or the keyboard focus: it is the one being looked at.</summary>
+    public Action? Entered { get; set; }
 
-    public Action? Left { get; set; }
+    /// <summary>The row lost the pointer and the focus it had taken.</summary>
+    public Action? Exited { get; set; }
 
     /// <summary>
     /// The row's commitment: a click, or with <see cref="SelectFirst"/> a double-click; <c>Enter</c>
@@ -84,20 +86,24 @@ public sealed partial class PickerRow : PanelContainer
 
     public bool Current => _choice.Current;
 
-    /// <summary>Draws the row as selected, lit as a hovered row is, until told otherwise.</summary>
+    /// <summary>
+    /// Marks the row as the one chosen in its list (<see cref="ShellTheme.CardMarked"/>) until told
+    /// otherwise. Drawn unlike a hovered row, so a list with one row marked and another hovered says
+    /// which is which.
+    /// </summary>
     public void SetSelected(bool selected)
     {
         _selected = selected;
 
         if (IsNodeReady())
         {
-            AddThemeStyleboxOverride("panel", Chrome(hot: _hot || _selected));
+            AddThemeStyleboxOverride("panel", Chrome());
         }
     }
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", Chrome(hot: _selected));
+        AddThemeStyleboxOverride("panel", Chrome());
 
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
@@ -218,8 +224,12 @@ public sealed partial class PickerRow : PanelContainer
         AcceptEvent();
     }
 
-    private StyleBoxFlat Chrome(bool hot) =>
-        _glass ? ShellTheme.GlassCard(selected: hot) : ShellTheme.Card(selected: hot);
+    /// <summary>Hovered or focused first, then marked, then plain.</summary>
+    private StyleBoxFlat Chrome() =>
+        _glass ? ShellTheme.GlassCard(selected: _hot)
+        : _hot ? ShellTheme.Card(selected: true)
+        : _selected ? ShellTheme.CardMarked()
+        : ShellTheme.Card(selected: false);
 
     private void Enter()
     {
@@ -229,13 +239,13 @@ public sealed partial class PickerRow : PanelContainer
         }
 
         _hot = true;
-        AddThemeStyleboxOverride("panel", Chrome(hot: true));
+        AddThemeStyleboxOverride("panel", Chrome());
         if (_sublineOnHover && _subline is not null)
         {
             _subline.Visible = true;
         }
 
-        Previewed?.Invoke();
+        Entered?.Invoke();
     }
 
     private void Exit()
@@ -246,12 +256,12 @@ public sealed partial class PickerRow : PanelContainer
         }
 
         _hot = false;
-        AddThemeStyleboxOverride("panel", Chrome(hot: _selected));
+        AddThemeStyleboxOverride("panel", Chrome());
         if (_sublineOnHover && _subline is not null)
         {
             _subline.Visible = false;
         }
 
-        Left?.Invoke();
+        Exited?.Invoke();
     }
 }

@@ -55,6 +55,9 @@ public sealed partial class LoadoutStage : Control
     /// <summary>A box took keyboard focus.</summary>
     public Action<int>? SocketFocused { get; set; }
 
+    /// <summary>A box was chosen from the keyboard (<c>Enter</c>), after <see cref="SocketChosen"/>.</summary>
+    public Action<int>? SocketKeyed { get; set; }
+
     /// <summary>
     /// The stage was clicked away from every box: the view clears the socket selection, and the side
     /// panel goes back to listing the fittings. A box takes its own click (<see cref="FittingBox"/>
@@ -126,6 +129,7 @@ public sealed partial class LoadoutStage : Control
                 var box = new FittingBox(i, frame.Sockets[i])
                 {
                     Chosen = index => SocketChosen?.Invoke(index),
+                    KeyChosen = index => SocketKeyed?.Invoke(index),
                     Focused = index => SocketFocused?.Invoke(index),
                 };
 
@@ -153,7 +157,9 @@ public sealed partial class LoadoutStage : Control
 
     private void Layout()
     {
-        if (_frame is null || _entry is null || !IsNodeReady())
+        // Not before the container has given the stage a size: laid out at 0x0, every box clamps onto
+        // every other, and the overlap check warned about the shipped frames on each visit.
+        if (_frame is null || _entry is null || !IsNodeReady() || Size.X <= 0 || Size.Y <= 0)
         {
             return;
         }

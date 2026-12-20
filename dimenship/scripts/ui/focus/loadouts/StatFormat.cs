@@ -74,6 +74,13 @@ public static class StatFormat
     public static string Plain(long value) => value.ToString();
 
     /// <summary>
+    /// A total as the side panel and the overview show it: unsigned, and an em dash for zero, as
+    /// <see cref="Signed"/> writes a zero. One zero for the whole panel, where a frame's 0 beside a
+    /// fitting's — read as two different nothings.
+    /// </summary>
+    public static string Reading(long value) => value == 0 ? "—" : value.ToString();
+
+    /// <summary>
     /// What a fitting contributes, on one line, naming only the stats it touches. The socket
     /// row has one line to say it in, so a fixed six-column layout would spend most of that line
     /// on dashes.

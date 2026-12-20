@@ -30,15 +30,19 @@ public enum AssembleState
 /// <summary>
 /// The template's overview: POWER BUDGET, STATS, BUILD COST, ASSEMBLE and a DETAILS toggle, stacked in
 /// Robotics' side panel (<see cref="LoadoutSidePanel"/>), which shows it while no socket is selected.
-/// It shows the template as it stands and, given a preview, what that candidate would change —
-/// hatched on the bar, and as <c>+n</c> / <c>−n</c> beside each stat and cost figure it moves. The
-/// panel hides it while a socket's candidates are listed, so a preview reaches it only through the
-/// view's own state.
 /// <para>
-/// It was a strip under the stage, one row wide. It moved into the side zone so the stage has the
-/// centre's whole height; the type keeps its name. The side zone is a fixed width (<see cref="ShellRoot.InspectorWidth"/>), so the
-/// sections are stacked and nothing here asks for width: the power readings trim, and a stat keeps a
-/// reserved width for its total and its delta whether or not one is shown.
+/// It was a strip under the stage, one row wide, and moved into the side zone so the stage has the
+/// centre's whole height; the type keeps its name. The side zone is a fixed width
+/// (<see cref="ShellRoot.InspectorWidth"/>), so the sections are stacked and nothing here asks for
+/// width. The six stats are rows in <see cref="StatFormat.Columns"/>'s order, POWER included, each
+/// name on the left and its total flush right, as the side panel's statistics and the cost column
+/// read; a zero is an em dash there and here (<see cref="StatFormat.Reading"/>). The bill is a
+/// <see cref="CostBox"/>, the same the statistics use.
+/// </para>
+/// <para>
+/// It shows the template as it stands and nothing else. It once previewed a hovered candidate too;
+/// the panel hides it whenever candidates are listed, and their effect on the bot reads in the
+/// panel's statistics instead (ON THIS BOT), so the preview's label and arithmetic are gone.
 /// </para>
 /// <para>
 /// Every state is said in words as well as colour: an over-budget template reads
@@ -49,15 +53,9 @@ public enum AssembleState
 /// </para>
 /// <para>
 /// For a recipe-bound template it also carries ASSEMBLE, which is built once and only shown or
-/// relabelled, like the stat cells. It holds no gate and sends no command: the view owns both, and
-/// this reports a press.
-/// </para>
-/// <para>
-/// The per-fitting attribution the old stat table showed is not lost: DETAILS opens it, unchanged,
-/// in a drawer over the stage.
-/// </para>
-/// <para>
-/// The stat cells are built once and only relabelled, because cells rebuilt on every refresh sat
+/// relabelled, like the stat rows. It holds no gate and sends no command: the view owns both, and
+/// this reports a press. DETAILS opens the per-fitting attribution, unchanged, in a drawer over the
+/// stage. The stat rows are built once and only relabelled, because rows rebuilt on every refresh sat
 /// beside the ones queued for freeing for a frame, doubling the section.
 /// </para>
 /// </summary>
@@ -67,9 +65,8 @@ public sealed partial class LoadoutStrip : PanelContainer
 
     private BudgetBar _bar = null!;
     private Label _reading = null!;
-    private Label _preview = null!;
-    private readonly List<(Label Total, Label Change)> _stats = new();
-    private VBoxContainer _cost = null!;
+    private readonly List<Label> _stats = new();
+    private CostBox _cost = null!;
     private Button _details = null!;
     private bool _detailsOpen;
     private VBoxContainer _assemble = null!;
@@ -106,30 +103,20 @@ public sealed partial class LoadoutStrip : PanelContainer
         _reading = Trimmed(ShellPalette.FontBody);
         power.AddChild(_reading);
 
-        _preview = Trimmed(ShellPalette.FontMicro);
-        _preview.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
-        power.AddChild(_preview);
-
         column.AddChild(ShellTheme.Divider());
 
         var stats = Section(column, "Stats");
 
-        var totalWidth = Width(TotalReserve, ShellPalette.FontBody);
-        var changeWidth = Width(ChangeReserve, ShellPalette.FontMicro);
-
-        foreach (var (header, icon, _) in StatFormat.Compact)
+        foreach (var (header, _) in StatFormat.Columns)
         {
-            stats.AddChild(StatCell(header, icon, totalWidth, changeWidth, out var total, out var change));
-            _stats.Add((total, change));
+            stats.AddChild(StatRow(header, out var total));
+            _stats.Add(total);
         }
 
         column.AddChild(ShellTheme.Divider());
 
-        var cost = Section(column, "Build Cost");
-
-        _cost = new VBoxContainer();
-        _cost.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-        cost.AddChild(_cost);
+        _cost = new CostBox(_stock);
+        column.AddChild(_cost);
 
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
@@ -232,55 +219,26 @@ public sealed partial class LoadoutStrip : PanelContainer
 
     /// <param name="supply">Where each input of a recipe-bound template's order comes from, or null
     /// for a template only composed, whose cost compares with the hold as before.</param>
-    public void Refresh(Rollup current, Rollup? preview, IReadOnlyList<InputSupply>? supply = null)
+    public void Refresh(Rollup current, IReadOnlyList<InputSupply>? supply = null)
     {
         if (!IsNodeReady())
         {
             return;
         }
 
-        _bar.Show(current.Supply, current.Draw, preview?.Supply, preview?.Draw);
+        _bar.Show(current.Supply, current.Draw, null, null);
 
         SetTrimmed(_reading, PowerReading(current));
         _reading.AddThemeColorOverride(
             "font_color", current.Draw > current.Supply ? ShellPalette.StateFault : ShellPalette.TextTitle);
-        SetTrimmed(_preview, preview is null ? string.Empty : PreviewReading(current, preview));
 
         for (var i = 0; i < _stats.Count; i++)
         {
-            var read = StatFormat.Compact[i].Read;
-            var value = read(current.Totals);
-            var change = preview is null ? 0 : read(preview.Totals) - value;
-
-            _stats[i].Total.Text = StatFormat.Plain(value);
-            _stats[i].Change.Text = change != 0 ? StatFormat.Signed(change) : string.Empty;
+            _stats[i].Text = StatFormat.Reading(StatFormat.Columns[i].Read(current.Totals));
         }
 
-        ShellTheme.Clear(_cost);
-
-        foreach (var (item, amount, change) in CostLines(current, preview))
-        {
-            var source = supply?.FirstOrDefault(s => s.Input.Item.Value == item);
-            var note = source switch
-            {
-                { Source: InputSource.Made } => (Labels.MadeFrom(source.MadeFrom), false),
-                { Source: InputSource.Short } => ("SHORT", true),
-                null when amount > _stock.Held(item) => ("SHORT", true),
-                _ => ((string Text, bool Warn)?)null,
-            };
-
-            _cost.AddChild(Cell(
-                string.Empty,
-                ("item", item),
-                Labels.Quantity(new ItemId(item), amount),
-                change != 0 ? (change > 0 ? "+" : string.Empty) + Labels.Quantity(new ItemId(item), change) : null,
-                note));
-        }
+        _cost.Refresh(current.Cost, supply);
     }
-
-    /// <summary>The widest total and change a stat cell keeps room for; the mock's totals run to four digits.</summary>
-    private const string TotalReserve = "00000";
-    private const string ChangeReserve = "+00000";
 
     private static Label Trimmed(int fontSize)
     {
@@ -300,102 +258,36 @@ public sealed partial class LoadoutStrip : PanelContainer
         label.TooltipText = text;
     }
 
-    private float Width(string sample, int fontSize) =>
-        Mathf.Ceil(GetThemeFont("font", "Label").GetStringSize(sample, HorizontalAlignment.Left, -1, fontSize).X);
-
     /// <summary>
-    /// One stat, with its total and change labels held open at a reserved width, so a preview's
-    /// delta appearing or a total gaining a digit relabels the cell without resizing it.
+    /// One stat: its name on the left and its total flush right, the shape of
+    /// <see cref="BoxSection.Row"/>, built once and relabelled. No icon: MASS has none, and five rows
+    /// with one and a sixth without stood out of line, while the name beside every number already says
+    /// what it is.
     /// </summary>
-    private static Control StatCell(string header, string? icon, float totalWidth, float changeWidth, out Label total, out Label change)
+    private static Control StatRow(string header, out Label total)
     {
-        var cell = new HBoxContainer();
-        cell.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
-        cell.AddChild(icon is null
-            ? new IconSlot(IconSlot.RowSize, ShellPalette.TextPrimary)
-            : new IconSlot("status", icon, IconSlot.RowSize, ShellPalette.TextPrimary));
-
-        // The name takes the rest of the row, so the totals of the stacked cells line up on the right.
-        var name = ShellTheme.Text(header, ShellTheme.Caption);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        cell.AddChild(name);
+        row.AddChild(ShellTheme.Text(header, ShellTheme.Caption));
 
         total = new Label
         {
-            CustomMinimumSize = new Vector2(totalWidth, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
-            ThemeTypeVariation = ShellTheme.Strong,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ThemeTypeVariation = ShellTheme.Value,
         };
-        cell.AddChild(total);
+        total.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
+        row.AddChild(total);
 
-        change = new Label
-        {
-            CustomMinimumSize = new Vector2(changeWidth, 0),
-            ThemeTypeVariation = ShellTheme.Micro,
-        };
-        cell.AddChild(change);
-
-        return cell;
+        return row;
     }
 
-    private static string PowerReading(Rollup rollup) =>
+    /// <summary>The power line, <c>580 / 600</c>, with OVER BUDGET or NO POWER SOURCE in words.</summary>
+    public static string PowerReading(Rollup rollup) =>
         rollup.Supply <= 0 ? $"NO POWER SOURCE — {rollup.Draw} / 0"
         : rollup.Draw > rollup.Supply ? $"{rollup.Draw} / {rollup.Supply} — OVER BUDGET BY {rollup.Draw - rollup.Supply}"
         : $"{rollup.Draw} / {rollup.Supply}";
-
-    /// <summary>
-    /// The preview's own reading, and — only when the candidate would change the verdict — what it
-    /// would change it to, in words.
-    /// </summary>
-    private static string PreviewReading(Rollup current, Rollup preview)
-    {
-        var line = $"PREVIEW {preview.Draw} / {preview.Supply}";
-
-        if (preview.Verdict == current.Verdict)
-        {
-            return line;
-        }
-
-        var verdict = preview.Verdict == Verdict.OverBudget
-            ? $"OVER BUDGET BY {preview.Draw - preview.Supply}"
-            : VerdictText.Of(preview.Verdict);
-
-        // The line already opens on PREVIEW; saying it twice spent a fixed-width line on the repeat.
-        return $"{line} · {verdict}";
-    }
-
-    /// <summary>
-    /// The current bill in its own order, then anything only the preview would add, each with the
-    /// change the preview makes to it. Zero-amount lines are kept while previewed so a fitting that
-    /// would remove an item's last line shows it going to zero rather than vanishing.
-    /// </summary>
-    private static IEnumerable<(string Item, long Amount, long Change)> CostLines(Rollup current, Rollup? preview)
-    {
-        var previewed = preview?.Cost.ToDictionary(line => line.ItemId, line => line.Amount)
-            ?? new Dictionary<string, long>();
-        var seen = new HashSet<string>();
-
-        foreach (var line in current.Cost)
-        {
-            seen.Add(line.ItemId);
-            var after = preview is null ? line.Amount : previewed.GetValueOrDefault(line.ItemId);
-            yield return (line.ItemId, line.Amount, after - line.Amount);
-        }
-
-        if (preview is null)
-        {
-            yield break;
-        }
-
-        foreach (var line in preview.Cost)
-        {
-            if (!seen.Contains(line.ItemId))
-            {
-                yield return (line.ItemId, 0, line.Amount);
-            }
-        }
-    }
 
     private static VBoxContainer Section(Container parent, string caption)
     {
@@ -407,49 +299,5 @@ public sealed partial class LoadoutStrip : PanelContainer
         column.AddChild(title);
 
         return column;
-    }
-
-    /// <param name="note">A word after the reading: <c>SHORT</c> in the warning colour, or where an
-    /// input comes from in the caption's, which is information and not a fault.</param>
-    private static Control Cell(
-        string header, (string Domain, string Name)? icon, string value, string? change, (string Text, bool Warn)? note)
-    {
-        var cell = new HBoxContainer();
-        cell.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-
-        if (header.Length > 0)
-        {
-            var name = ShellTheme.Text(header, ShellTheme.Caption);
-            cell.AddChild(name);
-        }
-
-        cell.AddChild(icon is { } glyph
-            ? new IconSlot(glyph.Domain, glyph.Name, IconSlot.RowSize, ShellPalette.TextPrimary)
-            : new IconSlot(IconSlot.RowSize, ShellPalette.TextPrimary));
-
-        // The quantity takes the rest of the row, so a SHORT or a source stands at the right edge.
-        var reading = ShellTheme.Text(value, ShellTheme.Strong);
-        reading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        cell.AddChild(reading);
-
-        if (change is not null)
-        {
-            var delta = ShellTheme.Text(change, ShellTheme.Micro);
-            cell.AddChild(delta);
-        }
-
-        if (note is { Warn: true } warn)
-        {
-            var warning = new Label { Text = warn.Text };
-            warning.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
-            warning.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-            cell.AddChild(warning);
-        }
-        else if (note is { } source)
-        {
-            cell.AddChild(ShellTheme.Text(source.Text, ShellTheme.Caption));
-        }
-
-        return cell;
     }
 }

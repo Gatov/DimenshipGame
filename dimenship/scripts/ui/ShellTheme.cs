@@ -323,6 +323,23 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A card marked as the one chosen in a list while another may be hovered: the projection colour,
+    /// with a thick bar down its left edge, so it never reads as the hovered card
+    /// (<see cref="Card"/> selected, an accent hairline all round). Robotics' side panel draws its
+    /// clicked or fitted row with it, and the hovered row, whose statistics are shown, with the accent.
+    /// </summary>
+    public static StyleBoxFlat CardMarked()
+    {
+        var box = Surface(ShellPalette.BgCard, ShellPalette.RadiusLg, ShellPalette.Projection);
+        box.BorderWidthLeft = MarkedEdgeWidth;
+        box.SetContentMarginAll(ShellPalette.SpaceMd);
+        return box;
+    }
+
+    /// <summary>The left bar of <see cref="CardMarked"/>: wide enough to read as a mark, not a border.</summary>
+    private const int MarkedEdgeWidth = 4;
+
+    /// <summary>
     /// A bare-hull slot's chrome (unfinished vessel spec, Decision 8): the recessed
     /// <see cref="ShellPalette.BgSlot"/> an unbuilt card stands in, edged with the
     /// <see cref="ShellPalette.Border"/> hairline, which is meant to vanish into what is around it, and
@@ -449,7 +466,8 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// A popover's chrome: the loadout composer's fitting picker and frame chooser. An opaque panel
+    /// A popover's chrome: the launch holoscreen's bay picker (the loadout composer's fitting picker and
+    /// frame chooser were popovers too, until Robotics listed both in its side panel). An opaque panel
     /// fill rather than glass, because a popover sits over the glowing frame art and a translucent
     /// one would put line art behind its text. The accent border ties it to the box it opened from,
     /// which is selected in the same colour.

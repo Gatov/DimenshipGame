@@ -100,6 +100,12 @@ public sealed partial class FittingBox : PanelContainer
     {
     }
 
+    /// <summary>
+    /// Raised with this box's socket index on <c>ui_accept</c> only, after <see cref="Chosen"/>: a
+    /// keyboard player's choice, which Robotics answers by moving the focus into its side panel's list.
+    /// </summary>
+    public Action<int>? KeyChosen { get; set; }
+
     /// <summary>Raised with this box's socket index on a click or <c>ui_accept</c>.</summary>
     public Action<int>? Chosen { get; set; }
 
@@ -197,6 +203,7 @@ public sealed partial class FittingBox : PanelContainer
         else if (@event.IsActionPressed("ui_accept"))
         {
             Chosen?.Invoke(_index);
+            KeyChosen?.Invoke(_index);
             AcceptEvent();
         }
     }

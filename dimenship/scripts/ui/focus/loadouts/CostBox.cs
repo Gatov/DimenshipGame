@@ -83,13 +83,17 @@ public sealed partial class CostBox : VBoxContainer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
-        // The item's own identifier is both the icon's filename and the caption, as the resource
-        // strip does it: one value, so the glyph and the word cannot disagree.
+        // The icon by the item's id, the caption by its catalog label (Labels.Item), as every other
+        // reading of an item names it. The raw id read ROBOT_FRAME, and the side zone cut it short.
         row.AddChild(new IconSlot("item", line.ItemId, IconSlot.RowSize, ShellPalette.TextPrimary));
 
+        var label = Labels.Item(new ItemId(line.ItemId));
         var name = new Label
         {
-            Text = line.ItemId.ToUpperInvariant(),
+            Text = label,
+            TooltipText = label,
+            // A label ignores the mouse by default, and the tooltip is where a name cut short is whole.
+            MouseFilter = MouseFilterEnum.Pass,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             ThemeTypeVariation = ShellTheme.Caption,

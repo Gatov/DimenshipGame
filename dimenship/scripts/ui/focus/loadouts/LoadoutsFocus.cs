@@ -238,8 +238,19 @@ public sealed partial class LoadoutsFocus : PanelBase
             // Before the shell sees it: ShellRoot._UnhandledInput takes Escape as "release focus",
             // and unhandled key input reaches this view first.
             // Back to the template's overview, before the shell takes Escape as "release focus".
+            // In two steps for a keyboard player: from the side panel's list back to the socket's box
+            // (focusing a box selects its socket, so the socket stays selected), then from the box
+            // back to the overview.
             case Key.Escape when _socket != NoSocket:
-                SelectSocket(NoSocket);
+                if (_side is not null && GetViewport().GuiGetFocusOwner() is { } owner && _side.IsAncestorOf(owner))
+                {
+                    _stage.FocusBox(_socket);
+                }
+                else
+                {
+                    SelectSocket(NoSocket);
+                }
+
                 AcceptEvent();
                 break;
 
@@ -286,6 +297,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         {
             SocketChosen = SelectSocket,
             SocketFocused = SelectSocket,
+            SocketKeyed = _ => _side?.FocusList(),
             BackgroundClicked = () => SelectSocket(NoSocket),
         };
         area.AddChild(_stage);
@@ -544,9 +556,9 @@ public sealed partial class LoadoutsFocus : PanelBase
         var rollup = LoadoutRollup.Of(template);
 
         _supply = Supply();
-        // No preview: the strip is shown only while no socket is selected, and a candidate's change
-        // reads in the side panel's statistics under the list instead.
-        _strip.Refresh(rollup, null, _supply);
+        // No preview: the strip is shown only while no socket is selected, and a candidate's effect on
+        // the bot reads in the side panel's statistics (ON THIS BOT) instead.
+        _strip.Refresh(rollup, _supply);
         _rollup.Refresh(rollup);
         _cost.Refresh(rollup.Cost, _supply);
 

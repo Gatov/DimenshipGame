@@ -109,8 +109,8 @@ public sealed partial class FittingPicker : StagePopover
             var index = i;
             var row = new PickerRow(_choices[i], _sublineOnHover, Glass)
             {
-                Previewed = () => Hovered?.Invoke(index),
-                Left = () => HoverLeft?.Invoke(),
+                Entered = () => Hovered?.Invoke(index),
+                Exited = () => HoverLeft?.Invoke(),
                 Chosen = () => Picked?.Invoke(index),
             };
 

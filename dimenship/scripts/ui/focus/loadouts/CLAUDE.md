@@ -33,8 +33,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`docs/superpowers/specs/2026-09-14-glass-console-loadout-editor-design.md`): `LoadoutStage` draws
   the frame's line art from `assets/loadouts/frames/`, rasterised at runtime and tinted and glowed
   by `projection.gdshader` from `ShellPalette.Projection`, with one `FittingBox` per socket joined to
-  its connector by a leader line. A box's click selects its socket and opens no popover. A preview rolls up a
-  **copy** of the template, never the template, so it cannot reach the undo stack. Box placement
+  its connector by a leader line. A box's click selects its socket and opens no popover. What a highlighted
+  choice would do to the bot (the side panel's ON THIS BOT) rolls up a **copy** of the template, never
+  the template, so it cannot reach the undo stack. Box placement
   lives in a JSON sidecar beside each frame SVG, read by `Dimenship.Shell`'s `FrameArtSerializer`;
   box positions are authored and **never moved automatically** — `StageGeometry.Problems` reports a
   collision instead — and a bad sidecar falls back for the whole frame to a plain column that names
@@ -44,24 +45,28 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **The side zone shows the stage's selection, not the Facility Inspector** (issue #93; the glass
   console spec, Decision 16). While no socket is selected (`LoadoutsFocus._socket` is `NoSocket` on
   entry, after a template or frame change, after `Esc`, after a click on the bare stage and after
-  `← OVERVIEW`) `LoadoutSidePanel` shows the overview: `LoadoutStrip` (power budget, stats, build
-  cost, ASSEMBLE, DETAILS) stacked vertically, then AVAILABLE FRAMES (drawing, socket count,
-  `CarryOverLine`). With a socket selected the strip is hidden and the panel lists AVAILABLE FOR THIS
-  SOCKET (`SocketChoices`, then `CLEAR SOCKET`). Either list is followed by the **highlighted
-  choice's statistics**: the hovered or focused row, else the one last clicked (`PickerRow.SelectFirst`:
-  a click highlights, a double-click or `Enter` takes), else what the template has now. They are a
-  frame's `Baseline` or a fitting's `Delta`, the change against what the template has now
-  (`StatFormat.Change`), a `CostBox` over the shared `VesselStock`, the note, and FIT / USE THIS
-  FRAME, which goes through the view's `Choose` / `SwapFrame`. They stand under the list so a hover
-  never moves the row under the pointer. There is no strip under the stage, no CHANGE FRAME, no
-  popover on the stage, no preview on the strip (the statistics' change line replaced it), and no
-  list of the fitted fittings, which the stage's boxes already show. A recipe-bound bot's rows are greyed
-  (`PickerRow.Muted`) but can be highlighted and read under `FACTORY RECIPE · LOCKED`, and its FIT and USE THIS FRAME are disabled
-  (the owner wants the alternatives readable). The panel is **lent, never registered**: `OnMount`
-  calls `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in
-  `_Ready` and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and
-  strip (`RefreshReadouts` checks `IsInstanceValid(_strip)`), so the saved layout never names it and
-  leaving Robotics puts back the player's panel. Taking a choice is deferred (`Later`), because it
-  rebuilds the rows and a row removed inside its own input handler would misreport its hover. The
-  rows are `PickerRow`, the launch bay picker's, so the two lists cannot drift; `FittingPicker` is now
-  the bay picker only.
+  `← OVERVIEW`) `LoadoutSidePanel` shows the overview: `LoadoutStrip` (power budget, six stat rows,
+  a `CostBox`, ASSEMBLE, DETAILS; no preview) stacked vertically, then AVAILABLE FRAMES (drawing,
+  socket count, `CarryOverLine`). With a socket selected the strip is hidden and the panel lists
+  AVAILABLE FOR THIS SOCKET (`SocketChoices`, then `CLEAR SOCKET`). Either list is followed by the
+  **highlighted choice's statistics**: the hovered or focused row (drawn `Card(selected)`), else the
+  one last clicked or what the template has now (drawn `ShellTheme.CardMarked`, so the two never look
+  alike; `PickerRow.SelectFirst`: a click highlights, a double-click or `Enter` takes). The
+  statistics open with the take button (`FIT …`, `CLEAR SOCKET`, `USE THIS FRAME`), or, where nothing
+  can be taken, the reason in words and no button; it stands first so a hover never moves it. Then
+  ON THIS BOT, the bot's power budget, verdict and totals now → with the choice, rolled up from a copy;
+  the part's own `Delta` or `Baseline` on one line (`StatFormat.Summary`); a frame's carry-over; a
+  `CostBox` over the shared `VesselStock`; the note. A zero is `—` throughout (`StatFormat.Reading`),
+  and a cost line names its item by `Labels.Item`. The scroll bar's width is reserved
+  (`ScrollMode.Reserve`), so the panel never narrows as it appears. `Enter` on a box moves the focus
+  into the list (`FittingBox.KeyChosen` → `LoadoutSidePanel.FocusList`); `Esc` goes back to the box,
+  and from the box to the overview. A recipe-bound bot's rows are greyed (`PickerRow.Muted`) but can
+  be highlighted and read under `FACTORY RECIPE · LOCKED`, with no take button (the owner wants the
+  alternatives readable). The panel is **lent, never registered**: `OnMount` calls
+  `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in `_Ready`
+  and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and strip
+  (`RefreshReadouts` checks `IsInstanceValid(_strip)`), so the saved layout never names it and leaving
+  Robotics puts back the player's panel. Taking a choice is deferred (`Later`), because it rebuilds
+  the rows and a row removed inside its own input handler would misreport its hover. The rows are
+  `PickerRow`, the launch bay picker's, so the two lists cannot drift; `FittingPicker` is now the bay
+  picker only. `LoadoutStage` lays out nothing at 0x0, where every box overlapped and warned.
