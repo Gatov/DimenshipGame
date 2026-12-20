@@ -52,13 +52,12 @@ public class SceneArtTests
     [Test]
     public void EveryPlaceATimelineNames_IsPlacedInItsScene()
     {
-        var corridor = new StratumId("native_day_behind");
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
             ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
             ("shallow_rift", "rift, two bots", DemoTimelines.Rift(WorkAt("shallow_rift", bots: 2))),
-            ("native_day_behind", "preset", DemoTimelines.For(corridor, CorridorWatch.Preset, WorkAt("native_day_behind"))!),
-            ("native_day_behind", "fix", DemoTimelines.For(corridor, CorridorWatch.Uploaded, WorkAt("native_day_behind"))!),
+            ("native_day_behind", "preset", DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Preset))),
+            ("native_day_behind", "uploaded", DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Uploaded))),
         };
 
         foreach (var (scene, trip, timeline) in cases)

@@ -25,7 +25,7 @@ public static class ChatPace
     public const int LeastMs = 1_200;
 
     /// <summary>The hold after a message of <paramref name="characters"/> characters.</summary>
-    public static int HoldMs(int characters) => Math.Max(LeastMs, Math.Max(0, characters) * PerCharacterMs);
+    public static int HoldMs(int characters) => Math.Max(LeastMs, characters * PerCharacterMs);
 }
 
 /// <summary>

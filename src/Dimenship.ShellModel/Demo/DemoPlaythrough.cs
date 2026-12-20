@@ -12,8 +12,7 @@ namespace Dimenship.ShellModel.Demo;
 /// callback of <see cref="DemoPlaythrough.Run"/> while the director stands on the beat's briefing,
 /// so a recorder taking a checkpoint here keeps exactly the moment a presenter resets to.
 /// </summary>
-/// <param name="Index">The beat's place in the demo.</param>
-public sealed record BeatEntered(int Index, string BeatId, SimulationEngine Engine, DemoDirector Director);
+public sealed record BeatEntered(string BeatId, SimulationEngine Engine, DemoDirector Director);
 
 /// <summary>
 /// The presenter's path through the publisher demo, played by commands the shell can issue and
@@ -92,7 +91,7 @@ public static class DemoPlaythrough
         var transitions = new List<string>();
         var endTick = engine.Snapshot.Tick + TickLimit;
 
-        void Enter() => entered?.Invoke(new BeatEntered(director.Index, director.Current.Id, engine, director));
+        void Enter() => entered?.Invoke(new BeatEntered(director.Current.Id, engine, director));
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)

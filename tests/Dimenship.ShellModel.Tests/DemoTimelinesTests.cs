@@ -457,9 +457,9 @@ public class DemoTimelinesTests
     [Test]
     public void ASiteWithNoScene_HasNoTimeline()
     {
-        Assert.That(DemoTimelines.For(new StratumId("nowhere"), null, RiftWork), Is.Null);
+        Assert.That(DemoTimelines.For(new StratumId("nowhere"), RiftWork), Is.Null);
         Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind") }));
-        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null, RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
+        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
     }
 
     /// <summary>A Rift-shaped work of <paramref name="sorties"/> sorties flown by <paramref name="bots"/> at once.</summary>
@@ -640,11 +640,11 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheDayBehindWithNoProgram_IsTheUploadedMissionsTrip()
+    public void TheDayBehind_IsTheUploadedMissionsTrip()
     {
-        var none = DemoTimelines.For(new StratumId("native_day_behind"), null, DayBehindWork)!;
+        var trip = DemoTimelines.For(new StratumId("native_day_behind"), DayBehindWork)!;
 
-        Assert.That(none.Bot, Is.EqualTo(Of(CorridorWatch.Uploaded).Bot));
+        Assert.That(trip.Bot, Is.EqualTo(Of(CorridorWatch.Uploaded).Bot));
     }
 
     // The cleaner: the witness the recording names, walking the corridor once (demo design, Decision 8).

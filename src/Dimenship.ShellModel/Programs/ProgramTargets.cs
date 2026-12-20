@@ -26,7 +26,8 @@ public sealed record ProgramRow(ProgramId Id, string Name, bool BuiltIn, bool Ru
 /// </summary>
 public static class ProgramTargets
 {
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
+    /// <summary>The bot whose mission is uploaded, so the panel that says so names it from the catalog as its row does.</summary>
+    public static readonly ItemId EvidenceBot = new("evidence_bot");
 
     /// <summary>
     /// Everything with a program, by type and in the vessel's own order. A facility no program may touch, the

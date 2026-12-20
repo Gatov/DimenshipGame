@@ -1,4 +1,5 @@
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Programs;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -19,7 +20,7 @@ public sealed partial class UploadedMission : CenterContainer
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
-        var name = ShellTheme.Text("EVIDENCE BOT", ShellTheme.Caption);
+        var name = ShellTheme.Text(Labels.Item(ProgramTargets.EvidenceBot), ShellTheme.Caption);
         name.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(name);
 

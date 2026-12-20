@@ -90,18 +90,17 @@ public static class DemoTimelines
     public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite };
 
     /// <summary>
-    /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor with
-    /// no program is the uploaded mission's trip (<see cref="CorridorWatch.Uploaded"/>), which is what every
-    /// screen draws; only a test hands in another.
+    /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is the
+    /// uploaded mission's (<see cref="CorridorWatch.Uploaded"/>), the only one a trip there flies.
     /// </summary>
     /// <paramref name="work"/> is the trip's work as the snapshot carries it on the mission, which
     /// is how many sorties the Rift's miner flies.
-    public static MissionTimeline? For(StratumId site, MissionProgram? program, SiteWork work)
+    public static MissionTimeline? For(StratumId site, SiteWork work)
     {
         if (site == RiftSite)
             return Rift(work);
         if (site == DayBehindSite)
-            return DayBehind(CorridorWatch.Walk(program ?? CorridorWatch.Uploaded));
+            return DayBehind(CorridorWatch.Walk(CorridorWatch.Uploaded));
         return null;
     }
 

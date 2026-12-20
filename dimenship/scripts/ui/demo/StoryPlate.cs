@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Godot;
@@ -82,9 +81,6 @@ public sealed partial class StoryPlate : ColorRect
     /// <summary>Whichever of the two frames the beat is drawn in.</summary>
     private PlateFrame _body;
 
-    /// <summary>How long each message stays, or null on a plate, whose sentences share the pace's one hold.</summary>
-    private IReadOnlyList<int>? _holds;
-
     private readonly Button _continue;
 
     public StoryPlate()
@@ -109,7 +105,7 @@ public sealed partial class StoryPlate : ColorRect
         _sentences = new PlateFrame(new Vector2(ArtWidth, ArtHeight), ColumnWidth);
         column.AddChild(_sentences);
 
-        _messages = new PlateFrame(new Vector2(ChatArtWidth, ChatArtWidth * 9f / 16f), ChatColumnWidth, beside: true) { Visible = false };
+        _messages = new PlateFrame(new Vector2(ChatArtWidth, ChatArtWidth * ArtHeight / ArtWidth), ChatColumnWidth, beside: true) { Visible = false };
         column.AddChild(_messages);
         _body = _sentences;
 
@@ -141,11 +137,10 @@ public sealed partial class StoryPlate : ColorRect
         _body = beat.Chat is null ? _sentences : _messages;
         _sentences.Visible = beat.Chat is null;
         _messages.Visible = _title.Visible = beat.Chat is not null;
-        _holds = beat.Chat?.HoldsMs;
         if (beat.Chat is { } chat)
         {
             _title.Text = chat.Title;
-            _messages.BindChat(beat.Art, chat.Lines);
+            _messages.BindChat(chat);
         }
         else
         {
@@ -153,7 +148,7 @@ public sealed partial class StoryPlate : ColorRect
         }
 
         Fit();
-        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, 0, _holds));
+        Play(0);
     }
 
     /// <summary>
@@ -171,18 +166,16 @@ public sealed partial class StoryPlate : ColorRect
         }
 
         var scale = Mathf.Clamp(Mathf.Min(Size.X / DesignWindow.X, Size.Y / DesignWindow.Y), 1f, MaxScale);
+        var fontSize = Mathf.RoundToInt(ShellPalette.FontPlate * scale);
+        var room = Size.Y - _continue.GetCombinedMinimumSize().Y - (4 * ShellPalette.Space2Xl);
         if (_body == _messages)
         {
-            FitChat(scale);
+            FitChat(scale, fontSize, room);
             return;
         }
 
         var column = ColumnWidth * scale;
-        var fontSize = Mathf.RoundToInt(ShellPalette.FontPlate * scale);
-
-        var text = _body.TextHeight(column, fontSize);
-        var chrome = _continue.GetCombinedMinimumSize().Y + (4 * ShellPalette.Space2Xl);
-        var height = Mathf.Clamp(Size.Y - chrome - text, ArtHeight * scale * MinArtShare, ArtHeight * scale);
+        var height = Mathf.Clamp(room - _body.TextHeight(column, fontSize), ArtHeight * scale * MinArtShare, ArtHeight * scale);
 
         _body.ColumnWidth = column;
         _body.FontSize = fontSize;
@@ -194,12 +187,11 @@ public sealed partial class StoryPlate : ColorRect
     /// step, until they stand with the title and CONTINUE on the screen, or it is down to <see cref="MinArtShare"/> of
     /// itself. A wider column is fewer lines, which is the only way a drawing beside the words can make room for them.
     /// </summary>
-    private void FitChat(float scale)
+    private void FitChat(float scale, int fontSize, float room)
     {
-        var fontSize = Mathf.RoundToInt(ShellPalette.FontPlate * scale);
         _title.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(ShellPalette.FontHeadline * scale));
 
-        var room = Size.Y - _title.GetCombinedMinimumSize().Y - _continue.GetCombinedMinimumSize().Y - (4 * ShellPalette.Space2Xl);
+        room -= _title.GetCombinedMinimumSize().Y;
         var width = (ChatArtWidth + ChatColumnWidth) * scale;
         var art = ChatArtWidth * scale;
         while (art > ChatArtWidth * scale * MinArtShare && _messages.TextHeight(width - art, fontSize) > room)
@@ -209,7 +201,7 @@ public sealed partial class StoryPlate : ColorRect
 
         _messages.ColumnWidth = width - art;
         _messages.FontSize = fontSize;
-        _messages.ArtSize = new Vector2(art, art * 9f / 16f);
+        _messages.ArtSize = new Vector2(art, art * ArtHeight / ArtWidth);
     }
 
     /// <summary>
@@ -219,27 +211,25 @@ public sealed partial class StoryPlate : ColorRect
     /// </summary>
     public void Advance(long elapsedMs)
     {
-        if (Done)
+        if (!Done)
         {
-            return;
+            Play(elapsedMs);
         }
-
-        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, elapsedMs, _holds));
     }
 
     /// <summary>
     /// Every drawing whole and every sentence on, at once: the sequence's own moment past its end,
     /// so finishing a plate and letting it play out cannot disagree on what done looks like.
     /// </summary>
-    public void Finish() =>
-        Apply(PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, long.MaxValue, _holds));
+    public void Finish() => Play(long.MaxValue);
 
     /// <inheritdoc cref="BriefingPanel.FocusDefault"/>
     public void FocusDefault() => _continue.CallDeferred(Control.MethodName.GrabFocus);
 
-    /// <summary>Draws one moment of the body, and shows CONTINUE once it is done.</summary>
-    private void Apply(PlateMoment moment)
+    /// <summary>Draws the body <paramref name="elapsedMs"/> into its sequence, and shows CONTINUE once it is done.</summary>
+    private void Play(long elapsedMs)
     {
+        var moment = PlateSequence.At(PlatePace.Default, _body.Arts, _body.Lines, elapsedMs, _body.HoldsMs);
         _body.Show(moment);
 
         Done = moment.Done;

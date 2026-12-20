@@ -58,14 +58,18 @@ public sealed partial class CampaignIntro : Control
     /// <summary>The drawings' shortest: below it the intro's four quarter-canvas panels stop reading as pictures.</summary>
     private const float ArtMinHeight = 158f;
 
-    private readonly ScenarioIntro _intro;
+    private readonly string _kicker;
+    private readonly string _title;
+
+    /// <summary>Lays the story out on the plate, once it is built: an intro's paragraphs or a chat's messages.</summary>
+    private readonly Action<PlateFrame> _tell;
+
     private readonly Control _frame;
     private readonly GlassPace _pace;
     private readonly bool _whole;
     private readonly string _closeText;
     private readonly string? _commandText;
     private readonly string _note;
-    private readonly StoryChat? _chat;
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -79,6 +83,7 @@ public sealed partial class CampaignIntro : Control
     private bool _revealing = true;
     private bool _closed;
 
+    /// <summary>A scenario's intro: its paragraphs, BEGIN, and no command beside it.</summary>
     /// <param name="intro">What to tell.</param>
     /// <param name="frame">The control to centre on: the shell's centre view, the base graph the intro is read over.</param>
     /// <param name="pace">
@@ -86,7 +91,31 @@ public sealed partial class CampaignIntro : Control
     /// for it again from the Vessel menu, as a demo's later briefings are quicker than its first.
     /// </param>
     /// <param name="whole">Opens with the reveal already over: the player turned decorative motion down.</param>
-    /// <param name="closeText">The close button's word: BEGIN for a scenario's intro, CONTINUE for a plate met mid-campaign.</param>
+    public CampaignIntro(ScenarioIntro intro, Control frame, GlassPace pace, bool whole)
+        : this(
+            intro.Kicker,
+            intro.Title,
+            plate => plate.Bind(
+                intro.Body.Where(p => p.Art is not null).Select(p => StoryArt.PathOf(p.Art!)).ToList(),
+                intro.Body.Select(p => p.Text).ToList()),
+            frame,
+            pace,
+            whole,
+            closeText: "BEGIN",
+            commandText: null,
+            note: "VESSEL MENU \u203a INTRODUCTION SHOWS THIS AGAIN")
+    {
+    }
+
+    /// <summary>
+    /// A chat met mid-campaign, the lawyer's. Its messages arrive one at a time and stay as long as each takes to read,
+    /// as they do on the demo's plate.
+    /// </summary>
+    /// <param name="chat">What to tell.</param>
+    /// <param name="frame">As the intro's.</param>
+    /// <param name="pace">As the intro's.</param>
+    /// <param name="whole">As the intro's.</param>
+    /// <param name="closeText">The close button's word: CONTINUE, where a scenario's intro says BEGIN.</param>
     /// <param name="commandText">
     /// A second button beside the close, or none: the lawyer's GO TO LAUNCH PAD. Pressed, it raises
     /// <see cref="Commanded"/> and then closes.
@@ -96,28 +125,32 @@ public sealed partial class CampaignIntro : Control
     /// Introduction, and a plate with its own menu entry says that entry instead, because a note
     /// pointing at the intro under the lawyer's message would send the player to the wrong story.
     /// </param>
-    /// <param name="chat">
-    /// A chat to tell in place of <paramref name="intro"/>'s paragraphs, which are then not read: the lawyer's. Its
-    /// messages arrive one at a time and stay as long as each takes to read, as they do on the demo's plate.
-    /// </param>
     public CampaignIntro(
-        ScenarioIntro intro,
+        StoryChat chat, Control frame, GlassPace pace, bool whole, string closeText, string? commandText, string note)
+        : this(chat.Kicker, chat.Title, plate => plate.BindChat(chat), frame, pace, whole, closeText, commandText, note)
+    {
+    }
+
+    private CampaignIntro(
+        string kicker,
+        string title,
+        Action<PlateFrame> tell,
         Control frame,
         GlassPace pace,
         bool whole,
-        string closeText = "BEGIN",
-        string? commandText = null,
-        string note = "VESSEL MENU \u203a INTRODUCTION SHOWS THIS AGAIN",
-        StoryChat? chat = null)
+        string closeText,
+        string? commandText,
+        string note)
     {
-        _intro = intro;
+        _kicker = kicker;
+        _title = title;
+        _tell = tell;
         _frame = frame;
         _pace = pace;
         _whole = whole;
         _closeText = closeText;
         _commandText = commandText;
         _note = note;
-        _chat = chat;
         Name = "CampaignIntro";
     }
 
@@ -169,12 +202,12 @@ public sealed partial class CampaignIntro : Control
         _panel.AddChild(column);
 
         // The kicker and title as a briefing's are, so the two projections read as one console.
-        var kicker = ShellTheme.Text(_intro.Kicker, ShellTheme.Caption);
+        var kicker = ShellTheme.Text(_kicker, ShellTheme.Caption);
         kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
         kicker.AddThemeFontSizeOverride("font_size", ShellPalette.FontBody);
         column.AddChild(kicker);
 
-        var title = ShellTheme.Text(_intro.Title, ShellTheme.Headline);
+        var title = ShellTheme.Text(_title, ShellTheme.Headline);
         column.AddChild(title);
 
         var divider = ShellTheme.Divider();
@@ -184,17 +217,7 @@ public sealed partial class CampaignIntro : Control
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
-        if (_chat is not null)
-        {
-            _plate.BindChat(new[] { StoryArt.PathOf(_chat.Art) }, _chat.Lines);
-        }
-        else
-        {
-            _plate.Bind(
-                _intro.Body.Where(p => p.Art is not null).Select(p => StoryArt.PathOf(p.Art!)).ToList(),
-                _intro.Body.Select(p => p.Text).ToList());
-        }
-
+        _tell(_plate);
         column.AddChild(_plate);
 
         // Wider with two buttons: each draws its corner brackets just outside itself, and at the
@@ -245,7 +268,7 @@ public sealed partial class CampaignIntro : Control
 
     public override void _ExitTree() => _frame.ItemRectChanged -= Place;
 
-    private long Total => GlassPlateMotion.Total(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _chat?.HoldsMs);
+    private long Total => GlassPlateMotion.Total(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _plate.HoldsMs);
 
     /// <summary>
     /// Finishes a reveal on any press, ahead of the GUI, and closes a whole intro on Esc. An echo is
@@ -301,7 +324,7 @@ public sealed partial class CampaignIntro : Control
     /// </summary>
     private void Drive()
     {
-        var moment = GlassPlateMotion.At(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _elapsedMs, _chat?.HoldsMs);
+        var moment = GlassPlateMotion.At(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _elapsedMs, _plate.HoldsMs);
         var glass = moment.Glass;
 
         _scrim.Modulate = new Color(Colors.White, glass.RisePermille / 1000f);

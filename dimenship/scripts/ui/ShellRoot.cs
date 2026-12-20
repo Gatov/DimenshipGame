@@ -940,16 +940,14 @@ public sealed partial class ShellRoot : Control
         _driver.Pause();
         _actions.Suspended = true;
 
-        var chat = StoryChats.Lawyer;
         var overlay = new CampaignIntro(
-            new ScenarioIntro(chat.Kicker, chat.Title, System.Array.Empty<IntroParagraph>()),
+            StoryChats.Lawyer,
             _centre,
             pace,
             Settings.Current.Graphics.ReduceMotion,
             closeText: "CONTINUE",
             commandText: Labels.GoToLaunchPad,
-            note: "VESSEL MENU \u203a LAWYER'S REQUEST SHOWS THIS AGAIN",
-            chat: chat);
+            note: "VESSEL MENU \u203a LAWYER'S REQUEST SHOWS THIS AGAIN");
         var commanded = false;
         overlay.Commanded += () => commanded = true;
         overlay.Closed += () =>

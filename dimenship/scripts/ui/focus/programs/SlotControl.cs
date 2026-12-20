@@ -26,29 +26,25 @@ public static class SlotControl
     /// for a list or the number for a number, and the rules answer what the control then shows.
     /// <paramref name="typing"/> says a number is being typed and not yet given.
     /// </summary>
-    public static Control Build(BlockSlot slot, Action<string?, long> changed, Action typing) => Build(
-        slot.Lead, slot.Trail,
-        slot.Options.Count == 0
-            ? Number(slot.Min, slot.Max, slot.Number, slot.Unit, amount => changed(null, amount), typing)
-            : Choice(slot.Options.Select(o => (o.Id, o.Label)).ToList(), slot.Value, id => changed(id, 0)));
-
-    private static Control Build(string lead, string trail, Control control)
+    public static Control Build(BlockSlot slot, Action<string?, long> changed, Action typing)
     {
         // Transparent to the mouse, so a press on the words between two slots falls through to the
         // block and starts a drag. Only the slot's own control takes a press.
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
 
-        if (lead.Length > 0)
+        if (slot.Lead.Length > 0)
         {
-            row.AddChild(Word(lead));
+            row.AddChild(Word(slot.Lead));
         }
 
-        row.AddChild(control);
+        row.AddChild(slot.Options.Count == 0
+            ? Number(slot.Min, slot.Max, slot.Number, slot.Unit, amount => changed(null, amount), typing)
+            : Choice(slot.Options.Select(o => (o.Id, o.Label)).ToList(), slot.Value, id => changed(id, 0)));
 
-        if (trail.Length > 0)
+        if (slot.Trail.Length > 0)
         {
-            row.AddChild(Word(trail));
+            row.AddChild(Word(slot.Trail));
         }
 
         return row;

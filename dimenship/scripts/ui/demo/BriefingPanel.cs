@@ -234,8 +234,8 @@ public sealed partial class BriefingPanel : PanelContainer
     /// its inset allows, up to <see cref="MaxWidth"/>, and no taller than the view less its inset
     /// and the emitter's reach. A beat whose orders need more height than that grows the glass
     /// taller rather than clip them. A beat with no drawing to show (art that
-    /// failed) keeps the width and takes only its text's height: a 16:9 pane with four lines of
-    /// trace in it read as an empty screen. The overlay reads the size back to place it, and
+    /// failed) keeps the width and takes only its text's height: a 16:9 pane around a few lines
+    /// read as an empty screen. The overlay reads the size back to place it, and
     /// places it again when a bind or a failed drawing changes the content.
     /// <para>
     /// A wide drawing's frame is the glass's inner width and as tall as the drawing at that width
@@ -324,7 +324,7 @@ public sealed partial class BriefingPanel : PanelContainer
 
         foreach (var line in beat.Body)
         {
-            AddBodyLine(line, ShellTheme.Plate);
+            AddBodyLine(line);
         }
 
         BindArt(beat.Art);
@@ -405,12 +405,11 @@ public sealed partial class BriefingPanel : PanelContainer
         }
     }
 
-    private Label AddBodyLine(string text, string variation)
+    private void AddBodyLine(string text)
     {
-        var label = ShellTheme.Text(text, variation);
+        var label = ShellTheme.Text(text, ShellTheme.Plate);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _body.AddChild(label);
-        return label;
     }
 
     /// <summary>

@@ -22,7 +22,7 @@ public class DemoPlaythroughTests
         var director = PublisherDemo.CreateDirector();
 
         var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
-            e => entered.Add((e.Index, e.BeatId)));
+            e => entered.Add((e.Director.Index, e.BeatId)));
 
         Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
         Assert.That(entered, Is.EqualTo(PublisherDemo.Beats.Select((b, i) => (i, b.Id))));

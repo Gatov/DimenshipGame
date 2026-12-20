@@ -58,7 +58,6 @@ public sealed partial class BlockView : PanelContainer
     private readonly BlockKind _kind;
     private readonly string _keyword;
     private readonly IReadOnlyList<Control> _slots;
-    private readonly string? _note;
     private readonly string? _words;
 
     private StyleBoxFlat? _resting;
@@ -75,13 +74,11 @@ public sealed partial class BlockView : PanelContainer
         BlockKind kind,
         string keyword,
         IReadOnlyList<Control> slots,
-        string? note = null,
         string? words = null)
     {
         _kind = kind;
         _keyword = keyword;
         _slots = slots;
-        _note = note;
         _words = words;
 
         MouseFilter = MouseFilterEnum.Stop;
@@ -115,10 +112,7 @@ public sealed partial class BlockView : PanelContainer
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         AddChild(row);
 
-        if (_keyword.Length > 0)
-        {
-            row.AddChild(Cap());
-        }
+        row.AddChild(Cap());
 
         foreach (var slot in _slots)
         {
@@ -126,18 +120,15 @@ public sealed partial class BlockView : PanelContainer
         }
 
         // A block with no slots has nothing else to say which block it is, so its sentence is its
-        // text. Primary-coloured, not the note's faint: it is the block's meaning, not an aside.
+        // text. Primary-coloured, not a note's faint: it is the block's meaning, not an aside.
         if (_words is not null)
         {
             row.AddChild(Words(_words));
         }
 
-        if (_note is not null)
-        {
-            row.AddChild(Note(_note));
-        }
-
-        _mark = Note("← LAST CHOICE");
+        _mark = ShellTheme.Text("← LAST CHOICE", ShellTheme.Note);
+        _mark.MouseFilter = MouseFilterEnum.Ignore;
+        _mark.VerticalAlignment = VerticalAlignment.Center;
         _mark.AddThemeColorOverride("font_color", ShellPalette.Accent);
         _mark.Visible = _marked;
         row.AddChild(_mark);
@@ -207,7 +198,7 @@ public sealed partial class BlockView : PanelContainer
             return default;
         }
 
-        SetDragPreview(Preview(_keyword.Length > 0 ? _keyword : "BLOCK"));
+        SetDragPreview(Preview(_keyword));
 
         // Through the implicit GodotObject conversion. Variant.From carries a generic constraint
         // the payload has no reason to satisfy.
@@ -307,18 +298,6 @@ public sealed partial class BlockView : PanelContainer
             MouseFilter = MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Center,
             ThemeTypeVariation = ShellTheme.Micro,
-        };
-        return label;
-    }
-
-    private static Label Note(string text)
-    {
-        var label = new Label
-        {
-            Text = text,
-            MouseFilter = MouseFilterEnum.Ignore,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = ShellTheme.Note,
         };
         return label;
     }

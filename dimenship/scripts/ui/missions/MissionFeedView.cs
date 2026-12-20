@@ -269,7 +269,7 @@ public sealed partial class MissionFeedView : Control
         Set(_ticker, "");
         _lastEvent = null;
 
-        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, program: null, mission.Work);
+        var timeline = _site is null ? null : DemoTimelines.For(_site.Id, mission.Work);
         _timeline = timeline;
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds

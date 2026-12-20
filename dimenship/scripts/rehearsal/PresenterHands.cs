@@ -44,15 +44,8 @@ public sealed class PresenterHands
             && button.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The first visible label in tree order whose text contains <paramref name="text"/>, in any case.</summary>
-    public Control? Label(string text) => LabelsWith(text).FirstOrDefault();
-
-    /// <summary>
-    /// Every visible label in tree order whose text contains <paramref name="text"/>, in any case:
-    /// the one matching rule every lookup by words uses, so a drag source and its drop target can
-    /// never be found by two different rules.
-    /// </summary>
-    private IEnumerable<Godot.Label> LabelsWith(string text) =>
-        All<Godot.Label>("Label").Where(label =>
+    public Control? Label(string text) =>
+        All<Godot.Label>("Label").FirstOrDefault(label =>
             label.IsVisibleInTree() && label.Text.Contains(text, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
