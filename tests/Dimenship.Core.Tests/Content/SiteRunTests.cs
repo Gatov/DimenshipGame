@@ -514,4 +514,25 @@ public class SiteRunTests
         Assert.That(run.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.HeldCargo));
         Assert.That(run.Landed, Is.LessThan(Run(8000000, NearestRock).Landed), "with the exit, the shipped run lands more");
     }
+
+    /// <summary>
+    /// A recall comes first and overrides the program (named rules spec, Decision 6), so a free bot runs no rule while it
+    /// is called home and marks no rock as targeted: the short trip names every rock no bot ever went for (final review,
+    /// Important 1, where a work limit of 40 read ROCKS 4 TO 8).
+    /// </summary>
+    [Test]
+    public void ARecall_RunsNoRule_SoTheShortTripNamesEveryRockNoBotWentFor()
+    {
+        var field = Field with { WorkLimit = 40 };
+        var catalog = new WorldBuilder()
+            .Item(Bot, bot: true, speed: 10000)
+            .Item(MatterMix)
+            .Stratum(new StratumId("rift"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
+                new ItemAmount(MatterMix, 16000000), transitTicks: 25, field, botLimit: 2)
+            .Catalog();
+
+        var run = SiteRun.Of(catalog.Stratum(new StratumId("rift"))!, Dock(8000000), new[] { new CrewMember(Bot, NearestRock) }, catalog);
+
+        Assert.That(run.Report.Single(n => n.Kind == RunNoteKind.Short).Untargeted, Is.EqualTo(new[] { 3, 4, 5, 6, 7, 8 }));
+    }
 }

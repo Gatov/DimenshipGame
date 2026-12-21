@@ -347,11 +347,16 @@ public sealed record SiteRun(
                 bot.Target = null;
             }
 
+            // A recall comes first and overrides the program (named rules spec, Decision 6): no rule runs, so none picks a
+            // rock the bot will never fly to and marks it targeted, which the short trip's list would then leave out.
             var cycle = new BotCycle(this, bot);
-            RuleRunner.Run(bot.Program, cycle);
-            if (bot.Target is { } picked)
+            if (_recall == Recall.None)
             {
-                _targeted[picked] = true;
+                RuleRunner.Run(bot.Program, cycle);
+                if (bot.Target is { } picked)
+                {
+                    _targeted[picked] = true;
+                }
             }
 
             if (_recall != Recall.None || cycle.GoHome)
