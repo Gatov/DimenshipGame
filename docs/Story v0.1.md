@@ -307,8 +307,12 @@ mission (#95), are done.** It extends the demo past Mara's reply.
    | Step | Hint under it |
    |---|---|
    | The Extraction Bot launches with a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy. |
-   | It skips a rock another bot has taken | Change target = nearest rock to nearest rock with locks < 1, then press APPLY. |
+   | It prefers a rock nobody has taken | Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY. |
    | Two miners fly it | LAUNCH with two bots. The bays start on your program. |
+
+   The step teaches the target picker (`docs/superpowers/specs/2026-12-21-target-picker-design.md`): a target is a kind
+   and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
+   skips a taken rock does as well on the Rift and also ticks the step.
 
    The payoff is the trip's report: the first two-bot trip says BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT, and the
    next one has no wait and lands sooner.

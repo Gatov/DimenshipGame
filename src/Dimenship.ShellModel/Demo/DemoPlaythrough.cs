@@ -80,7 +80,8 @@ public static class DemoPlaythrough
     /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; share_field</c>:
     /// the checkpoints are the demo's twelve and no more. <paramref name="campaign"/> true plays on to the campaign's
     /// end, through <c>share_field</c>: the Extraction Bot's program edited on the Programs screen's own model, the
-    /// target given <c>with locks &lt; 1</c> and applied, then two bots launched on it through the launch screen.
+    /// target given <c>sort by locks low first</c> above its sort by distance and applied, then two bots launched on it
+    /// through the launch screen.
     /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
@@ -236,9 +237,8 @@ public static class DemoPlaythrough
 
             screen.See(engine.Snapshot);
             screen.PickBot(ExtractionBot);
-            var (target, _, step) = ProgramPath.All(screen.Draft!.Rules).First(s => s.Step is SetTarget);
-            Do("give the target a locks filter", screen.Edit(e => e.Replace(target, new SetTarget(((SetTarget)step).Kind,
-                new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }))));
+            var stages = ProgramPath.List(ProgramPath.All(screen.Draft!.Rules).First(s => s.Step is SetTarget).Path, ProgramPath.Stages);
+            Do("sort the target by locks first", screen.Edit(e => e.Insert(stages, 0, new SortBy("locks", SortOrder.Low))));
             Do("apply the program", screen.Apply());
             Settle();
         }

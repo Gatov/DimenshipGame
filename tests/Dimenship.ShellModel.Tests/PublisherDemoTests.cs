@@ -123,7 +123,7 @@ public class PublisherDemoTests
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
         {
             ("The Extraction Bot launches with a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy."),
-            ("It skips a rock another bot has taken", "Change target = nearest rock to nearest rock with locks < 1, then press APPLY."),
+            ("It prefers a rock nobody has taken", "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY."),
             ("Two miners fly it", "LAUNCH with two bots. The bays start on your program."),
         }));
         Assert.That(lesson.Objectives.Any(o => o.Suggested), Is.False);
@@ -131,6 +131,33 @@ public class PublisherDemoTests
         var document = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"));
         var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.That(lesson.Body.Concat(lesson.Objectives.Select(o => o.Hint!)).Append(lesson.Title).Where(words => !story.Contains(words)), Is.Empty);
+    }
+
+    private static FacilityProgram Targeting(params TargetStage[] stages) => new(new ProgramId("user:1"), "Mine", ProgramFor.OfBot(Runs.Miner), new[]
+    {
+        new ProgramRule(RuleKind.Target, new RuleStep[]
+        {
+            new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), stages) }, null),
+        }),
+    });
+
+    /// <summary>
+    /// The lesson's middle step (target picker spec, Decision 4): a target that prefers a free rock, by a first sort on locks
+    /// low first, or by a where on locks that lets a rock through at 0 and at no count above. Nearest Rock and a sort
+    /// on locks high first crowd the rocks and do not tick it.
+    /// </summary>
+    [Test]
+    public void PrefersFreeRocks_IsAFirstSortOnLocksLowFirst_OrAWhereThatKeepsOnlyFreeRocks()
+    {
+        var distance = new SortBy("distance", SortOrder.Low);
+
+        Assert.That(PublisherDemo.PrefersFreeRocks(Targeting(new SortBy("locks", SortOrder.Low), distance)), Is.True);
+        Assert.That(PublisherDemo.PrefersFreeRocks(Targeting(new WhereNumber("locks", Comparison.LessThan, 1), distance)), Is.True);
+        Assert.That(PublisherDemo.PrefersFreeRocks(Targeting(new WhereNumber("locks", Comparison.Equal, 0), distance)), Is.True);
+        Assert.That(PublisherDemo.PrefersFreeRocks(Targeting(new WhereNumber("locks", Comparison.LessThan, 2), distance)), Is.False);
+        Assert.That(PublisherDemo.PrefersFreeRocks(Targeting(distance, new SortBy("locks", SortOrder.Low))), Is.False, "locks only breaks distance's ties");
+        Assert.That(PublisherDemo.PrefersFreeRocks(Targeting(new SortBy("locks", SortOrder.High), distance)), Is.False);
+        Assert.That(PublisherDemo.PrefersFreeRocks(Vessel.Catalog.Program(new ProgramId("nearest_rock"))!), Is.False);
     }
 
     /// <summary>

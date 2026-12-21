@@ -49,7 +49,7 @@ namespace Dimenship.ShellModel.Demo;
 /// <para>
 /// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 8, is the first step of the month before the first hearing
 /// (<c>docs/Story v0.1.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
-/// wait at the first rock, and writes the Extraction Bot a program that skips a rock another bot has taken. The publisher's
+/// wait at the first rock, and writes the Extraction Bot a program that prefers a rock nobody has taken. The publisher's
 /// demo does not reach it: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and the
 /// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat
 /// follows the one before, so it opens whether or not the two-bot trip was flown; the wait is tuned so that it was.
@@ -76,7 +76,7 @@ public static class PublisherDemo
     // The campaign's lesson after the reply (mining bot programs spec, Decision 10), its three hints shown as the pad
     // lesson's are: each under its step, and all of them behind HINT.
     private const string OwnMinerHint = "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy.";
-    private const string LocksHint = "Change target = nearest rock to nearest rock with locks < 1, then press APPLY.";
+    private const string LocksHint = "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.";
     private const string TwoMinersHint = "LAUNCH with two bots. The bays start on your program.";
 
     /// <summary>
@@ -198,7 +198,7 @@ public static class PublisherDemo
             new[]
             {
                 new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),
-                new Objective("It skips a rock another bot has taken", d => OwnMinerProgram(d.Snapshot) is { } program && SkipsTakenRocks(program), Hint: LocksHint),
+                new Objective("It prefers a rock nobody has taken", d => OwnMinerProgram(d.Snapshot) is { } program && PrefersFreeRocks(program), Hint: LocksHint),
                 new Objective("Two miners fly it", d => SharedFieldTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
             },
             $"{OwnMinerHint} {LocksHint} {TwoMinersHint}",
@@ -264,25 +264,29 @@ public static class PublisherDemo
         snapshot.LaunchPrograms.TryGetValue(new ItemId(ExtractionBot), out var id) && id.IsWritten ? snapshot.Program(id) : null;
 
     /// <summary>
-    /// Whether a program's TARGET skips a rock another bot has taken: a <c>target</c> anywhere in it with a locks stage
-    /// that lets a rock through at 0 locks and at no count above, as <c>where locks &lt; 1</c> and <c>where locks = 0</c> do.
-    /// Anywhere and not only first, as the pad lesson takes <c>unload this</c> under an <c>if</c>: a lesson that refused
-    /// a more careful program would teach that it was wrong.
+    /// Whether a program's TARGET prefers a rock nobody has taken (target picker spec, Decision 4): a <c>target</c>
+    /// anywhere in it whose first sort is <c>locks</c>, low first, or that keeps only free rocks by a where on locks that
+    /// lets a rock through at 0 and at no count above, as <c>where locks &lt; 1</c> and <c>where locks = 0</c> do. A sort
+    /// on locks below another only breaks that one's ties, so it does not count. Anywhere and not only first, as the pad
+    /// lesson takes <c>unload this</c> under an <c>if</c>: a lesson that refused a more careful program would teach that
+    /// it was wrong.
     /// </summary>
-    internal static bool SkipsTakenRocks(FacilityProgram program) =>
-        ProgramPath.Any(program.Rules, step => step is SetTarget target && target.Stages.Any(stage => stage is WhereNumber { Property: "locks" } locks
-            && RuleRunner.Compares(0, locks.Compare, locks.Amount)
-            && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Amount))));
+    public static bool PrefersFreeRocks(FacilityProgram program) =>
+        ProgramPath.Any(program.Rules, step => step is SetTarget target
+            && (target.Stages.OfType<SortBy>().FirstOrDefault() is { Property: "locks", Order: SortOrder.Low }
+                || target.Stages.Any(stage => stage is WhereNumber { Property: "locks" } locks
+                    && RuleRunner.Compares(0, locks.Compare, locks.Amount)
+                    && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Amount)))));
 
     /// <summary>
     /// The trips the lesson asks for: two Extraction Bots to the Shallow Rift, both on the program the bot launches with
     /// now, which the lesson's second step has made one that shares the field. A trip flown before that program was
-    /// written cannot name it, and one flown on it before the player added the locks filter flew a copy without it, so
-    /// each bay's copy must skip taken rocks too: no earlier trip counts.
+    /// written cannot name it, and one flown on it before the player sorted by locks flew a copy without it, so
+    /// each bay's copy must prefer free rocks too: no earlier trip counts.
     /// </summary>
     internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) =>
-        OwnMinerProgram(snapshot) is { } program && SkipsTakenRocks(program)
-            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c.Id == program.Id && SkipsTakenRocks(c)))
+        OwnMinerProgram(snapshot) is { } program && PrefersFreeRocks(program)
+            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c.Id == program.Id && PrefersFreeRocks(c)))
             : Enumerable.Empty<MissionState>();
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>
