@@ -145,9 +145,9 @@ The decisions are the ones there are today:
 - A step after a `stop` in the same list can never be read and is refused: `Nothing after a stop is read.` So is every
   rule after one whose body holds a `stop` outside any `if`, at that rule. *(My call: it is dead code the player cannot
   see is dead.)*
-- **A room held by a `stop` calls nothing.** A cycle that chose a job and stopped before loading for it ends with no
-  call, no waiting job and no need, and the room reads a new wait, `HELD BY STOP`, which is not stuck: the program
-  releases it when its condition changes. *(My call: the player wrote `stop` to hold the room, as FULL does. Today's
+- **A room held by a `stop` calls nothing.** A cycle that reaches a `stop` before it has both a job and a load ends
+  with no call, no waiting job and no need, whether or not it chose a job, and the room reads a new wait,
+  `HELD BY STOP`, which is not stuck: the program releases it when its condition changes. *(My call: the player wrote `stop` to hold the room, as FULL does. Today's
   NO LOAD RULE would say something untrue, count as stuck, and keep its inputs being made for a job the program held
   back.)* A job reached with no load and no `stop` is today's NO LOAD RULE, unchanged.
 - The scans that ask whether a program has a line at all, ignoring conditions (`RoomCall.Answers`,
