@@ -77,7 +77,7 @@ public sealed record RunNote(
                 : $"{Kg(note.Amount)} SHORT",
             RunNoteKind.HoldFull => "THE HOLD IS FULL",
             RunNoteKind.WorkLimit => "RECALLED AT THE WORK LIMIT",
-            RunNoteKind.KeptAtCraft => $"BOT {note.Bay} NEVER LEFT: A RETURN RULE KEPT IT AT THE CRAFT",
+            RunNoteKind.KeptAtCraft => $"BOT {note.Bay} NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT",
             RunNoteKind.NeverMatched => $"BOT {note.Bay} NEVER LEFT: NO ROCK MATCHED ITS TARGET",
             RunNoteKind.NoRockMatched =>
                 $"BOT {note.Bay} WAITED {note.Ticks} S {(note.Rock == 0 ? "AT THE CRAFT" : $"AT ROCK {note.Rock}")}: NO ROCK MATCHED ITS TARGET",
@@ -347,9 +347,14 @@ public sealed record SiteRun(
                 bot.Target = null;
             }
 
-            var readings = new BotReadings(bot);
-            var returnRule = RuleRunner.First(bot.Program, s => s is ReturnToCraft, readings).Step is ReturnToCraft;
-            if (_recall != Recall.None || returnRule)
+            var cycle = new BotCycle(this, bot);
+            RuleRunner.Run(bot.Program, cycle);
+            if (bot.Target is { } picked)
+            {
+                _targeted[picked] = true;
+            }
+
+            if (_recall != Recall.None || cycle.GoHome)
             {
                 EndNoMatch(bot);
                 bot.Target = null;
@@ -374,26 +379,12 @@ public sealed record SiteRun(
                 return;
             }
 
-            // The rules are read every tick, but a target is kept until its rock is gone or a RETURN action drops it
-            // (spec Decision 2): a TARGET action reached while one is held changes nothing. Choosing again would turn an
-            // unconditional "target = rock / sort by distance high first" into a bot that flies between the ends of the
-            // field, because the farthest rock from where it stands flips on each arrival, and it would land nothing.
-            var reached = RuleRunner.First(bot.Program, s => s is SetTarget, readings).Step;
-            if (reached is SetTarget target && bot.Target is null)
-            {
-                bot.Target = Choose(bot, target);
-                if (bot.Target is { } chosen)
-                {
-                    _targeted[chosen] = true;
-                }
-            }
-
             if (bot.Target is not { } rock)
             {
                 // No target: no TARGET action was reached, or the one reached found no rock to answer it. The second is a
                 // wait the report names wherever the bot is; the first matters only to a bot that never leaves.
-                bot.Stayed = reached is SetTarget ? Stay.NoMatch : Stay.NoTargetRule;
-                if (reached is SetTarget)
+                bot.Stayed = cycle.FoundNothing ? Stay.NoMatch : Stay.NoTargetRule;
+                if (cycle.FoundNothing)
                 {
                     NoMatch(bot, tick);
                 }
@@ -428,7 +419,7 @@ public sealed record SiteRun(
         /// (mm, the milli-unit of m), its locks (the <b>other</b> bots targeting it, so a bot alone on a rock reads 0) and
         /// its load; <see cref="TargetPicker"/> does the rest. A target of another kind than the field's matches nothing.
         /// </summary>
-        private int? Choose(Bot bot, SetTarget target)
+        public int? Choose(Bot bot, SetTarget target)
         {
             if (target.Kind != _field.Kind)
             {
@@ -713,9 +704,51 @@ public sealed record SiteRun(
         }
     }
 
-    /// <summary>What a bot's program reads: its three facts. A bot program cannot name a need, a stock or a fill.</summary>
-    private sealed class BotReadings(Bot bot) : IRuleReadings
+    /// <summary>
+    /// A bot's cycle (named rules spec, Decision 5): its three facts, read as the actions above left them, and what those
+    /// actions set. <c>return to craft</c> sets the bot going home and drops its target, so a target line below it picks
+    /// again and overwrites the return. A target line while a target is held changes nothing: the target holds until its
+    /// rock is gone or a return drops it, since choosing again each tick would turn an unconditional
+    /// <c>target = rock / sort by distance high first</c> into a bot flying between the ends of the field, the farthest rock
+    /// flipping on each arrival, and landing nothing. A pick that finds nothing sets no target and leaves going home as it
+    /// was; <see cref="FoundNothing"/> remembers it, for the report, only while nothing else decided the cycle.
+    /// A bot program cannot name a need, a stock or a fill.
+    /// </summary>
+    private sealed class BotCycle(Trip trip, Bot bot) : IProgramCycle
     {
+        public bool GoHome { get; private set; }
+
+        public bool FoundNothing { get; private set; }
+
+        public void Do(RuleStep action)
+        {
+            switch (action)
+            {
+                case ReturnToCraft:
+                    GoHome = true;
+                    FoundNothing = false;
+                    bot.Target = null;
+                    break;
+                case SetTarget target when bot.Target is null:
+                    if (trip.Choose(bot, target) is { } rock)
+                    {
+                        bot.Target = rock;
+                        GoHome = false;
+                        FoundNothing = false;
+                    }
+                    else
+                    {
+                        FoundNothing = !GoHome;
+                    }
+
+                    break;
+                case SetTarget:
+                    break;
+                default:
+                    throw new InvalidOperationException($"A {action.GetType().Name} is no action of a bot.");
+            }
+        }
+
         public bool Holds(Fact fact) => fact switch
         {
             Fact.HasNoTarget => bot.Target is null,

@@ -25,7 +25,7 @@ internal static class Runs
     {
         new ProgramRule("Go home", new RuleStep[]
         {
-            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }, null),
+            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }, null),
         }),
         new ProgramRule("Find", new RuleStep[]
         {

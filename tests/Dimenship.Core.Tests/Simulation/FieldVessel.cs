@@ -36,12 +36,12 @@ internal static class FieldVessel
     /// <summary>The trip from launch to landing: preparation, the flight out, the work and the flight home.</summary>
     public static long Trip(long work) => SimulationEngine.LaunchPreparationTicks + 2 * Transit + work;
 
-    /// <summary>Nearest Rock's RETURN rule, and a TARGET rule that skips a rock another bot has.</summary>
+    /// <summary>Nearest Rock's Go home, its exit included, and a Find that skips a rock another bot has.</summary>
     public static IReadOnlyList<ProgramRule> SpreadOut => new[]
     {
         new ProgramRule("Go home", new RuleStep[]
         {
-            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }, null),
+            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }, null),
         }),
         new ProgramRule("Find", new RuleStep[]
         {

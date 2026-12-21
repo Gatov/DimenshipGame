@@ -1,18 +1,8 @@
 namespace Dimenship.Core.Programs;
 
 /// <summary>
-/// The first action <see cref="RuleRunner.First"/> was asked for, or null when none was reached, and every
-/// <see cref="StockCovers"/> that read false on the way, in the order read.
-/// <para>
-/// <paramref name="Unmet"/> is how a facility says what it lacks when no source could be loaded: the runner
-/// alone knows which lines were read, and a second walk to find out could answer for one that never was.
-/// </para>
-/// </summary>
-public sealed record RuleOutcome(RuleStep? Step, IReadOnlyList<StockCovers> Unmet);
-
-/// <summary>
 /// How a program's run for one cycle ended: whether an <c>exit</c> ended it, and every <see cref="StockCovers"/> that read
-/// false on the way, in the order read (what a room says it lacks; see <see cref="RuleOutcome"/>).
+/// false on the way, in the order read (what a room says it lacks when no source could be loaded: the runner alone knows which lines were read, and a second walk to find out could answer for one that never was).
 /// </summary>
 public sealed record RunEnd(bool Exited, IReadOnlyList<StockCovers> Unmet);
 
@@ -45,31 +35,6 @@ public static class RuleRunner
         return new RunEnd(false, unmet);
     }
 
-    /// <summary>
-    /// The first action <paramref name="asks"/> takes, reading every rule in order and passing over the others, or null
-    /// when an <c>exit</c> or the end comes first. A stand-in while the rooms and the bots still ask one question at a
-    /// time; nothing but those callers uses it, and it goes when they run as one cycle (named rules plan, Task 3).
-    /// </summary>
-    public static RuleOutcome First(FacilityProgram program, Func<RuleStep, bool> asks, IRuleReadings readings)
-    {
-        ArgumentNullException.ThrowIfNull(program);
-        ArgumentNullException.ThrowIfNull(asks);
-        ArgumentNullException.ThrowIfNull(readings);
-        var unmet = new List<StockCovers>();
-        foreach (var rule in program.Rules)
-        {
-            switch (Walk(rule.Body, asks, readings, unmet))
-            {
-                case ExitProgram:
-                    return new RuleOutcome(null, unmet);
-                case { } reached:
-                    return new RuleOutcome(reached, unmet);
-            }
-        }
-
-        return new RuleOutcome(null, unmet);
-    }
-
     /// <summary>False when an <c>exit</c> ended the run.</summary>
     private static bool Run(IReadOnlyList<RuleStep> steps, IProgramCycle cycle, List<StockCovers> unmet)
     {
@@ -94,29 +59,6 @@ public static class RuleRunner
         }
 
         return true;
-    }
-
-    /// <summary>The first action asked for, or the <c>exit</c> that came first, or null.</summary>
-    private static RuleStep? Walk(IReadOnlyList<RuleStep> steps, Func<RuleStep, bool> asks, IRuleReadings readings, List<StockCovers> unmet)
-    {
-        foreach (var step in steps)
-        {
-            if (step is ExitProgram || (step is not Branch && asks(step)))
-            {
-                return step;
-            }
-
-            if (step is Branch branch)
-            {
-                var taken = Holds(branch.If, readings, unmet) ? branch.Then : branch.Else;
-                if (taken is not null && Walk(taken, asks, readings, unmet) is { } reached)
-                {
-                    return reached;
-                }
-            }
-        }
-
-        return null;
     }
 
     private static bool Holds(RuleCondition condition, IRuleReadings readings, List<StockCovers> unmet)

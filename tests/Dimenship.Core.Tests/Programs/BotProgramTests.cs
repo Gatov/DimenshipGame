@@ -109,12 +109,19 @@ public sealed class BotProgramTests
     }
 
     [Test]
-    public void TheRunner_ReachesTheReturn_BeforeTheTarget_WhenCarrying()
+    public void TheRunner_ReturnsAndExits_WhenCarrying_AndOtherwisePicks()
     {
-        Assert.That(RuleRunner.First(NearestRock, s => s is ReturnToCraft, new Facts(Fact.CarriesCargo)).Step, Is.InstanceOf<ReturnToCraft>());
-        Assert.That(RuleRunner.First(NearestRock, s => s is ReturnToCraft, new Facts()).Step, Is.Null);
-        Assert.That(RuleRunner.First(NearestRock, s => s is SetTarget, new Facts(Fact.HasNoTarget)).Step,
-            Is.EqualTo(Nearest));
+        var carrying = new Facts(Fact.CarriesCargo);
+        Assert.That(RuleRunner.Run(NearestRock, carrying).Exited, Is.True);
+        Assert.That(carrying.Done, Is.EqualTo(new RuleStep[] { new ReturnToCraft() }));
+
+        var held = new Facts();
+        Assert.That(RuleRunner.Run(NearestRock, held).Exited, Is.False);
+        Assert.That(held.Done, Is.Empty);
+
+        var free = new Facts(Fact.HasNoTarget);
+        RuleRunner.Run(NearestRock, free);
+        Assert.That(free.Done, Is.EqualTo(new RuleStep[] { Nearest }));
     }
 
     private static bool SameStep(RuleStep a, RuleStep b) =>
@@ -122,8 +129,12 @@ public sealed class BotProgramTests
             ? x.If == y.If && x.Then.Count == y.Then.Count && x.Then.Zip(y.Then).All(p => SameStep(p.First, p.Second))
             : a == b;
 
-    private sealed class Facts(params Fact[] holding) : IRuleReadings
+    private sealed class Facts(params Fact[] holding) : IProgramCycle
     {
+        public List<RuleStep> Done { get; } = new();
+
+        public void Do(RuleStep action) => Done.Add(action);
+
         public bool Holds(Fact fact) => holding.Contains(fact);
 
         public long Need(ItemId item) => 0;

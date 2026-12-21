@@ -111,8 +111,13 @@ internal static class SpecPrograms
 /// </summary>
 public class FacilityProgramTests
 {
-    private sealed class Readings : IRuleReadings
+    /// <summary>A cycle whose readings are fixed: it records each action reached and changes nothing they read.</summary>
+    private sealed class Readings : IProgramCycle
     {
+        public List<RuleStep> Done { get; } = new();
+
+        public void Do(RuleStep action) => Done.Add(action);
+
         public HashSet<Fact> Facts { get; init; } = new();
 
         public Dictionary<ItemId, long> NeedOf { get; init; } = new();
@@ -260,32 +265,30 @@ public class FacilityProgramTests
     }
 
     [Test]
-    public void TheRunner_TakesTheFirstActionOfItsKind()
+    public void TheRunner_DoesEveryActionItReaches_InOrder()
     {
         var idle = new Readings
         {
             Facts = { Fact.HasNoJob },
             NeedOf = { [DefaultVessel.TechnicalMaterials] = 1 },
         };
-        Assert.That(
-            RuleRunner.First(SpecPrograms.BasicReactor, s => s is SetJob or TakeOrderedWork, idle).Step,
-            Is.EqualTo(new SetJob(DefaultVessel.TechnicalMaterials, SpecPrograms.UpToNeed(10))));
-        Assert.That(RuleRunner.First(SpecPrograms.BasicReactor, s => s is LoadJob, idle).Step, Is.Null);
+        RuleRunner.Run(SpecPrograms.BasicReactor, idle);
+        Assert.That(idle.Done, Is.EqualTo(new RuleStep[] { new SetJob(DefaultVessel.TechnicalMaterials, SpecPrograms.UpToNeed(10)) }));
 
         var chosen = new Readings { Facts = { Fact.JobNeedsMaterial }, Covered = { DefaultVessel.Hydrogen } };
-        Assert.That(RuleRunner.First(SpecPrograms.BasicReactor, s => s is SetJob or TakeOrderedWork, chosen).Step, Is.Null);
-        var load = RuleRunner.First(SpecPrograms.BasicReactor, s => s is LoadJob, chosen);
-        Assert.That(load.Step, Is.EqualTo(new LoadJob(DefaultVessel.Hydrogen)));
-        Assert.That(load.Unmet, Is.EqualTo(new[] { new StockCovers(DefaultVessel.MatterMix, 1) }));
+        var end = RuleRunner.Run(SpecPrograms.BasicReactor, chosen);
+        Assert.That(chosen.Done, Is.EqualTo(new RuleStep[] { new LoadJob(DefaultVessel.Hydrogen) }));
+        Assert.That(end.Unmet, Is.EqualTo(new[] { new StockCovers(DefaultVessel.MatterMix, 1) }));
     }
 
     [Test]
     public void WhenNoSourceIsThere_TheRunnerSaysWhichWereAsked()
     {
-        var outcome = RuleRunner.First(SpecPrograms.BasicReactor, s => s is LoadJob, new Readings { Facts = { Fact.JobNeedsMaterial } });
+        var readings = new Readings { Facts = { Fact.JobNeedsMaterial } };
+        var end = RuleRunner.Run(SpecPrograms.BasicReactor, readings);
 
-        Assert.That(outcome.Step, Is.Null);
-        Assert.That(outcome.Unmet.Select(u => u.Item), Is.EqualTo(new[] { DefaultVessel.MatterMix, DefaultVessel.Hydrogen }));
+        Assert.That(readings.Done, Is.Empty);
+        Assert.That(end.Unmet.Select(u => u.Item), Is.EqualTo(new[] { DefaultVessel.MatterMix, DefaultVessel.Hydrogen }));
     }
 
     [Test]
@@ -305,8 +308,9 @@ public class FacilityProgramTests
             },
         };
 
-        Assert.That(
-            RuleRunner.First(program, s => s is SetJob or TakeOrderedWork, new Readings { Facts = { Fact.HasNoJob } }).Step, Is.EqualTo(components));
+        var readings = new Readings { Facts = { Fact.HasNoJob } };
+        RuleRunner.Run(program, readings);
+        Assert.That(readings.Done, Is.EqualTo(new RuleStep[] { components }));
     }
 
     [TestCase(Comparison.LessThan, 9, true)]
@@ -330,7 +334,8 @@ public class FacilityProgramTests
         };
         var readings = new Readings { StockOf = { [DefaultVessel.MatterMix] = has } };
 
-        Assert.That(RuleRunner.First(program, s => s is UnloadThis, readings).Step is UnloadThis, Is.EqualTo(runs));
+        RuleRunner.Run(program, readings);
+        Assert.That(readings.Done.Contains(new UnloadThis()), Is.EqualTo(runs));
     }
 
     private static IReadOnlyList<ProgramFault> Faults(FacilityType type, params ProgramRule[] rules) =>

@@ -334,7 +334,10 @@ public class SiteRunTests
         Assert.That(run.Report, Does.Contain(new RunNote(RunNoteKind.HeldCargo, 1, 1, 0, 3, 0)));
     }
 
-    /// <summary>A RETURN rule that holds a bot at the craft is named, and not blamed on the TARGET rules.</summary>
+    /// <summary>
+    /// A return that holds a bot at the craft is named, and not blamed on the target. It needs its exit: without one the
+    /// FIND below would pick a rock and overwrite it (named rules spec, Decision 3).
+    /// </summary>
     [Test]
     public void AReturnRule_ThatKeepsABotHome_IsNamed()
     {
@@ -344,7 +347,7 @@ public class SiteRunTests
             {
                 new ProgramRule("Go home", new RuleStep[]
                 {
-                    SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new ReturnToCraft() }),
+                    SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }),
                 }),
                 NearestRock.Rules[1],
             },
@@ -386,7 +389,7 @@ public class SiteRunTests
     public void TheNewLines_SayWhichRuleKeptTheBot()
     {
         Assert.That(RunNote.Text(new RunNote(RunNoteKind.KeptAtCraft, 1, 0, 0, 0, 0)),
-            Is.EqualTo("BOT 1 NEVER LEFT: A RETURN RULE KEPT IT AT THE CRAFT"));
+            Is.EqualTo("BOT 1 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT"));
         Assert.That(RunNote.Text(new RunNote(RunNoteKind.NeverMatched, 2, 0, 0, 0, 0)),
             Is.EqualTo("BOT 2 NEVER LEFT: NO ROCK MATCHED ITS TARGET"));
         Assert.That(RunNote.Text(new RunNote(RunNoteKind.NoRockMatched, 2, 1, 0, 12, 0)),
@@ -425,5 +428,90 @@ public class SiteRunTests
         Assert.That(RunNote.Text(new RunNote(RunNoteKind.HoldFull, 0, 0, 0, 0, 0)), Is.EqualTo("THE HOLD IS FULL"));
         Assert.That(RunNote.Text(new RunNote(RunNoteKind.HeldCargo, 1, 0, 0, 40, 0)),
             Is.EqualTo("BOT 1 HELD CARGO 40 S: NO RULE RETURNS IT"));
+    }
+
+    // A bot's program runs once a cycle as statements (named rules spec, Decisions 2 to 5).
+
+    private static readonly SetTarget FreeNearest = new(new TargetKindId("rock"),
+        new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) });
+
+    private static FacilityProgram Rules(params ProgramRule[] rules) => NearestRock with { Rules = rules };
+
+    private static ProgramRule IfNoTarget(string name, RuleStep then) =>
+        new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new[] { then }) });
+
+    private static SiteRun OnTwoRocks(params FacilityProgram[] programs)
+    {
+        var field = new RockField(new TargetKindId("rock"), new[] { new Rock(60000, 2000000), new Rock(85000, 2000000) }, 16, 2, 600);
+        var catalog = new WorldBuilder()
+            .Item(Bot, bot: true, speed: 10000)
+            .Item(MatterMix)
+            .Stratum(new StratumId("pair"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
+                new ItemAmount(MatterMix, 4000000), transitTicks: 25, field, botLimit: 3)
+            .Catalog();
+        var dock = new FacilityArchetype(
+            new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", 8000000, 3);
+        return SiteRun.Of(catalog.Stratum(new StratumId("pair"))!, dock, programs.Select(p => new CrewMember(Bot, p)).ToList(), catalog);
+    }
+
+    private static bool FliesToARock(SiteRun run, int bot) => run.Bots[bot].Any(l => l.Kind == LegKind.Fly && l.To != 0);
+
+    [Test]
+    public void GiveUp_SendsHomeTheBotWhosePickFoundNothing_InTheSameCycle()
+    {
+        var program = Rules(NearestRock.Rules[0], IfNoTarget("Find", FreeNearest), IfNoTarget("Give up", new ReturnToCraft()));
+
+        var run = OnTwoRocks(program, program, program);
+
+        Assert.That((FliesToARock(run, 0), FliesToARock(run, 1), FliesToARock(run, 2)), Is.EqualTo((true, true, false)));
+        Assert.That(run.Report.Where(n => n.Bay == 3).Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.KeptAtCraft }));
+        Assert.That(RunNote.Text(run.Report.Single(n => n.Bay == 3)), Is.EqualTo("BOT 3 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT"));
+    }
+
+    [Test]
+    public void WithoutGiveUp_TheSameField_StillWaits()
+    {
+        var program = Rules(NearestRock.Rules[0], IfNoTarget("Find", FreeNearest));
+
+        var run = OnTwoRocks(program, program, program);
+
+        Assert.That(run.Report.Where(n => n.Bay == 3).Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.NeverMatched }));
+    }
+
+    [Test]
+    public void AnUnconditionalPick_KeepsItsTarget_UntilTheRockIsMined()
+    {
+        var farthest = new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.High) });
+
+        var always = Run(8000000, Rules(NearestRock.Rules[0], new ProgramRule("Find", new RuleStep[] { farthest })));
+        var once = Run(8000000, Rules(NearestRock.Rules[0], IfNoTarget("Find", farthest)));
+
+        Assert.That(always.Landed, Is.GreaterThan(0));
+        Assert.That((always.Landed, always.CutOrder), Is.EqualTo((once.Landed, once.CutOrder)));
+    }
+
+    [Test]
+    public void ATargetBelowAReturn_SendsTheBotToTheRock()
+    {
+        var run = Run(8000000, Rules(
+            new ProgramRule("Back", new RuleStep[] { new ReturnToCraft() }),
+            new ProgramRule("Find", new RuleStep[] { NearestRock.Rules[1].Body.OfType<Branch>().Single().Then.OfType<SetTarget>().Single() })));
+
+        Assert.That(FliesToARock(run, 0), Is.True);
+        Assert.That(run.Report.Select(n => n.Kind), Has.No.Member(RunNoteKind.KeptAtCraft));
+    }
+
+    [Test]
+    public void NearestRock_WithoutItsExit_SendsALadenBotBackToARock()
+    {
+        var noExit = Rules(
+            new ProgramRule("Go home", new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }) }),
+            NearestRock.Rules[1]);
+
+        var run = Run(8000000, noExit);
+
+        Assert.That(run.Bots[0].Any(l => l.Kind == LegKind.Fly && l.Cargo > 0 && l.To != 0), Is.True, "laden, it heads for a rock");
+        Assert.That(run.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.HeldCargo));
+        Assert.That(run.Landed, Is.LessThan(Run(8000000, NearestRock).Landed), "with the exit, the shipped run lands more");
     }
 }
