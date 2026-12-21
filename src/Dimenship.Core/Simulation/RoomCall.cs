@@ -93,29 +93,22 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// </summary>
     public RoomDecision Decide(FacilityInstance room, TaskInstance? firstOrdered, CallTally? tally)
     {
-        var program = ProgramOf(room);
         var readings = new Readings(this, room, firstOrdered, tally);
-        if (Job(room, program, readings) is not { } job)
+        var end = RuleRunner.Run(ProgramOf(room), readings);
+        if (readings.Job is not { } job)
         {
             return Nothing;
         }
 
-        readings.Job = job;
-        var load = RuleRunner.First(program, s => s is LoadJob, readings);
         var recipe = job.Recipe;
-        if (load.Step is null)
+        if (readings.Load is not { } loading)
         {
-            var sources = load.Unmet
+            var sources = end.Unmet
                 .Select(u => (u.Batches, Input: InputOf(RecipeTaking(job, u.Item), u.Item)))
                 .Where(u => u.Input is not null)
                 .Select(u => new ItemAmount(u.Input!.Value.Item, u.Batches * u.Input.Value.Quantity))
                 .ToList();
             return Refuse(sources.Count > 0 ? CallRefusal.CannotCall : CallRefusal.NoLoadRule, sources);
-        }
-
-        if (load.Step is not LoadJob loading)
-        {
-            throw new InvalidOperationException($"A {load.Step.GetType().Name} is no step of a LOAD rule.");
         }
 
         if (loading.Item is { } source)
@@ -163,8 +156,12 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     }
 
     /// <summary>Whether a Launch Pad's program says to unload it now. Whether it can is the engine's to check.</summary>
-    public bool Unloads(FacilityInstance pad) =>
-        RuleRunner.First(ProgramOf(pad), s => s is UnloadThis, new Readings(this, pad, null, null)).Step is UnloadThis;
+    public bool Unloads(FacilityInstance pad)
+    {
+        var readings = new Readings(this, pad, null, null);
+        RuleRunner.Run(ProgramOf(pad), readings);
+        return readings.Unloading;
+    }
 
     /// <summary>
     /// Whether the room's program has a line that sets a job making this item and one that loads for it, by a
@@ -186,16 +183,14 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         new(null, null, 0, null, null, Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
 
     /// <summary>
-    /// What the JOB rules come to, or null for nothing. A <c>min(need, n)</c> of something not needed is nothing
-    /// to do and is settled here: left to the load, a room with no source would say it lacked one for a job
-    /// nobody wants.
+    /// What one job line comes to, or null for nothing, which the cycle sets as the job, overwriting the one before
+    /// (named rules spec, Decision 3). A <c>min(need, n)</c> of something not needed is nothing to do and is settled
+    /// here: left to the load, a room with no source would say it lacked one for a job nobody wants.
     /// </summary>
-    private Chosen? Job(FacilityInstance room, FacilityProgram program, Readings readings)
+    private Chosen? Choose(FacilityInstance room, RuleStep line, Readings readings)
     {
-        switch (RuleRunner.First(program, s => s is SetJob or TakeOrderedWork, readings).Step)
+        switch (line)
         {
-            case null:
-                return null;
             case TakeOrderedWork take:
                 if (readings.Ordered is not { } ordered)
                 {
@@ -212,8 +207,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
                 var ways = RecipesFor(room, set.Product).Where(r => !r.ByRequestOnly).ToList();
                 return new Chosen(set.Product, set.Size, null, ways.Count == 1 ? ways[0] : null, room);
-            case var other:
-                throw new InvalidOperationException($"A {other.GetType().Name} is no step of a JOB rule.");
+            default:
+                throw new InvalidOperationException($"A {line.GetType().Name} sets no job.");
         }
     }
 
@@ -252,20 +247,45 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             $"Room '{room.Id}' runs program '{room.Program}', which neither the catalog nor the campaign holds.");
 
     /// <summary>
-    /// An empty room's readings. What asks about the job is false until <see cref="Job"/> is set, which is
-    /// between the JOB rules and the LOAD rules: <see cref="ProgramCheck.Fits"/> refuses it any earlier.
+    /// An empty room's cycle: its readings, and what the actions reached have set so far (named rules spec, Decision 3).
+    /// Each action overwrites what it sets, so what stands at the end of the run is what the last one reached said; a
+    /// question about the job reads the job set so far, so <c>job needs material</c> above every job line is false. The
+    /// load is only recorded, and applies to the job that stands at the end: a load line above the job line loads for it.
+    /// It lives for one decision and changes nothing, which is what lets a forecast run the same cycle a call does.
     /// </summary>
-    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally? tally) : IRuleReadings
+    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally? tally) : IProgramCycle
     {
         private (ItemId Item, long Amount)? _need;
 
-        public Chosen? Job { get; set; }
+        public Chosen? Job { get; private set; }
+
+        public LoadJob? Load { get; private set; }
+
+        public bool Unloading { get; private set; }
 
         public TaskInstance? Ordered => ordered;
 
+        public void Do(RuleStep action)
+        {
+            switch (action)
+            {
+                case SetJob or TakeOrderedWork:
+                    Job = call.Choose(room, action, this);
+                    break;
+                case LoadJob load:
+                    Load = load;
+                    break;
+                case UnloadThis:
+                    Unloading = true;
+                    break;
+                default:
+                    throw new InvalidOperationException($"A {action.GetType().Name} is no action of a facility.");
+            }
+        }
+
         public bool Holds(Fact fact) => fact switch
         {
-            Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0,
+            Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0 && Job is null,
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
             Fact.JobIsOrderedWork => Job?.Ordered is not null,

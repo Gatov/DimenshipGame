@@ -622,7 +622,7 @@ internal sealed class RandomPlayer
                     ? null : "it has no ordered work, or a line for it, or another job";
 
             case RoomWait.NoLoadRule:
-                return JobOf(room) is { } unloaded && LoadOf(room, unloaded) is { Step: null, Unmet.Count: 0 } ? null : "it has no job, or a rule loads it";
+                return CycleOf(room) is { Job: not null, Load: null, Unmet.Count: 0 } ? null : "it has no job, or a rule loads it";
 
             case RoomWait.SourceNotNamed:
                 return JobOf(room) is { Ordered: null } several && Recipes(room, several.Item).Count() > 1 ? null : "it has no job, or one made one way";
@@ -789,15 +789,38 @@ internal sealed class RandomPlayer
     /// <summary>A job a room's program comes to: what it makes, how much, and the order's job when it is one.</summary>
     private sealed record Comes(ItemId Item, JobSize Size, TaskInstance? Ordered);
 
-    /// <summary>A room's readings for its program's rules, by this player's own sums.</summary>
-    private sealed class Eyes(RandomPlayer player, FacilityInstance room, TaskInstance? ordered, Comes? job) : IRuleReadings
+    /// <summary>
+    /// A room's cycle by this player's own sums: each job line reached sets the job, nothing included, and the last load
+    /// line reached is the load (named rules spec, Decision 3), written here again rather than read off the kernel.
+    /// </summary>
+    private sealed class Eyes(RandomPlayer player, FacilityInstance room, TaskInstance? ordered) : IProgramCycle
     {
+        public Comes? Job { get; private set; }
+
+        public LoadJob? Load { get; private set; }
+
+        public void Do(RuleStep action)
+        {
+            switch (action)
+            {
+                case TakeOrderedWork take:
+                    Job = ordered is null ? null : new Comes(player.Catalog.Schematics.Get(ordered.Produce.Schematic).Output.Item, take.Size, ordered);
+                    break;
+                case SetJob set:
+                    Job = set.Size.Kind != SizeKind.UpToNeed || player.StillToMake(set.Product, room.Id) > 0 ? new Comes(set.Product, set.Size, null) : null;
+                    break;
+                case LoadJob load:
+                    Load = load;
+                    break;
+            }
+        }
+
         public bool Holds(Fact fact) => fact switch
         {
-            Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0,
+            Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0 && Job is null,
             Fact.HasOrderedWork => ordered is not null,
-            Fact.JobNeedsMaterial => job is not null,
-            Fact.JobIsOrderedWork => job?.Ordered is not null,
+            Fact.JobNeedsMaterial => Job is not null,
+            Fact.JobIsOrderedWork => Job?.Ordered is not null,
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, null),
         };
 
@@ -809,30 +832,30 @@ internal sealed class RandomPlayer
 
         public bool? StockCovers(ItemId item, int batches)
         {
-            var kit = job is null ? 0 : player.KitOf(room, job, item);
+            if (Job is not { } job)
+            {
+                return null;
+            }
+
+            var kit = player.KitOf(room, job, item);
             return kit > 0 && Stock(item) >= batches * kit;
         }
     }
 
     private FacilityProgram ProgramOf(FacilityInstance room) => State.ProgramOf(Catalog, room.Program!.Value)!;
 
-    /// <summary>What an empty room's program comes to, or null for nothing: a <c>min(need, n)</c> of nothing needed is nothing.</summary>
-    private Comes? JobOf(FacilityInstance room)
+    /// <summary>What an empty room's program comes to this cycle: its job, or null for nothing, its load, and what read short.</summary>
+    private (Comes? Job, LoadJob? Load, IReadOnlyList<StockCovers> Unmet) CycleOf(FacilityInstance room)
     {
-        var ordered = RoomList.Of(State).GetValueOrDefault(room.Id).Job;
-        return RuleRunner.First(ProgramOf(room), s => s is SetJob or TakeOrderedWork, new Eyes(this, room, ordered, null)).Step switch
-        {
-            TakeOrderedWork take when ordered is not null =>
-                new Comes(Catalog.Schematics.Get(ordered.Produce.Schematic).Output.Item, take.Size, ordered),
-            SetJob set when set.Size.Kind != SizeKind.UpToNeed || StillToMake(set.Product, room.Id) > 0 => new Comes(set.Product, set.Size, null),
-            _ => null,
-        };
+        var eyes = new Eyes(this, room, RoomList.Of(State).GetValueOrDefault(room.Id).Job);
+        var end = RuleRunner.Run(ProgramOf(room), eyes);
+        return (eyes.Job, eyes.Load, end.Unmet);
     }
 
-    private bool TakesOrders(FacilityInstance room) => ProgramPath.All(ProgramOf(room).Rules).Any(s => s.Step is TakeOrderedWork);
+    /// <summary>What an empty room's program comes to, or null for nothing: a <c>min(need, n)</c> of nothing needed is nothing.</summary>
+    private Comes? JobOf(FacilityInstance room) => CycleOf(room).Job;
 
-    private RuleOutcome LoadOf(FacilityInstance room, Comes job) =>
-        RuleRunner.First(ProgramOf(room), s => s is LoadJob, new Eyes(this, room, job.Ordered, job));
+    private bool TakesOrders(FacilityInstance room) => ProgramPath.All(ProgramOf(room).Rules).Any(s => s.Step is TakeOrderedWork);
 
     /// <summary>The recipes a room of this kind has for an item.</summary>
     private IEnumerable<SchematicDefinition> Recipes(FacilityInstance room, ItemId item) =>
