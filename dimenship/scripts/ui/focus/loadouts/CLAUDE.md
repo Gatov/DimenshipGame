@@ -51,9 +51,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   AVAILABLE FOR THIS SOCKET (`SocketChoices`, then `CLEAR SOCKET`). Either list is followed by the
   **highlighted choice's statistics**: the hovered or focused row (drawn `Card(selected)`), else the
   one last clicked or what the template has now (drawn `ShellTheme.CardMarked`, so the two never look
-  alike; `PickerRow.SelectFirst`: a click highlights, a double-click or `Enter` takes). A hovered
-  row stays lit (`PickerRow.SetLit`) until another is hovered or the pointer leaves the panel, so the
-  pointer can reach the button. The statistics are one box: picture and name, then a fixed-height
+  alike; `PickerRow.SelectFirst`: a click highlights, a double-click or `Enter` takes). The panel
+  lights the one row the statistics follow (`PickerRow.LitByOwner` / `SetLit`), so a focused row and
+  a hovered one never both look hovered. A hover holds while the pointer is over the list; leaving it,
+  a clicked row takes the statistics back (so crossing rows on the way to FIT cannot change what FIT
+  takes), and with nothing clicked the hovered row holds until another is hovered or the pointer
+  leaves the panel. The statistics are one box: picture and name (`EmptyHead`, a cross and EMPTY
+  SOCKET, for CLEAR SOCKET, so every head in a list is one height), then a fixed-height
   action slot holding the take button (`FIT …`, `CLEAR SOCKET`, `USE THIS FRAME`;
   `ShellTheme.ApplyTake`, tooltip for a cut name) or, for what the template has, the words saying so
   and no button; the box title names only the kind, so the state is said once. A take from the
@@ -63,7 +67,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the part's own `Delta` or `Baseline` on one line (`StatFormat.Summary`); a frame's carry-over; a
   `CostBox` over the shared `VesselStock`; the note. A zero is `—` throughout (`StatFormat.Reading`),
   and a cost line names its item by `Labels.Item`. The scroll bar's width is reserved
-  (`ScrollMode.Reserve`), so the panel never narrows as it appears. `Enter` on a box moves the focus
+  (`ScrollMode.Reserve`), so the panel never narrows as it appears. `Enter` on a box, or `Tab` on the last box (`FittingBox.TabbedOut`), moves the focus
   into the list (`FittingBox.KeyChosen` → `LoadoutSidePanel.FocusList`); `Esc` goes back to the box,
   and from the box to the overview. A recipe-bound bot's rows are greyed (`PickerRow.Muted`) but can
   be highlighted and read under `FACTORY RECIPE · LOCKED`, with no action slot (the owner wants the

@@ -246,10 +246,20 @@ public sealed partial class PickerRow : PanelContainer
 
     private bool _lit;
 
+    /// <summary>
+    /// Lit only by <see cref="SetLit"/>, never by its own hover or focus. Robotics' side panel sets it
+    /// and lights the one row whose statistics it shows: lit by itself, a row with the keyboard focus
+    /// and another under the pointer both drew the hover outline, and nothing said which of the two the
+    /// statistics followed.
+    /// </summary>
+    public bool LitByOwner { get; init; }
+
+    private bool Hot => LitByOwner ? _lit : _hot || _lit;
+
     /// <summary>Hovered, focused or held lit first, then marked, then plain.</summary>
     private StyleBoxFlat Chrome() =>
-        _glass ? ShellTheme.GlassCard(selected: _hot || _lit)
-        : _hot || _lit ? ShellTheme.Card(selected: true)
+        _glass ? ShellTheme.GlassCard(selected: Hot)
+        : Hot ? ShellTheme.Card(selected: true)
         : _selected ? ShellTheme.CardMarked()
         : ShellTheme.Card(selected: false);
 

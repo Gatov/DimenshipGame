@@ -298,6 +298,7 @@ public sealed partial class LoadoutsFocus : PanelBase
             SocketChosen = SelectSocket,
             SocketFocused = SelectSocket,
             SocketKeyed = _ => _side?.FocusList(),
+            TabbedOut = () => _side?.FocusList(),
             BackgroundClicked = () => SelectSocket(NoSocket),
         };
         area.AddChild(_stage);

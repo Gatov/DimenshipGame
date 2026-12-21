@@ -106,6 +106,12 @@ public sealed partial class FittingBox : PanelContainer
     /// </summary>
     public Action<int>? KeyChosen { get; set; }
 
+    /// <summary>
+    /// Set on the stage's last box only: <c>Tab</c> from it calls this instead of moving on in the
+    /// tree's order, which reached the console before Robotics' side panel.
+    /// </summary>
+    public Action? TabbedOut { get; set; }
+
     /// <summary>Raised with this box's socket index on a click or <c>ui_accept</c>.</summary>
     public Action<int>? Chosen { get; set; }
 
@@ -198,6 +204,11 @@ public sealed partial class FittingBox : PanelContainer
         {
             GrabFocus();
             Chosen?.Invoke(_index);
+            AcceptEvent();
+        }
+        else if (TabbedOut is not null && @event.IsActionPressed("ui_focus_next"))
+        {
+            TabbedOut();
             AcceptEvent();
         }
         else if (@event.IsActionPressed("ui_accept"))

@@ -55,6 +55,9 @@ public sealed partial class LoadoutStage : Control
     /// <summary>A box took keyboard focus.</summary>
     public Action<int>? SocketFocused { get; set; }
 
+    /// <summary><c>Tab</c> was pressed on the last box: the view moves the focus on to its side panel.</summary>
+    public Action? TabbedOut { get; set; }
+
     /// <summary>A box was chosen from the keyboard (<c>Enter</c>), after <see cref="SocketChosen"/>.</summary>
     public Action<int>? SocketKeyed { get; set; }
 
@@ -131,6 +134,7 @@ public sealed partial class LoadoutStage : Control
                     Chosen = index => SocketChosen?.Invoke(index),
                     KeyChosen = index => SocketKeyed?.Invoke(index),
                     Focused = index => SocketFocused?.Invoke(index),
+                    TabbedOut = i == frame.Sockets.Count - 1 ? () => TabbedOut?.Invoke() : null,
                 };
 
                 _boxes.Add(box);

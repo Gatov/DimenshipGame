@@ -58,6 +58,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
     private readonly VesselStock _stock;
     private readonly List<PickerRow> _rows = new();
 
+    /// <summary>The container the rows stand in: a hover holds only while the pointer is over it.</summary>
+    private Control? _list;
+
     private VBoxContainer _column = null!;
     private VBoxContainer _summaryHost = null!;
     private VBoxContainer? _details;
@@ -290,6 +293,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         var available = BoxSection.Create("Available frames", out var rows);
         _column.AddChild(available);
+        _list = rows;
 
         if (template.RecipeBound)
         {
@@ -337,6 +341,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         var available = BoxSection.Create("Available for this socket", out var rows);
         _column.AddChild(available);
+        _list = rows;
 
         if (template.RecipeBound)
         {
@@ -362,6 +367,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
         var row = new PickerRow(choice, sublineOnHover: false, glass: false, wrap: true, wide: wide)
         {
             SelectFirst = true,
+            LitByOwner = true,
 
             // Greyed when it can never be taken, yet still highlighted to be read.
             Muted = Locked,
@@ -425,15 +431,23 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// A hovered row stays highlighted after the pointer leaves it, until another row is hovered or the
-    /// pointer leaves the panel: on its way down to FIT the pointer leaves the row, and dropping the
-    /// highlight then turned the button into the fitted fitting's FITTED NOW under it. Only the row
-    /// that is highlighted can end its own highlight, since moving from one row to the next can report
-    /// the new row's entry before the old row's exit.
+    /// When a hover ends. While the pointer is still over the list it is between rows, and the next
+    /// row's entry will move the highlight. Once it leaves the list, a row that was clicked takes the
+    /// statistics back, so the pointer crossing other rows on its way to FIT cannot leave the button
+    /// naming the last of them (it read CLEAR SOCKET over a clicked Salvage Cutter, and would have
+    /// emptied the socket). With nothing clicked the hovered row holds until another is hovered or the
+    /// pointer leaves the panel, since dropping it turned FIT into FITTED NOW under the pointer. Only
+    /// the row that is highlighted can end its own highlight, since moving from one row to the next can
+    /// report the new row's entry before the old row's exit.
     /// </summary>
     private void Unhover(int index)
     {
-        if (_hovered == index && !PointerInside)
+        if (_hovered != index || Contains(_list))
+        {
+            return;
+        }
+
+        if (_picked != None || !Contains(this))
         {
             ClearHover();
         }
@@ -445,13 +459,17 @@ public sealed partial class LoadoutSidePanel : PanelBase
     /// </summary>
     private void PanelExited()
     {
-        if (_hovered != None && !PointerInside)
+        if (_hovered != None && !Contains(this))
         {
             ClearHover();
         }
     }
 
-    private bool PointerInside => new Rect2(Vector2.Zero, Size).HasPoint(GetLocalMousePosition());
+    private static bool Contains(Control? control) =>
+        control is not null
+        && IsInstanceValid(control)
+        && control.IsVisibleInTree()
+        && new Rect2(Vector2.Zero, control.Size).HasPoint(control.GetLocalMousePosition());
 
     private void ClearHover()
     {
@@ -471,7 +489,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
             ? IndexOfFrame(_frame)
             : _fittingIds.ToList().IndexOf(_fitted);
 
-    /// <summary>The row whose statistics are shown: hovered, else clicked, else what the template has now.</summary>
+    /// <summary>The row whose statistics are shown: hovered (or focused), else clicked, else what the template has now.</summary>
     private int Highlighted =>
         _hovered != None ? _hovered
         : _picked != None ? _picked
@@ -583,10 +601,9 @@ public sealed partial class LoadoutSidePanel : PanelBase
         {
             Head(body, LoadoutCatalog.FittingArtPath(fitting.Id), fitting.Label, wide: false);
         }
-        else if (Locked)
+        else
         {
-            // No action slot to say it on a recipe-bound bot, so the empty socket says it here.
-            body.AddChild(Wrapped(isFitted ? "NOTHING FITTED" : "LEAVE THE SOCKET EMPTY", ShellTheme.Note));
+            EmptyHead(body);
         }
 
         Action(
@@ -626,9 +643,11 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// The choice's command, inside its box under the picture and name, in a slot of fixed height, so
-    /// what follows stands at the same place whichever row is highlighted and the button does not move
-    /// under a pointer travelling to it. Where the choice is what the template has, the slot says so in
+    /// The choice's command, inside its box under the picture and name, in a slot of fixed height. Every
+    /// head in one list is one height (a frame's drawing, a fitting's square thumbnail, and for CLEAR
+    /// SOCKET the same square with a cross, <see cref="EmptyHead"/>), so the button stands at the same
+    /// place whichever row of the list is highlighted, while the name fits two lines; what follows the
+    /// slot changes height, and moves nothing above it. Where the choice is what the template has, the slot says so in
     /// words and holds no button, because a disabled button read almost as an enabled one. A
     /// recipe-bound bot has no slot at all: the list's caption says it is locked, once, and the box's
     /// title says which row is equipped. The button is <see cref="ShellTheme.ApplyTake"/>, a solid
@@ -734,12 +753,37 @@ public sealed partial class LoadoutSidePanel : PanelBase
 
         head.AddChild(wide
             ? LineArtThumb.Create(art, new Vector2(96, 58), ShellPalette.Projection)
-            : LineArtThumb.Create(art, 48, ShellPalette.Projection));
+            : LineArtThumb.Create(art, FittingThumb, ShellPalette.Projection));
 
         var name = Wrapped(label, ShellTheme.Strong);
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(name);
     }
+
+    /// <summary>
+    /// CLEAR SOCKET's picture and name: a cross in a square the size of a fitting's thumbnail, and
+    /// EMPTY SOCKET. Without it the action slot under it stood about 50px higher than a fitting's, and a
+    /// pointer that set off for FIT met plain text where the button had been.
+    /// </summary>
+    private static void EmptyHead(VBoxContainer body)
+    {
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        body.AddChild(head);
+
+        var mark = new CenterContainer { CustomMinimumSize = new Vector2(FittingThumb, FittingThumb) };
+        var cross = ShellTheme.Text("×", ShellTheme.Heading);
+        cross.AddThemeColorOverride("font_color", ShellPalette.TextFaint);
+        mark.AddChild(cross);
+        head.AddChild(mark);
+
+        var name = Wrapped("EMPTY SOCKET", ShellTheme.Strong);
+        name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(name);
+    }
+
+    /// <summary>A fitting's thumbnail, square, in the statistics' head.</summary>
+    private const int FittingThumb = 48;
 
     private void Cost(VBoxContainer body, IReadOnlyList<ItemCost> cost)
     {

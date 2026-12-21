@@ -412,15 +412,22 @@ following the stage's selection:
   A single click only highlights; **FIT …** / **CLEAR SOCKET** / **USE THIS FRAME**, a double-click or
   `Enter` takes it, as one undo step.
 - **The statistics** stand in one box under the list: the choice's picture and name, then its
-  **action slot**, then the rest. The slot is one height whatever it holds, so nothing under it moves
-  as the highlight does: the take button (`ShellTheme.ApplyTake`, a solid accent fill, because a
+  **action slot**, then the rest. The slot is one height whatever it holds, and every head in one list
+  is one height (CLEAR SOCKET draws a cross in a fitting thumbnail's square beside EMPTY SOCKET, where
+  it had no head and its button stood about 50px higher), so the button stands in one place whichever
+  row is highlighted. The slot holds the take button (`ShellTheme.ApplyTake`, a solid accent fill, because a
   button in the card style read as one more row; a name too long for it is cut and whole in its
   tooltip), or, where the choice is what the template has, the words saying so (`FITTED NOW`,
   `THE CURRENT FRAME`, `THE SOCKET IS EMPTY`) and no button, because a disabled button read almost as
   an enabled one. The box's title then names only the kind (FRAME, FITTING, SOCKET), so the state is
-  said once. A **hovered row stays highlighted** after the pointer leaves it, until another row is
-  hovered or the pointer leaves the panel, because the pointer leaves the row on its way to the button
-  and dropping the highlight turned FIT into FITTED NOW under it. Taking a choice from the keyboard
+  said once. A hovered row drives the statistics while the pointer is over the list. When the pointer
+  leaves the list, a row that was **clicked takes the statistics back**, because the pointer crossing
+  other rows on its way to the button left it naming the last of them (CLEAR SOCKET over a clicked
+  Salvage Cutter). With nothing clicked the **hovered row holds** until another is hovered or the
+  pointer leaves the panel, because dropping it turned FIT into FITTED NOW under the pointer. The
+  panel lights the one row the statistics follow, whether the pointer or the keyboard focus put it
+  there (`PickerRow.LitByOwner`): lit by itself, a focused row and a hovered one both drew the hover
+  outline. `Tab` on the stage's last box moves into the list rather than through the console. Taking a choice from the keyboard
   gives the focus back to the newly marked row. Then **ON THIS BOT**, the bot's power budget, verdict
   and stat totals now and, for a choice not yet taken, with it (`580 / 600 → 600 / 600`,
   `COMPLETE → OVER BUDGET BY 20` in the fault colour, `OVER BUDGET BY 120 → BY 20` for a gain that
