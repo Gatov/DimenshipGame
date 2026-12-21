@@ -40,6 +40,13 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   goes before the `IF`, and near the bottom first under it. A step goes before it (top half) or first under it. `ELSE IF`
   and `ELSE` take a step first under them. A block shows REMOVE, and an `IF` its `+ ELSE IF` and `+ ELSE`, while
   selected; an `ELSE IF` and a rule show MOVE UP.
+- **A rule is a name and a body** (`docs/superpowers/specs/2026-12-21-named-rules-design.md`). Its heading is its name in
+  capitals; the first press selects the rule (MOVE UP, REMOVE RULE), a press on it selected lays a `LineEdit` over the
+  heading (`FacilityCanvas.BeginRename`). Enter or leaving the box renames it through `ProgramEditor.RenameRule`; a name
+  `ProgramCheck.RuleNameFault` refuses keeps the old one and is said in the reason line (`FacilityCanvas.Said`, cleared
+  by the next change), and Escape keeps it silently. One `+ ADD RULE` adds `RULE n` at the end (`ProgramEditor.AddRule`).
+  Any block of the type lands in any rule; the `EXIT` block draws as an action with no controls, and nothing lands
+  below it (`CanInsert` / `CanMove`).
 - A filled list's landing strip is drawn only while something is dragged; an empty one always says it is empty.
 - **APPLY is enabled while a number is being typed** (`SlotControl`'s `typing`), because the box gives its number when
   it loses the focus, which is the press on APPLY itself: a disabled button would swallow the first press.

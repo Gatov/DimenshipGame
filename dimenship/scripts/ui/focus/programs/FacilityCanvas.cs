@@ -47,6 +47,12 @@ public sealed partial class FacilityCanvas : ScrollContainer
     /// <summary>A number is being typed and not given yet.</summary>
     public required Action Typing { get; init; }
 
+    /// <summary>
+    /// Why the last rename of a rule was refused, in <see cref="ProgramCheck.RuleNameFault"/>'s words, until the next
+    /// change: the name is not taken, so nothing on the canvas is wrong, and the editor's reason line is where it is said.
+    /// </summary>
+    public string? Said { get; private set; }
+
     public override void _Ready()
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -145,9 +151,66 @@ public sealed partial class FacilityCanvas : ScrollContainer
         Edited();
     }
 
+    /// <summary>
+    /// Lays a box over a rule's heading holding its name (named rules spec, Decision 6). Enter or leaving the box renames
+    /// the rule; a name the draft refuses keeps the old one and is said in the reason line, and Escape keeps it silently.
+    /// </summary>
+    private void BeginRename(BlockView header, int index, string name)
+    {
+        var box = new LineEdit
+        {
+            Text = name,
+            MaxLength = ProgramCheck.LongestRuleName,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        box.AddThemeStyleboxOverride("normal", ShellTheme.Block(ShellPalette.BgPanel, highlighted: true));
+        box.AddThemeStyleboxOverride("focus", ShellTheme.Block(ShellPalette.BgPanel, highlighted: true));
+        var done = false;
+        void End(bool give)
+        {
+            if (done)
+            {
+                return;
+            }
+
+            done = true;
+            var text = box.Text;
+            box.QueueFree();
+            if (!give || text.Trim() == name)
+            {
+                return;
+            }
+
+            var others = (_screen.Draft?.Rules ?? _drawn!).Where((_, i) => i != index).Select(r => r.Name);
+            if (ProgramCheck.RuleNameFault(text, others) is { } refused)
+            {
+                Said = refused;
+                Edited();
+                return;
+            }
+
+            Change(e => e.RenameRule(index, text));
+        }
+
+        box.TextSubmitted += _ => End(give: true);
+        box.FocusExited += () => End(give: true);
+        box.GuiInput += @event =>
+        {
+            if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
+            {
+                box.AcceptEvent();
+                End(give: false);
+            }
+        };
+        header.AddChild(box);
+        box.GrabFocus();
+        box.SelectAll();
+    }
+
     /// <summary>One change to the draft. The first to a built-in program goes to a copy, where the selection still holds.</summary>
     private bool Give(Action<ProgramEditor> change)
     {
+        Said = null;
         var changed = _screen.Edit(change);
         _of = _screen.Draft;
         return changed;
@@ -157,10 +220,23 @@ public sealed partial class FacilityCanvas : ScrollContainer
     {
         var path = ProgramPath.Rule(index);
         var body = ProgramPath.List(path, ProgramPath.Body);
-        var header = new BlockView(BlockKind.Control, rule.Name.ToUpperInvariant(), Array.Empty<Control>())
+        BlockView header = null!;
+        header = new BlockView(BlockKind.Control, rule.Name.ToUpperInvariant(), Array.Empty<Control>())
         {
             Drops = (data, _) => Into(data, body, 0, DropHint.After),
-            OnSelected = () => Select(path),
+
+            // The first press selects the rule, for its MOVE UP and REMOVE RULE; a press on it selected renames it.
+            OnSelected = () =>
+            {
+                if (_selected == path)
+                {
+                    BeginRename(header, index, rule.Name);
+                }
+                else
+                {
+                    Select(path);
+                }
+            },
         };
 
         var tools = new List<Control>();

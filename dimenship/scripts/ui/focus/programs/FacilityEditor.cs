@@ -124,8 +124,9 @@ public sealed partial class FacilityEditor : HSplitContainer
         _canvas.Refresh(snapshot, afresh);
         var faults = draft.Faults(ShellContent.Catalog);
         _faulty = faults.Count > 0;
-        _reason.Text = _canvas.ShowFaults(faults) ?? (_screen.BuiltIn || !draft.Changed ? string.Empty : "NOT APPLIED");
-        _reason.AddThemeColorOverride("font_color", _faulty ? ShellPalette.StateFault : ShellPalette.StateWarn);
+        var faultShown = _canvas.ShowFaults(faults);
+        _reason.Text = _canvas.Said ?? faultShown ?? (_screen.BuiltIn || !draft.Changed ? string.Empty : "NOT APPLIED");
+        _reason.AddThemeColorOverride("font_color", _faulty || _canvas.Said is not null ? ShellPalette.StateFault : ShellPalette.StateWarn);
         _apply.Disabled = _faulty || !draft.Changed;
         _revert.Disabled = !draft.Changed;
         MarkJob();
