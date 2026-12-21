@@ -163,20 +163,20 @@ internal static class ContentTree
                 {
                   "programs": [
                     { "id": "basic", "label": "Basic", "for": "factory", "rules": [
-                      { "rule": "job", "body": [
+                      { "name": "Choose a job", "body": [
                         { "if": "no_job", "then": [ { "job": "ordered_work", "size": "batches", "batches": 1 } ] } ] },
-                      { "rule": "load", "body": [
+                      { "name": "Load for it", "body": [
                         { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
                     { "id": "full_load", "label": "Full Load", "for": "factory", "rules": [
-                      { "rule": "job", "body": [
+                      { "name": "Choose a job", "body": [
                         { "if": "no_job", "then": [ { "job": "ordered_work", "size": "all" } ] } ] },
-                      { "rule": "load", "body": [
+                      { "name": "Load for it", "body": [
                         { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
                     { "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [
-                      { "rule": "job", "body": [
+                      { "name": "Choose a job", "body": [
                         { "if": "no_job", "then": [
                           { "if": "ordered_work", "then": [ { "job": "ordered_work", "size": "batches", "batches": 10 } ] } ] } ] },
-                      { "rule": "load", "body": [
+                      { "name": "Load for it", "body": [
                         { "if": "job_needs_material", "then": [ { "load": "job_needs" } ] } ] } ] },
                     { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] }
                   ]

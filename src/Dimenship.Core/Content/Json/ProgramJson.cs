@@ -4,18 +4,21 @@ using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Content.Json;
 
-/// <summary>One rule, as written: its kind (<c>job</c>, <c>load</c> or <c>unload</c>) and its steps.</summary>
+/// <summary>
+/// One rule, as written: its <c>name</c> and its steps (named rules spec, Decision 7). A rule once had a kind,
+/// <c>"rule": "job"</c>; that field is no longer known, so an old file is refused at it rather than half-read.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RuleDto
 {
-    public string? Rule { get; init; }
+    public string? Name { get; init; }
 
     public IReadOnlyList<RuleStepDto>? Body { get; init; }
 }
 
 /// <summary>
 /// One step, as written: exactly one verb, <c>if</c> (with <c>then</c> and an optional <c>else</c>),
-/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>) or <c>return</c>, and the operands that
+/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>), <c>return</c> or <c>exit</c>, and the operands that
 /// verb's word takes. A target's stage is one too, in its <c>stages</c> list only: <c>where</c> (with <c>compare</c> and an
 /// <c>amount</c> or a <c>tag</c>) or <c>sort</c> (with <c>order</c>, <c>low</c> or <c>high</c>).
 /// <para>
@@ -45,6 +48,9 @@ public sealed record RuleStepDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Return { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Exit { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Item { get; init; }
@@ -97,8 +103,6 @@ public sealed record RuleStepDto
 /// </summary>
 public static class ProgramJson
 {
-    private static readonly (string Name, RuleKind Value)[] Kinds =
-        { ("job", RuleKind.Job), ("load", RuleKind.Load), ("unload", RuleKind.Unload), ("target", RuleKind.Target), ("return", RuleKind.Return) };
 
     private static readonly (string Name, Fact Value)[] Facts =
     {
@@ -125,6 +129,7 @@ public static class ProgramJson
     private const string ItemWord = "item";
     private const string This = "this";
     private const string Craft = "craft";
+    private const string Here = "here";
 
     /// <summary>
     /// The rules as written, or null when anything was refused. Every refusal goes to
@@ -147,7 +152,7 @@ public static class ProgramJson
     public static IReadOnlyList<RuleDto> Write(IReadOnlyList<ProgramRule> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        return rules.Select(rule => new RuleDto { Rule = Name(Kinds, rule.Kind), Body = Write(rule.Body) }).ToList();
+        return rules.Select(rule => new RuleDto { Name = rule.Name, Body = Write(rule.Body) }).ToList();
     }
 
     private static IReadOnlyList<RuleStepDto> Write(IReadOnlyList<RuleStep> steps) => steps.Select(Write).ToList();
@@ -165,6 +170,7 @@ public static class ProgramJson
         WhereTag tag => new RuleStepDto { Where = tag.Property, Compare = Name(Compares, tag.Compare), Tag = tag.Value },
         SortBy sort => new RuleStepDto { Sort = sort.Property, Order = Name(Orders, sort.Order) },
         ReturnToCraft => new RuleStepDto { Return = Craft },
+        ExitProgram => new RuleStepDto { Exit = Here },
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no written form."),
     };
 
@@ -197,9 +203,13 @@ public static class ProgramJson
 
         public ProgramRule? Rule(RuleDto rule, string at)
         {
-            var kind = Word(Kinds, rule.Rule, $"{at}.rule");
+            if (rule.Name is null)
+            {
+                Refuse($"{at}.{ProgramPath.Name}", "is required.");
+            }
+
             var body = Steps(rule.Body, ProgramPath.List(at, ProgramPath.Body));
-            return kind is { } of && body is not null ? new ProgramRule(of, body) : null;
+            return rule.Name is { } name && body is not null ? new ProgramRule(name, body) : null;
         }
 
         private IReadOnlyList<RuleStep>? Steps(IReadOnlyList<RuleStepDto>? steps, string at)
@@ -216,7 +226,7 @@ public static class ProgramJson
 
         private RuleStep? Step(RuleStepDto dto, string at)
         {
-            var verbs = new[] { ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target), ("return", dto.Return) }
+            var verbs = new[] { ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target), ("return", dto.Return), ("exit", dto.Exit) }
                 .Where(v => v.Item2 is not null)
                 .Select(v => v.Item1)
                 .ToList();
@@ -229,8 +239,8 @@ public static class ProgramJson
             if (verbs.Count != 1)
             {
                 Refuse(at, verbs.Count == 0
-                    ? "names no verb; a step is one of if, job, load, unload, target or return."
-                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target or return.");
+                    ? "names no verb; a step is one of if, job, load, unload, target, return or exit."
+                    : $"names {string.Join(" and ", verbs)}; a step is exactly one of if, job, load, unload, target, return or exit.");
                 return null;
             }
 
@@ -247,6 +257,7 @@ public static class ProgramJson
                 "load" => Load(dto, at),
                 "target" => Target(dto, at),
                 "return" => Return(dto, at),
+                "exit" => Exit(dto, at),
                 _ => Unload(dto, at),
             };
         }
@@ -362,7 +373,7 @@ public static class ProgramJson
             foreach (var (name, value) in new (string, object?)[]
                      {
                          ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target),
-                         ("return", dto.Return), ("then", dto.Then), ("else", dto.Else), ("stages", dto.Stages),
+                         ("return", dto.Return), ("exit", dto.Exit), ("then", dto.Then), ("else", dto.Else), ("stages", dto.Stages),
                      })
             {
                 Stray(value, $"{at}.{name}", "a stage is a where or a sort, and says nothing else.");
@@ -389,6 +400,18 @@ public static class ProgramJson
             }
 
             return compare is { } than && Number(dto.Amount, $"{at}.amount") is { } amount ? new WhereNumber(dto.Where!, than, amount) : null;
+        }
+
+        private RuleStep? Exit(RuleStepDto dto, string at)
+        {
+            Only(dto, at, "exit");
+            if (dto.Exit == Here)
+            {
+                return new ExitProgram();
+            }
+
+            Refuse($"{at}.exit", $"'{dto.Exit}' is no exit; it is '{Here}'.");
+            return null;
         }
 
         private RuleStep? Return(RuleStepDto dto, string at)

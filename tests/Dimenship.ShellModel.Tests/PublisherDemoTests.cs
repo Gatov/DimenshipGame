@@ -135,7 +135,7 @@ public class PublisherDemoTests
 
     private static FacilityProgram Targeting(params TargetStage[] stages) => new(new ProgramId("user:1"), "Mine", ProgramFor.OfBot(Runs.Miner), new[]
     {
-        new ProgramRule(RuleKind.Target, new RuleStep[]
+        new ProgramRule("Find", new RuleStep[]
         {
             new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), stages) }, null),
         }),
@@ -184,7 +184,7 @@ public class PublisherDemoTests
         var spread = new[]
         {
             nearest.Rules[0],
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 new Branch(new FactHolds(Fact.HasNoTarget),
                     new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),
@@ -525,7 +525,7 @@ public class PublisherDemoTests
         return PublisherDemo.Beats.Single(b => b.Id == "automate_pad").Objectives.Select(o => o.Done(state)).ToArray();
     }
 
-    private static ProgramRule UnloadRule(params RuleStep[] body) => new(RuleKind.Unload, body);
+    private static ProgramRule UnloadRule(params RuleStep[] body) => new("Unload", body);
 
     private static ProgramId Written(Vessel vessel, FacilityType type, params ProgramRule[] rules) =>
         ((CommandAccepted)vessel.Engine.Execute(new AddProgram(type, "Mine", rules))).Program!.Value;
@@ -544,7 +544,7 @@ public class PublisherDemoTests
         var snapshot = vessel.Engine.Snapshot;
         var starts = snapshot.Program(snapshot.Executors.Single(e => e.Id == LessonPad).Program!.Value)!;
         var block = ProgramBlocks.For(FacilityType.MissionDock, snapshot, Vessel.Catalog).Single(b => b.Step is UnloadThis);
-        var addRule = $"+ ADD {RuleText.Word(RuleKind.Unload)} RULE";
+        const string addRule = "+ ADD RULE";
         var lesson = PublisherDemo.Beats.Single(b => b.Id == "automate_pad");
 
         Assert.That(lesson.Objectives[0].Hint, Does.Contain($"PROGRAM: {starts.Label.ToUpperInvariant()}").And.Contain(addRule));

@@ -7,11 +7,11 @@ namespace Dimenship.ShellModel.Programs;
 
 /// <summary>
 /// One block the player can drop into a program: its cap (<c>IF</c>, <c>JOB</c>, <c>LOAD</c>, <c>UNLOAD</c>), the
-/// rest of its words with what is picked in brackets, the one kind of rule that takes it or null for every kind
-/// its facility has, and the step that is dropped. A question is the <c>if</c> that asks it with nothing under it:
+/// rest of its words with what is picked in brackets, and the step that is dropped. Any rule of the program takes it: a
+/// rule has no kind (named rules spec), and a block the type has no use for is not offered at all. A question is the <c>if</c> that asks it with nothing under it:
 /// a block of its own shape for one would leave every place that drops it to build the same <c>if</c>.
 /// </summary>
-public sealed record ProgramBlock(string Words, RuleKind? Kind, RuleStep Step)
+public sealed record ProgramBlock(string Words, RuleStep Step)
 {
     public string Keyword => ProgramBlocks.Keyword(Step);
 }
@@ -101,29 +101,29 @@ public static class ProgramBlocks
         {
             var bot = new List<ProgramBlock>
             {
-                new("this has no target", null, Asking(Fact.HasNoTarget)),
-                new("this carries cargo", null, Asking(Fact.CarriesCargo)),
-                new("this is at the craft", null, Asking(Fact.AtCraft)),
+                new("this has no target", Asking(Fact.HasNoTarget)),
+                new("this carries cargo", Asking(Fact.CarriesCargo)),
+                new("this is at the craft", Asking(Fact.AtCraft)),
             };
             if (KindsFor(program, catalog) is [var first, ..])
             {
-                bot.Add(new ProgramBlock("= [kind]", RuleKind.Target, new SetTarget(first.Id, FreshStages)));
+                bot.Add(new ProgramBlock("= [kind]", new SetTarget(first.Id, FreshStages)));
 
                 // The stages of the lesson (target picker spec, Decision 4): a where that skips a taken thing, and the sort
                 // that prefers a free one, each a block of its own dropped into a target's stages.
-                bot.Add(new ProgramBlock("[property] [cmp] [n]", RuleKind.Target,
+                bot.Add(new ProgramBlock("[property] [cmp] [n]",
                     new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1)));
-                bot.Add(new ProgramBlock("[property] [low|high] first", RuleKind.Target,
+                bot.Add(new ProgramBlock("[property] [low|high] first",
                     new SortBy(TargetProperties.Locks.Id, SortOrder.Low)));
             }
 
-            bot.Add(new ProgramBlock("to craft", RuleKind.Return, new ReturnToCraft()));
+            bot.Add(new ProgramBlock("to craft", new ReturnToCraft()));
             return bot;
         }
 
         var type = program.Facility!.Value;
         var blocks = new List<ProgramBlock>();
-        var kinds = ProgramCheck.Rules(type);
+        var sets = ProgramCheck.SetsFor(type);
         var makes = Products(type, snapshot, catalog);
         var takes = Inputs(type, snapshot, catalog);
         var stored = Stored(catalog);
@@ -165,30 +165,30 @@ public static class ProgramBlocks
 
         void Ask(string words, RuleCondition condition)
         {
-            var fits = kinds.Where(k => ProgramCheck.Fits(condition, k)).ToList();
-            if (fits.Count > 0)
+            if (ProgramCheck.Fits(condition, program))
             {
-                blocks.Add(new ProgramBlock(words, fits.Count == kinds.Count ? null : fits[0], new Branch(condition, Array.Empty<RuleStep>(), null)));
+                blocks.Add(new ProgramBlock(words, new Branch(condition, Array.Empty<RuleStep>(), null)));
             }
         }
 
         void Do(string words, RuleStep step)
         {
-            if (ProgramCheck.RuleOf(step) is { } kind && kinds.Contains(kind))
+            if (ProgramCheck.SetsOf(step) is { } set && sets.Contains(set))
             {
-                blocks.Add(new ProgramBlock(words, kind, step));
+                blocks.Add(new ProgramBlock(words, step));
             }
         }
     }
 
     private static Branch Asking(Fact fact) => new(new FactHolds(fact), Array.Empty<RuleStep>(), null);
 
-    /// <summary>The cap of a step's block: a stage's is its own verb, not its rule's, since it stands under a target.</summary>
+    /// <summary>The cap of a step's block: its verb, a stage's its own and not its target's, and <c>IF</c> for a question.</summary>
     public static string Keyword(RuleStep step) => step switch
     {
         WhereNumber or WhereTag => "WHERE",
         SortBy => "SORT BY",
-        _ => ProgramCheck.RuleOf(step) is { } kind ? RuleText.Word(kind) : "IF",
+        Branch => "IF",
+        _ => RuleText.Verb(step),
     };
 
     /// <summary>

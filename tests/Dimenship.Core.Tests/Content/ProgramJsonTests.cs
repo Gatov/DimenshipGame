@@ -17,7 +17,7 @@ public class ProgramJsonTests
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>One rule holding every condition and every action the language has, whether or not they could run.</summary>
-    private static readonly ProgramRule Everything = new(RuleKind.Load, new RuleStep[]
+    private static readonly ProgramRule Everything = new("Everything", new RuleStep[]
     {
         SpecPrograms.If(new StockIs(DefaultVessel.MatterMix, Comparison.LessOrEqual, 500_000), new RuleStep[] { new UnloadThis() }, Array.Empty<RuleStep>()),
         SpecPrograms.If(new StorageFillIs(Comparison.NotEqual, 80), new RuleStep[] { new TakeOrderedWork(SpecPrograms.All) }),
@@ -47,7 +47,7 @@ public class ProgramJsonTests
     public void ItIsWritten_WithoutTheFieldsAStepDoesNotUse() =>
         Assert.That(
             JsonSerializer.Serialize(ProgramJson.Write(new[] { SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))) }), Options),
-            Is.EqualTo("""[{"rule":"job","body":[{"job":"product","item":"component","size":"up_to_need","batches":5}]}]"""));
+            Is.EqualTo("""[{"name":"Choose a job","body":[{"job":"product","item":"component","size":"up_to_need","batches":5}]}]"""));
 
     [TestCase("""{ "job": "product", "load": "job_needs" }""", "rules[0].body[0]")]
     [TestCase("""{ }""", "rules[0].body[0]")]
@@ -67,14 +67,14 @@ public class ProgramJsonTests
     [TestCase("""{ "unload": "that" }""", "rules[0].body[0].unload")]
     public void WhatCannotBeRead_IsRefusedAtItsPlace(string step, string path)
     {
-        var read = Read($$"""[ { "rule": "job", "body": [ {{step}} ] } ]""", out var refused);
+        var read = Read($$"""[ { "name": "Choose a job", "body": [ {{step}} ] } ]""", out var refused);
 
         Assert.That(read, Is.Null);
         Assert.That(refused, Is.EqualTo(new[] { path }));
     }
 
-    [TestCase("""[ { "rule": "jobs", "body": [] } ]""", "rules[0].rule")]
-    [TestCase("""[ { "rule": "job" } ]""", "rules[0].body")]
+    [TestCase("""[ { "body": [] } ]""", "rules[0].name")]
+    [TestCase("""[ { "name": "Choose a job" } ]""", "rules[0].body")]
     [TestCase("null", "rules")]
     public void ARuleThatCannotBeRead_IsRefusedAtItsPlace(string rules, string path)
     {

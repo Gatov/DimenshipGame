@@ -31,10 +31,11 @@ public sealed class BotProgramTests
         Assert.That(NearestRock.For, Is.EqualTo(ProgramFor.OfBot(ExtractionBot)));
         Assert.That(RuleText.Lines(NearestRock, Shipped.Catalog).Select(l => l.Text), Is.EqualTo(new[]
         {
-            "RULE 1: RETURN",
+            "GO HOME",
             "if this carries cargo",
             "  return to craft",
-            "RULE 2: TARGET",
+            "  exit",
+            "FIND",
             "if this has no target",
             "  target = rock",
             "    sort by distance low first",
@@ -46,7 +47,7 @@ public sealed class BotProgramTests
     {
         var rules = new[]
         {
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 new Branch(new FactHolds(Fact.HasNoTarget),
                     new RuleStep[]
@@ -71,7 +72,7 @@ public sealed class BotProgramTests
     [Test]
     public void ATargetStep_IsRefused_InAFactoryProgram()
     {
-        var rules = new[] { new ProgramRule(RuleKind.Job, new RuleStep[] { Nearest }) };
+        var rules = new[] { new ProgramRule("Choose a job", new RuleStep[] { Nearest }) };
 
         Assert.That(Faults(FacilityType.Factory, rules), Is.Not.Empty);
     }
@@ -81,7 +82,7 @@ public sealed class BotProgramTests
     {
         var rules = new[]
         {
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 new Branch(new NeedIs(DefaultVessel.BasicMetals, Comparison.GreaterThan, 0),
                     new RuleStep[] { Nearest }, null),
@@ -98,7 +99,7 @@ public sealed class BotProgramTests
     {
         var rules = new[]
         {
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 new SetTarget(Rock, new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 9) }),
             }),
@@ -110,9 +111,9 @@ public sealed class BotProgramTests
     [Test]
     public void TheRunner_ReachesTheReturn_BeforeTheTarget_WhenCarrying()
     {
-        Assert.That(RuleRunner.Run(NearestRock, RuleKind.Return, new Facts(Fact.CarriesCargo)).Step, Is.InstanceOf<ReturnToCraft>());
-        Assert.That(RuleRunner.Run(NearestRock, RuleKind.Return, new Facts()).Step, Is.Null);
-        Assert.That(RuleRunner.Run(NearestRock, RuleKind.Target, new Facts(Fact.HasNoTarget)).Step,
+        Assert.That(RuleRunner.First(NearestRock, s => s is ReturnToCraft, new Facts(Fact.CarriesCargo)).Step, Is.InstanceOf<ReturnToCraft>());
+        Assert.That(RuleRunner.First(NearestRock, s => s is ReturnToCraft, new Facts()).Step, Is.Null);
+        Assert.That(RuleRunner.First(NearestRock, s => s is SetTarget, new Facts(Fact.HasNoTarget)).Step,
             Is.EqualTo(Nearest));
     }
 
@@ -131,6 +132,6 @@ public sealed class BotProgramTests
 
         public int StoragePercentFull => 0;
 
-        public bool StockCovers(ItemId item, int batches) => false;
+        public bool? StockCovers(ItemId item, int batches) => false;
     }
 }

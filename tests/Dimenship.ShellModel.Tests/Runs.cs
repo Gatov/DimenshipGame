@@ -23,11 +23,11 @@ internal static class Runs
     /// <summary>Nearest Rock, but past a rock another bot has targeted.</summary>
     public static FacilityProgram SpreadOut { get; } = new(new ProgramId("user:1"), "Spread Out", ProgramFor.OfBot(Miner), new[]
     {
-        new ProgramRule(RuleKind.Return, new RuleStep[]
+        new ProgramRule("Go home", new RuleStep[]
         {
             new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }, null),
         }),
-        new ProgramRule(RuleKind.Target, new RuleStep[]
+        new ProgramRule("Find", new RuleStep[]
         {
             new Branch(new FactHolds(Fact.HasNoTarget),
                 new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),

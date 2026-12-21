@@ -1222,7 +1222,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(11));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(12));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1234,12 +1234,12 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 11 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 12 only."));
     }
 
     /// <summary>
-    /// An older save is refused for its version before anything else in it is read: a version 10 world whose program says
-    /// <c>with locks &lt; 1</c> carries a field no type has now, and was once refused with the serializer's words about it
+    /// An older save is refused for its version before anything else in it is read: a version 11 world whose program says
+    /// <c>"rule": "job"</c> carries a field no type has now, and was once refused with the serializer's words about it
     /// rather than the version (final review, Minor 1).
     /// </summary>
     [Test]
@@ -1247,14 +1247,14 @@ public class WorldSaveTests
     {
         var catalog = Shipped.Catalog;
         var written = WorldSave.Write(catalog, Shipped.ReadyState())
-            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 10")
-            .Replace("\"savedAtTick\"", "\"locks\": 1,\n  \"savedAtTick\"");
+            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 11")
+            .Replace("\"savedAtTick\"", "\"rule\": \"job\",\n  \"savedAtTick\"");
 
         var result = WorldSave.Read(written, catalog, Scenarios);
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 10. This build plays by new production rules and reads version 11 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 12 only."),
         }));
     }
 
@@ -1263,6 +1263,7 @@ public class WorldSaveTests
     [TestCase(5)]
     [TestCase(9)]
     [TestCase(10)]
+    [TestCase(11)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1276,7 +1277,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 11 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 12 only."),
             }));
     }
 

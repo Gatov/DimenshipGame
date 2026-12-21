@@ -42,7 +42,7 @@ public class SiteRunTests
         Rules = new[]
         {
             NearestRock.Rules[0],
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 SpecPrograms.If(new FactHolds(Fact.HasNoTarget),
                     new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }),
@@ -112,7 +112,7 @@ public class SiteRunTests
         Rules = new[]
         {
             NearestRock.Rules[0],
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), stages) }),
             }),
@@ -179,7 +179,7 @@ public class SiteRunTests
             Rules = new[]
             {
                 NearestRock.Rules[0],
-                new ProgramRule(RuleKind.Target, new RuleStep[]
+                new ProgramRule("Find", new RuleStep[]
                 {
                     SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("gas"), Array.Empty<TargetStage>()) }),
                 }),
@@ -238,7 +238,7 @@ public class SiteRunTests
             Rules = new[]
             {
                 NearestRock.Rules[0],
-                new ProgramRule(RuleKind.Target, new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.High) }) }),
+                new ProgramRule("Find", new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.High) }) }),
             },
         };
 
@@ -342,7 +342,7 @@ public class SiteRunTests
         {
             Rules = new[]
             {
-                new ProgramRule(RuleKind.Return, new RuleStep[]
+                new ProgramRule("Go home", new RuleStep[]
                 {
                     SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new ReturnToCraft() }),
                 }),
@@ -400,7 +400,7 @@ public class SiteRunTests
         Rules = new[]
         {
             NearestRock.Rules[0],
-            new ProgramRule(RuleKind.Target, new RuleStep[]
+            new ProgramRule("Find", new RuleStep[]
             {
                 SpecPrograms.If(new FactHolds(Fact.HasNoTarget),
                     new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", compare, count), new SortBy("distance", SortOrder.Low) }) }),

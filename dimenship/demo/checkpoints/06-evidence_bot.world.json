@@ -1,5 +1,5 @@
 {
-  "saveVersion": 11,
+  "saveVersion": 12,
   "contentVersion": "0.3.0",
   "savedAtTick": 491,
   "state": {
@@ -5131,20 +5131,23 @@
               "for": "extraction_bot",
               "rules": [
                 {
-                  "rule": "return",
+                  "name": "Go home",
                   "body": [
                     {
                       "if": "carries_cargo",
                       "then": [
                         {
                           "return": "craft"
+                        },
+                        {
+                          "exit": "here"
                         }
                       ]
                     }
                   ]
                 },
                 {
-                  "rule": "target",
+                  "name": "Find",
                   "body": [
                     {
                       "if": "no_target",
@@ -5576,7 +5579,7 @@
         "for": "MissionDock",
         "rules": [
           {
-            "rule": "unload",
+            "name": "Unload",
             "body": [
               {
                 "unload": "this"

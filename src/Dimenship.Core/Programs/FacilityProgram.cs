@@ -5,31 +5,28 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Programs;
 
 /// <summary>
-/// What a rule decides (<c>docs/superpowers/specs/2026-12-18-facility-programs-design.md</c>, Decision 1).
-/// A factory or a reactor has <see cref="Job"/> and <see cref="Load"/> rules, a launch pad
-/// <see cref="Unload"/> ones, and a rule takes only its kind's actions.
+/// What an action sets (named rules spec, Decision 3): a room's job and its load, a launch pad's unloading, and where a bot
+/// goes. Not saved and named by no rule: a program's rules have no kind since the named rules spec, and this is only how
+/// the check knows which actions a type of program has. A later action that sets the same thing overwrites the earlier one.
 /// <para>
-/// Two kinds and not one list, because they answer two questions at two moments: what to do next, and
-/// what to bring for it. A program that mixed them would have to say in every line which of the two it
-/// was about, and the number a job is for would depend on where a load happened to stand.
+/// It replaced the rule kinds (JOB, LOAD, UNLOAD, TARGET, RETURN) of the facility and mining bot programs specs: every action
+/// already said which of them it answered, the heading only repeated it, and its fixed order hid programs the player should
+/// be able to write, such as a bot that goes home in the cycle its pick found nothing.
 /// </para>
 /// </summary>
-public enum RuleKind
+public enum Sets
 {
-    /// <summary>Sets the facility's job.</summary>
+    /// <summary>The facility's job: <c>job =</c>.</summary>
     Job,
 
-    /// <summary>Loads for the job it has.</summary>
+    /// <summary>What is loaded for the job: <c>load</c>.</summary>
     Load,
 
-    /// <summary>Unloads a launch pad.</summary>
+    /// <summary>A launch pad's unloading: <c>unload this</c>.</summary>
     Unload,
 
-    /// <summary>Chooses the rock a bot works (mining bot programs spec, Decision 2).</summary>
-    Target,
-
-    /// <summary>Sends a bot home to its craft, read before its TARGET rules.</summary>
-    Return,
+    /// <summary>Where a bot goes: a target, or home (<c>target =</c>, <c>return to craft</c>).</summary>
+    Course,
 }
 
 /// <summary>
@@ -55,10 +52,11 @@ public sealed record FacilityProgram(ProgramId Id, string Label, ProgramFor For,
 }
 
 /// <summary>
-/// One rule: steps of one kind, read in order until one of them acts. Rules of a kind are read in the
-/// order listed, and the first action reached in any of them wins.
+/// One rule: a name the player writes and the steps under it (named rules spec, Decision 1). Every rule is run each cycle,
+/// in the order listed, its steps like statements; the name says what the rule is for, and is unique in its program so a
+/// report or the editor can point at one. What a rule sets is said by its actions, never by a kind.
 /// </summary>
-public sealed record ProgramRule(RuleKind Kind, IReadOnlyList<RuleStep> Body);
+public sealed record ProgramRule(string Name, IReadOnlyList<RuleStep> Body);
 
 /// <summary>
 /// One step of a rule: a closed set of records, so that a step the tree can hold is one that the text,
@@ -118,6 +116,13 @@ public sealed record SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Sta
 
 /// <summary><c>return to craft</c>: fly home and unload, dropping the target.</summary>
 public sealed record ReturnToCraft : RuleStep;
+
+/// <summary>
+/// <c>exit</c>: ends the program's run for this cycle (named rules spec, Decision 4). What was set above it stands, and
+/// nothing below it, in its rule or any later one, is run. It never touches work in progress: a room runs its program only
+/// while empty and a bot only between flights and cuts. Named exit and not stop, because stop reads as halting the room.
+/// </summary>
+public sealed record ExitProgram : RuleStep;
 
 /// <summary>How a job's number of batches is said.</summary>
 public enum SizeKind
@@ -213,6 +218,20 @@ public interface IRuleReadings
     /// <summary>What <see cref="StorageFillIs"/> compares.</summary>
     int StoragePercentFull { get; }
 
-    /// <summary>Whether enough is free for this many batches of the job made from the item. False for a job it cannot be made from.</summary>
-    bool StockCovers(ItemId item, int batches);
+    /// <summary>
+    /// Whether enough is free for this many batches of the job made from the item: false for a job it cannot be made from,
+    /// and null while there is no job, which reads false and is not something the facility lacks.
+    /// </summary>
+    bool? StockCovers(ItemId item, int batches);
+}
+
+/// <summary>
+/// One cycle of a program as the runner runs it (named rules spec, Decision 2): the readings, and <see cref="Do"/>, which
+/// applies an action where it is reached, so the conditions below read what it did. A room's cycle applies to the call it is
+/// working out and never to the world; a bot's to the bot. The runner hands it every action reached, never a
+/// <see cref="Branch"/> or an <see cref="ExitProgram"/>; what an action comes to, and which overwrites which, is the cycle's.
+/// </summary>
+public interface IProgramCycle : IRuleReadings
+{
+    void Do(RuleStep action);
 }

@@ -43,7 +43,7 @@ public sealed partial class FacilityPalette : VBoxContainer
             _rows.AddChild(new PaletteEntry(
                 block.Step is Branch ? BlockKind.Condition : BlockKind.Action,
                 block.Keyword,
-                block.Kind is { } kind ? $"{RuleText.Word(kind)} RULE" : string.Empty,
+                string.Empty,
                 block.Words,
                 () => new BlockDragData { Block = block }));
         }

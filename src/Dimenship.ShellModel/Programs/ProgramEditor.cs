@@ -46,9 +46,10 @@ public sealed class ProgramEditor
     /// <summary>
     /// A new program: an empty rule for what the facility does and, where it makes things, one that loads for it,
     /// since a job with nothing to load it is the one mistake every first program would make. A bot's starts with
-    /// <c>if this carries cargo / return to craft</c> and an empty TARGET rule, for the same reason: a bot that never
-    /// came home would cut one rock and fly about with it until its time ran out (mining bot programs spec,
-    /// Decision 7). <paramref name="taken"/> are the names of the others of its type.
+    /// GO HOME, <c>if this carries cargo / return to craft / exit</c>, and an empty FIND, for the same reason: a bot that
+    /// never came home would cut one rock and fly about with it until its time ran out (mining bot programs spec,
+    /// Decision 7), and without the exit a FIND below would pick a rock for it and overwrite the return (named rules spec,
+    /// Decision 8). <paramref name="taken"/> are the names of the others of its type.
     /// </summary>
     public static ProgramEditor New(ProgramFor type, IEnumerable<string> taken)
     {
@@ -60,14 +61,19 @@ public sealed class ProgramEditor
             number++;
         }
 
-        var rules = ProgramCheck.Rules(type)
-            .Select(kind => new ProgramRule(kind, kind switch
+        IReadOnlyList<ProgramRule> rules = type.IsBot
+            ? new[]
             {
-                RuleKind.Load => new RuleStep[] { new LoadJob(null) },
-                RuleKind.Return => new RuleStep[] { new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }, null) },
-                _ => Array.Empty<RuleStep>(),
-            }))
-            .ToList();
+                new ProgramRule("Go home", new RuleStep[]
+                {
+                    new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }, null),
+                }),
+                new ProgramRule("Find", Array.Empty<RuleStep>()),
+            }
+            : type.Facility == FacilityType.MissionDock ? new[] { new ProgramRule("Unload", Array.Empty<RuleStep>()) }
+            : ProgramCheck.HasPrograms(type.Facility!.Value)
+                ? new[] { new ProgramRule("Choose a job", Array.Empty<RuleStep>()), new ProgramRule("Load for it", new RuleStep[] { new LoadJob(null) }) }
+                : Array.Empty<ProgramRule>();
         return new ProgramEditor(null, type, $"Program {number}", rules);
     }
 
@@ -89,30 +95,30 @@ public sealed class ProgramEditor
 
     /// <summary>
     /// Whether <see cref="Insert"/> would take it: not for a list that is not there, nor for a step, or anything
-    /// under it, that the rule's kind does not take. The screen asks this and the two below while a block is over a
+    /// under it, that the program's type does not take. The screen asks this and the two below while a block is over a
     /// place, so what it offers to take is what the drop then does.
     /// </summary>
     public bool CanInsert(string bodyPath, int index, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        return HasPlace(bodyPath, index) && Takes(KindAt(bodyPath), step) && StandsIn(bodyPath, step)
+        return HasPlace(bodyPath, index) && Takes(step) && StandsIn(bodyPath, step)
             && (step is not TargetStage || Ordered(Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step)));
     }
 
     /// <summary>
-    /// Whether <see cref="Move"/> would move it: not a step into itself, nor into a rule of another kind, nor a stage out
+    /// Whether <see cref="Move"/> would move it: not a step into itself, nor a stage out
     /// of a target's stages or anything else into them, nor a where below a sort.
     /// </summary>
     public bool CanMove(string stepPath, string bodyPath, int index) =>
         ProgramPath.Step(Rules, stepPath) is { } step && HasPlace(bodyPath, index)
-        && !ProgramPath.IsUnder(bodyPath, stepPath) && KindAt(stepPath) == KindAt(bodyPath) && StandsIn(bodyPath, step)
+        && !ProgramPath.IsUnder(bodyPath, stepPath) && StandsIn(bodyPath, step)
         && (step is not TargetStage || Ordered(ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!));
 
     /// <summary>Whether the <c>if</c> at a place can be given this question (<see cref="SetCondition"/>).</summary>
     public bool CanAsk(string branchPath, RuleCondition condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        return ProgramPath.Step(Rules, branchPath) is Branch && ProgramCheck.Fits(condition, KindAt(branchPath));
+        return ProgramPath.Step(Rules, branchPath) is Branch && ProgramCheck.Fits(condition, Type);
     }
 
     /// <summary>Puts a step into a list before <paramref name="index"/>. False, changing nothing, where <see cref="CanInsert"/> says no.</summary>
@@ -182,7 +188,7 @@ public sealed class ProgramEditor
     public void Replace(string stepPath, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        if (ProgramPath.Step(Rules, stepPath) is null || !Takes(KindAt(stepPath), step)
+        if (ProgramPath.Step(Rules, stepPath) is null || !Takes(step)
             || !StandsIn(ProgramPath.Split(stepPath)!.Value.List, step))
         {
             throw new ArgumentException($"That cannot stand at '{stepPath}'.", nameof(stepPath));
@@ -223,14 +229,9 @@ public sealed class ProgramEditor
     public void AddElseIf(string branchPath)
     {
         var last = LastChoice(branchPath);
-        RuleCondition question = KindAt(branchPath) switch
-        {
-            RuleKind.Job => new FactHolds(Fact.HasOrderedWork),
-            RuleKind.Load => new FactHolds(Fact.JobIsOrderedWork),
-            RuleKind.Target => new FactHolds(Fact.HasNoTarget),
-            RuleKind.Return => new FactHolds(Fact.AtCraft),
-            _ => new StorageFillIs(Comparison.LessThan, 80),
-        };
+        RuleCondition question = Type.IsBot ? new FactHolds(Fact.HasNoTarget)
+            : Type.Facility == FacilityType.MissionDock ? new StorageFillIs(Comparison.LessThan, 80)
+            : new FactHolds(Fact.HasOrderedWork);
         Edit(WithElse(Rules, last, new RuleStep[] { new Branch(question, Array.Empty<RuleStep>(), BranchAt(Rules, last).Else) }));
     }
 
@@ -261,19 +262,8 @@ public sealed class ProgramEditor
         return true;
     }
 
-    /// <summary>Adds an empty rule after the last of its kind, or at the end.</summary>
-    public void AddRule(RuleKind kind)
-    {
-        if (!ProgramCheck.Rules(Type).Contains(kind))
-        {
-            throw new ArgumentException($"There is no {RuleText.Word(kind)} rule for {RuleText.Kind(Type)}.", nameof(kind));
-        }
-
-        var rules = Rules.ToList();
-        var last = rules.FindLastIndex(r => r.Kind == kind);
-        rules.Insert(last < 0 ? rules.Count : last + 1, new ProgramRule(kind, Array.Empty<RuleStep>()));
-        Edit(rules);
-    }
+    /// <summary>Adds an empty rule of this name at the end.</summary>
+    public void AddRule(string name) => Edit(Rules.Append(new ProgramRule(name, Array.Empty<RuleStep>())).ToList());
 
     public void RemoveRule(int index) => Edit(Rules.Where((_, i) => i != index).ToList());
 
@@ -360,11 +350,11 @@ public sealed class ProgramEditor
     /// </summary>
     private static bool Same(IReadOnlyList<ProgramRule> one, IReadOnlyList<ProgramRule> other) =>
         ReferenceEquals(one, other)
-        || (one.Select(r => r.Kind).SequenceEqual(other.Select(r => r.Kind))
+        || (one.Select(r => r.Name).SequenceEqual(other.Select(r => r.Name))
             && ProgramPath.All(one).Select(Own).SequenceEqual(ProgramPath.All(other).Select(Own)));
 
     /// <summary>A step without what stands under it, which <see cref="ProgramPath.All"/> lists by its own path.</summary>
-    private static (string Path, object Step, bool Else) Own((string Path, RuleKind Rule, RuleStep Step) at) =>
+    private static (string Path, object Step, bool Else) Own((string Path, RuleStep Step) at) =>
         at.Step switch
         {
             Branch branch => (at.Path, branch.If, branch.Else is not null),
@@ -372,10 +362,10 @@ public sealed class ProgramEditor
             _ => (at.Path, at.Step, false),
         };
 
-    private static bool Takes(RuleKind kind, RuleStep step) =>
-        ProgramPath.All(new[] { new ProgramRule(kind, new[] { step }) }).All(s => s.Step is Branch branch
-            ? ProgramCheck.Fits(branch.If, kind)
-            : ProgramCheck.RuleOf(s.Step) == kind);
+    private bool Takes(RuleStep step) =>
+        ProgramPath.All(new[] { new ProgramRule(string.Empty, new[] { step }) }).All(s => s.Step is Branch branch
+            ? ProgramCheck.Fits(branch.If, Type)
+            : ProgramCheck.SetsOf(s.Step) is not { } set || ProgramCheck.SetsFor(Type).Contains(set));
 
     /// <summary>A stage stands in a target's stages and nowhere else, and nothing else stands there.</summary>
     private static bool StandsIn(string listPath, RuleStep step) =>
@@ -388,8 +378,6 @@ public sealed class ProgramEditor
 
     private bool HasPlace(string bodyPath, int index) =>
         ProgramPath.Steps(Rules, bodyPath) is { } steps && index >= 0 && index <= steps.Count;
-
-    private RuleKind KindAt(string path) => Rules[ProgramPath.RuleOf(path)!.Value].Kind;
 
     private static Branch BranchAt(IReadOnlyList<ProgramRule> rules, string path) =>
         ProgramPath.Step(rules, path) as Branch ?? throw new ArgumentException($"There is no if at '{path}'.", nameof(path));

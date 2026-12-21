@@ -157,7 +157,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
     {
         var path = ProgramPath.Rule(index);
         var body = ProgramPath.List(path, ProgramPath.Body);
-        var header = new BlockView(BlockKind.Control, $"RULE {index + 1}", Array.Empty<Control>(), words: RuleText.Word(rule.Kind))
+        var header = new BlockView(BlockKind.Control, rule.Name.ToUpperInvariant(), Array.Empty<Control>())
         {
             Drops = (data, _) => Into(data, body, 0, DropHint.After),
             OnSelected = () => Select(path),

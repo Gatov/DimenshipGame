@@ -73,7 +73,7 @@ public static class ProgramCheck
         var check = new Check(type, items, recipes, kinds);
         for (var i = 0; i < rules.Count; i++)
         {
-            check.Rule(rules[i], i);
+            check.Rule(rules[i], i, rules.Take(i).Select(r => r.Name));
         }
 
         return check.Faults;
@@ -102,49 +102,75 @@ public static class ProgramCheck
     public const int MostStages = 6;
 
     /// <summary>
-    /// The kinds of rule a program for this has, in the order they are read: a bot's RETURN rules before its TARGET
-    /// rules, so a bot told to go home does not choose a rock that tick.
+    /// What a program for this sets (named rules spec, Decision 3): a factory's or a reactor's job and load, a launch
+    /// pad's unloading, a bot's course. An action that sets anything else is no line of this program.
     /// </summary>
-    public static IReadOnlyList<RuleKind> Rules(ProgramFor type) =>
-        type.IsBot ? new[] { RuleKind.Return, RuleKind.Target }
-        : type.Facility is { } facility ? Rules(facility)
-        : Array.Empty<RuleKind>();
+    public static IReadOnlyList<Sets> SetsFor(ProgramFor type) =>
+        type.IsBot ? new[] { Programs.Sets.Course }
+        : type.Facility is { } facility ? SetsFor(facility)
+        : Array.Empty<Sets>();
 
-    /// <summary>The kinds of rule a type of facility has, in the order they are read.</summary>
-    public static IReadOnlyList<RuleKind> Rules(FacilityType type) => type switch
+    /// <summary>What a program for a type of facility sets.</summary>
+    public static IReadOnlyList<Sets> SetsFor(FacilityType type) => type switch
     {
-        FacilityType.Factory or FacilityType.MatterReactor => new[] { RuleKind.Job, RuleKind.Load },
-        FacilityType.MissionDock => new[] { RuleKind.Unload },
-        _ => Array.Empty<RuleKind>(),
+        FacilityType.Factory or FacilityType.MatterReactor => new[] { Programs.Sets.Job, Programs.Sets.Load },
+        FacilityType.MissionDock => new[] { Programs.Sets.Unload },
+        _ => Array.Empty<Sets>(),
     };
 
     /// <summary>Whether a type of facility runs programs at all. The extractor does not: the player cannot command it.</summary>
-    public static bool HasPrograms(FacilityType type) => Rules(type).Count > 0;
+    public static bool HasPrograms(FacilityType type) => SetsFor(type).Count > 0;
 
-    /// <summary>The kind of rule an action belongs in, or null for an <c>if</c>, which any rule takes.</summary>
-    public static RuleKind? RuleOf(RuleStep step) => step switch
+    /// <summary>What an action sets, or null for an <c>if</c> or an <c>exit</c>, which any program has.</summary>
+    public static Sets? SetsOf(RuleStep step) => step switch
     {
-        SetJob or TakeOrderedWork => RuleKind.Job,
-        LoadJob => RuleKind.Load,
-        UnloadThis => RuleKind.Unload,
-        SetTarget or TargetStage => RuleKind.Target,
-        ReturnToCraft => RuleKind.Return,
-        Branch => null,
-        _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no rule takes."),
+        SetJob or TakeOrderedWork => Programs.Sets.Job,
+        LoadJob => Programs.Sets.Load,
+        UnloadThis => Programs.Sets.Unload,
+        SetTarget or TargetStage or ReturnToCraft => Programs.Sets.Course,
+        Branch or ExitProgram => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no program takes."),
     };
 
     /// <summary>
-    /// Whether a condition can be asked in a rule of this kind. A JOB rule is read while no job is chosen, so
-    /// what asks about the job has no answer there; a launch pad has no job, no orders and no need at all.
+    /// Whether a program for this can ask a condition: a bot's facts in a bot's program only, a launch pad's storage only,
+    /// and a room anything but a bot's facts. What asks about the job is allowed anywhere in a room's: above every
+    /// <c>job =</c> it reads false, which the text makes plain (named rules spec, Decision 5).
     /// </summary>
-    public static bool Fits(RuleCondition condition, RuleKind rule) => rule switch
+    public static bool Fits(RuleCondition condition, ProgramFor type)
     {
-        RuleKind.Target or RuleKind.Return => condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft },
-        _ when condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft } => false,
-        RuleKind.Unload => condition is StockIs or StorageFillIs,
-        RuleKind.Job => condition is not (StockCovers or FactHolds { Fact: Fact.JobNeedsMaterial or Fact.JobIsOrderedWork }),
-        _ => true,
-    };
+        var botFact = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft };
+        return type.IsBot ? botFact
+            : type.Facility == FacilityType.MissionDock ? condition is StockIs or StorageFillIs
+            : !botFact;
+    }
+
+    /// <summary>The longest name of a rule, which the canvas's heading has room for.</summary>
+    public const int LongestRuleName = 24;
+
+    /// <summary>
+    /// What is wrong with a rule's name, or null (named rules spec, Decision 1): 1 to <see cref="LongestRuleName"/>
+    /// characters after trimming, of letters, digits, spaces and <c>- ' . , ! ?</c>, and none of <paramref name="others"/>
+    /// in any case, since the heading is printed in capitals and a report must be able to point at one rule.
+    /// </summary>
+    public static string? RuleNameFault(string? name, IEnumerable<string> others)
+    {
+        ArgumentNullException.ThrowIfNull(others);
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length is 0 or > LongestRuleName)
+        {
+            return $"A rule's name is 1 to {LongestRuleName} characters.";
+        }
+
+        if (!trimmed.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '\'' or '.' or ',' or '!' or '?'))
+        {
+            return "A rule's name is letters, digits, spaces and - ' . , ! ?";
+        }
+
+        return others.Any(o => string.Equals(o.Trim(), trimmed, StringComparison.OrdinalIgnoreCase))
+            ? $"There is already a rule named {trimmed}."
+            : null;
+    }
 
     private sealed class Check
     {
@@ -156,6 +182,11 @@ public static class ProgramCheck
         private readonly ItemDefinition? _bot;
         private readonly List<ProgramFault> _faults = new();
         private int _steps;
+
+        /// <summary>Whether a rule above holds an <c>exit</c> outside any <c>if</c>, so no rule below is ever run.</summary>
+        private bool _exited;
+
+        private const string AfterExit = "Nothing after an exit is run.";
 
         public Check(
             ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes, IReadOnlyList<TargetKind> kinds)
@@ -173,7 +204,7 @@ public static class ProgramCheck
 
         public IReadOnlyList<ProgramFault> Faults => _faults;
 
-        public void Rule(ProgramRule rule, int index)
+        public void Rule(ProgramRule rule, int index, IEnumerable<string> above)
         {
             var at = ProgramPath.Rule(index);
             if (index >= MostRules)
@@ -186,16 +217,22 @@ public static class ProgramCheck
                 return;
             }
 
-            if (!Rules(_type).Contains(rule.Kind))
+            if (_exited)
             {
-                Refuse(at, "rule", $"There is no {RuleText.Word(rule.Kind)} rule for {RuleText.Kind(_type)}.");
+                Refuse(at, null, AfterExit);
                 return;
             }
 
-            Steps(rule.Body, at, ProgramPath.Body, rule.Kind, 1);
+            if (RuleNameFault(rule.Name, above) is { } wrong)
+            {
+                Refuse(at, ProgramPath.Name, wrong);
+            }
+
+            Steps(rule.Body, at, ProgramPath.Body, 1);
+            _exited = rule.Body.Any(s => s is ExitProgram);
         }
 
-        private void Steps(IReadOnlyList<RuleStep> steps, string owner, string name, RuleKind rule, int depth)
+        private void Steps(IReadOnlyList<RuleStep> steps, string owner, string name, int depth)
         {
             if (steps.Count == 0)
             {
@@ -221,11 +258,17 @@ public static class ProgramCheck
                     return;
                 }
 
-                Step(steps[i], at, rule, depth);
+                if (i > 0 && steps[i - 1] is ExitProgram)
+                {
+                    Refuse(at, null, AfterExit);
+                    continue;
+                }
+
+                Step(steps[i], at, depth);
             }
         }
 
-        private void Step(RuleStep step, string at, RuleKind rule, int depth)
+        private void Step(RuleStep step, string at, int depth)
         {
             if (depth > MostDepth)
             {
@@ -233,9 +276,9 @@ public static class ProgramCheck
                 return;
             }
 
-            if (RuleOf(step) is { } kind && kind != rule)
+            if (SetsOf(step) is { } sets && !SetsFor(_type).Contains(sets))
             {
-                Refuse(at, null, $"This belongs in {Article(kind)} {RuleText.Word(kind)} rule.");
+                Refuse(at, null, $"There is no {RuleText.Verb(step)} line for {RuleText.Kind(_type)}.");
                 return;
             }
 
@@ -248,11 +291,11 @@ public static class ProgramCheck
             switch (step)
             {
                 case Branch branch:
-                    Condition(branch.If, at, rule);
-                    Steps(branch.Then, at, ProgramPath.Then, rule, depth + 1);
+                    Condition(branch.If, at);
+                    Steps(branch.Then, at, ProgramPath.Then, depth + 1);
                     if (branch.Else is { } otherwise)
                     {
-                        Steps(otherwise, at, ProgramPath.Else, rule, branch.ElseIf is null ? depth + 1 : depth);
+                        Steps(otherwise, at, ProgramPath.Else, branch.ElseIf is null ? depth + 1 : depth);
                     }
 
                     break;
@@ -372,12 +415,12 @@ public static class ProgramCheck
             }
         }
 
-        private void Condition(RuleCondition condition, string at, RuleKind rule)
+        private void Condition(RuleCondition condition, string at)
         {
-            if (!Fits(condition, rule))
+            if (!Fits(condition, _type))
             {
-                var article = Article(rule);
-                Refuse(at, "if", $"{char.ToUpperInvariant(article[0])}{article[1..]} {RuleText.Word(rule)} rule cannot ask this.");
+                var kind = RuleText.Kind(_type);
+                Refuse(at, "if", $"{char.ToUpperInvariant(kind[0])}{kind[1..]} cannot ask this.");
                 return;
             }
 
@@ -450,7 +493,5 @@ public static class ProgramCheck
         }
 
         private void Refuse(string step, string? field, string message) => _faults.Add(new ProgramFault(step, field, message));
-
-        private static string Article(RuleKind kind) => kind == RuleKind.Unload ? "an" : "a";
     }
 }

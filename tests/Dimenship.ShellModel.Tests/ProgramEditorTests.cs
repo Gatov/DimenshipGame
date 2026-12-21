@@ -62,28 +62,27 @@ public class ProgramEditorTests
     public void ThePadsProgram_BuiltBlockByBlock_IsTakenByTheVessel()
     {
         var editor = ProgramEditor.New(FacilityType.MissionDock, Array.Empty<string>());
-        Assert.That(Text(editor), Is.EqualTo(new[] { "RULE 1: UNLOAD" }));
+        Assert.That(Text(editor), Is.EqualTo(new[] { "UNLOAD" }));
         editor.Insert(Body, 0, If(new StorageFillIs(Comparison.LessThan, 80)));
         editor.Insert($"{Body}[0].then", 0, new UnloadThis());
 
-        Assert.That(Text(editor), Is.EqualTo(new[] { "RULE 1: UNLOAD", "if storage is < 80 % full", "  unload this" }));
+        Assert.That(Text(editor), Is.EqualTo(new[] { "UNLOAD", "if storage is < 80 % full", "  unload this" }));
         Assert.That(new Vessel().Engine.Execute(editor.Apply()!).Accepted, Is.True);
     }
 
     [Test]
-    public void AnActionInARuleOfAnotherKind_AndAnIfInsideItself_AreRefused_AndChangeNothing()
+    public void AnActionTheTypeHasNot_AndAnIfInsideItself_AreRefused_AndChangeNothing()
     {
         var editor = ProgramEditor.For(Shipped("basic"));
         var before = Text(editor);
 
-        Assert.That(editor.Insert(Body, 0, new LoadJob(null)), Is.False, "a LOAD action in a JOB rule");
-        Assert.That(editor.Insert(Body, 0, If(new FactHolds(Fact.JobNeedsMaterial))), Is.False, "a question a JOB rule cannot ask");
-        Assert.That(editor.Insert(Body, 0, If(NoJob, new LoadJob(null))), Is.False, "a LOAD action under an if");
+        Assert.That(editor.Insert(Body, 0, new UnloadThis()), Is.False, "an UNLOAD action in a factory's program");
+        Assert.That(editor.Insert(Body, 0, If(new FactHolds(Fact.HasNoTarget))), Is.False, "a question a factory cannot ask");
+        Assert.That(editor.Insert(Body, 0, If(NoJob, new ReturnToCraft())), Is.False, "a bot's action under an if");
         Assert.That(editor.Insert(Body, 9, If(NoJob)), Is.False, "past the end");
         Assert.That(editor.Insert("rules[7].body", 0, If(NoJob)), Is.False, "nowhere");
         Assert.That(editor.Move($"{Body}[0]", $"{Body}[0].then", 0), Is.False, "into its own then");
         Assert.That(editor.Move($"{Body}[0]", $"{Body}[0].then[0].then", 0), Is.False, "deeper into itself");
-        Assert.That(editor.Move($"{Body}[0]", Load, 0), Is.False, "into a rule of another kind");
         Assert.That(Text(editor), Is.EqualTo(before));
         Assert.That(editor.Changed, Is.False);
         Assert.That(editor.Undo(), Is.False);
@@ -93,18 +92,19 @@ public class ProgramEditorTests
     public void WhatADropWouldDo_IsWhatItDoes()
     {
         var editor = ProgramEditor.For(Shipped("basic"));
-        Assert.That(editor.CanInsert(Body, 0, new LoadJob(null)), Is.False, "a LOAD action in a JOB rule");
+        Assert.That(editor.CanInsert(Body, 0, new LoadJob(null)), Is.True, "a rule has no kind: any action of the type lands in any rule");
         Assert.That(editor.CanInsert(Body, 0, If(NoJob)), Is.True);
         Assert.That(editor.CanInsert(Body, 9, If(NoJob)), Is.False, "past the end");
         Assert.That(editor.CanMove($"{Body}[0]", $"{Body}[0].then", 0), Is.False, "into its own then");
-        Assert.That(editor.CanMove($"{Body}[0]", Load, 0), Is.False, "into a rule of another kind");
+        Assert.That(editor.CanMove($"{Body}[0]", Load, 0), Is.True, "into another rule");
         Assert.That(editor.CanMove($"{Body}[0]", Body, 1), Is.True);
         Assert.That(editor.CanAsk($"{Body}[0]", new FactHolds(Fact.HasOrderedWork)), Is.True);
-        Assert.That(editor.CanAsk($"{Body}[0]", new FactHolds(Fact.JobNeedsMaterial)), Is.False, "a question a JOB rule cannot ask");
+        Assert.That(editor.CanAsk($"{Body}[0]", new FactHolds(Fact.JobNeedsMaterial)), Is.True, "a room may ask about the job anywhere");
+        Assert.That(editor.CanAsk($"{Body}[0]", new FactHolds(Fact.HasNoTarget)), Is.False, "a bot's question");
         Assert.That(editor.Changed, Is.False);
 
         editor.Remove("rules[0]");
-        Assert.That(editor.Rules.Select(r => r.Kind), Is.EqualTo(new[] { RuleKind.Load }), "a rule is taken out by its own path");
+        Assert.That(editor.Rules.Select(r => r.Name), Is.EqualTo(new[] { "Load for it" }), "a rule is taken out by its own path");
     }
 
     [TestCase(0, 2, "MLH")]
@@ -118,7 +118,7 @@ public class ProgramEditorTests
         var items = new Dictionary<char, ItemId> { ['L'] = new("matter_mix"), ['M'] = new("hydrogen"), ['H'] = new("scrap") };
         var editor = ProgramEditor.For(new FacilityProgram(new("user:1"), "T", FacilityType.MatterReactor, new[]
         {
-            new ProgramRule(RuleKind.Load, items.Values.Select(i => (RuleStep)new LoadJob(i)).ToList()),
+            new ProgramRule("Load for it", items.Values.Select(i => (RuleStep)new LoadJob(i)).ToList()),
         }));
 
         editor.Move($"{Body}[{from}]", Body, to);
@@ -134,7 +134,7 @@ public class ProgramEditorTests
 
         Assert.That(Text(editor).Take(6), Is.EqualTo(new[]
         {
-            "RULE 1: JOB",
+            "CHOOSE A JOB",
             "if this has no job",
             "  if need Basic Metals > 0",
             "    job = Basic Metals, min(need, 10)",
@@ -173,7 +173,7 @@ public class ProgramEditorTests
             () => editor.AddElse($"{Body}[0]"),
             () => editor.AddElseIf($"{Body}[0]"),
             () => editor.Remove($"{Body}[0]"),
-            () => editor.AddRule(RuleKind.Job),
+            () => editor.AddRule("Rule 3"),
             () => editor.MoveRule(2, 0),
             () => editor.RemoveRule(0),
             () => editor.Revert(),
@@ -253,9 +253,9 @@ public class ProgramEditorTests
     {
         var editor = ProgramEditor.New(ProgramFor.OfBot(new ItemId("extraction_bot")), Array.Empty<string>());
 
-        Assert.That(editor.Rules.Select(r => r.Kind), Is.EqualTo(new[] { RuleKind.Return, RuleKind.Target }));
+        Assert.That(editor.Rules.Select(r => r.Name), Is.EqualTo(new[] { "Go home", "Find" }));
         Assert.That(RuleText.Words(editor.Rules[0].Body.Single(), Vessel.Catalog), Is.EqualTo("if this carries cargo"));
-        Assert.That(((Branch)editor.Rules[0].Body.Single()).Then.Single(), Is.InstanceOf<ReturnToCraft>());
+        Assert.That(((Branch)editor.Rules[0].Body.Single()).Then, Is.EqualTo(new RuleStep[] { new ReturnToCraft(), new ExitProgram() }));
         Assert.That(editor.Rules[1].Body, Is.Empty);
         Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[1].body" }), "only the empty TARGET rule, left to the player");
     }

@@ -16,7 +16,7 @@ public class ProgramLoaderTests
 {
     private const string Job = """{ "job": "product", "item": "alloy", "size": "up_to_need", "batches": 5 }""";
 
-    private const string Reactors = $$"""{ "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [ { "rule": "job", "body": [ {{Job}} ] } ] }""";
+    private const string Reactors = $$"""{ "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [ { "name": "Choose a job", "body": [ {{Job}} ] } ] }""";
 
     private static IReadOnlyList<string> Messages(ContentLoadResult result) =>
         result.Errors.Select(e => e.ToString()).ToList();
@@ -49,26 +49,27 @@ public class ProgramLoaderTests
         Assert.That(result.Catalog.Programs[1].Label, Is.EqualTo("Full Load"));
         Assert.That(RuleText.Lines(result.Catalog.Programs[2], result.Catalog).Select(l => l.Text), Is.EqualTo(new[]
         {
-            "RULE 1: JOB",
+            "CHOOSE A JOB",
             "if this has no job",
             "  if this has ordered work",
             "    job = next ordered work, 10",
-            "RULE 2: LOAD",
+            "LOAD FOR IT",
             "if job needs material",
             "  load what job needs",
         }));
     }
 
     // A word that cannot be read, a value that cannot run, and a word of another kind of facility or rule.
-    [TestCase("""{ "rule": "job", "body": [ { "job": "everything" } ] }""", "matter_reactor", "rules[0].body[0].job")]
-    [TestCase("""{ "rule": "job", "body": [ { "if": "no_job", "then": [ JOB, { } ] } ] }""", "matter_reactor", "rules[0].body[0].then[1]")]
-    [TestCase("""{ "rule": "job", "body": [ { "if": "no_job", "then": [] } ] }""", "matter_reactor", "rules[0].body[0].then")]
-    [TestCase("""{ "rule": "job", "body": [ { "job": "product", "item": "gold", "size": "up_to_need", "batches": 5 } ] }""", "matter_reactor", "rules[0].body[0].item")]
-    [TestCase("""{ "rule": "job", "body": [ { "job": "product", "item": "alloy", "size": "batches", "batches": 100 } ] }""", "matter_reactor", "rules[0].body[0].batches")]
-    [TestCase("""{ "rule": "job", "body": [ JOB ] }""", "factory", "rules[0].body[0].item")]
-    [TestCase("""{ "rule": "job", "body": [ JOB ] }""", "mission_dock", "rules[0].rule")]
-    [TestCase("""{ "rule": "unload", "body": [ { "unload": "this" } ] }""", "factory", "rules[0].rule")]
-    [TestCase("""{ "rule": "load", "body": [ JOB ] }""", "matter_reactor", "rules[0].body[0]")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "everything" } ] }""", "matter_reactor", "rules[0].body[0].job")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "if": "no_job", "then": [ JOB, { } ] } ] }""", "matter_reactor", "rules[0].body[0].then[1]")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "if": "no_job", "then": [] } ] }""", "matter_reactor", "rules[0].body[0].then")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "gold", "size": "up_to_need", "batches": 5 } ] }""", "matter_reactor", "rules[0].body[0].item")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "alloy", "size": "batches", "batches": 100 } ] }""", "matter_reactor", "rules[0].body[0].batches")]
+    [TestCase("""{ "name": "Choose a job", "body": [ JOB ] }""", "factory", "rules[0].body[0].item")]
+    [TestCase("""{ "name": "Choose a job", "body": [ JOB ] }""", "mission_dock", "rules[0].body[0]")]
+    [TestCase("""{ "name": "Unload", "body": [ { "unload": "this" } ] }""", "factory", "rules[0].body[0]")]
+    [TestCase("""{ "name": "Find", "body": [ { "target": "rock" } ] }""", "matter_reactor", "rules[0].body[0]")]
+    [TestCase("""{ "name": "Find", "body": [ { "exit": "here" }, JOB ] }""", "matter_reactor", "rules[0].body[1]")]
     public void WhatCannotBeReadOrRun_IsRefusedByPath(string rule, string kind, string at) =>
         AssertRefusedAt(WithRules(rule.Replace("JOB", Job), kind), $"programs[0].{at}");
 
@@ -121,7 +122,7 @@ public class ProgramLoaderTests
         """;
 
     private const string BotRules =
-        """[ { "rule": "return", "body": [ { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] }, { "rule": "target", "body": [ { "if": "no_target", "then": [ { "target": "rock", "stages": [ { "where": "locks", "compare": "<", "amount": 1 }, { "sort": "distance", "order": "low" } ] } ] } ] } ]""";
+        """[ { "name": "Go home", "body": [ { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] }, { "name": "Find", "body": [ { "if": "no_target", "then": [ { "target": "rock", "stages": [ { "where": "locks", "compare": "<", "amount": 1 }, { "sort": "distance", "order": "low" } ] } ] } ] } ]""";
 
     private static ContentLoadResult WithBotProgram(string kind) =>
         ContentTree.Valid()
@@ -144,7 +145,7 @@ public class ProgramLoaderTests
     {
         var result = ContentTree.Valid()
             .Write(ContentTree.Items, BotItems)
-            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "digger", "rules": [ { "rule": "target", "body": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] }, {{Reactors}} ] }""")
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "digger", "rules": [ { "name": "Find", "body": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] }, {{Reactors}} ] }""")
             .Load();
 
         Assert.That(result.Succeeded, Is.False);
@@ -157,7 +158,7 @@ public class ProgramLoaderTests
     {
         var result = ContentTree.Valid()
             .Write(ContentTree.Items, BotItems)
-            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "digger", "rules": [ { "rule": "target", "body": [ { "target": "nearest" } ] } ] }, {{Reactors}} ] }""")
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "digger", "rules": [ { "name": "Find", "body": [ { "target": "nearest" } ] } ] }, {{Reactors}} ] }""")
             .Load();
 
         AssertRefusedAt(result, "programs[0].rules[0].body[0].target");
@@ -171,12 +172,12 @@ public class ProgramLoaderTests
 
     [Test]
     public void ATargetRule_IsRefused_OnAFactoryProgram() =>
-        AssertRefusedAt(WithRules("""{ "rule": "target", "body": [ { "target": "rock" } ] }""", "factory"), "programs[0].rules[0].rule");
+        AssertRefusedAt(WithRules("""{ "name": "Find", "body": [ { "target": "rock" } ] }""", "factory"), "programs[0].rules[0].body[0]");
 
     [Test]
     public void AnUnknownField_IsRefused_WhenTheFileIsParsed()
     {
-        var result = WithRules("""{ "rule": "job", "unless": "no_job", "body": [] }""");
+        var result = WithRules("""{ "name": "Choose a job", "unless": "no_job", "body": [] }""");
 
         Assert.That(result.Succeeded, Is.False);
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Programs), Is.True, string.Join("\n", Messages(result)));

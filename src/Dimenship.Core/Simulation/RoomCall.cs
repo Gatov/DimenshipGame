@@ -101,7 +101,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         }
 
         readings.Job = job;
-        var load = RuleRunner.Run(program, RuleKind.Load, readings);
+        var load = RuleRunner.First(program, s => s is LoadJob, readings);
         var recipe = job.Recipe;
         if (load.Step is null)
         {
@@ -164,7 +164,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
     /// <summary>Whether a Launch Pad's program says to unload it now. Whether it can is the engine's to check.</summary>
     public bool Unloads(FacilityInstance pad) =>
-        RuleRunner.Run(ProgramOf(pad), RuleKind.Unload, new Readings(this, pad, null, null)).Step is UnloadThis;
+        RuleRunner.First(ProgramOf(pad), s => s is UnloadThis, new Readings(this, pad, null, null)).Step is UnloadThis;
 
     /// <summary>
     /// Whether the room's program has a line that sets a job making this item and one that loads for it, by a
@@ -192,7 +192,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// </summary>
     private Chosen? Job(FacilityInstance room, FacilityProgram program, Readings readings)
     {
-        switch (RuleRunner.Run(program, RuleKind.Job, readings).Step)
+        switch (RuleRunner.First(program, s => s is SetJob or TakeOrderedWork, readings).Step)
         {
             case null:
                 return null;
@@ -291,9 +291,9 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
         public int StoragePercentFull => call.PercentFull;
 
-        public bool StockCovers(ItemId item, int batches) =>
-            Job is { } job && InputOf(call.RecipeTaking(job, item), item) is { } input
-            && Stock(item) >= batches * input.Quantity;
+        public bool? StockCovers(ItemId item, int batches) =>
+            Job is not { } job ? null
+            : InputOf(call.RecipeTaking(job, item), item) is { } input && Stock(item) >= batches * input.Quantity;
     }
 
     private long StillToMake(ItemId item, ExecutorId asking, CallTally? tally) => needs.StillToMake(item, asking, tally);

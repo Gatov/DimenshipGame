@@ -219,7 +219,7 @@ public class WrittenProgramTests
         }
 
         var engine = Shipped.Engine();
-        var id = Accepted(engine, new AddProgram(FacilityType.Factory, "Long", new[] { new ProgramRule(RuleKind.Job, chain), SpecPrograms.LoadWhatJobNeeds }));
+        var id = Accepted(engine, new AddProgram(FacilityType.Factory, "Long", new[] { new ProgramRule("Choose a job", chain), SpecPrograms.LoadWhatJobNeeds }));
 
         var text = WorldSave.Write(Shipped.Catalog, engine.State);
         var read = WorldSave.Read(text, Shipped.Catalog, Shipped.Scenarios);

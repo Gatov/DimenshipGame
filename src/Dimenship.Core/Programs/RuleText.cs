@@ -35,7 +35,7 @@ public static class RuleText
         {
             var rule = program.Rules[i];
             var at = ProgramPath.Rule(i);
-            lines.Add(new ProgramLine(string.Create(CultureInfo.InvariantCulture, $"RULE {i + 1}: {Word(rule.Kind)}"), at));
+            lines.Add(new ProgramLine(rule.Name.ToUpperInvariant(), at));
             Write(rule.Body, ProgramPath.List(at, ProgramPath.Body), string.Empty, catalog, lines);
         }
 
@@ -79,15 +79,16 @@ public static class RuleText
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No program is for this kind of facility."),
     };
 
-    /// <summary>A rule's kind as its heading names it.</summary>
-    public static string Word(RuleKind kind) => kind switch
+    /// <summary>An action's verb in capitals, as a refusal names it (<c>There is no JOB line for a bot.</c>).</summary>
+    public static string Verb(RuleStep action) => action switch
     {
-        RuleKind.Job => "JOB",
-        RuleKind.Load => "LOAD",
-        RuleKind.Unload => "UNLOAD",
-        RuleKind.Target => "TARGET",
-        RuleKind.Return => "RETURN",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A rule with no name."),
+        SetJob or TakeOrderedWork => "JOB",
+        LoadJob => "LOAD",
+        UnloadThis => "UNLOAD",
+        SetTarget or TargetStage => "TARGET",
+        ReturnToCraft => "RETURN",
+        ExitProgram => "EXIT",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No action, so no verb."),
     };
 
     /// <summary>A comparison as it is written between its two sides.</summary>
@@ -142,6 +143,7 @@ public static class RuleText
         SetTarget target => Words(target),
         TargetStage stage => Words(stage, null),
         ReturnToCraft => "return to craft",
+        ExitProgram => "exit",
         Branch branch => $"if {Words(branch.If, catalog)}",
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no words."),
     };

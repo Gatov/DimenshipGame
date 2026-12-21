@@ -68,10 +68,10 @@ public static class PublisherDemo
 
     // The lesson's two hints, each shown under its step and both together behind the briefing's HINT. Declared above the
     // beats, and constants, so the briefing cannot tell the player another way than the checklist does.
-    private const string OwnProgramHint = "Press PROGRAM: EMPTY on the pad, then + ADD UNLOAD RULE.";
+    private const string OwnProgramHint = "Press PROGRAM: EMPTY on the pad, then + ADD RULE.";
     // The second says where a rule comes from too: the first step ticks on any program of the player's, and one copied
     // by CLONE, or whose rule was taken out again, has none to drag into.
-    private const string UnloadHint = "Drag the UNLOAD this block into the UNLOAD rule (+ ADD UNLOAD RULE makes one), then press APPLY.";
+    private const string UnloadHint = "Drag the UNLOAD this block into the rule (+ ADD RULE makes one), then press APPLY.";
 
     // The campaign's lesson after the reply (mining bot programs spec, Decision 10), its three hints shown as the pad
     // lesson's are: each under its step, and all of them behind HINT.

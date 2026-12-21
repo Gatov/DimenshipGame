@@ -52,7 +52,9 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 11 is the one in which a bot's target is a kind and the stages that pick one
+    /// The format's version. Version 12 is the one in which a program is named rules run in order, with <c>exit</c>
+    /// (named rules spec): a version 11 program's rules have kinds (<c>"rule": "job"</c>), which no rule has now, and it is
+    /// refused rather than translated. Version 11 was the one in which a bot's target is a kind and the stages that pick one
     /// (target picker spec): a version 10 crew or player program says <c>nearest rock with locks</c>, which no step
     /// reads now, and is refused rather than translated. Version 10 added each mission's crew and bays. Version 9 is the world in which every facility runs rules (facility programs spec): the
     /// player's programs, a room's waiting job, and no batch size of the room's own. Version 8 was the one in which
@@ -63,7 +65,7 @@ public static class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(

@@ -17,7 +17,7 @@ public class ProgramBlocksTests
     private static readonly ProgramFor[] Types =
         { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock, ProgramFor.OfBot(new ItemId("extraction_bot")) };
 
-    private static RuleStep Action(RuleKind kind, IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Kind == kind && b.Step is not Branch).Step;
+    private static RuleStep Action(IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Step is not (Branch or TargetStage)).Step;
 
     private static IEnumerable<(ProgramFor Type, ProgramBlock Block)> Offered(WorldSnapshot snapshot) =>
         Types.SelectMany(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Select(b => (t, b)));
@@ -29,17 +29,14 @@ public class ProgramBlocksTests
         foreach (var (type, block) in Offered(snapshot))
         {
             var blocks = ProgramBlocks.For(type, snapshot, Vessel.Catalog);
-            foreach (var kind in block.Kind is { } only ? new[] { only } : ProgramCheck.Rules(type))
+            var step = block.Step switch
             {
-                var step = block.Step switch
-                {
-                    Branch asks => asks with { Then = new[] { Action(kind, blocks) } },
-                    TargetStage stage => new SetTarget(new TargetKindId("rock"), new[] { stage }),
-                    _ => block.Step,
-                };
-                var rules = new[] { new ProgramRule(kind, new[] { step }) };
-                Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type} {kind}: {block.Keyword} {block.Words}");
-            }
+                Branch asks => asks with { Then = new[] { Action(blocks) } },
+                TargetStage stage => new SetTarget(new TargetKindId("rock"), new[] { stage }),
+                _ => block.Step,
+            };
+            var rules = new[] { new ProgramRule("Any rule", new[] { step }) };
+            Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
         Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 12, 12, 3, 7 }));
@@ -147,8 +144,8 @@ public class ProgramBlocksTests
 
         var where = blocks.Single(b => b.Keyword == "WHERE");
         var sort = blocks.Single(b => b.Keyword == "SORT BY");
-        Assert.That((where.Step, where.Kind), Is.EqualTo(((RuleStep)new WhereNumber("locks", Comparison.LessThan, 1), (RuleKind?)RuleKind.Target)));
-        Assert.That((sort.Step, sort.Kind), Is.EqualTo(((RuleStep)new SortBy("locks", SortOrder.Low), (RuleKind?)RuleKind.Target)));
+        Assert.That(where.Step, Is.EqualTo(new WhereNumber("locks", Comparison.LessThan, 1)));
+        Assert.That(sort.Step, Is.EqualTo(new SortBy("locks", SortOrder.Low)));
     }
 
     [Test]

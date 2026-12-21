@@ -180,8 +180,8 @@ public class ProgramScreenTests
     {
         var stock = new ProgramRule[]
         {
-            new(RuleKind.Job, new RuleStep[] { new SetJob(new ItemId("component"), new JobSize(SizeKind.Batches, 1)) }),
-            new(RuleKind.Load, new RuleStep[] { new LoadJob(null) }),
+            new("Choose a job", new RuleStep[] { new SetJob(new ItemId("component"), new JobSize(SizeKind.Batches, 1)) }),
+            new("Load for it", new RuleStep[] { new LoadJob(null) }),
         };
         var id = ((CommandAccepted)_vessel.Engine.Execute(new AddProgram(FacilityType.Factory, "Parts", stock))).Program!.Value;
         _vessel.Engine.Execute(new SetRoomProgram(Alpha, id));
@@ -203,7 +203,7 @@ public class ProgramScreenTests
         Assert.That((_screen.OnBot, _screen.Target, _screen.Type, _screen.Draft), Is.EqualTo((true, (ExecutorId?)null, (ProgramFor?)null, (ProgramEditor?)null)));
         See();
         Assert.That(_screen.OnBot, Is.True, "a snapshot does not take the player off it");
-        Assert.That(_screen.Edit(e => e.AddRule(RuleKind.Job)), Is.False);
+        Assert.That(_screen.Edit(e => e.AddRule("Rule 1")), Is.False);
     }
 
     // The Extraction Bot's programs (mining bot programs spec, Decision 7).
@@ -261,7 +261,7 @@ public class ProgramScreenTests
         _screen.New();
 
         Assert.That(_screen.Draft!.Type, Is.EqualTo(ProgramFor.OfBot(Miner)));
-        Assert.That(_screen.Draft.Rules.Select(r => RuleText.Word(r.Kind)), Is.EqualTo(new[] { "RETURN", "TARGET" }));
+        Assert.That(_screen.Draft.Rules.Select(r => r.Name), Is.EqualTo(new[] { "Go home", "Find" }));
         Assert.That(_screen.Delete(), Is.True);
         Assert.That((_screen.Bot, _screen.Shown), Is.EqualTo(((ItemId?)Miner, (ProgramId?)NearestRock)));
     }

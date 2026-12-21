@@ -807,7 +807,7 @@ internal sealed class RandomPlayer
 
         public int StoragePercentFull => (int)(player._storage.FillPermille(player.Hold) / 10);
 
-        public bool StockCovers(ItemId item, int batches)
+        public bool? StockCovers(ItemId item, int batches)
         {
             var kit = job is null ? 0 : player.KitOf(room, job, item);
             return kit > 0 && Stock(item) >= batches * kit;
@@ -820,7 +820,7 @@ internal sealed class RandomPlayer
     private Comes? JobOf(FacilityInstance room)
     {
         var ordered = RoomList.Of(State).GetValueOrDefault(room.Id).Job;
-        return RuleRunner.Run(ProgramOf(room), RuleKind.Job, new Eyes(this, room, ordered, null)).Step switch
+        return RuleRunner.First(ProgramOf(room), s => s is SetJob or TakeOrderedWork, new Eyes(this, room, ordered, null)).Step switch
         {
             TakeOrderedWork take when ordered is not null =>
                 new Comes(Catalog.Schematics.Get(ordered.Produce.Schematic).Output.Item, take.Size, ordered),
@@ -832,7 +832,7 @@ internal sealed class RandomPlayer
     private bool TakesOrders(FacilityInstance room) => ProgramPath.All(ProgramOf(room).Rules).Any(s => s.Step is TakeOrderedWork);
 
     private RuleOutcome LoadOf(FacilityInstance room, Comes job) =>
-        RuleRunner.Run(ProgramOf(room), RuleKind.Load, new Eyes(this, room, job.Ordered, job));
+        RuleRunner.First(ProgramOf(room), s => s is LoadJob, new Eyes(this, room, job.Ordered, job));
 
     /// <summary>The recipes a room of this kind has for an item.</summary>
     private IEnumerable<SchematicDefinition> Recipes(FacilityInstance room, ItemId item) =>

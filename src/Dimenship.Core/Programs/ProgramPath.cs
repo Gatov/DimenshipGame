@@ -24,6 +24,9 @@ public static class ProgramPath
     /// </summary>
     public const string Stages = "stages";
 
+    /// <summary>A rule's name, the field a fault about it names (named rules spec, Decision 1).</summary>
+    public const string Name = "name";
+
     private readonly record struct Part(string Name, int? Index);
 
     public static string Rule(int rule) => string.Create(CultureInfo.InvariantCulture, $"rules[{rule}]");
@@ -159,11 +162,11 @@ public static class ProgramPath
         return false;
     }
 
-    /// <summary>Every step of the rules with its path and the kind of rule it is in, in the order the text has them.</summary>
-    public static IEnumerable<(string Path, RuleKind Rule, RuleStep Step)> All(IReadOnlyList<ProgramRule> rules)
+    /// <summary>Every step of the rules with its path, in the order the text has them.</summary>
+    public static IEnumerable<(string Path, RuleStep Step)> All(IReadOnlyList<ProgramRule> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        return rules.SelectMany((rule, i) => Under(List(Rule(i), Body), rule.Body).Select(s => (s.Path, rule.Kind, s.Step)));
+        return rules.SelectMany((rule, i) => Under(List(Rule(i), Body), rule.Body).Select(s => (s.Path, s.Step)));
     }
 
     private static IEnumerable<(string Path, RuleStep Step)> Under(string list, IReadOnlyList<RuleStep> steps)

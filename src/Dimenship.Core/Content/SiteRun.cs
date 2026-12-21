@@ -348,7 +348,7 @@ public sealed record SiteRun(
             }
 
             var readings = new BotReadings(bot);
-            var returnRule = RuleRunner.Run(bot.Program, RuleKind.Return, readings).Step is ReturnToCraft;
+            var returnRule = RuleRunner.First(bot.Program, s => s is ReturnToCraft, readings).Step is ReturnToCraft;
             if (_recall != Recall.None || returnRule)
             {
                 EndNoMatch(bot);
@@ -378,7 +378,7 @@ public sealed record SiteRun(
             // (spec Decision 2): a TARGET action reached while one is held changes nothing. Choosing again would turn an
             // unconditional "target = rock / sort by distance high first" into a bot that flies between the ends of the
             // field, because the farthest rock from where it stands flips on each arrival, and it would land nothing.
-            var reached = RuleRunner.Run(bot.Program, RuleKind.Target, readings).Step;
+            var reached = RuleRunner.First(bot.Program, s => s is SetTarget, readings).Step;
             if (reached is SetTarget target && bot.Target is null)
             {
                 bot.Target = Choose(bot, target);
@@ -730,6 +730,6 @@ public sealed record SiteRun(
 
         public int StoragePercentFull => 0;
 
-        public bool StockCovers(ItemId item, int batches) => false;
+        public bool? StockCovers(ItemId item, int batches) => false;
     }
 }

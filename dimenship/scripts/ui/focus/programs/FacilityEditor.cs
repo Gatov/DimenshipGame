@@ -245,10 +245,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     {
         ShellTheme.Clear(_rules);
 
-        foreach (var kind in ProgramCheck.Rules(_screen.Type!.Value))
-        {
-            _rules.AddChild(Command($"+ ADD {RuleText.Word(kind)} RULE", () => Press(() => _screen.Edit(e => e.AddRule(kind)))));
-        }
+        _rules.AddChild(Command("+ ADD RULE", () => Press(() => _screen.Edit(e => e.AddRule($"Rule {e.Rules.Count + 1}")))));
     }
 
     private void EndRename()

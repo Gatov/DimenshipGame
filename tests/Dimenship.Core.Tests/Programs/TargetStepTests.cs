@@ -30,7 +30,7 @@ public sealed class TargetStepTests
         .Select(i => i.Id == ExtractionBot ? i with { Targets = new[] { Rock, Enemy } } : i).ToList();
 
     private static IReadOnlyList<ProgramRule> Targeting(TargetKindId kind, params TargetStage[] stages) =>
-        new[] { new ProgramRule(RuleKind.Target, new RuleStep[] { new SetTarget(kind, stages) }) };
+        new[] { new ProgramRule("Find", new RuleStep[] { new SetTarget(kind, stages) }) };
 
     private static IReadOnlyList<string> Faults(IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition>? items = null) =>
         ProgramCheck.Faults(Bot, rules, items ?? Items, Shipped.Catalog.Schematics.All, Kinds).Select(f => f.Path).ToList();
@@ -55,7 +55,7 @@ public sealed class TargetStepTests
 
         Assert.That(RuleText.Lines(program, Shipped.Catalog).Select(l => (l.Text, l.Path)), Is.EqualTo(new[]
         {
-            ("RULE 1: TARGET", "rules[0]"),
+            ("FIND", "rules[0]"),
             ("target = rock", "rules[0].body[0]"),
             ("  where load > 1,000 kg", "rules[0].body[0].stages[0]"),
             ("  sort by locks low first", "rules[0].body[0].stages[1]"),
@@ -87,7 +87,7 @@ public sealed class TargetStepTests
     private static IReadOnlyList<string> Refusals(params RuleStepDto[] body)
     {
         var refused = new List<string>();
-        ProgramJson.Read(new[] { new RuleDto { Rule = "target", Body = body } }, (path, _) => refused.Add(path));
+        ProgramJson.Read(new[] { new RuleDto { Name = "Find", Body = body } }, (path, _) => refused.Add(path));
         return refused;
     }
 
@@ -110,7 +110,7 @@ public sealed class TargetStepTests
 
     [Test]
     public void ATarget_WithoutStages_ReadsAsNone() =>
-        Assert.That(ProgramJson.Read(new[] { new RuleDto { Rule = "target", Body = new[] { new RuleStepDto { Target = "rock" } } } }, (p, m) => Assert.Fail($"{p}: {m}"))![0].Body[0],
+        Assert.That(ProgramJson.Read(new[] { new RuleDto { Name = "Find", Body = new[] { new RuleStepDto { Target = "rock" } } } }, (p, m) => Assert.Fail($"{p}: {m}"))![0].Body[0],
             Is.EqualTo(new SetTarget(Rock, Array.Empty<TargetStage>())));
 
     [Test]
@@ -168,7 +168,7 @@ public sealed class TargetStepTests
 
     [Test]
     public void AStage_OutsideATarget_IsRefused() =>
-        Assert.That(Faults(new[] { new ProgramRule(RuleKind.Target, new RuleStep[] { new SortBy("distance", SortOrder.Low) }) }),
+        Assert.That(Faults(new[] { new ProgramRule("Find", new RuleStep[] { new SortBy("distance", SortOrder.Low) }) }),
             Is.EqualTo(new[] { "rules[0].body[0]" }));
 
     [Test]
