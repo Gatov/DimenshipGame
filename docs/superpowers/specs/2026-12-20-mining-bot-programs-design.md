@@ -136,6 +136,10 @@ near ones, and for the scene.
 
 ### 2. What a bot's program says
 
+> **Since 2026-12-21:** `target = nearest|farthest rock [with locks cmp n]` is replaced by a kind and its stages
+> (`docs/superpowers/specs/2026-12-21-target-picker-design.md`): `target = rock`, then `where` filters and `sort by`
+> keys. Nearest Rock is `target = rock / sort by distance low first`; what follows is the decision as it was taken.
+
 A bot's program is a `FacilityProgram`-shaped list of rules **for a bot type**, in the same tree, text, runner, check
 and editor as a facility's. Its rule kinds are **TARGET** and **RETURN**. Every rule is read every tick of the work,
 RETURN rules first; within a kind the first action reached wins, as for facilities.

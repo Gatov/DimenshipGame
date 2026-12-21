@@ -171,7 +171,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 9; versions 1 to 8 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 11; versions 1 to 10 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.

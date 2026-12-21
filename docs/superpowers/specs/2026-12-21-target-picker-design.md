@@ -1,7 +1,7 @@
 # A Bot Picks Its Target by Kind, Filters and Sort Keys — Design
 
 Date: 2026-12-21
-Status: Approved by the owner, 2026-12-21.
+Status: Built, 2026-12-21, by `docs/superpowers/plans/2026-12-21-target-picker.md`.
 Follows `2026-12-20-mining-bot-programs-design.md` ("the mining bot programs spec"), whose TARGET action this
 replaces, and sits beside #97 (a seeded 2D field), which changes the field this picks from but not how it picks.
 

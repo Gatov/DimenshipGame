@@ -64,7 +64,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
   **exactly one of** `workTicks` (a timed site, the day behind) and `field` (a rock field, the Rift:
-  `rocks`, 1 to `SiteWork.MaxRocks` (8), each a `distance` in whole metres from the craft (at most
+  the `kind` of target its rocks are (required, a kind in `targets.json` that declares no property but `load`, and one the
+  site's bot lists in its `targets`), `rocks`, 1 to `SiteWork.MaxRocks` (8), each a `distance` in whole metres from the craft (at most
   `SiteWork.MostMetres`, a million km, so its millimetres never wrap) and a `load` in milli-units, nearest first, and the `cutTicks`, `unloadTicks` and `workLimit`; mining bot programs spec,
   Decision 1); `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
   refuses an empty one. A field has exactly one yield, the rocks'
@@ -78,6 +79,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata a day behind `botLimit: 1`. A
   launch's count is `1..min(botLimit, craftBays)`, and exactly 1 at a site that requires no bot. Nothing
   else about them is stored: the crew is read off a mission's manifest.
+- **The kinds of thing a bot can target are content** (`catalog/targets.json`, target picker spec, Decision 2). Each
+  kind has an id, a label and `properties`, each a `number` with a `unit` (`kg` or `m`, milli-units, or `count`) or a
+  `tag` with its `values` and no unit. `distance` and `locks` are the engine's for every kind and a kind declaring either
+  is refused. A bot's item lists the kinds its programs may target in `targets`, refused on anything but a bot and for
+  an unknown kind. Only `rock` ships, with its `load`.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
@@ -121,7 +127,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
   names no program id, so a new program is JSON only, and a program the player writes is saved in this same form.
   Shipped: `basic`, `full_load`, `basic_reactor`, `empty` and `nearest_rock` (the Extraction Bot's: `if carries cargo
-  / return to craft`, `if no target / target = nearest rock`). The program that skips a taken rock is not shipped:
+  / return to craft`, `if no target / target = rock` with `stages` `[ { "sort": "distance", "order": "low" } ]`). A
+  target's `stages` (optional, none when absent, always written) are each exactly one of `where` (a property, `compare`,
+  and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or
+  `high`); the old `"target": "nearest"` and `locks` are refused. The program that prefers a free rock is not shipped:
   the campaign's DIRECTIVE 8 has the player write it. The evidence bot's mission is pre-coded
   (`CorridorWatch.Uploaded` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.

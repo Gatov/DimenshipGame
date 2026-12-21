@@ -244,8 +244,15 @@ the step still in place; taking out an `else if` keeps the choices after it, and
 swaps one with the choice above. `Revert` is an edit like any other. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or a bot type; a bot is offered
-its three questions, `target = [nearest|farthest] rock [with locks [cmp] [n]]`, whose locks filter is a toggle
-(`SlotUse.Filter`) with a count of 0 to 8, and `return to craft`, and nothing of a facility's), each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
+its three questions, `target = [kind]` (the kinds its item lists, `SlotUse.Kind`; a fresh one comes with `sort by
+distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first` and `return to craft`, and
+nothing of a facility's; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
+`Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
+units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `< 0`). The
+editor puts a stage only in a target's stages and nothing else there, keeps every where above every sort and at most
+six (`CanInsert`, `CanMove`), and `SetKind` changes a target's kind in one edit, dropping the stages the new kind cannot
+answer. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
+locks that keeps only free rocks. each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
 the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
 the facility or bot type picked (`PickBot(bot)`: a bot with programs is `Bot`, and RUN, worded LAUNCH DEFAULT, sends
