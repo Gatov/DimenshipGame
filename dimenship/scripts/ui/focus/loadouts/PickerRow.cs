@@ -224,10 +224,32 @@ public sealed partial class PickerRow : PanelContainer
         AcceptEvent();
     }
 
-    /// <summary>Hovered or focused first, then marked, then plain.</summary>
+    /// <summary>
+    /// Keeps the row drawn as hovered after the pointer has left it, while its list still shows its
+    /// statistics: Robotics' side panel holds the last hovered row while the pointer travels from it
+    /// to the FIT button below, and the row should still say which one FIT is for.
+    /// </summary>
+    public void SetLit(bool lit)
+    {
+        if (_lit == lit)
+        {
+            return;
+        }
+
+        _lit = lit;
+
+        if (IsNodeReady())
+        {
+            AddThemeStyleboxOverride("panel", Chrome());
+        }
+    }
+
+    private bool _lit;
+
+    /// <summary>Hovered, focused or held lit first, then marked, then plain.</summary>
     private StyleBoxFlat Chrome() =>
-        _glass ? ShellTheme.GlassCard(selected: _hot)
-        : _hot ? ShellTheme.Card(selected: true)
+        _glass ? ShellTheme.GlassCard(selected: _hot || _lit)
+        : _hot || _lit ? ShellTheme.Card(selected: true)
         : _selected ? ShellTheme.CardMarked()
         : ShellTheme.Card(selected: false);
 

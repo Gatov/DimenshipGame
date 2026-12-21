@@ -411,25 +411,35 @@ following the stage's selection:
   `ShellTheme.CardMarked` (a projection-coloured bar down its left edge), so the two never look alike.
   A single click only highlights; **FIT …** / **CLEAR SOCKET** / **USE THIS FRAME**, a double-click or
   `Enter` takes it, as one undo step.
-- **The statistics** stand under the list, the take button first, as wide as the zone: below the
-  statistics it moved as the pointer crossed the rows on its way down, each one changing the section's
-  height. Where the choice cannot be taken (it is what the template has, or the bot is recipe-bound)
-  there is no button, only the reason in words: a disabled button read almost as an enabled one. Then
-  **ON THIS BOT**, the bot's power budget, verdict and stat totals now and, for a choice not yet
-  taken, with it (`580 / 600 → 600 / 600`, `COMPLETE → OVER BUDGET BY 20` in the fault colour),
-  rolled up from a copy of the template, so a template over budget can be fixed from a socket without
-  returning to the overview. Then what the part gives on its own on one line (a fitting's `Delta`, a
-  frame's `Baseline`, both through `StatFormat.Summary`, signed as contributions are), a frame's
+- **The statistics** stand in one box under the list: the choice's picture and name, then its
+  **action slot**, then the rest. The slot is one height whatever it holds, so nothing under it moves
+  as the highlight does: the take button (`ShellTheme.ApplyTake`, a solid accent fill, because a
+  button in the card style read as one more row; a name too long for it is cut and whole in its
+  tooltip), or, where the choice is what the template has, the words saying so (`FITTED NOW`,
+  `THE CURRENT FRAME`, `THE SOCKET IS EMPTY`) and no button, because a disabled button read almost as
+  an enabled one. The box's title then names only the kind (FRAME, FITTING, SOCKET), so the state is
+  said once. A **hovered row stays highlighted** after the pointer leaves it, until another row is
+  hovered or the pointer leaves the panel, because the pointer leaves the row on its way to the button
+  and dropping the highlight turned FIT into FITTED NOW under it. Taking a choice from the keyboard
+  gives the focus back to the newly marked row. Then **ON THIS BOT**, the bot's power budget, verdict
+  and stat totals now and, for a choice not yet taken, with it (`580 / 600 → 600 / 600`,
+  `COMPLETE → OVER BUDGET BY 20` in the fault colour, `OVER BUDGET BY 120 → BY 20` for a gain that
+  stays over), rolled up from a copy of the template, so a template over budget can be fixed from a
+  socket without returning to the overview. It is left out for the current frame, whose totals the
+  overview above already reads. Then what the part gives on its own on one line (a fitting's `Delta`,
+  a frame's `Baseline`, both through `StatFormat.Summary`, signed as contributions are), a frame's
   carry-over line, its build cost against the vessel's stock (a `CostBox` over the shared
   `VesselStock`, whose lines name the item by its catalog label), and its note. The change against
   what is fitted is not repeated: the row's own line says it. A zero is `—` throughout the panel and
-  the overview (`StatFormat.Reading`). The scroll bar's width is reserved, so the panel does not
-  narrow when a taller choice makes it appear. The section reads EQUIPPED or CURRENT FRAME for what
-  the template has, SELECTED otherwise. Decision 10's preview on the strip is gone: the strip is
-  hidden whenever candidates are listed, and ON THIS BOT is where a candidate's effect reads.
+  the overview (`StatFormat.Reading`), and the overview's POWER total reads SPARE POWER, since it is
+  what the budget leaves where a fitting's POWER is its draw. The scroll bar's width is reserved, so
+  the panel does not narrow when a taller choice makes it appear. Decision 10's preview on the strip
+  is gone: the strip is hidden whenever candidates are listed, and ON THIS BOT is where a candidate's
+  effect reads.
 - **A recipe-bound bot** lists its frames and its sockets' candidates under `FACTORY RECIPE · LOCKED`,
   greyed as a disabled row is (`PickerRow.Muted`), because none can be taken. They can still be
-  highlighted and read, but FIT and USE THIS FRAME are disabled and a double-click does nothing.
+  highlighted and read, but their statistics carry no FIT or USE THIS FRAME (no action slot at all;
+  the list's caption says the bot is locked, once) and a double-click does nothing.
 
 The rows are the bay picker's (`PickerRow`, taken out of `FittingPicker`), so the
 launch holoscreen and Robotics list their candidates in one row. The view builds the strip in its own

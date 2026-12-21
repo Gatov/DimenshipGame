@@ -109,7 +109,9 @@ public sealed partial class LoadoutStrip : PanelContainer
 
         foreach (var (header, _) in StatFormat.Columns)
         {
-            stats.AddChild(StatRow(header, out var total));
+            // The template's POWER total is what the budget leaves over (supply less draw), where a
+            // fitting's POWER is its draw; SPARE says which, beside the bar that shows the budget.
+            stats.AddChild(StatRow(header == "POWER" ? "SPARE POWER" : header, out var total));
             _stats.Add(total);
         }
 

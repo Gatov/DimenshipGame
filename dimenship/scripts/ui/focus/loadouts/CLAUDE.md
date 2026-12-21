@@ -45,23 +45,28 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **The side zone shows the stage's selection, not the Facility Inspector** (issue #93; the glass
   console spec, Decision 16). While no socket is selected (`LoadoutsFocus._socket` is `NoSocket` on
   entry, after a template or frame change, after `Esc`, after a click on the bare stage and after
-  `← OVERVIEW`) `LoadoutSidePanel` shows the overview: `LoadoutStrip` (power budget, six stat rows,
+  `← OVERVIEW`) `LoadoutSidePanel` shows the overview: `LoadoutStrip` (power budget, six stat rows with POWER as SPARE POWER,
   a `CostBox`, ASSEMBLE, DETAILS; no preview) stacked vertically, then AVAILABLE FRAMES (drawing,
   socket count, `CarryOverLine`). With a socket selected the strip is hidden and the panel lists
   AVAILABLE FOR THIS SOCKET (`SocketChoices`, then `CLEAR SOCKET`). Either list is followed by the
   **highlighted choice's statistics**: the hovered or focused row (drawn `Card(selected)`), else the
   one last clicked or what the template has now (drawn `ShellTheme.CardMarked`, so the two never look
-  alike; `PickerRow.SelectFirst`: a click highlights, a double-click or `Enter` takes). The
-  statistics open with the take button (`FIT …`, `CLEAR SOCKET`, `USE THIS FRAME`), or, where nothing
-  can be taken, the reason in words and no button; it stands first so a hover never moves it. Then
-  ON THIS BOT, the bot's power budget, verdict and totals now → with the choice, rolled up from a copy;
+  alike; `PickerRow.SelectFirst`: a click highlights, a double-click or `Enter` takes). A hovered
+  row stays lit (`PickerRow.SetLit`) until another is hovered or the pointer leaves the panel, so the
+  pointer can reach the button. The statistics are one box: picture and name, then a fixed-height
+  action slot holding the take button (`FIT …`, `CLEAR SOCKET`, `USE THIS FRAME`;
+  `ShellTheme.ApplyTake`, tooltip for a cut name) or, for what the template has, the words saying so
+  and no button; the box title names only the kind, so the state is said once. A take from the
+  keyboard refocuses the newly marked row (`TakeKeepingFocus`). Then ON THIS BOT, the bot's power
+  budget, verdict and totals now → with the choice, rolled up from a copy (left out for the current
+  frame, which the overview already reads);
   the part's own `Delta` or `Baseline` on one line (`StatFormat.Summary`); a frame's carry-over; a
   `CostBox` over the shared `VesselStock`; the note. A zero is `—` throughout (`StatFormat.Reading`),
   and a cost line names its item by `Labels.Item`. The scroll bar's width is reserved
   (`ScrollMode.Reserve`), so the panel never narrows as it appears. `Enter` on a box moves the focus
   into the list (`FittingBox.KeyChosen` → `LoadoutSidePanel.FocusList`); `Esc` goes back to the box,
   and from the box to the overview. A recipe-bound bot's rows are greyed (`PickerRow.Muted`) but can
-  be highlighted and read under `FACTORY RECIPE · LOCKED`, with no take button (the owner wants the
+  be highlighted and read under `FACTORY RECIPE · LOCKED`, with no action slot (the owner wants the
   alternatives readable). The panel is **lent, never registered**: `OnMount` calls
   `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in `_Ready`
   and is an orphan until then), `OnUnmount` calls `SideReclaimed`, which frees panel and strip

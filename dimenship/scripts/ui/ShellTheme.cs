@@ -246,6 +246,23 @@ public static class ShellTheme
         button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
     }
 
+    /// <summary>
+    /// A list's take command (Robotics' FIT, CLEAR SOCKET, USE THIS FRAME): a solid accent fill with
+    /// dark text, at a command's height. Solid because it stands right under a list of cards, and a
+    /// button in the card style with the accent hairline read as one more row, a hovered one.
+    /// </summary>
+    public static void ApplyTake(Button button)
+    {
+        button.CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight);
+        button.AddThemeStyleboxOverride("normal", Button(ShellPalette.Accent));
+        button.AddThemeStyleboxOverride("hover", Button(ShellPalette.TextTitle));
+        button.AddThemeStyleboxOverride("pressed", Button(ShellPalette.Projection));
+        button.AddThemeStyleboxOverride("focus", Focus(Colors.Transparent));
+        button.AddThemeColorOverride("font_color", ShellPalette.BgBase);
+        button.AddThemeColorOverride("font_hover_color", ShellPalette.BgBase);
+        button.AddThemeColorOverride("font_pressed_color", ShellPalette.BgBase);
+    }
+
     public static void ApplyGlass(Button button)
     {
         button.AddThemeStyleboxOverride("normal", Button(Colors.Transparent));
