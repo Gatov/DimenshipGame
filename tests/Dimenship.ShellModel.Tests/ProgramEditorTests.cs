@@ -257,7 +257,7 @@ public class ProgramEditorTests
         Assert.That(RuleText.Words(editor.Rules[0].Body.Single(), Vessel.Catalog), Is.EqualTo("if this carries cargo"));
         Assert.That(((Branch)editor.Rules[0].Body.Single()).Then, Is.EqualTo(new RuleStep[] { new ReturnToCraft(), new ExitProgram() }));
         Assert.That(editor.Rules[1].Body, Is.Empty);
-        Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[1].body" }), "only the empty TARGET rule, left to the player");
+        Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[1].body" }), "only the empty FIND, left to the player");
     }
 
     [Test]

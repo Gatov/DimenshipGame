@@ -24,7 +24,7 @@ public class ProgramScreenTests
     private static readonly ItemId Miner = new("extraction_bot");
     private static readonly ProgramId NearestRock = new("nearest_rock");
 
-    /// <summary>The TARGET rule's <c>if this has no target</c>, whose step the filter goes on.</summary>
+    /// <summary>Find's <c>if this has no target</c>, whose step the filter goes on.</summary>
     private const string TargetStep = "rules[1].body[0].then[0]";
 
     private Vessel _vessel = null!;

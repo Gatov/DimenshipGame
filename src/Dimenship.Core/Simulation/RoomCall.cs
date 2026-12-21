@@ -16,7 +16,7 @@ internal enum CallRefusal
     /// <summary>The recipe is one the campaign has not unlocked. The lines after it are not tried.</summary>
     Locked,
 
-    /// <summary>There is a job, and no LOAD rule was reached that loads for it.</summary>
+    /// <summary>There is a job, and no load line was reached that loads for it.</summary>
     NoLoadRule,
 
     /// <summary><c>load what job needs</c> for a product made from several things, which names none of them.</summary>
@@ -32,7 +32,7 @@ internal enum CallRefusal
 /// <para>
 /// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
 /// not known. <paramref name="Waiting"/> is the job to keep for the others to read (<see cref="WaitingJob"/>).
-/// <paramref name="Unmet"/> is what one load from each source the LOAD rules looked for would take, in the order
+/// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
 /// they looked, when none was found: any one would do.
 /// </para>
 /// </summary>

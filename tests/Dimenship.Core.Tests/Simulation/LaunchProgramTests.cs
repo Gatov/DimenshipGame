@@ -82,7 +82,7 @@ public class LaunchProgramTests
         edited.Advance(SimulationEngine.LaunchPreparationTicks + Transit + 5);
         twin.Advance(SimulationEngine.LaunchPreparationTicks + Transit + 5);
 
-        // Its TARGET rule taken away, or the program gone: the bots away fly what they took.
+        // Its Find rule taken away, or the program gone: the bots away fly what they took.
         Command change = delete ? new DeleteProgram(program) : new ChangeProgram(program, SpreadOut.Take(1).ToList());
         Assert.That(edited.Execute(change), Is.InstanceOf<CommandAccepted>());
 

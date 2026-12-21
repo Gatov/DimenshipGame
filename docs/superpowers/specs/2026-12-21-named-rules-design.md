@@ -1,7 +1,7 @@
 # A Program Is Named Rules, Run in Order, With Exit — Design
 
 Date: 2026-12-21
-Status: Draft.
+Status: Built.
 Replaces the rule kinds of `2026-12-18-facility-programs-design.md` ("the facility programs spec", Decision 1) and of
 `2026-12-20-mining-bot-programs-design.md` ("the mining bot programs spec", Decision 2), for facilities and bots at
 once. Changes one sentence of `2026-12-21-target-picker-design.md` ("the target picker spec"): a pick that finds

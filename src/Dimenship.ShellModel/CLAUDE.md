@@ -238,15 +238,17 @@ the choice stays and the kernel's refusal speaks. Flags only accumulate, so a la
 `Programs/` holds the Programs screen's rules (facility programs spec, Decisions 8 and 9). **`ProgramEditor`** is one
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
 (`MostUndos` 64), places are `ProgramPath`s, and `Faults` is `ProgramCheck`'s own. `Insert` and `Move` answer false and
-change nothing where the rule's kind does not take the step (`CanInsert`, `CanMove` and `CanAsk` say so before a drop, so the
+change nothing where the program's type does not take the step, or where a step would stand below an `exit` in its list (`CanInsert`, `CanMove` and `CanAsk` say so before a drop, so the
 canvas judges nothing itself); a `Move`'s index is the gap the player sees, counted with
 the step still in place; taking out an `else if` keeps the choices after it, and `MoveChoiceUp`
-swaps one with the choice above. `Revert` is an edit like any other. `Apply`
+swaps one with the choice above. `Revert` is an edit like any other. `AddRule()` appends an empty `RULE n` (the first n free in any case) and
+`RenameRule(index, name)` answers false and changes nothing for a name `ProgramCheck.RuleNameFault` refuses; a rename is
+an edit, undone like one, and enough to make the draft `Changed`. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or a bot type; a bot is offered
 its three questions, `target = [kind]` (the kinds its item lists, `SlotUse.Kind`; a fresh one comes with `sort by
-distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first` and `return to craft`, and
-nothing of a facility's; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
+distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
+`exit`, and nothing of a facility's; every type is offered `exit`; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
 units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `>= 0`, which lets everything through). The
 editor puts a stage only in a target's stages and nothing else there, keeps every where above every sort and at most
@@ -258,7 +260,8 @@ but always what the program already names. **`ProgramScreen`** is the screen's s
 the facility or bot type picked (`PickBot(bot)`: a bot with programs is `Bot`, and RUN, worded LAUNCH DEFAULT, sends
 `SetLaunchProgram`; one with none, the Evidence Bot, is `OnBot` with nothing to edit), the program shown (two
 choices, since showing a program changes no facility), and a draft per program, with at most one new program per
-kind; a new bot program starts with `if this carries cargo / return to craft` and an empty TARGET rule. `Edit` on a
+kind; a new bot program starts with GO HOME, `if this carries cargo / return to craft / exit`, and an empty FIND; a
+facility's with CHOOSE A JOB and LOAD FOR IT (`load what job needs`), a pad's with an empty UNLOAD. `Edit` on a
 built-in program tries the change first, then sends `CloneProgram` and makes it on the copy, so a drop that does not
 fit leaves no copy, and a bot that launched on the original launches on the copy (a second command, since
 `CloneProgram` names a facility; CLONE does the same); `Apply` keeps the undo

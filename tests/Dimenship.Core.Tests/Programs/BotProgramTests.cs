@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Programs;
 
 /// <summary>
-/// A bot's program in the facilities' language (mining bot programs spec, Decision 2): TARGET and RETURN rules,
+/// A bot's program in the facilities' language (mining bot programs spec, Decision 2): target and return lines,
 /// the words they take, and the default the Extraction Bot ships with.
 /// </summary>
 public sealed class BotProgramTests

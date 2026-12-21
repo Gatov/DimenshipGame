@@ -18,7 +18,8 @@ for the bots that come later, built from the same drag-and-drop pieces on the Pr
   fits.
 - **A filter leaves a bot with nothing; a sort does not.** "Join what the others are on, else take the nearest" cannot
   be written today: a TARGET action that finds nothing stops reading (mining bot programs spec, Decision 2), so the
-  bot idles. Ordering by the same property instead keeps an answer while any candidate exists.
+  bot idles. (Since the named rules spec, a pick that finds nothing no longer stops the run: a rule below it can send the
+  bot home.) Ordering by the same property instead keeps an answer while any candidate exists.
 - **One property, two strategies.** Sorting by `locks` fewest first spreads miners; most first is focus fire. A
   leader's broadcast becomes a property any sort reads, and nothing marked falls through to the next key.
 - **`farthest` means nothing in space** (the owner). It was a way to spread two bots on one axis; sorting by `locks`

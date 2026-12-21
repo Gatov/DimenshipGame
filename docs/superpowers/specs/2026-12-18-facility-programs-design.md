@@ -112,6 +112,10 @@ if storage is < 80 % full
 
 ### 1. A program is a list of rules for one type of facility
 
+> **Since 2026-12-21:** a rule has no kind (`docs/superpowers/specs/2026-12-21-named-rules-design.md`). It is a name and a
+> body; what a rule may hold is the program's type's, every rule runs top to bottom once a cycle like statements, a later
+> action overwrites an earlier one, and `exit` ends the run. What follows is the decision as it was taken.
+
 - Types are factory, reactor and launch pad. A facility can run only a program of its type.
 - A rule is of one kind: **JOB** or **LOAD** for a factory or a reactor, **UNLOAD** for a pad. A rule takes only its
   kind's actions, and is a small tree of `if`, `else if` and `else`.

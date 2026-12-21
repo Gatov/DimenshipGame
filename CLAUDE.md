@@ -171,12 +171,13 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 11; versions 1 to 10 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 12; versions 1 to 11 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
-- **Every room runs its program**, shipped or the player's. Its JOB rules choose a job while it has none: the
-  work orders have for it by rank, or a product of their own; its LOAD rules load for it. `Needs` is what
+- **Every room runs its program**, shipped or the player's: named rules run top to bottom once a cycle, a later action
+  overwriting an earlier one and `exit` ending the run. Its job lines choose a job while it has none: the
+  work orders have for it by rank, or a product of their own; its load lines load for the job that stands. `Needs` is what
   joins facilities: what orders still need of reactor goods, and what a job a program chose could not load,
   worked out each time and never saved. Nothing reads a queue but a passive source (`commandable: false`), on its one
   standing order, and a scenario's standing hauls.

@@ -204,13 +204,13 @@ public enum RoomWait
     RecipeLocked,
 
     /// <summary>
-    /// A room whose program chose a job and reached no LOAD rule that loads for it (facility programs spec,
+    /// A room whose program chose a job and reached no load line that loads for it (facility programs spec,
     /// Decision 10). Said apart from missing material, because no stock landing would ever end it.
     /// </summary>
     NoLoadRule,
 
     /// <summary>
-    /// A room told to load what its job needs, for a product made from several things: a LOAD rule has to name one
+    /// A room told to load what its job needs, for a product made from several things: a load line has to name one
     /// (Decision 4). The kernel picks none, or the source would be chosen by something the player cannot read.
     /// </summary>
     SourceNotNamed,

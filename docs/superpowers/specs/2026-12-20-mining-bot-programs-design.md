@@ -139,6 +139,11 @@ near ones, and for the scene.
 > **Since 2026-12-21:** `target = nearest|farthest rock [with locks cmp n]` is replaced by a kind and its stages
 > (`docs/superpowers/specs/2026-12-21-target-picker-design.md`): `target = rock`, then `where` filters and `sort by`
 > keys. Nearest Rock is `target = rock / sort by distance low first`; what follows is the decision as it was taken.
+>
+> **Since 2026-12-21, later:** RETURN and TARGET are no longer kinds of rule, and RETURN is not read first
+> (`docs/superpowers/specs/2026-12-21-named-rules-design.md`). A bot's rules run top to bottom once a cycle; `return to
+> craft` drops the target and a target line below picks again, so Nearest Rock's Go home ends in `exit`. A held target
+> still holds.
 
 A bot's program is a `FacilityProgram`-shaped list of rules **for a bot type**, in the same tree, text, runner, check
 and editor as a facility's. Its rule kinds are **TARGET** and **RETURN**. Every rule is read every tick of the work,

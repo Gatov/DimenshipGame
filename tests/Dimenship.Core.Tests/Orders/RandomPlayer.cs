@@ -875,7 +875,7 @@ internal sealed class RandomPlayer
 
     private RoomState ReadingOf(FacilityInstance room) => _engine.Snapshot.Executors.First(e => e.Id == room.Id).Room!;
 
-    /// <summary>What a room's program has a line for, whatever asks for it, by a recipe one of its LOAD rules loads and the campaign has.</summary>
+    /// <summary>What a room's program has a line for, whatever asks for it, by a recipe one of its load lines loads and the campaign has.</summary>
     private List<SchematicDefinition> RecipesOf(FacilityInstance room)
     {
         var steps = ProgramPath.All(ProgramOf(room).Rules).Select(s => s.Step).ToList();

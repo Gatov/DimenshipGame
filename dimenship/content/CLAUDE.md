@@ -113,21 +113,22 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
   (`extraction_bot`), and **the first for a kind is what that kind starts on** (a bot's is its launch default until
-  the player sets another). A bot's program has `return` and `target` rules, read in that order; its steps are
-  `target` (`nearest` or `farthest`, optionally `compare` and `locks`, 0 to 8: only rocks that many other bots of the
-  crew target) and `return` (`craft`), and its conditions `no_target`, `carries_cargo` and `at_craft`, and no
-  other. A program is `rules`, which may be empty for any kind; a rule is `rule` (`job` or `load`, and `unload`
-  for a pad alone) and a `body` of steps. A step is exactly one verb: `if` (a condition, `then` and optionally `else`),
+  the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
+  `carries_cargo` and `at_craft`, and no other. A program is `rules`, which may be empty for any kind; a rule is a
+  `name` (1 to 24 plain characters, unique in any case) and a `body` of steps, with no kind: what a rule may hold is
+  the program's type's (`unload` for a pad alone), and the rules run top to bottom, a later action overwriting an
+  earlier one (`2026-12-21-named-rules-design.md`). A rule written with `"rule"` is refused at that field. A step is exactly one verb: `if` (a condition, `then` and optionally `else`), `exit` (`here`; nothing may follow it
+  in its list, nor any rule a rule holding it directly),
   `job` (`product` with an `item`, or `ordered_work`; `size` is `batches` or `up_to_need` with `batches`, or `all`,
   ordered work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
   `ordered_work`, `job_needs_material`, `job_is_ordered_work`, `need` and `stock` (an `item`, `compare` and `amount` in
   milli-units), `stock_for` (an `item` and `batches`) and `storage_fill` (`compare` and `percent`). Any other word, one
-  a rule of that kind has no meaning for, and a product or source the kind has no recipe for are collected errors
+  a program of that type has no meaning for, and a product or source the kind has no recipe for are collected errors
   naming their path (`programs[0].rules[0].body[0].then[0].job`); `ProgramCheck` is the one judge, for content, saves
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
   names no program id, so a new program is JSON only, and a program the player writes is saved in this same form.
-  Shipped: `basic`, `full_load`, `basic_reactor`, `empty` and `nearest_rock` (the Extraction Bot's: `if carries cargo
-  / return to craft`, `if no target / target = rock` with `stages` `[ { "sort": "distance", "order": "low" } ]`). A
+  Shipped: `basic`, `full_load`, `basic_reactor` (each `Choose a job` and `Load for it`), `empty` and `nearest_rock`
+  (the Extraction Bot's: `Go home`, `if carries cargo / return to craft / exit`, and `Find`, `if no target / target = rock` with `stages` `[ { "sort": "distance", "order": "low" } ]`). A
   target's `stages` (optional, none when absent, always written) are each exactly one of `where` (a property, `compare`,
   and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or
   `high`); the old `"target": "nearest"` and `locks` are refused. The program that prefers a free rock is not shipped:
