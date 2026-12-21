@@ -106,3 +106,13 @@ public readonly record struct FittingId(string Value)
 {
     public override string ToString() => Value;
 }
+
+/// <summary>
+/// Identifier for a kind of thing a bot can target: <c>rock</c>, and later an enemy, a gas cloud or salvage (target
+/// picker spec, Decision 2). An id of its own and not a string, so a kind and the item a bot carries home from it can
+/// never be passed for each other.
+/// </summary>
+public readonly record struct TargetKindId(string Value)
+{
+    public override string ToString() => Value;
+}

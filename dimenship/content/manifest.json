@@ -10,7 +10,8 @@
     "sinks.json",
     "reactors.json",
     "programs.json",
-    "strata.json"
+    "strata.json",
+    "targets.json"
   ],
   "scenarios": [
     "default_vessel.json",

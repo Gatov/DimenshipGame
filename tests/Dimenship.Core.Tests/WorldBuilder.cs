@@ -41,6 +41,13 @@ internal sealed class WorldBuilder
     private readonly List<PowerSinkDefinition> _sinks = new();
     private readonly List<StratumDefinition> _strata = new();
 
+    /// <summary>The kinds of target, <c>rock</c> with its <c>load</c> as shipped, so a field test needs no kinds of its own.</summary>
+    private readonly List<TargetKind> _targetKinds = new()
+    {
+        new TargetKind(new TargetKindId("rock"), "Rock",
+            new[] { new TargetProperty("load", "load", PropertyType.Number, "kg", Array.Empty<string>()) }),
+    };
+
     private readonly List<ScenarioStorage> _storages = new();
     private readonly List<ScenarioFacility> _facilities = new();
     private readonly List<ScenarioRoute> _routes = new();
@@ -77,7 +84,8 @@ internal sealed class WorldBuilder
     }
 
     public WorldBuilder Item(
-        ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null, long? speed = null)
+        ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null, long? speed = null,
+        IReadOnlyList<TargetKindId>? targets = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -89,7 +97,14 @@ internal sealed class WorldBuilder
         }
 
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Speed: speed));
+            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Speed: speed, Targets: targets));
+        return this;
+    }
+
+    /// <summary>Another kind of target beside the shipped <c>rock</c>, for a test of a property rocks do not carry.</summary>
+    public WorldBuilder TargetKind(TargetKind kind)
+    {
+        _targetKinds.Add(kind);
         return this;
     }
 
@@ -246,7 +261,10 @@ internal sealed class WorldBuilder
             _sinks,
             Array.Empty<ReactorArchetype>(),
             _strata,
-            Programs());
+            Programs())
+        {
+            TargetKinds = _targetKinds,
+        };
 
     /// <summary>
     /// The shipped programs: every facility starts on the first of its kind, so a built world needs them as a

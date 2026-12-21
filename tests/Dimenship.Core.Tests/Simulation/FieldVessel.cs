@@ -31,7 +31,7 @@ internal static class FieldVessel
             .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Miner, bots))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: 8_000_000, hangar: Hangar, craftBays: 2)
             .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) }, new ItemAmount(MatterMix, 16_000_000),
-                Transit, new RockField(Distances.Select(d => new Rock(d * 1000, 2_000_000)).ToList(), 16, 2, 600), botLimit: 2);
+                Transit, new RockField(new TargetKindId("rock"), Distances.Select(d => new Rock(d * 1000, 2_000_000)).ToList(), 16, 2, 600), botLimit: 2);
 
     /// <summary>The trip from launch to landing: preparation, the flight out, the work and the flight home.</summary>
     public static long Trip(long work) => SimulationEngine.LaunchPreparationTicks + 2 * Transit + work;

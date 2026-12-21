@@ -38,9 +38,15 @@ namespace Dimenship.Core.Content;
 /// is the bot type's and not a fitting's while loadouts are a mock. The loader requires it on a bot a rock field site
 /// is crewed by, because a field's trip is flights between rocks and a bot with no speed would never arrive.
 /// </para>
+/// <para>
+/// <paramref name="Targets"/> are the kinds a bot's program may target (target picker spec, Decision 2), null for an
+/// item that is no bot. The editor offers only these, and the check refuses any other, so a miner cannot be written a
+/// program that hunts enemies it has no way to find.
+/// </para>
 /// </summary>
 public sealed record ItemDefinition(
-    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null, long? Speed = null)
+    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null, long? Speed = null,
+    IReadOnlyList<TargetKindId>? Targets = null)
 {
     /// <summary>
     /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity
@@ -262,11 +268,25 @@ public sealed record StratumDefinition(
 /// The rocks are fixed and authored, not rolled: the run is a function of the site and the crew, and a random field would
 /// need a seed the launch saves (the spec's non-goals).
 /// </para>
+/// <para>
+/// <see cref="Kind"/> is the kind of target its rocks are (target picker spec, Decision 2): a program whose TARGET names
+/// another kind finds none of them.
+/// </para>
 /// </summary>
-public sealed record RockField(IReadOnlyList<Rock> Rocks, long CutTicks, long UnloadTicks, long WorkLimit);
+public sealed record RockField(TargetKindId Kind, IReadOnlyList<Rock> Rocks, long CutTicks, long UnloadTicks, long WorkLimit);
 
 /// <summary>
 /// One rock: how far it lies from the craft, in millimetres (the JSON writes whole metres), and the load it gives, in
 /// milli-units of the site's one yielded item. Its number is its place in the field, from 1.
 /// </summary>
-public sealed record Rock(long DistanceMm, long Load);
+public sealed record Rock(long DistanceMm, long Load)
+{
+    /// <summary>The properties a rock carries for a picker to ask, beside the engine's: its load.</summary>
+    public static readonly IReadOnlyList<string> Carried = new[] { "load" };
+
+    /// <summary>
+    /// A property of this rock by its id, or null for one it does not carry. <c>load</c> is the field's own word, as it
+    /// is in <c>strata.json</c>; the loader holds a field's kind to declaring nothing else.
+    /// </summary>
+    public long? Number(string property) => property == "load" ? Load : null;
+}

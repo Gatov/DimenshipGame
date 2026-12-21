@@ -68,6 +68,7 @@ internal static class ContentTree
     public const string Reactors = "catalog/reactors.json";
     public const string Programs = "catalog/programs.json";
     public const string Strata = "catalog/strata.json";
+    public const string Targets = "catalog/targets.json";
     public const string Scenario = "scenarios/vessel.json";
 
     public static MemoryContentFileSystem Valid() =>
@@ -77,7 +78,8 @@ internal static class ContentTree
                   "contentVersion": "test-1",
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
-                    "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json"
+                    "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
+                    "targets.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -181,6 +183,10 @@ internal static class ContentTree
                 }
                 """)
             .Write(Strata, """{ "strata": [] }""")
+            .Write(Targets, """
+                { "targetKinds": [
+                    { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
+                """)
             .Write(Scenario, """
                 {
                   "id": "vessel",

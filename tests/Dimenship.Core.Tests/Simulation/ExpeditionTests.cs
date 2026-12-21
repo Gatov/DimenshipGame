@@ -88,7 +88,7 @@ public class ExpeditionTests
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold, hangar: Hangar)
             .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) },
                 new ItemAmount(Rock, 500), transitTicks: Transit,
-                new RockField(new[] { new Rock(10_000, 200), new Rock(20_000, 200), new Rock(30_000, 100) }, 3, 1, 100));
+                new RockField(new TargetKindId("rock"), new[] { new Rock(10_000, 200), new Rock(20_000, 200), new Rock(30_000, 100) }, 3, 1, 100));
 
     [Test]
     public void AFieldSite_WorksForItsRun()

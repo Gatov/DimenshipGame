@@ -51,6 +51,14 @@ public sealed record ContentCatalog(
     /// </summary>
     public ItemId? Scrap { get; init; }
 
+    /// <summary>
+    /// The kinds of thing a bot can target (<c>catalog/targets.json</c>, target picker spec, Decision 2), in file order.
+    /// An init property rather than a parameter, as <see cref="Scrap"/> is, because a catalog with no bot needs none.
+    /// </summary>
+    public IReadOnlyList<TargetKind> TargetKinds { get; init; } = Array.Empty<TargetKind>();
+
+    public TargetKind? TargetKind(TargetKindId id) => TargetKinds.FirstOrDefault(k => k.Id == id);
+
     public FacilityArchetype? Facility(FacilityArchetypeId id)
     {
         foreach (var archetype in Facilities)

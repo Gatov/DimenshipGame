@@ -69,6 +69,9 @@ public sealed record ItemDto
     /// <summary>Millimetres a tick. Required on a bot a rock field site is crewed by.</summary>
     public long? Speed { get; init; }
 
+    /// <summary>The kinds of target a bot's program may name. Optional, and only on a bot.</summary>
+    public IReadOnlyList<string>? Targets { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -495,6 +498,9 @@ public sealed record ScenarioFile
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RockFieldDto
 {
+    /// <summary>The kind of target its rocks are; required.</summary>
+    public string? Kind { get; init; }
+
     public IReadOnlyList<RockDto>? Rocks { get; init; }
 
     public long? CutTicks { get; init; }
@@ -511,4 +517,41 @@ public sealed record RockDto
     public long? Distance { get; init; }
 
     public long? Load { get; init; }
+}
+
+/// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TargetKindsFile
+{
+    public IReadOnlyList<TargetKindDto>? TargetKinds { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>One kind of target: an id, a label, and the properties a picker may ask of it.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TargetKindDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public IReadOnlyList<TargetPropertyDto>? Properties { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>One property: <c>number</c> with a <c>unit</c>, or <c>tag</c> with its <c>values</c>.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TargetPropertyDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public string? Type { get; init; }
+
+    public string? Unit { get; init; }
+
+    public IReadOnlyList<string>? Values { get; init; }
 }

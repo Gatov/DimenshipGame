@@ -777,11 +777,11 @@ public class ContentLoaderTests
     }
 
     /// <summary>One rock of 500 at 60 m, the default site's whole yield of alloy.</summary>
-    private const string OneRock = """{ "rocks": [ { "distance": 60, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }""";
+    private const string OneRock = """{ "kind": "rock", "rocks": [ { "distance": 60, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }""";
 
     /// <summary>The tree with alloy a bot at 10 m a tick, so a field site may be crewed by it and yield ore.</summary>
     private static MemoryContentFileSystem WithFastAlloyBot(string speed = ", \"speed\": 10000") => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true{speed}");
+        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true{speed}, \"targets\": [ \"rock\" ]");
 
     /// <summary>One whole alloy bot, the crew a field site in this tree asks for.</summary>
     private const string AlloyCrew = """[ { "item": "alloy", "quantity": 1000 } ]""";
@@ -808,7 +808,7 @@ public class ContentLoaderTests
         var rocks = string.Join(", ", Enumerable.Range(1, 9).Select(i => $$"""{ "distance": {{i * 10}}, "load": 100 }"""));
         var result = WithFastAlloyBot()
             .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 900 } ]""",
-                field: $$"""{ "rocks": [ {{rocks}} ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
+                field: $$"""{ "kind": "rock", "rocks": [ {{rocks}} ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
             .Load();
 
         AssertError(result, "strata[0].field.rocks");
@@ -829,7 +829,7 @@ public class ContentLoaderTests
     {
         var result = WithFastAlloyBot()
             .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 200 } ]""",
-                field: """{ "rocks": [ { "distance": 60, "load": 100 }, { "distance": 50, "load": 100 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
+                field: """{ "kind": "rock", "rocks": [ { "distance": 60, "load": 100 }, { "distance": 50, "load": 100 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
             .Load();
 
         AssertError(result, "strata[0].field.rocks[1].distance");
@@ -869,7 +869,7 @@ public class ContentLoaderTests
     public void AFieldSite_WithARockTooFarToMeasure_IsRefused()
     {
         var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, CrewedField("""{ "rocks": [ { "distance": 9000000000000000000, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
+            .Write(ContentTree.Strata, CrewedField("""{ "kind": "rock", "rocks": [ { "distance": 9000000000000000000, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
             .Load();
 
         AssertError(result, "strata[0].field.rocks[0].distance");

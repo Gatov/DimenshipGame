@@ -19,7 +19,7 @@ public class SiteRunTests
     private static readonly long[] Distances = { 60, 85, 125, 160, 205, 215, 265, 300 };
 
     private static readonly RockField Field = new(
-        Distances.Select(d => new Rock(d * 1000, 2000000)).ToList(), CutTicks: 16, UnloadTicks: 2, WorkLimit: 600);
+        new TargetKindId("rock"), Distances.Select(d => new Rock(d * 1000, 2000000)).ToList(), CutTicks: 16, UnloadTicks: 2, WorkLimit: 600);
 
     private static readonly ContentCatalog Catalog = new WorldBuilder()
         .Item(Bot, bot: true, speed: 10000)

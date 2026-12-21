@@ -43,6 +43,7 @@ public sealed class JsonContentSource : IContentSource
         "reactors.json",
         "programs.json",
         "strata.json",
+        "targets.json",
     };
 
     private static readonly Regex IdPattern = new(ContentCatalog.IdPattern, RegexOptions.Compiled);
@@ -107,6 +108,7 @@ public sealed class JsonContentSource : IContentSource
         var reactors = Parse(catalogFiles["reactors.json"], ContentJsonContext.Default.ReactorsFile, errors);
         var programs = Parse(catalogFiles["programs.json"], ContentJsonContext.Default.ProgramsFile, errors);
         var strata = Parse(catalogFiles["strata.json"], ContentJsonContext.Default.StrataFile, errors);
+        var targets = Parse(catalogFiles["targets.json"], ContentJsonContext.Default.TargetKindsFile, errors);
 
         var scenarioSources = new List<(string Path, ScenarioFile File)>();
         foreach (var relative in scenarioFiles)
@@ -126,7 +128,7 @@ public sealed class JsonContentSource : IContentSource
 
         var catalog = Link(
             version!, items!, schematics!, facilities!, transports!, storages!, sinks!, reactors!,
-            programs!, strata!, catalogFiles, errors);
+            programs!, strata!, targets!, catalogFiles, errors);
 
         var scenarios = LinkScenarios(catalog, scenarioSources, errors);
 
@@ -212,10 +214,12 @@ public sealed class JsonContentSource : IContentSource
         ReactorsFile reactors,
         ProgramsFile programs,
         StrataFile strata,
+        TargetKindsFile targets,
         IReadOnlyDictionary<string, string> paths,
         List<ContentError> errors)
     {
-        var itemList = LinkItems(items, paths["items.json"], errors, out var scrap);
+        var kindList = LinkTargetKinds(targets, paths["targets.json"], errors);
+        var itemList = LinkItems(items, paths["items.json"], kindList, errors, out var scrap);
         var known = new HashSet<ItemId>();
         foreach (var item in itemList)
         {
@@ -229,7 +233,7 @@ public sealed class JsonContentSource : IContentSource
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
         var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, itemList, errors);
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, itemList, kindList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
@@ -248,7 +252,106 @@ public sealed class JsonContentSource : IContentSource
             programList)
         {
             Scrap = scrap,
+            TargetKinds = kindList,
         };
+    }
+
+    /// <summary>
+    /// The kinds of thing a bot can target (target picker spec, Decision 2), in file order. A number property is in
+    /// <c>kg</c>, <c>m</c> or <c>count</c> and lists no values; a tag lists its values and has no unit. A kind may not
+    /// declare <c>distance</c> or <c>locks</c>, which the engine works out for every kind: declared too, a program could
+    /// read one value and the engine fly by another.
+    /// </summary>
+    private static IReadOnlyList<TargetKind> LinkTargetKinds(TargetKindsFile file, string path, List<ContentError> errors)
+    {
+        var result = new List<TargetKind>();
+        var seen = new HashSet<string>();
+        for (var i = 0; i < (file.TargetKinds?.Count ?? 0); i++)
+        {
+            var dto = file.TargetKinds![i];
+            var at = $"targetKinds[{i}]";
+            var before = errors.Count;
+            var id = Id(dto.Id, path, at, seen, errors);
+            var label = Required(dto.Label, path, $"{at}.label", errors);
+            var properties = new List<TargetProperty>();
+            var named = new HashSet<string>();
+            for (var j = 0; j < (dto.Properties?.Count ?? 0); j++)
+            {
+                if (Property(dto.Properties![j], $"{at}.properties[{j}]", named) is { } property)
+                {
+                    properties.Add(property);
+                }
+            }
+
+            if (errors.Count == before && id is not null && label is not null)
+            {
+                result.Add(new TargetKind(new TargetKindId(id), label, properties));
+            }
+        }
+
+        return result;
+
+        TargetProperty? Property(TargetPropertyDto dto, string at, HashSet<string> named)
+        {
+            var before = errors.Count;
+            var id = Id(dto.Id, path, at, named, errors);
+            if (id is not null && TargetProperties.Derived.Any(p => p.Id == id))
+            {
+                errors.Add(new ContentError(path, $"{at}.id", $"'{id}' is worked out by the engine for every kind; a kind does not declare it."));
+            }
+
+            var label = Required(dto.Label, path, $"{at}.label", errors);
+            PropertyType? type = dto.Type switch
+            {
+                "number" => PropertyType.Number,
+                "tag" => PropertyType.Tag,
+                _ => null,
+            };
+            if (type is null)
+            {
+                errors.Add(new ContentError(path, $"{at}.type", dto.Type is null ? "is required." : $"'{dto.Type}' is not one of number, tag."));
+            }
+            else if (type == PropertyType.Number)
+            {
+                if (dto.Unit is null || !TargetProperty.Units.Contains(dto.Unit))
+                {
+                    errors.Add(new ContentError(path, $"{at}.unit",
+                        dto.Unit is null ? "is required on a number." : $"'{dto.Unit}' is not one of {string.Join(", ", TargetProperty.Units)}."));
+                }
+
+                if (dto.Values is not null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.values", "is for a tag; a number has no list of values."));
+                }
+            }
+            else
+            {
+                if (dto.Unit is not null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.unit", "is for a number; a tag has no unit."));
+                }
+
+                if (dto.Values is not { Count: > 0 })
+                {
+                    errors.Add(new ContentError(path, $"{at}.values", "is required on a tag: the ids it may be."));
+                }
+                else
+                {
+                    var values = new HashSet<string>();
+                    for (var k = 0; k < dto.Values.Count; k++)
+                    {
+                        if (dto.Values[k] is not { } value || !IdPattern.IsMatch(value) || !values.Add(value))
+                        {
+                            errors.Add(new ContentError(path, $"{at}.values[{k}]", $"'{dto.Values[k]}' is no new id matching {ContentCatalog.IdPattern}."));
+                        }
+                    }
+                }
+            }
+
+            return errors.Count == before
+                ? new TargetProperty(id!, label!, type!.Value, dto.Unit, dto.Values ?? Array.Empty<string>())
+                : null;
+        }
     }
 
     /// <summary>The kinds of facility a program may be for, by the names <see cref="FacilityTypes"/> has.</summary>
@@ -338,7 +441,7 @@ public sealed class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
-        ItemsFile file, string path, List<ContentError> errors, out ItemId? scrap)
+        ItemsFile file, string path, IReadOnlyList<TargetKind> kinds, List<ContentError> errors, out ItemId? scrap)
     {
         var result = new List<ItemDefinition>();
         var seen = new HashSet<string>();
@@ -389,6 +492,29 @@ public sealed class JsonContentSource : IContentSource
                 }
             }
 
+            // The kinds a bot's program may target; nothing else picks a target.
+            List<TargetKindId>? targets = null;
+            if (dto.Targets is { } named)
+            {
+                if (bot == false)
+                {
+                    errors.Add(new ContentError(path, $"{at}.targets", "is for a bot; nothing else targets anything."));
+                }
+
+                targets = new List<TargetKindId>();
+                for (var j = 0; j < named.Count; j++)
+                {
+                    if (kinds.FirstOrDefault(k => k.Id.Value == named[j]) is { } kind)
+                    {
+                        targets.Add(kind.Id);
+                    }
+                    else
+                    {
+                        errors.Add(new ContentError(path, $"{at}.targets[{j}]", $"'{named[j]}' is no kind of target in targets.json."));
+                    }
+                }
+            }
+
             if (errors.Count > before || id is null || label is null || capacity is null || bot is null
                 || unit is null)
             {
@@ -424,7 +550,7 @@ public sealed class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, dto.Speed));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, dto.Speed, targets));
         }
 
         return result;
@@ -778,7 +904,7 @@ public sealed class JsonContentSource : IContentSource
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
         StrataFile file, string path, HashSet<ItemId> items, HashSet<ItemId> bots, IReadOnlyList<ItemDefinition> itemList,
-        List<ContentError> errors)
+        IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
         var seen = new HashSet<string>();
@@ -790,7 +916,7 @@ public sealed class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var transit = Positive(dto.TransitTicks, path, $"{at}.transitTicks", errors);
-            var (work, field, workValid) = Work(dto, path, at, errors);
+            var (work, field, workValid) = Work(dto, path, at, kinds, errors);
             var energy = NonNegative(dto.EnergyCost, path, $"{at}.energyCost", errors);
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
@@ -861,6 +987,15 @@ public sealed class JsonContentSource : IContentSource
                 workValid = false;
             }
 
+            // And picks its rocks by a program for its kind: a bot that cannot target them would fly nowhere.
+            if (field is not null && requires is [var miner] && bots.Contains(miner.Item)
+                && itemList.FirstOrDefault(i => i.Id == miner.Item) is { } minerItem && !(minerItem.Targets?.Contains(field.Kind) ?? false))
+            {
+                errors.Add(new ContentError(path, $"{at}.requires[0]",
+                    $"'{miner.Item}' cannot target {field.Kind}; a bot that works a field lists its kind in its targets."));
+                workValid = false;
+            }
+
             if (id is null || label is null || kind is null || dto.Requires is null || transit is null
                 || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid)
             {
@@ -922,7 +1057,7 @@ public sealed class JsonContentSource : IContentSource
     /// things about how long the craft is away.
     /// </summary>
     private static (long? Work, RockField? Field, bool Valid) Work(
-        StratumDto dto, string path, string at, List<ContentError> errors)
+        StratumDto dto, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         if (dto.Field is not null && dto.WorkTicks is not null)
         {
@@ -932,7 +1067,7 @@ public sealed class JsonContentSource : IContentSource
 
         if (dto.Field is { } field)
         {
-            var rocks = Field(field, path, $"{at}.field", errors);
+            var rocks = Field(field, path, $"{at}.field", kinds, errors);
             return (null, rocks, rocks is not null);
         }
 
@@ -952,9 +1087,23 @@ public sealed class JsonContentSource : IContentSource
     /// the tiebreak between equals; and a positive cut, unload and work limit. Metres become millimetres here, so the
     /// kernel flies in one unit.
     /// </summary>
-    private static RockField? Field(RockFieldDto dto, string path, string at, List<ContentError> errors)
+    private static RockField? Field(RockFieldDto dto, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var before = errors.Count;
+
+        // Its rocks are a kind of target, and carry only what a rock carries, or a program asking the kind for more
+        // would have no value to compare.
+        var kind = kinds.FirstOrDefault(k => k.Id.Value == dto.Kind);
+        if (kind is null)
+        {
+            errors.Add(new ContentError(path, $"{at}.kind", dto.Kind is null ? "is required: the kind of target its rocks are." : $"'{dto.Kind}' is no kind of target in targets.json."));
+        }
+        else if (kind.Properties.FirstOrDefault(p => !Rock.Carried.Contains(p.Id)) is { } missing)
+        {
+            errors.Add(new ContentError(path, $"{at}.kind",
+                $"'{kind.Id}' declares '{missing.Id}', which a field's rocks do not carry; they carry {string.Join(", ", Rock.Carried)}."));
+        }
+
         var cut = Positive(dto.CutTicks, path, $"{at}.cutTicks", errors);
         var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
         var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
@@ -993,7 +1142,7 @@ public sealed class JsonContentSource : IContentSource
 
         return errors.Count > before || cut is null || unload is null || limit is null
             ? null
-            : new RockField(rocks, cut.Value, unload.Value, limit.Value);
+            : new RockField(kind!.Id, rocks, cut.Value, unload.Value, limit.Value);
     }
 
     /// <summary>
