@@ -356,10 +356,12 @@ public static class ProgramBlocks
             _ => throw new InvalidOperationException($"{condition} has no controls."),
         };
 
-        // A where asking another property starts over at its first value, or at 0: the old amount was in another unit.
+        // A where asking another property starts over, since the old amount was in another unit: a tag at its first value,
+        // a number at >= 0, which lets every thing through until the player sets it. "< 0" would let nothing through, and
+        // a bot applied on it would never leave.
         TargetStage Asking(string property) => PropertyOf(property, within) is { Type: PropertyType.Tag, Values: [var first, ..] }
             ? new WhereTag(property, Comparison.Equal, first)
-            : new WhereNumber(property, Comparison.LessThan, 0);
+            : new WhereNumber(property, Comparison.GreaterOrEqual, 0);
 
         long Counted(string property)
         {

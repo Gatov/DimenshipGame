@@ -80,9 +80,39 @@ public static class WorldSave
     /// Reads a world back. The scenario is looked up by the id the save pins rather than restored
     /// from it, which is what lets an edited layout reach an existing campaign.
     /// </summary>
+    private static SaveError OlderVersion(long version) => new(
+        "saveVersion",
+        $"This save is version {version}. This build plays by new production rules and reads version {CurrentVersion} only.");
+
+    /// <summary>The top-level <c>saveVersion</c> of a save, or null when the text is no object with a whole-number one.</summary>
+    private static long? PeekVersion(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("saveVersion", out var version)
+                && version.ValueKind == JsonValueKind.Number && version.TryGetInt64(out var number)
+                    ? number
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public static SaveLoadResult Read(
         string json, ContentCatalog catalog, IReadOnlyList<Scenario> scenarios)
     {
+        // The version is read first and alone: an older save carries fields this build has dropped (a version 10 program's
+        // locks filter), and read whole it would be refused with the serializer's words about one of them instead of the
+        // version that is the reason. A file whose version cannot be peeked at goes on to the whole read, which says why.
+        if (PeekVersion(json) is { } peeked && peeked < CurrentVersion)
+        {
+            return SaveLoadResult.Failed(OlderVersion(peeked));
+        }
+
         SaveEnvelope? envelope;
         try
         {
@@ -117,10 +147,7 @@ public static class WorldSave
         {
             // Refused, never upgraded (the owner, 2026-12-16): an older world runs by rules this
             // build no longer has, and a vessel loaded half in each would be one nobody can read.
-            return SaveLoadResult.Failed(new SaveError(
-                "saveVersion",
-                $"This save is version {version}. This build plays by new production rules and reads " +
-                $"version {CurrentVersion} only."));
+            return SaveLoadResult.Failed(OlderVersion(version));
         }
 
         var errors = new List<SaveError>();

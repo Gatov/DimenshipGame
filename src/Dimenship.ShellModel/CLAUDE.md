@@ -248,7 +248,7 @@ its three questions, `target = [kind]` (the kinds its item lists, `SlotUse.Kind`
 distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first` and `return to craft`, and
 nothing of a facility's; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
-units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `< 0`). The
+units, a tag by = and != over its values; a where switched to a tag becomes `= first value`, to a number `>= 0`, which lets everything through). The
 editor puts a stage only in a target's stages and nothing else there, keeps every where above every sort and at most
 six (`CanInsert`, `CanMove`), and `SetKind` changes a target's kind in one edit, dropping the stages the new kind cannot
 answer. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on

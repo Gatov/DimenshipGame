@@ -122,7 +122,10 @@ public class ProgramEditorStagesTests
         Assert.That(ProgramBlocks.With(new WhereNumber("mass", Comparison.GreaterThan, 5000), 0, "size", 0, pile),
             Is.EqualTo(new WhereTag("size", Comparison.Equal, "small")));
         Assert.That(ProgramBlocks.With(new WhereTag("size", Comparison.NotEqual, "large"), 0, "mass", 0, pile),
-            Is.EqualTo(new WhereNumber("mass", Comparison.LessThan, 0)));
+            Is.EqualTo(new WhereNumber("mass", Comparison.GreaterOrEqual, 0)));
+        Assert.That(ProgramBlocks.With(new WhereNumber("locks", Comparison.LessThan, 1), 0, "distance", 0, pile),
+            Is.EqualTo(new WhereNumber("distance", Comparison.GreaterOrEqual, 0)),
+            "a where switched to a number lets every thing through until the player sets it (final review, Minor 2)");
 
         var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
         var slots = ProgramBlocks.Slots(new WhereTag("size", Comparison.Equal, "small"), bot, new Vessel().Engine.Snapshot, StagesCatalog.Catalog, pile);

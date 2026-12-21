@@ -1237,6 +1237,27 @@ public class WorldSaveTests
             Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 11 only."));
     }
 
+    /// <summary>
+    /// An older save is refused for its version before anything else in it is read: a version 10 world whose program says
+    /// <c>with locks &lt; 1</c> carries a field no type has now, and was once refused with the serializer's words about it
+    /// rather than the version (final review, Minor 1).
+    /// </summary>
+    [Test]
+    public void AnOlderSave_WithAFieldNoLongerKnown_IsRefusedForItsVersion()
+    {
+        var catalog = Shipped.Catalog;
+        var written = WorldSave.Write(catalog, Shipped.ReadyState())
+            .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 10")
+            .Replace("\"savedAtTick\"", "\"locks\": 1,\n  \"savedAtTick\"");
+
+        var result = WorldSave.Read(written, catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
+        {
+            ("saveVersion", "This save is version 10. This build plays by new production rules and reads version 11 only."),
+        }));
+    }
+
     [TestCase(1)]
     [TestCase(4)]
     [TestCase(5)]
