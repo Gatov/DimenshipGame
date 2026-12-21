@@ -217,7 +217,7 @@ public static class DemoPlaythrough
             screen.See(engine.Snapshot);
             screen.Pick(Pad);
             if (screen.Draft is not { Rules.Count: > 0 })
-                Do("add an UNLOAD rule", screen.Edit(e => e.AddRule("Unload")));
+                Do("add an UNLOAD rule", screen.Edit(e => e.AddRule()));
             Do("take UNLOAD this", screen.Edit(e => e.Insert(ProgramPath.List(ProgramPath.Rule(0), ProgramPath.Body), 0, new UnloadThis())));
             Do("apply the program", screen.Apply());
             Settle();

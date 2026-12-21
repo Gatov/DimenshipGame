@@ -245,7 +245,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     {
         ShellTheme.Clear(_rules);
 
-        _rules.AddChild(Command("+ ADD RULE", () => Press(() => _screen.Edit(e => e.AddRule($"Rule {e.Rules.Count + 1}")))));
+        _rules.AddChild(Command("+ ADD RULE", () => Press(() => _screen.Edit(e => e.AddRule()))));
     }
 
     private void EndRename()

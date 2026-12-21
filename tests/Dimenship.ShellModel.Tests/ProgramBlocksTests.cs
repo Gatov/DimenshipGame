@@ -39,7 +39,7 @@ public class ProgramBlocksTests
             Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 12, 12, 3, 7 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 4, 8 }));
     }
 
     [Test]
@@ -133,7 +133,7 @@ public class ProgramBlocksTests
         Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
         {
             "IF this has no target", "IF this carries cargo", "IF this is at the craft",
-            "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "RETURN to craft",
+            "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "RETURN to craft", "EXIT ",
         }));
     }
 
@@ -198,5 +198,15 @@ public class ProgramBlocksTests
         Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Kind }));
         Assert.That(slots[0].Options.Select(o => (o.Id, o.Label)), Is.EqualTo(new[] { ("rock", "rock") }));
         Assert.That(RuleText.Words(block.Step, Vessel.Catalog), Is.EqualTo("target = rock"));
+    }
+
+    [Test]
+    public void ExitIsOffered_ToEveryType()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        foreach (var type in Types)
+        {
+            Assert.That(ProgramBlocks.For(type, snapshot, Vessel.Catalog).Count(b => b.Step is ExitProgram), Is.EqualTo(1), type.ToString());
+        }
     }
 }

@@ -118,6 +118,7 @@ public static class ProgramBlocks
             }
 
             bot.Add(new ProgramBlock("to craft", new ReturnToCraft()));
+            bot.Add(new ProgramBlock(string.Empty, new ExitProgram()));
             return bot;
         }
 
@@ -161,6 +162,7 @@ public static class ProgramBlocks
         }
 
         Do("this", new UnloadThis());
+        blocks.Add(new ProgramBlock(string.Empty, new ExitProgram()));
         return blocks;
 
         void Ask(string words, RuleCondition condition)

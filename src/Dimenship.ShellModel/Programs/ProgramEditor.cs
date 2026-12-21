@@ -102,6 +102,7 @@ public sealed class ProgramEditor
     {
         ArgumentNullException.ThrowIfNull(step);
         return HasPlace(bodyPath, index) && Takes(step) && StandsIn(bodyPath, step)
+            && Ends(Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step))
             && (step is not TargetStage || Ordered(Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step)));
     }
 
@@ -112,6 +113,7 @@ public sealed class ProgramEditor
     public bool CanMove(string stepPath, string bodyPath, int index) =>
         ProgramPath.Step(Rules, stepPath) is { } step && HasPlace(bodyPath, index)
         && !ProgramPath.IsUnder(bodyPath, stepPath) && StandsIn(bodyPath, step)
+        && Ends(ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!)
         && (step is not TargetStage || Ordered(ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!));
 
     /// <summary>Whether the <c>if</c> at a place can be given this question (<see cref="SetCondition"/>).</summary>
@@ -262,8 +264,37 @@ public sealed class ProgramEditor
         return true;
     }
 
-    /// <summary>Adds an empty rule of this name at the end.</summary>
-    public void AddRule(string name) => Edit(Rules.Append(new ProgramRule(name, Array.Empty<RuleStep>())).ToList());
+    /// <summary>
+    /// Adds an empty rule at the end, named <c>RULE n</c> by the first n no rule has in any case, for the player to rename
+    /// (named rules spec, Decision 6): a name is required, and one the player has to type before the rule exists would
+    /// stand between them and the block they meant to drop.
+    /// </summary>
+    public void AddRule()
+    {
+        var number = 1;
+        while (Rules.Any(r => string.Equals(r.Name.Trim(), $"RULE {number}", StringComparison.OrdinalIgnoreCase)))
+        {
+            number++;
+        }
+
+        Edit(Rules.Append(new ProgramRule($"RULE {number}", Array.Empty<RuleStep>())).ToList());
+    }
+
+    /// <summary>
+    /// Renames a rule, trimmed, an edit like any other. False, and nothing changed, for a name
+    /// <see cref="ProgramCheck.RuleNameFault"/> refuses: one another rule has in any case, or one no rule may have.
+    /// </summary>
+    public bool RenameRule(int index, string name)
+    {
+        if (index < 0 || index >= Rules.Count
+            || ProgramCheck.RuleNameFault(name, Rules.Where((_, i) => i != index).Select(r => r.Name)) is not null)
+        {
+            return false;
+        }
+
+        Edit(Rules.Select((r, i) => i == index ? r with { Name = name.Trim() } : r).ToList());
+        return true;
+    }
 
     public void RemoveRule(int index) => Edit(Rules.Where((_, i) => i != index).ToList());
 
@@ -375,6 +406,10 @@ public sealed class ProgramEditor
     private static bool Ordered(IReadOnlyList<RuleStep> stages) =>
         stages.Count <= ProgramCheck.MostStages
         && !stages.SkipWhile(s => s is not SortBy).Any(s => s is WhereNumber or WhereTag);
+
+    /// <summary>Whether nothing in a list stands after an exit, which would never run (named rules spec, Decision 4).</summary>
+    private static bool Ends(IReadOnlyList<RuleStep> steps) =>
+        steps.TakeWhile(s => s is not ExitProgram).Count() >= steps.Count - 1;
 
     private bool HasPlace(string bodyPath, int index) =>
         ProgramPath.Steps(Rules, bodyPath) is { } steps && index >= 0 && index <= steps.Count;

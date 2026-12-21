@@ -203,7 +203,7 @@ public class ProgramScreenTests
         Assert.That((_screen.OnBot, _screen.Target, _screen.Type, _screen.Draft), Is.EqualTo((true, (ExecutorId?)null, (ProgramFor?)null, (ProgramEditor?)null)));
         See();
         Assert.That(_screen.OnBot, Is.True, "a snapshot does not take the player off it");
-        Assert.That(_screen.Edit(e => e.AddRule("Rule 1")), Is.False);
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.False);
     }
 
     // The Extraction Bot's programs (mining bot programs spec, Decision 7).

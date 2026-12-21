@@ -173,7 +173,7 @@ public class ProgramEditorTests
             () => editor.AddElse($"{Body}[0]"),
             () => editor.AddElseIf($"{Body}[0]"),
             () => editor.Remove($"{Body}[0]"),
-            () => editor.AddRule("Rule 3"),
+            () => editor.AddRule(),
             () => editor.MoveRule(2, 0),
             () => editor.RemoveRule(0),
             () => editor.Revert(),
@@ -249,7 +249,7 @@ public class ProgramEditorTests
     }
 
     [Test]
-    public void ANewBotProgram_ReturnsWithCargo_AndHasAnEmptyTargetRule()
+    public void ANewBotProgram_GoesHomeLaden_AndExits()
     {
         var editor = ProgramEditor.New(ProgramFor.OfBot(new ItemId("extraction_bot")), Array.Empty<string>());
 
@@ -268,5 +268,70 @@ public class ProgramEditorTests
 
         Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].else[0].then", "rules[1].body" }),
             "the question fits; only what is still to write is a fault");
+    }
+
+    // Named rules (named rules spec, Decisions 1, 4 and 6).
+
+    [Test]
+    public void AddRule_NamesItRuleN_TheFirstFree()
+    {
+        var editor = ProgramEditor.For(Shipped("basic") with
+        {
+            Rules = new[] { new ProgramRule("RULE 1", Array.Empty<RuleStep>()), new ProgramRule("Rule 3", Array.Empty<RuleStep>()) },
+        });
+
+        editor.AddRule();
+
+        Assert.That(editor.Rules.Select(r => r.Name), Is.EqualTo(new[] { "RULE 1", "Rule 3", "RULE 2" }));
+        Assert.That(editor.Rules[2].Body, Is.Empty);
+    }
+
+    [Test]
+    public void RenameRule_RefusesATakenNameInAnyCase_AndUndoes()
+    {
+        var editor = ProgramEditor.For(Shipped("basic"));
+
+        Assert.That(editor.RenameRule(1, "choose a job"), Is.False);
+        Assert.That(editor.RenameRule(1, "a/b"), Is.False);
+        Assert.That(editor.Changed, Is.False);
+        Assert.That(editor.RenameRule(1, "Hold"), Is.True);
+        Assert.That((editor.Rules[1].Name, editor.Changed), Is.EqualTo(("Hold", true)), "a rename alone is a change to apply");
+        Assert.That(editor.Undo(), Is.True);
+        Assert.That(editor.Rules[1].Name, Is.EqualTo("Load for it"));
+    }
+
+    [Test]
+    public void AnyBlockOfTheType_LandsInAnyRule()
+    {
+        var editor = ProgramEditor.For(Shipped("basic"));
+
+        Assert.That(editor.Insert(Load, 0, new SetJob(Component, new JobSize(SizeKind.Batches, 1))), Is.True, "a job in Load for it");
+        Assert.That(ProgramEditor.New(ProgramFor.OfBot(new ItemId("extraction_bot")), Array.Empty<string>())
+            .CanInsert("rules[1].body", 0, new SetJob(Component, new JobSize(SizeKind.Batches, 1))), Is.False, "no job for a bot");
+    }
+
+    [Test]
+    public void NothingLandsAfterAnExit()
+    {
+        var editor = ProgramEditor.For(Shipped("basic"));
+        Assert.That(editor.Insert(Load, 1, new ExitProgram()), Is.True, "at the end of a list");
+
+        Assert.That(editor.CanInsert(Load, 2, If(NoJob)), Is.False, "below the exit");
+        Assert.That(editor.CanInsert(Load, 0, new ExitProgram()), Is.False, "an exit above a step");
+        Assert.That(editor.CanMove($"{Body}[0]", Load, 2), Is.False, "moved below the exit");
+        Assert.That(editor.CanMove($"{Body}[0]", Load, 1), Is.True, "above it");
+    }
+
+    [Test]
+    public void AddElseIf_StartsWithTheTypesFirstQuestion()
+    {
+        var factory = ProgramEditor.For(Shipped("basic"));
+        factory.AddElseIf($"{Load}[0]");
+        var pad = ProgramEditor.New(FacilityType.MissionDock, Array.Empty<string>());
+        pad.Insert(Body, 0, If(new StorageFillIs(Comparison.GreaterThan, 50), new UnloadThis()));
+        pad.AddElseIf($"{Body}[0]");
+
+        Assert.That(((Branch)factory.Rules[1].Body[0]).ElseIf!.If, Is.EqualTo(new FactHolds(Fact.HasOrderedWork)));
+        Assert.That(((Branch)pad.Rules[0].Body[0]).ElseIf!.If, Is.EqualTo(new StorageFillIs(Comparison.LessThan, 80)));
     }
 }
