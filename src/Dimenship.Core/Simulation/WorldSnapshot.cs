@@ -579,6 +579,10 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// because the shell cannot see a pad's archetype and must not work the numbers a second way; neither is saved,
 /// because the catalog and the mission's copied programs answer them.
 /// </para>
+/// <para>
+/// <paramref name="Crew"/> is the program each bot flies, in bay order, as it was when the craft launched: what the
+/// Programs screen names a bay by (<c>PAD 1 · BAY 2</c>). Empty for a trip whose bots run none.
+/// </para>
 /// </summary>
 public sealed record MissionState(
     MissionId Id,
@@ -591,7 +595,8 @@ public sealed record MissionState(
     IReadOnlyList<ItemAmount> Manifest,
     StorageId Destination,
     SiteWork Work,
-    SiteRun? Run = null);
+    SiteRun? Run = null,
+    IReadOnlyList<ProgramId>? Crew = null);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

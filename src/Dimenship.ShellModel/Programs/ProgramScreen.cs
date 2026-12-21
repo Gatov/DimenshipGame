@@ -34,14 +34,24 @@ public sealed class ProgramScreen
         _execute = execute;
     }
 
-    /// <summary>The Evidence Bot is picked. Its program is no facility's, and nothing else here speaks of it.</summary>
+    /// <summary>
+    /// A bot no program is for is picked, the Evidence Bot. Its mission is uploaded, and nothing else here speaks of
+    /// it.
+    /// </summary>
     public bool OnBot { get; private set; }
 
     /// <summary>The facility picked.</summary>
     public ExecutorId? Target { get; private set; }
 
-    /// <summary>The kind of facility whose programs are listed.</summary>
-    public FacilityType? Type { get; private set; }
+    /// <summary>
+    /// The type of bot picked whose programs are listed, the Extraction Bot (mining bot programs spec, Decision 7). Its
+    /// program is what a bay starts on at the launch screen, so RUN sets that and an edited built-in's copy takes its
+    /// place there, as a facility's copy does on the facility.
+    /// </summary>
+    public ItemId? Bot { get; private set; }
+
+    /// <summary>The kind of facility, or of bot, whose programs are listed.</summary>
+    public ProgramFor? Type { get; private set; }
 
     /// <summary>The program shown, or null for the new one of <see cref="Type"/> the vessel does not have yet.</summary>
     public ProgramId? Shown { get; private set; }
@@ -58,7 +68,8 @@ public sealed class ProgramScreen
     /// <summary>The name of the new program of this kind waiting to be applied, or null when none is.</summary>
     public string? NewName => Type is { } type && _new.TryGetValue(type, out var draft) ? draft.Name : null;
 
-    public bool TargetRunsShown => Shown is { } shown && Facility?.Program == shown;
+    /// <summary>Whether the facility picked runs the program shown, or the bot picked launches on it.</summary>
+    public bool TargetRunsShown => Shown is { } shown && (Bot is { } bot ? LaunchProgram(bot) == shown : Facility?.Program == shown);
 
     /// <summary>
     /// The step the target's job came from (<see cref="ProgramPath"/>), while it runs the program shown and the draft
@@ -68,7 +79,7 @@ public sealed class ProgramScreen
     {
         get
         {
-            if (!TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, _catalog, Target!.Value) is not { CurrentLine: { } line } report)
+            if (Target is null || !TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, _catalog, Target!.Value) is not { CurrentLine: { } line } report)
             {
                 return null;
             }
@@ -100,6 +111,16 @@ public sealed class ProgramScreen
             return;
         }
 
+        if (Bot is { } bot)
+        {
+            if (Shown is { } gone && snapshot.Program(gone) is null)
+            {
+                PickBot(bot);
+            }
+
+            return;
+        }
+
         if (Facility is null)
         {
             // In the list's order and not the vessel's, so the one picked is the one at the top.
@@ -115,14 +136,28 @@ public sealed class ProgramScreen
         }
     }
 
-    public void PickBot()
+    /// <summary>
+    /// Picks a type of bot and shows the program its bays launch on; a bot no program is for, the Evidence Bot, is
+    /// picked with nothing to show (<see cref="OnBot"/>).
+    /// </summary>
+    public void PickBot(ItemId bot)
     {
         Refused = null;
-        OnBot = true;
         Target = null;
-        Type = null;
-        Shown = null;
-        Draft = null;
+        if (LaunchProgram(bot) is not { } program)
+        {
+            OnBot = true;
+            Bot = null;
+            Type = null;
+            Shown = null;
+            Draft = null;
+            return;
+        }
+
+        OnBot = false;
+        Bot = bot;
+        Type = ProgramFor.OfBot(bot);
+        Show(program);
     }
 
     /// <summary>Picks a facility and shows the program it runs. Nothing for one that is not built or runs none.</summary>
@@ -134,6 +169,7 @@ public sealed class ProgramScreen
         }
 
         OnBot = false;
+        Bot = null;
         Target = facility;
         Type = state.Type;
         Show(program);
@@ -209,7 +245,8 @@ public sealed class ProgramScreen
             return false;
         }
 
-        var copy = ProgramEditor.For(source with { Id = accepted!.Program!.Value });
+        Adopt(source.Id, accepted!.Program!.Value);
+        var copy = ProgramEditor.For(source with { Id = accepted.Program!.Value });
         change(copy);
         Open(copy);
         return true;
@@ -236,11 +273,18 @@ public sealed class ProgramScreen
         return true;
     }
 
-    /// <summary>Sets the target to run the program shown.</summary>
+    /// <summary>Sets the target to run the program shown, or the bot's bays to start on it (LAUNCH DEFAULT).</summary>
     public bool Run()
     {
         Refused = null;
-        return Target is { } target && Shown is { } shown && Send(new SetRoomProgram(target, shown), out _);
+        if (Shown is not { } shown)
+        {
+            return false;
+        }
+
+        return Bot is { } bot
+            ? Send(new SetLaunchProgram(bot, shown), out _)
+            : Target is { } target && Send(new SetRoomProgram(target, shown), out _);
     }
 
     /// <summary>Copies the program shown, as the vessel has it, and shows the copy.</summary>
@@ -252,6 +296,7 @@ public sealed class ProgramScreen
             return false;
         }
 
+        Adopt(shown, accepted!.Program!.Value);
         Open(ProgramEditor.For(source with { Id = accepted!.Program!.Value }));
         return true;
     }
@@ -305,9 +350,37 @@ public sealed class ProgramScreen
             _new.Remove(draft.Type);
         }
 
-        Pick(Target!.Value);
+        Back();
         return true;
     }
+
+    /// <summary>Back to what the facility runs, or the bot launches on.</summary>
+    private void Back()
+    {
+        if (Bot is { } bot)
+        {
+            PickBot(bot);
+        }
+        else
+        {
+            Pick(Target!.Value);
+        }
+    }
+
+    /// <summary>
+    /// A bot launches on the copy of what it launched on, as <see cref="CloneProgram"/> sets a facility running the
+    /// copy of what it ran; the kernel's command for a copy names a facility only, so the bot's is a second command.
+    /// </summary>
+    private void Adopt(ProgramId source, ProgramId copy)
+    {
+        if (Bot is { } bot && LaunchProgram(bot) == source)
+        {
+            Send(new SetLaunchProgram(bot, copy), out _);
+        }
+    }
+
+    private ProgramId? LaunchProgram(ItemId bot) =>
+        _snapshot is not null && _snapshot.LaunchPrograms.TryGetValue(bot, out var program) ? program : null;
 
     private void Open(ProgramEditor draft)
     {

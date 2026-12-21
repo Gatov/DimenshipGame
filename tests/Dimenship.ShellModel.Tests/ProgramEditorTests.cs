@@ -247,4 +247,26 @@ public class ProgramEditorTests
             line.Contains("need Basic Metals") && line.TrimStart().StartsWith("if", StringComparison.Ordinal) ? line.Replace("if need Basic Metals", "if need Technical Materials")
             : line.Contains("else if need Technical Materials") ? line.Replace("Technical Materials", "Basic Metals") : line;
     }
+
+    [Test]
+    public void ANewBotProgram_ReturnsWithCargo_AndHasAnEmptyTargetRule()
+    {
+        var editor = ProgramEditor.New(ProgramFor.OfBot(new ItemId("extraction_bot")), Array.Empty<string>());
+
+        Assert.That(editor.Rules.Select(r => r.Kind), Is.EqualTo(new[] { RuleKind.Return, RuleKind.Target }));
+        Assert.That(RuleText.Words(editor.Rules[0].Body.Single(), Vessel.Catalog), Is.EqualTo("if this carries cargo"));
+        Assert.That(((Branch)editor.Rules[0].Body.Single()).Then.Single(), Is.InstanceOf<ReturnToCraft>());
+        Assert.That(editor.Rules[1].Body, Is.Empty);
+        Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[1].body" }), "only the empty TARGET rule, left to the player");
+    }
+
+    [Test]
+    public void AnElseIf_InABotRule_AsksABotsQuestion()
+    {
+        var editor = ProgramEditor.New(ProgramFor.OfBot(new ItemId("extraction_bot")), Array.Empty<string>());
+        editor.AddElseIf("rules[0].body[0]");
+
+        Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].else[0].then", "rules[1].body" }),
+            "the question fits; only what is still to write is a fault");
+    }
 }

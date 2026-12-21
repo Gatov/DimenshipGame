@@ -215,7 +215,8 @@ internal sealed class SnapshotBuilder
                         or MissionPhase.Inbound
                         ? m.ArrivesAtTick
                         : null,
-                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m), _resolve.RunOf(m)))
+                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m), _resolve.RunOf(m),
+                    m.Crew.Select(p => p.Id).ToList()))
                 .ToList(),
             _state.StoryLocks,
             _state.StoryFlags.ToList())

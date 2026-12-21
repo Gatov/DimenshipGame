@@ -1,5 +1,6 @@
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.ShellModel.Programs;
 using NUnit.Framework;
 
@@ -12,11 +13,12 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class ProgramBlocksTests
 {
-    private static readonly FacilityType[] Types = { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock };
+    private static readonly ProgramFor[] Types =
+        { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock, ProgramFor.OfBot(new ItemId("extraction_bot")) };
 
     private static RuleStep Action(RuleKind kind, IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Kind == kind && b.Step is not Branch).Step;
 
-    private static IEnumerable<(FacilityType Type, ProgramBlock Block)> Offered(WorldSnapshot snapshot) =>
+    private static IEnumerable<(ProgramFor Type, ProgramBlock Block)> Offered(WorldSnapshot snapshot) =>
         Types.SelectMany(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Select(b => (t, b)));
 
     [Test]
@@ -34,7 +36,7 @@ public class ProgramBlocksTests
             }
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 12, 12, 3 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 12, 12, 3, 5 }));
     }
 
     [Test]
@@ -112,5 +114,35 @@ public class ProgramBlocksTests
                 .Select(b => b.Words);
             Assert.That(never, Is.Empty, $"{type}: less than nothing is never true, and a rule dropped as offered would never run");
         }
+    }
+
+    [Test]
+    public void ABotProgram_IsOfferedOnlyBotBlocks()
+    {
+        var blocks = ProgramBlocks.For(ProgramFor.OfBot(new ItemId("extraction_bot")), new Vessel().Engine.Snapshot, Vessel.Catalog);
+
+        Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
+        {
+            "IF this has no target", "IF this carries cargo", "IF this is at the craft",
+            "TARGET = [nearest|farthest] rock [with locks [cmp] [n]]", "RETURN to craft",
+        }));
+    }
+
+    [Test]
+    public void TheLocksFilter_IsAToggle_AndItsCount_Is0To8()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        RuleStep target = new SetTarget(RockSelector.Nearest, null);
+
+        Assert.That(ProgramBlocks.Slots(target, bot, snapshot, Vessel.Catalog).Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Rock, SlotUse.Filter }));
+
+        var filtered = ProgramBlocks.With(target, 1, "Locks", 0);
+        Assert.That(RuleText.Words(filtered, Vessel.Catalog), Is.EqualTo("target = nearest rock with locks < 1"));
+        var slots = ProgramBlocks.Slots(filtered, bot, snapshot, Vessel.Catalog);
+        Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Rock, SlotUse.Filter, SlotUse.Comparison, SlotUse.Locks }));
+        Assert.That((slots[3].Min, slots[3].Max), Is.EqualTo((0L, 8L)));
+        Assert.That(RuleText.Words(ProgramBlocks.With(filtered, 3, null, 50), Vessel.Catalog), Is.EqualTo("target = nearest rock with locks < 8"));
+        Assert.That(RuleText.Words(ProgramBlocks.With(filtered, 1, "None", 0), Vessel.Catalog), Is.EqualTo("target = nearest rock"));
     }
 }

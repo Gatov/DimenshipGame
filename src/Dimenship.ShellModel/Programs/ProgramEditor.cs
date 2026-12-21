@@ -45,8 +45,10 @@ public sealed class ProgramEditor
 
     /// <summary>
     /// A new program: an empty rule for what the facility does and, where it makes things, one that loads for it,
-    /// since a job with nothing to load it is the one mistake every first program would make.
-    /// <paramref name="taken"/> are the names of the others of its type.
+    /// since a job with nothing to load it is the one mistake every first program would make. A bot's starts with
+    /// <c>if this carries cargo / return to craft</c> and an empty TARGET rule, for the same reason: a bot that never
+    /// came home would cut one rock and fly about with it until its time ran out (mining bot programs spec,
+    /// Decision 7). <paramref name="taken"/> are the names of the others of its type.
     /// </summary>
     public static ProgramEditor New(ProgramFor type, IEnumerable<string> taken)
     {
@@ -59,7 +61,12 @@ public sealed class ProgramEditor
         }
 
         var rules = ProgramCheck.Rules(type)
-            .Select(kind => new ProgramRule(kind, kind == RuleKind.Load ? new RuleStep[] { new LoadJob(null) } : Array.Empty<RuleStep>()))
+            .Select(kind => new ProgramRule(kind, kind switch
+            {
+                RuleKind.Load => new RuleStep[] { new LoadJob(null) },
+                RuleKind.Return => new RuleStep[] { new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }, null) },
+                _ => Array.Empty<RuleStep>(),
+            }))
             .ToList();
         return new ProgramEditor(null, type, $"Program {number}", rules);
     }
@@ -183,6 +190,8 @@ public sealed class ProgramEditor
         {
             RuleKind.Job => new FactHolds(Fact.HasOrderedWork),
             RuleKind.Load => new FactHolds(Fact.JobIsOrderedWork),
+            RuleKind.Target => new FactHolds(Fact.HasNoTarget),
+            RuleKind.Return => new FactHolds(Fact.AtCraft),
             _ => new StorageFillIs(Comparison.LessThan, 80),
         };
         Edit(WithElse(Rules, last, new RuleStep[] { new Branch(question, Array.Empty<RuleStep>(), BranchAt(Rules, last).Else) }));

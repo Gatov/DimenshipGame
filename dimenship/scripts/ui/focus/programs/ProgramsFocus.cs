@@ -1,4 +1,5 @@
 using System.Linq;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Programs;
@@ -32,7 +33,7 @@ public sealed partial class ProgramsFocus : PanelBase
 
     /// <summary>The snapshot drawn, and the kind of facility it was drawn for.</summary>
     private WorldSnapshot? _drawn;
-    private FacilityType? _type;
+    private ProgramFor? _type;
 
     /// <summary>The facility to open on, until the first snapshot: the screen can pick only what it has seen.</summary>
     private ExecutorId? _wanted;
@@ -66,7 +67,7 @@ public sealed partial class ProgramsFocus : PanelBase
         _list = new TargetList
         {
             Picked = facility => Press(() => _screen.Pick(facility)),
-            BotPicked = () => Press(_screen.PickBot),
+            BotPicked = bot => Press(() => _screen.PickBot(bot)),
             Shown = program => Press(() => _screen.Show(program)),
             NewShown = () => Press(_screen.New),
         };

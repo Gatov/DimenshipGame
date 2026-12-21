@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Programs;
@@ -16,14 +17,50 @@ public class ProgramTargetsTests
 
         Assert.That(groups.Select(g => (g.Title, g.Type)), Is.EqualTo(new[]
         {
-            ("FACTORIES", (FacilityType?)FacilityType.Factory), ("REACTORS", FacilityType.MatterReactor),
+            ("FACTORIES", (ProgramFor?)FacilityType.Factory), ("REACTORS", FacilityType.MatterReactor),
             ("LAUNCH PADS", FacilityType.MissionDock), ("BOTS", null),
         }));
         Assert.That(groups.SelectMany(g => g.Targets).Where(t => t.Facility is not null).Select(t => t.Facility!.Value),
             Is.EquivalentTo(snapshot.Executors.Where(e => e.Program is not null).Select(e => e.Id)), "every facility with a program, and no extractor");
         Assert.That(groups[0].Targets.Select(t => t.Built), Does.Contain(true).And.Contain(false));
         Assert.That(groups[0].Targets[0].Runs, Is.EqualTo(new ProgramId("basic")));
-        Assert.That(groups[3].Targets.Single(), Is.EqualTo(new ProgramTarget(null, "Evidence Bot", null, true)));
+        Assert.That(groups[3].Targets.Last(), Is.EqualTo(new ProgramTarget(null, "Evidence Bot", null, true, new ItemId("evidence_bot"))));
+    }
+
+    [Test]
+    public void TheBotsGroup_ListsTheExtractionBot_RunningNearestRock()
+    {
+        var bots = ProgramTargets.Of(new Vessel().Engine.Snapshot, Vessel.Catalog).Single(g => g.Title == "BOTS").Targets;
+
+        Assert.That(bots.Select(b => b.Name), Is.EqualTo(new[] { "Extraction Bot", "Evidence Bot" }));
+        Assert.That(bots[0], Is.EqualTo(new ProgramTarget(null, "Extraction Bot", new ProgramId("nearest_rock"), true, new ItemId("extraction_bot"))));
+    }
+
+    [Test]
+    public void ABotProgram_IsRunBy_TheLaunchDefault_AndEachBayFlyingIt()
+    {
+        var vessel = new FieldVesselForTargets();
+        var rows = ProgramTargets.Programs(vessel.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(new ItemId("extraction_bot")));
+
+        Assert.That(rows.Single().RunBy, Is.EqualTo(new[] { "LAUNCH DEFAULT", "PAD 1 · BAY 1", "PAD 1 · BAY 2" }));
+    }
+
+    /// <summary>The shipped vessel with two Extraction Bots on their way to the Rift from Pad 1.</summary>
+    private sealed class FieldVesselForTargets
+    {
+        public FieldVesselForTargets()
+        {
+            var vessel = new Vessel();
+            vessel.Commission(new ExecutorId("dock_a"));
+            vessel.PutInHangar(Runs.Miner);
+            vessel.PutInHangar(Runs.Miner);
+            vessel.Engine.Advance(1);
+            var launch = vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2));
+            Assert.That(launch, Is.InstanceOf<CommandAccepted>(), launch.ToString());
+            Snapshot = vessel.Engine.Snapshot;
+        }
+
+        public WorldSnapshot Snapshot { get; }
     }
 
     [Test]

@@ -25,6 +25,15 @@ public enum SlotUse
     Batches,
     Percent,
     Size,
+
+    /// <summary>Which rock a target takes: nearest or farthest.</summary>
+    Rock,
+
+    /// <summary>Whether a target filters by locks: the toggle that shows or hides the two controls after it.</summary>
+    Filter,
+
+    /// <summary>How many other bots' locks a target compares with, 0 to <see cref="ProgramCheck.MostLocks"/>.</summary>
+    Locks,
 }
 
 /// <summary>One thing a list offers: what it is stored as, and what the player reads.</summary>
@@ -40,7 +49,8 @@ public sealed record BlockSlot(
     SlotUse Use, string Lead, string Trail, string Value, long Number, long Min, long Max, string? Unit, IReadOnlyList<SlotOption> Options);
 
 /// <summary>
-/// The blocks each type of facility has, and the controls on each (facility programs spec, Decisions 6 and 9).
+/// The blocks each type of facility, or of bot, has, and the controls on each (facility programs spec, Decisions 6 and
+/// 9; mining bot programs spec, Decision 7).
 /// Written from what <see cref="ProgramCheck"/> allows, so the screen offers nothing the vessel would refuse, and
 /// each control is found by its place among <see cref="Uses"/>, which reading and changing both go by: two lists
 /// of a block's controls would one day put a number where a product was picked.
@@ -52,11 +62,36 @@ public static class ProgramBlocks
     private static readonly IReadOnlyList<SlotOption> Comparisons =
         Enum.GetValues<Comparison>().Select(c => new SlotOption(c.ToString(), RuleText.Symbol(c))).ToList();
 
-    /// <summary>The blocks for a type of facility, questions first, each filled in with values that can run.</summary>
-    public static IReadOnlyList<ProgramBlock> For(FacilityType type, WorldSnapshot snapshot, ContentCatalog catalog)
+    private static readonly IReadOnlyList<SlotOption> Rocks =
+        Enum.GetValues<RockSelector>().Select(r => new SlotOption(r.ToString(), r.ToString().ToLowerInvariant())).ToList();
+
+    /// <summary>The filter's toggle: off, or on with the comparison and count after it.</summary>
+    private static readonly IReadOnlyList<SlotOption> Filters = new[] { new SlotOption(NoFilter, "any rock"), new SlotOption(LocksOn, "with locks") };
+
+    private const string NoFilter = "None";
+    private const string LocksOn = "Locks";
+
+    /// <summary>
+    /// The blocks for a type of facility or bot, questions first, each filled in with values that can run. A bot is
+    /// offered its own three questions and two actions and nothing of a facility's, which the kernel would refuse.
+    /// </summary>
+    public static IReadOnlyList<ProgramBlock> For(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
+        if (program.IsBot)
+        {
+            return new[]
+            {
+                new ProgramBlock("this has no target", null, Asking(Fact.HasNoTarget)),
+                new ProgramBlock("this carries cargo", null, Asking(Fact.CarriesCargo)),
+                new ProgramBlock("this is at the craft", null, Asking(Fact.AtCraft)),
+                new ProgramBlock("= [nearest|farthest] rock [with locks [cmp] [n]]", RuleKind.Target, new SetTarget(RockSelector.Nearest, null)),
+                new ProgramBlock("to craft", RuleKind.Return, new ReturnToCraft()),
+            };
+        }
+
+        var type = program.Facility!.Value;
         var blocks = new List<ProgramBlock>();
         var kinds = ProgramCheck.Rules(type);
         var makes = Products(type, snapshot, catalog);
@@ -116,6 +151,8 @@ public static class ProgramBlocks
         }
     }
 
+    private static Branch Asking(Fact fact) => new(new FactHolds(fact), Array.Empty<RuleStep>(), null);
+
     /// <summary>The cap of a step's block.</summary>
     public static string Keyword(RuleStep step) => ProgramCheck.RuleOf(step) is { } kind ? RuleText.Word(kind) : "IF";
 
@@ -125,16 +162,27 @@ public static class ProgramBlocks
         Branch { If: FactHolds fact } => RuleText.Words(fact, catalog),
         LoadJob { Item: null } => "what job needs",
         UnloadThis => "this",
+        ReturnToCraft => "to craft",
         _ => string.Empty,
     };
 
     /// <summary>The controls of a step, an <c>if</c>'s being its question's, in the order they are read.</summary>
-    public static IReadOnlyList<BlockSlot> Slots(RuleStep step, FacilityType type, WorldSnapshot snapshot, ContentCatalog catalog)
+    public static IReadOnlyList<BlockSlot> Slots(RuleStep step, ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
+
+        // Only a facility's steps name its products and inputs; a bot's never reach the lines that ask.
+        var type = program.Facility ?? default;
         return Uses(step).Select(use => (step, use) switch
         {
+            (SetTarget target, SlotUse.Rock) =>
+                new BlockSlot(use, "=", "rock", target.Selector.ToString(), 0, 0, 0, null, Rocks),
+            (SetTarget target, SlotUse.Filter) =>
+                new BlockSlot(use, "", "", target.Locks is null ? NoFilter : LocksOn, 0, 0, 0, null, Filters),
+            (SetTarget { Locks: { } locks }, SlotUse.Comparison) => Compare("", locks.Compare),
+            (SetTarget { Locks: { } locks }, _) =>
+                new BlockSlot(use, "", "", "", locks.Count, 0, ProgramCheck.MostLocks, null, NoOptions),
             (Branch { If: NeedIs need }, SlotUse.Item) => Item("need", "", need.Item, Products(type, snapshot, catalog)),
             (Branch { If: NeedIs need }, SlotUse.Comparison) => Compare("", need.Compare),
             (Branch { If: NeedIs need }, _) => Amount(need.Item, need.Amount),
@@ -190,7 +238,20 @@ public static class ProgramBlocks
             SetJob job => job with { Size = Sized(job.Size) },
             TakeOrderedWork work => work with { Size = Sized(work.Size) },
             LoadJob load => load with { Item = Picked() },
+            SetTarget target => Targeted(target),
             _ => throw new InvalidOperationException($"{step} has no controls."),
+        };
+
+        // The filter's toggle keeps a filter's numbers while it is on, and starts one at "nobody else is here".
+        SetTarget Targeted(SetTarget target) => use switch
+        {
+            SlotUse.Rock => target with { Selector = Enum.Parse<RockSelector>(value ?? throw new ArgumentNullException(nameof(value))) },
+            SlotUse.Filter => target with
+            {
+                Locks = value == LocksOn ? target.Locks ?? new LocksFilter(Comparison.LessThan, 1) : null,
+            },
+            SlotUse.Comparison => target with { Locks = target.Locks!.Value with { Compare = Compared() } },
+            _ => target with { Locks = target.Locks!.Value with { Count = (int)Math.Clamp(number, 0, ProgramCheck.MostLocks) } },
         };
 
         RuleCondition Asked(RuleCondition condition) => (condition, use) switch
@@ -236,6 +297,8 @@ public static class ProgramBlocks
         TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
         TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Batches },
         LoadJob { Item: not null } => new[] { SlotUse.Item },
+        SetTarget { Locks: null } => new[] { SlotUse.Rock, SlotUse.Filter },
+        SetTarget => new[] { SlotUse.Rock, SlotUse.Filter, SlotUse.Comparison, SlotUse.Locks },
         _ => Array.Empty<SlotUse>(),
     };
 

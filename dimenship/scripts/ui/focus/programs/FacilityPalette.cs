@@ -33,7 +33,7 @@ public sealed partial class FacilityPalette : VBoxContainer
         scroll.AddChild(_rows);
     }
 
-    public void Refresh(FacilityType type, WorldSnapshot snapshot)
+    public void Refresh(ProgramFor type, WorldSnapshot snapshot)
     {
         _title.Text = $"BLOCKS FOR {RuleText.Kind(type).ToUpperInvariant()}";
         ShellTheme.Clear(_rows);

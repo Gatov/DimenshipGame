@@ -21,7 +21,7 @@ public sealed partial class TargetList : ScrollContainer
 
     public required Action<ExecutorId> Picked { get; init; }
 
-    public required Action BotPicked { get; init; }
+    public required Action<ItemId> BotPicked { get; init; }
 
     public required Action<ProgramId> Shown { get; init; }
 
@@ -48,11 +48,14 @@ public sealed partial class TargetList : ScrollContainer
             {
                 _rows.AddChild(target switch
                 {
-                    { Facility: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, BotPicked),
+                    { Bot: { } bot, Runs: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, () => BotPicked(bot)),
+                    { Bot: { } bot, Runs: { } launches } => new ListRow(
+                        target.Name, snapshot.Program(launches)?.Label ?? string.Empty, null, bot == screen.Bot, () => BotPicked(bot)),
                     { Built: false } => new ListRow(target.Name, "NOT BUILT", null, false, null),
                     { Facility: { } facility } => new ListRow(
                         target.Name, target.Runs is { } runs ? snapshot.Program(runs)?.Label ?? string.Empty : string.Empty, null,
                         facility == screen.Target, () => Picked(facility)),
+                    _ => throw new InvalidOperationException($"'{target.Name}' is neither a facility nor a bot."),
                 });
             }
         }
@@ -69,7 +72,9 @@ public sealed partial class TargetList : ScrollContainer
         {
             var id = program.Id;
             var note = screen.IsEdited(id) ? "NOT APPLIED" : program.BuiltIn ? "BUILT-IN" : string.Empty;
-            var under = program.RunBy.Count == 0 ? null : $"RUN BY {string.Join(", ", program.RunBy).ToUpperInvariant()}";
+            // A bot program's readers already say what they are: LAUNCH DEFAULT, PAD 1 · BAY 2.
+            var by = string.Join(", ", program.RunBy).ToUpperInvariant();
+            var under = program.RunBy.Count == 0 ? null : type.IsBot ? by : $"RUN BY {by}";
             _rows.AddChild(new ListRow(program.Name, note, under, id == screen.Shown, () => Shown(id)));
         }
 

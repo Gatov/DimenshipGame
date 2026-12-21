@@ -19,6 +19,13 @@ public class ProgramScreenTests
 
     private const string Jobs = "rules[0].body[0].then";
 
+    private static readonly ItemId EvidenceBot = new("evidence_bot");
+    private static readonly ItemId Miner = new("extraction_bot");
+    private static readonly ProgramId NearestRock = new("nearest_rock");
+
+    /// <summary>The TARGET rule's <c>if this has no target</c>, whose step the filter goes on.</summary>
+    private const string TargetStep = "rules[1].body[0].then[0]";
+
     private Vessel _vessel = null!;
     private ProgramScreen _screen = null!;
 
@@ -44,7 +51,7 @@ public class ProgramScreenTests
     public void ItOpensOnTheFirstFacilityBuilt_AndTheProgramItRuns()
     {
         Assert.That(_screen.Target, Is.EqualTo(Alpha));
-        Assert.That(_screen.Type, Is.EqualTo(FacilityType.Factory));
+        Assert.That(_screen.Type, Is.EqualTo((ProgramFor?)FacilityType.Factory));
         Assert.That(_screen.Shown, Is.EqualTo(Basic));
         Assert.That(_screen.BuiltIn, Is.True);
         Assert.That(_screen.Draft!.Rules, Is.EqualTo(Vessel.Catalog.Program(Basic)!.Rules));
@@ -107,7 +114,7 @@ public class ProgramScreenTests
         See();
         var edited = _screen.Shown!.Value;
         _screen.Show(Basic);
-        _screen.PickBot();
+        _screen.PickBot(EvidenceBot);
         _screen.Pick(Alpha);
         Assert.That(_screen.Shown, Is.EqualTo(edited));
         Assert.That(ProgramPath.Step(_screen.Draft!.Rules, $"{Jobs}[1]"), Is.EqualTo(Stock));
@@ -191,10 +198,79 @@ public class ProgramScreenTests
     [Test]
     public void TheBot_HasNoFacilitysProgram()
     {
-        _screen.PickBot();
-        Assert.That((_screen.OnBot, _screen.Target, _screen.Type, _screen.Draft), Is.EqualTo((true, (ExecutorId?)null, (FacilityType?)null, (ProgramEditor?)null)));
+        _screen.PickBot(EvidenceBot);
+        Assert.That((_screen.OnBot, _screen.Target, _screen.Type, _screen.Draft), Is.EqualTo((true, (ExecutorId?)null, (ProgramFor?)null, (ProgramEditor?)null)));
         See();
         Assert.That(_screen.OnBot, Is.True, "a snapshot does not take the player off it");
         Assert.That(_screen.Edit(e => e.AddRule(RuleKind.Job)), Is.False);
+    }
+
+    // The Extraction Bot's programs (mining bot programs spec, Decision 7).
+
+    [Test]
+    public void PickingTheExtractionBot_ShowsTheProgramItLaunchesWith()
+    {
+        _screen.PickBot(Miner);
+
+        Assert.That((_screen.OnBot, _screen.Bot, _screen.Target, _screen.Type),
+            Is.EqualTo((false, (ItemId?)Miner, (ExecutorId?)null, (ProgramFor?)ProgramFor.OfBot(Miner))));
+        Assert.That((_screen.Shown, _screen.BuiltIn, _screen.TargetRunsShown), Is.EqualTo(((ProgramId?)NearestRock, true, true)));
+        See();
+        Assert.That(_screen.Bot, Is.EqualTo(Miner), "a snapshot does not take the player off it");
+        Assert.That(_screen.JobStep, Is.Null);
+    }
+
+    [Test]
+    public void EditingNearestRock_MakesACopy_AndLaunchesWithIt()
+    {
+        _screen.PickBot(Miner);
+        Assert.That(_screen.Edit(e => e.Replace(TargetStep, new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)))), Is.True);
+        Assert.That(_screen.Apply(), Is.True);
+        See();
+
+        var copy = _screen.Shown!.Value;
+        Assert.That((copy.IsWritten, Name(copy)), Is.EqualTo((true, "Nearest Rock v2")));
+        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy));
+        Assert.That(ProgramPath.Step(_vessel.Engine.Snapshot.Program(copy)!.Rules, TargetStep),
+            Is.EqualTo(new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1))));
+        Assert.That(_screen.TargetRunsShown, Is.True);
+    }
+
+    [Test]
+    public void LaunchDefault_SetsWhatABayStartsOn()
+    {
+        _screen.PickBot(Miner);
+        Assert.That(_screen.Clone(), Is.True);
+        See();
+        var copy = _screen.Shown!.Value;
+        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy), "a copy of what it launches with is what it launches with, as a facility's is");
+
+        _screen.Show(NearestRock);
+        Assert.That(_screen.TargetRunsShown, Is.False);
+        Assert.That(_screen.Run(), Is.True);
+        See();
+        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(NearestRock));
+        Assert.That(_screen.TargetRunsShown, Is.True);
+    }
+
+    [Test]
+    public void ANewBotProgram_StartsReturningWithCargo_AndCanBeThrownAway()
+    {
+        _screen.PickBot(Miner);
+        _screen.New();
+
+        Assert.That(_screen.Draft!.Type, Is.EqualTo(ProgramFor.OfBot(Miner)));
+        Assert.That(_screen.Draft.Rules.Select(r => RuleText.Word(r.Kind)), Is.EqualTo(new[] { "RETURN", "TARGET" }));
+        Assert.That(_screen.Delete(), Is.True);
+        Assert.That((_screen.Bot, _screen.Shown), Is.EqualTo(((ItemId?)Miner, (ProgramId?)NearestRock)));
+    }
+
+    [Test]
+    public void TheEvidenceBot_StillHasNothingToEdit()
+    {
+        _screen.PickBot(EvidenceBot);
+
+        Assert.That((_screen.OnBot, _screen.Draft, _screen.Type), Is.EqualTo((true, (ProgramEditor?)null, (ProgramFor?)null)));
+        Assert.That((_screen.Run(), _screen.Clone(), _screen.Apply()), Is.EqualTo((false, false, false)));
     }
 }

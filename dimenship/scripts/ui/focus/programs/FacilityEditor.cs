@@ -99,18 +99,23 @@ public sealed partial class FacilityEditor : HSplitContainer
 
         var runBy = program is null ? Array.Empty<string>() : ProgramTargets.RunBy(snapshot, program.Id);
         _runBy.Text = _screen.Shown is null ? "NOBODY, NOT APPLIED YET" : runBy.Count == 0 ? "NOBODY" : string.Join(", ", runBy).ToUpperInvariant();
+        // A bay under way flies its own copy, so only a facility or the launch default holds a program here.
+        var held = runBy.Count(by => !by.StartsWith("PAD ", StringComparison.Ordinal)) > 0;
         _deleteButton.Visible = !_screen.BuiltIn;
-        _deleteButton.Disabled = runBy.Count > 0;
-        _deleteButton.TooltipText = runBy.Count > 0 ? "A program somebody runs cannot be deleted." : string.Empty;
+        _deleteButton.Disabled = held;
+        _deleteButton.TooltipText = held ? "A program somebody runs cannot be deleted." : string.Empty;
         _delete.See(Subject);
         _deleteButton.Text = _delete.Armed ? "CONFIRM DELETE" : "DELETE";
 
-        _run.Visible = program is not null && !_screen.TargetRunsShown && _screen.Target is not null;
-        _run.Text = $"RUN ON {snapshot.Executors.FirstOrDefault(e => e.Id == _screen.Target)?.Label.ToUpperInvariant()}";
+        _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
+        _run.Text = _screen.Bot is not null
+            ? ProgramTargets.LaunchDefault
+            : $"RUN ON {snapshot.Executors.FirstOrDefault(e => e.Id == _screen.Target)?.Label.ToUpperInvariant()}";
 
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)
             : _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
+            : _screen.Bot is not null && _screen.TargetRunsShown ? "Every bay starts on this one. A trip under way flies the program it launched with."
             : runBy.Count > 1 ? "A change here is a change for each facility that runs it."
             : string.Empty;
         _note.Visible = _note.Text.Length > 0;
