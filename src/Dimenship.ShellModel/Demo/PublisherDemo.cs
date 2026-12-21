@@ -277,11 +277,12 @@ public static class PublisherDemo
     /// <summary>
     /// The trips the lesson asks for: two Extraction Bots to the Shallow Rift, both on the program the bot launches with
     /// now, which the lesson's second step has made one that shares the field. A trip flown before that program was
-    /// written cannot name it, so no earlier trip counts.
+    /// written cannot name it, and one flown on it before the player added the locks filter flew a copy without it, so
+    /// each bay's copy must skip taken rocks too: no earlier trip counts.
     /// </summary>
     internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) =>
         OwnMinerProgram(snapshot) is { } program && SkipsTakenRocks(program)
-            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c == program.Id))
+            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c.Id == program.Id && SkipsTakenRocks(c)))
             : Enumerable.Empty<MissionState>();
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>

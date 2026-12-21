@@ -139,6 +139,31 @@ public class SiteRunTests
         Assert.That(run.Bots[0].Count(l => l.Kind == LegKind.Cut), Is.EqualTo(1));
     }
 
+    /// <summary>
+    /// A target is kept until its rock is gone, or a RETURN action drops it (spec Decision 2). A TARGET action with no
+    /// condition above it is reached every tick; were it to choose again, "farthest from where the bot stands" would
+    /// flip on each arrival and the bot would fly between the ends of the field for the whole work limit, landing
+    /// nothing (final review, Important 2). Kept, the bot cuts the farthest rock first.
+    /// </summary>
+    [Test]
+    public void AnUnconditionalTarget_KeepsItsRock_UntilItIsCut()
+    {
+        var farthest = NearestRock with
+        {
+            Rules = new[]
+            {
+                NearestRock.Rules[0],
+                new ProgramRule(RuleKind.Target, new RuleStep[] { new SetTarget(RockSelector.Farthest, null) }),
+            },
+        };
+
+        var run = Run(8000000, farthest);
+
+        Assert.That(run.CutOrder[0], Is.EqualTo(8), "the farthest rock from the craft is cut first");
+        Assert.That(run.Landed, Is.EqualTo(8000000));
+        Assert.That(run.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.WorkLimit));
+    }
+
     [Test]
     public void ASmallHold_CapsWhatLands()
     {

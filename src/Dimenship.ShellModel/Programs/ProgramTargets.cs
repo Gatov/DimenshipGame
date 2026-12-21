@@ -94,10 +94,10 @@ public static class ProgramTargets
         var pads = snapshot.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Id).ToList();
         foreach (var mission in snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase)))
         {
-            var crew = mission.Crew ?? Array.Empty<ProgramId>();
+            var crew = mission.Crew ?? Array.Empty<FacilityProgram>();
             for (var bay = 0; bay < crew.Count; bay++)
             {
-                if (crew[bay] == program)
+                if (crew[bay].Id == program)
                 {
                     names.Add($"PAD {pads.IndexOf(mission.Dock) + 1} · BAY {bay + 1}");
                 }

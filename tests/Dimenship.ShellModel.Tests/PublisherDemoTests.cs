@@ -134,6 +134,43 @@ public class PublisherDemoTests
     }
 
     /// <summary>
+    /// The lesson's last step asks for a trip flown on a program that skips taken rocks. A trip flown on the player's
+    /// program before they added the locks filter names the same program, but it flew the old copy, crowding the same
+    /// rocks; it must not tick the step the moment the filter is applied (final review, Important 1).
+    /// </summary>
+    [Test]
+    public void ATripFlownBeforeTheLocksFilter_DoesNotTickTwoMinersFlyIt()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.PutInHangar(Runs.Miner);
+        vessel.PutInHangar(Runs.Miner);
+        vessel.Engine.Advance(1);
+        var nearest = vessel.Engine.Snapshot.Program(new ProgramId("nearest_rock"))!;
+        var written = (CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Mine", nearest.Rules));
+        Assert.That(vessel.Engine.Execute(new SetLaunchProgram(Runs.Miner, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2)), Is.InstanceOf<CommandAccepted>());
+        for (var i = 0; i < 400 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
+            vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
+
+        var spread = new[]
+        {
+            nearest.Rules[0],
+            new ProgramRule(RuleKind.Target, new RuleStep[]
+            {
+                new Branch(new FactHolds(Fact.HasNoTarget),
+                    new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)) }, null),
+            }),
+        };
+        Assert.That(vessel.Engine.Execute(new ChangeProgram(written.Program!.Value, spread)), Is.InstanceOf<CommandAccepted>());
+
+        var lesson = PublisherDemo.Beats.Single(b => b.Id == "share_field");
+        var state = new DemoState(vessel.Engine.Snapshot);
+        Assert.That(lesson.Objectives.Select(o => o.Done(state)), Is.EqualTo(new[] { true, true, false }));
+    }
+
+    /// <summary>
     /// Played to the campaign's end, the lesson ticks its steps in order, and the trip it asks for has no bot waiting
     /// at a rock, where the trip while Mara checked had one.
     /// </summary>

@@ -362,7 +362,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     a distance in mm from the craft and an amount), a `cut` and `unload` time and a work `limit`; an item's `speed` is a
     bot's in mm a tick. `SiteRun.Of(site, dock, crew, catalog)` is the one answer: every bot, in bay order, runs its
     program each tick (RETURN rules first, then TARGET; `RuleRunner` over the bot's facts `HasNoTarget`, `CarriesCargo`,
-    `AtCraft`), flies to its target, waits while another bot cuts it, cuts it whole, flies home and unloads; **the trip
+    `AtCraft`; **a target is kept until its rock is gone or a RETURN action drops it**, so a TARGET action reached
+    while one is held changes nothing, and an unconditional `target = farthest rock` does not flip on each arrival), flies to its target, waits while another bot cuts it, cuts it whole, flies home and unloads; **the trip
     stops the tick the craft's hold (`craftHold`) is full**, or at the limit. Locks are the other bots targeting a rock,
     so `with locks < 1` skips a taken one. It answers each bot's legs (`BotLeg`: Docked, Fly, Wait, Cut, Unload), the
     work, what landed, the rocks in the order cut, and a `Report` of `RunNote`s worded by `RunNote.Text` (`BOT 2 WAITED 16
@@ -371,7 +372,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     `workTicks`), `SiteWork.MostYields(site, dock)` the most a trip could land, which the launch's room check holds
     back, and `MaxRocks` (8) the most rocks a field may have. A mission keeps its crew's programs as copies
     (`Mission.Crew`) and `Resolver.RunOf` caches the run per mission; `WorkOf` and `YieldsOf` read it, so the engine,
-    the return yield, the snapshot (`MissionState.Work`, `Run` and `Crew`, the program ids in bay order) and `TripClock`
+    the return yield, the snapshot (`MissionState.Work`, `Run` and `Crew`, the crew's program copies in bay order, rules and all) and `TripClock`
     never disagree. `LaunchExpedition(Dock, Site, Bots, Programs)` names one program per bay, each for that bot
     (refused otherwise, and for a site that is no field); none named flies every bay on the bot's launch default,
     `WorldState.LaunchProgramOf(catalog, bot)`: the one `SetLaunchProgram` set, else the bot's first shipped program

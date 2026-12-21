@@ -298,7 +298,11 @@ public sealed record SiteRun(
                 return;
             }
 
-            if (RuleRunner.Run(bot.Program, RuleKind.Target, readings).Step is SetTarget target)
+            // The rules are read every tick, but a target is kept until its rock is gone or a RETURN action drops it
+            // (spec Decision 2): a TARGET action reached while one is held changes nothing. Choosing again would turn an
+            // unconditional "target = farthest rock" into a bot that flies between the ends of the field, because the
+            // farthest rock from where it stands flips on each arrival, and it would land nothing.
+            if (RuleRunner.Run(bot.Program, RuleKind.Target, readings).Step is SetTarget target && bot.Target is null)
             {
                 bot.Target = Choose(bot, target);
                 if (bot.Target is { } chosen)
