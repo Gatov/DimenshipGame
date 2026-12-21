@@ -3,6 +3,11 @@
 Status: Built (plan `docs/superpowers/plans/2026-12-12-space-mining-bot.md`). What building decided
 is under *Decided in building*, at the end; where it differs from the design above, it wins.
 
+> **Superseded in part, 2026-12-21.** The sorties, their even rounds and the `sortie` block of a site are gone:
+> `docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md` replaced them with a fixed field of scattered
+> rocks that the bots fly by their programs, a trip ending when the craft's hold is full. What this document says
+> of the Funnel frame, collection and the drawn trip stands; what it says of sorties is history.
+
 ## Goal
 
 The extraction bot is a **space** mining bot. It leaves the craft on ion thrusters, cuts a small

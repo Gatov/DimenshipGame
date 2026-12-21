@@ -144,7 +144,7 @@ public sealed record FacilityDto
 
     /// <summary>
     /// Required on a <c>mission_dock</c> and refused on any other type: the most a craft launched
-    /// from this pad brings back from a sortie site, in milli-units.
+    /// from this pad brings back from a rock field, in milli-units: the trip stops when it is full.
     /// </summary>
     public long? CraftHold { get; init; }
 

@@ -123,7 +123,7 @@ public class SceneArtTests
         var rift = Scene("shallow_rift");
         var actors = rift.Rocks.Select(r => r.Place).ToHashSet();
 
-        Assert.That(DemoTimelines.RiftRocks, Is.EqualTo(SiteWork.MaxSorties));
+        Assert.That(DemoTimelines.RiftRocks, Is.EqualTo(SiteWork.MaxRocks));
         for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
         {
             Assert.That(rift.Places.ContainsKey($"stand_{k}"), Is.True, $"stand_{k}");

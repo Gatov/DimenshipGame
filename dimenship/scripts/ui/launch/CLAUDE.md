@@ -39,9 +39,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`), an empty
   open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
   `CLOSED · SITE LIMIT 1`, and a picker row says `NONE IN HANGAR` or `ALL IN BAYS` for a bot it cannot
-  give; an emptied bay and an untouched one read alike (Ruling TB5-2). The view's own spare count only
-  chooses copy and `Fill` stays the arbiter. The route's ring draws one segment per round, thick for a
-  round with one lane and n thin concentric arcs for n, and `TripBar` scales to the one-bot trip when
+  give; an emptied bay and an untouched one read alike (Ruling TB5-2). **A filled bay at a rock field flies a
+  program** (mining bot programs spec, Decision 7): its subline reads `PROGRAM: NEAREST ROCK`, and its picker's last
+  row, `PROGRAM: …`, after LEAVE EMPTY so the bot rows keep their places, gives way to a second picker on the same
+  bay, `BAY 2 · CHOOSE A PROGRAM`, listing the bot type's programs (`LaunchComposer.ProgramsFor`), built in first, the
+  one it flies marked; `Pick` then calls `ChooseProgram`. There is no button under the box: the stage places its
+  boxes against the craft's drawing and has no room under them. The view's own spare count only
+  chooses copy and `Fill` stays the arbiter. The route's ring draws one segment for the work, thick for one
+  bot and n thin concentric arcs for n, `TripBar` draws the work as one span (a run's bots keep no common rounds;
+  the stage's reading is `WORK m:ss`, and a field site's detail `8,000 KG MATTER MIX` over `8 ROCKS`), and it scales to the one-bot trip when
   a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 3:30`. The hangar's
   rows say `IN BAY 1` or `IN BAYS 1, 2`. `FlightPlanStage` takes the composer's bay count, and a bay the
   sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.

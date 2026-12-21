@@ -17,7 +17,7 @@ namespace Dimenship.Ui;
 /// events card is the count of events since the log was last featured and the latest line.
 /// <para>
 /// <b>A card is calm.</b> Its still is presented only when the feed's standing (the mission, its
-/// phase, its sortie and its attention) differs from the one it last drew, and never per frame:
+/// phase, its rocks cut and its attention) differs from the one it last drew, and never per frame:
 /// three thumbnails moving at full rate in the corner of the eye are three distractions with nothing
 /// to say, and the proposal's rule is that stable things look stable. The still is drawn by the same
 /// <see cref="MissionScene"/> the featured feed draws with, at the card's size and with
@@ -186,7 +186,7 @@ public sealed partial class MissionCard : PanelContainer
 
         var site = ShellContent.Catalog.Stratum(mission.Site);
         var moment = site is null ? null : TripClock.Of(mission, site, tick, 0);
-        var sortie = moment is null ? 0 : MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille)?.RocksCut ?? 0;
+        var rocks = moment is null ? 0 : MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille)?.RocksCut ?? 0;
 
         _mark.Attention = feed.Attention;
         if (_bar is not null)
@@ -194,7 +194,7 @@ public sealed partial class MissionCard : PanelContainer
             _bar.Value = moment?.TripPermille ?? 0;
         }
 
-        var standing = (mission.Id, mission.Phase, sortie);
+        var standing = (mission.Id, mission.Phase, rocks);
         if (standing == _standing)
         {
             return;

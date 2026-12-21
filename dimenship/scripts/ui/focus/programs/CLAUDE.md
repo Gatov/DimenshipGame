@@ -12,11 +12,16 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   hands a block its controls and answers what may be dropped on it (`BlockView.Drops`, a `BlockDrop` with its hint and
   its action). Whether a drop fits is the draft's to say (`ProgramEditor.CanInsert`, `CanMove`, `CanAsk`), never the
   canvas's, so the hint and the drop cannot differ.
+- **The Extraction Bot's programs are edited here** (mining bot programs spec, Decision 7). It is listed under BOTS
+  above the Evidence Bot, beside the program its bays launch on; picked (`ProgramScreen.PickBot`), the editor shows that
+  program with a bot's blocks only (`ProgramBlocks.For` over a `ProgramFor`), and RUN reads `LAUNCH DEFAULT`. A bot
+  program's rows say who runs it without `RUN BY` (`LAUNCH DEFAULT, PAD 1 · BAY 2`), and DELETE stays disabled on the
+  launch default as on a program a facility runs; a bay under way flies its own copy and holds nothing.
 - **The Evidence Bot is in the list and has nothing to edit** (`docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md`,
   Decision 1): its row says UPLOADED, it has no second list, and `UploadedMission` stands where the editor would, with
   the bot's name and `EvidenceMission.Uploaded`, the sentence the launch screen shows too. Delete, Ctrl+Z and Ctrl+Y do
   nothing there. The preview editor it replaced, with its blocks and its Corridor Watch program, is gone; the kernel
-  never knew it. Bots get programs the kernel runs in a later stage.
+  never knew it.
 - **Everything picked and every draft is `ShellContext.ProgramScreen`'s**, because `Zone.Show` frees the view on every
   switch. `ShellRoot.ClearParkedSession` drops it with the world it speaks of.
 - **The facility canvas holds no program.** Each control and drop is one change through `ProgramScreen.Edit`, found by

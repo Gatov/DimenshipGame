@@ -75,7 +75,7 @@ public static class TripClock
     /// <summary>
     /// Ticks from the launch to the landing: preparation, out, work and home. The work is the
     /// kernel's (<see cref="SiteWork"/>, as the snapshot carries it on the mission), never the
-    /// site's authored ticks, which a sortie site does not have.
+    /// site's authored ticks, which a rock field does not have.
     /// </summary>
     public static long TripLength(StratumDefinition site, SiteWork work) =>
         SimulationEngine.LaunchPreparationTicks + 2 * site.TransitTicks + work.WorkTicks;

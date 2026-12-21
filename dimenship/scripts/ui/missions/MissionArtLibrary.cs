@@ -138,7 +138,7 @@ public static class MissionArtLibrary
                     warnings.Add($"artwork '{parsed.Artwork}' is missing");
                 }
 
-                // A rock with no pebble would leave a sortie cutting empty space, and nothing on
+                // A rock with no pebble would leave a miner cutting empty space, and nothing on
                 // screen would say why, so it refuses the scene as a missing artwork does.
                 foreach (var shape in parsed.Rocks.Select(rock => rock.Shape).Distinct())
                 {

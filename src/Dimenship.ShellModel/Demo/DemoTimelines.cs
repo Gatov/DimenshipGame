@@ -52,7 +52,7 @@ public static class DemoTimelines
     /// rock of the most a field may have, so the field's rock <c>k</c> is drawn as <c>rock_k</c> and a rock cut is
     /// collected away (rift mining animation spec, Decision 3; mining bot programs spec, Decision 9).
     /// </summary>
-    public const int RiftRocks = SiteWork.MaxSorties;
+    public const int RiftRocks = SiteWork.MaxRocks;
     private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
     /// <summary>

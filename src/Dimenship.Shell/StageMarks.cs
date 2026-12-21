@@ -1,7 +1,7 @@
 namespace Dimenship.Shell;
 
 /// <summary>
-/// The geometry of what the mission stage draws over its actors while a miner works a sortie: which
+/// The geometry of what the mission stage draws over its actors while a miner works a rock: which
 /// way the miner faces, where its laser meets the rock, and where each spall dot is on its way into
 /// the collector. Every answer is a function of the scene's places and the moment's permilles and
 /// nothing else, so a paused trip draws the same marks every frame and a jump lands on the marks of

@@ -152,7 +152,7 @@ public static class SceneArtSerializer
 
     /// <summary>
     /// The optional rocks, in the file's order. Every problem is named and none is skipped, because
-    /// a rock dropped quietly is a sortie flying to empty space.
+    /// a rock dropped quietly is a miner flying to empty space.
     /// </summary>
     private static IReadOnlyList<SceneRock> ReadRocks(
         List<RockDto?>? dtos, IReadOnlyDictionary<string, (int X, int Y)> places, List<string> warnings)

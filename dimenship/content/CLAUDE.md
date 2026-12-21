@@ -63,11 +63,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   home's night of the murder is still to come). A site may carry an optional `unlock`, a
   flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
-  **exactly one of** `workTicks` (a timed site, the day behind) and `sortie` (`{ load, ticks }`, a
-  mining site, the Rift); `requires` may be an empty array but never omitted. A sortie site has
-  exactly one yield and at most `SiteWork.MaxSorties` (8) sorties. A `mission_dock` archetype
-  requires a positive `craftHold` (the most its craft brings back) and no other archetype may carry
-  one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
+  **exactly one of** `workTicks` (a timed site, the day behind) and `field` (a rock field, the Rift:
+  `rocks`, 1 to `SiteWork.MaxRocks` (8), each a `distance` in whole metres from the craft and a `load` in
+  milli-units, nearest first, and the `cutTicks`, `unloadTicks` and `workLimit`; mining bot programs spec,
+  Decision 1); `requires` may be an empty array but never omitted. A field has exactly one yield, the rocks'
+  total, and the bot that crews it authors a positive `speed` in `items.json` (mm a tick, read in metres a
+  tick ×1000). The Rift's eight rocks hold 16,000 kg, twice the craft hold, so a trip ends when the hold is full
+  and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
+  craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
   many bays its craft has, each holding one bot, so the most one trip from it may carry), refused
   elsewhere, and **every site requires a positive `botLimit`**, the most bots the site takes. Both are
   required and never defaulted, so a site cannot quietly take a crew no one chose; the shipped dock
@@ -101,8 +104,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
 - `catalog/programs.json` holds the **programs** (`2026-12-18-facility-programs-design.md`), read into
   `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for`
-  one kind of facility (`factory`, `matter_reactor` or `mission_dock`), and **the first for a kind is what that kind
-  starts on**. A program is `rules`, which may be empty for any kind; a rule is `rule` (`job` or `load`, and `unload`
+  one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
+  (`extraction_bot`), and **the first for a kind is what that kind starts on** (a bot's is its launch default until
+  the player sets another). A bot's program has `return` and `target` rules, read in that order; its steps are
+  `target` (`nearest` or `farthest`, optionally `compare` and `locks`, 0 to 8: only rocks that many other bots of the
+  crew target) and `return` (`craft`), and its conditions `no_target`, `carries_cargo` and `at_craft`, and no
+  other. A program is `rules`, which may be empty for any kind; a rule is `rule` (`job` or `load`, and `unload`
   for a pad alone) and a `body` of steps. A step is exactly one verb: `if` (a condition, `then` and optionally `else`),
   `job` (`product` with an `item`, or `ordered_work`; `size` is `batches` or `up_to_need` with `batches`, or `all`,
   ordered work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
@@ -112,7 +119,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   naming their path (`programs[0].rules[0].body[0].then[0].job`); `ProgramCheck` is the one judge, for content, saves
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
   names no program id, so a new program is JSON only, and a program the player writes is saved in this same form.
-  Shipped: `basic`, `full_load`, `basic_reactor` and `empty`. The evidence bot's mission is pre-coded
+  Shipped: `basic`, `full_load`, `basic_reactor`, `empty` and `nearest_rock` (the Extraction Bot's: `if carries cargo
+  / return to craft`, `if no target / target = nearest rock`). The program that skips a taken rock is not shipped:
+  the campaign's DIRECTIVE 8 has the player write it. The evidence bot's mission is pre-coded
   (`CorridorWatch.Uploaded` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.

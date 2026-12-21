@@ -11,8 +11,8 @@ namespace Dimenship.Core.Content;
 /// because the archive's one fragment gains nothing from a second pair of hands: <see cref="Item"/> is null and
 /// <see cref="Amount"/> 0. A rock field's work is its <see cref="SiteRun"/>, worked out from the programs the crew
 /// launched with (mining bot programs spec), and <see cref="Item"/> and <see cref="Amount"/> are what that run lands.
-/// The sorties, rounds and loads a field trip was once cut into went with the run that replaced them: what a bot does
-/// at a rock is the run's to say, leg by leg.
+/// A field trip was once cut into sorties flown in even rounds of equal loads; the run replaced them, and what a bot
+/// does at a rock is the run's to say, leg by leg.
 /// </para>
 /// <para>
 /// Every member is a scalar, so two works compare by value, which the snapshot's equality relies on.
@@ -27,7 +27,7 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount, int Bot
     /// The most rocks a field may have. The loader refuses a field past it, so a pasted list of fifty rocks is an error
     /// naming the site and not a trip the screens cannot draw.
     /// </summary>
-    public const int MaxSorties = 8;
+    public const int MaxRocks = 8;
 
     /// <summary>
     /// The work of a trip to <paramref name="site"/>: its <paramref name="run"/> where it is a rock field, its authored

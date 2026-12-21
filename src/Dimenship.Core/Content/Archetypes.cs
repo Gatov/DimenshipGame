@@ -104,7 +104,7 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// </para>
 /// <para>
 /// <see cref="CraftHold"/> is a mission dock's, and only a dock's: the most its craft brings back
-/// from a sortie site, in milli-units (the space mining bot spec). It is the pad's rather than the
+/// from a rock field, in milli-units (the mining bot programs spec: a trip stops when it is full). It is the pad's rather than the
 /// site's because the craft is the pad's, as its preparation time is. The loader requires it on a
 /// dock and refuses it elsewhere; a test-built dock may leave it null, which
 /// <see cref="SiteWork"/> reads as uncapped.
@@ -225,8 +225,8 @@ public sealed record ReactorArchetype(
 /// crew fly the programs they launched with among its rocks until the craft's hold is full, and the work is as long as
 /// that takes, which <see cref="SiteRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
 /// is set, and it is nullable on purpose: a reader that took it as the work would be wrong for every field, so every
-/// reader goes through <see cref="SiteWork"/> instead, which the compiler insists on. The sorties a field trip was
-/// once authored as went with the run that replaced them.
+/// reader goes through <see cref="SiteWork"/> instead, which the compiler insists on. A field trip was once authored as
+/// sorties, even rounds of equal loads; the run replaced them.
 /// </para>
 /// <para>
 /// <see cref="Unlock"/> is the story flag a site waits for, or null for a site that is always open

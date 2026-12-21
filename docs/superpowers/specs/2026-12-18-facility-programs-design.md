@@ -1,7 +1,8 @@
 # A Program Belongs to Its Facility, and the Player Can Write It — Design
 
 Date: 2026-12-18
-Status: Approved by the owner, 2026-12-18. Built for facilities (stage 1), 2026-12-19.
+Status: Approved by the owner, 2026-12-18. Built for facilities (stage 1), 2026-12-19. Built for mining bots (stage 2),
+2026-12-21, by `2026-12-20-mining-bot-programs-design.md`.
 Follows: `2026-12-18-reactor-program-design.md` ("the reactor spec") and `2026-12-16-room-programs-design.md`
 ("the room programs spec"). This document replaces the words of both, and is the first spec's project 2,
 "Writing programs". Anything it does not mention stays as those documents have it.
@@ -44,10 +45,14 @@ The owner, 2026-12-18, in conversation:
    1. *The words.* The kernel runs the new language, the built-in programs are written in it, and the inspector shows it.
    2. *The screen.* Targets, editing, clone, rename, the card button, and saving what the player wrote.
 2. **Bots.** A design of its own. Until then the Evidence Bot keeps the editor it has (Decision 9).
+   *Built for the Extraction Bot, 2026-12-21* (`2026-12-20-mining-bot-programs-design.md`): its programs are written on
+   this screen in the same language, with RETURN and TARGET rules, and each bay flies the one picked at launch. The
+   Evidence Bot keeps its uploaded mission.
 
 ## Non-goals
 
-- A bot program that runs on a mission, and choosing one at launch (stage 2).
+- A bot program that runs on a mission, and choosing one at launch (stage 2; built since, by
+  `2026-12-20-mining-bot-programs-design.md`).
 - Loading while the facility works, a second job waiting behind the first, or adding to a job. These are for the
   advanced program above. The job's size must be able to grow later without changing what exists.
 - The guided pad tutorial, and found, corrupted or limited programs.

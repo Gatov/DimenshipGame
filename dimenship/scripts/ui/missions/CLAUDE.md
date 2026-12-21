@@ -46,7 +46,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
-  (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`): each sortie's rock is cut in two,
+  (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`): each rock the run cuts is cut in two,
   broken to shards that fly into the miner's mouth, and gone as the miner turns for home; the laser
   cuts the piece nearest the mouth and the spall streams from the pieces; the collector's mouth glows
   while it gathers, a load rides lit in the cone on the way home, and unloading ends with a pulse into
@@ -58,34 +58,29 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   run on the feed's frame time (`Spinning`), keep going while paused, hold still under reduce motion,
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
-  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, sortie, and
-  HOME IN as a `Value`), the cargo bar (`MissionSorties` mined of the amount, or the trip's share at
-  a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the rocks cut
+  and kilograms landed (`TripHeader.Progress`), and HOME IN as a `Value`), the cargo bar (`MissionProgress`'s landed of
+  the hold, or the trip's share at a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
   HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
   no header or ticker outlives its trip. Together they take at most
   20% of the view's height; the bottom strip is dropped first, then the header. **A card is calm**: a
   `MissionScene` with `Traced = false`, cropped to its own square around the focus, presented only
-  when its standing (mission, phase, sortie, attention) changes, with the phase word, a thin trip
+  when its standing (mission, phase, rocks cut, attention) changes, with the phase word, a thin trip
   bar and an attention dot (News `TextPrimary`, Waiting `StateWarn`, Trouble `StateFault`). Its side is
   the row's height, at most 180, shrinking to fit 40% of the width down to 96; below 96 it keeps its
   words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
   would feed their size back as the row's minimum and the console could not be dragged shorter. The
   featured trip is presented every frame with `TripClock.Of` over the delivered tick and
   `ShellContext.TickPhasePermille`, the one place the driver's float becomes the trip clock's integer.
-  **Outside a demo a mined sortie moves in real seconds, whatever the trip's length** (`PacedSortie`,
-  spec Decision 7): the readings stay the kernel's, but the drone is drawn three seconds flying out, then
-  a four-second loop of cut and collect, then, in the last three real seconds of the kernel's slot,
-  flying back and unloading. `ShellContext.MsPerTick` (`1000 / Speed`, and the speed it will resume at
-  while paused, so a paused feed stands still where it was and never mends a half-mined rock) is what
-  `MissionFeedView` hands it, with `TripClock.PhaseMilliTicks`, the milli-tick reading the phase
-  permille is rounded from: the real time in a sortie is the kernel's time in its slot at that speed,
-  a pure function, so a feed shown mid-sortie, a resume after a pause and a speed change all draw the
-  drone where the kernel has it and the feed keeps no clock to re-seed. **A demo shell, the corridor
-  (a timed site: its walk is anchored to the patrol) and a slot too short in real time to hold the
-  out and the back (every sortie at ×30) all draw the kernel's moment unchanged**, so the demo stays
-  tick-locked and timed for ×5. A crew is paced as one: every lane shares the round's five steps, so one drawn
-  permille puts every miner on the same step and a short last round leaves the further lane aboard. There is no beat queue: the departure and landing are the kernel's own
+  **A field trip is drawn on the kernel's clock, as its run flies it** (mining bot programs spec, Decision 9):
+  `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `RockWear.At(moment, run)` wears the rocks,
+  so every miner is where the kernel has it, a bot that waits at a taken rock is seen hovering there facing it, and a
+  paused, resumed or sped-up feed keeps no clock of its own. `PacedSortie`, which drew a sortie in real seconds
+  whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` the
+  featured feed shows the run's report in a scrim strip standing on its footer
+  (`MissionMonitorModel.ReportOf`: `BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`), while the
+  header, report and footer together fit 45% of the view's height, and until the pad's next trip. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.
   **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a `CrewLane` (a glyph, a marks

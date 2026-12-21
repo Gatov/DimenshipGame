@@ -1,7 +1,7 @@
 # Mining Bots Run the Programs the Player Writes — Design
 
 Date: 2026-12-20
-Status: Approved by the owner, 2026-12-20.
+Status: Approved by the owner, 2026-12-20. Built, 2026-12-21 (plan `docs/superpowers/plans/2026-12-20-mining-bot-programs.md`).
 Ticket: #96 (facility programs, stage 2). Follows `2026-12-18-facility-programs-design.md` ("the facility
 programs spec"), whose language, editor and save rules this document extends to bots, and
 `2026-12-12-space-mining-bot-design.md` ("the mining bot spec"), whose sorties it replaces at the Rift.

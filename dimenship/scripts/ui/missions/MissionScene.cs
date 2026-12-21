@@ -236,7 +236,7 @@ public sealed partial class MissionScene : Control
     /// The place each worked rock is cut from, by the rock's place: a cut's own stand-off, read off the
     /// timeline once on <see cref="Bind"/>, which is where its halves part from and its shards fly to.
     /// </summary>
-    private readonly Dictionary<string, (int Sortie, string Stand)> _worked = new();
+    private readonly Dictionary<string, (int Rock, string Stand)> _worked = new();
 
     /// <summary>The rock actor on each place, for the laser and the spall to find its pieces.</summary>
     private readonly Dictionary<string, RockField.Rock> _rockOn = new();
@@ -514,13 +514,13 @@ public sealed partial class MissionScene : Control
         _run = run;
         Problem = null;
 
-        // Which sortie cuts each rock and from where, so a rock's wear and its pieces' stand-off are
+        // Which rock of the run each place is, and where it is cut from, so a rock's wear and its pieces' stand-off are
         // the timeline's and never a second numbering of the rocks.
         _worked.Clear();
-        foreach (var (place, sortie) in RockWear.Worked(timeline))
+        foreach (var (place, rock) in RockWear.Worked(timeline))
         {
             var stand = timeline.Lanes.SelectMany(l => l).First(e => e.Kind == TimelineEventKind.Cut && e.Faces == place).From;
-            _worked[place] = (sortie, stand);
+            _worked[place] = (rock, stand);
         }
 
         // The glyph is the timeline's (a walker at the corridor, the funnel drone at the rift), and
@@ -968,14 +968,14 @@ public sealed partial class MissionScene : Control
 
         var mouthReach = _bot.Canvas * NoseReachPermille / 1000f;
 
-        foreach (var (place, (sortie, stand)) in _worked)
+        foreach (var (place, (number, stand)) in _worked)
         {
             if (!_rockOn.TryGetValue(place, out var rock) || !_art.Places.TryGetValue(stand, out var standAt))
             {
                 continue;
             }
 
-            var (stage, permille) = _wear.Of(sortie);
+            var (stage, permille) = _wear.Of(number);
             rock.Gone = stage == WearStage.Gone;
             rock.Pieces = stage switch
             {
@@ -1484,7 +1484,7 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// What the miner does that is not the glyph: the plume of its burns, the laser it cuts with
     /// and the spall it draws in, in the palette's projection colours. Drawn rather than authored,
-    /// because each is a state of the sortie at a moment and not of the drawing, and drawn under
+    /// because each is a state of the work at a moment and not of the drawing, and drawn under
     /// the actors so a plume trails behind the glyph that leaves it.
     /// </summary>
     private sealed partial class Marks : Control

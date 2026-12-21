@@ -5,8 +5,8 @@ namespace Dimenship.ShellModel.Missions;
 
 /// <summary>What an actor is doing during a timeline event. Members are appended, never inserted.</summary>
 /// <see cref="Fly"/>, <see cref="Cut"/>, <see cref="Collect"/> and <see cref="Unload"/> are the
-/// space miner's sortie (the space mining bot spec): it flies to a rock, cuts it with its laser,
-/// gathers the spall on its collector, flies back and unloads into the craft.
+/// space miner's work at a rock (the space mining bot spec; its legs are the run's, mining bot programs spec): it flies
+/// to a rock, cuts it with its laser, gathers the spall on its collector, flies back and unloads into the craft.
 public enum TimelineEventKind { Move, Hold, Wait, Record, Alarm, Mine, Return, Fly, Cut, Collect, Unload }
 
 /// <summary>
@@ -124,9 +124,8 @@ public sealed record MissionTimeline(
 
     /// <summary>
     /// Every flying bot's events, one list per bot: <see cref="Bot"/> first, then
-    /// <see cref="FurtherLanes"/>. <c>Lanes.Count</c> is <c>min(Bots, Sorties)</c>, not always the crew:
-    /// a bot aboard with no sortie to fly in any round (two bots on a single sortie) has nothing to
-    /// draw, so the timeline gives it no lane. It is one for every timeline with no further lanes.
+    /// <see cref="FurtherLanes"/>. At a rock field it is one lane per bot of the run (<c>DemoTimelines.Rift</c>), laid
+    /// from each bot's legs; it is one for every timeline with no further lanes.
     /// </summary>
     /// <remarks>
     /// Worked out on each read, not stored, so a <c>with</c> that replaces <see cref="Bot"/> cannot
@@ -143,7 +142,7 @@ public sealed record MissionTimeline(
     /// </summary>
     /// <remarks>
     /// A place only faced counts: the stage looks it up as surely as a place stood on, and a
-    /// sidecar missing a rock would otherwise pass this guard and fail on every frame of a sortie.
+    /// sidecar missing a rock would otherwise pass this guard and fail on every frame the rock is cut.
     /// A second lane's dock counts for the same reason: a scene placing only the first would
     /// stand the second miner nowhere.
     /// </remarks>
@@ -159,13 +158,11 @@ public sealed record MissionTimeline(
     /// <remarks>
     /// Lane 0 is <see cref="BotWithFacing"/> exactly and is never aboard during the work, because it
     /// is the bot every trip has: the corridor's walker stands where its walk ended, and a timeline
-    /// with no events stands it at the landing. A further lane exists only for a crew member, and a
-    /// crew member with no sortie in a round has nothing to do outside the craft: it is aboard before
+    /// with no events stands it at the landing. A further lane exists only for a crew member: it is aboard before
     /// its first event and after its last, unless its last runs to the end of the work, when it
-    /// stands at its dock as the first lane does. A crew's lanes only ever end early (the last round
-    /// carries fewer sorties than bots) and never skip a round in the middle, so that is every round
-    /// the lane flies no sortie in. Standing such a bot at its dock instead would draw a miner idling
-    /// outside the craft for the whole of a round it never flew.
+    /// stands at its dock as the first lane does. A run's legs tile its work, so a bot is aboard only while the run has
+    /// it docked, as one that the full hold sent home early is. Standing such a bot at its dock instead would draw a
+    /// miner idling outside the craft for work it never did.
     /// </remarks>
     public (Leg Where, TimelineEventKind Doing, Facing? Facing)? LaneAt(int lane, int permille)
     {

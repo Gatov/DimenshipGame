@@ -18,8 +18,8 @@ public sealed record BayFace(string? Name, string? Subline, string? Art, bool Op
 /// The centre of the launch holoscreen, the flight plan of direction C (launch holoscreen spec,
 /// Decisions 3 and 6; mockups <c>C-flight-plan.png</c> and <c>C4-flight-plan-4bays.png</c>): the
 /// craft, its bays as boxes on leader lines as the loadout console's sockets are, a dotted route out
-/// and back, and the site in a hex window inside a ring of one segment per round of sorties, each
-/// segment split into a lane per bot that flies in that round.
+/// and back, and the site in a hex window inside a ring of one segment for the work, split into a lane per bot
+/// aboard: a run's bots keep no common rounds, so the ring no longer cuts the work into them.
 /// <para>
 /// The bays are placed by <see cref="BayLayout"/> over the craft's sidecar (<see cref="CraftBayArt"/>):
 /// bays 1 and 2 where the sidecar puts them, 3 and 4 in a second column starboard of them, above and
@@ -188,8 +188,9 @@ public sealed partial class FlightPlanStage : Control
 
     /// <summary>
     /// Draws one refresh of the composer: the bays, the site and its trip. <paramref name="lanes"/> is
-    /// how many bots fly in each round, one entry per round, which the ring draws as lanes: one round of the crew at a
-    /// rock field, whose bots fly the whole work at once. A bay whose face is unchanged is not refreshed and a site already bound
+    /// how many bots fly in each segment of the ring, one entry per segment, which it draws as lanes. A rock field's
+    /// bots fly the whole work at once, so it is one entry, the crew; the ring keeps its segments from when a field was
+    /// flown in even rounds of sorties. A bay whose face is unchanged is not refreshed and a site already bound
     /// is not bound again, so a snapshot that moved nothing on the screen redraws nothing.
     /// </summary>
     public void Show(

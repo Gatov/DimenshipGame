@@ -34,7 +34,7 @@ namespace Dimenship.Ui;
 /// screen when the alarm goes up (before, it stood at the window's edge or past it).
 /// </para>
 /// <para>
-/// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, sortie,
+/// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, rocks cut,
 /// and the time until the craft is home), a cargo bar and a ticker of the pad's latest event take at
 /// most <see cref="OverlayPermille"/> of the view's height between them. When the view is too short
 /// for both, the bottom strip goes first and then the header, rather than covering more of the scene:
@@ -267,7 +267,7 @@ public sealed partial class MissionFeedView : Control
         }
         else
         {
-            // The drawn moment and the rocks' wear come from one reading of the sortie's time, so the
+            // The drawn moment and the rocks' wear come from one reading of the trip's time, so the
             // drone and the rock it mines are never drawn at two moments; the craft's shift is read
             // from the same clock, so it lasts its real time whatever the transit's length.
             var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
@@ -281,7 +281,7 @@ public sealed partial class MissionFeedView : Control
                 _scene.Present(drawn.Moment, drawn.Wear, drawn.Craft);
             }
 
-            // The readings follow the kernel's moment and not the drawn one: the sortie is the same
+            // The readings follow the kernel's moment and not the drawn one: the rocks cut are the same
             // in both, and the rest of what they say is the kernel's.
             if (moment != _shown)
             {
@@ -358,7 +358,7 @@ public sealed partial class MissionFeedView : Control
         var length = TripClock.TripLength(site, mission.Work);
         var remaining = length - (moment.TripPermille * length / 1000);
 
-        // The cargo landed in the craft of the site's amount, where the site is mined by sorties;
+        // The cargo landed in the craft of the hold, where the site is a rock field;
         // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
         var cargo = progress is not null && progress.Hold > 0;
         var key = new Shown(moment.Phase, progress?.RocksCut, alarm, recording, remaining, cargo ? progress!.Landed : moment.TripPermille);

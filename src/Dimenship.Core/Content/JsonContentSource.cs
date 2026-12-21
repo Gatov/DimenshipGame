@@ -939,7 +939,7 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// A rock field (mining bot programs spec, Decision 1): 1 to <see cref="SiteWork.MaxSorties"/> rocks, each a whole
+    /// A rock field (mining bot programs spec, Decision 1): 1 to <see cref="SiteWork.MaxRocks"/> rocks, each a whole
     /// number of metres away and a positive load, listed nearest first because that order is each rock's number and
     /// the tiebreak between equals; and a positive cut, unload and work limit. Metres become millimetres here, so the
     /// kernel flies in one unit.
@@ -950,10 +950,10 @@ public sealed class JsonContentSource : IContentSource
         var cut = Positive(dto.CutTicks, path, $"{at}.cutTicks", errors);
         var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
         var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
-        if (dto.Rocks is not { Count: > 0 and <= SiteWork.MaxSorties })
+        if (dto.Rocks is not { Count: > 0 and <= SiteWork.MaxRocks })
         {
             errors.Add(new ContentError(path, $"{at}.rocks",
-                $"lists {dto.Rocks?.Count ?? 0} rocks; a field has 1 to {SiteWork.MaxSorties}."));
+                $"lists {dto.Rocks?.Count ?? 0} rocks; a field has 1 to {SiteWork.MaxRocks}."));
             return null;
         }
 
