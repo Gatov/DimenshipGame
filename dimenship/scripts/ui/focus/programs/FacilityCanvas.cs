@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Programs;
@@ -204,6 +205,13 @@ public sealed partial class FacilityCanvas : ScrollContainer
             OnSelected = () => Select(path),
         };
         Add(path, view, guides, Remove(path));
+
+        // A target's stages are its own list, drawn under it a step in: each drags, drops, selects and is removed as any
+        // step is, and an empty list keeps its strip so the first WHERE or SORT BY has somewhere to land.
+        if (step is SetTarget)
+        {
+            EmitBody(ProgramPath.List(path, ProgramPath.Stages), guides.Append(BlockView.Fill(BlockKind.Action)).ToList());
+        }
     }
 
     /// <summary>
@@ -293,7 +301,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
     private IReadOnlyList<Control> Slots(RuleStep step, string path)
     {
-        return Read(step).Select((slot, i) => SlotControl.Build(
+        return Read(step, path).Select((slot, i) => SlotControl.Build(
             slot,
             (value, number) => Pick(path, i, value, number),
             Typing)).ToList();
@@ -303,7 +311,18 @@ public sealed partial class FacilityCanvas : ScrollContainer
     {
         // Off the rules as they are now: earlier numbers on this block were given without drawing it again.
         var before = Words();
-        var changed = Give(e => e.Replace(path, ProgramBlocks.With(ProgramPath.Step(e.Rules, path)!, slot, value, number)));
+        // A target's kind goes through SetKind, which drops the stages the new kind cannot answer in the same edit.
+        var changed = Give(e =>
+        {
+            if (ProgramPath.Step(e.Rules, path) is SetTarget && value is not null)
+            {
+                e.SetKind(path, new TargetKindId(value), ShellContent.Catalog);
+            }
+            else
+            {
+                e.Replace(path, ProgramBlocks.With(ProgramPath.Step(e.Rules, path)!, slot, value, number, Within(e.Rules, path)));
+            }
+        });
         if (!changed)
         {
             _drawn = null;
@@ -317,10 +336,14 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
         // "for 1 batch" and "for 2 batches" are drawn differently, and only then is a number worth drawing for.
         List<(string, string)> Words() =>
-            Read(ProgramPath.Step(_screen.Draft!.Rules, path)!).Select(s => (s.Lead, s.Trail)).ToList();
+            Read(ProgramPath.Step(_screen.Draft!.Rules, path)!, path).Select(s => (s.Lead, s.Trail)).ToList();
     }
 
-    private IReadOnlyList<BlockSlot> Read(RuleStep step) => ProgramBlocks.Slots(step, _screen.Type!.Value, _snapshot!, ShellContent.Catalog);
+    /// <summary>A step's controls; a stage's offer what the kind of the target above it has.</summary>
+    private IReadOnlyList<BlockSlot> Read(RuleStep step, string path) =>
+        ProgramBlocks.Slots(step, _screen.Type!.Value, _snapshot!, ShellContent.Catalog, Within(_screen.Draft?.Rules ?? _drawn!, path));
+
+    private static TargetKind? Within(IReadOnlyList<ProgramRule> rules, string path) => ProgramBlocks.Within(rules, path, ShellContent.Catalog);
 
     private static string? Words(RuleStep step) =>
         ProgramBlocks.Plain(step, ShellContent.Catalog) is { Length: > 0 } words ? words : null;

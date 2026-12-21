@@ -29,6 +29,13 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   ones on screen, and not for a number, whose box already shows it: drawing again would take the box from under the
   hand on its arrow. `ProgramsFocus.OnSnapshot` redraws only when the programs, who runs them or the open recipes have
   changed, so a tick never takes the focus; otherwise it only moves the job's mark.
+- **A target's stages are its own list, drawn under it a step in** (`docs/superpowers/specs/2026-12-21-target-picker-design.md`).
+  `EmitAction` follows a `TARGET` row with `EmitBody` over `ProgramPath.Stages`, so a `WHERE` or `SORT BY` row drags,
+  drops, selects and shows REMOVE as any step does, and an empty list keeps its strip. A stage lands only in a target's
+  stages and nothing else lands there; every where stays above every sort, and a seventh is refused: `CanInsert` and
+  `CanMove` say so, so a stage dragged over the RETURN rule shows no landing. A stage's controls ask the kind of the
+  target above it (`ProgramBlocks.Within`, passed to `Slots` and `With`), and picking another kind on a `TARGET` goes
+  through `ProgramEditor.SetKind`, which drops the stages the new kind cannot answer in the same edit.
 - **Where a drop lands on an `IF`:** a question dropped in the middle takes the place of the one there, near the top it
   goes before the `IF`, and near the bottom first under it. A step goes before it (top half) or first under it. `ELSE IF`
   and `ELSE` take a step first under them. A block shows REMOVE, and an `IF` its `+ ELSE IF` and `+ ELSE`, while
