@@ -28,6 +28,15 @@ public enum SlotUse
 
     /// <summary>The kind of thing a target takes, of those the bot's item lists (target picker spec, Decision 2).</summary>
     Kind,
+
+    /// <summary>What a stage asks of the thing: the engine's distance and locks, then the kind's own.</summary>
+    Property,
+
+    /// <summary>Which end of a sort comes first: low or high.</summary>
+    Order,
+
+    /// <summary>The value a tag is compared with, of those its property lists.</summary>
+    Tag,
 }
 
 /// <summary>One thing a list offers: what it is stored as, and what the player reads.</summary>
@@ -55,6 +64,15 @@ public static class ProgramBlocks
 
     private static readonly IReadOnlyList<SlotOption> Comparisons =
         Enum.GetValues<Comparison>().Select(c => new SlotOption(c.ToString(), RuleText.Symbol(c))).ToList();
+
+    /// <summary>A tag has no order, so it is compared by = and != alone.</summary>
+    private static readonly IReadOnlyList<SlotOption> TagComparisons =
+        new[] { Comparison.Equal, Comparison.NotEqual }.Select(c => new SlotOption(c.ToString(), RuleText.Symbol(c))).ToList();
+
+    private static readonly IReadOnlyList<SlotOption> Orders = new[]
+    {
+        new SlotOption(nameof(SortOrder.Low), "low first"), new SlotOption(nameof(SortOrder.High), "high first"),
+    };
 
     /// <summary>
     /// What a fresh target picks, so a target dropped as it comes flies as Nearest Rock does (target picker spec,
@@ -90,6 +108,13 @@ public static class ProgramBlocks
             if (KindsFor(program, catalog) is [var first, ..])
             {
                 bot.Add(new ProgramBlock("= [kind]", RuleKind.Target, new SetTarget(first.Id, FreshStages)));
+
+                // The stages of the lesson (target picker spec, Decision 4): a where that skips a taken thing, and the sort
+                // that prefers a free one, each a block of its own dropped into a target's stages.
+                bot.Add(new ProgramBlock("[property] [cmp] [n]", RuleKind.Target,
+                    new WhereNumber(TargetProperties.Locks.Id, Comparison.LessThan, 1)));
+                bot.Add(new ProgramBlock("[property] [low|high] first", RuleKind.Target,
+                    new SortBy(TargetProperties.Locks.Id, SortOrder.Low)));
             }
 
             bot.Add(new ProgramBlock("to craft", RuleKind.Return, new ReturnToCraft()));
@@ -158,8 +183,38 @@ public static class ProgramBlocks
 
     private static Branch Asking(Fact fact) => new(new FactHolds(fact), Array.Empty<RuleStep>(), null);
 
-    /// <summary>The cap of a step's block.</summary>
-    public static string Keyword(RuleStep step) => ProgramCheck.RuleOf(step) is { } kind ? RuleText.Word(kind) : "IF";
+    /// <summary>The cap of a step's block: a stage's is its own verb, not its rule's, since it stands under a target.</summary>
+    public static string Keyword(RuleStep step) => step switch
+    {
+        WhereNumber or WhereTag => "WHERE",
+        SortBy => "SORT BY",
+        _ => ProgramCheck.RuleOf(step) is { } kind ? RuleText.Word(kind) : "IF",
+    };
+
+    /// <summary>
+    /// The kind of the target a stage stands under, which its controls offer the properties of, or null for a path that
+    /// is no stage of a target the catalog knows.
+    /// </summary>
+    public static TargetKind? Within(IReadOnlyList<ProgramRule> rules, string stagePath, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return ProgramPath.Split(stagePath) is { } at && at.List.EndsWith("." + ProgramPath.Stages, StringComparison.Ordinal)
+            && ProgramPath.Step(rules, ProgramPath.OwnerOf(at.List)) is SetTarget target
+                ? catalog.TargetKind(target.Kind)
+                : null;
+    }
+
+    /// <summary>
+    /// The properties a stage may ask, the engine's first and then the kind's, as a list: every one for a where, the
+    /// numbers only for a sort. Without a kind, only the engine's, which every kind has.
+    /// </summary>
+    private static IReadOnlyList<TargetProperty> PropertiesOf(TargetKind? kind, bool numbersOnly) =>
+        TargetProperties.Derived.Concat(kind?.Properties ?? Array.Empty<TargetProperty>())
+            .Where(p => !numbersOnly || p.Type == PropertyType.Number)
+            .ToList();
+
+    private static TargetProperty? PropertyOf(string id, TargetKind? kind) =>
+        kind?.Property(id) ?? TargetProperties.Derived.FirstOrDefault(p => p.Id == id);
 
     /// <summary>The words after the cap of a block with no controls, and empty for one whose controls carry them.</summary>
     public static string Plain(RuleStep step, ContentCatalog catalog) => step switch
@@ -172,7 +227,8 @@ public static class ProgramBlocks
     };
 
     /// <summary>The controls of a step, an <c>if</c>'s being its question's, in the order they are read.</summary>
-    public static IReadOnlyList<BlockSlot> Slots(RuleStep step, ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
+    public static IReadOnlyList<BlockSlot> Slots(
+        RuleStep step, ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog, TargetKind? within = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -182,6 +238,15 @@ public static class ProgramBlocks
         return Uses(step).Select(use => (step, use) switch
         {
             (SetTarget target, _) => new BlockSlot(use, "=", "", target.Kind.Value, 0, 0, 0, null, Kinds(target.Kind)),
+            (WhereNumber where, SlotUse.Property) => Property(where.Property, numbersOnly: false),
+            (WhereNumber where, SlotUse.Comparison) => Compare("", where.Compare),
+            (WhereNumber where, _) => StageAmount(where),
+            (WhereTag tag, SlotUse.Property) => Property(tag.Property, numbersOnly: false),
+            (WhereTag tag, SlotUse.Comparison) => new BlockSlot(use, "", "", tag.Compare.ToString(), 0, 0, 0, null, TagComparisons),
+            (WhereTag tag, _) => new BlockSlot(use, "", "", tag.Value, 0, 0, 0, null,
+                (PropertyOf(tag.Property, within)?.Values ?? Array.Empty<string>()).Select(v => new SlotOption(v, v)).ToList()),
+            (SortBy sort, SlotUse.Property) => Property(sort.Property, numbersOnly: true),
+            (SortBy sort, _) => new BlockSlot(use, "", "", sort.Order.ToString(), 0, 0, 0, null, Orders),
             (Branch { If: NeedIs need }, SlotUse.Item) => Item("need", "", need.Item, Products(type, snapshot, catalog)),
             (Branch { If: NeedIs need }, SlotUse.Comparison) => Compare("", need.Compare),
             (Branch { If: NeedIs need }, _) => Amount(need.Item, need.Amount),
@@ -207,6 +272,24 @@ public static class ProgramBlocks
         BlockSlot Item(string lead, string trail, ItemId value, IReadOnlyList<ItemId> offered) => new(
             SlotUse.Item, lead, trail, value.Value, 0, 0, 0, null,
             (offered.Contains(value) ? offered : offered.Prepend(value)).Select(i => new SlotOption(i.Value, RuleText.Name(i, catalog))).ToList());
+
+        // What a stage already asks is offered even when its kind has no such property, as an item is above.
+        BlockSlot Property(string named, bool numbersOnly)
+        {
+            var offered = PropertiesOf(within, numbersOnly).Select(p => new SlotOption(p.Id, p.Label)).ToList();
+            return new BlockSlot(SlotUse.Property, "", "", named, 0, 0, 0, null,
+                offered.Any(o => o.Id == named) ? offered : offered.Prepend(new SlotOption(named, named)).ToList());
+        }
+
+        // Locks are a plain count of a crew's bots; a property in kg or m is boxed in whole units, as an amount is.
+        BlockSlot StageAmount(WhereNumber where)
+        {
+            var property = PropertyOf(where.Property, within);
+            var milli = property?.Milli ?? false;
+            var max = where.Property == TargetProperties.Locks.Id ? ProgramCheck.MostLocks : ProgramCheck.MostAmount / Units.MilliPerUnit;
+            return new BlockSlot(SlotUse.Amount, "", "", "", milli ? where.Amount / Units.MilliPerUnit : where.Amount, 0, max,
+                milli ? property!.Unit : null, NoOptions);
+        }
 
         // What the target already names is offered even when the bot no longer lists it, as an item is above.
         IReadOnlyList<SlotOption> Kinds(TargetKindId named)
@@ -234,11 +317,18 @@ public static class ProgramBlocks
     /// The step with one control changed: to <paramref name="value"/> for a list, or to <paramref name="number"/>,
     /// brought into the control's range, for a number. Amounts are in whole units, as the player sees them.
     /// </summary>
-    public static RuleStep With(RuleStep step, int slot, string? value, long number)
+    public static RuleStep With(RuleStep step, int slot, string? value, long number, TargetKind? within = null)
     {
         var use = Uses(step)[slot];
         return step switch
         {
+            WhereNumber or WhereTag when use == SlotUse.Property => Asking(Named()),
+            WhereNumber where when use == SlotUse.Comparison => where with { Compare = Compared() },
+            WhereNumber where => where with { Amount = Counted(where.Property) },
+            WhereTag tag when use == SlotUse.Comparison => tag with { Compare = Compared() },
+            WhereTag tag => tag with { Value = value ?? throw new ArgumentNullException(nameof(value)) },
+            SortBy sort when use == SlotUse.Property => sort with { Property = Named() },
+            SortBy sort => sort with { Order = Enum.Parse<SortOrder>(value ?? throw new ArgumentNullException(nameof(value))) },
             Branch branch => branch with { If = Asked(branch.If) },
             SetJob job when use == SlotUse.Item => job with { Product = Picked() },
             SetJob job => job with { Size = Sized(job.Size) },
@@ -266,7 +356,24 @@ public static class ProgramBlocks
             _ => throw new InvalidOperationException($"{condition} has no controls."),
         };
 
-        ItemId Picked() => new(value ?? throw new ArgumentNullException(nameof(value)));
+        // A where asking another property starts over at its first value, or at 0: the old amount was in another unit.
+        TargetStage Asking(string property) => PropertyOf(property, within) is { Type: PropertyType.Tag, Values: [var first, ..] }
+            ? new WhereTag(property, Comparison.Equal, first)
+            : new WhereNumber(property, Comparison.LessThan, 0);
+
+        long Counted(string property)
+        {
+            if (property == TargetProperties.Locks.Id)
+            {
+                return Math.Clamp(number, 0, ProgramCheck.MostLocks);
+            }
+
+            var whole = Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit);
+            return PropertyOf(property, within)?.Milli ?? false ? whole * Units.MilliPerUnit : whole;
+        }
+
+        ItemId Picked() => new(Named());
+        string Named() => value ?? throw new ArgumentNullException(nameof(value));
         Comparison Compared() => Enum.Parse<Comparison>(value ?? throw new ArgumentNullException(nameof(value)));
         long MilliUnits() => Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit) * Units.MilliPerUnit;
         int Batches() => (int)Math.Clamp(number, 1, ProgramCheck.MostBatches);
@@ -295,6 +402,9 @@ public static class ProgramBlocks
         TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Batches },
         LoadJob { Item: not null } => new[] { SlotUse.Item },
         SetTarget => new[] { SlotUse.Kind },
+        WhereNumber => new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Amount },
+        WhereTag => new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Tag },
+        SortBy => new[] { SlotUse.Property, SlotUse.Order },
         _ => Array.Empty<SlotUse>(),
     };
 

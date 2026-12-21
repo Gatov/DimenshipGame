@@ -95,13 +95,18 @@ public sealed class ProgramEditor
     public bool CanInsert(string bodyPath, int index, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        return HasPlace(bodyPath, index) && Takes(KindAt(bodyPath), step);
+        return HasPlace(bodyPath, index) && Takes(KindAt(bodyPath), step) && StandsIn(bodyPath, step)
+            && (step is not TargetStage || Ordered(Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step)));
     }
 
-    /// <summary>Whether <see cref="Move"/> would move it: not a step into itself, nor into a rule of another kind.</summary>
+    /// <summary>
+    /// Whether <see cref="Move"/> would move it: not a step into itself, nor into a rule of another kind, nor a stage out
+    /// of a target's stages or anything else into them, nor a where below a sort.
+    /// </summary>
     public bool CanMove(string stepPath, string bodyPath, int index) =>
-        ProgramPath.Step(Rules, stepPath) is not null && HasPlace(bodyPath, index)
-        && !ProgramPath.IsUnder(bodyPath, stepPath) && KindAt(stepPath) == KindAt(bodyPath);
+        ProgramPath.Step(Rules, stepPath) is { } step && HasPlace(bodyPath, index)
+        && !ProgramPath.IsUnder(bodyPath, stepPath) && KindAt(stepPath) == KindAt(bodyPath) && StandsIn(bodyPath, step)
+        && (step is not TargetStage || Ordered(ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!));
 
     /// <summary>Whether the <c>if</c> at a place can be given this question (<see cref="SetCondition"/>).</summary>
     public bool CanAsk(string branchPath, RuleCondition condition)
@@ -134,16 +139,23 @@ public sealed class ProgramEditor
             return false;
         }
 
+        Edit(Moved(stepPath, bodyPath, index));
+        return true;
+    }
+
+    /// <summary>The rules with a step moved, which <see cref="Move"/> makes and <see cref="CanMove"/> looks at first.</summary>
+    private IReadOnlyList<ProgramRule> Moved(string stepPath, string bodyPath, int index)
+    {
         // A stand-in keeps every path true until the step is in its new place, and is then found by being itself:
-        // taking the step out first would move the list it is going into.
+        // taking the step out first would move the list it is going into. A stage's stand-in is a stage, since a
+        // target's stages hold nothing else.
         var step = ProgramPath.Step(Rules, stepPath)!;
-        var hole = new UnloadThis();
+        RuleStep hole = step is TargetStage ? new SortBy(string.Empty, SortOrder.Low) : new UnloadThis();
         var held = ProgramPath.WithStep(Rules, stepPath, hole);
         var moved = ProgramPath.WithBody(held, bodyPath, Inserted(ProgramPath.Steps(held, bodyPath)!, index, step));
         var left = ProgramPath.All(moved).First(s => ReferenceEquals(s.Step, hole)).Path;
         var alone = ProgramPath.Steps(moved, ProgramPath.Split(left)!.Value.List)!.Count == 1;
-        Edit(alone && IsElseIf(Rules, stepPath) ? WithElse(moved, Owner(left), null) : Without(moved, left));
-        return true;
+        return alone && IsElseIf(Rules, stepPath) ? WithElse(moved, Owner(left), null) : Without(moved, left);
     }
 
     /// <summary>
@@ -170,13 +182,38 @@ public sealed class ProgramEditor
     public void Replace(string stepPath, RuleStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        if (ProgramPath.Step(Rules, stepPath) is null || !Takes(KindAt(stepPath), step))
+        if (ProgramPath.Step(Rules, stepPath) is null || !Takes(KindAt(stepPath), step)
+            || !StandsIn(ProgramPath.Split(stepPath)!.Value.List, step))
         {
             throw new ArgumentException($"That cannot stand at '{stepPath}'.", nameof(stepPath));
         }
 
         Edit(ProgramPath.WithStep(Rules, stepPath, step));
     }
+
+    /// <summary>
+    /// Gives a target another kind, in one edit, keeping the stages the new kind can answer and dropping the rest: a
+    /// stage asking what the new kind lacks would be a fault the player did not make. Undo brings them back with the kind.
+    /// </summary>
+    public void SetKind(string targetPath, TargetKindId kind, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (ProgramPath.Step(Rules, targetPath) is not SetTarget target)
+        {
+            throw new ArgumentException($"There is no target at '{targetPath}'.", nameof(targetPath));
+        }
+
+        var to = catalog.TargetKind(kind) ?? throw new ArgumentException($"There is no kind of target '{kind}'.", nameof(kind));
+        Edit(ProgramPath.WithStep(Rules, targetPath, target with { Kind = kind, Stages = target.Stages.Where(s => Answers(to, s)).ToList() }));
+    }
+
+    private static bool Answers(TargetKind kind, TargetStage stage) => stage switch
+    {
+        WhereNumber where => kind.Property(where.Property) is { Type: PropertyType.Number },
+        WhereTag tag => kind.Property(tag.Property) is { Type: PropertyType.Tag } property && property.Values.Contains(tag.Value),
+        SortBy sort => kind.Property(sort.Property) is { Type: PropertyType.Number },
+        _ => false,
+    };
 
     /// <summary>Gives an <c>if</c> another question, keeping what is under it.</summary>
     public void SetCondition(string branchPath, RuleCondition condition) =>
@@ -339,6 +376,15 @@ public sealed class ProgramEditor
         ProgramPath.All(new[] { new ProgramRule(kind, new[] { step }) }).All(s => s.Step is Branch branch
             ? ProgramCheck.Fits(branch.If, kind)
             : ProgramCheck.RuleOf(s.Step) == kind);
+
+    /// <summary>A stage stands in a target's stages and nowhere else, and nothing else stands there.</summary>
+    private static bool StandsIn(string listPath, RuleStep step) =>
+        listPath.EndsWith("." + ProgramPath.Stages, StringComparison.Ordinal) == step is TargetStage;
+
+    /// <summary>A target's stages as the check holds them: every where above every sort, and at most six.</summary>
+    private static bool Ordered(IReadOnlyList<RuleStep> stages) =>
+        stages.Count <= ProgramCheck.MostStages
+        && !stages.SkipWhile(s => s is not SortBy).Any(s => s is WhereNumber or WhereTag);
 
     private bool HasPlace(string bodyPath, int index) =>
         ProgramPath.Steps(Rules, bodyPath) is { } steps && index >= 0 && index <= steps.Count;

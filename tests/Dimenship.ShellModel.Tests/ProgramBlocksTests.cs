@@ -31,13 +31,18 @@ public class ProgramBlocksTests
             var blocks = ProgramBlocks.For(type, snapshot, Vessel.Catalog);
             foreach (var kind in block.Kind is { } only ? new[] { only } : ProgramCheck.Rules(type))
             {
-                var step = block.Step is Branch asks ? asks with { Then = new[] { Action(kind, blocks) } } : block.Step;
+                var step = block.Step switch
+                {
+                    Branch asks => asks with { Then = new[] { Action(kind, blocks) } },
+                    TargetStage stage => new SetTarget(new TargetKindId("rock"), new[] { stage }),
+                    _ => block.Step,
+                };
                 var rules = new[] { new ProgramRule(kind, new[] { step }) };
                 Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type} {kind}: {block.Keyword} {block.Words}");
             }
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 12, 12, 3, 5 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 12, 12, 3, 7 }));
     }
 
     [Test]
@@ -131,8 +136,57 @@ public class ProgramBlocksTests
         Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
         {
             "IF this has no target", "IF this carries cargo", "IF this is at the craft",
-            "TARGET = [kind]", "RETURN to craft",
+            "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "RETURN to craft",
         }));
+    }
+
+    [Test]
+    public void ABotIsOffered_Where_AndSortBy()
+    {
+        var blocks = ProgramBlocks.For(ProgramFor.OfBot(new ItemId("extraction_bot")), new Vessel().Engine.Snapshot, Vessel.Catalog);
+
+        var where = blocks.Single(b => b.Keyword == "WHERE");
+        var sort = blocks.Single(b => b.Keyword == "SORT BY");
+        Assert.That((where.Step, where.Kind), Is.EqualTo(((RuleStep)new WhereNumber("locks", Comparison.LessThan, 1), (RuleKind?)RuleKind.Target)));
+        Assert.That((sort.Step, sort.Kind), Is.EqualTo(((RuleStep)new SortBy("locks", SortOrder.Low), (RuleKind?)RuleKind.Target)));
+    }
+
+    [Test]
+    public void AStagesControls_ReadAsItsLine_InThePropertysUnit()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var rock = Vessel.Catalog.TargetKind(new TargetKindId("rock"));
+
+        var where = ProgramBlocks.Slots(new WhereNumber("load", Comparison.GreaterThan, 1_000_000), bot, snapshot, Vessel.Catalog, rock);
+        Assert.That(where.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Amount }));
+        Assert.That(where[0].Options.Select(o => o.Id), Is.EqualTo(new[] { "distance", "locks", "load" }));
+        Assert.That((where[2].Number, where[2].Unit, where[2].Max), Is.EqualTo((1000L, "kg", 1_000_000L)));
+
+        var locks = ProgramBlocks.Slots(new WhereNumber("locks", Comparison.LessThan, 1), bot, snapshot, Vessel.Catalog, rock);
+        Assert.That((locks[2].Number, locks[2].Unit, locks[2].Min, locks[2].Max), Is.EqualTo((1L, (string?)null, 0L, 8L)));
+        Assert.That(ProgramBlocks.With(new WhereNumber("locks", Comparison.LessThan, 1), 2, null, 50, rock),
+            Is.EqualTo(new WhereNumber("locks", Comparison.LessThan, 8)));
+        Assert.That(ProgramBlocks.With(new WhereNumber("load", Comparison.LessThan, 0), 2, null, 750, rock),
+            Is.EqualTo(new WhereNumber("load", Comparison.LessThan, 750_000)));
+
+        var sort = ProgramBlocks.Slots(new SortBy("distance", SortOrder.Low), bot, snapshot, Vessel.Catalog, rock);
+        Assert.That(sort.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Property, SlotUse.Order }));
+        Assert.That(sort[1].Options.Select(o => o.Label), Is.EqualTo(new[] { "low first", "high first" }));
+        Assert.That(ProgramBlocks.With(new SortBy("distance", SortOrder.Low), 1, nameof(SortOrder.High), 0, rock),
+            Is.EqualTo(new SortBy("distance", SortOrder.High)));
+    }
+
+    [Test]
+    public void DistanceAndLocks_AreOfferedForEveryKind()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        foreach (var kind in Vessel.Catalog.TargetKinds.Append(StagesCatalog.ScrapPile).Append(null))
+        {
+            var where = ProgramBlocks.Slots(new WhereNumber("locks", Comparison.LessThan, 1), bot, snapshot, Vessel.Catalog, kind);
+            Assert.That(where[0].Options.Select(o => o.Id).Take(2), Is.EqualTo(new[] { "distance", "locks" }), kind?.Id.Value ?? "no kind");
+        }
     }
 
     [Test]
