@@ -266,7 +266,7 @@ public sealed class ProgramEditor
     public IReadOnlyList<ProgramFault> Faults(ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        return ProgramCheck.Faults(Type, Rules, catalog.Items, catalog.Schematics.All);
+        return ProgramCheck.Faults(Type, Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds);
     }
 
     /// <summary>The command that gives the draft to the vessel, or null when there is nothing to give.</summary>
@@ -328,7 +328,12 @@ public sealed class ProgramEditor
 
     /// <summary>A step without what stands under it, which <see cref="ProgramPath.All"/> lists by its own path.</summary>
     private static (string Path, object Step, bool Else) Own((string Path, RuleKind Rule, RuleStep Step) at) =>
-        at.Step is Branch branch ? (at.Path, branch.If, branch.Else is not null) : (at.Path, at.Step, false);
+        at.Step switch
+        {
+            Branch branch => (at.Path, branch.If, branch.Else is not null),
+            SetTarget target => (at.Path, target.Kind, false),
+            _ => (at.Path, at.Step, false),
+        };
 
     private static bool Takes(RuleKind kind, RuleStep step) =>
         ProgramPath.All(new[] { new ProgramRule(kind, new[] { step }) }).All(s => s.Step is Branch branch

@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -93,26 +94,27 @@ public sealed record LoadJob(ItemId? Item) : RuleStep;
 /// <summary><c>unload this</c>: what the pad's UNLOAD button does.</summary>
 public sealed record UnloadThis : RuleStep;
 
-/// <summary>Which rock a <see cref="SetTarget"/> takes, measured from where the bot stands.</summary>
-public enum RockSelector
+/// <summary>
+/// <c>target = kind</c>, then the stages that pick one thing of that kind (target picker spec, Decision 1): its
+/// <c>where</c>s filter, its <c>sort by</c>s order top to bottom, the engine breaks what is still tied by the lower
+/// number, and the first that remains is the target (<see cref="TargetPicker"/>). It is the action reached even when
+/// nothing is left: the bot then has no target, and the lines below are not read, as a facility's <c>job =</c> for
+/// something it cannot make stops there (mining bot programs spec, Decision 2). The bot's fitting does the work on the
+/// thing; no line says "cut".
+/// <para>
+/// It replaced <c>nearest|farthest rock with locks</c>: a fixed pair of words fitted mining and nothing else, while a
+/// kind, filters and sort keys say focus fire and scavenging in the same blocks. Equality compares the stages by what
+/// they say, as a record's own would compare the list by reference, so two programs written alike are alike.
+/// </para>
+/// </summary>
+public sealed record SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Stages) : RuleStep
 {
-    Nearest,
-    Farthest,
+    public bool Equals(SetTarget? other) =>
+        other is not null && Kind == other.Kind && Stages.SequenceEqual(other.Stages);
+
+    public override int GetHashCode() =>
+        Stages.Aggregate(Kind.GetHashCode(), HashCode.Combine);
 }
-
-/// <summary>
-/// <c>with locks &lt; n</c>: only rocks whose count of <b>other</b> crew bots targeting them compares true. Other
-/// bots only, so a bot alone on a rock reads 0 and "nobody else is here" is <c>&lt; 1</c> for every bot alike.
-/// </summary>
-public readonly record struct LocksFilter(Comparison Compare, int Count);
-
-/// <summary>
-/// <c>target = nearest rock</c>, optionally <c>with locks &lt; n</c>. It is the action reached even when no rock
-/// answers it: the bot then has no target, and the lines below are not read, as a facility's <c>job =</c> for
-/// something it cannot make stops there (mining bot programs spec, Decision 2). The bot's fitting does the work on
-/// the rock; no line says "cut".
-/// </summary>
-public sealed record SetTarget(RockSelector Selector, LocksFilter? Locks) : RuleStep;
 
 /// <summary><c>return to craft</c>: fly home and unload, dropping the target.</summary>
 public sealed record ReturnToCraft : RuleStep;

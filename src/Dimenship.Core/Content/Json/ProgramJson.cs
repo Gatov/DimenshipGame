@@ -15,7 +15,9 @@ public sealed record RuleDto
 
 /// <summary>
 /// One step, as written: exactly one verb, <c>if</c> (with <c>then</c> and an optional <c>else</c>),
-/// <c>job</c>, <c>load</c> or <c>unload</c>, and the operands that verb's word takes.
+/// <c>job</c>, <c>load</c>, <c>unload</c>, <c>target</c> (with its <c>stages</c>) or <c>return</c>, and the operands that
+/// verb's word takes. A target's stage is one too, in its <c>stages</c> list only: <c>where</c> (with <c>compare</c> and an
+/// <c>amount</c> or a <c>tag</c>) or <c>sort</c> (with <c>order</c>, <c>low</c> or <c>high</c>).
 /// <para>
 /// One record with every field rather than a polymorphic shape, so that a step naming two verbs, or a branch
 /// beside the wrong one, reaches <see cref="ProgramJson.Read"/> and is refused there by path, rather than one
@@ -63,7 +65,19 @@ public sealed record RuleStepDto
     public long? Percent { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public long? Locks { get; init; }
+    public string? Where { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Sort { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Order { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tag { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RuleStepDto>? Stages { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RuleStepDto>? Then { get; init; }
@@ -93,8 +107,7 @@ public static class ProgramJson
         ("no_target", Fact.HasNoTarget), ("carries_cargo", Fact.CarriesCargo), ("at_craft", Fact.AtCraft),
     };
 
-    private static readonly (string Name, RockSelector Value)[] Selectors =
-        { ("nearest", RockSelector.Nearest), ("farthest", RockSelector.Farthest) };
+    private static readonly (string Name, SortOrder Value)[] Orders = { ("low", SortOrder.Low), ("high", SortOrder.High) };
 
     private static readonly (string Name, SizeKind Value)[] Sizes =
         { ("batches", SizeKind.Batches), ("up_to_need", SizeKind.UpToNeed), ("all", SizeKind.All) };
@@ -147,12 +160,10 @@ public static class ProgramJson
         LoadJob { Item: { } item } => new RuleStepDto { Load = ItemWord, Item = item.Value },
         LoadJob => new RuleStepDto { Load = JobNeeds },
         UnloadThis => new RuleStepDto { Unload = This },
-        SetTarget target => new RuleStepDto
-        {
-            Target = Name(Selectors, target.Selector),
-            Compare = target.Locks is { } filter ? Name(Compares, filter.Compare) : null,
-            Locks = target.Locks?.Count,
-        },
+        SetTarget target => new RuleStepDto { Target = target.Kind.Value, Stages = target.Stages.Select(Write).ToList() },
+        WhereNumber where => new RuleStepDto { Where = where.Property, Compare = Name(Compares, where.Compare), Amount = where.Amount },
+        WhereTag tag => new RuleStepDto { Where = tag.Property, Compare = Name(Compares, tag.Compare), Tag = tag.Value },
+        SortBy sort => new RuleStepDto { Sort = sort.Property, Order = Name(Orders, sort.Order) },
         ReturnToCraft => new RuleStepDto { Return = Craft },
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no written form."),
     };
@@ -209,6 +220,12 @@ public static class ProgramJson
                 .Where(v => v.Item2 is not null)
                 .Select(v => v.Item1)
                 .ToList();
+            if (verbs.Count == 0 && (dto.Where ?? dto.Sort) is not null)
+            {
+                Refuse(at, "is a where or a sort, which stands in a target's stages.");
+                return null;
+            }
+
             if (verbs.Count != 1)
             {
                 Refuse(at, verbs.Count == 0
@@ -322,22 +339,56 @@ public static class ProgramJson
         }
 
         /// <summary>
-        /// Refuses every operand but those named. One beside a word that does not read it would look like part
-        /// of the step and change nothing.
+        /// <c>target</c> names a kind and lists its stages, none when absent; which kinds there are, and what each
+        /// stage may ask of one, is <see cref="ProgramCheck"/>'s to say, since only the catalog knows.
         /// </summary>
         private RuleStep? Target(RuleStepDto dto, string at)
         {
-            var filtered = dto.Compare is not null || dto.Locks is not null;
-            Only(dto, at, "target", filtered ? new[] { "compare", "locks" } : Array.Empty<string>());
-            var selector = Word(Selectors, dto.Target, $"{at}.target");
-            if (!filtered)
+            Only(dto, at, "target", "stages");
+            if (string.IsNullOrEmpty(dto.Target))
             {
-                return selector is { } plain ? new SetTarget(plain, null) : null;
+                Refuse($"{at}.target", "is required: the kind of thing to target.");
+                return null;
             }
 
+            var list = ProgramPath.List(at, ProgramPath.Stages);
+            var stages = (dto.Stages ?? Array.Empty<RuleStepDto>()).Select((stage, i) => Stage(stage, ProgramPath.At(list, i))).ToList();
+            return stages.Contains(null) ? null : new SetTarget(new TargetKindId(dto.Target), stages.OfType<TargetStage>().ToList());
+        }
+
+        /// <summary>One stage: exactly one of <c>where</c> and <c>sort</c>, and nothing a step of a rule says.</summary>
+        private TargetStage? Stage(RuleStepDto dto, string at)
+        {
+            foreach (var (name, value) in new (string, object?)[]
+                     {
+                         ("if", dto.If), ("job", dto.Job), ("load", dto.Load), ("unload", dto.Unload), ("target", dto.Target),
+                         ("return", dto.Return), ("then", dto.Then), ("else", dto.Else), ("stages", dto.Stages),
+                     })
+            {
+                Stray(value, $"{at}.{name}", "a stage is a where or a sort, and says nothing else.");
+            }
+
+            if ((dto.Where is null) == (dto.Sort is null))
+            {
+                Refuse(at, dto.Where is null ? "names no stage; a stage is where or sort." : "names where and sort; a stage is exactly one.");
+                return null;
+            }
+
+            if (dto.Sort is { } sorted)
+            {
+                Only(dto, at, "sort", "sort", "order");
+                return Word(Orders, dto.Order, $"{at}.order") is { } order ? new SortBy(sorted, order) : null;
+            }
+
+            var tagged = dto.Tag is not null;
+            Only(dto, at, "where", "where", "compare", tagged ? "tag" : "amount");
             var compare = Compare(dto, at);
-            var count = Whole(dto.Locks, $"{at}.locks");
-            return selector is { } chosen && compare is { } by && count is { } n ? new SetTarget(chosen, new LocksFilter(by, n)) : null;
+            if (tagged)
+            {
+                return compare is { } by ? new WhereTag(dto.Where!, by, dto.Tag!) : null;
+            }
+
+            return compare is { } than && Number(dto.Amount, $"{at}.amount") is { } amount ? new WhereNumber(dto.Where!, than, amount) : null;
         }
 
         private RuleStep? Return(RuleStepDto dto, string at)
@@ -357,7 +408,8 @@ public static class ProgramJson
             foreach (var (name, value) in new (string, object?)[]
                      {
                          ("item", dto.Item), ("compare", dto.Compare), ("amount", dto.Amount),
-                         ("size", dto.Size), ("batches", dto.Batches), ("percent", dto.Percent), ("locks", dto.Locks),
+                         ("size", dto.Size), ("batches", dto.Batches), ("percent", dto.Percent),
+                         ("where", dto.Where), ("sort", dto.Sort), ("order", dto.Order), ("tag", dto.Tag), ("stages", dto.Stages),
                      })
             {
                 if (!fields.Contains(name))

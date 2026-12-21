@@ -115,13 +115,13 @@ public class ProgramLoaderTests
           "items": [
             { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg" },
             { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
-            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "unit": "count" }
+            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "unit": "count", "targets": [ "rock" ] }
           ]
         }
         """;
 
     private const string BotRules =
-        """[ { "rule": "return", "body": [ { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] }, { "rule": "target", "body": [ { "if": "no_target", "then": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] } ]""";
+        """[ { "rule": "return", "body": [ { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] }, { "rule": "target", "body": [ { "if": "no_target", "then": [ { "target": "rock", "stages": [ { "where": "locks", "compare": "<", "amount": 1 }, { "sort": "distance", "order": "low" } ] } ] } ] } ]""";
 
     private static ContentLoadResult WithBotProgram(string kind) =>
         ContentTree.Valid()
@@ -138,6 +138,31 @@ public class ProgramLoaderTests
         Assert.That(result.Errors.Where(e => e.File == ContentTree.Programs).Select(e => e.ToString()), Is.Empty);
     }
 
+    /// <summary>The form before the target picker: a locks filter has no field to be read into, so the file does not parse.</summary>
+    [Test]
+    public void TheOldLocksFilter_IsRefused_WhenTheFileIsParsed()
+    {
+        var result = ContentTree.Valid()
+            .Write(ContentTree.Items, BotItems)
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "digger", "rules": [ { "rule": "target", "body": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] }, {{Reactors}} ] }""")
+            .Load();
+
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Programs && e.Message.Contains("locks")), Is.True, string.Join("\n", Messages(result)));
+    }
+
+    /// <summary><c>nearest</c> is no kind of target, so the old word is refused at its place and not read as a rock.</summary>
+    [Test]
+    public void TheOldNearestWord_IsRefused_AsNoKindOfTarget()
+    {
+        var result = ContentTree.Valid()
+            .Write(ContentTree.Items, BotItems)
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "digger", "rules": [ { "rule": "target", "body": [ { "target": "nearest" } ] } ] }, {{Reactors}} ] }""")
+            .Load();
+
+        AssertRefusedAt(result, "programs[0].rules[0].body[0].target");
+    }
+
     [Test]
     public void AProgramFor_AnItemThatIsNoBot_IsRefused() => AssertRefusedAt(WithBotProgram("ore"), "programs[0].for");
 
@@ -146,7 +171,7 @@ public class ProgramLoaderTests
 
     [Test]
     public void ATargetRule_IsRefused_OnAFactoryProgram() =>
-        AssertRefusedAt(WithRules("""{ "rule": "target", "body": [ { "target": "nearest" } ] }""", "factory"), "programs[0].rules[0].rule");
+        AssertRefusedAt(WithRules("""{ "rule": "target", "body": [ { "target": "rock" } ] }""", "factory"), "programs[0].rules[0].rule");
 
     [Test]
     public void AnUnknownField_IsRefused_WhenTheFileIsParsed()

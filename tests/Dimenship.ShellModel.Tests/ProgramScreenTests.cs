@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -224,7 +225,7 @@ public class ProgramScreenTests
     public void EditingNearestRock_MakesACopy_AndLaunchesWithIt()
     {
         _screen.PickBot(Miner);
-        Assert.That(_screen.Edit(e => e.Replace(TargetStep, new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)))), Is.True);
+        Assert.That(_screen.Edit(e => e.Replace(TargetStep, new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }))), Is.True);
         Assert.That(_screen.Apply(), Is.True);
         See();
 
@@ -232,7 +233,7 @@ public class ProgramScreenTests
         Assert.That((copy.IsWritten, Name(copy)), Is.EqualTo((true, "Nearest Rock v2")));
         Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy));
         Assert.That(ProgramPath.Step(_vessel.Engine.Snapshot.Program(copy)!.Rules, TargetStep),
-            Is.EqualTo(new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1))));
+            Is.EqualTo(new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) })));
         Assert.That(_screen.TargetRunsShown, Is.True);
     }
 

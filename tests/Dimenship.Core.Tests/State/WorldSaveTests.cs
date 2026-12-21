@@ -1222,7 +1222,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(10));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(11));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1234,13 +1234,14 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 10 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 11 only."));
     }
 
     [TestCase(1)]
     [TestCase(4)]
     [TestCase(5)]
     [TestCase(9)]
+    [TestCase(10)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1254,7 +1255,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 10 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 11 only."),
             }));
     }
 

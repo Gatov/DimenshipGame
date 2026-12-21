@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -32,7 +33,7 @@ public class ProgramBlocksTests
             {
                 var step = block.Step is Branch asks ? asks with { Then = new[] { Action(kind, blocks) } } : block.Step;
                 var rules = new[] { new ProgramRule(kind, new[] { step }) };
-                Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All), Is.Empty, $"{type} {kind}: {block.Keyword} {block.Words}");
+                Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type} {kind}: {block.Keyword} {block.Words}");
             }
         }
 
@@ -50,6 +51,12 @@ public class ProgramBlocksTests
             for (var i = 0; i < slots.Count; i++)
             {
                 var slot = slots[i];
+                if (slot.Options.Count == 1)
+                {
+                    // A list of one has nothing else to pick: the shipped Extraction Bot targets rock alone.
+                    continue;
+                }
+
                 var changed = slot.Options.Count > 0
                     ? ProgramBlocks.With(step, i, slot.Options.First(o => o.Id != slot.Value).Id, 0)
                     : ProgramBlocks.With(step, i, null, slot.Number == slot.Max ? slot.Min : slot.Number + 1);
@@ -124,25 +131,21 @@ public class ProgramBlocksTests
         Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
         {
             "IF this has no target", "IF this carries cargo", "IF this is at the craft",
-            "TARGET = [nearest|farthest] rock [with locks [cmp] [n]]", "RETURN to craft",
+            "TARGET = [kind]", "RETURN to craft",
         }));
     }
 
     [Test]
-    public void TheLocksFilter_IsAToggle_AndItsCount_Is0To8()
+    public void ATarget_PicksAKindTheBotLists_AndComesSortedByDistance()
     {
         var snapshot = new Vessel().Engine.Snapshot;
         var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
-        RuleStep target = new SetTarget(RockSelector.Nearest, null);
+        var block = ProgramBlocks.For(bot, snapshot, Vessel.Catalog).Single(b => b.Step is SetTarget);
 
-        Assert.That(ProgramBlocks.Slots(target, bot, snapshot, Vessel.Catalog).Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Rock, SlotUse.Filter }));
-
-        var filtered = ProgramBlocks.With(target, 1, "Locks", 0);
-        Assert.That(RuleText.Words(filtered, Vessel.Catalog), Is.EqualTo("target = nearest rock with locks < 1"));
-        var slots = ProgramBlocks.Slots(filtered, bot, snapshot, Vessel.Catalog);
-        Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Rock, SlotUse.Filter, SlotUse.Comparison, SlotUse.Locks }));
-        Assert.That((slots[3].Min, slots[3].Max), Is.EqualTo((0L, 8L)));
-        Assert.That(RuleText.Words(ProgramBlocks.With(filtered, 3, null, 50), Vessel.Catalog), Is.EqualTo("target = nearest rock with locks < 8"));
-        Assert.That(RuleText.Words(ProgramBlocks.With(filtered, 1, "None", 0), Vessel.Catalog), Is.EqualTo("target = nearest rock"));
+        Assert.That(block.Step, Is.EqualTo(new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.Low) })));
+        var slots = ProgramBlocks.Slots(block.Step, bot, snapshot, Vessel.Catalog);
+        Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Kind }));
+        Assert.That(slots[0].Options.Select(o => (o.Id, o.Label)), Is.EqualTo(new[] { ("rock", "rock") }));
+        Assert.That(RuleText.Words(block.Step, Vessel.Catalog), Is.EqualTo("target = rock"));
     }
 }

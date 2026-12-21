@@ -18,11 +18,17 @@ public static class ProgramPath
     public const string Then = "then";
     public const string Else = "else";
 
+    /// <summary>
+    /// A target's stages (target picker spec, Decision 1): <c>rules[1].body[0].then[0].stages[1]</c>. A list like the
+    /// others, so a stage is refused, marked and dragged by the one spelling; it holds only stages and nothing nests in it.
+    /// </summary>
+    public const string Stages = "stages";
+
     private readonly record struct Part(string Name, int? Index);
 
     public static string Rule(int rule) => string.Create(CultureInfo.InvariantCulture, $"rules[{rule}]");
 
-    /// <summary>The list of this name (<see cref="Body"/>, <see cref="Then"/>, <see cref="Else"/>) under a rule or a step.</summary>
+    /// <summary>The list of this name (<see cref="Body"/>, <see cref="Then"/>, <see cref="Else"/>, <see cref="Stages"/>) under a rule or a step.</summary>
     public static string List(string owner, string name) => $"{owner}.{name}";
 
     /// <summary>The step at an index of a list.</summary>
@@ -65,15 +71,16 @@ public static class ProgramPath
         IReadOnlyList<RuleStep>? steps = rules[rule].Body;
         for (var i = 1; i < parts.Count - 1; i++)
         {
-            if (steps is null || parts[i].Index is not { } index || index >= steps.Count || steps[index] is not Branch branch)
+            if (steps is null || parts[i].Index is not { } index || index >= steps.Count)
             {
                 return null;
             }
 
-            steps = parts[i + 1].Name switch
+            steps = (steps[index], parts[i + 1].Name) switch
             {
-                Then => branch.Then,
-                Else => branch.Else,
+                (Branch branch, Then) => branch.Then,
+                (Branch branch, Else) => branch.Else,
+                (SetTarget target, Stages) => target.Stages,
                 _ => null,
             };
         }
@@ -92,7 +99,8 @@ public static class ProgramPath
     /// <summary>
     /// The rules with the list at <paramref name="path"/> replaced and everything else as it was. An
     /// <c>else</c> that is not there yet is put there, which is how the editor adds one. Throws for a list
-    /// whose owner does not exist: a change to nowhere would be dropped in silence.
+    /// whose owner does not exist: a change to nowhere would be dropped in silence. A target's stages take stages
+    /// only, and anything else throws, since the tree has no place to hold it.
     /// </summary>
     public static IReadOnlyList<ProgramRule> WithBody(IReadOnlyList<ProgramRule> rules, string path, IReadOnlyList<RuleStep> body)
     {
@@ -141,7 +149,8 @@ public static class ProgramPath
         foreach (var step in steps)
         {
             if (found(step)
-                || (step is Branch branch && (AnyOf(branch.Then, found) || (branch.Else is { } otherwise && AnyOf(otherwise, found)))))
+                || (step is Branch branch && (AnyOf(branch.Then, found) || (branch.Else is { } otherwise && AnyOf(otherwise, found))))
+                || (step is SetTarget target && AnyOf(target.Stages, found)))
             {
                 return true;
             }
@@ -170,6 +179,13 @@ public static class ProgramPath
                     yield return under;
                 }
             }
+            else if (steps[i] is SetTarget target)
+            {
+                foreach (var under in Under(List(at, Stages), target.Stages))
+                {
+                    yield return under;
+                }
+            }
         }
     }
 
@@ -182,15 +198,18 @@ public static class ProgramPath
             return body;
         }
 
-        if (last || steps is null || parts[at].Index is not { } index || index >= steps.Count || steps[index] is not Branch branch)
+        if (last || steps is null || parts[at].Index is not { } index || index >= steps.Count)
         {
             throw new ArgumentException($"There is no list at '{path}'.", nameof(path));
         }
 
-        return Replaced<RuleStep>(steps, index, parts[at + 1].Name switch
+        return Replaced<RuleStep>(steps, index, (steps[index], parts[at + 1].Name) switch
         {
-            Then => branch with { Then = Rebuilt(branch.Then, parts, at + 1, body, path) },
-            Else => branch with { Else = Rebuilt(branch.Else, parts, at + 1, body, path) },
+            (Branch branch, Then) => branch with { Then = Rebuilt(branch.Then, parts, at + 1, body, path) },
+            (Branch branch, Else) => branch with { Else = Rebuilt(branch.Else, parts, at + 1, body, path) },
+            (SetTarget target, Stages) when at + 1 == parts.Count - 1 && parts[at + 1].Index is null =>
+                target with { Stages = body.Select(step => step as TargetStage
+                    ?? throw new ArgumentException($"'{path}' holds a target's stages, and {step.GetType().Name} is none.", nameof(body))).ToList() },
             _ => throw new ArgumentException($"There is no list at '{path}'.", nameof(path)),
         });
     }

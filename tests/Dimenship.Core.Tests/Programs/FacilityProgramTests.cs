@@ -60,7 +60,7 @@ internal static class SpecPrograms
     public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfBot(DefaultVessel.ExtractionBot), new[]
     {
         new ProgramRule(RuleKind.Return, new RuleStep[] { If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft() }) }),
-        new ProgramRule(RuleKind.Target, new RuleStep[] { If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(RockSelector.Nearest, null) }) }),
+        new ProgramRule(RuleKind.Target, new RuleStep[] { If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.Low) }) }) }),
     });
 
     /// <summary>The design's own example of a pad program the player can write.</summary>
@@ -334,7 +334,7 @@ public class FacilityProgramTests
     }
 
     private static IReadOnlyList<ProgramFault> Faults(FacilityType type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds);
 
     [Test]
     public void TheDesignsPrograms_AndOneWithNoRules_HaveNoFault() => Assert.Multiple(() =>

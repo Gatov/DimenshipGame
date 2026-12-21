@@ -30,7 +30,7 @@ internal static class Runs
         new ProgramRule(RuleKind.Target, new RuleStep[]
         {
             new Branch(new FactHolds(Fact.HasNoTarget),
-                new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)) }, null),
+                new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),
         }),
     });
 

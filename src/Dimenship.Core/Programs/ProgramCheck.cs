@@ -61,12 +61,16 @@ public static class ProgramCheck
             : null;
     }
 
-    /// <summary>Everything wrong with the rules, in the order the program is written; empty for one that can run.</summary>
+    /// <summary>
+    /// Everything wrong with the rules, in the order the program is written; empty for one that can run.
+    /// <paramref name="kinds"/> are the catalog's kinds of target, which a target and its stages are checked against.
+    /// </summary>
     public static IReadOnlyList<ProgramFault> Faults(
-        ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
+        ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes,
+        IReadOnlyList<TargetKind> kinds)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        var check = new Check(type, items, recipes);
+        var check = new Check(type, items, recipes, kinds);
         for (var i = 0; i < rules.Count; i++)
         {
             check.Rule(rules[i], i);
@@ -88,8 +92,14 @@ public static class ProgramCheck
         FacilityType type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes) =>
         items.Where(i => recipes.Any(r => r.RequiredFacilityType == type && r.Inputs.Any(input => input.Item == i.Id))).Select(i => i.Id).ToList();
 
-    /// <summary>The most a <c>with locks</c> filter counts: a craft has fewer bays than this.</summary>
+    /// <summary>The most a <c>where locks</c> compares with: a craft has fewer bays than this.</summary>
     public const int MostLocks = 8;
+
+    /// <summary>
+    /// The most stages a target has (target picker spec, Decision 1): a few filters and a few keys say every picker the
+    /// spec imagines, and a longer list would be a page of blocks under one action that nobody reads.
+    /// </summary>
+    public const int MostStages = 6;
 
     /// <summary>
     /// The kinds of rule a program for this has, in the order they are read: a bot's RETURN rules before its TARGET
@@ -142,14 +152,20 @@ public static class ProgramCheck
         private readonly HashSet<ItemId> _items;
         private readonly HashSet<ItemId> _products;
         private readonly HashSet<ItemId> _inputs;
+        private readonly IReadOnlyList<TargetKind> _kinds;
+        private readonly ItemDefinition? _bot;
         private readonly List<ProgramFault> _faults = new();
         private int _steps;
 
-        public Check(ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes)
+        public Check(
+            ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes, IReadOnlyList<TargetKind> kinds)
         {
             ArgumentNullException.ThrowIfNull(items);
             ArgumentNullException.ThrowIfNull(recipes);
+            ArgumentNullException.ThrowIfNull(kinds);
             _type = type;
+            _kinds = kinds;
+            _bot = type.Bot is { } bot ? items.FirstOrDefault(i => i.Id == bot) : null;
             _items = items.Select(i => i.Id).ToHashSet();
             _products = type.Facility is { } facility ? Products(facility, items, recipes).ToHashSet() : new HashSet<ItemId>();
             _inputs = type.Facility is { } made ? Inputs(made, items, recipes).ToHashSet() : new HashSet<ItemId>();
@@ -223,6 +239,12 @@ public static class ProgramCheck
                 return;
             }
 
+            if (step is TargetStage)
+            {
+                Refuse(at, null, "A where or a sort stands under a target, in its stages.");
+                return;
+            }
+
             switch (step)
             {
                 case Branch branch:
@@ -248,8 +270,104 @@ public static class ProgramCheck
                 case LoadJob { Item: { } item }:
                     Input(item, at);
                     break;
-                case SetTarget { Locks: { Count: < 0 or > MostLocks } locks }:
-                    Refuse(at, "locks", $"A count of locks is 0 to {MostLocks}, not {locks.Count}.");
+                case SetTarget target:
+                    Target(target, at);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// A target names a kind the catalog has and the bot's item lists, and its stages ask what that kind has:
+        /// numbers compared and sorted, tags compared by = and != with a value the tag lists, every where above every
+        /// sort, and at most <see cref="MostStages"/> of them.
+        /// </summary>
+        private void Target(SetTarget target, string at)
+        {
+            var kind = _kinds.FirstOrDefault(k => k.Id == target.Kind);
+            if (kind is null)
+            {
+                Refuse(at, "target", $"There is no kind of target '{target.Kind}'.");
+                return;
+            }
+
+            if (_bot is { } bot && !(bot.Targets?.Contains(kind.Id) ?? false))
+            {
+                Refuse(at, "target", $"{bot.Label} cannot target {kind.Label.ToLowerInvariant()}.");
+            }
+
+            var sorted = false;
+            for (var i = 0; i < target.Stages.Count; i++)
+            {
+                var stageAt = ProgramPath.At(ProgramPath.List(at, ProgramPath.Stages), i);
+                if (i >= MostStages)
+                {
+                    Refuse(stageAt, null, $"A target has at most {MostStages} stages.");
+                    return;
+                }
+
+                var stage = target.Stages[i];
+                if (stage is SortBy)
+                {
+                    sorted = true;
+                }
+                else if (sorted)
+                {
+                    Refuse(stageAt, null, "Every where comes before the first sort.");
+                    continue;
+                }
+
+                Stage(stage, kind, stageAt);
+            }
+        }
+
+        private void Stage(TargetStage stage, TargetKind kind, string at)
+        {
+            var (name, field) = stage switch
+            {
+                WhereNumber where => (where.Property, "where"),
+                WhereTag tag => (tag.Property, "where"),
+                SortBy sort => (sort.Property, "sort"),
+                _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "A stage no picker reads."),
+            };
+            if (kind.Property(name) is not { } property)
+            {
+                Refuse(at, field, $"{kind.Label} has no '{name}'.");
+                return;
+            }
+
+            switch (stage)
+            {
+                case WhereNumber where when property.Type != PropertyType.Number:
+                    Refuse(at, field, $"'{name}' is a tag: it is compared with a value, = or !=.");
+                    break;
+                case WhereNumber where when name == TargetProperties.Locks.Id:
+                    if (where.Amount is < 0 or > MostLocks)
+                    {
+                        Refuse(at, "amount", $"A count of locks is 0 to {MostLocks}, not {where.Amount}.");
+                    }
+
+                    break;
+                case WhereNumber where when property.Milli:
+                    Amount(where.Amount, at);
+                    break;
+                case WhereNumber where:
+                    if (where.Amount is < 0 or > MostAmount / Units.MilliPerUnit)
+                    {
+                        Refuse(at, "amount", $"A count is 0 to {MostAmount / Units.MilliPerUnit}.");
+                    }
+
+                    break;
+                case WhereTag when property.Type != PropertyType.Tag:
+                    Refuse(at, field, $"'{name}' is a number: it is compared with an amount.");
+                    break;
+                case WhereTag tag when tag.Compare is not (Comparison.Equal or Comparison.NotEqual):
+                    Refuse(at, "compare", "A tag is compared with = or !=.");
+                    break;
+                case WhereTag tag when !property.Values.Contains(tag.Value):
+                    Refuse(at, "tag", $"'{name}' is one of {string.Join(", ", property.Values)}, not '{tag.Value}'.");
+                    break;
+                case SortBy when property.Type != PropertyType.Number:
+                    Refuse(at, field, $"'{name}' is a tag, and a tag has no order to sort by.");
                     break;
             }
         }

@@ -140,20 +140,45 @@ public static class RuleText
         LoadJob => "load what job needs",
         UnloadThis => "unload this",
         SetTarget target => Words(target),
+        TargetStage stage => Words(stage, null),
         ReturnToCraft => "return to craft",
         Branch branch => $"if {Words(branch.If, catalog)}",
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step with no words."),
     };
 
-    /// <summary>A job's size in words: <c>2</c>, <c>min(need, 10)</c> or <c>all</c>.</summary>
-    /// <summary><c>target = nearest rock</c>, and <c>with locks &lt; 1</c> when it filters.</summary>
+    /// <summary><c>target = rock</c>: the kind alone, by its id, which is the program's word for it. Its stages are lines of their own.</summary>
     public static string Words(SetTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        var rock = $"target = {(target.Selector == RockSelector.Nearest ? "nearest" : "farthest")} rock";
-        return target.Locks is { } locks ? $"{rock} with locks {Symbol(locks.Compare)} {Number(locks.Count)}" : rock;
+        return $"target = {target.Kind}";
     }
 
+    /// <summary>
+    /// A stage in words: <c>where load &gt; 1,000 kg</c>, <c>where role != repair</c>, <c>sort by locks low first</c>. A
+    /// number is written in its property's unit, which <paramref name="kind"/> says; without one only the engine's own
+    /// properties have a unit to give, and any other amount is written as the bare number it is.
+    /// </summary>
+    public static string Words(TargetStage stage, TargetKind? kind)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+        return stage switch
+        {
+            WhereNumber where => $"where {where.Property} {Symbol(where.Compare)} {Amount(where.Amount, Property(where.Property, kind))}",
+            WhereTag tag => $"where {tag.Property} {Symbol(tag.Compare)} {tag.Value}",
+            SortBy sort => $"sort by {sort.Property} {(sort.Order == SortOrder.Low ? "low" : "high")} first",
+            _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "A stage with no words."),
+        };
+    }
+
+    private static TargetProperty? Property(string id, TargetKind? kind) =>
+        kind?.Property(id) ?? TargetProperties.Derived.FirstOrDefault(p => p.Id == id);
+
+    private static string Amount(long amount, TargetProperty? property) =>
+        property is { Milli: true, Unit: { } unit }
+            ? $"{(amount / Units.MilliPerUnit).ToString("N0", CultureInfo.InvariantCulture)} {unit}"
+            : Number(amount);
+
+    /// <summary>A job's size in words: <c>2</c>, <c>min(need, 10)</c> or <c>all</c>.</summary>
     public static string Words(JobSize size) => size.Kind switch
     {
         SizeKind.Batches => Number(size.Batches),
@@ -171,6 +196,16 @@ public static class RuleText
             if (steps[i] is Branch branch)
             {
                 WriteIf(branch, at, "if", indent, catalog, lines);
+            }
+            else if (steps[i] is SetTarget target)
+            {
+                lines.Add(new ProgramLine(indent + Words(target), at));
+                var kind = catalog.TargetKind(target.Kind);
+                var stages = ProgramPath.List(at, ProgramPath.Stages);
+                for (var j = 0; j < target.Stages.Count; j++)
+                {
+                    lines.Add(new ProgramLine(indent + Indent + Words(target.Stages[j], kind), ProgramPath.At(stages, j)));
+                }
             }
             else
             {

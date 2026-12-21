@@ -26,14 +26,8 @@ public enum SlotUse
     Percent,
     Size,
 
-    /// <summary>Which rock a target takes: nearest or farthest.</summary>
-    Rock,
-
-    /// <summary>Whether a target filters by locks: the toggle that shows or hides the two controls after it.</summary>
-    Filter,
-
-    /// <summary>How many other bots' locks a target compares with, 0 to <see cref="ProgramCheck.MostLocks"/>.</summary>
-    Locks,
+    /// <summary>The kind of thing a target takes, of those the bot's item lists (target picker spec, Decision 2).</summary>
+    Kind,
 }
 
 /// <summary>One thing a list offers: what it is stored as, and what the player reads.</summary>
@@ -62,14 +56,20 @@ public static class ProgramBlocks
     private static readonly IReadOnlyList<SlotOption> Comparisons =
         Enum.GetValues<Comparison>().Select(c => new SlotOption(c.ToString(), RuleText.Symbol(c))).ToList();
 
-    private static readonly IReadOnlyList<SlotOption> Rocks =
-        Enum.GetValues<RockSelector>().Select(r => new SlotOption(r.ToString(), r.ToString().ToLowerInvariant())).ToList();
+    /// <summary>
+    /// What a fresh target picks, so a target dropped as it comes flies as Nearest Rock does (target picker spec,
+    /// Decision 4): with no sort it would take the lowest-numbered thing, which reads as no choice at all.
+    /// </summary>
+    public static IReadOnlyList<TargetStage> FreshStages => new TargetStage[] { new SortBy(TargetProperties.Distance.Id, SortOrder.Low) };
 
-    /// <summary>The filter's toggle: off, or on with the comparison and count after it.</summary>
-    private static readonly IReadOnlyList<SlotOption> Filters = new[] { new SlotOption(NoFilter, "any rock"), new SlotOption(LocksOn, "with locks") };
-
-    private const string NoFilter = "None";
-    private const string LocksOn = "Locks";
+    /// <summary>The kinds a bot's item lists, in its order, which its TARGET offers and nothing else.</summary>
+    public static IReadOnlyList<TargetKind> KindsFor(ProgramFor program, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return program.Bot is { } bot && catalog.Item(bot)?.Targets is { } targets
+            ? targets.Select(catalog.TargetKind).OfType<TargetKind>().ToList()
+            : Array.Empty<TargetKind>();
+    }
 
     /// <summary>
     /// The blocks for a type of facility or bot, questions first, each filled in with values that can run. A bot is
@@ -81,14 +81,19 @@ public static class ProgramBlocks
         ArgumentNullException.ThrowIfNull(catalog);
         if (program.IsBot)
         {
-            return new[]
+            var bot = new List<ProgramBlock>
             {
-                new ProgramBlock("this has no target", null, Asking(Fact.HasNoTarget)),
-                new ProgramBlock("this carries cargo", null, Asking(Fact.CarriesCargo)),
-                new ProgramBlock("this is at the craft", null, Asking(Fact.AtCraft)),
-                new ProgramBlock("= [nearest|farthest] rock [with locks [cmp] [n]]", RuleKind.Target, new SetTarget(RockSelector.Nearest, null)),
-                new ProgramBlock("to craft", RuleKind.Return, new ReturnToCraft()),
+                new("this has no target", null, Asking(Fact.HasNoTarget)),
+                new("this carries cargo", null, Asking(Fact.CarriesCargo)),
+                new("this is at the craft", null, Asking(Fact.AtCraft)),
             };
+            if (KindsFor(program, catalog) is [var first, ..])
+            {
+                bot.Add(new ProgramBlock("= [kind]", RuleKind.Target, new SetTarget(first.Id, FreshStages)));
+            }
+
+            bot.Add(new ProgramBlock("to craft", RuleKind.Return, new ReturnToCraft()));
+            return bot;
         }
 
         var type = program.Facility!.Value;
@@ -176,13 +181,7 @@ public static class ProgramBlocks
         var type = program.Facility ?? default;
         return Uses(step).Select(use => (step, use) switch
         {
-            (SetTarget target, SlotUse.Rock) =>
-                new BlockSlot(use, "=", "rock", target.Selector.ToString(), 0, 0, 0, null, Rocks),
-            (SetTarget target, SlotUse.Filter) =>
-                new BlockSlot(use, "", "", target.Locks is null ? NoFilter : LocksOn, 0, 0, 0, null, Filters),
-            (SetTarget { Locks: { } locks }, SlotUse.Comparison) => Compare("", locks.Compare),
-            (SetTarget { Locks: { } locks }, _) =>
-                new BlockSlot(use, "", "", "", locks.Count, 0, ProgramCheck.MostLocks, null, NoOptions),
+            (SetTarget target, _) => new BlockSlot(use, "=", "", target.Kind.Value, 0, 0, 0, null, Kinds(target.Kind)),
             (Branch { If: NeedIs need }, SlotUse.Item) => Item("need", "", need.Item, Products(type, snapshot, catalog)),
             (Branch { If: NeedIs need }, SlotUse.Comparison) => Compare("", need.Compare),
             (Branch { If: NeedIs need }, _) => Amount(need.Item, need.Amount),
@@ -208,6 +207,13 @@ public static class ProgramBlocks
         BlockSlot Item(string lead, string trail, ItemId value, IReadOnlyList<ItemId> offered) => new(
             SlotUse.Item, lead, trail, value.Value, 0, 0, 0, null,
             (offered.Contains(value) ? offered : offered.Prepend(value)).Select(i => new SlotOption(i.Value, RuleText.Name(i, catalog))).ToList());
+
+        // What the target already names is offered even when the bot no longer lists it, as an item is above.
+        IReadOnlyList<SlotOption> Kinds(TargetKindId named)
+        {
+            var offered = KindsFor(program, catalog).Select(k => new SlotOption(k.Id.Value, k.Label.ToLowerInvariant())).ToList();
+            return offered.Any(o => o.Id == named.Value) ? offered : offered.Prepend(new SlotOption(named.Value, named.Value)).ToList();
+        }
 
         BlockSlot Amount(ItemId item, long milliUnits) => new(
             SlotUse.Amount, "", "", "", milliUnits / Units.MilliPerUnit, 0, ProgramCheck.MostAmount / Units.MilliPerUnit,
@@ -242,17 +248,8 @@ public static class ProgramBlocks
             _ => throw new InvalidOperationException($"{step} has no controls."),
         };
 
-        // The filter's toggle keeps a filter's numbers while it is on, and starts one at "nobody else is here".
-        SetTarget Targeted(SetTarget target) => use switch
-        {
-            SlotUse.Rock => target with { Selector = Enum.Parse<RockSelector>(value ?? throw new ArgumentNullException(nameof(value))) },
-            SlotUse.Filter => target with
-            {
-                Locks = value == LocksOn ? target.Locks ?? new LocksFilter(Comparison.LessThan, 1) : null,
-            },
-            SlotUse.Comparison => target with { Locks = target.Locks!.Value with { Compare = Compared() } },
-            _ => target with { Locks = target.Locks!.Value with { Count = (int)Math.Clamp(number, 0, ProgramCheck.MostLocks) } },
-        };
+        SetTarget Targeted(SetTarget target) =>
+            target with { Kind = new TargetKindId(value ?? throw new ArgumentNullException(nameof(value))) };
 
         RuleCondition Asked(RuleCondition condition) => (condition, use) switch
         {
@@ -297,8 +294,7 @@ public static class ProgramBlocks
         TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
         TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Batches },
         LoadJob { Item: not null } => new[] { SlotUse.Item },
-        SetTarget { Locks: null } => new[] { SlotUse.Rock, SlotUse.Filter },
-        SetTarget => new[] { SlotUse.Rock, SlotUse.Filter, SlotUse.Comparison, SlotUse.Locks },
+        SetTarget => new[] { SlotUse.Kind },
         _ => Array.Empty<SlotUse>(),
     };
 

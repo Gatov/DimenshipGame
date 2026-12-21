@@ -24,7 +24,7 @@ internal static class FieldVessel
 
     public static WorldBuilder Builder(long bots = 2_000) =>
         new WorldBuilder()
-            .Item(Miner, holdCapacity: 1_000_000, bot: true, speed: 10_000)
+            .Item(Miner, holdCapacity: 1_000_000, bot: true, speed: 10_000, targets: new[] { new TargetKindId("rock") })
             .Item(MatterMix, holdCapacity: 100_000_000)
             .Storage(WorldBuilder.Hold)
             .Storage(PadHold)
@@ -46,7 +46,7 @@ internal static class FieldVessel
         new ProgramRule(RuleKind.Target, new RuleStep[]
         {
             new Branch(new FactHolds(Fact.HasNoTarget),
-                new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)) }, null),
+                new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),
         }),
     };
 

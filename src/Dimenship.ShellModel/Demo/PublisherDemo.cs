@@ -264,15 +264,15 @@ public static class PublisherDemo
         snapshot.LaunchPrograms.TryGetValue(new ItemId(ExtractionBot), out var id) && id.IsWritten ? snapshot.Program(id) : null;
 
     /// <summary>
-    /// Whether a program's TARGET skips a rock another bot has taken: a <c>target</c> anywhere in it whose locks filter
-    /// lets a rock through at 0 locks and at no count above, as <c>with locks &lt; 1</c> and <c>with locks = 0</c> do.
+    /// Whether a program's TARGET skips a rock another bot has taken: a <c>target</c> anywhere in it with a locks stage
+    /// that lets a rock through at 0 locks and at no count above, as <c>where locks &lt; 1</c> and <c>where locks = 0</c> do.
     /// Anywhere and not only first, as the pad lesson takes <c>unload this</c> under an <c>if</c>: a lesson that refused
     /// a more careful program would teach that it was wrong.
     /// </summary>
     internal static bool SkipsTakenRocks(FacilityProgram program) =>
-        ProgramPath.Any(program.Rules, step => step is SetTarget { Locks: { } locks }
-            && RuleRunner.Compares(0, locks.Compare, locks.Count)
-            && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Count)));
+        ProgramPath.Any(program.Rules, step => step is SetTarget target && target.Stages.Any(stage => stage is WhereNumber { Property: "locks" } locks
+            && RuleRunner.Compares(0, locks.Compare, locks.Amount)
+            && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Amount))));
 
     /// <summary>
     /// The trips the lesson asks for: two Extraction Bots to the Shallow Rift, both on the program the bot launches with

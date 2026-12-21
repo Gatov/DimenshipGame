@@ -376,8 +376,8 @@ public sealed record SiteRun(
 
             // The rules are read every tick, but a target is kept until its rock is gone or a RETURN action drops it
             // (spec Decision 2): a TARGET action reached while one is held changes nothing. Choosing again would turn an
-            // unconditional "target = farthest rock" into a bot that flies between the ends of the field, because the
-            // farthest rock from where it stands flips on each arrival, and it would land nothing.
+            // unconditional "target = rock / sort by distance high first" into a bot that flies between the ends of the
+            // field, because the farthest rock from where it stands flips on each arrival, and it would land nothing.
             var reached = RuleRunner.Run(bot.Program, RuleKind.Target, readings).Step;
             if (reached is SetTarget target && bot.Target is null)
             {
@@ -422,11 +422,20 @@ public sealed record SiteRun(
             }
         }
 
-        /// <summary>The rock a TARGET action names, from where the bot stands, or null when none answers it.</summary>
+        /// <summary>
+        /// The rock a TARGET action picks, or null when none is left (target picker spec, Decision 3). Each rock that can
+        /// still be targeted is a candidate numbered as the field numbers it, with its distance from where the bot stands
+        /// (mm, the milli-unit of m), its locks (the <b>other</b> bots targeting it, so a bot alone on a rock reads 0) and
+        /// its load; <see cref="TargetPicker"/> does the rest. A target of another kind than the field's matches nothing.
+        /// </summary>
         private int? Choose(Bot bot, SetTarget target)
         {
-            int? best = null;
-            var bestDistance = 0L;
+            if (target.Kind != _field.Kind)
+            {
+                return null;
+            }
+
+            var candidates = new List<TargetCandidate>();
             for (var k = 1; k <= _field.Rocks.Count; k++)
             {
                 if (!Targetable(k))
@@ -434,24 +443,24 @@ public sealed record SiteRun(
                     continue;
                 }
 
-                if (target.Locks is { } filter
-                    && !RuleRunner.Compares(_bots.Count(o => o != bot && o.Target == k), filter.Compare, filter.Count))
+                var rock = k;
+                var numbers = new Dictionary<string, long>
                 {
-                    continue;
+                    [TargetProperties.Distance.Id] = Math.Abs(Position(rock) - Position(bot.At)),
+                    [TargetProperties.Locks.Id] = _bots.Count(o => o != bot && o.Target == rock),
+                };
+                foreach (var carried in Rock.Carried)
+                {
+                    numbers[carried] = _field.Rocks[rock - 1].Number(carried)!.Value;
                 }
 
-                var distance = Math.Abs(Position(k) - Position(bot.At));
-                var better = best is null
-                    || (target.Selector == RockSelector.Nearest ? distance < bestDistance : distance > bestDistance);
-                if (better)
-                {
-                    best = k;
-                    bestDistance = distance;
-                }
+                candidates.Add(new TargetCandidate(rock, numbers, NoTags));
             }
 
-            return best;
+            return TargetPicker.Pick(target.Stages, candidates);
         }
+
+        private static readonly IReadOnlyDictionary<string, string> NoTags = new Dictionary<string, string>();
 
         private void Start(Bot bot, long tick, Doing doing, int to, long ticks)
         {

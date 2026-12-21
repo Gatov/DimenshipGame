@@ -16,7 +16,14 @@ public sealed class BotProgramTests
 {
     private static readonly ItemId ExtractionBot = new("extraction_bot");
 
+    private static readonly TargetKindId Rock = new("rock");
+
     private static FacilityProgram NearestRock => Shipped.Catalog.Program(new ProgramId("nearest_rock"))!;
+
+    private static SetTarget Nearest => new(Rock, new TargetStage[] { new SortBy("distance", SortOrder.Low) });
+
+    private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules) =>
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds);
 
     [Test]
     public void NearestRock_Ships_ForTheExtractionBot_AndPrintsAsTheSpecShowsIt()
@@ -29,19 +36,23 @@ public sealed class BotProgramTests
             "  return to craft",
             "RULE 2: TARGET",
             "if this has no target",
-            "  target = nearest rock",
+            "  target = rock",
+            "    sort by distance low first",
         }));
     }
 
     [Test]
-    public void TheLocksFilter_RoundTripsThroughJson()
+    public void ATargetsStages_RoundTripThroughJson()
     {
         var rules = new[]
         {
             new ProgramRule(RuleKind.Target, new RuleStep[]
             {
                 new Branch(new FactHolds(Fact.HasNoTarget),
-                    new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)) }, null),
+                    new RuleStep[]
+                    {
+                        new SetTarget(Rock, new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }),
+                    }, null),
             }),
         };
 
@@ -49,15 +60,20 @@ public sealed class BotProgramTests
 
         Assert.That(read[0].Body[0], Is.EqualTo(rules[0].Body[0]).Using<RuleStep>(SameStep));
         var program = new FacilityProgram(new ProgramId("user:1"), "Spread Out", ProgramFor.OfBot(ExtractionBot), read);
-        Assert.That(RuleText.Lines(program, Shipped.Catalog)[^1].Text, Is.EqualTo("  target = nearest rock with locks < 1"));
+        Assert.That(RuleText.Lines(program, Shipped.Catalog).Skip(2).Select(l => l.Text), Is.EqualTo(new[]
+        {
+            "  target = rock",
+            "    where locks < 1",
+            "    sort by distance low first",
+        }));
     }
 
     [Test]
     public void ATargetStep_IsRefused_InAFactoryProgram()
     {
-        var rules = new[] { new ProgramRule(RuleKind.Job, new RuleStep[] { new SetTarget(RockSelector.Nearest, null) }) };
+        var rules = new[] { new ProgramRule(RuleKind.Job, new RuleStep[] { Nearest }) };
 
-        Assert.That(ProgramCheck.Faults(FacilityType.Factory, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All), Is.Not.Empty);
+        Assert.That(Faults(FacilityType.Factory, rules), Is.Not.Empty);
     }
 
     [Test]
@@ -68,11 +84,11 @@ public sealed class BotProgramTests
             new ProgramRule(RuleKind.Target, new RuleStep[]
             {
                 new Branch(new NeedIs(DefaultVessel.BasicMetals, Comparison.GreaterThan, 0),
-                    new RuleStep[] { new SetTarget(RockSelector.Nearest, null) }, null),
+                    new RuleStep[] { Nearest }, null),
             }),
         };
 
-        var faults = ProgramCheck.Faults(ProgramFor.OfBot(ExtractionBot), rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All);
+        var faults = Faults(ProgramFor.OfBot(ExtractionBot), rules);
 
         Assert.That(faults.Select(f => f.Path), Does.Contain("rules[0].body[0].if"));
     }
@@ -82,10 +98,13 @@ public sealed class BotProgramTests
     {
         var rules = new[]
         {
-            new ProgramRule(RuleKind.Target, new RuleStep[] { new SetTarget(RockSelector.Farthest, new LocksFilter(Comparison.LessThan, 9)) }),
+            new ProgramRule(RuleKind.Target, new RuleStep[]
+            {
+                new SetTarget(Rock, new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 9) }),
+            }),
         };
 
-        Assert.That(ProgramCheck.Faults(ProgramFor.OfBot(ExtractionBot), rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All), Is.Not.Empty);
+        Assert.That(Faults(ProgramFor.OfBot(ExtractionBot), rules).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].stages[0].amount" }));
     }
 
     [Test]
@@ -94,7 +113,7 @@ public sealed class BotProgramTests
         Assert.That(RuleRunner.Run(NearestRock, RuleKind.Return, new Facts(Fact.CarriesCargo)).Step, Is.InstanceOf<ReturnToCraft>());
         Assert.That(RuleRunner.Run(NearestRock, RuleKind.Return, new Facts()).Step, Is.Null);
         Assert.That(RuleRunner.Run(NearestRock, RuleKind.Target, new Facts(Fact.HasNoTarget)).Step,
-            Is.EqualTo(new SetTarget(RockSelector.Nearest, null)));
+            Is.EqualTo(Nearest));
     }
 
     private static bool SameStep(RuleStep a, RuleStep b) =>

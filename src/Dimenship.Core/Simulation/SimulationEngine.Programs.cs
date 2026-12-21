@@ -162,7 +162,7 @@ public sealed partial class SimulationEngine
 
     private void RequireRules(ProgramFor type, IReadOnlyList<ProgramRule> rules)
     {
-        if (ProgramCheck.Faults(type, rules, Catalog.Items, Catalog.Schematics.All).FirstOrDefault() is { } fault)
+        if (ProgramCheck.Faults(type, rules, Catalog.Items, Catalog.Schematics.All, Catalog.TargetKinds).FirstOrDefault() is { } fault)
         {
             throw new ArgumentException($"{fault.Path}: {fault.Message}");
         }

@@ -52,7 +52,9 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 9 is the world in which every facility runs rules (facility programs spec): the
+    /// The format's version. Version 11 is the one in which a bot's target is a kind and the stages that pick one
+    /// (target picker spec): a version 10 crew or player program says <c>nearest rock with locks</c>, which no step
+    /// reads now, and is refused rather than translated. Version 10 added each mission's crew and bays. Version 9 is the world in which every facility runs rules (facility programs spec): the
     /// player's programs, a room's waiting job, and no batch size of the room's own. Version 8 was the one in which
     /// reactors run on need: a reactor's batch may be for a job no order owns. Version 7 carried the room programs: the orders and
     /// their rank, each room's program, batch size, batch and scrap waiting, and what each kernel haul is
@@ -61,7 +63,7 @@ public static class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(
@@ -1908,7 +1910,7 @@ public static class WorldSave
                 continue;
             }
 
-            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All)
+            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds)
                 .Select(f => new SaveError($"programs[{i}].{f.Path}", f.Message)));
         }
 
@@ -2057,7 +2059,7 @@ public static class WorldSave
             for (var j = 0; j < mission.Crew.Count; j++)
             {
                 var flown = mission.Crew[j];
-                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All)
+                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds)
                     .Select(f => new SaveError($"{at}.crew[{j}].{f.Path}", f.Message)));
                 if (!flown.For.IsBot || mission.Manifest.All(a => a.Item != flown.For.Bot))
                 {

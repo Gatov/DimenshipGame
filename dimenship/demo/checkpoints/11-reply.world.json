@@ -1,5 +1,5 @@
 {
-  "saveVersion": 10,
+  "saveVersion": 11,
   "contentVersion": "0.3.0",
   "savedAtTick": 1644,
   "state": {
@@ -5540,7 +5540,13 @@
                       "if": "no_target",
                       "then": [
                         {
-                          "target": "nearest"
+                          "target": "rock",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -5618,7 +5624,13 @@
                       "if": "no_target",
                       "then": [
                         {
-                          "target": "nearest"
+                          "target": "rock",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -5651,7 +5663,13 @@
                       "if": "no_target",
                       "then": [
                         {
-                          "target": "nearest"
+                          "target": "rock",
+                          "stages": [
+                            {
+                              "sort": "distance",
+                              "order": "low"
+                            }
+                          ]
                         }
                       ]
                     }

@@ -236,8 +236,9 @@ public static class DemoPlaythrough
 
             screen.See(engine.Snapshot);
             screen.PickBot(ExtractionBot);
-            var target = ProgramPath.All(screen.Draft!.Rules).First(s => s.Step is SetTarget).Path;
-            Do("give the target a locks filter", screen.Edit(e => e.Replace(target, new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)))));
+            var (target, _, step) = ProgramPath.All(screen.Draft!.Rules).First(s => s.Step is SetTarget);
+            Do("give the target a locks filter", screen.Edit(e => e.Replace(target, new SetTarget(((SetTarget)step).Kind,
+                new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }))));
             Do("apply the program", screen.Apply());
             Settle();
         }

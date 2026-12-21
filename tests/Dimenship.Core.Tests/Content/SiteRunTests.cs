@@ -45,7 +45,7 @@ public class SiteRunTests
             new ProgramRule(RuleKind.Target, new RuleStep[]
             {
                 SpecPrograms.If(new FactHolds(Fact.HasNoTarget),
-                    new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)) }),
+                    new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }),
             }),
         },
     };
@@ -107,6 +107,91 @@ public class SiteRunTests
         Assert.That(run.Bots[1][0], Is.EqualTo(new BotLeg(LegKind.Fly, 0, 9, 0, 2, 0)));
     }
 
+    private static FacilityProgram Sorted(params TargetStage[] stages) => NearestRock with
+    {
+        Rules = new[]
+        {
+            NearestRock.Rules[0],
+            new ProgramRule(RuleKind.Target, new RuleStep[]
+            {
+                SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), stages) }),
+            }),
+        },
+    };
+
+    private static FacilityProgram FreeFirst => Sorted(new SortBy("locks", SortOrder.Low), new SortBy("distance", SortOrder.Low));
+
+    /// <summary>
+    /// The target picker's lesson (target picker spec, Decision 4): preferring the rock with the fewest locks, then the
+    /// nearest, flies the Rift as skipping a taken rock did, since a free rock is always left there.
+    /// </summary>
+    [Test]
+    public void SortByLocks_ThenDistance_SpreadsTwoBots_AsTheLocksFilterDid()
+    {
+        var run = Run(8000000, FreeFirst, FreeFirst);
+
+        Assert.That(run, Is.EqualTo(Run(8000000, SpreadOut, SpreadOut)));
+        Assert.That(run.WorkTicks, Is.EqualTo(86));
+        Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.HoldFull }));
+    }
+
+    /// <summary>
+    /// Where a filter leaves a bot with nothing once every rock is taken, a sort still answers: on two rocks, the third
+    /// bot goes to the nearer taken rock and waits there to cut it, where under the filter it never leaves the craft.
+    /// </summary>
+    [Test]
+    public void ThreeBots_OnTheSort_TheThirdWaitsAtATakenRock_RatherThanIdling()
+    {
+        var field = new RockField(new TargetKindId("rock"), new[] { new Rock(60000, 2000000), new Rock(85000, 2000000) }, 16, 2, 600);
+        var catalog = new WorldBuilder()
+            .Item(Bot, bot: true, speed: 10000)
+            .Item(MatterMix)
+            .Stratum(new StratumId("pair"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
+                new ItemAmount(MatterMix, 4000000), transitTicks: 25, field, botLimit: 3)
+            .Catalog();
+        var dock = new FacilityArchetype(
+            new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", 8000000, 3);
+
+        SiteRun Three(FacilityProgram program) => SiteRun.Of(catalog.Stratum(new StratumId("pair"))!, dock,
+            Enumerable.Repeat(new CrewMember(Bot, program), 3).ToList(), catalog);
+
+        var sorted = Three(FreeFirst);
+        Assert.That(sorted.Report.Select(n => (n.Kind, n.Bay, n.Rock)), Does.Contain((RunNoteKind.Waited, 3, 1)));
+        Assert.That(sorted.Report.Select(n => n.Kind), Has.No.Member(RunNoteKind.NoRockMatched));
+        Assert.That(Three(SpreadOut).Report.Select(n => (n.Kind, n.Bay)), Does.Contain((RunNoteKind.NeverMatched, 3)), "the filter leaves bay 3 nothing, and it never leaves");
+    }
+
+    /// <summary>High first is the other end of the same key: every bot after the first goes where most bots already are.</summary>
+    [Test]
+    public void SortByLocksHighFirst_SendsTwoBotsToOneRock()
+    {
+        var run = Run(8000000, NearestRock, Sorted(new SortBy("locks", SortOrder.High), new SortBy("distance", SortOrder.Low)));
+
+        Assert.That(run.Report, Does.Contain(new RunNote(RunNoteKind.Waited, 2, 1, 1, 16, 0)));
+    }
+
+    /// <summary>A kind other than the field's matches nothing, and the report says the bot's target matched no rock.</summary>
+    [Test]
+    public void ATargetOfAnotherKind_MatchesNoRock()
+    {
+        var gas = NearestRock with
+        {
+            Rules = new[]
+            {
+                NearestRock.Rules[0],
+                new ProgramRule(RuleKind.Target, new RuleStep[]
+                {
+                    SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("gas"), Array.Empty<TargetStage>()) }),
+                }),
+            },
+        };
+
+        var run = Run(8000000, gas);
+
+        Assert.That(run.Landed, Is.EqualTo(0));
+        Assert.That(run.Report.Select(n => (n.Kind, n.Bay)), Does.Contain((RunNoteKind.NeverMatched, 1)));
+    }
+
     [Test]
     public void OneBot_OnSpreadOut_IsOneBotOnNearestRock()
     {
@@ -141,7 +226,7 @@ public class SiteRunTests
 
     /// <summary>
     /// A target is kept until its rock is gone, or a RETURN action drops it (spec Decision 2). A TARGET action with no
-    /// condition above it is reached every tick; were it to choose again, "farthest from where the bot stands" would
+    /// condition above it is reached every tick; were it to choose again, "sort by distance high first" from where the bot stands would
     /// flip on each arrival and the bot would fly between the ends of the field for the whole work limit, landing
     /// nothing (final review, Important 2). Kept, the bot cuts the farthest rock first.
     /// </summary>
@@ -153,7 +238,7 @@ public class SiteRunTests
             Rules = new[]
             {
                 NearestRock.Rules[0],
-                new ProgramRule(RuleKind.Target, new RuleStep[] { new SetTarget(RockSelector.Farthest, null) }),
+                new ProgramRule(RuleKind.Target, new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.High) }) }),
             },
         };
 
@@ -318,7 +403,7 @@ public class SiteRunTests
             new ProgramRule(RuleKind.Target, new RuleStep[]
             {
                 SpecPrograms.If(new FactHolds(Fact.HasNoTarget),
-                    new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(compare, count)) }),
+                    new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", compare, count), new SortBy("distance", SortOrder.Low) }) }),
             }),
         },
     };

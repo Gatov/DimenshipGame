@@ -237,7 +237,7 @@ public sealed class JsonContentSource : IContentSource
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, errors);
+        var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, errors);
 
         return new ContentCatalog(
             version,
@@ -395,7 +395,7 @@ public sealed class JsonContentSource : IContentSource
     /// </summary>
     private static IReadOnlyList<FacilityProgram> LinkPrograms(
         ProgramsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics,
-        IReadOnlyList<FacilityArchetype> facilities, List<ContentError> errors)
+        IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var result = new List<FacilityProgram>();
         var seen = new HashSet<string>();
@@ -416,7 +416,7 @@ public sealed class JsonContentSource : IContentSource
             var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
             if (ProgramKindOf(dto.For, items, path, $"{at}.for", errors) is { } kind && rules is not null)
             {
-                errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics)
+                errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds)
                     .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));
                 if (errors.Count == before)
                 {
