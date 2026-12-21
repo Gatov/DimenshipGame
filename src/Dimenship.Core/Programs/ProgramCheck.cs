@@ -117,7 +117,7 @@ public static class ProgramCheck
         SetJob or TakeOrderedWork => RuleKind.Job,
         LoadJob => RuleKind.Load,
         UnloadThis => RuleKind.Unload,
-        SetTarget => RuleKind.Target,
+        SetTarget or TargetStage => RuleKind.Target,
         ReturnToCraft => RuleKind.Return,
         Branch => null,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no rule takes."),
