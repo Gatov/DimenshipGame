@@ -20,9 +20,9 @@ public class CheckpointChoiceTests
     {
         var entries = Entries();
 
-        foreach (var (beat, index) in PublisherDemo.Beats.Select((b, i) => (b, i)))
+        foreach (var (beat, index) in PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select((b, i) => (b, i)))
             Assert.That(CheckpointChoice.For(entries, beat.Id), Is.EqualTo(new CheckpointEntry(index, beat.Id)));
-        Assert.That(entries, Has.Count.EqualTo(PublisherDemo.Beats.Count));
+        Assert.That(entries, Has.Count.EqualTo(PublisherDemo.DemoBeatCount), "the campaign's lesson after the reply has none");
     }
 
     [Test]

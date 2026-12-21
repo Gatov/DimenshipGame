@@ -295,7 +295,23 @@ and the owner's to write.
 **Nothing here is built, planned or given a ticket until the demo as section 2 tells it, and the new evidence bot and its
 mission (#95), are done.** It extends the demo past Mara's reply.
 
-1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs.
+1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs. This first step is
+   built (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10): DIRECTIVE 8, straight after
+   Mara's reply, where the publisher's demo stops. Its briefing:
+
+   **Teach the miners to share the field**
+
+   *The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look
+   for a rock nobody has taken.*
+
+   | Step | Hint under it |
+   |---|---|
+   | The Extraction Bot launches with a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy. |
+   | It skips a rock another bot has taken | Change target = nearest rock to nearest rock with locks < 1, then press APPLY. |
+   | Two miners fly it | LAUNCH with two bots. The bays start on your program. |
+
+   The payoff is the trip's report: the first two-bot trip says BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT, and the
+   next one has no wait and lands sooner.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches
@@ -387,3 +403,5 @@ these are the ones that would change the most if the owner answers differently:
   he comes home months older and not years, and section 3.6 holds what comes after the demo.
 - 2026-12-20: the demo gains a beat after the first mining trip, in which the player writes their first program: the pad that
   unloads itself. The beats of section 2 after it are numbered one higher, and older entries here keep the numbers of their day.
+- 2026-12-21: section 3.6's first step is written and built: DIRECTIVE 8, *Teach the miners to share the field*, after
+  Mara's reply. The publisher's demo still ends on the reply; the campaign goes on to it.

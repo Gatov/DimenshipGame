@@ -54,7 +54,8 @@ public class RehearsalTests
     public void D1_CountsEveryBeatOnce()
     {
         Assert.That(RehearsalTargets.D1.SelectMany(t => t.BeatIds),
-            Is.EquivalentTo(PublisherDemo.Beats.Select(b => b.Id).Distinct()));
+            Is.EquivalentTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select(b => b.Id).Distinct()),
+            "the demo's beats, and not the campaign's lesson after the reply, which the rehearsal never plays");
     }
 
     [Test]

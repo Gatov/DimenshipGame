@@ -46,6 +46,14 @@ namespace Dimenship.ShellModel.Demo;
 /// which arrives <see cref="ReplyLagTicks"/> later whatever the player has done. In <c>reply</c>
 /// she takes the case, and the demo ends on it, because being believed is what the demo was for.
 /// </para>
+/// <para>
+/// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 8, is the first step of the month before the first hearing
+/// (<c>docs/Story v0.1.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
+/// wait at the first rock, and writes the Extraction Bot a program that skips a rock another bot has taken. The publisher's
+/// demo does not reach it: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and the
+/// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat
+/// follows the one before, so it opens whether or not the two-bot trip was flown; the wait is tuned so that it was.
+/// </para>
 /// </summary>
 public static class PublisherDemo
 {
@@ -64,6 +72,32 @@ public static class PublisherDemo
     // The second says where a rule comes from too: the first step ticks on any program of the player's, and one copied
     // by CLONE, or whose rule was taken out again, has none to drag into.
     private const string UnloadHint = "Drag the UNLOAD this block into the UNLOAD rule (+ ADD UNLOAD RULE makes one), then press APPLY.";
+
+    // The campaign's lesson after the reply (mining bot programs spec, Decision 10), its three hints shown as the pad
+    // lesson's are: each under its step, and all of them behind HINT.
+    private const string OwnMinerHint = "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy.";
+    private const string LocksHint = "Change target = nearest rock to nearest rock with locks < 1, then press APPLY.";
+    private const string TwoMinersHint = "LAUNCH with two bots. The bays start on your program.";
+
+    /// <summary>
+    /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c>, the lesson
+    /// after it, but a presenter, the rehearsal's autopilot and the demo's checkpoints all stop here.
+    /// </summary>
+    public const string DemoEnds = "reply";
+
+    /// <summary>How many of <see cref="Beats"/> are the publisher's demo, the first of them up to <see cref="DemoEnds"/>.</summary>
+    public static int DemoBeatCount => Beats.Select(b => b.Id).ToList().IndexOf(DemoEnds) + 1;
+
+    /// <summary>
+    /// Whether the publisher's demo is over: the director has gone past <see cref="DemoEnds"/>, or finished. The overlay's
+    /// glance reads it as finished, so the autopilot ends its rehearsal there and the presenter's closing beat is the
+    /// reply, whatever the campaign does after it.
+    /// </summary>
+    public static bool DemoIsOver(DemoDirector director)
+    {
+        ArgumentNullException.ThrowIfNull(director);
+        return director.Stage == DirectorStage.Finished || director.Index >= DemoBeatCount;
+    }
 
     /// <summary>The beats, in the order the director walks them.</summary>
     public static IReadOnlyList<Beat> Beats { get; } = new[]
@@ -157,6 +191,18 @@ public static class PublisherDemo
             "demo/launch_pad.svg"),
 
         Chat("reply", StoryChats.Reply),
+
+        // The campaign goes on past the demo's end (DemoEnds): the month before the first hearing, Story section 3.6, item 1.
+        Directive(8, "share_field", "Teach the miners to share the field",
+            new[] { "The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look for a rock nobody has taken." },
+            new[]
+            {
+                new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),
+                new Objective("It skips a rock another bot has taken", d => OwnMinerProgram(d.Snapshot) is { } program && SkipsTakenRocks(program), Hint: LocksHint),
+                new Objective("Two miners fly it", d => SharedFieldTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
+            },
+            $"{OwnMinerHint} {LocksHint} {TwoMinersHint}",
+            "missions/scenes/shallow_rift.svg"),
     };
 
     /// <summary>
@@ -212,6 +258,31 @@ public static class PublisherDemo
 
     /// <summary>A director for the demo: the one place the shell, the playthrough and the recorder get theirs, so none of them can walk another list.</summary>
     public static DemoDirector CreateDirector() => new(Beats);
+
+    /// <summary>The program the Extraction Bot launches with, if the player wrote it; one written and not set is null.</summary>
+    private static FacilityProgram? OwnMinerProgram(WorldSnapshot snapshot) =>
+        snapshot.LaunchPrograms.TryGetValue(new ItemId(ExtractionBot), out var id) && id.IsWritten ? snapshot.Program(id) : null;
+
+    /// <summary>
+    /// Whether a program's TARGET skips a rock another bot has taken: a <c>target</c> anywhere in it whose locks filter
+    /// lets a rock through at 0 locks and at no count above, as <c>with locks &lt; 1</c> and <c>with locks = 0</c> do.
+    /// Anywhere and not only first, as the pad lesson takes <c>unload this</c> under an <c>if</c>: a lesson that refused
+    /// a more careful program would teach that it was wrong.
+    /// </summary>
+    internal static bool SkipsTakenRocks(FacilityProgram program) =>
+        ProgramPath.Any(program.Rules, step => step is SetTarget { Locks: { } locks }
+            && RuleRunner.Compares(0, locks.Compare, locks.Count)
+            && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Count)));
+
+    /// <summary>
+    /// The trips the lesson asks for: two Extraction Bots to the Shallow Rift, both on the program the bot launches with
+    /// now, which the lesson's second step has made one that shares the field. A trip flown before that program was
+    /// written cannot name it, so no earlier trip counts.
+    /// </summary>
+    internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) =>
+        OwnMinerProgram(snapshot) is { } program && SkipsTakenRocks(program)
+            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c == program.Id))
+            : Enumerable.Empty<MissionState>();
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>
     private static IEnumerable<MissionState> CorridorTrips(WorldSnapshot snapshot) =>

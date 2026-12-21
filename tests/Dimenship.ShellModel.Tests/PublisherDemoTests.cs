@@ -17,23 +17,25 @@ namespace Dimenship.ShellModel.Tests;
 public class PublisherDemoTests
 {
     [Test]
-    public void TheDemo_HasItsTwelveBeats_InOrder()
+    public void TheDemo_HasItsTwelveBeats_InOrder_AndTheCampaignsLessonAfterThem()
     {
         var beats = PublisherDemo.Beats;
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
             "intro", "build_pad", "extraction_bot", "rift", "automate_pad", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "reply",
+            "share_field",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
             BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
-            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Chat,
+            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Chat, BeatKind.Directive,
         }));
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
-            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7" }));
+            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 1, 3, 0, 0, 4, 0 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 1, 3, 0, 0, 4, 0, 3 }));
+        Assert.That(PublisherDemo.DemoBeatCount, Is.EqualTo(12));
     }
 
     [Test]
@@ -83,10 +85,86 @@ public class PublisherDemoTests
     [Test]
     public void TheDemoEnds_OnMarasReply()
     {
-        var beats = PublisherDemo.Beats;
+        var last = PublisherDemo.Beats[PublisherDemo.DemoBeatCount - 1];
 
-        Assert.That(beats[^1].Id, Is.EqualTo("reply"));
-        Assert.That(beats[^1].Kind, Is.EqualTo(BeatKind.Chat));
+        Assert.That((last.Id, PublisherDemo.DemoEnds), Is.EqualTo(("reply", "reply")));
+        Assert.That(last.Kind, Is.EqualTo(BeatKind.Chat));
+    }
+
+    /// <summary>
+    /// The publisher's demo stops at Mara's reply, and the campaign goes on to DIRECTIVE 8 (mining bot programs spec,
+    /// Decision 10): the overlay's glance reads the demo as over the moment the reply is closed, which is what the
+    /// autopilot stops on, and the rehearsal report's last target is the reply.
+    /// </summary>
+    [Test]
+    public void TheRehearsal_EndsAtTheReply()
+    {
+        var director = PublisherDemo.CreateDirector();
+        var over = PublisherDemo.Beats.Select((beat, index) =>
+        {
+            director.Restore(new DirectorMemory(index));
+            return (beat.Id, PublisherDemo.DemoIsOver(director));
+        });
+
+        Assert.That(over.Where(b => b.Item2).Select(b => b.Id), Is.EqualTo(new[] { "share_field" }), "the reply is the demo's");
+        Assert.That(RehearsalTargets.D1[^1].BeatIds, Is.EqualTo(new[] { "reply" }));
+    }
+
+    [Test]
+    public void TheShareFieldLesson_IsTheStorysWords()
+    {
+        var lesson = PublisherDemo.Beats.Single(b => b.Id == "share_field");
+
+        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to share the field")));
+        Assert.That(lesson.Body, Is.EqualTo(new[]
+        {
+            "The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look for a rock nobody has taken.",
+        }));
+        Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
+        {
+            ("The Extraction Bot launches with a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy."),
+            ("It skips a rock another bot has taken", "Change target = nearest rock to nearest rock with locks < 1, then press APPLY."),
+            ("Two miners fly it", "LAUNCH with two bots. The bays start on your program."),
+        }));
+        Assert.That(lesson.Objectives.Any(o => o.Suggested), Is.False);
+
+        var document = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"));
+        var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.That(lesson.Body.Concat(lesson.Objectives.Select(o => o.Hint!)).Append(lesson.Title).Where(words => !story.Contains(words)), Is.Empty);
+    }
+
+    /// <summary>
+    /// Played to the campaign's end, the lesson ticks its steps in order, and the trip it asks for has no bot waiting
+    /// at a rock, where the trip while Mara checked had one.
+    /// </summary>
+    [Test]
+    [Category("Slow")]
+    public void TheCampaign_TeachesSpreadOut_AfterMarasReply()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var director = PublisherDemo.CreateDirector();
+        var first = new long?[3];
+
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, campaign: true,
+            beforeObserve: (d, state) =>
+            {
+                if (d.Current.Id != "share_field")
+                    return;
+                for (var i = 0; i < first.Length; i++)
+                    first[i] ??= d.Current.Objectives[i].Done(state) ? state.Snapshot.Tick : null;
+            });
+
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
+        Assert.That(transitions[^1], Does.EndWith("share_field -> finished"));
+        Assert.That(first, Has.All.Not.Null);
+        Assert.That(first[0], Is.LessThanOrEqualTo(first[1]));
+        Assert.That(first[1], Is.LessThan(first[2]), "the trip lands after the program is written");
+
+        var crews = engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift" && m.Run is { Bots.Count: 2 }).ToList();
+        Assert.That(crews, Has.Count.EqualTo(2));
+        Assert.That(crews[0].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Waited), "while Mara checked, bot 2 waited at the first rock");
+        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Waited));
+        Assert.That(crews[1].Run!.WorkTicks, Is.LessThan(crews[0].Run!.WorkTicks));
     }
 
     /// <summary>
@@ -311,13 +389,13 @@ public class PublisherDemoTests
             leftAt.Add(line[(line.IndexOf(": ", StringComparison.Ordinal) + 2)..line.IndexOf(" -> ", StringComparison.Ordinal)], tick);
         }
 
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id} at tick {engine.Snapshot.Tick}");
+        Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id} at tick {engine.Snapshot.Tick}");
         Assert.That(engine.Snapshot.Tick, Is.LessThanOrEqualTo(Units.TicksPerHour * 2));
-        Assert.That(leftAt.Keys, Is.EqualTo(PublisherDemo.Beats.Select(b => b.Id)));
+        Assert.That(leftAt.Keys, Is.EqualTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select(b => b.Id)));
 
         // A directive is left on the tick its last required objective first showed done, never before
         // and never later; on the presenter's path every suggested one has shown done too.
-        foreach (var beat in PublisherDemo.Beats.Where(b => b.Objectives.Count > 0))
+        foreach (var beat in PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Where(b => b.Objectives.Count > 0))
         {
             for (var i = 0; i < beat.Objectives.Count; i++)
                 Assert.That(firstDone.ContainsKey((beat.Id, i)), Is.True, $"{beat.Id} objective {i}: {beat.Objectives[i].Text}");
@@ -327,7 +405,7 @@ public class PublisherDemoTests
             Assert.That(leftAt[beat.Id], Is.EqualTo(lastTicked), beat.Id);
         }
 
-        Assert.That(PublisherDemo.Beats.Select(b => leftAt[b.Id]), Is.Ordered);
+        Assert.That(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select(b => leftAt[b.Id]), Is.Ordered);
     }
 
     /// <summary>

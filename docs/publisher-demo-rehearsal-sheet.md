@@ -51,7 +51,9 @@ The **Beat** number is this sheet's and the rehearsal report's. **On screen** is
 | 8 While Mara checks | DIRECTIVE 7 | 1:00 | Enter. The checklist's faint lines are suggestions; only "Mara's reply arrives" holds the beat. Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick Extraction Bot, CONFIRM LAUNCH. When home, the pad unloads the craft itself | After ASSEMBLE, and once the craft is home until her reply comes. During the trip only to skip it |
 | 9 Mara's reply | Chat, Mara | 0:45 | Let the three messages play, then Enter. The demo ends here | Nothing to wait for |
 
-Three trips fly, two to the Rift (42 s with one bot, 26 s with two) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 92 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she replies.
+Campaign continues with DIRECTIVE 8; the demo does not. After her reply the glass rises once more with *Teach the miners to share the field*: that is the campaign going on, and the place to stop presenting.
+
+Three trips fly, two to the Rift (42 s with one bot, 31 s with two, where the second bot waits at the first rock while the first cuts it) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 96 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she replies.
 
 The checklist for the directive you are on stands at the foot of the right-hand column, under the inspector, and ticks itself. The log in the console shows news in words; its VERBOSE button brings back every event in the kernel's terms, with the tick count on the status bar, if someone asks to see the simulation's own record.
 

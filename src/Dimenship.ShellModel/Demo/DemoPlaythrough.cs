@@ -75,6 +75,13 @@ public static class DemoPlaythrough
     /// pad unloads the craft itself, by the program of <c>automate_pad</c>. <paramref name="takeSuggestions"/> false skips them, which is
     /// how a test shows the beat waits on her reply and nothing else.
     /// </para>
+    /// <para>
+    /// The publisher's demo ends at Mara's reply (<see cref="PublisherDemo.DemoEnds"/>), so the run stops as the director
+    /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; share_field</c>:
+    /// the checkpoints are the demo's twelve and no more. <paramref name="campaign"/> true plays on to the campaign's
+    /// end, through <c>share_field</c>: the Extraction Bot's program edited on the Programs screen's own model, the
+    /// target given <c>with locks &lt; 1</c> and applied, then two bots launched on it through the launch screen.
+    /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
     public static IReadOnlyList<string> Run(
@@ -84,7 +91,8 @@ public static class DemoPlaythrough
         DemoDirector director,
         Action<BeatEntered>? entered = null,
         Action<DemoDirector, DemoState>? beforeObserve = null,
-        bool takeSuggestions = true)
+        bool takeSuggestions = true,
+        bool campaign = false)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
@@ -94,6 +102,9 @@ public static class DemoPlaythrough
         var endTick = engine.Snapshot.Tick + TickLimit;
 
         void Enter() => entered?.Invoke(new BeatEntered(director.Current.Id, engine, director));
+
+        // Where the run stops: the campaign's end, or the demo's.
+        bool Over() => director.Stage == DirectorStage.Finished || (!campaign && PublisherDemo.DemoIsOver(director));
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)
@@ -107,7 +118,8 @@ public static class DemoPlaythrough
             else if (director.Index != before.Index)
             {
                 transitions.Add($"tick {tick}: {before.Id} -> {director.Current.Id}");
-                Enter();
+                if (!Over())
+                    Enter();
             }
         }
 
@@ -132,7 +144,7 @@ public static class DemoPlaythrough
 
                 moved = (director.Index, director.Stage) != before;
             }
-            while (moved && director.Stage != DirectorStage.Finished);
+            while (moved && !Over());
         }
 
         void Press(Command command)
@@ -210,6 +222,26 @@ public static class DemoPlaythrough
             Settle();
         }
 
+        // The campaign's lesson, by its hints and on the screen's own model: the Extraction Bot picked under BOTS, its
+        // target given the locks filter, which copies the built-in and launches with the copy, then APPLY.
+        void ShareTheField()
+        {
+            var screen = new ProgramScreen(catalog, engine.Execute);
+            void Do(string step, bool done)
+            {
+                if (!done)
+                    throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the Programs screen would not {step}: {screen.Refused?.Reason ?? "it changed nothing"}");
+                screen.See(engine.Snapshot);
+            }
+
+            screen.See(engine.Snapshot);
+            screen.PickBot(ExtractionBot);
+            var target = ProgramPath.All(screen.Draft!.Rules).First(s => s.Step is SetTarget).Path;
+            Do("give the target a locks filter", screen.Edit(e => e.Replace(target, new SetTarget(RockSelector.Nearest, new LocksFilter(Comparison.LessThan, 1)))));
+            Do("apply the program", screen.Apply());
+            Settle();
+        }
+
         // While Mara checks: the crew's Rift trip, by the objective's own rule.
         MissionState? CrewTrip(WorldSnapshot snapshot) =>
             PublisherDemo.CrewTrips(snapshot, director.LeadSubmittedAt).LastOrDefault();
@@ -218,7 +250,7 @@ public static class DemoPlaythrough
         Enter();
         Settle();
 
-        while (director.Stage != DirectorStage.Finished && engine.Snapshot.Tick < endTick)
+        while (!Over() && engine.Snapshot.Tick < endTick)
         {
             var snapshot = engine.Snapshot;
             if (director.Stage == DirectorStage.Tracking)
@@ -265,6 +297,16 @@ public static class DemoPlaythrough
                         break;
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:
+                        Launch(rift, bots: 2);
+                        break;
+
+                    case "share_field" when !director.Ticks[1]:
+                        ShareTheField();
+                        break;
+
+                    // Both bots home from the trip while Mara checked, and nothing else under way from the pad.
+                    case "share_field" when !PublisherDemo.SharedFieldTrips(snapshot).Any()
+                                            && !snapshot.Missions.Any(m => m.Dock == Pad && MissionPhases.IsUnderWay(m.Phase)):
                         Launch(rift, bots: 2);
                         break;
                 }

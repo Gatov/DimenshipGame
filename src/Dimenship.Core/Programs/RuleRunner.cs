@@ -82,7 +82,11 @@ public static class RuleRunner
         }
     }
 
-    internal static bool Compares(long reading, Comparison compare, long value) => compare switch
+    /// <summary>
+    /// Whether <paramref name="reading"/> compares true with <paramref name="value"/>: the one meaning of a comparison,
+    /// which the runner, a trip's locks filter and the campaign's lesson that asks what a filter lets through all read.
+    /// </summary>
+    public static bool Compares(long reading, Comparison compare, long value) => compare switch
     {
         Comparison.LessThan => reading < value,
         Comparison.LessOrEqual => reading <= value,

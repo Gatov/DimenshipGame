@@ -142,11 +142,12 @@ public sealed partial class DemoOverlay : Control
     /// What the rehearsal's autopilot may see of the overlay: the beat on screen and which glass is
     /// up. Read by nothing else, and it allocates only when read, so a game that is not being rehearsed pays nothing
     /// for it. It is a read and never a handle: the autopilot acts through input, as a presenter
-    /// does, and not through anything this overlay exposes.
+    /// does, and not through anything this overlay exposes. It reads finished once the publisher's demo is over, at
+    /// Mara's reply (<see cref="PublisherDemo.DemoIsOver"/>), while the overlay itself goes on to the campaign's lesson.
     /// </summary>
     public DemoGlance Glance => new(
         _director.Current.Id,
-        _director.Stage == DirectorStage.Finished,
+        PublisherDemo.DemoIsOver(_director),
         _view == View.Briefing,
         _view == View.Plate,
         _revealing,

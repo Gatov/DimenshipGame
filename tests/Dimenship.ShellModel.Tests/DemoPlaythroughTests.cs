@@ -24,11 +24,13 @@ public class DemoPlaythroughTests
         var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
             e => entered.Add((e.Director.Index, e.BeatId)));
 
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
-        Assert.That(entered, Is.EqualTo(PublisherDemo.Beats.Select((b, i) => (i, b.Id))));
-        Assert.That(transitions, Has.Count.EqualTo(PublisherDemo.Beats.Count));
+        Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
+        Assert.That(entered, Is.EqualTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select((b, i) => (i, b.Id))),
+            "the campaign's lesson after the reply is no beat of the demo's, and has no checkpoint");
+        Assert.That(transitions, Has.Count.EqualTo(PublisherDemo.DemoBeatCount));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
-        Assert.That(transitions[^1], Does.EndWith("reply -> finished"));
+        Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Briefing), "the demo leaves DIRECTIVE 8 on its briefing, unplayed");
     }
 
     /// <summary>
@@ -70,8 +72,8 @@ public class DemoPlaythroughTests
                     : null;
             });
 
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
-        Assert.That(transitions[^1], Does.EndWith("reply -> finished"));
+        Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
+        Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
         Assert.That(home, Is.Not.Null, "the two-bot trip never came home");
         Assert.That(home + PublisherDemo.PresenterTicks, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20),
             "a presenter who reads the wait's briefing and presses ASSEMBLE at the Calm pace must still bring the crew home first");
@@ -89,7 +91,7 @@ public class DemoPlaythroughTests
 
         var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, takeSuggestions: false);
 
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"stuck on {director.Current.Id}");
+        Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
         Assert.That(transitions, Does.Contain($"tick {director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks}: prepare -> reply"));
         Assert.That(engine.Snapshot.Missions.Count(m => m.Site.Value == "shallow_rift"), Is.EqualTo(1));
     }
@@ -127,7 +129,7 @@ public class DemoPlaythroughTests
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director);
 
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished));
+        Assert.That(PublisherDemo.DemoIsOver(director), Is.True);
         Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag }));
     }
 

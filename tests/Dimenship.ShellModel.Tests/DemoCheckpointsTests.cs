@@ -79,7 +79,7 @@ public class DemoCheckpointsTests
 
             DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director);
 
-            Assert.That(director.Stage, Is.EqualTo(DirectorStage.Finished), $"{recorded.Stem} stuck on {director.Current.Id}");
+            Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"{recorded.Stem} stuck on {director.Current.Id}");
         }
     }
 

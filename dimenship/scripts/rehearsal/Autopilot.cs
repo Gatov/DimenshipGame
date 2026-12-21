@@ -537,7 +537,7 @@ public partial class Autopilot : Node
                 // screen: an overlay freed in the middle of the demo (a jump that failed, a scene
                 // change, a fault) read as finished reported CLEAN and exit 0 over a demo nobody
                 // saw through.
-                if (_lastGlance!.BeatId == PublisherDemo.Beats[^1].Id)
+                if (_lastGlance!.BeatId == PublisherDemo.DemoEnds)
                 {
                     _log.Observe(_clockMs, _lastGlance with { Finished = true }, false);
                 }
