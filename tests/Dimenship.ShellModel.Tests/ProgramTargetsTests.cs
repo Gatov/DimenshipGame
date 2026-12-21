@@ -36,6 +36,22 @@ public class ProgramTargetsTests
         Assert.That(bots[0], Is.EqualTo(new ProgramTarget(null, "Extraction Bot", new ProgramId("nearest_rock"), true, new ItemId("extraction_bot"))));
     }
 
+    /// <summary>A bay is named by its number on the launch screen: one bot sent from bay 2 is BAY 2, not the first bot.</summary>
+    [Test]
+    public void ABotSentFromBay2_IsRunBy_Bay2()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.PutInHangar(Runs.Miner);
+        vessel.Engine.Advance(1);
+        Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 1, null, new[] { 2 })),
+            Is.InstanceOf<CommandAccepted>());
+
+        var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(Runs.Miner));
+
+        Assert.That(rows.Single().RunBy, Is.EqualTo(new[] { "LAUNCH DEFAULT", "PAD 1 · BAY 2" }));
+    }
+
     [Test]
     public void ABotProgram_IsRunBy_TheLaunchDefault_AndEachBayFlyingIt()
     {

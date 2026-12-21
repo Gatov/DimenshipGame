@@ -5549,6 +5549,9 @@
               ]
             }
           ],
+          "bays": [
+            1
+          ],
           "destination": "dock_a_hold",
           "rngStream": 0
         },
@@ -5568,6 +5571,9 @@
             }
           ],
           "crew": [],
+          "bays": [
+            1
+          ],
           "destination": "dock_a_hold",
           "rngStream": 0
         },
@@ -5653,6 +5659,10 @@
                 }
               ]
             }
+          ],
+          "bays": [
+            1,
+            2
           ],
           "destination": "dock_a_hold",
           "rngStream": 0

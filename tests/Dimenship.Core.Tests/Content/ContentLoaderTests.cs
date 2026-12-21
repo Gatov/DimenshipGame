@@ -783,6 +783,9 @@ public class ContentLoaderTests
     private static MemoryContentFileSystem WithFastAlloyBot(string speed = ", \"speed\": 10000") => ContentTree.Valid()
         .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true{speed}");
 
+    /// <summary>One whole alloy bot, the crew a field site in this tree asks for.</summary>
+    private const string AlloyCrew = """[ { "item": "alloy", "quantity": 1000 } ]""";
+
     private static string CrewedField(string field) => Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""", work: null,
         yields: """[ { "item": "ore", "quantity": 500 } ]""", field: field, botLimit: 2);
 
@@ -804,7 +807,7 @@ public class ContentLoaderTests
     {
         var rocks = string.Join(", ", Enumerable.Range(1, 9).Select(i => $$"""{ "distance": {{i * 10}}, "load": 100 }"""));
         var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, yields: """[ { "item": "ore", "quantity": 900 } ]""",
+            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 900 } ]""",
                 field: $$"""{ "rocks": [ {{rocks}} ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
             .Load();
 
@@ -815,7 +818,7 @@ public class ContentLoaderTests
     public void AFieldSite_WhoseYieldIsNotItsRocksTotal_IsRefused()
     {
         var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, yields: """[ { "item": "ore", "quantity": 400 } ]""", field: OneRock))
+            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 400 } ]""", field: OneRock))
             .Load();
 
         AssertError(result, "strata[0].yields");
@@ -825,7 +828,7 @@ public class ContentLoaderTests
     public void AFieldSite_WhoseRocksAreNotNearestFirst_IsRefused()
     {
         var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, yields: """[ { "item": "ore", "quantity": 200 } ]""",
+            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 200 } ]""",
                 field: """{ "rocks": [ { "distance": 60, "load": 100 }, { "distance": 50, "load": 100 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
             .Load();
 
@@ -844,10 +847,32 @@ public class ContentLoaderTests
     public void ASite_AuthoringFieldAndWorkTicks_IsRefused()
     {
         var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: 10, yields: """[ { "item": "ore", "quantity": 500 } ]""", field: OneRock))
+            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: 10, yields: """[ { "item": "ore", "quantity": 500 } ]""", field: OneRock))
             .Load();
 
         AssertError(result, "strata[0].field");
+    }
+
+    /// <summary>A field is flown by bots: a field site that asks for none would launch an empty craft that lands nothing.</summary>
+    [Test]
+    public void AFieldSite_CrewedByNoBot_IsRefused()
+    {
+        var result = WithFastAlloyBot()
+            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, yields: """[ { "item": "ore", "quantity": 500 } ]""", field: OneRock))
+            .Load();
+
+        AssertError(result, "strata[0].requires");
+    }
+
+    /// <summary>A rock is measured in millimetres, so one too far to measure is refused, not wrapped round.</summary>
+    [Test]
+    public void AFieldSite_WithARockTooFarToMeasure_IsRefused()
+    {
+        var result = WithFastAlloyBot()
+            .Write(ContentTree.Strata, CrewedField("""{ "rocks": [ { "distance": 9000000000000000000, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
+            .Load();
+
+        AssertError(result, "strata[0].field.rocks[0].distance");
     }
 
     private static void AssertError(ContentLoadResult result, string path) =>

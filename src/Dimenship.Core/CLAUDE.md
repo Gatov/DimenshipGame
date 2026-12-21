@@ -144,7 +144,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
 - Saves are **version 10**: each mission's `crew` (the programs its bots launched with, copied whole, in bay order, as
-  `WrittenProgramDto`, so editing or deleting a program never changes a trip under way) and the world's
+  `WrittenProgramDto`, so editing or deleting a program never changes a trip under way), its `bays` (the bay each bot
+  flew from, one per bot, going up, within the pad's craft; anything else is drift at `.bays`) and the world's
   `launchPrograms` (each bot type's launch default the player set). A crew whose count is not the trip's bots, a crew
   program `ProgramCheck` faults or whose `for` is not the bot it flies, and a launch default naming a lost bot or
   program are drift, by path. Version 9 added the player's `programs` (id, label, kind and rules in the content's own form, `RuleDto`; a chain of else ifs nests two JSON levels to a choice, so the save and the content reader allow 256), each facility's `waiting` (optional), and no `batchRuns`. Version 8 made a facility's `program` optional (the extractor has none; a commandable one without, or with one of another kind, is drift) and let a room's batch name a task no order owns. Version 7 added the room programs: `orders` (every order the book keeps and the rank
@@ -366,20 +367,26 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     while one is held changes nothing, and an unconditional `target = farthest rock` does not flip on each arrival), flies to its target, waits while another bot cuts it, cuts it whole, flies home and unloads; **the trip
     stops the tick the craft's hold (`craftHold`) is full**, or at the limit. Locks are the other bots targeting a rock,
     so `with locks < 1` skips a taken one. It answers each bot's legs (`BotLeg`: Docked, Fly, Wait, Cut, Unload), the
-    work, what landed, the rocks in the order cut, and a `Report` of `RunNote`s worded by `RunNote.Text` (`BOT 2 WAITED 16
-    S AT ROCK 1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`, a bot that never left or held its cargo, a short trip, the
-    work limit). `SiteWork.Of(site, run, bots)` is the work and amount for any site (a timed site answers its
+    work, what landed, the most it could land (`Hold`), the bay each bot flew from (`Bays`, which number the report's
+    bots), the rocks in the order cut, and a `Report` of `RunNote`s worded by `RunNote.Text` (`BOT 2 WAITED 16 S AT ROCK
+    1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says which rule kept
+    it: no TARGET action, a RETURN rule, or a TARGET no rock answered; a bot with no rock to answer its TARGET waits
+    `AT ROCK k` or `AT THE CRAFT`, and is reported; and any tick a loaded bot spends not on its way home is `HELD
+    CARGO`). A run compares by value, its lists by what they hold. `SiteWork.Of(site, run, bots)` is the work and amount for any site (a timed site answers its
     `workTicks`), `SiteWork.MostYields(site, dock)` the most a trip could land, which the launch's room check holds
     back, and `MaxRocks` (8) the most rocks a field may have. A mission keeps its crew's programs as copies
     (`Mission.Crew`) and `Resolver.RunOf` caches the run per mission; `WorkOf` and `YieldsOf` read it, so the engine,
     the return yield, the snapshot (`MissionState.Work`, `Run` and `Crew`, the crew's program copies in bay order, rules and all) and `TripClock`
-    never disagree. `LaunchExpedition(Dock, Site, Bots, Programs)` names one program per bay, each for that bot
-    (refused otherwise, and for a site that is no field); none named flies every bay on the bot's launch default,
+    never disagree. `LaunchExpedition(Dock, Site, Bots, Programs, Bays)` names one program per bot, each for that bot
+    (refused otherwise, and for a site that is no field), and the bay each flies from, going up, within
+    `SiteWork.MostBots` (none named is bays 1 up; the launch screen names the bays that hold a bot, so a bot left alone in
+    bay 2 is bay 2 in the report and on the Programs screen; `Mission.Bays`, saved); none named flies every bay on the bot's launch default,
     `WorldState.LaunchProgramOf(catalog, bot)`: the one `SetLaunchProgram` set, else the bot's first shipped program
     (`nearest_rock`). The shipped Rift has eight rocks of 2,000 kg at 60 to 300 m and a craft hold of 8,000 kg: one bot
     on Nearest Rock works it in 160 ticks (a 210-tick trip), two in 103 with bay 2 waiting 16 s at rock 1, and two on a
     program that skips taken rocks in 86. `Presentation/MissionProgress` reads a trip's rocks cut and kilograms landed
-    at a moment (`RunProgress`), for the pad card and the Missions feed alike.
+    at a moment (`RunProgress`, measured against the run's `Hold`, so a short trip reads short), for the pad card and the
+    Missions feed alike.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
     the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.

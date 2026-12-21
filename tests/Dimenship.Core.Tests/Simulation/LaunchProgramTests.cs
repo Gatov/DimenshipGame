@@ -167,6 +167,71 @@ public class LaunchProgramTests
         Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
     }
 
+    /// <summary>
+    /// A launch names the bay each bot flies from, so a craft whose bay 1 was left empty sends its bot from bay 2, and the
+    /// run, its report and a save all keep bay 2: the launch screen and the report never number one bot two ways.
+    /// </summary>
+    [Test]
+    public void ALaunch_FromBay2_FliesFromBay2_ThroughASave()
+    {
+        var builder = Builder();
+        var catalog = builder.Catalog();
+        var engine = builder.Engine();
+
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 1, null, new[] { 2 })), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
+        Assert.That(engine.Snapshot.Missions.Single().Run!.Bays, Is.EqualTo(new[] { 2 }));
+        var saved = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, new[] { builder.Scenario() });
+        Assert.That(saved.Errors.Select(e => e.ToString()), Is.Empty);
+        Assert.That(new SimulationEngine(catalog, saved.State!).Snapshot.Missions.Single().Run!.Bays, Is.EqualTo(new[] { 2 }));
+    }
+
+    [Test]
+    public void ALaunch_NamingNoBays_FillsThemInOrder()
+    {
+        var engine = Builder().Engine();
+
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(new LaunchExpedition(Pad, Rift, 2), Is.EqualTo(new LaunchExpedition(Pad, Rift, 2, null, new[] { 1, 2 })),
+            "naming the bays in order is the launch that names none");
+    }
+
+    [TestCase(2, new[] { 1 }, "2 bots go to rift, and 1 bays were named for them.")]
+    [TestCase(2, new[] { 2, 1 }, "Bays 2, 1 are not in bay order.")]
+    [TestCase(2, new[] { 1, 1 }, "Bays 1, 1 are not in bay order.")]
+    [TestCase(1, new[] { 3 }, "'pad' sends bots from bays 1 to 2, not bay 3.")]
+    [TestCase(1, new[] { 0 }, "'pad' sends bots from bays 1 to 2, not bay 0.")]
+    public void ALaunch_NamingBaysItCannotFly_IsRefused_AndChangesNothing(int bots, int[] bays, string reason)
+    {
+        var engine = Builder().Engine();
+        var before = WorldSave.Write(engine.Catalog, engine.State);
+
+        var result = engine.Execute(new LaunchExpedition(Pad, Rift, bots, null, bays));
+
+        Assert.That(result, Is.InstanceOf<CommandRefused>());
+        Assert.That(((CommandRefused)result).Reason, Is.EqualTo(reason));
+        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void ASavedTrip_WhoseBaysAreOutOfOrder_IsDrift()
+    {
+        var builder = Builder();
+        var catalog = builder.Catalog();
+        var engine = builder.Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift, 2));
+        var written = WorldSave.Write(catalog, engine.State);
+        var bays = System.Text.RegularExpressions.Regex.Replace(written, "\"bays\": \\[\\s*1,\\s*2\\s*\\]", "\"bays\": [2, 1]");
+        Assert.That(bays, Is.Not.EqualTo(written), "the save writes the bays");
+
+        var result = WorldSave.Read(bays, catalog, new[] { builder.Scenario() });
+
+        Assert.That(result.Errors.Select(e => e.Path), Does.Contain("missions.missions[0].bays"));
+    }
+
     [Test]
     public void ALaunchProgram_NamingALostProgram_IsDrift()
     {

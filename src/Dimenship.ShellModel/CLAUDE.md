@@ -133,7 +133,7 @@ of the work, so the pad card, the header and the drones read one clock. A `Fly` 
 facing `landing`, any other `Fly` is `stand_from` → `stand_to` facing `rock_to`; a `Wait` away from the craft is a
 `Hold` at `stand_k` facing `rock_k`, which `MissionTimeline.FacingIn` turns the miner to; a `Cut` is a `Cut` and then
 a `Collect`, split at its midpoint; an `Unload` is at the dock; a `Docked` leg and a zero-length one draw nothing.
-Lane 0 docks at `dock` and lane `b` at `dock_{b+1}`. Rock `k` is `rock_k`, cut from `stand_k`, and the Rift places one
+A lane docks at its bot's bay (`SiteRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. Rock `k` is `rock_k`, cut from `stand_k`, and the Rift places one
 for each of the most rocks a field may have (`SiteWork.MaxRocks`, eight). `DemoTimelines.For(site, run)` is null for
 the Rift with no run. `RockWear` is the worked rocks' stage at a moment, whole, split, shards or gone, read from the
 run in thousandths of a tick (`RockWear.Of(run, permille)`: whole until its cut starts, split in the cut's first half,
@@ -167,7 +167,8 @@ an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` tu
 a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
 moment alone. `TripHeader.Progress` words a field trip's progress (`MissionProgress.Of(mission, permille)`, a
 `RunProgress`) for the pad's card and the Missions feed's header alike: `2/4 ROCKS · 4,000/8,000`, the rocks cut of
-the rocks the run cuts and the kilograms landed of the hold, `ROCK` when there is one; the feed's cargo bar shows
+the rocks the run cuts and the kilograms landed of the most the trip could land (`SiteRun.Hold`, the craft's hold at the
+Rift), `ROCK` when there is one; the feed's cargo bar shows
 what has landed. `MissionMonitorModel.ReportOf(mission)` is the run's report, one line a `RunNote`
 (`BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
 The craft does not fly; it moves by dimensional shift, so it appears at its station (`landing`) and
@@ -187,7 +188,8 @@ refuses), the `TripEstimate` and the phases the kernel will step, and the one `L
 issues, carrying `Crew`, the bays that hold a bot. **Each bay flies a program** (mining bot programs spec, Decision 7):
 `LaunchBay.Program` starts on the bot's launch default and `ChooseProgram(bay, id)` takes one of `ProgramsFor(bay)`,
 the bot type's programs; a choice is forgotten when its bay is emptied or takes another bot, and with the kind or
-site. At a field the estimate is the run the bays would fly, the kernel's own `SiteRun.Of` over each bot aboard on its
+site. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2 and the report,
+RUN BY and the scene's dock all say bay 2. At a field the estimate is the run the bays would fly, the kernel's own `SiteRun.Of` over each bot aboard on its
 bay's program, so it equals the trip flown, and the command carries each bay's program in bay order (`Programs`); a
 timed site's bots run none. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
 what the crew buys (57 ticks for two on Nearest Rock at the Rift, which the screen draws as the ghost of the one-bot
@@ -258,4 +260,5 @@ fit leaves no copy, and a bot that launched on the original launches on the copy
 type some program is for (the Extraction Bot, `Bot` set and `Runs` its launch default), then the Evidence Bot (`Runs`
 null, only to say its mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
-`LAUNCH DEFAULT` and `PAD 1 · BAY 2` for each bay of a trip under way flying it (`MissionState.Crew`).
+`LAUNCH DEFAULT` and `PAD 1 · BAY 2` for each bay of a trip under way flying it (`MissionState.Crew`, numbered by the
+run's `Bays`).

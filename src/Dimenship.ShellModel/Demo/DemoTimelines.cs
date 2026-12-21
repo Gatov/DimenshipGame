@@ -102,9 +102,10 @@ public static class DemoTimelines
     /// A leg from tick <c>s</c> to <c>e</c> spans <c>s × 1000 / WorkTicks</c> to <c>e × 1000 / WorkTicks</c> of the work,
     /// floored, so the work's last tick ends at 1000 exactly and two lanes' legs that start on one tick start on one
     /// permille: two bots that meet at a rock are drawn meeting. A leg the floor leaves no length is not drawn, so no event
-    /// is empty. Place 0 is the craft: lane 0 leaves from and unloads at <c>dock</c>, the craft's open starboard cradle,
-    /// and lane <c>b</c> past it at <c>dock_{b + 1}</c>, so two miners never stand on one place; place <c>k</c> is
-    /// <c>stand_k</c>, before <c>rock_k</c>.
+    /// is empty. Place 0 is the craft: a lane leaves from and unloads at its bot's bay (<see cref="SiteRun.Bays"/>),
+    /// bay 1 at <c>dock</c>, the craft's open starboard cradle, and bay <c>n</c> at <c>dock_n</c>, so two miners never
+    /// stand on one place and a bot sent from bay 2 alone leaves from the second dock; place <c>k</c> is <c>stand_k</c>,
+    /// before <c>rock_k</c>.
     /// </para>
     /// <para>
     /// A flight out faces the rock it is going to, a flight home the landing. A wait is a <c>Hold</c> at the stand,
@@ -127,7 +128,8 @@ public static class DemoTimelines
             lanes[b] = new List<TimelineEvent>();
             if (b < run.Bots.Count && run.WorkTicks > 0)
             {
-                Legs(lanes[b], b == 0 ? Dock : $"{Dock}_{b + 1}", run.Bots[b], run.WorkTicks);
+                var bay = b < run.Bays.Count ? run.Bays[b] : b + 1;
+                Legs(lanes[b], bay == 1 ? Dock : $"{Dock}_{bay}", run.Bots[b], run.WorkTicks);
             }
         }
 

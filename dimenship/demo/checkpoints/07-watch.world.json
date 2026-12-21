@@ -5297,6 +5297,9 @@
               ]
             }
           ],
+          "bays": [
+            1
+          ],
           "destination": "dock_a_hold",
           "rngStream": 0
         }

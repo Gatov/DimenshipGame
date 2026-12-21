@@ -617,6 +617,9 @@ public sealed record MissionDto
     /// </summary>
     public IReadOnlyList<WrittenProgramDto>? Crew { get; init; }
 
+    /// <summary>The bay each bot flew from, going up, one per bot (version 10). Required.</summary>
+    public IReadOnlyList<int>? Bays { get; init; }
+
     public string? Destination { get; init; }
 
     public ulong? RngStream { get; init; }

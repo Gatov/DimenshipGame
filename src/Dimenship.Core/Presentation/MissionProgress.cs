@@ -6,7 +6,9 @@ namespace Dimenship.Core.Presentation;
 
 /// <summary>
 /// How far a field trip has got: <see cref="RocksCut"/> of the <see cref="Rocks"/> its run cuts, and
-/// <see cref="Landed"/> of the <see cref="Hold"/> it lands, in milli-units. The reading the Missions feed's header shows
+/// <see cref="Landed"/> of the <see cref="Hold"/>, the most the trip could land (<see cref="SiteRun.Hold"/>), in
+/// milli-units. Measured against the hold and not against what this crew lands, so a short trip reads short and its
+/// cargo bar never fills on less. The reading the Missions feed's header shows
 /// (<c>ON SITE · 2/4 ROCKS · 4,000/8,000</c>, mining bot programs spec, Decision 9).
 /// </summary>
 public sealed record RunProgress(int RocksCut, int Rocks, long Landed, long Hold);
@@ -39,14 +41,14 @@ public static class MissionProgress
         switch (mission.Phase)
         {
             case MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Cancelled:
-                return new RunProgress(0, cuts.Count, 0, run.Landed);
+                return new RunProgress(0, cuts.Count, 0, run.Hold);
             case MissionPhase.Working:
                 var permille = Math.Clamp(workingPermille, 0, 1000);
                 bool Reached(long tick) => tick * 1000 <= permille * run.WorkTicks;
                 return new RunProgress(
-                    cuts.Count(l => Reached(l.End)), cuts.Count, unloads.Where(l => Reached(l.End)).Sum(l => l.Cargo), run.Landed);
+                    cuts.Count(l => Reached(l.End)), cuts.Count, unloads.Where(l => Reached(l.End)).Sum(l => l.Cargo), run.Hold);
             default:
-                return new RunProgress(cuts.Count, cuts.Count, run.Landed, run.Landed);
+                return new RunProgress(cuts.Count, cuts.Count, run.Landed, run.Hold);
         }
     }
 }

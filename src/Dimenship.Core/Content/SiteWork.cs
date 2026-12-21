@@ -30,6 +30,13 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount, int Bot
     public const int MaxRocks = 8;
 
     /// <summary>
+    /// The farthest a rock may lie, in metres: a million kilometres, past any field a craft works, and small enough that
+    /// a rock's millimetres and every flight summed from them stay far inside a <c>long</c>, so a typo in content is
+    /// refused at the load and never wraps round into a rock beside the craft.
+    /// </summary>
+    public const long MostMetres = 1_000_000_000;
+
+    /// <summary>
     /// The work of a trip to <paramref name="site"/>: its <paramref name="run"/> where it is a rock field, its authored
     /// ticks otherwise. A crew below one is a crew of one, because a craft that launched flies with someone.
     /// </summary>

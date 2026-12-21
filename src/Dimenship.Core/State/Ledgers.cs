@@ -241,6 +241,12 @@ public sealed class Mission
     public List<FacilityProgram> Crew { get; } = new();
 
     /// <summary>
+    /// The bay each bot flew from, counted from 1, going up, one per bot: the numbers the launch screen gave them, which
+    /// the trip's report and the Programs screen keep (a craft whose bay 1 was left empty flies its bot from bay 2).
+    /// </summary>
+    public List<int> Bays { get; } = new();
+
+    /// <summary>
     /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
     /// the dock and not stored here, because the dock already saves its hangar.
     /// </summary>

@@ -369,6 +369,7 @@ public static class WorldSave
                     .Select(a => new ItemAmountDto { Item = a.Item.Value, Quantity = a.Quantity })
                     .ToList(),
                 Crew = m.Crew.Select(ProgramDto).ToList(),
+                Bays = m.Bays.ToList(),
                 Destination = m.Destination.Value,
                 RngStream = m.RngStream,
             }).ToList(),
@@ -1291,6 +1292,8 @@ public static class WorldSave
                 mission.Crew.Add(ReadProgram(crew[j], $"{at}.crew[{j}]", read, errors)!);
             }
 
+            mission.Bays.AddRange(read.List(m.Bays, $"{at}.bays"));
+
             state.Missions.Missions.Add(mission);
         }
 
@@ -2035,6 +2038,20 @@ public static class WorldSave
             {
                 errors.Add(new SaveError($"{at}.crew",
                     $"names {mission.Crew.Count} programs for a crew of {(field ? bots : 0)} that flies one each."));
+            }
+
+            // One bay per bot, going up, each one the pad's craft has: the run numbers its bots by them, and a bay out of
+            // order or past the craft would fly a crew the launch screen never showed.
+            var crewCount = Math.Max(1, bots);
+            var craftBays = state.Vessel.Facilities.FirstOrDefault(f => f.Id == mission.Dock) is { } dock
+                ? Math.Max(1, catalog.Facility(dock.Archetype)?.CraftBays ?? 1)
+                : int.MaxValue;
+            if (mission.Bays.Count != crewCount
+                || mission.Bays.Zip(mission.Bays.Skip(1)).Any(pair => pair.Second <= pair.First)
+                || mission.Bays.Any(bay => bay < 1 || bay > craftBays))
+            {
+                errors.Add(new SaveError($"{at}.bays",
+                    $"names bays {string.Join(", ", mission.Bays)} for a crew of {crewCount}; each bot needs its own bay of 1 to {craftBays}, going up."));
             }
 
             for (var j = 0; j < mission.Crew.Count; j++)

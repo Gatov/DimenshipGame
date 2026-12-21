@@ -47,18 +47,28 @@ public abstract record Command;
 /// Decision 7). Null or empty gives every bay its bot type's launch program; given, there is one per bot, each for the
 /// site's bot type, or the launch is refused before anything changes. A site that is no field takes none.
 /// </para>
+/// <para>
+/// <paramref name="Bays"/> is the bay each bot flies from, counted from 1 and going up, one per bot: a craft whose bay 1
+/// the player left empty sends its one bot from bay 2, and the trip's report and the Programs screen number it by that
+/// bay, as the launch screen did. Null or empty fills bays 1, 2 and so on, which is the same launch as naming them.
+/// </para>
 /// </summary>
-public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots = 1, IReadOnlyList<ProgramId>? Programs = null)
+public sealed record LaunchExpedition(
+    ExecutorId Dock, StratumId Site, int Bots = 1, IReadOnlyList<ProgramId>? Programs = null, IReadOnlyList<int>? Bays = null)
     : Command
 {
+    /// <summary>The bays the bots fly from: those named, or 1 up to the crew.</summary>
+    public IReadOnlyList<int> FlownBays => Bays is { Count: > 0 } named ? named : Enumerable.Range(1, Math.Max(0, Bots)).ToList();
+
     /// <summary>
     /// Equal by value, the programs by sequence: a record compares a list by reference, so two launches of one crew on
     /// one program would differ, and the launch screen's command would never equal the one a test or the replay writes.
-    /// No programs and an empty list are one command, as the launch reads them.
+    /// No programs and an empty list are one command, as the launch reads them, and so are no bays and bays named in order.
     /// </summary>
     public bool Equals(LaunchExpedition? other) =>
         other is not null && Dock == other.Dock && Site == other.Site && Bots == other.Bots
-        && (Programs ?? Array.Empty<ProgramId>()).SequenceEqual(other.Programs ?? Array.Empty<ProgramId>());
+        && (Programs ?? Array.Empty<ProgramId>()).SequenceEqual(other.Programs ?? Array.Empty<ProgramId>())
+        && FlownBays.SequenceEqual(other.FlownBays);
 
     public override int GetHashCode()
     {
@@ -71,13 +81,19 @@ public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, int Bots 
             hash.Add(program);
         }
 
+        foreach (var bay in FlownBays)
+        {
+            hash.Add(bay);
+        }
+
         return hash.ToHashCode();
     }
 
-    /// <summary>Prints the programs, which a record would print as the list's type name.</summary>
+    /// <summary>Prints the programs and bays, which a record would print as the lists' type names.</summary>
     protected override bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append($"Dock = {Dock}, Site = {Site}, Bots = {Bots}, Programs = [{string.Join(", ", Programs ?? Array.Empty<ProgramId>())}]");
+        builder.Append($"Dock = {Dock}, Site = {Site}, Bots = {Bots}, Programs = [{string.Join(", ", Programs ?? Array.Empty<ProgramId>())}], ");
+        builder.Append($"Bays = [{string.Join(", ", FlownBays)}]");
         return true;
     }
 }

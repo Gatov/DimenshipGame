@@ -60,10 +60,12 @@ public sealed partial class SimulationEngine
     /// for the return and a cancel all read it, so none keeps a second count.
     /// </para>
     /// </summary>
-    public MissionId Launch(ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null)
+    public MissionId Launch(
+        ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null, IReadOnlyList<int>? bays = null)
     {
         var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
         var flown = RequirePrograms(stratum, bots, programs);
+        var from = RequireBays(pad, stratum, bots, bays);
         var now = State.Clock.Tick;
 
         foreach (var required in crew)
@@ -84,6 +86,7 @@ public sealed partial class SimulationEngine
         };
         mission.Manifest.AddRange(crew);
         mission.Crew.AddRange(flown);
+        mission.Bays.AddRange(from);
         State.Missions.Missions.Add(mission);
 
         Emit(EventCategory.Logistics, EventCode.ExpeditionLaunched, pad.Id.Value,
@@ -206,6 +209,38 @@ public sealed partial class SimulationEngine
     /// them. The programs are the records as they stand now, and immutable, so the mission's copy is the program
     /// launched whatever is done to it after.
     /// </summary>
+    /// <summary>
+    /// The bay each bot flies from: those named, one per bot, going up, each one the craft can send a bot from here
+    /// (<see cref="SiteWork.MostBots"/>), or 1 up to the crew when none are named. Checked before anything is written.
+    /// </summary>
+    private IReadOnlyList<int> RequireBays(FacilityInstance pad, StratumDefinition site, int bots, IReadOnlyList<int>? named)
+    {
+        if (named is not { Count: > 0 })
+        {
+            return Enumerable.Range(1, bots).ToList();
+        }
+
+        if (named.Count != bots)
+        {
+            throw new ArgumentException($"{bots} bots go to {site.Label}, and {named.Count} bays were named for them.");
+        }
+
+        if (named.Zip(named.Skip(1)).Any(pair => pair.Second <= pair.First))
+        {
+            throw new ArgumentException($"Bays {string.Join(", ", named)} are not in bay order.");
+        }
+
+        var most = SiteWork.MostBots(site, Archetype(pad));
+        var outside = named.Where(bay => bay < 1 || bay > most).ToList();
+        if (outside.Count > 0)
+        {
+            throw new ArgumentException(
+                $"'{WorldState.NameOf(Catalog, pad)}' sends bots from bays 1 to {most}, not bay {outside[0]}.");
+        }
+
+        return named.ToList();
+    }
+
     private IReadOnlyList<FacilityProgram> RequirePrograms(StratumDefinition site, int bots, IReadOnlyList<ProgramId>? named)
     {
         var bot = site.Requires.Select(r => Catalog.Item(r.Item)).FirstOrDefault(i => i is { Bot: true });

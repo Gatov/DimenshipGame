@@ -287,11 +287,14 @@ public sealed class LaunchComposer
             }
 
             // Each bay's program in bay order, so the kernel flies exactly the run estimated; none at a site whose bots
-            // run no program, which the kernel would refuse.
-            var programs = Enumerable.Range(0, _craftBays).Where(i => _aboard[i] is not null).Select(ProgramOf).ToList();
+            // run no program, which the kernel would refuse. The bays are the ones that hold a bot, so a craft whose bay 1
+            // the player left empty sends its bot from bay 2, and the report numbers it as this screen does.
+            var filled = Enumerable.Range(0, _craftBays).Where(i => _aboard[i] is not null).ToList();
+            var bays = filled.Select(i => i + 1).ToList();
+            var programs = filled.Select(ProgramOf).ToList();
             return programs.All(p => p is not null) && Site.Field is not null
-                ? new LaunchExpedition(Pad, Site.Id, Crew, programs.Select(p => p!.Id).ToList())
-                : new LaunchExpedition(Pad, Site.Id, Crew);
+                ? new LaunchExpedition(Pad, Site.Id, Crew, programs.Select(p => p!.Id).ToList(), bays)
+                : new LaunchExpedition(Pad, Site.Id, Crew, null, bays);
         }
     }
 
@@ -527,7 +530,7 @@ public sealed class LaunchComposer
         {
             if (_aboard[i] is { } aboard && ProgramOf(i) is { } program)
             {
-                crew.Add(new CrewMember(aboard, program));
+                crew.Add(new CrewMember(aboard, program, i + 1));
             }
         }
 

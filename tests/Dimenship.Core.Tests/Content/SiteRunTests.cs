@@ -103,7 +103,7 @@ public class SiteRunTests
 
         Assert.That(run.WorkTicks, Is.EqualTo(86));
         Assert.That(run.Landed, Is.EqualTo(8000000));
-        Assert.That(run.Report.Select(n => n.Kind), Has.No.Member(RunNoteKind.Waited));
+        Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.HoldFull }), "no bot waits, for a rock or for a match");
         Assert.That(run.Bots[1][0], Is.EqualTo(new BotLeg(LegKind.Fly, 0, 9, 0, 2, 0)));
     }
 
@@ -198,18 +198,130 @@ public class SiteRunTests
         }
     });
 
+    /// <summary>Two runs are equal when everything they say is: a run compares its lists by what they hold.</summary>
     [Test]
     public void TheSameInputs_GiveTheSameRun()
     {
         var first = Run(8000000, NearestRock, NearestRock);
-        var second = Run(8000000, NearestRock, NearestRock);
 
-        Assert.That(second.WorkTicks, Is.EqualTo(first.WorkTicks));
-        Assert.That(second.Landed, Is.EqualTo(first.Landed));
-        Assert.That(second.CutOrder, Is.EqualTo(first.CutOrder));
-        Assert.That(second.Report, Is.EqualTo(first.Report));
-        Assert.That(second.Bots.Zip(first.Bots).All(p => p.First.SequenceEqual(p.Second)), Is.True);
+        Assert.That(Run(8000000, NearestRock, NearestRock), Is.EqualTo(first));
+        Assert.That(Run(8000000, NearestRock, NearestRock).GetHashCode(), Is.EqualTo(first.GetHashCode()));
+        Assert.That(Run(8000000, SpreadOut, SpreadOut), Is.Not.EqualTo(first));
     }
+
+    /// <summary>
+    /// What a trip could land at most travels with the run, so a reading of its progress has the hold to measure against
+    /// and not what this crew happened to land.
+    /// </summary>
+    [Test]
+    public void ARun_CarriesTheMostItCouldLand()
+    {
+        Assert.That(Run(8000000, ReturnOnly).Hold, Is.EqualTo(8000000), "a trip that lands nothing still had the hold");
+        Assert.That(Run(3000000, NearestRock).Hold, Is.EqualTo(3000000));
+        Assert.That(Run(20000000, NearestRock).Hold, Is.EqualTo(16000000), "the rocks weigh less than the hold");
+    }
+
+    /// <summary>
+    /// A bot flies from the bay it launched in, and the report and the scene number it by that bay: a craft whose bay 1
+    /// was left empty sends its one bot from bay 2, and the report says BOT 2.
+    /// </summary>
+    [Test]
+    public void ABot_IsNumberedByItsBay()
+    {
+        var alone = SiteRun.Of(Rift, Dock(8000000), new[] { new CrewMember(Bot, ReturnOnly, Bay: 2) }, Catalog);
+
+        Assert.That(alone.Bays, Is.EqualTo(new[] { 2 }));
+        Assert.That(alone.Report.Select(n => (n.Kind, n.Bay)), Does.Contain((RunNoteKind.NeverLeft, 2)));
+        Assert.That(Run(8000000, NearestRock, NearestRock).Bays, Is.EqualTo(new[] { 1, 2 }), "a crew with no bays named fills them in order");
+    }
+
+    /// <summary>
+    /// A loaded bot that does anything but head home is holding its cargo, however briefly: here it flies on to the next
+    /// rock and is recalled three ticks after its cut, short of the six its flight home would take.
+    /// </summary>
+    [Test]
+    public void ALoadedBot_ThatDoesAnythingButGoHome_IsReported_HoweverBriefly()
+    {
+        var site = Rift with { Field = Field with { WorkLimit = 24 } };
+
+        var run = SiteRun.Of(site, Dock(8000000), new[] { new CrewMember(Bot, TargetOnly) }, Catalog);
+
+        Assert.That(run.Report, Does.Contain(new RunNote(RunNoteKind.HeldCargo, 1, 1, 0, 3, 0)));
+    }
+
+    /// <summary>A RETURN rule that holds a bot at the craft is named, and not blamed on the TARGET rules.</summary>
+    [Test]
+    public void AReturnRule_ThatKeepsABotHome_IsNamed()
+    {
+        var stayHome = NearestRock with
+        {
+            Rules = new[]
+            {
+                new ProgramRule(RuleKind.Return, new RuleStep[]
+                {
+                    SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new ReturnToCraft() }),
+                }),
+                NearestRock.Rules[1],
+            },
+        };
+
+        var run = Run(8000000, stayHome);
+
+        Assert.That(run.Report.Select(n => (n.Kind, n.Bay)), Does.Contain((RunNoteKind.KeptAtCraft, 1)));
+        Assert.That(run.Report.Select(n => n.Kind), Has.No.Member(RunNoteKind.NeverLeft));
+    }
+
+    /// <summary>A TARGET action that no rock answers keeps a bot home, and the report says so.</summary>
+    [Test]
+    public void ATargetNoRockAnswers_IsNamed_WhenTheBotNeverLeaves()
+    {
+        var run = Run(8000000, Locked(Comparison.GreaterThan, 0));
+
+        Assert.That(run.Report.Select(n => (n.Kind, n.Bay)), Does.Contain((RunNoteKind.NeverMatched, 1)));
+        Assert.That(run.Report.Select(n => n.Kind), Has.No.Member(RunNoteKind.NeverLeft).And.No.Member(RunNoteKind.NoRockMatched));
+    }
+
+    /// <summary>
+    /// A bot that is out among the rocks with no target, because its filter matches no rock, is waiting, and the report
+    /// says where and for how long. Bay 2 goes only where bay 1 already is; when bay 1 heads home with its load, nothing
+    /// has a lock and bay 2 hovers at rock 1.
+    /// </summary>
+    [Test]
+    public void ABotInTheField_WhoseTargetNoRockAnswers_IsReported()
+    {
+        var run = Run(8000000, NearestRock, Locked(Comparison.GreaterThan, 0));
+
+        var waits = run.Report.Where(n => n.Kind == RunNoteKind.NoRockMatched && n.Bay == 2).ToList();
+        Assert.That(waits, Is.Not.Empty);
+        Assert.That(waits[0].Rock, Is.EqualTo(1));
+        Assert.That(waits[0].Ticks, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void TheNewLines_SayWhichRuleKeptTheBot()
+    {
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.KeptAtCraft, 1, 0, 0, 0, 0)),
+            Is.EqualTo("BOT 1 NEVER LEFT: A RETURN RULE KEPT IT AT THE CRAFT"));
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.NeverMatched, 2, 0, 0, 0, 0)),
+            Is.EqualTo("BOT 2 NEVER LEFT: NO ROCK MATCHED ITS TARGET"));
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.NoRockMatched, 2, 1, 0, 12, 0)),
+            Is.EqualTo("BOT 2 WAITED 12 S AT ROCK 1: NO ROCK MATCHED ITS TARGET"));
+        Assert.That(RunNote.Text(new RunNote(RunNoteKind.NoRockMatched, 2, 0, 0, 30, 0)),
+            Is.EqualTo("BOT 2 WAITED 30 S AT THE CRAFT: NO ROCK MATCHED ITS TARGET"));
+    }
+
+    private static FacilityProgram Locked(Comparison compare, int count) => NearestRock with
+    {
+        Rules = new[]
+        {
+            NearestRock.Rules[0],
+            new ProgramRule(RuleKind.Target, new RuleStep[]
+            {
+                SpecPrograms.If(new FactHolds(Fact.HasNoTarget),
+                    new RuleStep[] { new SetTarget(RockSelector.Nearest, new LocksFilter(compare, count)) }),
+            }),
+        },
+    };
 
     [Test]
     public void MostLanded_IsTheLeastOfTheRocksAndTheHold()

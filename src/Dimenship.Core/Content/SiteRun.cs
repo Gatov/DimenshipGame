@@ -4,8 +4,11 @@ using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Content;
 
-/// <summary>One bot of a crew and the program it flies (mining bot programs spec, Decision 7).</summary>
-public sealed record CrewMember(ItemId Bot, FacilityProgram Program);
+/// <summary>
+/// One bot of a crew, the program it flies (mining bot programs spec, Decision 7) and the bay it flies from, counted from
+/// 1. A bay of 0 is the next in order, so a crew named with no bays fills bays 1, 2 and so on.
+/// </summary>
+public sealed record CrewMember(ItemId Bot, FacilityProgram Program, int Bay = 0);
 
 /// <summary>What a bot is doing over one leg of a field trip.</summary>
 public enum LegKind
@@ -44,6 +47,9 @@ public enum RunNoteKind
     Short,
     HoldFull,
     WorkLimit,
+    KeptAtCraft,
+    NeverMatched,
+    NoRockMatched,
 }
 
 /// <summary>
@@ -71,6 +77,10 @@ public sealed record RunNote(
                 : $"{Kg(note.Amount)} SHORT",
             RunNoteKind.HoldFull => "THE HOLD IS FULL",
             RunNoteKind.WorkLimit => "RECALLED AT THE WORK LIMIT",
+            RunNoteKind.KeptAtCraft => $"BOT {note.Bay} NEVER LEFT: A RETURN RULE KEPT IT AT THE CRAFT",
+            RunNoteKind.NeverMatched => $"BOT {note.Bay} NEVER LEFT: NO ROCK MATCHED ITS TARGET",
+            RunNoteKind.NoRockMatched =>
+                $"BOT {note.Bay} WAITED {note.Ticks} S {(note.Rock == 0 ? "AT THE CRAFT" : $"AT ROCK {note.Rock}")}: NO ROCK MATCHED ITS TARGET",
             _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, "A note the report does not word."),
         };
     }
@@ -134,6 +144,16 @@ public sealed record RunNote(
 /// being cut only grows, so a rock that does not fit never fits again, and a bot is never sent to wait by one for ever.
 /// With equal loads, as shipped, this is exactly the spec's "the hold is full".
 /// </para>
+/// <para>
+/// <see cref="Hold"/> is the most the trip could land (<see cref="MostLanded(StratumDefinition, FacilityArchetype?)"/>),
+/// which a reading of its progress measures against, so a short trip reads short of the hold and not full of what it
+/// happened to land. <see cref="Bays"/> is the bay each of <see cref="Bots"/> flew from, going up: a craft whose bay 1
+/// was left empty sends its one bot from bay 2, and the report and the scene say bay 2.
+/// </para>
+/// <para>
+/// Two runs are equal when everything they say is: the lists are compared by what they hold, so a test, a snapshot or
+/// a cache can compare whole runs, as a record of lists would not.
+/// </para>
 /// </summary>
 public sealed record SiteRun(
     long WorkTicks,
@@ -141,8 +161,44 @@ public sealed record SiteRun(
     long Landed,
     IReadOnlyList<IReadOnlyList<BotLeg>> Bots,
     IReadOnlyList<int> CutOrder,
-    IReadOnlyList<RunNote> Report)
+    IReadOnlyList<RunNote> Report,
+    long Hold,
+    IReadOnlyList<int> Bays)
 {
+    /// <inheritdoc/>
+    public bool Equals(SiteRun? other) =>
+        other is not null
+        && WorkTicks == other.WorkTicks
+        && Item == other.Item
+        && Landed == other.Landed
+        && Hold == other.Hold
+        && Bots.Count == other.Bots.Count
+        && Bots.Zip(other.Bots).All(pair => pair.First.SequenceEqual(pair.Second))
+        && CutOrder.SequenceEqual(other.CutOrder)
+        && Report.SequenceEqual(other.Report)
+        && Bays.SequenceEqual(other.Bays);
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(WorkTicks);
+        hash.Add(Item);
+        hash.Add(Landed);
+        hash.Add(Hold);
+        foreach (var rock in CutOrder)
+        {
+            hash.Add(rock);
+        }
+
+        foreach (var bay in Bays)
+        {
+            hash.Add(bay);
+        }
+
+        return hash.ToHashCode();
+    }
+
     /// <summary>
     /// The most a trip to a field site can land: its rocks' total, or the craft's hold if that is less. What a launch
     /// holds room for in the pad's hold, whatever the crew's programs will do.
@@ -165,12 +221,19 @@ public sealed record SiteRun(
         var item = site.Yields.Count == 1
             ? site.Yields[0].Item
             : throw new ArgumentException($"'{site.Id}' yields {site.Yields.Count} items; a field yields one.", nameof(site));
-        if (crew.Count == 0)
+        var bays = crew.Select((member, i) => member.Bay > 0 ? member.Bay : i + 1).ToList();
+        if (bays.Zip(bays.Skip(1)).Any(pair => pair.Second <= pair.First))
         {
-            return new SiteRun(0, item, 0, Array.Empty<IReadOnlyList<BotLeg>>(), Array.Empty<int>(), Array.Empty<RunNote>());
+            throw new ArgumentException($"A crew's bays go up in bay order; these are {string.Join(", ", bays)}.", nameof(crew));
         }
 
-        return new Trip(field, dock?.CraftHold ?? long.MaxValue, crew, catalog).Fly(item, MostLanded(site, dock));
+        if (crew.Count == 0)
+        {
+            return new SiteRun(
+                0, item, 0, Array.Empty<IReadOnlyList<BotLeg>>(), Array.Empty<int>(), Array.Empty<RunNote>(), MostLanded(site, dock), bays);
+        }
+
+        return new Trip(field, dock?.CraftHold ?? long.MaxValue, crew, bays, catalog).Fly(item, MostLanded(site, dock), bays);
     }
 
     private enum Doing
@@ -179,6 +242,14 @@ public sealed record SiteRun(
         Flying,
         Cutting,
         Unloading,
+    }
+
+    /// <summary>Why a bot with no target stood still, the last time it did before the recall: what a bot that never left says.</summary>
+    private enum Stay
+    {
+        NoTargetRule,
+        ReturnRule,
+        NoMatch,
     }
 
     private enum Recall
@@ -203,17 +274,17 @@ public sealed record SiteRun(
         private long _landed;
         private Recall _recall;
 
-        public Trip(RockField field, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog)
+        public Trip(RockField field, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays, ContentCatalog catalog)
         {
             _field = field;
             _hold = hold;
             _gone = new bool[field.Rocks.Count + 1];
             _cutBy = new int[field.Rocks.Count + 1];
             _targeted = new bool[field.Rocks.Count + 1];
-            _bots = crew.Select((member, i) => new Bot(i + 1, member.Program, SpeedOf(member.Bot, catalog))).ToArray();
+            _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, SpeedOf(member.Bot, catalog))).ToArray();
         }
 
-        public SiteRun Fly(ItemId item, long mostLanded)
+        public SiteRun Fly(ItemId item, long mostLanded, IReadOnlyList<int> bays)
         {
             for (var tick = 0L; ; tick++)
             {
@@ -229,7 +300,7 @@ public sealed record SiteRun(
 
                 if (_bots.All(b => b.Doing == Doing.Nothing && b.At == 0 && b.Cargo == 0))
                 {
-                    return Finish(tick, item, mostLanded);
+                    return Finish(tick, item, mostLanded, bays);
                 }
 
                 foreach (var bot in _bots)
@@ -277,10 +348,10 @@ public sealed record SiteRun(
             }
 
             var readings = new BotReadings(bot);
-            var returning = _recall != Recall.None
-                || RuleRunner.Run(bot.Program, RuleKind.Return, readings).Step is ReturnToCraft;
-            if (returning)
+            var returnRule = RuleRunner.Run(bot.Program, RuleKind.Return, readings).Step is ReturnToCraft;
+            if (_recall != Recall.None || returnRule)
             {
+                EndNoMatch(bot);
                 bot.Target = null;
                 if (bot.At != 0)
                 {
@@ -292,6 +363,11 @@ public sealed record SiteRun(
                 }
                 else
                 {
+                    if (_recall == Recall.None)
+                    {
+                        bot.Stayed = Stay.ReturnRule;
+                    }
+
                     Idle(bot, tick, 0);
                 }
 
@@ -302,7 +378,8 @@ public sealed record SiteRun(
             // (spec Decision 2): a TARGET action reached while one is held changes nothing. Choosing again would turn an
             // unconditional "target = farthest rock" into a bot that flies between the ends of the field, because the
             // farthest rock from where it stands flips on each arrival, and it would land nothing.
-            if (RuleRunner.Run(bot.Program, RuleKind.Target, readings).Step is SetTarget target && bot.Target is null)
+            var reached = RuleRunner.Run(bot.Program, RuleKind.Target, readings).Step;
+            if (reached is SetTarget target && bot.Target is null)
             {
                 bot.Target = Choose(bot, target);
                 if (bot.Target is { } chosen)
@@ -313,9 +390,24 @@ public sealed record SiteRun(
 
             if (bot.Target is not { } rock)
             {
+                // No target: no TARGET action was reached, or the one reached found no rock to answer it. The second is a
+                // wait the report names wherever the bot is; the first matters only to a bot that never leaves.
+                bot.Stayed = reached is SetTarget ? Stay.NoMatch : Stay.NoTargetRule;
+                if (reached is SetTarget)
+                {
+                    NoMatch(bot, tick);
+                }
+                else
+                {
+                    EndNoMatch(bot);
+                }
+
                 Idle(bot, tick, 0);
+                return;
             }
-            else if (bot.At != rock)
+
+            EndNoMatch(bot);
+            if (bot.At != rock)
             {
                 Start(bot, tick, Doing.Flying, rock, Flight(bot, bot.At, rock));
             }
@@ -365,8 +457,10 @@ public sealed record SiteRun(
         {
             if (bot.Cargo > 0 && to == 0 && bot.HeldSince is { } since)
             {
+                // Any tick a loaded bot spends on anything but its way home is cargo held: a program that returns it starts
+                // home the tick its cut ends, so there is no threshold to pass and none to tune.
                 var held = tick - since;
-                if (held > Flight(bot, bot.HeldFrom, 0))
+                if (held > 0)
                 {
                     _notes.Add((since, new RunNote(RunNoteKind.HeldCargo, bot.Bay, bot.HeldFrom, 0, held, 0)));
                 }
@@ -405,6 +499,29 @@ public sealed record SiteRun(
             }
 
             bot.WaitTicks = tick + 1 - bot.WaitStart.Value;
+        }
+
+        /// <summary>One more tick a bot stands with no rock to answer its TARGET action, where it is.</summary>
+        private void NoMatch(Bot bot, long tick)
+        {
+            if (bot.NoMatchStart is null || bot.NoMatchAt != bot.At)
+            {
+                EndNoMatch(bot);
+                bot.NoMatchStart = tick;
+                bot.NoMatchAt = bot.At;
+            }
+
+            bot.NoMatchTicks = tick + 1 - bot.NoMatchStart.Value;
+        }
+
+        private void EndNoMatch(Bot bot)
+        {
+            if (bot.NoMatchStart is { } start)
+            {
+                _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, 0, bot.NoMatchTicks, 0)));
+            }
+
+            bot.NoMatchStart = null;
         }
 
         private void EndWait(Bot bot)
@@ -457,14 +574,23 @@ public sealed record SiteRun(
             bot.Doing = Doing.Nothing;
         }
 
-        private SiteRun Finish(long workTicks, ItemId item, long mostLanded)
+        private SiteRun Finish(long workTicks, ItemId item, long mostLanded, IReadOnlyList<int> bays)
         {
             foreach (var bot in _bots)
             {
                 EndWait(bot);
+                EndNoMatch(bot);
                 if (!bot.EverLeft)
                 {
-                    _notes.Add((0, new RunNote(RunNoteKind.NeverLeft, bot.Bay, 0, 0, 0, 0)));
+                    // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
+                    _notes.RemoveAll(n => n.Note.Kind == RunNoteKind.NoRockMatched && n.Note.Bay == bot.Bay);
+                    var kind = bot.Stayed switch
+                    {
+                        Stay.ReturnRule => RunNoteKind.KeptAtCraft,
+                        Stay.NoMatch => RunNoteKind.NeverMatched,
+                        _ => RunNoteKind.NeverLeft,
+                    };
+                    _notes.Add((0, new RunNote(kind, bot.Bay, 0, 0, 0, 0)));
                 }
             }
 
@@ -485,7 +611,7 @@ public sealed record SiteRun(
             }
 
             return new SiteRun(
-                workTicks, item, _landed, _bots.Select(b => b.Legs(workTicks)).ToList(), _cutOrder.ToList(), report);
+                workTicks, item, _landed, _bots.Select(b => b.Legs(workTicks)).ToList(), _cutOrder.ToList(), report, mostLanded, bays);
         }
 
         private long Position(int place) => place == 0 ? 0 : _field.Rocks[place - 1].DistanceMm;
@@ -537,6 +663,14 @@ public sealed record SiteRun(
         public int WaitRock { get; set; }
 
         public int WaitBlocker { get; set; }
+
+        public Stay Stayed { get; set; }
+
+        public long? NoMatchStart { get; set; }
+
+        public int NoMatchAt { get; set; }
+
+        public long NoMatchTicks { get; set; }
 
         public long WaitTicks { get; set; }
 

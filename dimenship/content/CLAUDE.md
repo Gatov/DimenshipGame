@@ -64,9 +64,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
   **exactly one of** `workTicks` (a timed site, the day behind) and `field` (a rock field, the Rift:
-  `rocks`, 1 to `SiteWork.MaxRocks` (8), each a `distance` in whole metres from the craft and a `load` in
-  milli-units, nearest first, and the `cutTicks`, `unloadTicks` and `workLimit`; mining bot programs spec,
-  Decision 1); `requires` may be an empty array but never omitted. A field has exactly one yield, the rocks'
+  `rocks`, 1 to `SiteWork.MaxRocks` (8), each a `distance` in whole metres from the craft (at most
+  `SiteWork.MostMetres`, a million km, so its millimetres never wrap) and a `load` in milli-units, nearest first, and the `cutTicks`, `unloadTicks` and `workLimit`; mining bot programs spec,
+  Decision 1); `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
+  refuses an empty one. A field has exactly one yield, the rocks'
   total, and the bot that crews it authors a positive `speed` in `items.json` (mm a tick, read in metres a
   tick ×1000). The Rift's eight rocks hold 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its

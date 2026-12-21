@@ -215,7 +215,7 @@ public class LaunchComposerTests
 
         Assert.That(composer.Bays.Select(b => b.Bot), Is.EqualTo(new ItemId?[] { null, ExtractionBot }));
         Assert.That(composer.Bays[0].Note, Is.Null, "an emptied bay says nothing is missing");
-        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(1)));
+        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(1) with { Bays = new[] { 2 } }), "the bot flies from the bay it sits in");
 
         Assert.That(composer.Fill(1, ExtractionBot), Is.True);
         Assert.That(composer.Command, Is.EqualTo(RiftLaunch(2)));

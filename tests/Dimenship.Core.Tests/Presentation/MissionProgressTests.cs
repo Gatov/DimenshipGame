@@ -58,6 +58,23 @@ public class MissionProgressTests
         Assert.That(MissionProgress.Of(Mission(phase), 0), Is.EqualTo(new RunProgress(4, 4, 8_000_000, 8_000_000)));
     }
 
+    /// <summary>
+    /// A trip measures what has landed against the hold, not against what this crew lands: a short trip ends short of
+    /// it, and its cargo bar does not read full.
+    /// </summary>
+    [Test]
+    public void AShortTrip_IsMeasuredAgainstTheHold_NotAgainstWhatItLanded()
+    {
+        var returnOnly = Catalog.Program(new ProgramId("nearest_rock"))! with
+        {
+            Rules = new[] { Catalog.Program(new ProgramId("nearest_rock"))!.Rules[0] },
+        };
+        var idle = SiteRun.Of(Catalog.Stratum(FieldVessel.Rift)!, Catalog.Facility(new FacilityArchetypeId("pad_kind")),
+            new[] { new CrewMember(FieldVessel.Miner, returnOnly) }, Catalog);
+
+        Assert.That(MissionProgress.Of(Mission(MissionPhase.Delivered) with { Run = idle }, 0), Is.EqualTo(new RunProgress(0, 0, 0, 8_000_000)));
+    }
+
     [Test]
     public void ATimedTrip_HasNoProgressToRead()
     {

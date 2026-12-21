@@ -55,7 +55,9 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         }
 
         var bot = mission.Manifest.Select(a => a.Item).FirstOrDefault(i => catalog.Item(i) is { Bot: true });
-        var crew = bot is { } miner ? mission.Crew.Select(p => new CrewMember(miner, p)).ToList() : new List<CrewMember>();
+        var crew = bot is { } miner
+            ? mission.Crew.Select((p, i) => new CrewMember(miner, p, i < mission.Bays.Count ? mission.Bays[i] : 0)).ToList()
+            : new List<CrewMember>();
         var run = SiteRun.Of(site, PadArchetypeOf(mission), crew, catalog);
         _runs[mission.Id] = run;
         return run;

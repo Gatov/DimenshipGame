@@ -844,6 +844,14 @@ public sealed class JsonContentSource : IContentSource
                 workValid = false;
             }
 
+            // A field is worked by bots flying their programs: a field site that asks for none would launch an empty craft
+            // and land nothing, with nothing said.
+            if (field is not null && dto.Requires is { Count: 0 })
+            {
+                errors.Add(new ContentError(path, $"{at}.requires", "names no bot; a field site is worked by one."));
+                workValid = false;
+            }
+
             // A field's trip is flights between rocks, at the bot's own speed.
             if (field is not null && requires is [var crew] && bots.Contains(crew.Item)
                 && itemList.FirstOrDefault(i => i.Id == crew.Item) is { Speed: null })
@@ -964,6 +972,13 @@ public sealed class JsonContentSource : IContentSource
             var load = Positive(dto.Rocks[j].Load, path, $"{at}.rocks[{j}].load", errors);
             if (distance is null || load is null)
             {
+                continue;
+            }
+
+            if (distance.Value > SiteWork.MostMetres)
+            {
+                errors.Add(new ContentError(path, $"{at}.rocks[{j}].distance",
+                    $"is {distance.Value} m; a rock lies at most {SiteWork.MostMetres} m from the craft."));
                 continue;
             }
 

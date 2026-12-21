@@ -303,6 +303,15 @@ public class DemoTimelinesTests
             "a cut is a cut for its first half and a collection for its second");
     }
 
+    /// <summary>A lane leaves from its bot's bay: one bot flown from bay 2 leaves from the second dock.</summary>
+    [Test]
+    public void Rift_LeavesFromEachBotsBay()
+    {
+        var run = SiteRun.Of(Runs.Rift, Runs.Dock, new[] { new CrewMember(Runs.Miner, Runs.NearestRock, Bay: 2) }, Vessel.Catalog);
+
+        Assert.That(DemoTimelines.Rift(run).Lanes[0][0].From, Is.EqualTo("dock_2"));
+    }
+
     [TestCase(1, false)]
     [TestCase(1, true)]
     [TestCase(2, false)]
