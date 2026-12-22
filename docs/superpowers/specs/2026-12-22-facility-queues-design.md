@@ -1,7 +1,7 @@
 # Production Is Queued at the Facility: Design
 
 Date: 2026-12-22
-Status: Draft, waiting for the owner's approval. Nothing is built.
+Status: Approved by the owner, 2026-12-22. Not built yet.
 Replaces the Operations view of `2026-12-16-room-programs-design.md` ("What the player sees"). Follows the button rules
 of `2026-12-22-command-buttons-design.md`.
 
