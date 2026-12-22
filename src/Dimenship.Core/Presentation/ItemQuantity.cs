@@ -25,7 +25,7 @@ public static class ItemQuantity
     /// not mistaken for a negative multiplier.
     /// </summary>
     public static string Format(ItemDefinition item, long milliUnits) =>
-        Write(item, milliUnits, wholeOnly: false);
+        Write(item.Unit, milliUnits, wholeOnly: false);
 
     /// <summary>
     /// <see cref="Format"/> without the fraction once there is a whole unit to read, truncated
@@ -34,9 +34,18 @@ public static class ItemQuantity
     /// fraction is all there is, and dropping it would write a real quantity as <c>0 kg</c>.
     /// </summary>
     public static string Short(ItemDefinition item, long milliUnits) =>
-        Write(item, milliUnits, wholeOnly: Math.Abs(milliUnits / Units.MilliPerUnit) >= 1);
+        Write(item.Unit, milliUnits, wholeOnly: Math.Abs(milliUnits / Units.MilliPerUnit) >= 1);
 
-    private static string Write(ItemDefinition item, long milliUnits, bool wholeOnly)
+    /// <summary>
+    /// A weight that is no one item's, with every digit, as <see cref="Format"/> writes it: <c>200 kg</c>, <c>248.75 kg</c>.
+    /// Every digit because it is the difference of amounts written beside it, and a shortened one would not add up. What a recipe loses
+    /// (<see cref="RecipeLoss"/>) is weighed matter that is no longer any item, and naming an input to borrow its unit
+    /// would make the sentence's arithmetic depend on which input happened to come first.
+    /// </summary>
+    public static string Kilograms(long milliKilograms) =>
+        Write(ItemUnit.Kilogram, milliKilograms, wholeOnly: false);
+
+    private static string Write(ItemUnit unit, long milliUnits, bool wholeOnly)
     {
         // Both parts of a negative quantity are negative, so they are negated singly: negating the
         // quantity would overflow at long.MinValue, and a quotient of zero has no sign of its own.
@@ -56,6 +65,6 @@ public static class ItemQuantity
         }
 
         var sign = negative ? "-" : string.Empty;
-        return item.Unit == ItemUnit.Kilogram ? $"{sign}{digits} kg" : $"{sign}×{digits}";
+        return unit == ItemUnit.Kilogram ? $"{sign}{digits} kg" : $"{sign}×{digits}";
     }
 }
