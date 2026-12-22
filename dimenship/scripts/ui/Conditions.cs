@@ -7,7 +7,7 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The shell's words and colours for why work is not happening. Each surface held its own copy of
-/// <see cref="Describe"/> until U3: the node card, the inspector and Operations, three tables that
+/// <see cref="Describe"/> until U3: the node card, the inspector and the Operations view of the time, three tables that
 /// had already fallen behind the enum together. One table means a reason added to the kernel is
 /// named once, and named the same on every surface that shows it.
 /// </summary>
@@ -96,7 +96,7 @@ public static class Conditions
         ExecutorStanding.Throttled =>
             "Throttled: the vessel has not enough power for it to run at full rate.",
         ExecutorStanding.Held =>
-            "Held: its order is on hold. Release the order in Operations to carry on.",
+            "Held: its order is on hold. Release the order in its queue to carry on.",
         ExecutorStanding.Blocked =>
             "Blocked: it has finished output it cannot put down. Make room where the output goes.",
         _ => string.Empty,
@@ -108,7 +108,7 @@ public static class Conditions
     /// </summary>
     public static string Explain(ConstructionProgress progress) => progress.Phase switch
     {
-        ConstructionPhase.Unplanned => "Not built. Double-click, or select it and press BUILD in the inspector.",
+        ConstructionPhase.Unplanned => "Not built. Select it and press BUILD in the inspector.",
         ConstructionPhase.Queued or ConstructionPhase.ProducingUnit =>
             "Its construction unit is being made in a factory. The slot builds itself once the unit arrives.",
         ConstructionPhase.InTransit => "Its construction unit is on its way here.",
@@ -120,8 +120,8 @@ public static class Conditions
         ConstructionPhase.Complete => "The unit has arrived; the slot is being commissioned.",
         ConstructionPhase.Waiting =>
             "No construction unit is in storage to send here now. The line says whether one is coming; "
-            + "when nobody is making one, the order waits until the player orders one.",
-        ConstructionPhase.Held => "Its order is held. Release it in Operations to build this slot.",
+            + "when nobody is making one, cancel the order and press BUILD again.",
+        ConstructionPhase.Held => "Its order is held. Release the order here to build this slot.",
         _ => string.Empty,
     };
 

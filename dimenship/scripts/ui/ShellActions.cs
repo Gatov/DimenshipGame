@@ -71,14 +71,6 @@ public sealed class ShellActions
     public required Func<Command, CommandResult> Execute { get; init; }
 
     /// <summary>
-    /// The inspector's construction action was pressed: open Operations with either a build target
-    /// prefilled (an unbuilt slot with no order yet) or an existing order shown (one already builds
-    /// it). One command rather than two, because the button that fires it already decided which case
-    /// applies — see FacilityInspectorPanel.
-    /// </summary>
-    public required Action<PendingOperationsTarget> OperationsRequested { get; init; }
-
-    /// <summary>
     /// A facility's <c>PROGRAM</c> button was pressed, on its card or in its inspector: open Programs on that facility
     /// and the program it runs, with whatever edits to it were not applied.
     /// </summary>

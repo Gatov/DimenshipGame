@@ -158,7 +158,7 @@ public static class GraphRouting
     /// <see cref="Route"/>, answered from memory when the layout is the same as the last one
     /// routed. The base graph is freed on every view change and routes again on every mount, and
     /// with the detour a route costs a few hundred milliseconds where it cost a few, so every
-    /// Ctrl+1, every VIEW ORDER round trip and every presenter jump stalled for it. Route is a pure
+    /// Ctrl+1, every return from another view and every presenter jump stalled for it. Route is a pure
     /// function of the edges and the cards, so remembering it changes no answer.
     /// <para>
     /// Compared by value, edge by edge and card by card in the order given, never by reference: a

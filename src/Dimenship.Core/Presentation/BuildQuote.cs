@@ -6,10 +6,10 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
-/// What a construction will take, read off the order plan the composer would place, projected and
+/// What a construction will take, read off the order plan BUILD would place, projected and
 /// thrown away (U4; <c>2026-10-11-playable-inspector-and-move-control-design.md</c>; room programs
-/// plan, Task 10). The inspector builds from it without a trip to Operations, and reading the
-/// composer's own plan is what keeps the two from quoting one build two ways.
+/// plan, Task 10). Reading the plan that would be placed is what keeps the quote and the
+/// order from saying one build two ways.
 /// <para>
 /// Cost is what leaves storage (<see cref="OrderPlan.Uses"/>), not the unit recipe's inputs: raw
 /// material and any unit already made, never an intermediate the plan makes for itself. A shortage

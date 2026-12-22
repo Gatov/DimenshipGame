@@ -11,15 +11,6 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What the inspector's VIEW ORDER, a job row, or a double-click on an unbuilt card in the base
-/// graph, asked Operations to open with — a build target (an unbuilt slot to prefill the Build
-/// composer with) or an order to show in the list. Exactly one of the two is set, never both: the
-/// control that creates this decided which case applies before firing
-/// <see cref="ShellActions.OperationsRequested"/>.
-/// </summary>
-public readonly record struct PendingOperationsTarget(ExecutorId? BuildTarget = null, OrderId? Order = null);
-
-/// <summary>
 /// The whole surface a panel is allowed to touch. Deliberately tiny: a panel that needs more
 /// than this is reaching for state it should have been handed in its snapshot.
 /// </summary>
@@ -39,7 +30,7 @@ public sealed class ShellContext
     /// <summary>
     /// A live read into the kernel, bound to <see cref="SimulationDriver.PlanOrder"/>. It is the one
     /// exception to "a panel reaches for nothing but its snapshot": an order not yet placed is a
-    /// hypothesis, and no snapshot carries one. The Operations composer, the inspector's BUILD and
+    /// hypothesis, and no snapshot carries one. The inspector's MAKE HERE, BUILD and
     /// ORDER, and the Loadouts' ASSEMBLE plan through it against however the vessel stands now, then
     /// place the plan with <see cref="ShellActions.Execute"/>. Required at construction, like every
     /// handler on <see cref="ShellActions"/>, so no panel ever finds it unbound.
@@ -94,19 +85,10 @@ public sealed class ShellContext
     public MakeHereModel? MakeHere { get; set; }
 
     /// <summary>
-    /// Set by <see cref="ShellRoot"/> when the inspector's construction button fires
-    /// <see cref="ShellActions.OperationsRequested"/>, and consumed — read once, then cleared — by
-    /// <see cref="OperationsFocus.OnMount"/>. The same reason <see cref="CurrentSelection"/> is parked
-    /// here rather than passed with the event: the <c>OperationsFocus</c> that will read this does not
-    /// exist yet when the button is pressed.
-    /// </summary>
-    public PendingOperationsTarget? PendingOperationsTarget { get; set; }
-
-    /// <summary>
     /// The base graph's camera: its zoom step index and its pan offset. Godot state rather than
     /// simulation state, parked here for exactly the reason <see cref="CurrentSelection"/> is —
     /// <see cref="Zone.Show"/> frees and rebuilds the panel on every view change, so a value that has
-    /// to survive a trip to Operations and back cannot live in the panel's own fields. The default
+    /// to survive a trip to another view and back cannot live in the panel's own fields. The default
     /// is <c>BaseGraphFocus</c>'s own resting step, so a session that never touches the wheel opens
     /// exactly where it always did.
     /// <para>
@@ -147,28 +129,21 @@ public sealed class ShellContext
     /// and consumed (read once, then cleared) by <see cref="BaseGraphFocus"/> as soon as its layout
     /// and viewport are both measured. Parked rather than applied because the command may switch to
     /// the base graph in the same breath, and a freshly mounted graph has neither yet: the same
-    /// reason <see cref="PendingOperationsTarget"/> is parked. The camera keeps its step.
+    /// reason <see cref="CurrentSelection"/> is parked. The camera keeps its step.
     /// </summary>
     public GraphSelection? PendingGraphFrame { get; set; }
 
     /// <summary>
-    /// The Operations composer kept across a view change (UX-01). Session-lifetime, like the camera
-    /// above, and for the same reason never written anywhere: an order not yet placed is a proposal,
-    /// never saved, and a context belongs to one shell, so a new campaign starts with none rather than
-    /// inheriting ids from another world. Null until Operations has been left once.
-    /// </summary>
-    public OrderComposerState? OperationsComposer { get; set; }
-
-    /// <summary>
     /// The Programs screen kept across a view change: whose program is picked, which is shown, and every edit not
-    /// applied. Here for the reason <see cref="OperationsComposer"/> is, never saved, and dropped with the world it
-    /// speaks of. Null until Programs has been opened.
+    /// applied. Here for the reason the camera above is, never saved, and dropped with the world it speaks of, so a new
+    /// campaign starts with none rather than inheriting ids from another. Null until Programs has been opened.
     /// </summary>
     public ProgramScreen? ProgramScreen { get; set; }
 
     /// <summary>
     /// The facility <see cref="ProgramsFocus"/> should open on, parked by <see cref="ShellActions.ProgramRequested"/>
-    /// and consumed (read once, then cleared) for the reason <see cref="PendingOperationsTarget"/> is.
+    /// and consumed (read once, then cleared) because the view that reads it does not exist yet when the button is
+    /// pressed.
     /// </summary>
     public ExecutorId? PendingProgramTarget { get; set; }
 

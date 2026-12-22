@@ -19,7 +19,7 @@ DimenshipGame.sln            All ten projects
 Directory.Build.props        Nullable enable, LangVersion latest — applies to every project
 src/Dimenship.Core/          The simulation kernel. No Godot, no float.
 src/Dimenship.Shell/         Engine-free shell types: panel ids, layout state, graph geometry.
-src/Dimenship.ShellModel/    The shell's interaction models (the Operations composer), over Core. No Godot.
+src/Dimenship.ShellModel/    The shell's interaction models (what a facility is asked to make, launches, the demo), over Core. No Godot.
 dimenship/                   The Godot project (res:// root). References both src projects.
 tests/Dimenship.Core.Tests/  NUnit tests for the kernel.
 tests/Dimenship.Shell.Tests/ NUnit tests for the shell types.
@@ -84,11 +84,11 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 | `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and sorties, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
-| `src/Dimenship.ShellModel/CLAUDE.md` | `OrderComposerModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, the chats with Mara and `LawyerRequest`. |
+| `src/Dimenship.ShellModel/CLAUDE.md` | `MakeHereModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, the chats with Mara and `LawyerRequest`. |
 | `tools/Dimenship.Replay/CLAUDE.md` | The replay harness: scripts, commands, controllers, `assign`. |
-| `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector. |
+| `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector, and the facilities' queues and orders. |
 | `dimenship/scripts/ui/focus/CLAUDE.md` | The base graph: edge bands, belt cargo, camera, routing, unbuilt slots, hangar clamps and the selection halo. |
-| `dimenship/scripts/ui/focus/{programs,loadouts,operations}/CLAUDE.md` | Programs (the facilities' own, and the Evidence Bot's uploaded mission), the Loadouts concept mock, and Operations. |
+| `dimenship/scripts/ui/focus/{programs,loadouts}/CLAUDE.md` | Programs (the facilities' own, and the Evidence Bot's uploaded mission) and the Loadouts concept mock. |
 | `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings, traceable SVG subset and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
 | `dimenship/scripts/rehearsal/CLAUDE.md` | The `--rehearse` autopilot. |
 

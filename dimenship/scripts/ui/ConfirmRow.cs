@@ -109,7 +109,7 @@ public sealed partial class ConfirmRow : VBoxContainer
         SetArmed(armed);
     }
 
-    /// <summary>Draws a command that takes one press in the same place (VIEW ORDER, ORDER BULKHEADS).</summary>
+    /// <summary>Draws a command that takes one press in the same place (ORDER BULKHEADS).</summary>
     public void RefreshPlain(string text, CommandLook look) =>
         Refresh(text, text, armed: false, resting: look, confirming: look);
 

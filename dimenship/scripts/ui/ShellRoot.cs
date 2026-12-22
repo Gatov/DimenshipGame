@@ -26,7 +26,6 @@ public sealed partial class ShellRoot : Control
 
     public static readonly PanelId RoboticsId = new("robotics");
     public static readonly PanelId DoctrineId = new("doctrine");
-    public static readonly PanelId ProcessesId = new("processes");
     public static readonly PanelId EnergyBudgetId = new("energy_budget");
     public static readonly PanelId EventLogId = new("event_log");
     public static readonly PanelId FacilityInspectorId = new("facility_inspector");
@@ -260,8 +259,8 @@ public sealed partial class ShellRoot : Control
     /// restored director.
     /// <para>
     /// The parked state is cleared after the focus change, because <see cref="Zone.Show"/> unmounts
-    /// the view it replaces and Operations parks its composer as it goes: cleared before, a jump
-    /// made from Operations would carry the old world's draft into the new one. The new overlay
+    /// the view it replaces and a view may park what it holds as it goes: cleared before, a jump
+    /// could carry the old world's state into the new one. The new overlay
     /// is handed the snapshot directly, because <c>_Process</c> delivers only on a change and the
     /// snapshot this restart made is already the one it last saw.
     /// </para>
@@ -305,7 +304,7 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// What the shell parked for views that no longer describe the world: the Operations composer,
+    /// What the shell parked for views that no longer describe the world: what MAKE was last asked,
     /// the selection (and the inspector that showed it), the targets a view was about to consume and
     /// the Mission Monitor's model.
     /// <para>
@@ -318,8 +317,6 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void ClearParkedSession()
     {
-        _context.OperationsComposer = null;
-        _context.PendingOperationsTarget = null;
         _context.PendingProgramTarget = null;
         _context.ProgramScreen = null;
         _context.MissionMonitor = null;
@@ -529,7 +526,7 @@ public sealed partial class ShellRoot : Control
             () => new BaseGraphFocus());
 
         // The second concept mock, and labelled as one on screen: it composes loadout templates and
-        // nothing builds them. Its title is unchanged, which is what keeps it on Ctrl+4.
+        // nothing builds them. Its title is what puts it on Ctrl+3.
         _registry.Register(
             new PanelDescriptor(
                 RoboticsId,
@@ -540,20 +537,10 @@ public sealed partial class ShellRoot : Control
 
         // Its identifier stays "doctrine" so a saved layout keeps working, but its title
         // does not, and because FocusOrder below sorts by title, that title is what fixes this
-        // view's accelerator: "Programs" sorts after "Operations" (below), keeping this view at
-        // Ctrl+3.
+        // view's accelerator, Ctrl+2: "Programs" sorts after "Base Graph".
         _registry.Register(
             new PanelDescriptor(DoctrineId, "Programs", ZoneKind.Focus),
             () => new ProgramsFocus());
-
-        // The first live command into the kernel: composing and approving a plan is the first
-        // thing anything in dimenship/ has ever asked SimulationEngine to do that is not read a
-        // snapshot. Its identifier stays "processes" so a saved layout keeps working, but its
-        // title does not — "Operations" sorts second among the four focus titles, which is what
-        // keeps this view at Ctrl+2, the accelerator "Processes" held before it.
-        _registry.Register(
-            new PanelDescriptor(ProcessesId, "Operations", ZoneKind.Focus),
-            () => new OperationsFocus());
 
         // Panels.
         _registry.Register(
@@ -606,13 +593,8 @@ public sealed partial class ShellRoot : Control
         },
         StepRequested = _driver.Step,
         Execute = _driver.Execute,
-        // Parks the target on the context, then invokes FocusRequested (above) rather than
+        // Parks the facility on the context, then invokes FocusRequested (above) rather than
         // repeating its layout persistence and rail highlighting here.
-        OperationsRequested = target =>
-        {
-            _context.PendingOperationsTarget = target;
-            _actions.FocusRequested(ProcessesId);
-        },
         ProgramRequested = facility =>
         {
             _context.PendingProgramTarget = facility;

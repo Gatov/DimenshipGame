@@ -47,7 +47,7 @@ public enum ConstructionPhase
 /// A pure projection of one slot's construction, over a snapshot and nothing else — no engine
 /// call, no world reference kept, thrown away the moment the caller is done with it.
 /// <para>
-/// This exists so the schematic and the Operations detail read one answer rather than two. A phase
+/// This exists so the schematic and the inspector read one answer rather than two. A phase
 /// field on <c>ExecutorState</c> would make the kernel own interface vocabulary and would have to be
 /// recomputed every tick for every slot whether or not anything is looking; a helper in
 /// <c>Dimenship.Shell</c> cannot name an <see cref="OrderReading"/> at all, since that assembly does
@@ -61,7 +61,7 @@ public enum ConstructionPhase
 /// <para>
 /// <b>Blocked is reported over every other phase</b>, per the GDD's diagnostic rule that a serious
 /// reading answers what is wrong before it answers how far along, and its cause is picked with
-/// <see cref="PostponeReasons.RootCause"/>, so the schematic and the Operations detail cannot name two
+/// <see cref="PostponeReasons.RootCause"/>, so the schematic and the inspector cannot name two
 /// reasons for one stall (<see cref="ForOrder"/>).
 /// </para>
 /// <para>

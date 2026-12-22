@@ -76,7 +76,7 @@ public static class StageIcons
 
     /// <summary>
     /// An unbuilt slot's construction phase, or null for one nothing has planned: that line says
-    /// <c>DOUBLE-CLICK TO BUILD</c>, an instruction, and an icon cannot say what to do.
+    /// <c>SELECT TO BUILD</c>, an instruction, and an icon cannot say what to do.
     /// </summary>
     public static StageIcon? For(ConstructionPhase phase) => phase switch
     {

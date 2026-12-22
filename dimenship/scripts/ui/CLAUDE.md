@@ -1,16 +1,16 @@
 # The Godot shell — chrome, theme, commands, inspector and status bar
 
-Loaded when working anywhere under `dimenship/scripts/ui/`; each view's own notes are in the nested `CLAUDE.md` beside it (`focus/`, `focus/programs/`, `focus/loadouts/`, `focus/operations/`, `intro/`, `demo/`, `launch/`, `missions/`), and the autopilot's in `dimenship/scripts/rehearsal/`.
+Loaded when working anywhere under `dimenship/scripts/ui/`; each view's own notes are in the nested `CLAUDE.md` beside it (`focus/`, `focus/programs/`, `focus/loadouts/`, `intro/`, `demo/`, `launch/`, `missions/`), and the autopilot's in `dimenship/scripts/rehearsal/`.
 
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 
 - **`WorldSnapshot` is replaced wholesale, never mutated**, so `ShellRoot._Process` uses reference
   inequality as an exact change test — no dirty flags, no per-field comparison.
-- **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Three carry
-  historical names on purpose: the centre view is `"overview"` although it draws the base graph, the
-  programming view is `"doctrine"` although it is titled Programs, and the Operations view is
-  `"processes"` although its title moved on from Processes once it stopped being a placeholder.
-  Renaming any of them would silently reset every player's layout to gain nothing.
+- **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
+  historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the
+  programming view is `"doctrine"` although it is titled Programs. (`"processes"` was the Operations view, gone since
+  `2026-12-22-facility-queues-design.md`; a layout that names it opens the base graph.)
+  Renaming either would silently reset every player's layout to gain nothing.
 - Focus views are ordered by **title** for the `Ctrl+1..9` accelerators, so retitling a view moves
   its shortcut.
 - All commands route through `ShellActions`; accelerators and buttons never bind handlers directly.
@@ -85,8 +85,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   never both `1.000`. A count that is followed by its label keeps the order `×1 EXTRACTION BOT`
   (`Labels.Pieces`). `Units.Format` stays for readings that are not an item's quantity: power (`MW`) and the event
   log's raw `key=value` view. A transport line can carry two items, so its IN FLIGHT / LOADED / DELIVERED rows use an
-  item's unit only with exactly one item aboard and otherwise read a percentage and bare numbers. The whole-unit quantity
-  boxes in Operations (`SpinBox`) wear `Labels.UnitSuffix` (`kg`, or nothing for a count), set again whenever the item
+  item's unit only with exactly one item aboard and otherwise read a percentage and bare numbers. The quantity
+  boxes of MAKE and EJECT (`SpinBox`) wear `Labels.UnitSuffix` (`kg`, or nothing for a count), set again whenever the item
   they are for changes.
 - Icons go through `IconSlot`, which reserves its space whether or not a file is present and tints
   every glyph from the palette — an icon with a colour of its own would be a literal outside the
@@ -141,7 +141,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
   a second press (BUILD, then CONFIRM BUILD) plans again and places it through `ShellActions.Execute(new
-  PlaceOrder(plan))`; then VIEW ORDER opens Operations on `ConstructionProgress.ActiveOrder`. Any other
+  PlaceOrder(plan))`; then the slot shows the card of `ConstructionProgress.ActiveOrder`, always open, in the button's place. Any other
   selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
   inspector read one sentence), then `RoomControls` over `RoomReport`: a `ProgramButton` (`PROGRAM: F.A`, on the
@@ -150,8 +150,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), WAIT, TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
-  for a reactor, for a factory only when something is needed of it), ORDERED WORK with the current one marked (a
-  reactor's each by its whole recipe, `Labels.Recipe`; hidden when there is none), and
+  for a reactor, for a factory only when something is needed of it), and
   LOCAL STORAGE under them. A program's text is one wrapping label per line, indented by a margin, because one label
   of the whole text asked for its longest line's width; **a Launch Pad** shows its program from `PadControls`. A facility that is no room (the extractor) shows its RUN and OUTPUT and
   LOCAL STORAGE, and nothing else. **A storage** lists
@@ -166,7 +165,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
-  sends a command); a preparing slot then offers VIEW ORDER (`SpacePreparation.Order`), or ORDER BULKHEADS for
+  sends a command); a preparing slot then shows its order's card (`SpacePreparation.Order`), or ORDER BULKHEADS for
   `SpacePreparation.RemainderRequest`, which is the player's second, separate press. Nothing is named by id: the material's noun is `Labels.Plural` / `Labels.Pieces`
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
@@ -189,12 +188,23 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   visit only (`ShellRoot._lentSideVisible`), and the player's own collapse is back on reclaim. Nothing about a
   lend is persisted. The view lends in `OnMount` and reclaims in `OnUnmount`, which `Zone.Show` calls on every
   view switch.
-- **`ShellActions.OperationsRequested` is the inspector's VIEW ORDER action**, carrying a
-  `PendingOperationsTarget` that `ShellContext` parks for `OperationsFocus.OnMount` to consume — the
-  same reason `CurrentSelection` is parked there, since the panel that will read it does not exist
-  when the button is pressed. It is a separate command from `FocusRequested`, not a widening of it:
-  one says "show me that view" and the other "show me that view opened on this slot", and merging
-  them would put a payload on every focus switch that only one of them ever has. The base graph's
+- **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no
+  Operations view. **MAKE** (`MakeControls`, over `MakeHereModel` on `ShellContext.MakeHere`, which a demo jump drops):
+  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (`WaitText.Raw`, uses, shortages, `ALSO MAKES …
+  · FACTORY BETA` for a job in another room, warnings, refusal), MAKE HERE, and under it **QUEUE**, the orders with work left
+  there. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
+  (`_Process` runs only then) and outlines the new card. The amount box is not written while the player types in it, and a press
+  takes an amount typed and not submitted. **ORDERS** is the inspector with nothing selected: every unfinished order in the vessel's one
+  ranking; `ALL ORDERS` on the QUEUE heading clears the selection to reach it, and a new layout opens on it.
+  **One card draws an order everywhere**, `OrderCards` (`OrderCardRest`: a facility's jobs, the status, or a slot's always
+  open): place, name, progress, the slot it is for (`OrderRow.Slot`), and once pressed every job with its facility, UP, DOWN, HOLD or
+  RELEASE, and CANCEL ORDER. One is open at a time; cards are recycled by order id; its head is no `Button`, or the rehearsal would
+  find an order by a command's words. UP and DOWN go past the neighbour in the list shown (`OrderMoves.Past`). CANCEL ORDER is two
+  presses (`SubjectGate` over the order and `OrderList.CancelScrapsARun`, with `OrderList.CancelCost` under them only when a
+  run becomes Scrap), never red, and keeps its second press even when free, because the next card slides up under the pointer; it
+  disarms on BACK, on closing the card, on UP, DOWN or HOLD, on a change of selection and when its answer changes. There is no
+  priority, amend, move or reassign control: the player cancels and orders again.
+- **The base graph's
   camera moved to `ShellContext.GraphZoom` / `GraphPan` for the round trip that button starts, since
   `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
@@ -209,4 +219,4 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. `Conditions.Standing`
   takes its icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
   these icons without words; **the inspector is where every one appears beside its words** (STATUS, SETUP's output,
-  WAIT, the TIME and ORDERED WORK rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.
+  WAIT and the TIME rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.

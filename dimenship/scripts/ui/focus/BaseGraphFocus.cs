@@ -84,7 +84,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     private Vector2 _content;
     private bool _built;
 
-    // The last snapshot delivered, for a double-click to read a slot's standing from.
+    // The last snapshot delivered, for a double-click to read a pad's standing from.
     private WorldSnapshot? _snapshot;
 
     /// <summary>
@@ -853,21 +853,11 @@ public sealed partial class BaseGraphFocus : PanelBase
     }
 
     /// <summary>
-    /// A double-click on an unbuilt slot opens Operations on building exactly that slot: on its
-    /// construction order while one is still active, the same door the inspector's VIEW ORDER uses, and
-    /// otherwise on the Build composer with the slot preselected. A slot whose archetype names no
-    /// construction unit is not a build target, and Operations handed one would fall back to
-    /// whichever slot its list happens to start with, so it opens nothing. A double-click on a built
-    /// Launch Pad with no craft under way opens the launch holoscreen on it (launch holoscreen spec,
-    /// Decision 3), where a launch is planned. Every other card's double-click is its single click,
-    /// already handled.
-    /// <para>
-    /// A slot whose space is not ready is neither (unfinished vessel spec, Decision 8): a bare one's
-    /// double-click only selects it, since its next step, PREPARE, is the inspector's and has a
-    /// second press, and one being prepared opens Operations on its preparation plan while one is
-    /// active, the order the player is watching, and otherwise does nothing more. Neither is offered
-    /// the Build composer, which would draft a unit for hull that cannot take it.
-    /// </para>
+    /// A double-click on a built Launch Pad with no craft under way opens the launch holoscreen on it (launch
+    /// holoscreen spec, Decision 3), where a launch is planned. Every other card's double-click is its single click,
+    /// already handled. A slot's opened the page it was ordered from; selecting it opens the inspector on BUILD, so
+    /// a second gesture had nothing to add, and it must not place the order, whose cost the player would not have
+    /// seen (facility queues spec, Decision 6).
     /// </summary>
     private void Activate(GraphSelection selection)
     {
@@ -883,41 +873,11 @@ public sealed partial class BaseGraphFocus : PanelBase
             return;
         }
 
-        if (executor.Built)
+        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+        if (executor.Built && pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
         {
-            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
-            if (pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
-            {
-                _context?.Actions.LaunchRequested.Invoke(id);
-            }
-
-            return;
+            _context?.Actions.LaunchRequested.Invoke(id);
         }
-
-        if (executor.Space.State != SpaceState.Ready)
-        {
-            var scenario = ShellLaunch.Scenario ?? ShellContent.DefaultVessel;
-            if (executor.Space.State == SpaceState.Preparing &&
-                SpacePreparation.For(snapshot, id, scenario.Hold)?.Order is { } preparation)
-            {
-                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: preparation));
-            }
-
-            return;
-        }
-
-        var archetype = ShellContent.DefaultVessel.Facilities.FirstOrDefault(f => f.Id == id)?.Archetype;
-        if (archetype is not { } archetypeId ||
-            ShellContent.Catalog.Facility(archetypeId)?.ConstructionUnit is null)
-        {
-            return;
-        }
-
-        var target = ConstructionProgress.ActiveOrder(snapshot, id) is { } order
-            ? new PendingOperationsTarget(Order: order)
-            : new PendingOperationsTarget(BuildTarget: id);
-
-        _context?.Actions.OperationsRequested.Invoke(target);
     }
 
     private void ApplySelection(bool pulse = true)

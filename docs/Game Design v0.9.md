@@ -45,7 +45,7 @@ Dimenship is a PC-first deterministic systems strategy game in which the player 
 
 The PC version uses operational time. Missions, production, refits, research, analysis, verification, and vessel processes advance while the simulation is running. The player can pause at 0x to analyze and configure, then run the vessel at 1x, 2x, or 4x to observe system behavior. The player still does not directly control robots in the field; the player designs systems that operate independently and return with logs, evidence, resources, and failure data.
 
-v0.8 clarifies the vessel/base layer. Dimenship should not become a classical base-builder. The vessel is represented as a SCADA-like operational schematic: a readable blueprint display showing facility performance, transport lines, energy load, throughput, bottlenecks, blocked states, alerts, and quest-readiness dependencies. The schematic is primarily informational and diagnostic. Detailed planning remains in dedicated screens such as Operations, Robotics, Energy, Storage, Research, Strata, Reports, and Case Board.
+v0.8 clarifies the vessel/base layer. Dimenship should not become a classical base-builder. The vessel is represented as a SCADA-like operational schematic: a readable blueprint display showing facility performance, transport lines, energy load, throughput, bottlenecks, blocked states, alerts, and quest-readiness dependencies. The schematic is primarily informational and diagnostic. Production is queued in the inspector beside the schematic, at the facility that makes it; other planning remains in dedicated screens such as Robotics, Energy, Storage, Research, Strata, Reports, and Case Board.
 
 > **Positioning statement**  
 > Dimenship on PC is an engineering control-room strategy game framed as a multidimensional murder investigation. It is not an idle clicker, action combat game, factory-placement game, or colony base-builder. It rewards readable systems, robust automation, and evidence reasoning.
@@ -132,7 +132,7 @@ The Vessel SCADA Schematic is a fixed or authored blueprint-like graph represent
 | Filter overlay | Yes | Switch between energy, materials, data/evidence, drones, and stabilization views. |
 | Highlight dependency chain | Yes | Show why a selected quest, process, or facility is blocked. |
 | Acknowledge or pin warning | Yes | Manage player attention without hiding unresolved problems. |
-| Place, rank or hold orders directly on graph | No for MVP | Use the Operations page instead: one ranked list of orders, placed, ranked, held and cancelled there. There are no production priorities; an order's rank decides what is made first. |
+| Place, rank or hold orders directly on graph | No for MVP | Use the inspector beside it instead: a facility's queue, where its work is ordered, and the ORDERS list with nothing selected, one ranking for the vessel, where every order is ranked, held and cancelled. There are no production priorities; an order's rank decides what is made first. |
 | Draw new lines or move facilities | No | Avoid graph-editor scope and layout complexity. |
 | Edit robot doctrines on graph | No | Use Robotics / Doctrine page instead. |
 
@@ -156,7 +156,7 @@ The schematic must show cause, not only state. A weak version says “Factory 70
 | Output blocked | 4% |
 | Current job | Drone Armor Plate x3 |
 | Affected operations | Breach Drone Refit; Quest Operation: Guarded Archive Access |
-| Suggested page | Operations (the ranked order list) |
+| Suggested page | The facility's queue in the inspector |
 
 ### 5.7 Visual Language
 
@@ -351,7 +351,7 @@ Dimenship still has a base layer: the dimensional vessel. The updated design rem
 
 ### 7.1 Operations and Scheduler
 
-Production, refit, research, analysis, verification, repair, and mission preparation remain expressed as high-level orders. The scheduler and detailed Operations screen remain the main planning surfaces. The SCADA schematic visualizes the result of those decisions: which facilities are busy, which lines are saturated, which queues are blocked, and which processes are starved by missing inputs, power caps, compute deferral, storage limits, route safety, or quest prerequisites.
+Production, refit, research, analysis, verification, repair, and mission preparation remain expressed as high-level orders. The facilities' queues and the ORDERS list in the inspector are the main planning surfaces. The SCADA schematic visualizes the result of those decisions: which facilities are busy, which lines are saturated, which queues are blocked, and which processes are starved by missing inputs, power caps, compute deferral, storage limits, route safety, or quest prerequisites.
 
 ### 7.2 Resources, Storage, and Transport
 
@@ -376,9 +376,9 @@ The PC UI should feel like an operational console. The SCADA vessel schematic be
 | Area | Function |
 |---|---|
 | Top Bar | TimeFlow controls, operational timestamp, energy reserve, alert severity, pause state, save indicator. |
-| Left Navigation | Dashboard, Vessel Schematic, Operations, Strata, Robotics, Case Board, Reports, Research. |
+| Left Navigation | Dashboard, Vessel Schematic, Strata, Robotics, Case Board, Reports, Research. |
 | Central Work Area | Selected screen. On Vessel Schematic, this shows the SCADA blueprint graph with overlays. |
-| Right Inspector | Selected node, line, quest blocker, process, robot group, or case item details. |
+| Right Inspector | Selected node, line, quest blocker, process, robot group, or case item details; a selected facility's production and queue; with nothing selected, every order in rank order. |
 | Bottom Timeline / Log | Operational events, active missions, process lanes, alerts, filters, recent bottleneck changes. |
 | Context Jump Buttons | Open detailed management page for selected system, such as Energy, Production, Storage, Robotics, or Reports. |
 
@@ -388,7 +388,6 @@ The PC UI should feel like an operational console. The SCADA vessel schematic be
 |---|---|
 | Dashboard | Current status, active story objectives, blocked processes, major alerts, readiness warnings, next useful actions. |
 | Vessel Schematic | SCADA-like blueprint overview of facility state, line load, utilization, bottlenecks, alerts, and quest dependencies. |
-| Operations | Production chains, refits, repair, research jobs, verification queues, process scheduler, priorities, dependencies. |
 | Strata | Strata map/list, target details, hazards, energy cost, information reliability, mission deployment. |
 | Robotics | Robot inventory, groups, loadouts, refits, modules, doctrine editor, templates. |
 | Case Board | Investigation graph, quest nodes, leads, contradictions, witnesses, verification questions, reconstruction packet. |
@@ -406,10 +405,10 @@ Quests remain storyline objects. Technical, firepower, equipment, energy, stabil
 
 | Quest Example | SCADA Highlight | Detailed Fix Page |
 |---|---|---|
-| Recover Witness Trace | Stabilization Array insufficient; Evidence Channel at 95% load; Forensic Analyzer ready. | Energy / Stabilization, Operations, Storage |
-| Guarded Archive Access | Breach Drone Refit delayed by Fabricator underperformance; Robotics Bay waiting for armor plates. | Operations, Robotics |
+| Recover Witness Trace | Stabilization Array insufficient; Evidence Channel at 95% load; Forensic Analyzer ready. | Energy / Stabilization, the facility's queue, Storage |
+| Guarded Archive Access | Breach Drone Refit delayed by Fabricator underperformance; Robotics Bay waiting for armor plates. | The facility's queue, Robotics |
 | Verify Native Contradiction | Case Graph AI ready; Archive Decoder blocked by compute reservation; Evidence Vault near capacity. | Research / Analysis, Storage |
-| Recover Phase-Safe Object | Mission Dock ready; Hauler group available; phase-safe containment route missing. | Robotics, Storage, Operations |
+| Recover Phase-Safe Object | Mission Dock ready; Hauler group available; phase-safe containment route missing. | Robotics, Storage, the facility's queue |
 | Final Reconstruction Packet | Witness chain complete; two verification questions unresolved; analysis queue power-throttled. | Case Board, Reports, Energy |
 
 ### 9.1 Readiness Display Pattern
@@ -417,7 +416,7 @@ Quests remain storyline objects. Technical, firepower, equipment, energy, stabil
 When a quest is selected, the schematic should be able to highlight all vessel systems that contribute to its readiness. This includes facilities, transport lines, evidence channels, drone preparation, storage, energy, stabilization, compute, and analysis queues.
 
 > **Example readiness message**  
-> Quest Operation: Recover Witness Trace. Readiness: Blocked. Blocking systems: Stabilization Array output insufficient; Evidence Transport Line at 95% load; Forensic Analyzer ready; Investigator Drone Group ready. Suggested next pages: Energy / Stabilization and Operations.
+> Quest Operation: Recover Witness Trace. Readiness: Blocked. Blocking systems: Stabilization Array output insufficient; Evidence Transport Line at 95% load; Forensic Analyzer ready; Investigator Drone Group ready. Suggested next: Energy / Stabilization, and the facility's queue.
 
 ## 10. MVP Scope Update
 
@@ -610,7 +609,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Specialized Construction Unit | A Factory-built item that installs into a target facility's upgrade socket to build or upgrade it in place. | Vessel progression without freeform placement. |
 
 > **Final design recommendation**  
-> Build the SCADA vessel schematic as a diagnostic and navigational overview first. Let it reveal the health of the system, not become the system editor. The planning depth should remain in the scheduler, doctrine editor, the Operations page's ranked orders, robotics screen, research queue, storage management, and Case Board.
+> Build the SCADA vessel schematic as a diagnostic and navigational overview first. Let it reveal the health of the system, not become the system editor. The planning depth should remain in the scheduler, doctrine editor, the ranked orders in the inspector, robotics screen, research queue, storage management, and Case Board.
 
 ## Appendix 1
 

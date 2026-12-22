@@ -42,7 +42,8 @@ public sealed record OrderRow(
 
 /// <summary>
 /// The unfinished orders in rank order, each with its jobs and what it is doing, projected from the
-/// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). Operations shows it and
+/// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). The inspector shows it, whole
+/// with nothing selected and a facility's part of it (<see cref="At"/>) as its queue, and
 /// <see cref="WaitText.Warnings"/> names orders by it, so a warning's <c>BULKHEADS #1</c> is the
 /// first line of the list the player is looking at.
 /// <para>

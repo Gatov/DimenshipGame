@@ -402,13 +402,12 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         // An unbuilt facility has no run history, no queue and no configured schematic, and every row
         // below this branch assumes a working one. What it needs (PURPOSE, REQUIRES) is read from
-        // content; what it would take now is quoted from the composer's own draft, and BUILD commits
+        // content; what it would take now is quoted from the plan BUILD would place, and BUILD commits
         // it from here (U4), which reverses construction-interface Decision 3.
         if (!executor.Built)
         {
-            // ExecutorState carries no FacilityArchetypeId of its own — the same scenario lookup
-            // OperationsFocus.ResolveBuildTargets() already uses to get from a placed facility back
-            // to the archetype that defines it.
+            // ExecutorState carries no FacilityArchetypeId of its own, so the scenario is what leads from
+            // a placed facility back to the archetype that defines it.
             var archetypeId = ShellContent.DefaultVessel.Facilities
                 .FirstOrDefault(f => f.Id == executor.Id)?.Archetype;
             var archetype = archetypeId is { } resolvedId ? ShellContent.Catalog.Facility(resolvedId) : null;

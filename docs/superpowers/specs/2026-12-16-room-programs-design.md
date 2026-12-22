@@ -5,6 +5,9 @@ Status: Built, 2026-12-18 (`docs/superpowers/plans/2026-12-16-room-programs.md`,
 the owner, 2026-12-16; revised the same day for the kilogram economy (below). What came out differently is
 listed at the end.
 
+**2026-12-22:** its Operations view is replaced by `2026-12-22-facility-queues-design.md`: orders are placed at the
+facility that makes them, and ranked, held and cancelled in the inspector. The rules about orders stand.
+
 ## Revision: after the kilogram economy
 
 Master gained `2026-12-16-kilogram-economy-design.md` after this design was approved. What changed here:

@@ -106,9 +106,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   to transparent black. An
   edge reaching an unbuilt facility is dimmed too (`Edge.EndsBuilt`) while it is idle and empty
   (`Edge.Faded`), so a feed carrying the construction unit keeps its live colour. Only an unbuilt
-  line is dashed. Double-clicking an unbuilt card opens Operations on building it (its order while
-  `ConstructionProgress.ActiveOrder` names one, else the Build composer on that slot) through
-  `OperationsRequested`. `ActiveOrder`, not `For(...)`, is what a control navigates by: `For`
+  line is dashed. A double-click on a slot is a click: selecting it opens the inspector on BUILD (facility queues
+  spec, Decision 6); only a built Launch Pad's does more. `ActiveOrder`, not `For(...)`, is what a control acts on: `For`
   names a finished build order as the slot's, which is right for a phase and a dead end for a button
   (a cancelled one it reads as unplanned, naming no order).
   `ExecutorCard.Refresh` reads `ExecutorState.Built` off every snapshot delivery, which is what
@@ -137,8 +136,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the construction phase instead (`UNBUILT`, `QUEUED`, `PRODUCING`, `IN TRANSIT`,
   `BLOCKED — {root cause}`, `COMMISSIONING`, `HELD`, and for `Waiting` the order list's own status, `WAITING: NONE IN
   STORAGE · …`), read off `Presentation/ConstructionProgress.For` rather
-  than re-derived, so the card, the inspector and the Operations detail cannot name one condition
-  three ways. Before any order the card writes `DOUBLE-CLICK TO BUILD` there instead of
+  than re-derived, so the card and the inspector cannot name one condition
+  two ways. Before any order the card writes `SELECT TO BUILD` there instead of
   `UNBUILT`, because its headline already reads Not built; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
   constants `DashLength` and `DashGap` — outlines an unbuilt card (`NodeCard._Draw`, over a frame
   whose stylebox gives its border up) and strokes an unbuilt route (`GraphCanvas`), both, because
@@ -157,10 +156,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   half drawn is a one-way edge, on the pair's route reversed when the drawn half is the second line.
   A **bare** slot is `NodeCard.SetBare`: body, badge and dashed outline hidden, a `ShellTheme.BareSlot`
   plate (`BgSlot` edged in the `Border` hairline, no new colour) with the facility's icon alone at its centre
-  (`BareMark`, quieter than an unbuilt card's icon; no name on the card, and a tooltip that says the space has to be prepared) that still selects and wears the halo,
-  and its double-click only selects. A **preparing** slot is an unbuilt card whose detail line reads
-  `4/6` beside the material's icon (fitted in whole units, rounded down; `PREPARING 4/6` when the snapshot names no material), and its double-click opens its active
-  preparation order (`SpacePreparation.Order`), if any. Once every space is ready every line is drawn and every card is as before.
+  (`BareMark`, quieter than an unbuilt card's icon; no name on the card, and a tooltip that says the space has to be prepared) that still selects and wears the halo. A **preparing** slot is an unbuilt card whose detail line reads
+  `4/6` beside the material's icon (fitted in whole units, rounded down; `PREPARING 4/6` when the snapshot names no material). Once every space is ready every line is drawn and every card is as before.
 - **The cards read in icons; the inspector teaches them** (`docs/superpowers/specs/2026-12-18-base-graph-icons-design.md`).
   Words that were cut to an ellipsis at the resting zoom became icons. A card's headline (`NodeCard.Status` with a
   `StageIcon`) draws a stage icon in the reading's colour, from `StageIcons`, then an item icon where the reading is an
@@ -169,6 +166,6 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   sentence stays in the tooltip (`Conditions.Explain`) and the inspector. A facility set up for a recipe draws it as a
   `RecipeRow` (`[inputs] → [output]`, and `» [next recipe]` during a changeover; `»` because the IBM Plex faces
   certainly carry it), rebuilt only when the recipes change; one set up for nothing, a pad at rest included, keeps its
-  words. An unbuilt slot's phase line is the phase icon and its word; `DOUBLE-CLICK TO BUILD` stays words. A storage
+  words. An unbuilt slot's phase line is the phase icon and its word; `SELECT TO BUILD` stays words. A storage
   card's cells and rows are an icon and a quantity, and its tooltip lists the names, never an amount (a tooltip
   already showing is not redrawn). The mark for material nothing will bring is issue #94, which gives it `status/alert`.

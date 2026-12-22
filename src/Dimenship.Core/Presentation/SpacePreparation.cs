@@ -8,8 +8,8 @@ namespace Dimenship.Core.Presentation;
 /// What the shell reads of one slot's space: where it stands, what it costs, how much of that is
 /// fitted, what the hold has of the material, the order bringing it, and the order that would bring
 /// the rest. A pure projection over a snapshot, thrown away when the caller is done, like
-/// <see cref="ConstructionProgress"/> and for the same reason: the inspector and the Operations
-/// composer need one answer, and the kernel owning interface vocabulary would be worse than either.
+/// <see cref="ConstructionProgress"/> and for the same reason: the inspector and the graph's
+/// card need one answer, and the kernel owning interface vocabulary would be worse than either.
 /// <para>
 /// The projection names no content id. The material comes from the snapshot
 /// (<see cref="WorldSnapshot.PreparationMaterial"/>) and the hold is the caller's argument, so the

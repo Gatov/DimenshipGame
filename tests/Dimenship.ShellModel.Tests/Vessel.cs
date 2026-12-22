@@ -6,8 +6,8 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// A running engine on the shipped vessel, and the Operations composer over it bound the way the shell
-/// binds it (<see cref="OrderComposer"/>). The tests drive the model the way <c>OperationsFocus</c>
+/// A running engine on the shipped vessel, and the inspector's MAKE form over it bound the way the shell
+/// binds it (<see cref="MakeHere"/>). The tests drive the model the way the inspector
 /// does, one control at a time followed by a refresh against the latest snapshot, so what passes here
 /// is what the view sees.
 /// </summary>
@@ -102,17 +102,6 @@ internal sealed class Vessel
         var result = Engine.Execute(new LaunchExpedition(pad, new StratumId("native_day_behind")));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
-
-    /// <summary>
-    /// The Operations composer over the same engine, bound as the shell binds it: plan with the
-    /// engine's <c>PlanOrder</c>, place with <c>PlaceOrder</c>. A new one is what a remount builds.
-    /// </summary>
-    public OrderComposerModel OrderComposer() =>
-        new(ComposerTargets.Build(Catalog, Scenario), ComposerTargets.Produce(Catalog, Scenario, item => item.Value))
-        {
-            Planner = Engine.PlanOrder,
-            Placer = plan => Engine.Execute(new PlaceOrder(plan)),
-        };
 
     /// <summary>
     /// The inspector's MAKE form over the same engine, bound as the shell binds it: plan with the engine's

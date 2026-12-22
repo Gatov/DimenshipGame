@@ -6,21 +6,19 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 State a view holds across frames and edits, and the rules about it, where those need kernel
 types and so cannot live in `Dimenship.Shell`. It references Core and Shell and never Godot
-(`ShellModelAssemblyTests` checks it). `ComposerTargets` resolves the build and produce
-lists from content once. **`OrderComposerModel` is the Operations composer**: it has no draft, undo,
-locks, line picks or step edits; the player sets the quantity and a job's room (`SetRoom`, kept in the request's
-`Rooms` through every refresh and a quantity change, forgotten with a new target), the plan is made again
-from the request on every `Refresh` through `Planner` (the engine's `PlanOrder`), and `Approve` places it
-once through `Placer` and locks; a kernel refusal is kept in `Refused`. **`Approve` plans again first**,
-and when the fresh plan does not read the same as the one shown (jobs, runs, rooms, shortages, uses, overfill
-and refusal; estimates ignored) it shows the fresh plan, sets `Replanned` and places nothing. `ToState()` /
-`FromState(OrderComposerState)` park and restore the mode, the build slot (by facility), the produce target,
-the quantity, the room picks and the approve lock across a view change (UX-01), and `RoomsFor(recipe,
-snapshot)` is what a job's room picker offers: the built rooms of the recipe's kind. Only an order for stock
-has a reactor's job to pick a room for, because no other plan holds one (reactor program spec, Decisions 1 and 5).
-`ComposerTargets.Produce` offers a good a reactor can make from more than one thing **once per source and never without
-one** (`Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`), each with its `ProduceTarget.Recipe`, because a
-stock order keeps its source to the end and is the player's to choose; a good with one source is its plain name. The demo's playthrough places orders (`PlaceOrder` of
+(`ShellModelAssemblyTests` checks it). **`MakeHereModel` is the inspector's MAKE form**
+(`2026-12-22-facility-queues-design.md`): the facility shown, a `MakeTarget` (a recipe, never only an item) and an amount in
+whole runs, kept per kind of facility. Its request names the facility and the recipe, so it makes the whole amount
+whatever storage holds. The plan is made again from the request on every `Refresh` through `Planner` (the engine's
+`PlanOrder`), and `Place` sends it through `Placer`. **`Place` plans again first**, and when the fresh plan does not read
+the same as the one shown (jobs, runs, rooms, shortages, uses, raws, overfill and refusal; estimates ignored) it shows
+the fresh plan, sets `Replanned` and places nothing; a kernel refusal is kept in `Refused` until the ask changes. An
+order placed starts `Queuing` (`QueuingHold`, two real seconds, summed from frames), in which nothing is placed whatever
+is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. `MakeTargets.For` offers a kind's unlocked
+recipes **without bots and construction units**, by what content says they are, and names the source of a good a reactor
+can make from more than one thing (`Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`), because a stock order
+keeps its source to the end and is the player's to choose. `OrderMoves.Past` is where UP and DOWN go: the neighbour's place
+in the list shown, which may skip orders of other facilities. The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
 (`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (an order is the only way to
 make work), and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and

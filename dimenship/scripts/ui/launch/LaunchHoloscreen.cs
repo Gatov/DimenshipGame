@@ -19,8 +19,7 @@ namespace Dimenship.Ui;
 /// the left; the craft with its bays, the route and the site in the middle
 /// (<see cref="FlightPlanStage"/>); the trip along the foot; CANCEL and CONFIRM LAUNCH.
 /// <para>
-/// It renders <see cref="LaunchComposer"/>, as <c>OperationsFocus</c> renders the Operations
-/// composer: a press sets the composer's state, and the screen draws what the composer then says. It
+/// It renders <see cref="LaunchComposer"/>: a press sets the composer's state, and the screen draws what the composer then says. It
 /// adds no launch rule of its own (the spec's anti-goal). CONFIRM LAUNCH is enabled exactly while the
 /// composer has a command, issues it through <see cref="ShellActions.Execute"/>, and a refusal is the
 /// kernel's, worded by <see cref="Labels.Refusal"/>. Accepted, the screen closes, and the craft is in

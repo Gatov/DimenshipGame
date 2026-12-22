@@ -26,8 +26,7 @@ public sealed partial class ExecutorCard : NodeCard
     private readonly StorageId _buffer;
 
     /// <summary>
-    /// Whether a double-click builds this slot: its archetype names a construction unit, the same
-    /// test <c>BaseGraphFocus.Activate</c> makes before it opens Operations. Read once, because it is
+    /// Whether the inspector can build this slot: its archetype names a construction unit. Read once, because it is
     /// content and a slot's archetype never changes.
     /// </summary>
     private readonly bool _buildable;
@@ -170,7 +169,7 @@ public sealed partial class ExecutorCard : NodeCard
         }
         else if (progress.Phase == ConstructionPhase.Unplanned && _buildable)
         {
-            _detail.Set((StageIcon?)null, "DOUBLE-CLICK TO BUILD");
+            _detail.Set((StageIcon?)null, "SELECT TO BUILD");
         }
         else
         {
@@ -263,16 +262,16 @@ public sealed partial class ExecutorCard : NodeCard
     /// started, in whole units. Fitted is rounded down, by integer division, because the space is
     /// ready only at the whole price, and a count rounded up would read 6/6 over a slot that still
     /// cannot be built in. This line and not the construction phase, which would say UNBUILT or
-    /// DOUBLE-CLICK TO BUILD of a slot whose hull is not yet there to build on.
+    /// SELECT TO BUILD of a slot whose hull is not yet there to build on.
     /// </summary>
     private static string Preparing(SpaceReading space, bool iconShown) =>
         $"{(iconShown ? string.Empty : "PREPARING ")}{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
 
     /// <summary>
     /// Where an unbuilt slot's construction has got to, in one word. The same vocabulary the
-    /// inspector and the Operations detail use for the same projection, and the same
+    /// inspector uses for the same projection, and the same
     /// dash-and-root-cause shape every blocked reading on this card already takes — one condition
-    /// named three different ways across three surfaces is how a player learns to distrust all of
+    /// named two different ways across two surfaces is how a player learns to distrust all of
     /// them.
     /// <para>
     /// <see cref="ConstructionPhase.Complete"/> is asked for here even though the caller only asks

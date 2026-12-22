@@ -25,8 +25,8 @@ namespace Dimenship.Core.Presentation;
 /// <para>
 /// There is deliberately no answer when two schematics make the item. A button that silently
 /// picked one of two recipes would show one cost and spend another, and which one it picked would
-/// be an accident of declaration order. Those items are ordered from Operations, where the player
-/// chooses.
+/// be an accident of declaration order. Those items are ordered at a facility (MAKE HERE), where the
+/// player chooses.
 /// </para>
 /// </summary>
 /// <remarks>
@@ -60,9 +60,8 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     /// <summary>
     /// Where an order for <paramref name="item"/> delivers when nobody chose: the hangar of the
     /// scenario's first mission dock in declaration order for a bot, and null, the main hold, for
-    /// anything else. One answer for ASSEMBLE and for the Operations composer's Produce (Ruling
-    /// F-2), which has no destination picker: the composer once ordered a bot to the hold, which
-    /// refuses it, so a bot offered there could only be refused.
+    /// anything else. A bot ordered to the hold is refused by it (Ruling
+    /// F-2).
     /// </summary>
     public static StorageId? Destination(ContentCatalog catalog, Scenario scenario, ItemId item) =>
         catalog.Item(item) is { Bot: true }
