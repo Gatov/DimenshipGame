@@ -16,7 +16,7 @@ written against them:
 
 The GDD's central-storage model is the thing this changes, and item ids in this repository come
 from the GDD, so the output is this document **and** the GDD amendment in the same change
-(`docs/Game Design v0.9.md` §5.8, §5.10, Appendix A and the revision notes). It gates K3
+(`docs/Game Design.md` §5.8, §5.10, Appendix A and the revision notes). It gates K3
 (local-only items), K4 (the revisit chain and its routes) and K5b (the location-aware planner). It
 changes no code, no content and no save format.
 
@@ -334,7 +334,7 @@ channel).
 
 ## GDD amendment
 
-Made in this change, in `docs/Game Design v0.9.md`:
+Made in this change, in `docs/Game Design.md`:
 
 - §5.8, the facility table: Resource Storage holds everything *except workpieces*; a Matter
   Reactor also treats workpieces.

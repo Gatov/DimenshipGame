@@ -21,7 +21,7 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// <para>
 /// The intro, the lawyer's words, the lead and Mara's reply are the story's, and
-/// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
+/// <c>docs/Story.md</c> is where they are written and changed first: a sentence here is a copy
 /// of one there, so the story cannot drift into code that nobody reads as a story. Mara is met in three
 /// chats, which are not copied here either: the beats read <see cref="StoryChats"/>, whose first one a
 /// campaign with story locks shows too.
@@ -48,7 +48,7 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// <para>
 /// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 8, is the first step of the month before the first hearing
-/// (<c>docs/Story v0.1.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
+/// (<c>docs/Story.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
 /// wait at the first rock, and writes the Extraction Bot a program that prefers a rock nobody has taken. The publisher's
 /// demo does not reach it: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and the
 /// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat

@@ -32,13 +32,13 @@ Every decision below is chosen partly for what it refuses to add.
   the load-bearing rule that *a fitted module is an item in a socket storage*, and left four open
   items this document closes. It is a peer, not a parent: where the two touch, this document says so
   explicitly rather than leaving a reader to notice.
-- **`docs/Game Design v0.9.md` §5.10** — authoritative, as always. It states the material model:
+- **`docs/Game Design.md` §5.10** — authoritative, as always. It states the material model:
   sockets are storages, a machine reads its capability from what its sockets hold, a robot's sockets
   are reachable only while docked. This document adds the **topology and the budgets**; it changes
   none of that.
-- **`docs/Game Design v0.9.md` §9** — the MVP scope table, which promises a loadout set predating
+- **`docs/Game Design.md` §9** — the MVP scope table, which promises a loadout set predating
   this proposal. See *What this needs from the GDD*.
-- **`docs/Dimenship Programming v0.1.md` §4.1** — doctrine targets an individual bot or a group.
+- **`docs/Dimenship Programming.md` §4.1** — doctrine targets an individual bot or a group.
   Loadout and doctrine are the two halves of preparation, which is why §9 below exists at all.
 - **`docs/Dimenship Mission Visualization Proposal.md` §5, §8** — a deployed robot cannot be
   reconfigured; changes are made to the **template** and reach later missions. §8 asks for "a small

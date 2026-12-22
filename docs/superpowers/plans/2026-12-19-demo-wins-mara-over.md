@@ -20,7 +20,7 @@ Evidence missions are pre-coded (the owner, 2026-12-19), so the demo's lesson, a
 
 - `Dimenship.Core` is not touched. No save format, site, recipe or economy changes.
 - `Dimenship.Shell` and `Dimenship.ShellModel` never reference Godot. Nothing in the shell hard-codes a colour (`ShellPalette`, `ShellTheme`).
-- The words are Decision 2's, letter for letter. They go into `docs/Story v0.1.md` and are copied from there.
+- The words are Decision 2's, letter for letter. They go into `docs/Story.md` and are copied from there.
 - The screen text is `MISSION IS UPLOADED`, from one constant. The tag in the list is `UPLOADED`.
 - Chat pace: 45 ms for each character, at least 1,200 ms.
 - All reveal time is a sum of `FrameClock.StepMs`; never `Time.GetTicksMsec`.
@@ -302,7 +302,7 @@ Expected: all pass, `ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply` and 
 ### Task 4: The opening says why, and the documents agree
 
 **Files:**
-- Modify: `docs/Story v0.1.md`, `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`, `docs/publisher-demo-rehearsal-sheet.md`, `docs/Dimenship Art Direction Brief.md` (its list of `demo/` drawings), the spec and this plan (Status), root `CLAUDE.md` (the `assets/demo/` line)
+- Modify: `docs/Story.md`, `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`, `docs/publisher-demo-rehearsal-sheet.md`, `docs/Dimenship Art Direction Brief.md` (its list of `demo/` drawings), the spec and this plan (Status), root `CLAUDE.md` (the `assets/demo/` line)
 - Test: `tests/Dimenship.ShellModel.Tests/PublisherDemoTests.cs`, and its `.csproj` (copies the story document beside the tests, as it does the content tree)
 
 - [ ] **Step 1: Write the failing tests**
@@ -311,7 +311,7 @@ Expected: all pass, `ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply` and 
 public void TheOpening_SaysWhyTheShipIsUnfinished_AndWhatComesFirst()
     // build_pad's Body is Decision 2's two paragraphs; evidence_bot's Body is its two
 public void EveryStorySentence_IsInTheStoryDocument()
-    // each sentence of the intro and the lead, and each chat line's words, is in docs/Story v0.1.md,
+    // each sentence of the intro and the lead, and each chat line's words, is in docs/Story.md,
     // with the document's whitespace collapsed and its asterisks taken out
 ```
 

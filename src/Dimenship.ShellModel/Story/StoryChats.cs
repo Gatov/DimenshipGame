@@ -30,7 +30,7 @@ public sealed record StoryChat(string Kicker, string Title, string Art, IReadOnl
 /// The chats with Mara Quell, written once. The lawyer's is shown in two places, the demo's <c>lawyer</c> beat and the
 /// glass a campaign with story locks opens once its first mining trip is home (with the Vessel menu's <i>Lawyer's
 /// request</i>, which shows it again), and both read it from here: a copy in each would let a rewrite of one leave a
-/// publisher and a player with two different Maras. The words are the story's, from <c>docs/Story v0.1.md</c>, where a
+/// publisher and a player with two different Maras. The words are the story's, from <c>docs/Story.md</c>, where a
 /// change to them starts.
 /// </summary>
 public static class StoryChats

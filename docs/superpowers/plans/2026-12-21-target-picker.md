@@ -209,14 +209,14 @@ Slots: a target is `[Kind]` (options: the bot item's `Targets`, labels lower-cas
 ### Task 6: The campaign lesson teaches the sort
 
 **Files:**
-- Modify: `docs/Story v0.1.md` (the lesson's step, first)
+- Modify: `docs/Story.md` (the lesson's step, first)
 - Modify: `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`, `Demo/DemoPlaythrough.cs`
 - Test: `tests/Dimenship.ShellModel.Tests/PublisherDemoTests.cs`
 
 **Interfaces:**
 - Consumes: Task 4's `ProgramEditor.Insert` on a stages path.
 
-- [ ] **Step 1: Write the story words** into `docs/Story v0.1.md`: step `It prefers a rock nobody has taken`, hint `Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.`
+- [ ] **Step 1: Write the story words** into `docs/Story.md`: step `It prefers a rock nobody has taken`, hint `Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.`
 - [ ] **Step 2: Write the failing tests**: the beat's objectives and hints equal the story's words; `PrefersFreeRocks` is true for a target whose first sort is `locks` low first, true for a `WhereNumber("locks")` true at 0 and false at 1..8, false for `nearest_rock` and for `locks` high first; the campaign playthrough (`DemoPlaythrough.Run(campaign: true)`) ticks the step.
 - [ ] **Step 3: Run** `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~PublisherDemoTests"` — failures.
 - [ ] **Step 4: Implement.** Rename `SkipsTakenRocks` to `PrefersFreeRocks` with the rule above; `DemoPlaythrough` inserts `SortBy("locks", SortOrder.Low)` at index 0 of the target's stages through `ProgramScreen.Edit`, so a press the screen refuses fails the run.
@@ -228,7 +228,7 @@ Slots: a target is `[Kind]` (options: the bot item's `Targets`, labels lower-cas
 ### Task 7: The documents describe the picker
 
 **Files:**
-- Modify: `docs/Game Design v0.9.md` (§5.8 glossary: Target gains kind, where, sort by)
+- Modify: `docs/Game Design.md` (§5.8 glossary: Target gains kind, where, sort by)
 - Modify: `docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md` (a note at Decision 2)
 - Modify: `docs/superpowers/specs/2026-12-21-target-picker-design.md` (Status: Built, with this plan's path)
 - Modify: `src/Dimenship.Core/CLAUDE.md` (the picker, `SetTarget`, save version 11), `dimenship/content/CLAUDE.md` (target kinds, a bot's `targets`, a field's `kind`), `src/Dimenship.ShellModel/CLAUDE.md` (the bot's blocks and stages), `CLAUDE.md` (saves are version 11)

@@ -1,7 +1,9 @@
-# Dimenship — Story v0.1
+# Dimenship — Story
 
 The one place the story is written down. It records what the owner has settled, holds the words
 the demo shows, and carries a full draft of the story for the owner to change.
+
+**Version:** 0.1. The file name carries no version; section 5 records each change.
 
 **Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship, its craft and
 the shift; and since 2026-12-19 why the ship is unfinished, how fast time runs, and how Mara is won over.
@@ -10,7 +12,7 @@ Drafted by Claude for the owner to change: the demo's words (section 2) and the 
 **Where the story was before this document** (each one still says what it says; this document
 does not replace them):
 
-- `docs/Game Design v0.9.md`, §1 High Concept and the *Campaign Frame* row: the premise.
+- `docs/Game Design.md`, §1 High Concept and the *Campaign Frame* row: the premise.
 - `docs/superpowers/specs/2026-12-11-publisher-demo-design.md`, Decision 1 *The arc*: the demo's
   story beats.
 - `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`: the sentences the demo shows, which were

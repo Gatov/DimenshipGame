@@ -28,12 +28,12 @@ whether the surface is worth the subsystem.
 
 ## Source material
 
-- **`docs/Game Design v0.9.md` §5.10** — the material model and the vocabulary. A fitted module is an
+- **`docs/Game Design.md` §5.10** — the material model and the vocabulary. A fitted module is an
   item occupying a socket; a machine's effective rates come from what its sockets hold; a machine
   with an empty socket runs at its **unequipped rating**. Authoritative.
-- **`docs/Game Design v0.9.md` §7.4** — "Detailed loadout editing and doctrine management remain in
+- **`docs/Game Design.md` §7.4** — "Detailed loadout editing and doctrine management remain in
   the Robotics screen." This spec is the first half of that screen.
-- **`docs/Game Design v0.9.md` §10** — the MVP content budget: "Two robot frames plus tool, sensor,
+- **`docs/Game Design.md` §10** — the MVP content budget: "Two robot frames plus tool, sensor,
   storage, power/defense, basic investigation module, basic weapon/armor package." The sample data
   below is exactly that list and no wider.
 - **`docs/superpowers/specs/2026-08-20-recycling-refit-and-construction-design.md`** — how a real

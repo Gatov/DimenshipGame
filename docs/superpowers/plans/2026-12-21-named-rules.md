@@ -205,7 +205,7 @@ Rule kinds repeat what each action already says, and their fixed order (a bot's 
 ### Task 6: The documents describe named rules
 
 **Files:**
-- Modify: `docs/Game Design v0.9.md` (§5.8), `docs/superpowers/specs/2026-12-18-facility-programs-design.md` (Decision 1 note), `2026-12-20-mining-bot-programs-design.md` (Decision 2 note), `2026-12-21-target-picker-design.md` (note at "a TARGET action that finds nothing stops reading"), `2026-12-21-named-rules-design.md` (Status: Built), this plan (Status: Built), `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, `CLAUDE.md` (version 12)
+- Modify: `docs/Game Design.md` (§5.8), `docs/superpowers/specs/2026-12-18-facility-programs-design.md` (Decision 1 note), `2026-12-20-mining-bot-programs-design.md` (Decision 2 note), `2026-12-21-target-picker-design.md` (note at "a TARGET action that finds nothing stops reading"), `2026-12-21-named-rules-design.md` (Status: Built), this plan (Status: Built), `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, `CLAUDE.md` (version 12)
 
 - [ ] **Step 1: Edit**, then check: `grep -rn "RuleKind\|JOB rule\|LOAD rule\|TARGET rule\|RETURN rule\|UNLOAD rule\|version 11" src tools tests dimenship CLAUDE.md --include=*.cs --include=*.md` finds only history.
 - [ ] **Step 2: Commit** — `docs: the documents describe a program as named rules run in order`

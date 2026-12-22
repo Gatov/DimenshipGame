@@ -576,7 +576,7 @@ public static class WaitText { public static string For(RoomState room, ContentC
 ### Task 13: Documents, rehearsal and the owner's play
 
 **Files:**
-- Modify: `docs/Game Design v0.9.md` (§5.8, §5.10, §5.11's bulkhead text, glossary, changelog entry v0.9.4), `docs/Dimenship Balance.md`, `CLAUDE.md` and the nested ones for Core, content, ShellModel, operations and Replay, `docs/publisher-demo-rehearsal-sheet.md`
+- Modify: `docs/Game Design.md` (§5.8, §5.10, §5.11's bulkhead text, glossary, changelog entry v0.9.4), `docs/Dimenship Balance.md`, `CLAUDE.md` and the nested ones for Core, content, ShellModel, operations and Replay, `docs/publisher-demo-rehearsal-sheet.md`
 - Mark superseded, with a pointer to the room-programs design: the co-input room, editable production plans, demand objectives and material claims, moving committed work, and storage topology (its workpiece part) specs
 
 - [ ] **Step 1:** Edit the documents. GDD §5.8 says rooms call from storage, a bulkhead is one factory recipe, and Scrap recycles at 90%. Set this plan's and the spec's `Status: Built`, with anything that came out differently.

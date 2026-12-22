@@ -19,7 +19,7 @@ they launched with, and the animation plays what the kernel worked out.
 - **A second bot should be worth programming.** By default each miner goes for the nearest rock, so two miners
   crowd the same rock and one waits. A better program sends the second miner elsewhere, and the trip lands sooner.
   The gain is time; the cargo is the same.
-- **The story's next step is better mining bots** (`docs/Story v0.1.md` §3.6, item 1). The owner has asked for this
+- **The story's next step is better mining bots** (`docs/Story.md` §3.6, item 1). The owner has asked for this
   now, ahead of #95, which that section had put first.
 
 ## Source material
@@ -285,8 +285,8 @@ it in the tracker). *(Placement and words are Claude's proposal.)*
 
 - **When.** A directive after `reply`, opening once the two-bot trip from "While Mara checks" has landed, so the player
   has just watched bay 2 wait at the first rock. It is the first step of the month before the first hearing
-  (`docs/Story v0.1.md` §3.6, item 1), so the publisher's demo, which ends at Mara's reply, does not reach it.
-- **Words**, to go into `docs/Story v0.1.md` first and be copied from there:
+  (`docs/Story.md` §3.6, item 1), so the publisher's demo, which ends at Mara's reply, does not reach it.
+- **Words**, to go into `docs/Story.md` first and be copied from there:
 
   **Teach the miners to share the field**
 

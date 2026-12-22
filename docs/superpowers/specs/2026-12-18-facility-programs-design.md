@@ -280,7 +280,7 @@ program. If a line would answer it and that factory is busy, the wait names the 
 ## Documents, saves and the demo
 
 - GDD §5.8 and its glossary are amended: rules, job, ordered work, load, and who may write programs.
-- `Dimenship Programming v0.1.md` gets a note: one program governs one facility; array-wide controllers are set aside.
+- `Dimenship Programming.md` gets a note: one program governs one facility; array-wide controllers are set aside.
 - The two earlier specs get a note at each Decision this one changes, and the nested `CLAUDE.md` files follow the code.
 - The demo's checkpoints are re-recorded. A reactor's Matter Mix batches are now at most 10 where they filled the room, so
   production times may move. They are reported to the owner, not tuned.

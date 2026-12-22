@@ -28,7 +28,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
   F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
   every close passes them. The plates' sentences (intro,
-  lead) and the three chats with Mara are the story's, from `docs/Story v0.1.md`; the
+  lead) and the three chats with Mara are the story's, from `docs/Story.md`; the
   directives and hints are authored copy. **The demo ends by waiting on
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is

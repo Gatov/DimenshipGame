@@ -8,7 +8,7 @@ Guidance for AI assistants working in this repository.
 The player supervises a dimensional vessel through a SCADA-style schematic: production facilities,
 transport lines, storage, energy, and (eventually) autonomous missions, robots and a case board.
 
-`docs/Game Design v0.9.md` is the authoritative design document. When two documents disagree on
+`docs/Game Design.md` is the authoritative design document. When two documents disagree on
 vocabulary or behaviour, the GDD wins — that rule is stated in the specs and is followed by the code
 (`FacilityType`'s members, item ids and facility labels all come from GDD §5.8 / §5.9).
 
@@ -293,12 +293,17 @@ NUnit 4 (`Microsoft.NET.Test.Sdk` 18.8.1, `NUnit3TestAdapter` 6.2.0), mirroring 
 
 ## Documentation workflow
 
+**A living document's file name carries no version** (`Game Design.md`, not `Game Design v0.9.md`), so a new
+version never breaks the paths that cite it. Its version is a line in its header, and its revision notes record each
+change. Dated specs, plans and reviews are named by date instead, and prose in them that cites a version
+("Programming v0.1 §4.1") means the version of its day and is left as written.
+
 Design work lands in `docs/` before the code does:
 
-- `docs/Game Design v0.9.md` — the foundation GDD, and the tiebreaker on vocabulary.
+- `docs/Game Design.md` — the foundation GDD, and the tiebreaker on vocabulary.
 - `docs/specs/` — transcriptions of the project owner's handwritten pages (schematics, planning and
   task execution). These are the cited copies; duplicates at the `docs/` root are superseded.
-- `docs/Dimenship Programming v0.1.md` — programs as first-class objects.
+- `docs/Dimenship Programming.md` — programs as first-class objects.
 - `docs/Dimenship Mission Visualization Proposal.md` — the Mission Monitor: a docked, watch-only
   left-to-right rendering of a mission the simulation is already resolving. Its dock is being built
   as the console's Missions panel (`2026-12-13-mission-monitor-dock-design.md`); the wide scenes

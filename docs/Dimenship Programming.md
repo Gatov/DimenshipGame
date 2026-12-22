@@ -3,7 +3,7 @@
 
 # Programming and Automation Design
 
-**v0.1 – Programs, Rule Cards, Mission Doctrines, and Vessel Controllers**
+**Version 0.1 – Programs, Rule Cards, Mission Doctrines, and Vessel Controllers**
 
 > *Note, 2026-12-19 (`docs/superpowers/specs/2026-12-18-facility-programs-design.md`):* one program governs one facility, of the kind it is
 > for, and speaks only of that facility. Facilities serve each other through need. Controllers over several facilities

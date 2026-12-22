@@ -2,7 +2,7 @@
 
 ## Game Design Document Foundation
 
-**v0.9 - PC / Steam - Operational Time + SCADA Vessel Schematic + Production Layer**
+**Version 0.9.4 - PC / Steam - Operational Time + SCADA Vessel Schematic + Production Layer**
 
 | | |
 |---|---|
@@ -12,7 +12,8 @@
 | **Core Mode** | Single-player deterministic strategy with autonomous missions, operational-time simulation, storyline-driven progression, and SCADA-style vessel supervision. |
 | **Campaign Frame** | Fugitive investigation: reconstruct a fabricated murder case through autonomous strata operations, witness discovery, contradiction analysis, and final return to Native Strata. |
 | **Technical Direction** | C# .NET 10 simulation core. UI/engine layer remains replaceable. Deterministic, serializable, testable simulation state. |
-| **Last Updated** | 2026-12-18 |
+| **Version** | 0.9.4. The file name carries no version; §15 records each one, and a change that moves it updates this row. |
+| **Last Updated** | 2026-12-22 |
 
 > **Design shift in v0.9**  
 > The production layer is named. The schematic shows only the facilities a player can meaningfully schedule, prioritize, automate, or optimize — Mission Docks, Resource Storage, Matter Reactors, Factories. Everything else the vessel runs, including the Power Core and the Stabilization Array, is a state card rather than a node. Missions recover Matter Mix rather than a dozen separate ores, and reactors separate it under selectable processing modes. See §5.8 and §5.9.
