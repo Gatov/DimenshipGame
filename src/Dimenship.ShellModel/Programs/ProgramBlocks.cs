@@ -124,7 +124,6 @@ public static class ProgramBlocks
 
         var type = program.Facility!.Value;
         var blocks = new List<ProgramBlock>();
-        var sets = ProgramCheck.SetsFor(type);
         var makes = Products(type, snapshot, catalog);
         var takes = Inputs(type, snapshot, catalog);
         var stored = Stored(catalog);
@@ -175,7 +174,7 @@ public static class ProgramBlocks
 
         void Do(string words, RuleStep step)
         {
-            if (ProgramCheck.SetsOf(step) is { } set && sets.Contains(set))
+            if (ProgramCheck.Takes(program, step))
             {
                 blocks.Add(new ProgramBlock(words, step));
             }

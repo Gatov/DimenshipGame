@@ -102,6 +102,19 @@ public static class ProgramCheck
     public const int MostStages = 6;
 
     /// <summary>
+    /// Whether a program for this type takes this step: an action only when it sets something the type sets, an
+    /// <c>if</c> or an <c>exit</c> always (its question is <see cref="Fits(RuleCondition, ProgramFor)"/>'s to judge). The one
+    /// answer for the check, the editor's drops and the palette, so none can offer what another refuses.
+    /// </summary>
+    public static bool Takes(ProgramFor type, RuleStep step) => SetsOf(step) is not { } sets || SetsFor(type).Contains(sets);
+
+    /// <summary>
+    /// Whether the step at <paramref name="index"/> stands after an exit in its list and so would never run (named rules
+    /// spec, Decision 4). The check refuses it there, and the editor refuses a drop that would leave one.
+    /// </summary>
+    public static bool AfterExit(IReadOnlyList<RuleStep> steps, int index) => index > 0 && steps[index - 1] is ExitProgram;
+
+    /// <summary>
     /// What a program for this sets (named rules spec, Decision 3): a factory's or a reactor's job and load, a launch
     /// pad's unloading, a bot's course. An action that sets anything else is no line of this program.
     /// </summary>
@@ -186,7 +199,7 @@ public static class ProgramCheck
         /// <summary>Whether a rule above holds an <c>exit</c> outside any <c>if</c>, so no rule below is ever run.</summary>
         private bool _exited;
 
-        private const string AfterExit = "Nothing after an exit is run.";
+        private const string NothingAfterExit = "Nothing after an exit is run.";
 
         public Check(
             ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes, IReadOnlyList<TargetKind> kinds)
@@ -219,7 +232,7 @@ public static class ProgramCheck
 
             if (_exited)
             {
-                Refuse(at, null, AfterExit);
+                Refuse(at, null, NothingAfterExit);
                 return;
             }
 
@@ -258,9 +271,9 @@ public static class ProgramCheck
                     return;
                 }
 
-                if (i > 0 && steps[i - 1] is ExitProgram)
+                if (AfterExit(steps, i))
                 {
-                    Refuse(at, null, AfterExit);
+                    Refuse(at, null, NothingAfterExit);
                     continue;
                 }
 
@@ -276,7 +289,7 @@ public static class ProgramCheck
                 return;
             }
 
-            if (SetsOf(step) is { } sets && !SetsFor(_type).Contains(sets))
+            if (!Takes(_type, step))
             {
                 Refuse(at, null, $"There is no {RuleText.Verb(step)} line for {RuleText.Kind(_type)}.");
                 return;

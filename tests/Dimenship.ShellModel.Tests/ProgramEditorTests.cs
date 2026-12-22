@@ -291,10 +291,10 @@ public class ProgramEditorTests
     {
         var editor = ProgramEditor.For(Shipped("basic"));
 
-        Assert.That(editor.RenameRule(1, "choose a job"), Is.False);
-        Assert.That(editor.RenameRule(1, "a/b"), Is.False);
+        Assert.That(editor.RenameRule(1, "choose a job"), Is.EqualTo("There is already a rule named choose a job."));
+        Assert.That(editor.RenameRule(1, "a/b"), Is.Not.Null);
         Assert.That(editor.Changed, Is.False);
-        Assert.That(editor.RenameRule(1, "Hold"), Is.True);
+        Assert.That(editor.RenameRule(1, "Hold"), Is.Null);
         Assert.That((editor.Rules[1].Name, editor.Changed), Is.EqualTo(("Hold", true)), "a rename alone is a change to apply");
         Assert.That(editor.Undo(), Is.True);
         Assert.That(editor.Rules[1].Name, Is.EqualTo("Load for it"));

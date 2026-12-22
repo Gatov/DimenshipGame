@@ -181,15 +181,11 @@ public sealed partial class FacilityCanvas : ScrollContainer
                 return;
             }
 
-            var others = (_screen.Draft?.Rules ?? _drawn!).Where((_, i) => i != index).Select(r => r.Name);
-            if (ProgramCheck.RuleNameFault(text, others) is { } refused)
-            {
-                Said = refused;
-                Edited();
-                return;
-            }
-
-            Change(e => e.RenameRule(index, text));
+            // One check, the draft's: a refused name changes nothing and its words go to the reason line.
+            string? refused = null;
+            Give(e => refused = e.RenameRule(index, text));
+            Said = refused;
+            Edited();
         }
 
         box.TextSubmitted += _ => End(give: true);

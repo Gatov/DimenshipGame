@@ -142,18 +142,7 @@ public class SiteRunTests
     [Test]
     public void ThreeBots_OnTheSort_TheThirdWaitsAtATakenRock_RatherThanIdling()
     {
-        var field = new RockField(new TargetKindId("rock"), new[] { new Rock(60000, 2000000), new Rock(85000, 2000000) }, 16, 2, 600);
-        var catalog = new WorldBuilder()
-            .Item(Bot, bot: true, speed: 10000)
-            .Item(MatterMix)
-            .Stratum(new StratumId("pair"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
-                new ItemAmount(MatterMix, 4000000), transitTicks: 25, field, botLimit: 3)
-            .Catalog();
-        var dock = new FacilityArchetype(
-            new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", 8000000, 3);
-
-        SiteRun Three(FacilityProgram program) => SiteRun.Of(catalog.Stratum(new StratumId("pair"))!, dock,
-            Enumerable.Repeat(new CrewMember(Bot, program), 3).ToList(), catalog);
+        SiteRun Three(FacilityProgram program) => OnTwoRocks(program, program, program);
 
         var sorted = Three(FreeFirst);
         Assert.That(sorted.Report.Select(n => (n.Kind, n.Bay, n.Rock)), Does.Contain((RunNoteKind.Waited, 3, 1)));
@@ -432,34 +421,35 @@ public class SiteRunTests
 
     // A bot's program runs once a cycle as statements (named rules spec, Decisions 2 to 5).
 
-    private static readonly SetTarget FreeNearest = new(new TargetKindId("rock"),
-        new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) });
-
     private static FacilityProgram Rules(params ProgramRule[] rules) => NearestRock with { Rules = rules };
 
     private static ProgramRule IfNoTarget(string name, RuleStep then) =>
         new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new[] { then }) });
 
-    private static SiteRun OnTwoRocks(params FacilityProgram[] programs)
+    /// <summary>A trip over this field, from a pad with as many bays as the crew, landing in an 8,000 kg hold.</summary>
+    private static SiteRun Over(RockField field, long yield, params FacilityProgram[] programs)
     {
-        var field = new RockField(new TargetKindId("rock"), new[] { new Rock(60000, 2000000), new Rock(85000, 2000000) }, 16, 2, 600);
         var catalog = new WorldBuilder()
             .Item(Bot, bot: true, speed: 10000)
             .Item(MatterMix)
-            .Stratum(new StratumId("pair"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
-                new ItemAmount(MatterMix, 4000000), transitTicks: 25, field, botLimit: 3)
+            .Stratum(new StratumId("field"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
+                new ItemAmount(MatterMix, yield), transitTicks: 25, field, botLimit: Math.Max(2, programs.Length))
             .Catalog();
         var dock = new FacilityArchetype(
-            new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", 8000000, 3);
-        return SiteRun.Of(catalog.Stratum(new StratumId("pair"))!, dock, programs.Select(p => new CrewMember(Bot, p)).ToList(), catalog);
+            new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", 8000000, Math.Max(2, programs.Length));
+        return SiteRun.Of(catalog.Stratum(new StratumId("field"))!, dock, programs.Select(p => new CrewMember(Bot, p)).ToList(), catalog);
     }
+
+    /// <summary>Two rocks of 2,000 kg at 60 and 85 m: fewer rocks than a crew of three.</summary>
+    private static SiteRun OnTwoRocks(params FacilityProgram[] programs) => Over(
+        new RockField(new TargetKindId("rock"), new[] { new Rock(60000, 2000000), new Rock(85000, 2000000) }, 16, 2, 600), 4000000, programs);
 
     private static bool FliesToARock(SiteRun run, int bot) => run.Bots[bot].Any(l => l.Kind == LegKind.Fly && l.To != 0);
 
     [Test]
     public void GiveUp_SendsHomeTheBotWhosePickFoundNothing_InTheSameCycle()
     {
-        var program = Rules(NearestRock.Rules[0], IfNoTarget("Find", FreeNearest), IfNoTarget("Give up", new ReturnToCraft()));
+        var program = Rules(SpreadOut.Rules[0], SpreadOut.Rules[1], IfNoTarget("Give up", new ReturnToCraft()));
 
         var run = OnTwoRocks(program, program, program);
 
@@ -471,9 +461,7 @@ public class SiteRunTests
     [Test]
     public void WithoutGiveUp_TheSameField_StillWaits()
     {
-        var program = Rules(NearestRock.Rules[0], IfNoTarget("Find", FreeNearest));
-
-        var run = OnTwoRocks(program, program, program);
+        var run = OnTwoRocks(SpreadOut, SpreadOut, SpreadOut);
 
         Assert.That(run.Report.Where(n => n.Bay == 3).Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.NeverMatched }));
     }
@@ -523,15 +511,7 @@ public class SiteRunTests
     [Test]
     public void ARecall_RunsNoRule_SoTheShortTripNamesEveryRockNoBotWentFor()
     {
-        var field = Field with { WorkLimit = 40 };
-        var catalog = new WorldBuilder()
-            .Item(Bot, bot: true, speed: 10000)
-            .Item(MatterMix)
-            .Stratum(new StratumId("rift"), MissionKind.Mining, new[] { new ItemAmount(Bot, 1000) },
-                new ItemAmount(MatterMix, 16000000), transitTicks: 25, field, botLimit: 2)
-            .Catalog();
-
-        var run = SiteRun.Of(catalog.Stratum(new StratumId("rift"))!, Dock(8000000), new[] { new CrewMember(Bot, NearestRock) }, catalog);
+        var run = Over(Field with { WorkLimit = 40 }, 16000000, NearestRock);
 
         Assert.That(run.Report.Single(n => n.Kind == RunNoteKind.Short).Untargeted, Is.EqualTo(new[] { 3, 4, 5, 6, 7, 8 }));
     }

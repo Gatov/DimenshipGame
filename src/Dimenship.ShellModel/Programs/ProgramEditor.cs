@@ -54,13 +54,6 @@ public sealed class ProgramEditor
     public static ProgramEditor New(ProgramFor type, IEnumerable<string> taken)
     {
         ArgumentNullException.ThrowIfNull(taken);
-        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
-        var number = 1;
-        while (used.Contains($"Program {number}"))
-        {
-            number++;
-        }
-
         IReadOnlyList<ProgramRule> rules = type.IsBot
             ? new[]
             {
@@ -70,11 +63,17 @@ public sealed class ProgramEditor
                 }),
                 new ProgramRule("Find", Array.Empty<RuleStep>()),
             }
-            : type.Facility == FacilityType.MissionDock ? new[] { new ProgramRule("Unload", Array.Empty<RuleStep>()) }
-            : ProgramCheck.HasPrograms(type.Facility!.Value)
-                ? new[] { new ProgramRule("Choose a job", Array.Empty<RuleStep>()), new ProgramRule("Load for it", new RuleStep[] { new LoadJob(null) }) }
-                : Array.Empty<ProgramRule>();
-        return new ProgramEditor(null, type, $"Program {number}", rules);
+            : type.Facility switch
+            {
+                FacilityType.MissionDock => new[] { new ProgramRule("Unload", Array.Empty<RuleStep>()) },
+                FacilityType.Factory or FacilityType.MatterReactor => new[]
+                {
+                    new ProgramRule("Choose a job", Array.Empty<RuleStep>()),
+                    new ProgramRule("Load for it", new RuleStep[] { new LoadJob(null) }),
+                },
+                _ => Array.Empty<ProgramRule>(),
+            };
+        return new ProgramEditor(null, type, ProgramNames.NextFree("Program", taken), rules);
     }
 
     /// <summary>The program this is a draft of, or null for one the vessel has not been given yet.</summary>
@@ -102,8 +101,7 @@ public sealed class ProgramEditor
     {
         ArgumentNullException.ThrowIfNull(step);
         return HasPlace(bodyPath, index) && Takes(step) && StandsIn(bodyPath, step)
-            && Ends(Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step))
-            && (step is not TargetStage || Ordered(Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step)));
+            && Lands(step, Inserted(ProgramPath.Steps(Rules, bodyPath)!, index, step));
     }
 
     /// <summary>
@@ -113,8 +111,7 @@ public sealed class ProgramEditor
     public bool CanMove(string stepPath, string bodyPath, int index) =>
         ProgramPath.Step(Rules, stepPath) is { } step && HasPlace(bodyPath, index)
         && !ProgramPath.IsUnder(bodyPath, stepPath) && StandsIn(bodyPath, step)
-        && Ends(ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!)
-        && (step is not TargetStage || Ordered(ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!));
+        && Lands(step, ProgramPath.Steps(Moved(stepPath, bodyPath, index), bodyPath)!);
 
     /// <summary>Whether the <c>if</c> at a place can be given this question (<see cref="SetCondition"/>).</summary>
     public bool CanAsk(string branchPath, RuleCondition condition)
@@ -269,31 +266,28 @@ public sealed class ProgramEditor
     /// (named rules spec, Decision 6): a name is required, and one the player has to type before the rule exists would
     /// stand between them and the block they meant to drop.
     /// </summary>
-    public void AddRule()
-    {
-        var number = 1;
-        while (Rules.Any(r => string.Equals(r.Name.Trim(), $"RULE {number}", StringComparison.OrdinalIgnoreCase)))
-        {
-            number++;
-        }
-
-        Edit(Rules.Append(new ProgramRule($"RULE {number}", Array.Empty<RuleStep>())).ToList());
-    }
+    public void AddRule() =>
+        Edit(Rules.Append(new ProgramRule(ProgramNames.NextFree("RULE", Rules.Select(r => r.Name.Trim())), Array.Empty<RuleStep>())).ToList());
 
     /// <summary>
-    /// Renames a rule, trimmed, an edit like any other. False, and nothing changed, for a name
-    /// <see cref="ProgramCheck.RuleNameFault"/> refuses: one another rule has in any case, or one no rule may have.
+    /// Renames a rule, trimmed, an edit like any other, and answers null. For a name
+    /// <see cref="ProgramCheck.RuleNameFault"/> refuses (one another rule has in any case, or one no rule may have) it
+    /// changes nothing and answers the check's words, which the screen shows.
     /// </summary>
-    public bool RenameRule(int index, string name)
+    public string? RenameRule(int index, string name)
     {
-        if (index < 0 || index >= Rules.Count
-            || ProgramCheck.RuleNameFault(name, Rules.Where((_, i) => i != index).Select(r => r.Name)) is not null)
+        if (index < 0 || index >= Rules.Count)
         {
-            return false;
+            return $"There is no rule {index + 1}.";
+        }
+
+        if (ProgramCheck.RuleNameFault(name, Rules.Where((_, i) => i != index).Select(r => r.Name)) is { } refused)
+        {
+            return refused;
         }
 
         Edit(Rules.Select((r, i) => i == index ? r with { Name = name.Trim() } : r).ToList());
-        return true;
+        return null;
     }
 
     public void RemoveRule(int index) => Edit(Rules.Where((_, i) => i != index).ToList());
@@ -396,7 +390,7 @@ public sealed class ProgramEditor
     private bool Takes(RuleStep step) =>
         ProgramPath.All(new[] { new ProgramRule(string.Empty, new[] { step }) }).All(s => s.Step is Branch branch
             ? ProgramCheck.Fits(branch.If, Type)
-            : ProgramCheck.SetsOf(s.Step) is not { } set || ProgramCheck.SetsFor(Type).Contains(set));
+            : ProgramCheck.Takes(Type, s.Step));
 
     /// <summary>A stage stands in a target's stages and nowhere else, and nothing else stands there.</summary>
     private static bool StandsIn(string listPath, RuleStep step) =>
@@ -407,9 +401,13 @@ public sealed class ProgramEditor
         stages.Count <= ProgramCheck.MostStages
         && !stages.SkipWhile(s => s is not SortBy).Any(s => s is WhereNumber or WhereTag);
 
-    /// <summary>Whether nothing in a list stands after an exit, which would never run (named rules spec, Decision 4).</summary>
-    private static bool Ends(IReadOnlyList<RuleStep> steps) =>
-        steps.TakeWhile(s => s is not ExitProgram).Count() >= steps.Count - 1;
+    /// <summary>
+    /// Whether a list as a drop would leave it is one the check takes: nothing in it after an exit (named rules spec,
+    /// Decision 4), and a target's stages in order.
+    /// </summary>
+    private static bool Lands(RuleStep step, IReadOnlyList<RuleStep> after) =>
+        !Enumerable.Range(0, after.Count).Any(i => ProgramCheck.AfterExit(after, i))
+        && (step is not TargetStage || Ordered(after));
 
     private bool HasPlace(string bodyPath, int index) =>
         ProgramPath.Steps(Rules, bodyPath) is { } steps && index >= 0 && index <= steps.Count;

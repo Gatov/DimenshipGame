@@ -9,6 +9,24 @@ namespace Dimenship.Core.Programs;
 /// </summary>
 public static class ProgramNames
 {
+    /// <summary>
+    /// <c>{stem} 1</c>, or the first number after it not in <paramref name="taken"/>, ignoring letter case: the name a
+    /// new program (<c>Program 2</c>) or a new rule (<c>RULE 3</c>) is given before the player names it.
+    /// </summary>
+    public static string NextFree(string stem, IEnumerable<string> taken)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+        for (var number = 1; ; number++)
+        {
+            var name = string.Create(CultureInfo.InvariantCulture, $"{stem} {number}");
+            if (!used.Contains(name))
+            {
+                return name;
+            }
+        }
+    }
+
     private static readonly Regex Version = new(@"^(?<base>.+) v(?<number>[0-9]{1,9})$", RegexOptions.CultureInvariant);
 
     /// <summary>

@@ -388,8 +388,8 @@ public sealed record SiteRun(
             {
                 // No target: no TARGET action was reached, or the one reached found no rock to answer it. The second is a
                 // wait the report names wherever the bot is; the first matters only to a bot that never leaves.
-                bot.Stayed = cycle.FoundNothing ? Stay.NoMatch : Stay.NoTargetRule;
-                if (cycle.FoundNothing)
+                bot.Stayed = cycle.ReachedTarget ? Stay.NoMatch : Stay.NoTargetRule;
+                if (cycle.ReachedTarget)
                 {
                     NoMatch(bot, tick);
                 }
@@ -716,14 +716,15 @@ public sealed record SiteRun(
     /// rock is gone or a return drops it, since choosing again each tick would turn an unconditional
     /// <c>target = rock / sort by distance high first</c> into a bot flying between the ends of the field, the farthest rock
     /// flipping on each arrival, and landing nothing. A pick that finds nothing sets no target and leaves going home as it
-    /// was; <see cref="FoundNothing"/> remembers it, for the report, only while nothing else decided the cycle.
+    /// was. <see cref="ReachedTarget"/> says a target line was reached: read only when the cycle ends with no target and
+    /// not going home, it means a pick found nothing, which the report names.
     /// A bot program cannot name a need, a stock or a fill.
     /// </summary>
     private sealed class BotCycle(Trip trip, Bot bot) : IProgramCycle
     {
         public bool GoHome { get; private set; }
 
-        public bool FoundNothing { get; private set; }
+        public bool ReachedTarget { get; private set; }
 
         public void Do(RuleStep action)
         {
@@ -731,23 +732,16 @@ public sealed record SiteRun(
             {
                 case ReturnToCraft:
                     GoHome = true;
-                    FoundNothing = false;
                     bot.Target = null;
                     break;
-                case SetTarget target when bot.Target is null:
-                    if (trip.Choose(bot, target) is { } rock)
+                case SetTarget target:
+                    ReachedTarget = true;
+                    if (bot.Target is null && trip.Choose(bot, target) is { } rock)
                     {
                         bot.Target = rock;
                         GoHome = false;
-                        FoundNothing = false;
-                    }
-                    else
-                    {
-                        FoundNothing = !GoHome;
                     }
 
-                    break;
-                case SetTarget:
                     break;
                 default:
                     throw new InvalidOperationException($"A {action.GetType().Name} is no action of a bot.");
