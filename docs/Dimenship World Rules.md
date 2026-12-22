@@ -263,6 +263,10 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
   (the owner, 2026-12-22: the dust replaced hydrogen, which a reactor could not have turned into metal).*
 - **A reactor separates what matter holds; it makes no element.** Metal comes out of Matter Mix or void dust because it
   was in them. *Draft (2026-12-22).*
+- **Most of what a reactor takes in does not come out as product: part is burnt in the separation, and part is left as
+  waste nothing aboard can use.** A trip's 8,000 kg of Matter Mix gives 1,600 kg of metal, and the rest is gone that way.
+  A better reactor wastes less, which is what its yield upgrade buys (GDD §5.11). *Settled (the owner, 2026-12-22);
+  whether the waste is radioactive, and where it goes, is Open (section 9, question 10).*
 - **Rare and phase materials come only from expeditions.** *Settled (GDD §5.9).*
 
 ---
@@ -345,6 +349,8 @@ the scene.
 7. **The tether's energy and the two returns** (GDD §14): what holding a craft away costs, and what ends a trip in a loss.
 8. **How trust adds up** across strata, with shared divergence (section 7; the evidence design, Decision 4).
 9. **The time rate under a difficulty setting** (1:60, 1:15).
+10. **A reactor's waste** (section 5). Is it radioactive, is it kept aboard or expelled into the void, and does it ever
+   matter to the story (a hazard, a trace another vessel could follow)? How the game shows it is ticket #98.
 
 ---
 
@@ -362,6 +368,7 @@ For the team. A writer can skip this section.
 | A lag's trust, sampling, agreement | — | Not built (evidence design, Decision 4) |
 | Energy near home; the tether's draw | — | `strata.json` `energyCost` is authored and unread |
 | No dice | GDD §3; the kernel's determinism contract | `hazardPermille` is authored and unread, since a roll would break it |
+| A reactor's remainder is burnt or wasted | — | Not shown anywhere yet: ticket #98 |
 | Void dust gathered slowly | `extract_hydrogen` (20 kg a minute), the Emergency Dust Collector | The ids still say hydrogen |
 | The day-behind stratum opens with Mara's request | `strata.json` `native_day_behind`, `unlock: lawyer_request` | |
 | The refuge's void is still | `BackdropMotion` (the start screen's sky) | |
@@ -377,3 +384,6 @@ For the team. A writer can skip this section.
   murder night on every clock, the list of things that never happen, and four new open questions (2 to 5) that the
   timeline exposed. Written for the story's writer first: one bold sentence per rule, a status on each, and the game's
   details kept to section 10.
+- v0.1, later (2026-12-22): the owner settles what becomes of a reactor's remainder: part burnt, part waste nothing
+  aboard can use, and a better reactor wastes less. Whether the waste is radioactive and where it goes is open
+  question 10, and showing it is ticket #98.
