@@ -96,6 +96,14 @@ people in it were really there: a night cleaner, a courier, a guard on rounds. T
 be trusted to say who they are. A lagging stratum can. The cleaner who walked that corridor alone
 at 02:14 remembers that nobody else was in it, and the clip falls.
 
+**The lawyer asks an open question, and the forgery's detail gives her one** (2026-12-22, from the physics and story
+review). A lead that says "she was alone" invites a leading question ("was anyone with you?"), and an answer to a
+leading question is weak. So the forged clip carries one interaction the recording contradicts: Ilan holds the
+stairwell door for the cleaner's cart, where the recording shows her wedging it open with her mop. The lawyer asks how
+she got her cart through, and the witness's own answer matches the recording without being led to it. The prosecution
+already knows her name from the clip; nobody asked her, because the Arbiter reads records. Later cases can still turn on
+finding an unknown witness. The words are in `Story v0.1.md` §2, beats 5, 7 and 9.
+
 ### 4. Trust comes from sampling neighbouring strata (noted for later, not decided)
 
 **The owner's ruling:** sampling is for much later in the campaign, because it needs substantial

@@ -10,30 +10,30 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class StoryChatsTests
 {
-    private static (string, string, string)[] Lines(StoryChat chat) =>
-        chat.Lines.Select(l => (l.Who, l.Words, l.HomeTime)).ToArray();
+    private static (string, string)[] Lines(StoryChat chat) =>
+        chat.Lines.Select(l => (l.Who, l.Words)).ToArray();
 
     [Test]
     public void TheLawyer_EndsByAskingWhySheShouldTrustHim()
     {
         Assert.That(Lines(StoryChats.Lawyer), Is.EqualTo(new[]
         {
-            ("ME", "I didn't kill Varn.", "22:10"),
-            ("MARA", "Everyone says that. The records say you did, and they close the case at dawn.", "22:11"),
-            ("ME", "The records are forged.", "22:12"),
-            ("MARA", "There's a clip: you and a cleaner, in the corridor outside his lab, 02:14.", "22:13"),
-            ("ME", "I was never in that corridor.", "22:14"),
-            ("MARA", "Why should I trust you?", "22:15"),
+            ("ME", "I didn't kill Varn."),
+            ("MARA", "Everyone says that. The records say you did, and they close the case at dawn."),
+            ("ME", "The records are forged."),
+            ("MARA", "There's a clip: you holding the stairwell door for a cleaner, Ruta Lind, in the corridor outside his lab, 02:14. Nobody even took her statement."),
+            ("ME", "I was never in that corridor."),
+            ("MARA", "Why should I trust you?"),
         }));
     }
 
     [Test]
-    public void TheAnswer_IsThatSheWillAskTheCleaner()
+    public void TheAnswer_IsThatSheWillAskTheCleaner_WithoutGivingTheAnswerAway()
     {
         Assert.That(Lines(StoryChats.Answer), Is.EqualTo(new[]
         {
-            ("ME", "That corridor, that night. She's alone in it.", "22:40"),
-            ("MARA", "That's no evidence. But I can ask her.", "22:41"),
+            ("ME", "That corridor, that night. She's alone in it, and she props the door open herself."),
+            ("MARA", "That's no evidence. A door can open differently in another world. But I can ask her how she got her cart through."),
         }));
     }
 
@@ -42,9 +42,9 @@ public class StoryChatsTests
     {
         Assert.That(Lines(StoryChats.Reply), Is.EqualTo(new[]
         {
-            ("MARA", "Her name is Ruta Lind. She remembers that corridor, and she was alone in it. She'll be a witness for the defense.", "23:50"),
-            ("MARA", "I'm taking your case. The first hearing is in one day.", "23:51"),
-            ("MARA", "Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach.", "23:52"),
+            ("MARA", "I asked Ruta how she got her cart through that door. She jammed it with her mop, because nobody was there to hold it. She broke the handle doing it."),
+            ("MARA", "She'll be a witness for the defense. I'm taking your case. The first hearing is in one day."),
+            ("MARA", "Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach."),
         }));
     }
 

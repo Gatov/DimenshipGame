@@ -15,7 +15,7 @@ public readonly record struct RippleMoment(int Index, int ProgressPermille, int 
 /// held at zero, a <c>--write-movie</c> run draws what a live one does, and the timing is tested here
 /// rather than eyeballed in a shader.
 /// <para>
-/// The stratum is where "time runs slow", so the backdrop is nearly still on purpose: the pan takes
+/// The refuge stratum's void is still, so the backdrop is nearly still on purpose: the pan takes
 /// minutes, and the one event is a ripple every <see cref="RippleIntervalMs"/>. A constant motion,
 /// such as a particle field, was the alternative the owner was offered and set aside: it competes
 /// with the menu and says nothing about the place.

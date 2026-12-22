@@ -275,13 +275,9 @@ public sealed partial class PlateFrame : BoxContainer
         who.AddThemeColorOverride("font_color", line.Who == StoryChats.Me ? ShellPalette.Accent : ShellPalette.Projection);
         head.AddChild(who);
 
-        var time = ShellTheme.Text($"HOME {line.HomeTime}", ShellTheme.Value);
-        time.AddThemeColorOverride("font_color", ShellPalette.TextDim);
-        head.AddChild(time);
-
         var words = Words(line.Words);
         root.AddChild(words);
-        return new Line(root, words, new[] { who, time });
+        return new Line(root, words, new[] { who });
     }
 
     private Label Words(string text)

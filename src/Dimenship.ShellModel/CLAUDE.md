@@ -221,7 +221,7 @@ space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read t
 never chosen and the command answers nothing only when no ready pad exists (a button that did nothing on a new campaign would read as broken),
 in the pads' declaration order, which the Missions feeds keep too.
 `Story/` holds the chats with Mara and the rule for when hers is due. **`StoryChats`** has the three, `Lawyer`, `Answer`
-and `Reply` (demo wins Mara over spec, Decisions 2 and 4): lines of who, words and home time, copied from the story document
+and `Reply` (demo wins Mara over spec, Decisions 2 and 4): lines of who and words (no time: a home stamp could not agree with the ship at 1:30), copied from the story document
 and held to it word for word by `StoryChatsTests`. `StoryChat.HoldsMs` is how long each stays (`ChatPace`, 45 ms a character
 and at least 1.2 s). `Lawyer` is one copy for two places, the demo's beat and the glass a campaign with story locks opens, so
 they cannot show two lawyers. `LawyerRequest` is the shell's side of a split the

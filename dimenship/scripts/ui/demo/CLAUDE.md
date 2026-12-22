@@ -130,7 +130,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   presenter kit untouched. A plate draws each path in `Beat.Art` as a `LaserArt` stacked in one
   720x405 frame, so the intro's four drawings, each in its own quarter of the canvas, build up into
   one strip. **A chat is drawn on the same plate** (`View.Plate`, `StoryPlate`'s second `PlateFrame`, `beside`): the title, the
-  drawing on the left, and on the right each message as its speaker's name, `HOME 22:10` and the words, `ME` in `Accent` and
+  drawing on the left, and on the right each message as its speaker's name and the words (no home time since 2026-12-22), `ME` in `Accent` and
   `MARA` in `Projection`. It is watched: messages arrive one at a time and stay, a press shows it whole and is spent there, and
   CONTINUE comes after the last. `FitChat` trades the drawing's width for the messages' until title, messages and CONTINUE
   stand on the screen. **The demo's opaque plate scales with the window** (`StoryPlate.Fit`): frame, column and

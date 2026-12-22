@@ -313,7 +313,7 @@ The metals cover the first pad and the first extraction bot exactly. The hydroge
 
 ### 5.12 The Craft and Its Pad
 
-A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and it keeps a pull back to the pad that returns it to the exact stratum and coordinates it left. It does not fly there or back.
+A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and it keeps a pull back to the pad that returns it to the pad itself, wherever the vessel has moved since it left: the tether is anchored to the pad and matches its motion, so a vessel that drifts is never missed. It does not fly there or back.
 
 - **A pad upgrade is a craft upgrade.** What the craft can carry, and how many robots, are properties of its pad.
 - **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad.

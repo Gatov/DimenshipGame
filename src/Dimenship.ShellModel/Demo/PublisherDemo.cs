@@ -106,7 +106,7 @@ public static class PublisherDemo
         {
             "I was still building the Dimenship when my AI cut in: Elias Varn was dead \u2014 a rival's engineer, once a friend \u2014 and every record said I killed him.",
             "Enforcement was already on its way. It gave me four minutes.",
-            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum where time runs slow, and every day at home lasts a month.",
+            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum, where I get a month for every day at home.",
             "Here I can think. I can plan. I can't go back \u2014 but my machines can.",
         }, "demo/intro_1.svg", "demo/intro_2.svg", "demo/intro_3.svg", "demo/intro_4.svg"),
 
@@ -173,7 +173,7 @@ public static class PublisherDemo
 
         Plate("lead", new[]
         {
-            "In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked the corridor at 02:14, alone. Mara can ask her what she saw.",
+            "In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.",
         }, "demo/corridor.svg") with { CloseText = "SUBMIT TO MARA", SubmitsLead = true },
 
         Chat("answer", StoryChats.Answer),
