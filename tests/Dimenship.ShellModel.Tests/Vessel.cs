@@ -113,4 +113,15 @@ internal sealed class Vessel
             Planner = Engine.PlanOrder,
             Placer = plan => Engine.Execute(new PlaceOrder(plan)),
         };
+
+    /// <summary>
+    /// The inspector's MAKE form over the same engine, bound as the shell binds it: plan with the engine's
+    /// <c>PlanOrder</c>, place with <c>PlaceOrder</c>.
+    /// </summary>
+    public MakeHereModel MakeHere() =>
+        new(kind => MakeTargets.For(Catalog, Scenario, kind, item => item.Value))
+        {
+            Planner = Engine.PlanOrder,
+            Placer = plan => Engine.Execute(new PlaceOrder(plan)),
+        };
 }

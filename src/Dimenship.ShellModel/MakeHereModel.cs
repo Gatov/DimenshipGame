@@ -1,0 +1,192 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.ShellModel;
+
+/// <summary>
+/// A facility's MAKE form (<c>docs/superpowers/specs/2026-12-22-facility-queues-design.md</c>, Decisions 1
+/// and 2): what the facility shown is asked to make and how much, the plan for it, and the one press that places
+/// it, with no widget in sight.
+/// <para>
+/// <b>The order names this facility and this recipe</b>, so it makes the whole amount here whatever storage holds.
+/// What it needs first, the planner takes from storage or puts in rooms of its own choosing. There is no draft: the
+/// plan is made again on every <see cref="Refresh"/>, against storage as it stands.
+/// </para>
+/// <para>
+/// <b>The item and the quantity are kept per kind of facility</b>, so stepping from one factory to the next keeps
+/// them and a reactor in between does not lose them. The view is freed whenever the side panel changes, so the
+/// shell keeps the model and drops it with the world it speaks of.
+/// </para>
+/// <para>
+/// The kernel is reached through two delegates the view binds: <see cref="Planner"/> (the engine's
+/// <c>PlanOrder</c>, which is pure) and <see cref="Placer"/> (<c>PlaceOrder</c> through the shell's command path).
+/// Unbound, the model plans nothing and places nothing.
+/// </para>
+/// </summary>
+public sealed class MakeHereModel
+{
+    private readonly Func<FacilityType, IReadOnlyList<MakeTarget>> _targets;
+    private readonly Dictionary<FacilityType, (int Index, long Runs)> _asked = new();
+    private FacilityType _kind;
+
+    public MakeHereModel(Func<FacilityType, IReadOnlyList<MakeTarget>> targets)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        _targets = targets;
+    }
+
+    /// <summary>Plans a request against the world as it stands; bound to the engine's <c>PlanOrder</c>.</summary>
+    public Func<OrderRequest, OrderPlan>? Planner { get; set; }
+
+    /// <summary>Places a plan as a new order; bound to <c>PlaceOrder</c> through the shell's command path.</summary>
+    public Func<OrderPlan, CommandResult>? Placer { get; set; }
+
+    /// <summary>The facility the form is for, or null before one was shown.</summary>
+    public ExecutorId? Facility { get; private set; }
+
+    /// <summary>What its kind can be asked for, empty for a kind that makes nothing to order.</summary>
+    public IReadOnlyList<MakeTarget> Targets { get; private set; } = Array.Empty<MakeTarget>();
+
+    public int Index => Asked.Index;
+
+    public MakeTarget? Target => Index < Targets.Count ? Targets[Index] : null;
+
+    /// <summary>
+    /// How much is asked, in milli-units, always whole runs: five components were once ordered and sixteen
+    /// made, with nothing on screen saying so.
+    /// </summary>
+    public long Quantity => Target is { } target ? Asked.Runs * target.PerRun : 0;
+
+    /// <summary>The plan for what is asked now, made again on every refresh; null before one or unbound.</summary>
+    public OrderPlan? Plan { get; private set; }
+
+    /// <summary>
+    /// Why the kernel refused the last placing, in its words, until the player changes what is asked. Kept
+    /// apart from the plan, which the next refresh makes again and which may plan clean where the placing
+    /// found something the planner does not check.
+    /// </summary>
+    public string? Refused { get; private set; }
+
+    /// <summary>
+    /// True when the last press found the plan changed since it was shown, showed the new one and placed
+    /// nothing; cleared by the next press or a change of what is asked.
+    /// </summary>
+    public bool Replanned { get; private set; }
+
+    /// <summary>The two seconds after a placing in which the button takes no press, whatever is asked meanwhile.</summary>
+    public QueuingHold Queuing { get; } = new();
+
+    private (int Index, long Runs) Asked
+    {
+        get => _asked.TryGetValue(_kind, out var kept) ? kept : (0, 1);
+        set => _asked[_kind] = value;
+    }
+
+    private OrderRequest? Request =>
+        Facility is { } facility && Target is { } target
+            ? new OrderRequest(
+                new ItemAmount(target.Item, Quantity),
+                Recipe: target.Recipe,
+                Rooms: new Dictionary<SchematicId, ExecutorId> { [target.Recipe] = facility })
+            : null;
+
+    /// <summary>
+    /// The facility the inspector shows. True when it is another than before, which ends <see cref="Queuing"/>:
+    /// the button is then for a facility that was asked for nothing.
+    /// </summary>
+    public bool Show(ExecutorId facility, FacilityType kind)
+    {
+        if (Facility == facility)
+        {
+            return false;
+        }
+
+        Facility = facility;
+        _kind = kind;
+        Targets = _targets(kind);
+        Plan = null;
+        Queuing.End();
+        Changed();
+        return true;
+    }
+
+    /// <summary>Another target, at one run: the quantity was of the last item, and 48 components are 48 bulkheads only by accident.</summary>
+    public void Select(int index)
+    {
+        Asked = (Math.Clamp(index, 0, Math.Max(0, Targets.Count - 1)), 1);
+        Changed();
+    }
+
+    /// <summary>An amount in milli-units, rounded up to whole runs and never below one.</summary>
+    public void SetQuantity(long milliUnits)
+    {
+        if (Target is not { } target)
+        {
+            return;
+        }
+
+        Asked = (Index, Math.Max(1, (Math.Max(0, milliUnits) + target.PerRun - 1) / target.PerRun));
+        Changed();
+    }
+
+    private void Changed()
+    {
+        Replanned = false;
+        Refused = null;
+    }
+
+    /// <summary>Makes the plan again against the world as it stands.</summary>
+    public void Refresh() => Plan = Planner is { } plan && Request is { } request ? plan(request) : null;
+
+    /// <summary>
+    /// Places the order, once a press. While <see cref="Queuing"/>, with no plan, with a refused one, or
+    /// unbound, nothing is sent and the answer is null. The request is planned again first: the plan shown is
+    /// up to a snapshot old, and one that now differs in anything the player reads is shown instead
+    /// (<see cref="Replanned"/>), so the player only ever places what they have seen.
+    /// </summary>
+    public CommandResult? Place()
+    {
+        Replanned = false;
+        if (Queuing.Active || Plan is not { Refusal: null } shown || Placer is not { } place
+            || Planner is not { } planner || Request is not { } request)
+        {
+            return null;
+        }
+
+        var plan = planner(request);
+        if (!ReadsTheSame(shown, plan))
+        {
+            Plan = plan;
+            Replanned = true;
+            return null;
+        }
+
+        var result = place(plan);
+        Refused = (result as CommandRefused)?.Reason;
+        if (result is CommandAccepted { Order: { } order })
+        {
+            Queuing.Start(order);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Whether two plans read the same to the player: the same jobs (recipe, runs, room), shortages, raw
+    /// materials and where they come from, stock used and who else counts on it, overfill warning and refusal.
+    /// The estimate is left out: it moves with every tick a room works, and the form does not show it.
+    /// </summary>
+    private static bool ReadsTheSame(OrderPlan shown, OrderPlan fresh) =>
+        shown.Refusal == fresh.Refusal
+        && shown.WillOverfillStorage == fresh.WillOverfillStorage
+        && shown.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)).SequenceEqual(fresh.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)))
+        && shown.Shortages.SequenceEqual(fresh.Shortages)
+        && shown.Raws.SequenceEqual(fresh.Raws)
+        && shown.Uses.Count == fresh.Uses.Count
+        && shown.Uses.Zip(fresh.Uses).All(pair =>
+            pair.First.Item == pair.Second.Item && pair.First.Quantity == pair.Second.Quantity
+            && pair.First.AlsoCountedOnBy.SequenceEqual(pair.Second.AlsoCountedOnBy));
+}

@@ -1,0 +1,252 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>
+/// The facility's MAKE form (<c>docs/superpowers/specs/2026-12-22-facility-queues-design.md</c>, Decisions 1
+/// and 2), driven as the inspector drives it: a facility shown, one control, then a refresh against the
+/// latest snapshot.
+/// </summary>
+public class MakeHereModelTests
+{
+    private static readonly ItemId BasicMetals = new("basic_metals");
+    private static readonly ItemId Component = new("component");
+    private static readonly ItemId Bulkhead = new("bulkhead");
+    private static readonly ItemId Scrap = new("scrap");
+    private static readonly ExecutorId ReactorA = new("reactor_a");
+    private static readonly ExecutorId FactoryA = new("factory_a");
+    private static readonly ExecutorId FactoryB = new("factory_b");
+    private static readonly SchematicId RecycleScrap = new("recycle_scrap");
+    private static readonly SchematicId SynthesizeBasic = new("synthesize_basic");
+
+    private static IReadOnlyList<MakeTarget> Targets(FacilityType kind) =>
+        MakeTargets.For(Vessel.Catalog, Vessel.Scenario, kind, item => item.Value);
+
+    /// <summary>Asks <paramref name="facility"/> for an item, by its recipe where the test names one.</summary>
+    private static void Ask(MakeHereModel model, ExecutorId facility, FacilityType kind, ItemId item, long quantity, SchematicId? recipe = null)
+    {
+        model.Show(facility, kind);
+        var index = model.Targets.ToList().FindIndex(t => t.Item == item && (recipe is null || t.Recipe == recipe));
+        Assert.That(index, Is.GreaterThanOrEqualTo(0), $"fixture: {item} is offered");
+        model.Select(index);
+        model.SetQuantity(quantity);
+        model.Refresh();
+    }
+
+    private static long Stored(Vessel vessel, ItemId item) =>
+        vessel.Engine.Available(vessel.Engine.Snapshot.Hold!.Value, item);
+
+    private static void PutInStorage(Vessel vessel, ItemId item, long amount)
+    {
+        var hold = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == vessel.Engine.Snapshot.Hold!.Value);
+        var at = hold.Stock.FindIndex(i => i.Item == item);
+        if (at < 0)
+            hold.Stock.Add(new StoredItem(item, amount));
+        else
+            hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount + amount };
+    }
+
+    /// <summary>ASSEMBLE is the one way to a bot and BUILD to a construction unit, so neither is offered here.</summary>
+    [Test]
+    public void AFactory_OffersItsRecipes_WithoutBotsOrConstructionUnits()
+    {
+        var factory = Targets(FacilityType.Factory);
+
+        Assert.That(factory.Select(t => t.Item.Value), Is.EqualTo(new[] { "component", "module", "robot_frame", "bulkhead" }));
+        Assert.That(factory[0].PerRun, Is.EqualTo(16_000));
+        Assert.That(factory[0].Label, Is.EqualTo("component"), "one source, so nothing to name");
+    }
+
+    [Test]
+    public void AReactor_OffersEachSourceByName() =>
+        Assert.That(Targets(FacilityType.MatterReactor).Select(t => t.Label), Is.EquivalentTo(new[]
+        {
+            "basic_metals from matter_mix", "basic_metals from hydrogen", "basic_metals from scrap", "technical_materials",
+        }));
+
+    [Test]
+    public void ALaunchPad_MakesNothing() => Assert.That(Targets(FacilityType.MissionDock), Is.Empty);
+
+    /// <summary>Five components were once ordered and sixteen made, with nothing saying so.</summary>
+    [TestCase(0, 16_000)]
+    [TestCase(-5, 16_000)]
+    [TestCase(5_000, 16_000)]
+    [TestCase(16_000, 16_000)]
+    [TestCase(16_001, 32_000)]
+    public void AQuantity_IsRoundedUpToWholeRuns(long asked, long made)
+    {
+        var model = new Vessel().MakeHere();
+        Ask(model, FactoryA, FacilityType.Factory, Component, asked);
+
+        Assert.That(model.Quantity, Is.EqualTo(made));
+        Assert.That(model.Plan!.Request.Goal.Quantity, Is.EqualTo(made));
+    }
+
+    /// <summary>MAKE HERE makes: an order netted against storage would complete at once and read as a dead button.</summary>
+    [Test]
+    public void AnOrder_NamesThisFacilityAndRecipe_AndMakesTheWholeAmount_WhateverStorageHolds()
+    {
+        var vessel = new Vessel();
+        PutInStorage(vessel, Component, 20_000);
+        var model = vessel.MakeHere();
+        Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
+
+        Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
+
+        var job = vessel.Engine.Snapshot.Orders.Single().Jobs.Single();
+        Assert.That((job.Room, job.Runs), Is.EqualTo((FactoryA, 1)));
+    }
+
+    [Test]
+    public void TheGoodItselfIsMadeHere_WhateverRoomItsPartsAreMadeIn()
+    {
+        var vessel = new Vessel(Vessel.ReadyHull);
+        vessel.Commission(FactoryB);
+        var model = vessel.MakeHere();
+        Ask(model, FactoryB, FacilityType.Factory, Bulkhead, 40_000);
+
+        var plan = model.Plan!;
+        Assert.That(plan.Refusal, Is.Null, "fixture");
+        Assert.That(plan.Jobs, Has.Count.EqualTo(2), "fixture: its components come first");
+        Assert.That(plan.Jobs[^1].Room, Is.EqualTo(FactoryB));
+    }
+
+    [Test]
+    public void AStockOrder_IsMadeFromTheSourceThePlayerChose_WhateverStorageHolds()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        var matterMix = new ItemId("matter_mix");
+        var rock = Stored(vessel, matterMix);
+        Assert.That(rock, Is.GreaterThanOrEqualTo(250_000), "fixture: the program would choose Matter Mix");
+
+        Ask(model, ReactorA, FacilityType.MatterReactor, BasicMetals, 20_000, SynthesizeBasic);
+        Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
+        var metals = Stored(vessel, BasicMetals);
+
+        for (var tick = 0; tick < 3_000 && vessel.Engine.Snapshot.Orders.Single().State == OrderState.Active; tick++)
+        {
+            vessel.Tick();
+        }
+
+        Assert.That(vessel.Engine.Snapshot.Orders.Single().State, Is.EqualTo(OrderState.Complete));
+        Assert.That(Stored(vessel, BasicMetals), Is.EqualTo(metals + 20_000));
+        Assert.That(Stored(vessel, matterMix), Is.EqualTo(rock), "no rock was spent on it");
+    }
+
+    [Test]
+    public void RecyclingScrap_IsPlannedWithNoScrapAboard_AndSaysSo()
+    {
+        var model = new Vessel().MakeHere();
+        Ask(model, ReactorA, FacilityType.MatterReactor, BasicMetals, 72_000, RecycleScrap);
+
+        Assert.That(model.Plan!.Jobs.Single().Schematic, Is.EqualTo(RecycleScrap));
+        Assert.That(model.Plan.Shortages.Select(s => s.Item), Is.EqualTo(new[] { Scrap }), "the vessel has no Scrap yet");
+    }
+
+    [Test]
+    public void ASecondPress_WhileQueuing_PlacesNothing_AndAfterTwoSecondsPlacesAnother()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
+
+        var placed = model.Place();
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>());
+        Assert.That(model.Queuing.Order, Is.EqualTo(((CommandAccepted)placed!).Order), "the card to outline");
+        model.Refresh();
+        Assert.That(model.Place(), Is.Null);
+        Assert.That(vessel.OrderCount, Is.EqualTo(1));
+
+        Assert.That(model.Queuing.Advance(QueuingHold.HoldMs), Is.True);
+        Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.OrderCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ChangingTheQuantity_WhileQueuing_StillPlacesNothing()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
+        model.Place();
+
+        model.SetQuantity(32_000);
+        model.Refresh();
+
+        Assert.That(model.Queuing.Active, Is.True);
+        Assert.That(model.Place(), Is.Null);
+        Assert.That(vessel.OrderCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AChangedPlan_IsShown_AndPlacesNothing_AndDoesNotQueue()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
+        Assert.That(vessel.Engine.Execute(new EjectStock(BasicMetals, Stored(vessel, BasicMetals))), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(model.Place(), Is.Null, "the plan changed under the press");
+        Assert.That((model.Replanned, model.Queuing.Active), Is.EqualTo((true, false)));
+        Assert.That(model.Plan!.Raws.Single(r => r.Item == BasicMetals).Source, Is.EqualTo(RawSource.Reactors), "the new plan is shown");
+        Assert.That(vessel.OrderCount, Is.Zero);
+
+        Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>(), "the second press places what was shown");
+        Assert.That(model.Replanned, Is.False);
+    }
+
+    [Test]
+    public void ARefusedPlan_IsNotSent_AndDoesNotQueue()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        model.Planner = request => vessel.Engine.PlanOrder(request) with { Refusal = "No." };
+        Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
+
+        Assert.That(model.Place(), Is.Null);
+        Assert.That(model.Queuing.Active, Is.False);
+        Assert.That(vessel.OrderCount, Is.Zero);
+    }
+
+    [Test]
+    public void APlacingTheKernelRefuses_KeepsItsWords_UntilTheAskChanges()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        model.Placer = plan => new CommandRefused(new PlaceOrder(plan), "Not now.");
+        Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
+
+        Assert.That(model.Place(), Is.InstanceOf<CommandRefused>());
+        model.Refresh();
+        Assert.That((model.Refused, model.Queuing.Active), Is.EqualTo(("Not now.", false)));
+
+        model.SetQuantity(32_000);
+        Assert.That(model.Refused, Is.Null);
+    }
+
+    [Test]
+    public void AnotherFacility_EndsQueuing_AndKeepsTheItemAndQuantityOfItsKind()
+    {
+        var vessel = new Vessel(Vessel.ReadyHull);
+        vessel.Commission(FactoryB);
+        var model = vessel.MakeHere();
+        Ask(model, FactoryA, FacilityType.Factory, Bulkhead, 3_000);
+        Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(model.Show(FactoryA, FacilityType.Factory), Is.False, "the same facility, on the next snapshot");
+        Assert.That(model.Queuing.Active, Is.True);
+
+        Assert.That(model.Show(ReactorA, FacilityType.MatterReactor), Is.True);
+        Assert.That(model.Queuing.Active, Is.False, "the button is now for another facility");
+        Assert.That((model.Index, model.Quantity), Is.EqualTo((0, model.Targets[0].PerRun)));
+
+        model.Show(FactoryB, FacilityType.Factory);
+        Assert.That((model.Target!.Item, model.Quantity), Is.EqualTo((Bulkhead, 3_000L)));
+    }
+}
