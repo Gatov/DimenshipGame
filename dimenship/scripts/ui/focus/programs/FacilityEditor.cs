@@ -227,10 +227,6 @@ public sealed partial class FacilityEditor : HSplitContainer
     private Control Footer()
     {
         var row = Line();
-        _apply = Command("APPLY", () => Press(() => _screen.Apply()));
-        row.AddChild(_apply);
-        _revert = Command("REVERT", () => Press(() => _screen.Edit(e => e.Revert())));
-        row.AddChild(_revert);
         _reason = new Label
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -239,6 +235,12 @@ public sealed partial class FacilityEditor : HSplitContainer
             ThemeTypeVariation = ShellTheme.Micro,
         };
         row.AddChild(_reason);
+        _revert = Command("REVERT", () => Press(() => _screen.Edit(e => e.Revert())));
+        ShellTheme.ApplySecondary(_revert);
+        row.AddChild(_revert);
+        _apply = Command("APPLY", () => Press(() => _screen.Apply()));
+        ShellTheme.ApplyPrimary(_apply);
+        row.AddChild(_apply);
         return row;
     }
 

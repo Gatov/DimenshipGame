@@ -112,7 +112,7 @@ public sealed partial class StoryPlate : ColorRect
         // A command's size: the plate's one control, which at a toolbar button's size was easy to
         // miss under a full-width drawing.
         _continue = new Button { Text = "CONTINUE", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        ShellTheme.ApplyCommand(_continue);
+        ShellTheme.ApplyPrimary(_continue);
         _continue.Pressed += OnContinue;
         column.AddChild(_continue);
 

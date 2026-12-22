@@ -198,9 +198,7 @@ public sealed partial class BriefingPanel : PanelContainer
         orders.AddChild(buttons);
 
         _hintButton = new Button { Text = "HINT" };
-        ShellTheme.ApplyGlass(_hintButton);
-        ShellTheme.ApplyCommand(_hintButton);
-        _hintButton.CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight);
+        ShellTheme.ApplySecondary(_hintButton);
 
         // The keyboard goes back to ACKNOWLEDGE after the hint is out. The press gave HINT the focus,
         // and the refresh that follows hides it, which leaves no control focused: Enter then

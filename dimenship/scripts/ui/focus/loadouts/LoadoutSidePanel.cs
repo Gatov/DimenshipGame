@@ -650,7 +650,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
     /// slot changes height, and moves nothing above it. Where the choice is what the template has, the slot says so in
     /// words and holds no button, because a disabled button read almost as an enabled one. A
     /// recipe-bound bot has no slot at all: the list's caption says it is locked, once, and the box's
-    /// title says which row is equipped. The button is <see cref="ShellTheme.ApplyTake"/>, a solid
+    /// title says which row is equipped. The button is <see cref="ShellTheme.ApplyPrimary"/>, a solid
     /// fill, so it never reads as one more row; a name too long for it is cut and whole in its tooltip.
     /// </summary>
     private void Action(VBoxContainer body, string text, string? standing, Action take)
@@ -681,7 +681,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
-        ShellTheme.ApplyTake(button);
+        ShellTheme.ApplyPrimary(button);
         button.Pressed += () => Later(TakeKeepingFocus(take));
         body.AddChild(button);
     }

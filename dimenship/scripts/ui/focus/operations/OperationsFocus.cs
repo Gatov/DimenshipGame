@@ -658,11 +658,13 @@ public sealed partial class OperationsFocus : PanelBase
             ThemeTypeVariation = ShellTheme.Caption,
         });
 
-        _discard = CardButton("DISCARD");
+        _discard = new Button { Text = "DISCARD", FocusMode = FocusModeEnum.None };
+        ShellTheme.ApplySecondary(_discard);
         _discard.Pressed += OnDiscardPressed;
         row.AddChild(_discard);
 
         _approve = new Button { Text = "APPROVE", Disabled = true };
+        ShellTheme.ApplyPrimary(_approve);
         _approve.Pressed += OnApprovePressed;
         row.AddChild(_approve);
         return row;

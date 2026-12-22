@@ -154,12 +154,14 @@ public sealed partial class SettingsOverlay : Control
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
 
         var restore = new Button { Text = "RESTORE DEFAULTS" };
+        ShellTheme.ApplySecondary(restore);
         restore.Pressed += () => Commit(SettingsState.Defaults);
         row.AddChild(restore);
 
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
         var back = new Button { Text = "BACK" };
+        ShellTheme.ApplySecondary(back);
         back.Pressed += Close;
         row.AddChild(back);
 

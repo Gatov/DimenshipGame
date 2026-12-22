@@ -113,6 +113,10 @@ public static class ShellPalette
     /// <see cref="StateWarn"/> used to double as this. It stops here, because a selection
     /// highlight drawn in the warning colour teaches the player that selection means warning.
     /// </para>
+    /// <para>
+    /// Selection is this colour as a line. As a solid fill it is a panel's main command
+    /// (<see cref="ShellTheme.ApplyPrimary"/>), so nothing else may be filled with it at a button's size.
+    /// </para>
     /// </summary>
     public static readonly Color Accent = Color.FromHtml("58A6D9");
 
@@ -358,8 +362,8 @@ public static class ShellPalette
     public const int FontHeading = 14;
 
     /// <summary>
-    /// A command button's least height (<see cref="ShellTheme.ApplyCommand"/>): BUILD, LAUNCH,
-    /// UNLOAD TO HOLD and a plate's CONTINUE. At a row's height BUILD was a small box a playtester
+    /// A command button's least height (<see cref="ShellTheme.ApplyPrimary"/>, <see cref="ShellTheme.ApplySecondary"/>): BUILD,
+    /// LAUNCH, UNLOAD TO HOLD and a plate's CONTINUE. At a row's height BUILD was a small box a playtester
     /// had to hunt for under the readings above it.
     /// </summary>
     public const int ActionButtonHeight = 34;

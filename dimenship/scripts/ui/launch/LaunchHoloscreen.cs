@@ -558,8 +558,7 @@ public sealed partial class LaunchHoloscreen : Control
         row.AddChild(_refusal);
 
         _cancel = new Button { Text = "CANCEL" };
-        ShellTheme.ApplyGlass(_cancel);
-        ShellTheme.ApplyCommand(_cancel);
+        ShellTheme.ApplySecondary(_cancel);
         _cancel.Pressed += Close;
         row.AddChild(_cancel);
 

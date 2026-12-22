@@ -229,13 +229,7 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// Restyles a button that sits over a <see cref="FrostPane"/>: the pane supplies the surface,
-    /// so the button's own fills drop out and only mark state. Applied per node rather than in the
-    /// theme because glass is a property of where a button sits, not of buttons in general.
-    /// </summary>
-    /// <summary>
-    /// Sizes a command button, one that changes the world or moves the story on (BUILD,
-    /// LAUNCH, CONTINUE): at least <see cref="ShellPalette.ActionButtonWidth"/> by
+    /// Sizes a command on the projector glass (<see cref="ApplyProjected"/>): at least <see cref="ShellPalette.ActionButtonWidth"/> by
     /// <see cref="ShellPalette.ActionButtonHeight"/>, at heading size. A minimum size is a
     /// <see cref="Control"/> property and not a theme item, so it is set here, once, rather than at
     /// each command's call site.
@@ -247,22 +241,86 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// A list's take command (Robotics' FIT, CLEAR SOCKET, USE THIS FRAME): a solid accent fill with
-    /// dark text, at a command's height. Solid because it stands right under a list of cards, and a
-    /// button in the card style with the accent hairline read as one more row, a hovered one.
+    /// A panel's main command (BUILD, LAUNCH, ASSEMBLE, APPROVE, FIT): a solid accent fill with dark text, at
+    /// a command's size. A panel shows at most one at rest, because two main commands are none
+    /// (<c>docs/superpowers/specs/2026-12-22-command-buttons-design.md</c>). Solid because BUILD and
+    /// LAUNCH once wore <see cref="ApplyGlass"/>, which left a hairline at 1.2:1 around the panel's own
+    /// colour, and a playtester and the owner both hunted for them.
     /// </summary>
-    public static void ApplyTake(Button button)
+    public static void ApplyPrimary(Button button) =>
+        ApplySolid(button, ShellPalette.Accent);
+
+    /// <summary>
+    /// The confirming press of something that cannot be got back (CONFIRM EJECT, CONFIRM DELETE), and
+    /// nothing else: <see cref="ApplyPrimary"/>'s shape in the fault colour. Never a button at rest,
+    /// and never a cancel, which drops work and loses none of it for good: red on every cancel is red
+    /// the player learns to read past.
+    /// </summary>
+    public static void ApplyDestructive(Button button) =>
+        ApplySolid(button, ShellPalette.StateFault);
+
+    /// <summary>
+    /// What stands beside a main command: navigation, leaving, cancelling. No fill, and an outline that can
+    /// be seen, which the <see cref="ShellPalette.Border"/> hairline cannot. Every item
+    /// <see cref="ApplyPrimary"/> sets is set here too, because one live button changes from one look to
+    /// the other, and an override left behind would mix them.
+    /// </summary>
+    public static void ApplySecondary(Button button)
     {
         button.CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight);
-        button.AddThemeStyleboxOverride("normal", Button(ShellPalette.Accent));
-        button.AddThemeStyleboxOverride("hover", Button(ShellPalette.TextTitle));
-        button.AddThemeStyleboxOverride("pressed", Button(ShellPalette.Projection));
-        button.AddThemeStyleboxOverride("focus", Focus(Colors.Transparent));
-        button.AddThemeColorOverride("font_color", ShellPalette.BgBase);
-        button.AddThemeColorOverride("font_hover_color", ShellPalette.BgBase);
-        button.AddThemeColorOverride("font_pressed_color", ShellPalette.BgBase);
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+        button.AddThemeStyleboxOverride("normal", Command(Colors.Transparent, ShellPalette.TextFaint));
+        button.AddThemeStyleboxOverride("hover", Command(ShellPalette.BgGlassHover, ShellPalette.TextDim));
+        button.AddThemeStyleboxOverride("pressed", Command(ShellPalette.BgGlassPressed, ShellPalette.TextDim));
+        button.AddThemeStyleboxOverride("disabled", Command(Colors.Transparent, ShellPalette.Border));
+        button.AddThemeStyleboxOverride("focus", Command(Colors.Transparent, ShellPalette.Accent));
+        CommandText(button, ShellPalette.TextPrimary, ShellPalette.TextTitle);
     }
 
+    /// <summary>
+    /// The two filled commands' one recipe. The focus border is <see cref="ShellPalette.TextTitle"/>, since the
+    /// accent every other control is focused with would vanish on an accent fill, and a disabled one gives
+    /// up its fill, or a BUILD the kernel refuses would look like one waiting to be pressed.
+    /// </summary>
+    private static void ApplySolid(Button button, Color fill)
+    {
+        button.CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight);
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+        button.AddThemeStyleboxOverride("normal", Command(fill, fill));
+        button.AddThemeStyleboxOverride("hover", Command(ShellPalette.TextTitle, ShellPalette.TextTitle));
+        button.AddThemeStyleboxOverride("pressed", Command(ShellPalette.Projection, ShellPalette.Projection));
+        button.AddThemeStyleboxOverride("disabled", Command(Colors.Transparent, ShellPalette.Border));
+        button.AddThemeStyleboxOverride("focus", Command(Colors.Transparent, ShellPalette.TextTitle));
+        CommandText(button, ShellPalette.BgBase, ShellPalette.BgBase);
+    }
+
+    private static StyleBoxFlat Command(Color fill, Color border)
+    {
+        var box = Surface(fill, ShellPalette.RadiusMd, border);
+        box.SetContentMarginAll(ShellPalette.SpaceSm);
+        return box;
+    }
+
+    /// <summary>
+    /// A command's text in each state. The focus colour is set with the rest, because Godot draws a focused
+    /// button's text from its own item, and a filled APPROVE would otherwise turn pale on pale blue.
+    /// </summary>
+    private static void CommandText(Button button, Color rest, Color lit)
+    {
+        button.AddThemeColorOverride("font_color", rest);
+        button.AddThemeColorOverride("font_focus_color", rest);
+        button.AddThemeColorOverride("font_hover_color", lit);
+        button.AddThemeColorOverride("font_pressed_color", lit);
+        button.AddThemeColorOverride("font_hover_pressed_color", lit);
+        button.AddThemeColorOverride("font_disabled_color", ShellPalette.TextFaint);
+    }
+
+    /// <summary>
+    /// Restyles a small control (a tab, a toggle, RENAME) that sits over a <see cref="FrostPane"/>: the pane
+    /// supplies the surface, so the button's own fills drop out and only mark state. Applied per node
+    /// rather than in the theme because glass is a property of where a button sits, not of buttons in
+    /// general. Not for a command: see <see cref="ApplyPrimary"/> and <see cref="ApplySecondary"/>.
+    /// </summary>
     public static void ApplyGlass(Button button)
     {
         button.AddThemeStyleboxOverride("normal", Button(Colors.Transparent));
