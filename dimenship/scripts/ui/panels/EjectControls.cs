@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// <summary>
 /// EJECT in the main hold's inspector (room programs spec, Decision 5; the owner, 2026-12-17): any item
 /// in storage, Scrap included, an amount in whole units, and a two-press EJECT whose first press says
-/// what the second costs (<c>EJECT 500 kg MATTER MIX: GONE FOR GOOD</c>). One item picker over every item
+/// what the second costs (<c>500 kg MATTER MIX: GONE FOR GOOD</c>, over a red CONFIRM EJECT). One item picker over every item
 /// the hold holds rather than a stepper per row, because the inspector is a fixed width and fourteen
 /// steppers beside fourteen readings would not fit it.
 /// <para>
@@ -30,7 +30,7 @@ public sealed partial class EjectControls : VBoxContainer
     private readonly ShellContext _context;
     private readonly OptionButton _item;
     private readonly SpinBox _amount;
-    private readonly Button _eject;
+    private readonly ConfirmRow _eject;
     private readonly Label _feedback;
     private readonly SubjectGate<(ItemId, long)> _gate = new();
 
@@ -69,15 +69,9 @@ public sealed partial class EjectControls : VBoxContainer
         };
         row.AddChild(_amount);
 
-        _eject = new Button
-        {
-            FocusMode = FocusModeEnum.None,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            ClipText = true,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        ShellTheme.ApplyGlass(_eject);
+        _eject = new ConfirmRow();
         _eject.Pressed += OnEjectPressed;
+        _eject.BackPressed += Disarm;
         AddChild(_eject);
 
         _feedback = new Label
@@ -183,19 +177,25 @@ public sealed partial class EjectControls : VBoxContainer
         Relabel();
     }
 
-    /// <summary><c>EJECT 500 kg MATTER MIX</c>, and on the arming press its consequence after it.</summary>
+    /// <summary>
+    /// <c>EJECT 500 kg MATTER MIX</c>, and once armed what goes and that it does not come back, above the confirming
+    /// press. One of the two presses in the game that end in red (<see cref="ShellTheme.ApplyDestructive"/>).
+    /// </summary>
     private void Relabel()
     {
         if (Chosen is not { } item)
         {
-            _eject.Text = "EJECT";
+            _eject.RefreshPlain("EJECT", CommandLook.Secondary);
             return;
         }
 
-        var what = $"EJECT {Labels.Quantity(item, Quantity)} {Labels.Item(item)}";
-        var armed = _gate.IsArmedFor((item, Quantity));
-        _eject.Text = armed ? $"{what}: GONE FOR GOOD" : what;
-        _eject.TooltipText = _eject.Text;
-        _eject.AddThemeColorOverride("font_color", armed ? ShellPalette.StateFault : ShellPalette.TextPrimary);
+        var what = $"{Labels.Quantity(item, Quantity)} {Labels.Item(item)}";
+        _eject.Refresh(
+            $"EJECT {what}",
+            "CONFIRM EJECT",
+            _gate.IsArmedFor((item, Quantity)),
+            cost: $"{what}: GONE FOR GOOD",
+            resting: CommandLook.Secondary,
+            confirming: CommandLook.Destructive);
     }
 }

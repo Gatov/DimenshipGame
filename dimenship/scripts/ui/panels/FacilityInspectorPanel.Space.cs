@@ -80,9 +80,9 @@ public sealed partial class FacilityInspectorPanel
         Row("IN STORAGE", Labels.Pieces(space.InHold, space.Material),
             space.InHold > 0 ? ShellPalette.TextPrimary : ShellPalette.TextFaint, null, material);
 
-        _actionButton.Text = _prepareGate.Armed ? "CONFIRM PREPARE" : $"PREPARE SPACE · {price}";
-        _actionButton.Visible = true;
-        _pendingActionCommand = () => OnPreparePressed(executor.Id, price);
+        _action.Refresh($"PREPARE SPACE · {price}", "CONFIRM PREPARE", _prepareGate.Armed);
+        _showAction = true;
+        _pendingActionCommand = () => OnPreparePressed(executor.Id);
     }
 
     /// <summary>
@@ -110,8 +110,8 @@ public sealed partial class FacilityInspectorPanel
 
         if (space.Order is { } order)
         {
-            _actionButton.Text = "VIEW ORDER";
-            _actionButton.Visible = true;
+            _action.RefreshPlain("VIEW ORDER", CommandLook.Secondary);
+            _showAction = true;
             _pendingActionCommand = () =>
                 _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: order));
             return;
@@ -123,8 +123,8 @@ public sealed partial class FacilityInspectorPanel
             return;
         }
 
-        _actionButton.Text = $"ORDER {Labels.Plural(space.Material).ToUpperInvariant()}";
-        _actionButton.Visible = true;
+        _action.RefreshPlain($"ORDER {Labels.Plural(space.Material).ToUpperInvariant()}", CommandLook.Primary);
+        _showAction = true;
         _pendingActionCommand = () => OrderRemainder(remainder);
     }
 
@@ -136,15 +136,15 @@ public sealed partial class FacilityInspectorPanel
     /// spec, Decision 3 as amended 2026-12-16). Refused, the kernel's sentence shows and the slot
     /// stays bare.
     /// </summary>
-    private void OnPreparePressed(ExecutorId slot, string price)
+    private void OnPreparePressed(ExecutorId slot)
     {
         if (!_prepareGate.Press())
         {
-            _actionButton.Text = "CONFIRM PREPARE";
+            _action.SetArmed(true);
             return;
         }
 
-        _actionButton.Text = $"PREPARE SPACE · {price}";
+        _action.SetArmed(false);
         if (_context is null)
         {
             return;

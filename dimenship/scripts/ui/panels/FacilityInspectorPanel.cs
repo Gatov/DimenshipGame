@@ -34,9 +34,16 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// on an unprepared one (the <c>FacilityInspectorPanel.Space.cs</c> part) — see <see cref="OnSnapshot"/> and
     /// <see cref="Executor"/> — and hidden by default so every other selection leaves it alone.
     /// </summary>
-    private Button _actionButton = null!;
+    private ConfirmRow _action = null!;
 
-    /// <summary>What pressing <see cref="_actionButton"/> does right now — set fresh on every
+    /// <summary>
+    /// Whether this delivery shows <see cref="_action"/>: cleared at the top of <see cref="OnSnapshot"/> and
+    /// applied once at the end, as <see cref="_showPad"/> is and for its reason. BUILD was hidden and shown
+    /// again on every snapshot, so a click held across one was lost.
+    /// </summary>
+    private bool _showAction;
+
+    /// <summary>What pressing <see cref="_action"/> does right now — set fresh on every
     /// snapshot alongside the button's text and visibility, never left over from a previous
     /// selection.</summary>
     private System.Action? _pendingActionCommand;
@@ -44,7 +51,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <summary>
     /// BUILD commits a plan that takes material from the hold, so it takes a second press, as the
     /// plan controls' cancel does (U1). It is disarmed by any other selection, by the slot being
-    /// ordered, and by its draft stopping being committable.
+    /// ordered, by its draft stopping being committable, and by the row's BACK.
     /// </summary>
     private readonly ConfirmGate _buildGate = new();
 
@@ -65,7 +72,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// A built Launch Pad's controls, placed below the rows. Built once, in <see cref="OnMount"/>
     /// rather than <see cref="_Ready"/>, because they send commands and the context they send
     /// through arrives after <c>_Ready</c> (<c>Zone.Show</c> adds the panel, then mounts it). Like
-    /// <see cref="_actionButton"/>, hidden by default and shown by <see cref="Executor"/> for a
+    /// <see cref="_action"/>, hidden by default and shown by <see cref="Executor"/> for a
     /// built dock alone, and never rebuilt: a site picker rebuilt per snapshot would forget the
     /// player's choice every tick.
     /// </summary>
@@ -74,7 +81,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <summary>
     /// Whether this delivery shows <see cref="_padControls"/>: cleared at the top of
     /// <see cref="OnSnapshot"/>, set by <see cref="Executor"/> for a built dock, and applied once
-    /// at the end. Not reset through <c>Visible</c> as <see cref="_actionButton"/> is: every
+    /// at the end. Not reset through <c>Visible</c>: every
     /// change of <c>Visible</c> notifies the children, and an <see cref="OptionButton"/> closes
     /// its popup and a <see cref="BaseButton"/> drops a press in progress when hidden, so a pad
     /// hidden and re-shown on every snapshot closed its site list every tick and lost a click
@@ -191,20 +198,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         // A third child beside head and _rows, not a row inside either — the precedent is
         // EventLogPanel's filter row above its output, built the same way.
-        var actionArea = new HBoxContainer();
-        actionArea.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        column.AddChild(actionArea);
-
-        _actionButton = new Button
+        _action = new ConfirmRow { Visible = false };
+        _action.Pressed += () => _pendingActionCommand?.Invoke();
+        _action.BackPressed += () =>
         {
-            Visible = false,
-            FocusMode = FocusModeEnum.None,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            _buildGate.Disarm();
+            _prepareGate.Disarm();
+            _action.SetArmed(false);
         };
-        ShellTheme.ApplyCommand(_actionButton);
-        ShellTheme.ApplyGlass(_actionButton);
-        _actionButton.Pressed += () => _pendingActionCommand?.Invoke();
-        actionArea.AddChild(_actionButton);
+        column.AddChild(_action);
 
         _actionFeedback = new Label
         {
@@ -224,9 +226,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // Reset here, once, rather than in every branch below: this is what makes "hidden
         // otherwise" true for every selection kind that isn't an unbuilt executor with a
         // construction unit, without repeating the reset at each of those other call sites.
-        _actionButton.Visible = false;
+        _showAction = false;
         _pendingActionCommand = null;
-        _actionButton.Disabled = false;
         _showPad = false;
         _showRoom = false;
         _showEject = false;
@@ -280,6 +281,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void ApplyPadVisibility()
     {
+        if (_action.Visible != _showAction)
+        {
+            _action.Visible = _showAction;
+        }
+
         if (_padControls is not null && _padControls.Visible != _showPad)
         {
             _padControls.Visible = _showPad;
@@ -381,8 +387,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 _buildGate.Disarm();
                 _refusal = null;
                 _actionFeedback.Visible = false;
-                _actionButton.Text = "VIEW ORDER";
-                _actionButton.Visible = true;
+                _action.RefreshPlain("VIEW ORDER", CommandLook.Secondary);
+                _showAction = true;
                 _pendingActionCommand = () =>
                     _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: orderId));
                 return;
@@ -403,9 +409,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 _buildGate.Disarm();
             }
 
-            _actionButton.Text = _buildGate.Armed ? "CONFIRM BUILD" : "BUILD";
-            _actionButton.Disabled = !quote.Committable;
-            _actionButton.Visible = true;
+            _action.Refresh("BUILD", "CONFIRM BUILD", _buildGate.Armed, disabled: !quote.Committable);
+            _showAction = true;
             _pendingActionCommand = () => OnBuildPressed(order);
             return;
         }
@@ -882,11 +887,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     {
         if (!_buildGate.Press())
         {
-            _actionButton.Text = "CONFIRM BUILD";
+            _action.SetArmed(true);
             return;
         }
 
-        _actionButton.Text = "BUILD";
+        _action.SetArmed(false);
         ShowRefusal(PlaceOrder(order.Request));
     }
 
